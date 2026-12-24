@@ -1,2 +1,2 @@
-{"args":["meso","foam-thermal","--no-such-flag"],"claim_class":"Refused","blake3":"6cc93811908897628f3e2e356e8c7a1a24dc3b0ff88819e18ae93858857b8d41"}
-{"payload":null,"refusal":{"code":"FCHEM-ID-COMPOSITION-UNCLOSED","deciding_experiment":null,"fix":"Correct the declared recipe or process. Unsupported fields must be retained explicitly, never guessed or silently discarded.","proposed":false,"what":"unknown foam thermal option \"--no-such-flag\""}}
+{"args":["meso","foam-thermal","--no-such-flag"],"claim_class":"Refused","blake3":"920e2489ceb10091ffc9f3dffa3dfcf917fa951eab6b4b482a8b2ee126cb2bc0"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"`fchem meso foam-thermal --help` lists every option. Usage: fchem meso foam-thermal --illustrative | fchem meso foam-thermal [options] --foam ...","proposed":true,"what":"unknown option \"--no-such-flag\""}}

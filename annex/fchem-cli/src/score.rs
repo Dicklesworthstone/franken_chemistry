@@ -228,7 +228,11 @@ impl Texts<'_> {
                 format!("its entry {key:?} holds a control character"),
             )),
             Some((_, Toml::Str(text))) => Ok(text.clone()),
-            _ => Err(malformed(
+            Some(_) => Err(Refused::usage(
+                format!("{}: its entry {key:?} is not in quotes", self.0),
+                format!("Write {key} = \"...\", with the quotes."),
+            )),
+            None => Err(malformed(
                 self.0,
                 format!("it has no text entry {key:?} where one is due"),
             )),
@@ -580,7 +584,10 @@ impl Observations {
             let (id, value) = (row.text("id")?, row.text("value")?);
             rows.push(Observation {
                 value: number(&value).ok_or_else(|| {
-                    malformed(path, format!("the value of {id:?} is not a plain decimal"))
+                    Refused::usage(
+                        format!("{path}: the value of {id:?} is not a plain decimal"),
+                        "Write it like \"82.5\": with a point, and without a unit, an error or a power of ten.",
+                    )
                 })?,
                 group: row.text("group")?,
                 id,

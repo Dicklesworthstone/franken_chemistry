@@ -1,2 +1,2 @@
-{"args":["meso","recharge-history","--no-such-flag"],"claim_class":"Refused","blake3":"a8d9fcad4f8ffed0129741c01025026f3ff1f98a11ca0c54359458637de7c7d1"}
-{"payload":null,"refusal":{"code":"FCHEM-ID-COMPOSITION-UNCLOSED","deciding_experiment":null,"fix":"Correct the declared recipe or process. Unsupported fields must be retained explicitly, never guessed or silently discarded.","proposed":false,"what":"unknown history option \"--no-such-flag\"; use --help"}}
+{"args":["meso","recharge-history","--no-such-flag"],"claim_class":"Refused","blake3":"7e07f819911b7dee9b501f103c8d879c38e17b4fed0df50383a0d5e17120d0d2"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"`fchem meso recharge-history --help` lists every option. Usage: fchem meso recharge-history [--stage ...] [options]","proposed":true,"what":"unknown option \"--no-such-flag\""}}

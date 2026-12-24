@@ -8,11 +8,14 @@ use std::collections::BTreeMap;
 
 use fchem_elements::Rational;
 use fchem_formula::{Atom, Formula};
+use fchem_formulation::basis::FEED;
+use fchem_formulation::recipe::toml;
+use fchem_formulation::{BasisDecl, RecipeDecl, Role};
 
 use crate::envelope::{Outcome, Refused};
 use crate::json::Value;
-use crate::sources::Sources;
-use crate::verbs::Run;
+use crate::sources::{Sources, file_positions};
+use crate::verbs::{Run, Verb};
 
 use fchem_durability::cli::migrant_film;
 use fchem_durability::cli::migrant_ledger;
@@ -37,6 +40,8 @@ mod pu;
 #[allow(dead_code)]
 #[path = "../../../crates/fchem-formulation/examples/recipe.rs"]
 mod recipe;
+
+const ILLUSTRATIVE: &str = "--illustrative";
 
 /// Call a command's `execute` and read its record.
 macro_rules! run {
@@ -111,7 +116,7 @@ fn read_record(output: &str, exit_code: u8) -> Outcome {
 
 /// `args` without `--illustrative`, when it is there. That flag selects a command's built-in worked case.
 fn illustrative(args: &[String]) -> Option<Vec<String>> {
-    let at = args.iter().position(|arg| arg == "--illustrative")?;
+    let at = args.iter().position(|arg| arg == ILLUSTRATIVE)?;
     Some([&args[..at], &args[at + 1..]].concat())
 }
 
@@ -157,16 +162,172 @@ pub(crate) fn formulate_recipe(args: &[String], sources: &Sources) -> Outcome {
 }
 
 pub(crate) fn formulate_weighed(args: &[String], sources: &Sources) -> Outcome {
+    if matches!(args, [only] if only == "--help") {
+        return Ok(WEIGHED_HELP.to_owned());
+    }
     if args.len() < 2 {
         return Err(Refused::usage(
             "weighed takes a recipe file and a weighing record",
             "Run `fchem formulate weighed RECIPE RECORD [options]`.",
         ));
     }
-    run!(recipe::execute(
+    let done = run!(recipe::execute(
         &with("weighed", &sources.private(args)?),
         &mut sources.piped()
-    ))
+    ));
+    done.map_err(|mut refused| {
+        let texts = (sources.text(&args[0]), sources.text(&args[1]));
+        if let (Ok(recipe), Ok(record)) = texts {
+            let mut unread = Vec::new();
+            if UNREAD.contains(&&refused.what[..])
+                && let Ok(record) = toml::parse(record)
+            {
+                unread_values("", &toml::Value::Table(record), false, &mut unread);
+            }
+            if !unread.is_empty() {
+                refused.what = format!(
+                    "the weighing record has no number here: {}",
+                    unread.join(", ")
+                );
+                refused.fix =
+                    "Write a number like \"3.52\" or \"1/3\", with a point and without a unit."
+                        .to_owned();
+            } else if let Some(other) = other_recipe(recipe, record) {
+                refused.fix = other;
+            } else if let Some(more) = record_needs(recipe, record) {
+                refused.fix = format!("{} {more}", refused.fix);
+            }
+        }
+        refused
+    })
+}
+
+/// The help that the wrapped command does not have.
+const WEIGHED_HELP: &str = r#"{"schema":"fchem.formulate-weighed.help.v1","flags":["--check-command (can the recipe explain the readings within the errors of the balance)","--check-co2 (how much of the mass loss can be CO2 from water; needs [pu] and [article] in the record)","--balance-point SCALE OFFSET_G SOURCE (one reading of every ingredient; each --feed-reading follows it)","--feed-reading SLOT GRAMS (once for every ingredient)","--article-reading GRAMS (the finished article)","--empirical SOURCE (then several times --count N and a balance point, at most 64)","--count N","--save-point NEW_FILE (before --balance-point)","--save-sample NEW_FILE (before --empirical)","--replay-point FILE","--replay-sample FILE"]}"#;
+
+/// The fields of a weighing record that take a number, beside those that end in `_g`.
+const NUMBERS: [&str; 13] = [
+    "scale",
+    "fraction",
+    "enthalpy",
+    "scan_rate_k_per_min",
+    "duration_s",
+    "temperature_k",
+    "sample_mass_mg",
+    "correction_gain",
+    "window_correction_mj",
+    "samples",
+    "indicated_mj",
+    "tau_s",
+    "terminal_correction_mw",
+];
+
+/// The values of a weighing record that are no numbers, each with its name.
+fn unread_values(name: &str, value: &toml::Value, number: bool, found: &mut Vec<String>) {
+    match value {
+        toml::Value::Str(text) if number && text.parse::<Rational>().is_err() => {
+            found.push(format!("{text:?} for {name}"));
+        }
+        toml::Value::Array(items) => {
+            for item in items {
+                unread_values(name, item, number, found);
+            }
+        }
+        toml::Value::Table(fields) => {
+            for (field, value) in fields {
+                let number = number || NUMBERS.contains(&&field[..]) || field.ends_with("_g");
+                unread_values(field, value, number, found);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The identity that a weighing record gives, if it has the form of one.
+fn named_recipe(record: &str) -> Option<String> {
+    let record = toml::parse(record).ok()?;
+    let Some(toml::Value::Str(id)) = record.get("formulation_id") else {
+        return None;
+    };
+    let digits = id.strip_prefix("fchem:formulation:")?;
+    let whole = digits.len() == 64
+        && digits
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+    whole.then(|| id.clone())
+}
+
+/// What to do with the record of another recipe. It is not told what to write: the batch was weighed by that other recipe.
+fn other_recipe(recipe: &str, record: &str) -> Option<String> {
+    let id = RecipeDecl::from_toml(recipe)
+        .ok()?
+        .compile()
+        .ok()?
+        .spec
+        .id()
+        .display();
+    let named = named_recipe(record)?;
+    (named != id).then(|| {
+        format!(
+            "The record belongs to another recipe: it names {named}, and this recipe file is {id}. Use the recipe file that \
+             the batch was weighed by. A changed ingredient or amount makes another recipe."
+        )
+    })
+}
+
+/// What a weighing record must say to belong to this recipe, where it says something else. The reader of the record only
+/// says that the two differ, and nobody can guess an identity or a total like 139578614699519/931068600063.
+fn record_needs(recipe: &str, record: &str) -> Option<String> {
+    let spec = RecipeDecl::from_toml(recipe).ok()?.compile().ok()?.spec;
+    let named = named_recipe(record);
+    let record = toml::parse(record).ok()?;
+    let total_given = match record.get("programmed_total_g") {
+        Some(toml::Value::Str(text)) => Some(text.as_str()),
+        _ => None,
+    };
+    let mut needs = Vec::new();
+    let mut lines = Vec::new();
+    if named.is_none() {
+        lines.push(format!("formulation_id = \"{}\"", spec.id().display()));
+    }
+    if matches!(spec.entry_basis(), BasisDecl::MassGrams) {
+        let total = spec.basis_total(FEED)?;
+        let written = total_given.and_then(|text| text.parse().ok());
+        if written != Some(total) {
+            lines.push(format!("programmed_total_g = \"{total}\""));
+        }
+    } else if total_given.is_none() {
+        // A recipe in parts or shares has no total of its own.
+        needs.push(
+            "This recipe is not in grams, so programmed_total_g is the size of the batch as planned, such as \"500\"."
+                .to_owned(),
+        );
+    }
+    if !lines.is_empty() {
+        needs.push(format!(
+            "If the batch was weighed by this recipe file as it is now, the weighing record needs {}, above its first \
+             [table]. If the recipe was changed since then, use the file from then.",
+            lines.join(" and ")
+        ));
+    }
+    if let Some(toml::Value::Table(readings)) = record.get("indicated_g") {
+        let slots = spec.amounts();
+        let missing: Vec<_> = slots
+            .keys()
+            .filter(|k| !readings.contains_key(*k))
+            .collect();
+        let unknown: Vec<_> = readings
+            .keys()
+            .filter(|k| !slots.contains_key(*k))
+            .collect();
+        if !missing.is_empty() {
+            needs.push(format!("No reading for {missing:?}."));
+        }
+        if !unknown.is_empty() {
+            needs.push(format!("The recipe has no ingredient {unknown:?}."));
+        }
+    }
+    (!needs.is_empty()).then(|| needs.join(" "))
 }
 
 pub(crate) fn network(args: &[String], sources: &Sources) -> Outcome {
@@ -230,9 +391,276 @@ pub(crate) fn migrate_film(args: &[String], sources: &Sources) -> Outcome {
     run!(migrant_film::execute(&sources.private(args)?))
 }
 
+/// Run a verb. Many of these commands have one refusal for everything that they cannot use, and it speaks of the recipe. If
+/// the command line is what is wrong, say that instead. This looks only at runs that were refused, so it stops none.
+pub(crate) fn answer(verb: &Verb, args: &[String], sources: &Sources) -> Outcome {
+    if verb.path[0] == "formula"
+        && let Some((what, fix)) = args.iter().find_map(|word| two_readings(word))
+    {
+        return Err(Refused::typed("FCHEM-ID-FORMULA-SYNTAX", what, fix));
+    }
+    let mut refused = match (verb.run)(args, sources) {
+        Err(refused) if refused.exit == 2 => refused,
+        done => return done,
+    };
+    if let Some(what) = mistyped(verb, args) {
+        let path = verb.path.join(" ");
+        let fix = format!(
+            "`fchem {path} --help` lists every option. Usage: {}",
+            verb.usage
+        );
+        return Err(Refused::usage(what, fix));
+    }
+    if refused.what.starts_with("the cycle number of --class ") {
+        return Err(Refused::usage(
+            refused.what,
+            format!("Usage: {}", verb.usage),
+        ));
+    }
+    if let Some(what) = unread_number(verb, args, sources, &refused.what) {
+        let fix = format!(
+            "Write a number like 54.5, -3 or 1/3, without a unit, an exponent, a percent sign or a comma. Usage: {}",
+            verb.usage
+        );
+        return Err(Refused::usage(what, fix));
+    }
+    // The formula reader counts bytes in a word, but does not say in which.
+    if refused.what.starts_with("formula byte ") {
+        let marker = format!("{}?", "H".repeat(97));
+        let marker = (&marker[..], "formula byte 97:");
+        let reads = |word: &str| Formula::parse(word).is_ok();
+        if let Some((_, word)) = stumbles(verb, args, sources, marker, reads) {
+            refused.what = format!("{word:?}: {}", refused.what);
+            if verb.path == ["formula", "balance"] && word.starts_with(|c: char| c.is_ascii_digit())
+            {
+                refused.fix =
+                    "Leave the coefficients out: `fchem formula balance` finds them. An isotope is written in brackets, as in [13]CH4.".to_owned();
+            }
+        }
+    }
+    // The reader of recipe files names what it does not know. This adds what it does know.
+    if refused.fix.starts_with("Correct the recipe file;") {
+        if refused.what.contains(": unknown role ") {
+            let roles = Role::ALL.map(Role::name).join(", ");
+            refused.fix = format!("Use one of these roles: {roles}.");
+        } else if refused.what.contains(": unknown key ") {
+            refused.fix += " \"Write your own recipe\" in annex/README.md lists the fields.";
+        }
+    }
+    Err(refused)
+}
+
+/// An ion that people write one way and the formula reader reads another way. It takes the sign first: `Ca+2`. So `Ca2+` is
+/// two atoms with charge +1 to it, and `SO42-` has 42 oxygen atoms. This says what both readings are and how to write each.
+fn two_readings(word: &str) -> Option<(String, String)> {
+    Formula::parse(word).ok()?;
+    let digit = |c: char| c.is_ascii_digit();
+    word.split('·').find_map(|part| {
+        let part = part.trim_start_matches(digit);
+        let sign = part.chars().last().filter(|c| "+-".contains(*c))?;
+        let body = &part[..part.len() - 1];
+        let head = body.trim_end_matches(digit);
+        let count = &body[head.len()..];
+        let (fewer, charge) = count.split_at(count.len().checked_sub(1)?);
+        if !can_be_a_charge(head, count, sign) {
+            return None;
+        }
+        Some((
+            format!(
+                "{word:?} can be read in two ways: {head}{fewer} with charge {charge}{sign}, or {head}{count} with charge 1{sign}"
+            ),
+            format!(
+                "The sign comes before the size of the charge. Write {head}{fewer}{sign}{charge} for the first, or \
+                 {head}{count}{sign}1 for the second."
+            ),
+        ))
+    })
+}
+
+const NONMETALS: [&str; 23] = [
+    "H", "He", "B", "C", "N", "O", "F", "Ne", "Si", "P", "S", "Cl", "Ar", "Ge", "As", "Se", "Br",
+    "Kr", "Te", "I", "Xe", "At", "Rn",
+];
+
+/// Screen for a trailing digit that could represent a charge. Retain common count-first spellings such as
+/// `NO3-`, `NH4+`, `I3-` and `C10H22+`. This notation heuristic does not establish which ions exist.
+fn can_be_a_charge(head: &str, count: &str, sign: char) -> bool {
+    let (fewer, last) = count.split_at(count.len() - 1);
+    let Some(charge) = last.parse::<u32>().ok().filter(|charge| *charge > 0) else {
+        return false;
+    };
+    if head.ends_with(']') {
+        return charge > 1 || !fewer.is_empty();
+    }
+    let Ok(parts) = Formula::parse(head) else {
+        return !fewer.is_empty();
+    };
+    let of = |symbol: &str| {
+        let atoms = parts.atoms().iter();
+        let same = atoms.filter(|(atom, _)| atom.element.symbol() == symbol);
+        same.fold(0_i128, |sum, (_, count)| sum.saturating_add(*count))
+    };
+    let symbols: Vec<&str> = parts
+        .atoms()
+        .keys()
+        .map(|atom| atom.element.symbol())
+        .collect();
+    let is_metal = |symbol: &&str| !NONMETALS.contains(symbol);
+    let carbon = of("C");
+    let all = count.parse::<i128>().unwrap_or(i128::MAX);
+    // Permit common organic hydrogen counts. Ask for an explicit charge when a count such as 82 in C8H82- exceeds this.
+    let most = carbon
+        .saturating_mul(2)
+        .saturating_add(of("N"))
+        .saturating_add(3);
+    if carbon > 0 && head.ends_with('H') && all <= most {
+        return false;
+    }
+    let alone = match parts.atoms().iter().collect::<Vec<_>>()[..] {
+        [(atom, 1)] => Some(atom.element.symbol()),
+        _ => None,
+    };
+    let last_element = head
+        .rfind(|c: char| c.is_ascii_uppercase())
+        .map_or("", |at| &head[at..]);
+    match (fewer, alone) {
+        ("1", _) => false,
+        ("", Some(symbol)) => lone_ion(symbol, charge, sign),
+        // `C30H24N6Ru2+` and `Cl6Pt2-`, with the elements in the order of a catalogue.
+        ("", None) if symbols.contains(&last_element) && is_metal(&last_element) => charge > 1,
+        // `FeCl2+` and `Fe(OH)2+` are each the name of two ions. Ferrocenium is not, nor is `PbNO3+` or `Ag(NH3)2+`.
+        ("", None) => {
+            let organic = carbon > 0 && of("H") > 0;
+            let oxyanion =
+                head.ends_with('O') && symbols.iter().any(|s| *s != "O" && NONMETALS.contains(s));
+            let ammine = charge == 3 && head.ends_with('H');
+            let only_plus_one = symbols
+                .iter()
+                .any(|s| ["Li", "Na", "K", "Rb", "Cs", "Ag"].contains(s));
+            sign == '+'
+                && matches!(charge, 2 | 3)
+                && symbols.iter().any(is_metal)
+                && !(organic || oxyanion || ammine || only_plus_one)
+        }
+        // `H43O21+` is a proton in 21 molecules of water.
+        _ if charge == 1 => {
+            let water = sign == '+' && symbols == ["H", "O"];
+            !water && (carbon == 0 || head.ends_with('O') && all > carbon.saturating_add(2))
+        }
+        _ => true,
+    }
+}
+
+/// Whether one atom of this element can have this charge in a compound, so that `Ca2+` may not mean two atoms.
+fn lone_ion(symbol: &str, charge: u32, sign: char) -> bool {
+    if sign == '-' {
+        let full = match symbol {
+            "C" | "Si" | "Ge" | "Sn" | "Pb" => 4,
+            "N" | "P" | "As" | "Sb" | "Bi" => 3,
+            "O" | "S" | "Se" | "Te" => 2,
+            _ => 1,
+        };
+        return charge > 1 && charge == full;
+    }
+    // `N2+` or `H3+` is a molecule that lost an electron.
+    let molecules = [
+        "H", "C", "N", "O", "F", "S", "Cl", "Br", "I", "Ne", "Ar", "Kr", "Xe",
+    ];
+    charge > 3 || charge > 1 && !molecules.contains(&symbol)
+}
+
+/// What the reader of numbers says, without the word that it could not read.
+const UNREAD: [&str; 5] = [
+    "invalid integer encoding",
+    "invalid finite decimal encoding",
+    "invalid or overlong rational encoding",
+    "a ratio requires two integers",
+    ZERO_BELOW,
+];
+const ZERO_BELOW: &str = "a rational denominator cannot be zero";
+
+/// The word that a reader stumbles over. Each word that `reads` does not accept is replaced by `marker` in turn. The reader
+/// refuses the marker with `says`, but only where it wants such a word, so a name or a source does not show it. A run that
+/// was refused did not calculate anything, so this is quick. If no word shows it, the fault is in a file.
+fn stumbles<'a>(
+    verb: &Verb,
+    args: &'a [String],
+    sources: &Sources,
+    (marker, says): (&str, &str),
+    reads: impl Fn(&str) -> bool,
+) -> Option<(usize, &'a str)> {
+    let files = file_positions(verb, args);
+    let asked =
+        |at: &usize| !args[*at].starts_with("--") && !files.contains(at) && !reads(&args[*at]);
+    (0..args.len()).filter(asked).find_map(|at| {
+        let mut tried = args.to_vec();
+        marker.clone_into(&mut tried[at]);
+        let refused = (verb.run)(&tried, sources).err()?;
+        refused
+            .what
+            .starts_with(says)
+            .then_some((at, &args[at][..]))
+    })
+}
+
+/// Which number on the command line could not be read.
+fn unread_number(verb: &Verb, args: &[String], sources: &Sources, why: &str) -> Option<String> {
+    if !UNREAD.contains(&why) {
+        return None;
+    }
+    let marker = if why == ZERO_BELOW {
+        ("x", UNREAD[0])
+    } else {
+        ("1/0", ZERO_BELOW)
+    };
+    let reads = |word: &str| word.parse::<Rational>().is_ok();
+    let (at, word) = stumbles(verb, args, sources, marker, reads)?;
+    let option = args[..at].iter().rfind(|word| word.starts_with("--"));
+    let place = option.map_or(String::new(), |option| format!(" after {option}"));
+    Some(format!("cannot read this as a number: {word:?}{place}"))
+}
+
+/// An option that the help of the verb does not name, or a first word that its usage line has no place for.
+fn mistyped(verb: &Verb, args: &[String]) -> Option<String> {
+    let example = args.iter().any(|word| word == ILLUSTRATIVE);
+    let example = example.then(|| illustrative_help(verb)).flatten();
+    let known = match example {
+        Some(help) => format!("{ILLUSTRATIVE} {help}"),
+        None => format!("{} {}", verb.usage, help(verb.run).unwrap_or_default()),
+    };
+    let named = |option: &str| {
+        known.match_indices(option).any(|(at, _)| {
+            let next = known[at + option.len()..].chars().next();
+            !next.is_some_and(|c| c.is_ascii_alphanumeric() || c == '-')
+        })
+    };
+    let is_option = |word: &str| word.len() > 2 && word.starts_with("--");
+    if let Some(option) = args.iter().find(|word| is_option(word) && !named(word)) {
+        return Some(format!("unknown option {option:?}"));
+    }
+    let given = args.first().filter(|word| !word.starts_with('-'))?;
+    let first = verb.usage.split(' ').nth(1 + verb.path.len())?;
+    let wants_option = first.trim_start_matches('[').starts_with("--");
+    // `conductivity|contact`: one of these words. Values are in capitals.
+    let words = !first.is_empty() && first.chars().all(|c| c.is_ascii_lowercase() || c == '|');
+    if wants_option || words && !first.split('|').any(|word| word == given) {
+        return Some(format!("{given:?} stands where {first} should"));
+    }
+    None
+}
+
 /// The command's own `--help` record.
 pub(crate) fn help(run: Run) -> Option<String> {
     run(&["--help".to_owned()], &Sources::default()).ok()
+}
+
+/// The help of a verb's `--illustrative` form, which has options of its own.
+pub(crate) fn illustrative_help(verb: &Verb) -> Option<String> {
+    let args = [ILLUSTRATIVE, "--help"].map(str::to_owned);
+    let has_one = verb.usage.contains(ILLUSTRATIVE);
+    has_one
+        .then(|| (verb.run)(&args, &Sources::default()).ok())
+        .flatten()
 }
 
 /// The largest element imbalance and the charge imbalance over signed `terms`, recomputed from the formulas.

@@ -167,23 +167,7 @@ impl Property {
     }
 }
 
-/// The nearest hundredth, for a message.
-fn shown(value: Rational) -> String {
-    let scaled = value
-        .checked_mul(Rational::integer(100))
-        .and_then(|v| v.checked_add(Rational::new(1, 2)?));
-    let Ok(scaled) = scaled else {
-        return value.to_string();
-    };
-    let whole = scaled.numerator().div_euclid(scaled.denominator());
-    let sign = if whole < 0 { "-" } else { "" };
-    let (units, rest) = (whole.unsigned_abs() / 100, whole.unsigned_abs() % 100);
-    let digits = format!("{sign}{units}.{rest:02}");
-    digits
-        .trim_end_matches('0')
-        .trim_end_matches('.')
-        .to_owned()
-}
+pub(crate) use fchem_rung_network::shown;
 
 /// The exact Celsius temperature.
 pub fn celsius(kelvin: Rational) -> fchem_elements::Result<Rational> {
@@ -762,6 +746,17 @@ impl Record {
         ])?;
         let (property, status) = (fields.property()?, fields.status()?);
         let value = fields.value(property)?;
+        let (widths, method) = (fields.widths(property, status)?, fields.owned("method")?);
+        // The example assumes its values, so a copy of it says "none".
+        if status == Status::Measured && method.trim().eq_ignore_ascii_case("none") {
+            return Err(bad(
+                format!(
+                    "{}: it is measured, and its method is {method:?}",
+                    fields.at
+                ),
+                "Name the method of the measurement, or write status = \"assumed\".",
+            ));
+        }
         Ok(Evidence {
             id: fields.id.to_owned(),
             lot: fields.owned("lot")?,
@@ -770,11 +765,11 @@ impl Record {
             endpoint: fields.endpoint(property)?,
             value,
             status,
-            method: fields.owned("method")?,
+            method,
             source: fields.owned("source")?,
             preparation: fields.owned("preparation")?,
             pressure: fields.owned("pressure")?,
-            widths: fields.widths(property, status)?,
+            widths,
         })
     }
 

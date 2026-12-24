@@ -129,6 +129,10 @@ retained entries and audit diagnostics. The two inputs are individually bounded
 to 256 KiB, and only one may consume stdin. See the
 [complete guide](../../docs/implementation/MOLAR_FILM.md).
 
+The command refuses a film over 1 cm thick or below 150 K with `FCHEM-RUNG-OUT-OF-DOMAIN`. Most often such a thickness is in
+µm or mm, and such a temperature in °C. That holds for every phase of a history. An area in cm² and a D in cm²/s are possible
+values and are not found, and neither is a thin film in mm: 5 µm typed as 0.005 is a film of 5 mm.
+
 `molar_film`, `film_transport` and `migrant_film_cli` exercise independent
 diffusion-mode convergence, finite-receiver equilibrium, booked hydrolysis,
 isotope and species identity, exact checkpoint coverage, retained water and
@@ -350,6 +354,9 @@ the caller already holds and open no file. `cli::probe_tack` and
 - A document holds at most 1 MiB and 16,384 samples. A schedule and its
   withdrawals together hold at most 16 MiB, 4,096 visits and 256 inspections.
   The commands stop reading one byte past a limit.
+- A number in a trace is a decimal, an integer, a fraction, or a decimal with a
+  power of ten between -30 and 30, such as `1.25E-03`. It is read exactly.
+- A refusal about a planned visit names its specimen and checkpoint.
 - A repeated, unknown or missing field is refused and named. The five
   calibration rows come together or not at all, and so do `probe_site` and
   `exposure_protocol`. A trace in a panel must have its calibration.

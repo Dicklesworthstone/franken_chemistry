@@ -232,7 +232,7 @@ def build(rev, out):
     revision = output("git", "rev-parse", "--verify", f"{rev}^{{commit}}")
     parent = os.environ.get("BIG_SCRATCH") or os.environ.get("TMPDIR")
     work = Path(tempfile.mkdtemp(prefix="fchem-mac-", dir=parent)).resolve()
-    print(f"Building {revision} in {work}. A worker needs about 12 minutes, once one is free. "
+    print(f"Building {revision} in {work}. A worker needs 12 to 33 minutes, once one is free. "
           "With a long queue that can take many hours. Keep this running, or its place in the queue is lost.", flush=True)
     tree, results, here = work / "tree", work / "results", work / "link"
     for folder in (tree, results, here):

@@ -328,6 +328,30 @@ fn malformed_contacts_and_methods_are_refused() {
 }
 
 #[test]
+fn machines_write_powers_of_ten() {
+    let plain = resampled(SINGLE, "sample=0,-2\nsample=0.002,2\nsample=0.005,-1\n");
+    let export = resampled(
+        SINGLE,
+        "sample=0.00E+00,-2.0e0\nsample=2.0E-03,0.2E1\nsample=5e-3,-1000E-3\n",
+    );
+    let log = Log::new("powers of ten", &[&export], 0);
+    log.check(&single(&plain).unwrap(), &single(&export).unwrap(), None);
+    for wrong in ["2e", "e-3", "2e0.5", "1/5e2", "2e31", "2e-3e1", "2 e-3"] {
+        let text = resampled(
+            SINGLE,
+            &format!("sample=0,-2\nsample={wrong},2\nsample=5000,-1\n"),
+        );
+        expect_refusal(
+            &format!("no number: {wrong}"),
+            &[&text],
+            single(&text),
+            RefusalCode::ExtractUndefined,
+            "requires a finite decimal",
+        );
+    }
+}
+
+#[test]
 fn only_complete_tension_counts() {
     for (case, samples, expected) in [
         (
@@ -864,7 +888,7 @@ fn a_panel_refuses_what_its_plan_does_not_cover() {
                 "missing=B|dry|post-drying acquisition unavailable\n",
                 "",
             ),
-            "missing planned visit",
+            "missing planned visit of specimen \"B\" at \"dry\"",
         ),
         (
             "a missing visit without a reason",
@@ -874,7 +898,7 @@ fn a_panel_refuses_what_its_plan_does_not_cover() {
         (
             "the visit names another specimen",
             swap(PANEL, "visit=B|wet|left|B/wet", "visit=B|wet|left|A/wet"),
-            "missing or reused withdrawal",
+            "missing or reused withdrawal \"A/wet\", planned for specimen \"B\" at \"wet\"",
         ),
         (
             "a visit twice",
@@ -889,7 +913,7 @@ fn a_panel_refuses_what_its_plan_does_not_cover() {
         (
             "the same site twice",
             swap(PANEL, "visit=A|dry|right|", "visit=A|dry|left|"),
-            "disagrees with the planned visit",
+            "specimen \"A\" at \"dry\": recorded probe site or exposure protocol disagrees with the planned visit",
         ),
         (
             "a checkpoint twice",

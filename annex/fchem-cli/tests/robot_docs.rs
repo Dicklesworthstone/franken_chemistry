@@ -54,6 +54,21 @@ fn blake3(text: &str) -> String {
     format!("b3:{}", document_hash(text.as_bytes()).to_hex())
 }
 
+/// The page once quoted the commit of the build that wrote it, so the test below failed at every other commit.
+#[test]
+fn the_page_is_the_same_for_every_build() {
+    let page = |commit: &str| {
+        robot::page(|_: &Verb| {
+            format!("saved_by.git_rev     {commit}x\nreplayed_by.git_rev  {commit}\nsame  yes\n")
+        })
+    };
+    let (one, other) = (page("1d068e99-dirty"), page("unrecorded"));
+    assert!(one.contains("\nreplayed_by.git_rev  (the commit of your fchem)\nsame  yes\n"));
+    // The commit of a saved result belongs to that result and stays.
+    assert!(one.contains("\nsaved_by.git_rev     1d068e99-dirtyx\n"));
+    assert_eq!(one.replace("1d068e99-dirtyx", "unrecordedx"), other);
+}
+
 #[test]
 fn the_page_is_current_and_every_example_fits_its_schema() {
     let mut lines = Vec::new();

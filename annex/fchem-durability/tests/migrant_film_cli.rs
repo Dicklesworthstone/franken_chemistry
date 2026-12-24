@@ -53,6 +53,36 @@ fn supplied_hydrolysis_checkpoint_and_used_wipe_remain_visible_in_molar_output()
 }
 
 #[test]
+fn a_film_in_micrometres_or_a_temperature_in_celsius_is_refused_and_named() {
+    let with = |thickness: &str, temperature: &str| {
+        let old = "geometry | 1 | 1/10000 | 16 | 300 |";
+        assert_eq!(TRANSPORT.matches(old).count(), 1);
+        let new = format!("geometry | 1 | {thickness} | 16 | {temperature} |");
+        TRANSPORT.replace(old, &new)
+    };
+    for (thickness, temperature, fix) in [
+        ("100", "300", "100 µm is 1/10000 m"),
+        ("0.1", "300", "1/10 mm is 1/10000 m"),
+        ("0.0101", "300", "101/10000 mm is"),
+        ("0.0001", "26.85", "26.85 °C is 300 K"),
+        ("0.0001", "-18", "-18 °C is 255.15 K"),
+    ] {
+        refused(&with(thickness, temperature), fix);
+        refused(&with(thickness, temperature), "FCHEM-RUNG-OUT-OF-DOMAIN");
+    }
+    // A later phase, too.
+    for row in ["change-conditions", "change-transport"] {
+        let later = format!("{TRANSPORT}\nhistory\n{row} | 57 | hotter | same film\n");
+        refused(&later, &format!("{row}: TEMPERATURE_K is 57 K"));
+        refused(&later, "57 °C is 330.15 K");
+    }
+    // The thickest film that is taken. A colder one needs its own diffusion cards.
+    let thick = command::execute_documents(LEDGER, &with("0.01", "300"));
+    assert_eq!(thick.exit_code, 0, "{}", thick.output);
+    refused(&with("0.0001", "150"), "exceeds the diffusion declaration");
+}
+
+#[test]
 fn a_stale_bulk_amount_or_unaccounted_prior_wipe_refuses() {
     refused(
         &TRANSPORT.replace(

@@ -39,6 +39,8 @@ staged build adds or does differently.
   arithmetic. `compare gel` compares squared conversions.
 - `compare latent` gives the heat that the capsules take up if every core melts, per gram of everything dosed. That is an
   upper limit. It says nothing about melting temperature, contact time or how a surface feels.
+  Core and capsule heats use J/g. The comparison refuses an upper endpoint above 3000 J/g to catch common
+  unit mistakes. Smaller entries can still have the wrong unit. The caller must check the source units.
 - Ingredients count as separate lots unless `--shared` says otherwise. A shared lot has one value in both recipes. The
   result also says what one lot of each common ingredient would change.
 - `not_separated` comes with two input points that put a different recipe ahead, or that tie.
@@ -137,6 +139,12 @@ structure from one or two shorter or longer members of its family.
   even an exact value settles nothing.
   `distance_to_change` says how far each input can move before the answer at the centre changes, or that the grid ends
   first.
+- `--errors` is needed by both, `--supercooling` and `--supercooling-error` by `recharge`. If one is missing, the refusal
+  names it and the measurement that gives it: `FCHEM-PROT-SUPERCOOL-UNMODELLED` without a supercooling, otherwise
+  `FCHEM-CLM-UNSTATED-UNCERTAINTY`. Until 2026-12-23 a missing value counted as zero, and the verdict looked firm. A 0 on
+  the command line still asks what would hold for an exact value.
+- The reference foam is the one that the study declares, so its values count as exact without `--reference-errors`. The
+  answer says so.
 - Questions outside the table are refused. The recharge target is the caller's choice, because no owner threshold is set
   (OPEN-OWN-11).
 - Heat taken up is not a comfort or coolness rating.
@@ -180,6 +188,17 @@ adds a denominator to the exact work. If the fraction gets too long, as with a n
 rounded outwards, in place of `value`, and `exact.work_j_m2` is `null`. If the document
 states bounds of the calibration, `with_calibration` gives both values with them. Without bounds it is `null`, and a
 limitation says that the error of the instrument is unknown.
+
+Both verbs screen for possible unit errors and report the field with `FCHEM-PROT-EXTRACT-UNDEFINED`. They refuse a film
+thicker than 1 cm, contact area over 100 cm², travel over 10 cm, peak stress over 10 MPa, speed over 0.5 m/s or a
+temperature outside 150 to 800 K. They also refuse a pull of at least one tenth of peak force beyond 1,000 film
+thicknesses. These limits define the supported input range. A unit error can still pass within that range.
+
+Tension is positive. To screen for reversed signs or baseline drift, the commands compare the largest compression
+with one tenth of the contact force, using at least 1,000 Pa for contact pressure. Above that threshold, they refuse
+a trace if its initial compression is at most one tenth of the largest compression and peak tension is at most half
+that compression. They also refuse a trace starting at peak positive tension if compression reaches at least half
+that peak. A trace relaxing from compression without crossing zero carries a limitation that no sample shows tension.
 
 **`tack panel SCHEDULE TRACE...`** counts the named specimens that were above a limit at the named inspections.
 
@@ -318,6 +337,15 @@ read once, before the calculation starts (FW-81.01). The
 digests and the calculation use those bytes. So a file that changes during a run gives the answer to one version, with
 the digest of that version.
 
+- `formula parse`, `formula reaction` and `formula balance` refuse an ion with two likely readings, and say how to write
+  each: `FCHEM-ID-FORMULA-SYNTAX`, exit 2. The library takes the sign first, so it reads `Ca2+` as two atoms with charge +1
+  and `SO42-` with 42 oxygen atoms. The CLI also flags `FeCl2+` and `Cl6Pt2-`. It accepts common spellings such as
+  `NO3-`, `I3-`, `H3+` and `C10H22+`. This notation check cannot establish which ions exist. A formula in a ledger
+  file goes to the library unchanged.
+- A number on the command line that cannot be read is a usage error, exit 1, and the answer names the word. Exponents,
+  units, percent signs and commas are not read. In a weighing record the answer names the value and its field, with exit 2.
+- A weighing record that names another recipe is refused with both identities. The answer does not offer the identity of
+  the recipe file at hand, because the batch was not weighed by it.
 - Some commands and the readers of packs and journeys open paths themselves. They get a private copy in the folder for
   temporary files, which only the user can open. It holds the inputs that the verb declares and nothing else, and it goes
   when the run ends. If the program is killed, the copy stays there as `fchem-*`.
@@ -339,7 +367,7 @@ is stopped: the program prints the same refusal and exits with code 3. Its `inpu
 the files. The default is 60 s for `structure inspect` and 3600 s for the others. The memory limit is recorded and is not
 enforced.
 
-`--seed` is recorded. No staged verb draws random numbers.
+`--seed` is recorded. No staged verb draws random numbers. `--json` is short for `--format json`.
 
 ## Showing the sealed measurements
 
@@ -374,6 +402,10 @@ because computed values are not measurements.
   `eq_weight` there is no `acid_number`, because a recipe file refuses the pair. Beside an acid group on sulfur or
   phosphorus there is none either, because KOH titrates both. A hydrate gets no number for the groups that react with
   isocyanate, because its water does too.
+- Each water match contributes two equivalents under PU-CONV-1. The displayed water equivalent mass divides
+  the mass of the entire structure by twice its water count. A wet isocyanate has no recipe NCO percentage.
+  If an input contains isocyanate together with hydroxyl, amine, thiol or carboxylic acid groups, the command
+  reports the counts and withholds all recipe fields. A pattern match alone cannot predict conversion.
 - An `eq_weight` counts each nitrogen that has hydrogen once. That is right for isocyanate and not for an epoxy resin.
 - `count` is the number of different sets of atoms that match. A pattern is refused beforehand (`FCHEM-WK-BUDGET`) if it
   has more than 1000 characters or if its search may visit more than 200000 partial matches.

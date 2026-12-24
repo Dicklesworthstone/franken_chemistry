@@ -108,11 +108,15 @@ fn follows_inputs(identity: impl Fn(&Ran) -> String) -> Result<(), String> {
     let sets: [(&[&str], [&[&str]; 2]); 3] = [
         (melting, [&MELTING[3..5], &MELTING[5..]]),
         (
-            &["decide", "touch", "contact", "26.19", "113.4"],
-            [&["--errors", "0.20", "2"], &["--seconds", "1800"]],
+            &[
+                "decide", "touch", "contact", "26.19", "113.4", "--errors", "0.20", "2",
+            ],
+            [&["--reference-errors", "0.1", "1"], &["--seconds", "1800"]],
         ),
         (
-            &["decide", "touch", "recharge", "27.10", "100"],
+            &[
+                "decide", "touch", "recharge", "27.10", "100", "--errors", "0", "0",
+            ],
             [&["--supercooling", "4"], &["--supercooling-error", "0.10"]],
         ),
     ];

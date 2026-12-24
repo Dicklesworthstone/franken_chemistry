@@ -19,7 +19,7 @@ SESSION = runpy.run_path(str(HERE / "fchem_session.py"))
 GUIDE = (ROOT / "annex/README.md").read_text(encoding="utf-8")
 # The verbs of the examples that follow the first session in the guide.
 EXAMPLES = [
-    "replay", *["structure inspect"] * 4, "screen melting", *["catalog query"] * 2, *["decide touch contact"] * 2,
+    "replay", *["structure inspect"] * 4, "formulate recipe", "formulate weighed", "screen melting", *["catalog query"] * 2, *["decide touch contact"] * 2,
     "decide touch recharge", "decide touch joint", "compare index", "durability screen", "compare sol", "tack trace",
     "tack panel", "migrate film", "score",
 ]

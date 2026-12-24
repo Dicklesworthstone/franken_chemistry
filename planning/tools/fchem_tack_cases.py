@@ -422,6 +422,10 @@ def noisy():
     return write_trace([(str(F(i, 10**5)), force) for i, force in enumerate(forces.split())])
 
 
+# `fchem` asks about units and signs before it answers. The library below it integrates whatever it reads.
+ONLY_FCHEM = {"in-millimetres", "tension-as-negative"}
+
+
 def trace_questions():
     """(name, text, exit, refusal code, words that the answer must show)"""
     yield "signed", signed(), 0, "", ("243/22", "275/4")
@@ -439,6 +443,9 @@ def trace_questions():
     yield "offset-hides-the-return", write_trace(lines_of, ("baseline_offset_n=-1.5,0", *CALIBRATED[1:])), 2, UNDEFINED, ("return to baseline",)
     yield "never-released", write_trace(lines_of[:2]), 2, UNDEFINED, ("return to baseline",)
     yield "going-back", write_trace([lines_of[0], lines_of[1], ("0.001", "2"), lines_of[2]]), 2, UNDEFINED, ("increase strictly",)
+    yield "in-millimetres", write_trace([("0", "-2"), ("2", "2"), ("5", "-1")]), 2, UNDEFINED, ("Check the unit", "sample=")
+    yield "tension-as-negative", write_trace([("0", "0"), ("0.002", "-2"), ("0.005", "0")]), 2, UNDEFINED, ("change the sign",)
+    yield "powers-of-ten", write_trace([("0E+00", "-2"), ("2.0E-03", "0.2e1"), ("5e-3", "-1")], CALIBRATED), 0, "", ()
     yield "half-a-calibration", write_trace(lines_of, CALIBRATED[:3]), 2, MISSING, ("area_support_m2",)
 
 

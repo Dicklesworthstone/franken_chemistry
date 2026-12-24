@@ -37,7 +37,8 @@ fn copy(from: &Path, to: &Path) {
         if entry.file_type().unwrap().is_dir() {
             copy(&entry.path(), &to.join(name));
         } else {
-            std::fs::copy(entry.path(), to.join(name)).unwrap();
+            // `fs::copy` would keep the permissions, and an export can be read-only.
+            std::fs::write(to.join(name), std::fs::read(entry.path()).unwrap()).unwrap();
         }
     }
 }
@@ -55,7 +56,11 @@ fn new_root(name: &str) -> PathBuf {
         copy(&repository().join(part), &root.join(part));
     }
     let claims = "fchem-claims.json";
-    std::fs::copy(repository().join(claims), root.join(claims)).unwrap();
+    std::fs::write(
+        root.join(claims),
+        std::fs::read(repository().join(claims)).unwrap(),
+    )
+    .unwrap();
     for (_, dir, _) in RUNS {
         std::fs::write(transcript(&root, dir), "").unwrap();
     }

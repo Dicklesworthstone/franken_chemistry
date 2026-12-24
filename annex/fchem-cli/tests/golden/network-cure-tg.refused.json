@@ -1,2 +1,2 @@
-{"args":["network","cure-tg","--no-such-flag"],"claim_class":"Refused","blake3":"77f03024aceae7898070d6e7674ef42d9d87e05f2757a37704ccedfc0ecb364f"}
-{"payload":null,"refusal":{"code":"FCHEM-ID-COMPOSITION-UNCLOSED","deciding_experiment":null,"fix":"Correct the declared recipe or process. Unsupported fields must be retained explicitly, never guessed or silently discarded.","proposed":false,"what":"unknown cure-Tg option \"--no-such-flag\""}}
+{"args":["network","cure-tg","--no-such-flag"],"claim_class":"Refused","blake3":"940734d95389f35d6850afb2ca17e4cc1e7d1a9c7d8a9635c29e414215ac7c48"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"`fchem network cure-tg --help` lists every option. Usage: fchem network cure-tg --uncured-tg-k ... --fully-cured-tg-k ... --lambda ... --validity ... --conversion ...","proposed":true,"what":"unknown option \"--no-such-flag\""}}

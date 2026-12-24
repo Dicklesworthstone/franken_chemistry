@@ -25,24 +25,13 @@ UNSTATED = "FCHEM-CLM-UNSTATED-UNCERTAINTY"
 SERVICE = "FCHEM-DUR-SERVICE-LIFE"
 TRANSITION = "FCHEM-DUR-TRANSITION-UNDECLARED"
 
-# An unrecognized argument reaches some kernels as their first positional input.
-# Those kernels give a domain refusal (exit 2). Other verbs report usage (exit 1).
-# Bind both the code and exit so that substituting a different refusal cannot pass.
-FLAG_REFUSALS = {
+# An unknown option is a usage error for every verb. So is an extra word before a complete example, unless the verb reads that
+# word as a formula or a structure. Bind both the code and exit so that substituting a different refusal cannot pass.
+STRAY_REFUSALS = {
     "formula balance": "FCHEM-ID-FORMULA-SYNTAX",
     "formula reaction": "FCHEM-ID-FORMULA-SYNTAX",
-    "meso phase-stability": OUTSIDE,
-    "migrate ledger": TRANSITION,
-    "migrate film": "FCHEM-RUNG-SOURCE-UNRESOLVED",
-    **dict.fromkeys((
-        "formulate pu", "formulate recipe", "network", "network cure-tg", "meso thermal",
-        "meso foam-thermal", "meso recharge", "meso recharge-history", "meso foam-recharge",
-    ), "FCHEM-ID-COMPOSITION-UNCLOSED"),
+    "screen melting": "FCHEM-IO-SMILES-SYNTAX",
 }
-
-# An extra word before a complete example is different from an option. The
-# recipe reader tries to open a file named stray, and screen reads a SMILES.
-STRAY_REFUSALS = {**FLAG_REFUSALS, "formulate recipe": USAGE, "screen melting": "FCHEM-IO-SMILES-SYNTAX"}
 
 
 # Two recorded decisions (FW-81.06, FW-82.04). Each one keeps the questions that are refused beside those that have an answer:
@@ -261,7 +250,7 @@ def questions(verbs, later, docs):
     for path in verbs:
         cases.append(Case("verb-help", path + ("--help",), claim="NoClaim"))
         example = verbs[path][0][len(path):]
-        for group, extra, table in (("bad-flag", ("--no-such-flag",), FLAG_REFUSALS),
+        for group, extra, table in (("bad-flag", ("--no-such-flag",), {}),
                                     ("stray", ("stray", *example), STRAY_REFUSALS)):
             code = table.get(" ".join(path), USAGE)
             cases.append(Case(group, path + extra, (1 if code == USAGE else 2,), code))
@@ -310,9 +299,14 @@ def questions(verbs, later, docs):
         ):
             cases.append(Case("melting", ("screen", "melting", *args.split()), (1 if code == USAGE else 2,), code))
     if any(path[:2] == ("decide", "touch") for path in verbs):
-        for args in ("contact 40 100", "contact 26 100 --seconds 90", "recharge 27 100 --threshold 0.85",
-                     "recharge 33 100 --supercooling 8", "contact 26 100 --errors -0.1 0"):
+        exact = "--errors 0 0 --supercooling"
+        for args in ("contact 40 100 --errors 0 0", "contact 26 100 --errors 0 0 --seconds 90",
+                     f"recharge 27 100 {exact} 4 --supercooling-error 0 --threshold 0.85",
+                     f"recharge 33 100 {exact} 8 --supercooling-error 0", "contact 26 100 --errors -0.1 0"):
             cases.append(Case("touch", ("decide", "touch", *args.split()), (2,), OUTSIDE))
+        for args, code in (("contact 26 100", UNSTATED), ("recharge 27 100 --errors 0.1 1", "FCHEM-PROT-SUPERCOOL-UNMODELLED"),
+                           ("recharge 27 100 --errors 0.1 1 --supercooling 4", UNSTATED)):
+            cases.append(Case("touch", ("decide", "touch", *args.split()), (2,), code))
         for args in ("contact 26", "contact 26 100 5", "contact 26C 100", "contact 26 100 --errors 0.1",
                      "contact 26 100 --errors 0.1 1 --errors 0.1 1", "contact 26 100 --supercooling 1",
                      "recharge 27 100 --seconds 60"):

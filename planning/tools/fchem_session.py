@@ -33,7 +33,7 @@ TOUCH = {
         ("Indeterminate", "rival", "2884767/6250000", "-427513/3125000", "265039/250000"),
     "contact 23.5 88 --errors 0.1 1":
         ("Satisfied", "rival", "7162587/12500000", "2816237/12500000", "11486237/12500000"),
-    "recharge 27.10 100 --supercooling 4 --supercooling-error 0.10":
+    "recharge 27.10 100 --errors 0 0 --supercooling 4 --supercooling-error 0.10":
         ("Indeterminate", "meets", "1077/100000", "-3003/100000", "2579/50000"),
 }
 

@@ -15,7 +15,7 @@ const PARITY: &str = include_str!("data/decide_touch_parity.tsv");
 const OUTSIDE: &str = "FCHEM-RUNG-OUT-OF-DOMAIN";
 const USAGE: &str = "FCHEM-IO-SCHEMA-INVALID";
 const CONTACT: &str = "contact 26.19 113.4 --errors 0.20 2";
-const RECHARGE: &str = "recharge 27.10 100 --supercooling 4 --supercooling-error 0.10";
+const RECHARGE: &str = "recharge 27.10 100 --errors 0 0 --supercooling 4 --supercooling-error 0.10";
 
 fn ask(question: &str) -> Ran {
     let words: Vec<&str> = ["decide", "touch"]
@@ -243,14 +243,14 @@ fn every_question_agrees_with_the_python_program() {
     assert_valid(&lines);
 }
 
-/// Planted defects: a program that drops an input must not pass the comparison above.
+/// Planted defects: a program that takes an input as zero must not pass the comparison above.
 #[test]
-fn a_dropped_input_fails_the_comparison() {
+fn an_input_taken_as_zero_fails_the_comparison() {
     let without = |question: &str, flag: &str, values: usize| {
         let mut words: Vec<&str> = question.split(' ').collect();
         let at = words.iter().position(|word| *word == flag)?;
-        words.drain(at..=at + values);
-        Some(words.join(" "))
+        words[at + 1..=at + values].fill("0");
+        Some(words.join(" ")).filter(|changed| changed != question)
     };
     for (flag, values) in [
         ("--errors", 2),
@@ -260,7 +260,10 @@ fn a_dropped_input_fails_the_comparison() {
         let (mut asked, mut caught) = (0, 0);
         for row in rows().iter().filter(|row| row.answer.is_some()) {
             // Without its supercooling, a question about its error would be refused for another reason.
-            if flag == "--supercooling" && row.question.contains("--supercooling-error") {
+            if flag == "--supercooling"
+                && !row.question.contains("--supercooling-error 0 ")
+                && !row.question.ends_with("--supercooling-error 0")
+            {
                 continue;
             }
             let Some(changed) = without(row.question, flag, values) else {
@@ -280,7 +283,7 @@ fn a_dropped_input_fails_the_comparison() {
         .into_iter()
         .find(|row| row.question == CONTACT)
         .unwrap();
-    let ignored = ask("contact 26.19 113.4");
+    let ignored = ask("contact 26.19 113.4 --errors 0 0");
     assert_eq!(ignored.text("payload.verdict"), Some("Satisfied"));
     assert!(difference(&honest, &ignored).is_err());
 }
@@ -323,14 +326,95 @@ fn the_readme_questions_say_what_would_settle_them() {
     assert_valid(&[contact.line, recharge.line]);
 }
 
+/// fc-bd-001-9oke9: a missing error and a missing supercooling counted as zero, and the verdict looked firm.
+#[test]
+fn a_value_that_is_not_given_is_asked_for() {
+    let (unstated, cold) = (
+        "FCHEM-CLM-UNSTATED-UNCERTAINTY",
+        "FCHEM-PROT-SUPERCOOL-UNMODELLED",
+    );
+    let mut lines = Vec::new();
+    for (question, code, missing) in [
+        ("contact 26.19 103.4", unstated, &["--errors"][..]),
+        (
+            "contact 26.19 103.4 --reference-errors 0.1 1",
+            unstated,
+            &["--errors"],
+        ),
+        (
+            "recharge 27.10 103.4",
+            cold,
+            &["--errors", "--supercooling", "--supercooling-error"],
+        ),
+        (
+            "recharge 27.10 103.4 --errors 0.1 1",
+            cold,
+            &["--supercooling", "--supercooling-error"],
+        ),
+        (
+            "recharge 27.10 103.4 --errors 0.1 1 --supercooling 4",
+            unstated,
+            &["--supercooling-error"],
+        ),
+        (
+            "recharge 27.10 103.4 --supercooling 4 --supercooling-error 0.1",
+            unstated,
+            &["--errors"],
+        ),
+    ] {
+        let ran = ask(question);
+        assert_eq!((ran.exit, ran.code()), (2, code), "{}", ran.line);
+        let named: Vec<String> = missing.iter().map(|flag| format!("`{flag}`")).collect();
+        let fix = ran.text("refusal.fix").unwrap();
+        let start = format!("Add {}. ", named.join(", "));
+        assert!(fix.starts_with(&start), "{question}: {fix}");
+        assert!(ran.line.contains("PROT-DSC-02"), "{}", ran.line);
+        assert_eq!(
+            ran.line.contains("PROT-DSC-60"),
+            question.starts_with("recharge"),
+            "{}",
+            ran.line
+        );
+        lines.push(ran.line);
+    }
+    // A caller who wants to know what holds for exact values says so.
+    for (question, verdict) in [
+        ("contact 26.19 103.4 --errors 0 0", "Violated"),
+        ("contact 26.19 103.4 --errors 0.5 5", "Indeterminate"),
+        (
+            "recharge 27.10 103.4 --errors 0 0 --supercooling 0 --supercooling-error 0",
+            "Satisfied",
+        ),
+    ] {
+        let ran = ask(question);
+        assert_eq!(ran.text("payload.verdict"), Some(verdict), "{}", ran.line);
+        lines.push(ran.line);
+    }
+    // The answer says that the reference foam counts as exact, unless it was given errors.
+    let declared = "its values count as exact";
+    assert!(ask(CONTACT).line.contains(declared));
+    let measured = ask(&format!("{CONTACT} --reference-errors 0.1 1"));
+    assert_eq!(measured.exit, 0, "{}", measured.line);
+    assert!(!measured.line.contains(declared), "{}", measured.line);
+    assert_valid(&lines);
+}
+
 #[test]
 fn bad_questions_are_refused_by_kind() {
     let mut lines = Vec::new();
     for (question, exit, code) in [
-        ("contact 40 100", 2, OUTSIDE),
-        ("contact 26 100 --seconds 90", 2, OUTSIDE),
-        ("recharge 27 100 --threshold 0.85", 2, OUTSIDE),
-        ("recharge 33 100 --supercooling 8", 2, OUTSIDE),
+        ("contact 40 100 --errors 0 0", 2, OUTSIDE),
+        ("contact 26 100 --errors 0 0 --seconds 90", 2, OUTSIDE),
+        (
+            "recharge 27 100 --errors 0 0 --supercooling 4 --supercooling-error 0 --threshold 0.85",
+            2,
+            OUTSIDE,
+        ),
+        (
+            "recharge 33 100 --errors 0 0 --supercooling 8 --supercooling-error 0",
+            2,
+            OUTSIDE,
+        ),
         ("contact 26 100 --errors -0.1 0", 2, OUTSIDE),
         ("contact 26", 1, USAGE),
         ("contact 26 100 5", 1, USAGE),

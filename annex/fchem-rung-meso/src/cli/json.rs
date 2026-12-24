@@ -68,15 +68,19 @@ pub fn body_json(body: &ThermalBody) -> String {
     )
 }
 
+/// What `in_si_units` cannot find out.
+pub(crate) const DENSITIES: &str = "temperatures in K and densities in kg/m^3; a density given in g/cm^3 is found only in a solid that conducts heat well, such as aluminium or steel, and only if the temperature domain reaches 273 K";
+
 /// Single body, with no assumed partner, dwell time or contact response.
 pub fn properties_json(body: &ThermalBody) -> String {
     format!(
         concat!(
             r#"{{"schema":"fchem.thermal.v1","ok":true,"operation":"properties","authority":"unadmitted","model_status":"Estimated","grants":[],"#,
             r#""scope":"constant sensible bulk properties over the declared temperature range","admitted":false,"#,
-            r#""model":{{"independent_input_box":true,"product_prediction":false,"latent_heat_model":false,"duration_forecast":false}},"#,
+            r#""model":{{"assumptions":{},"independent_input_box":true,"product_prediction":false,"latent_heat_model":false,"duration_forecast":false}},"#,
             r#""inputs":{},"properties":{{"effusivity":{},"diffusivity":{}}}}}"#
         ),
+        strings([DENSITIES].into_iter()),
         body_json(body),
         interval_json(body.effusivity(), "W s^(1/2)/(m^2 K)"),
         quantity(body.diffusivity_m2_s(), "m^2/s"),
@@ -92,6 +96,7 @@ pub fn contact_json(result: &ContactResult) -> String {
             "perfect thermal contact",
             "independent declared input supports",
             "no phase change, contact resistance, convection, radiation or perfusion",
+            DENSITIES,
         ]
         .into_iter(),
     );

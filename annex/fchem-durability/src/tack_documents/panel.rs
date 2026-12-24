@@ -313,9 +313,10 @@ impl PanelDocuments {
             let mut visits = Vec::new();
             for cp in &checkpoints {
                 let binding = bindings.remove(&(specimen, cp.label)).ok_or_else(|| {
-                    path_refusal(
-                        "missing planned visit; supply the withdrawal or declare its absence",
-                    )
+                    path_refusal(format!(
+                        "missing planned visit of specimen {specimen:?} at {:?}; supply the withdrawal or declare its absence",
+                        cp.label
+                    ))
                 })?;
                 visits.push(match binding {
                     Binding::Missing(reason) => {
@@ -328,7 +329,10 @@ impl PanelDocuments {
                     }
                     Binding::Trace { site, source } => {
                         let doc = remaining.remove(source).ok_or_else(|| {
-                            path_refusal(format!("missing or reused withdrawal {source:?}"))
+                            path_refusal(format!(
+                                "missing or reused withdrawal {source:?}, planned for specimen {specimen:?} at {:?}",
+                                cp.label
+                            ))
                         })?;
                         match &doc.location {
                             Some(location) => TackVisit::RecordedWithdrawal {

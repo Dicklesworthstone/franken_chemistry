@@ -1,0 +1,4 @@
+EXAMPLE DATASHEET. INVENTED VALUES, NOT A REAL PRODUCT.
+Polyether polyol for flexible slabstock foam, nominal functionality 3.
+Hydroxyl number: 54.5 to 57.5 mg KOH/g, nominal 56.
+Revision: example-1

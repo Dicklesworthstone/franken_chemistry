@@ -208,8 +208,8 @@ fn a_changed_number_or_code_names_its_verb() {
     assert!(said.starts_with("network cure-tg: byte "), "{said}");
     let said = plant(
         "network.refused.json",
-        "FCHEM-ID-COMPOSITION-UNCLOSED",
-        "FCHEM-ID-COMPOSITION-OPEN",
+        "FCHEM-IO-SCHEMA-INVALID",
+        "FCHEM-IO-SCHEMA-BROKEN",
     );
     assert!(said.starts_with("network: byte "), "{said}");
 

@@ -185,6 +185,81 @@ fn finite_growth_is_applied_after_nucleation_and_keeps_its_domain() {
     assert!(refused.output.contains("FCHEM-RUNG-OUT-OF-DOMAIN"));
 }
 
+/// 17 to 27 °C is 290.15 to 300.15 K. No result depends on the temperature, only on whether it lies in the domains, so
+/// the answer would look the same.
+#[test]
+fn temperatures_in_celsius_are_refused_and_named() {
+    let refused = |args: &[String], flag: &str, fix: &str| {
+        let outcome = cli::execute(args);
+        assert_eq!(outcome.exit_code, 2, "{}", outcome.output);
+        for text in ["FCHEM-RUNG-OUT-OF-DOMAIN", &format!("{flag}: "), fix] {
+            assert!(outcome.output.contains(text), "{text}: {}", outcome.output);
+        }
+    };
+    let domains = ["--rate-temperature-domain", "--thermal-temperature-domain"];
+    for flag in domains {
+        let mut args = fixture();
+        replace(&mut args, flag, "17", "27");
+        refused(&args, flag, "17 to 27 °C is 290.15 to 300.15 K");
+    }
+    let mut args = fixture();
+    replace(&mut args, "--temperature-k", "22", "22");
+    refused(&args, "--temperature-k", "22 °C is 295.15 K");
+    let mut args = fixture();
+    let growth = args.iter().position(|v| v == "--growth").unwrap();
+    args.splice(
+        growth + 1..growth + 2,
+        words(&["linear", "1", "1", "illustrative", "growth", "17", "27"]),
+    );
+    refused(&args, "--growth linear", "17 to 27 °C is");
+    // The coldest range that is taken.
+    let mut args = fixture();
+    for flag in domains {
+        replace(&mut args, flag, "100", "150");
+    }
+    replace(&mut args, "--temperature-k", "150", "150");
+    success(&args);
+}
+
+/// A class of 5 µm beside a reference in metres would crystallize 10^18 times as fast: a full recharge, from a slip.
+#[test]
+fn radii_in_micrometres_are_refused_and_named() {
+    let class = |args: &mut [String], metres: &str| {
+        let at = args.iter().position(|v| v == "--class").unwrap();
+        assert_eq!(args[at + 3..at + 5], ["0.000005", "0.000005"]);
+        args[at + 3..at + 5].fill(metres.into());
+    };
+    let refused = |args: &[String], flag: &str| {
+        let outcome = cli::execute(args);
+        assert_eq!(outcome.exit_code, 2, "{}", outcome.output);
+        for text in [
+            "FCHEM-RUNG-OUT-OF-DOMAIN",
+            &format!("{flag}: a radius of 5 m is too large"),
+            "5 µm is 0.000005 m, and 5 mm is 0.005 m",
+        ] {
+            assert!(outcome.output.contains(text), "{text}: {}", outcome.output);
+        }
+    };
+    let mut args = fixture();
+    replace(&mut args, "--rate-radius-domain", "0.000001", "5");
+    refused(&args, "--rate-radius-domain");
+    let mut args = fixture();
+    class(&mut args, "5");
+    refused(&args, "--class");
+    let mut args = fixture();
+    let at = args
+        .iter()
+        .position(|v| v == "--reference-radius-m")
+        .unwrap();
+    args[at + 1] = "5".into();
+    refused(&args, "--reference-radius-m");
+    // The largest that is taken.
+    let mut args = fixture();
+    class(&mut args, "0.01");
+    replace(&mut args, "--rate-radius-domain", "0.000001", "0.01");
+    success(&args);
+}
+
 #[test]
 fn recharge_refuses_thermal_feedback_relaxation_and_extrapolation() {
     for (flag, lo, hi) in [

@@ -72,14 +72,15 @@ impl BodyOptions {
     }
 
     fn build(self, prefix: &str) -> Result<ThermalBody> {
-        ThermalBody::new(
+        let body = ThermalBody::new(
             self.k.ok_or_else(|| missing(&format!("--{prefix}-k")))?,
             self.rho
                 .ok_or_else(|| missing(&format!("--{prefix}-rho")))?,
             self.cp.ok_or_else(|| missing(&format!("--{prefix}-cp")))?,
             self.temperature_domain
                 .ok_or_else(|| missing(&format!("--{prefix}-temperature-domain")))?,
-        )
+        )?;
+        super::in_si_units(body, &format!("{prefix}-"))
     }
 }
 
@@ -236,11 +237,11 @@ impl<'a> Options<'a> {
                         "--counterface-temperature-k" => &mut contact.counterface_temperature,
                         _ => &mut contact.time,
                     };
-                    set_once(
-                        target,
-                        sourced(take(arguments, &mut cursor, 4, flag)?)?,
-                        flag,
-                    )?;
+                    let value = sourced(take(arguments, &mut cursor, 4, flag)?)?;
+                    if flag != "--contact-time-s" {
+                        super::in_kelvin(flag, value.bounds())?;
+                    }
+                    set_once(target, value, flag)?;
                 }
                 "--observed-contact-window" => {
                     contact.requested = true;
@@ -321,7 +322,7 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         concat!(
             r#"{{"schema":"fchem.foam-thermal.v1","ok":true,"authority":"unadmitted","model_status":"Estimated","grants":[],"#,
             r#""scope":"conditional effective bulk foam thermal properties and ideal contact diagnostics","binding_scope":"formulation, selected final composition and caller-declared specimen/state","#,
-            r#""foam":{},"thermal_card":{},"selected_article":{},"implied_bulk_volume":{},"contact_inputs":{},"ideal_contact":{},"observed_contact":{}}}"#
+            r#""foam":{},"thermal_card":{},"selected_article":{},"implied_bulk_volume":{},"contact_inputs":{},"ideal_contact":{},"observed_contact":{},"assumptions":{}}}"#
         ),
         compiled.output,
         card_json(bound.card()),
@@ -330,6 +331,7 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         contact_inputs,
         ideal_contact,
         observed_contact,
+        strings([thermal::DENSITIES].into_iter()),
     ))
 }
 

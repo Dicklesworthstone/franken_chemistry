@@ -22,6 +22,7 @@ use fchem_rung_meso::film_migration::molar::{
 };
 use fchem_rung_meso::film_migration::{FilmGeometry, FilmReservoir, SelectedCoefficient};
 use fchem_rung_meso::migration::FixedDomain;
+use fchem_rung_network::digits;
 
 pub struct CliOutcome {
     pub output: String,
@@ -181,6 +182,41 @@ fn fields(row: &[&str], n: usize) -> Result<()> {
 fn q(value: &str) -> Result<Rational> {
     value.parse()
 }
+
+/// Ask when the film is thicker than 1 cm. A thickness in µm or mm would be read as metres. Then almost nothing gets
+/// through, and the answer looks as if the film held everything back.
+fn in_metres(thickness: Rational) -> Result<Rational> {
+    if thickness > Rational::new(1, 100)? {
+        let part = |of: i128| thickness.checked_div(Rational::integer(of));
+        let (from_um, from_mm) = (part(1_000_000)?, part(1000)?);
+        return Err(Refusal::new(
+            RefusalCode::NetworkDomain,
+            format!(
+                "geometry: THICKNESS_M is {thickness} m, and this command takes a film up to 1/100 m"
+            ),
+            format!(
+                "Give the thickness in metres. {thickness} µm is {from_um} m, and {thickness} mm is {from_mm} m."
+            ),
+        ));
+    }
+    Ok(thickness)
+}
+
+/// Ask when a temperature is below 150 K, which is most often in °C. `row` starts the line that gives it.
+fn in_kelvin(row: &str, temperature: Rational) -> Result<Rational> {
+    if temperature < Rational::integer(150) {
+        let kelvin = temperature.checked_add(Rational::new(27315, 100)?)?;
+        let (celsius, kelvin) = (digits(temperature), digits(kelvin));
+        return Err(Refusal::new(
+            RefusalCode::NetworkDomain,
+            format!(
+                "{row}: TEMPERATURE_K is {celsius} K, and this command takes a film from 150 K on"
+            ),
+            format!("Give every temperature in kelvin. {celsius} °C is {kelvin} K."),
+        ));
+    }
+    Ok(temperature)
+}
 fn sourced(lo: &str, hi: &str, kind: &str, source: &str) -> Result<QuantityInput> {
     let bounds = RationalInterval::new(q(lo)?, q(hi)?)?;
     match kind {
@@ -310,13 +346,14 @@ fn parse_transport(text: &str, checkpoint: &MigrantState) -> Result<Prepared> {
                 let cells = f[3]
                     .parse::<usize>()
                     .map_err(|_| invalid("cell count must be an integer"))?;
+                let (thickness, temperature) = (in_metres(q(f[2])?)?, in_kelvin(f[0], q(f[4])?)?);
                 once(
                     &mut geometry,
                     (
                         q(f[1])?,
-                        q(f[2])?,
+                        thickness,
                         cells,
-                        q(f[4])?,
+                        temperature,
                         f[5].to_owned(),
                         f[6].to_owned(),
                     ),

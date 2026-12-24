@@ -700,7 +700,7 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         path: &["meso", "phase-stability"],
-        usage: "fchem meso phase-stability --segments N1 N2 [N3] --chi CHI12 [CHI13 CHI23] --feed PHI1 PHI2 [PHI3] --source TEXT",
+        usage: "fchem meso phase-stability --segments N1 N2 [N3] --chi CHI12 [CHI13 CHI23] --feed PHI1 PHI2 [PHI3] --source TEXT [--max-boxes COUNT]",
         summary: "Whether a blend stays one phase (Flory-Huggins)",
         example: &[
             "--segments", "100", "100", "--chi", "0.05", "--feed", "1/2", "1/2",
@@ -802,7 +802,7 @@ pub const VERBS: &[Verb] = &[
         path: &["decide", "touch", "recharge"],
         usage: decide::RECHARGE_USAGE,
         summary: "Whether a foam gives back enough of its fusion heat overnight",
-        example: &["27.10", "100", "--supercooling", "4", "--supercooling-error", "0.10"],
+        example: &["27.10", "100", "--errors", "0", "0", "--supercooling", "4", "--supercooling-error", "0.10"],
         class: ClaimClass::Estimated,
         explicits: TOUCH,
         stamp: p::TOUCH_RECHARGE,

@@ -952,7 +952,7 @@ fchem meso foam-thermal --illustrative | fchem meso foam-thermal [options] --foa
 - **Regime:** the applicability ranges the inputs declare; the command refuses outside them
 - **Uncertainty:** declared input ranges only; the error of the model is not estimated
 - **Reads:** the files you name
-- **Payload:** `schema`, `ok`, `authority`, `model_status`, `grants`, `scope`, `binding_scope`, `foam`, `thermal_card`, `selected_article`, `implied_bulk_volume`, `contact_inputs`, `ideal_contact`, `observed_contact`
+- **Payload:** `schema`, `ok`, `authority`, `model_status`, `grants`, `assumptions`, `scope`, `binding_scope`, `foam`, `thermal_card`, `selected_article`, `implied_bulk_volume`, `contact_inputs`, `ideal_contact`, `observed_contact`
 - **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-GYM-WITNESS-SCOPE`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-COMPOSITION`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-SCALE-SEPARATION`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-RUNG-ENDPOINT`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
 ```console
@@ -996,6 +996,9 @@ implied_bulk_volume.quantity                              ≈0.00320657 m^3
 
 scope
   - conditional effective bulk foam thermal properties and ideal contact diagnostics
+
+assumptions
+  - temperatures in K and densities in kg/m^3; a density given in g/cm^3 is found only in a solid that conducts heat well, such as aluminium or steel, and only if the temperature domain reaches 273 K
 
 The JSON output (--format json) has more detail, also on: model_status, binding_scope, foam, thermal_card, implied_bulk_volume (part), contact_inputs, ideal_contact (part)
 ```
@@ -1140,7 +1143,7 @@ The JSON output (--format json) has more detail, also on: model_status, evidence
 Whether a blend stays one phase (Flory-Huggins).
 
 ```text
-fchem meso phase-stability --segments N1 N2 [N3] --chi CHI12 [CHI13 CHI23] --feed PHI1 PHI2 [PHI3] --source TEXT
+fchem meso phase-stability --segments N1 N2 [N3] --chi CHI12 [CHI13 CHI23] --feed PHI1 PHI2 [PHI3] --source TEXT [--max-boxes COUNT]
 ```
 
 - **Claim class:** `Estimated`
@@ -1340,7 +1343,7 @@ The JSON output (--format json) has more detail, also on: target, tm_K_exact, re
 Whether a rival foam takes up more heat on touch than the reference foam.
 
 ```text
-fchem decide touch contact MELTING_C FUSION_J_G [--errors K J_G] [--reference-errors K J_G] [--seconds 60|1800|28800]
+fchem decide touch contact MELTING_C FUSION_J_G --errors K J_G [--reference-errors K J_G] [--seconds 60|1800|28800]
 ```
 
 - **Claim class:** `Estimated`
@@ -1348,7 +1351,7 @@ fchem decide touch contact MELTING_C FUSION_J_G [--errors K J_G] [--reference-er
 - **Uncertainty:** the error ranges on the command line; the error of the slab model is not included
 - **Reads:** its arguments only
 - **Payload:** `schema`, `question`, `requirement`, `verdict`, `at_center`, `difference`, `flipping`, `distance_to_change`, `inputs`, `source`, `limitations`
-- **Refuses with:** `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-OVERFLOW`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SOURCE-UNRESOLVED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
+- **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-OVERFLOW`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SOURCE-UNRESOLVED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
 ```console
 $ fchem decide touch contact 26.19 113.4 --errors 0.20 2
@@ -1393,6 +1396,7 @@ limitations
   - The error of the model itself is unknown and not included. The verdict holds for this model and these error ranges only.
   - Each settles_at assumes that the center values stay as given. A new measurement with another center value is a new question.
   - Each distance_to_change moves one input with every other at its center value, without the allowance. Errors that act together can change the answer sooner.
+  - The reference is the foam that the study declares, so its values count as exact. For a real reference foam give --reference-errors.
   - Heat taken up is not a comfort or coolness rating.
 
 The JSON output (--format json) has more detail, also on: question, inputs, source
@@ -1403,7 +1407,7 @@ The JSON output (--format json) has more detail, also on: question, inputs, sour
 Whether a foam gives back enough of its fusion heat overnight.
 
 ```text
-fchem decide touch recharge MELTING_C FUSION_J_G [--errors K J_G] [--supercooling K] [--supercooling-error K] [--threshold 0.8|0.9|0.95]
+fchem decide touch recharge MELTING_C FUSION_J_G --errors K J_G --supercooling K --supercooling-error K [--threshold 0.8|0.9|0.95]
 ```
 
 - **Claim class:** `Estimated`
@@ -1411,10 +1415,10 @@ fchem decide touch recharge MELTING_C FUSION_J_G [--errors K J_G] [--supercoolin
 - **Uncertainty:** the error ranges on the command line; the error of the slab model is not included
 - **Reads:** its arguments only
 - **Payload:** `schema`, `question`, `requirement`, `verdict`, `at_center`, `difference`, `flipping`, `distance_to_change`, `inputs`, `source`, `limitations`
-- **Refuses with:** `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-OVERFLOW`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SOURCE-UNRESOLVED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
+- **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-SUPERCOOL-UNMODELLED`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SOURCE-UNRESOLVED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
 ```console
-$ fchem decide touch recharge 27.10 100 --supercooling 4 --supercooling-error 0.10
+$ fchem decide touch recharge 27.10 100 --errors 0 0 --supercooling 4 --supercooling-error 0.10
 fchem decide touch recharge
 Estimated | not admitted | annex:fchem
 
@@ -2086,7 +2090,7 @@ saved_by.fchem_version     0.1.0
 saved_by.git_rev           77373488f1c647ab263fbb577b4f66a369f418ac-dirty
 saved_by.toolchain         nightly-2026-08-31
 replayed_by.fchem_version  0.1.0
-replayed_by.git_rev        1d068e99ee0ea611d3367c4e3b8a284e016fb36f-dirty
+replayed_by.git_rev        (the commit of your fchem)
 replayed_by.toolchain      nightly-2026-08-31
 difference_count           0
 differences                none
@@ -2120,7 +2124,7 @@ description_changed        none
 | `FCHEM-CLM-SOURCE-DOUBLE-COUNT` | `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-SYNTHETIC-PROVENANCE` | `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-UNIT-SENSITIVITY` | `journey run` | The refusal carries the reason. |
-| `FCHEM-CLM-UNSTATED-UNCERTAINTY` | `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `migrate ledger`, `migrate film`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
+| `FCHEM-CLM-UNSTATED-UNCERTAINTY` | `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso foam-recharge`, `migrate ledger`, `migrate film`, `decide touch contact`, `decide touch recharge`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-VERIFIER-DENY` | `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-VVREG-CAP` | `journey run` | The refusal carries the reason. |
 | `FCHEM-DATA-AXES-MISSING` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
@@ -2181,7 +2185,7 @@ description_changed        none
 | `FCHEM-PROT-EXTRACT-UNDEFINED` | `tack trace`, `tack panel`, `journey run` | Condition outside the card's box; rule undefined on the trace. Decided by: Admitted condition; new card or task |
 | `FCHEM-PROT-NO-CONDITIONING` | `journey run` | "Conformant" without a pinned licensed edition; card edited after first run; missing representation field or conditioning. Decided by: InspiredBy; new id; supply the field |
 | `FCHEM-PROT-SCALE-SEPARATION` | `meso thermal`, `meso foam-thermal`, `journey run` | Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review). Decided by: The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series |
-| `FCHEM-PROT-SUPERCOOL-UNMODELLED` | `decide touch joint` | Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review). Decided by: The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series |
+| `FCHEM-PROT-SUPERCOOL-UNMODELLED` | `decide touch recharge`, `decide touch joint` | Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review). Decided by: The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series |
 | `FCHEM-PROT-TAIL-UNBOUNDED` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
 | `FCHEM-RUNG-DIFFUSION-KIND` | `migrate film`, `journey run` | The refusal carries the reason. |
 | `FCHEM-RUNG-ENDPOINT` | `meso thermal`, `meso foam-thermal`, `journey run` | The refusal carries the reason. |

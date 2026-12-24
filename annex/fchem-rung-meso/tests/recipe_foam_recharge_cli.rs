@@ -660,6 +660,68 @@ fn class_specific_stage_growth_changes_only_the_selected_class_and_its_latent_in
     assert!(refusal(&args).contains("duplicate stage/class growth duration"));
 }
 
+/// Each option that takes a temperature, with the place of its lower bound.
+#[test]
+fn temperatures_in_celsius_are_refused_for_every_option() {
+    let mut whole = command();
+    let stage = [
+        "--stage-growth-linear",
+        "warm",
+        "large",
+        "90",
+        "90",
+        "illustrative",
+        "growth",
+        "290",
+        "300",
+    ];
+    insert_before(&mut whole, "--foam", words(&stage));
+    let answered = cli::execute(&whole);
+    assert_eq!(answered.exit_code, 0, "{}", answered.output);
+    for (flag, place) in [
+        ("--thermal-reduction", 2),
+        ("--stage", 6),
+        ("--hazard", 4),
+        ("--growth-linear", 6),
+        ("--stage-growth-linear", 7),
+    ] {
+        let mut args = whole.clone();
+        let place = at(&args, flag) + place;
+        let kelvin = args[place].parse::<f64>().unwrap();
+        assert!((290.0..=300.0).contains(&kelvin), "{flag}: {kelvin}");
+        args[place] = "17".into();
+        args[place + 1] = "27".into();
+        let output = refusal(&args);
+        for text in [
+            "FCHEM-RUNG-OUT-OF-DOMAIN",
+            &format!("{flag}: 17 to 27 K"),
+            "17 to 27 °C is 290.15 to 300.15 K",
+        ] {
+            assert!(output.contains(text), "{text}: {output}");
+        }
+    }
+}
+
+#[test]
+fn radii_in_micrometres_are_refused_for_every_option() {
+    // The class, and the reference and the range of a hazard card.
+    for (flag, place) in [("--class", 4), ("--hazard", 3), ("--hazard", 7)] {
+        let mut args = command();
+        let place = at(&args, flag) + place;
+        let metres = args[place].parse::<f64>().unwrap();
+        assert!((1e-6..=5e-6).contains(&metres), "{flag}: {metres}");
+        args[place] = "5".into();
+        let output = refusal(&args);
+        for text in [
+            "FCHEM-RUNG-OUT-OF-DOMAIN",
+            &format!("{flag}: a radius of 5 m is too large"),
+            "5 µm is 0.000005 m",
+        ] {
+            assert!(output.contains(text), "{text}: {output}");
+        }
+    }
+}
+
 #[test]
 fn stage_growth_override_rejects_unknown_keys_and_an_uncovered_stage_temperature() {
     for (stage, class, t_hi) in [

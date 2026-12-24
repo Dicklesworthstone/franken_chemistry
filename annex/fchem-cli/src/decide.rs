@@ -13,10 +13,15 @@ use crate::envelope::{Outcome, Refused};
 use crate::json;
 use crate::sources::Sources;
 
-pub(crate) const CONTACT_USAGE: &str = "fchem decide touch contact MELTING_C FUSION_J_G [--errors K J_G] [--reference-errors K J_G] [--seconds 60|1800|28800]";
-pub(crate) const RECHARGE_USAGE: &str = "fchem decide touch recharge MELTING_C FUSION_J_G [--errors K J_G] [--supercooling K] [--supercooling-error K] [--threshold 0.8|0.9|0.95]";
+pub(crate) const CONTACT_USAGE: &str = "fchem decide touch contact MELTING_C FUSION_J_G --errors K J_G [--reference-errors K J_G] [--seconds 60|1800|28800]";
+pub(crate) const RECHARGE_USAGE: &str = "fchem decide touch recharge MELTING_C FUSION_J_G --errors K J_G --supercooling K --supercooling-error K [--threshold 0.8|0.9|0.95]";
 
 const PLACES: u32 = 6;
+const ERRORS: (&str, &str) = (
+    "--errors",
+    "the errors of the melting point and the fusion heat",
+);
+const COMFORT: &str = "Heat taken up is not a comfort or coolness rating.";
 
 /// A JSON number with six decimals. `numerator` is in millionths.
 fn millionths(numerator: i128) -> String {
@@ -131,7 +136,46 @@ impl<'a> Asked<'a> {
             .map_err(|_| self.wrong(format!("{text:?} is not a plain decimal number")))
     }
 
-    /// The numbers after a flag. A flag that is absent gives zeros.
+    /// Refuse a question that lacks a value which only a measurement gives. A zero would say that the value is exact, and the
+    /// verdict would look firmer than the data are.
+    fn needs(&self, values: &[(&str, &str)]) -> Result<(), Refused> {
+        let absent = |(flag, _): &&(&str, &str)| !self.flags.contains_key(flag);
+        let missing: Vec<&(&str, &str)> = values.iter().filter(absent).collect();
+        if missing.is_empty() {
+            return Ok(());
+        }
+        let list = |part: fn(&(&str, &str)) -> String| {
+            let parts: Vec<String> = missing.iter().map(|value| part(value)).collect();
+            parts.join(", ")
+        };
+        let cold = missing.iter().any(|(flag, _)| *flag == "--supercooling");
+        let code = if cold {
+            "FCHEM-PROT-SUPERCOOL-UNMODELLED"
+        } else {
+            "FCHEM-CLM-UNSTATED-UNCERTAINTY"
+        };
+        let mut refused = Refused::typed(
+            code,
+            format!("not given: {}", list(|(_, what)| (*what).to_owned())),
+            format!(
+                "Add {}. A 0 asks what would hold if a value were exact. Usage: {}",
+                list(|(flag, _)| format!("`{flag}`")),
+                self.usage
+            ),
+        );
+        refused.deciding = Some(
+            "Melting and freezing of the same lot by DSC, each value with its uncertainty."
+                .to_owned(),
+        );
+        refused.protocols = ["PROT-DSC-02", "PROT-DSC-60"]
+            .iter()
+            .take(if self.usage == RECHARGE_USAGE { 2 } else { 1 })
+            .map(|name| (*name).to_owned())
+            .collect();
+        Err(refused)
+    }
+
+    /// The numbers after a flag. A flag that is absent gives zeros, so a question that must have it calls `needs` first.
     fn numbers<const N: usize>(&self, flag: &str) -> Result<[Rational; N], Refused> {
         let mut out = [Rational::ZERO; N];
         for (slot, text) in out
@@ -174,7 +218,7 @@ struct Question<'a> {
     units: &'a str,
     /// Members of the `inputs` object, with their JSON values.
     inputs: Vec<(&'a str, String)>,
-    limitation: &'a str,
+    limitations: Vec<&'a str>,
 }
 
 fn record(question: &Question<'_>, foam: &Foam, decision: &Decision) -> Outcome {
@@ -198,14 +242,14 @@ fn record(question: &Question<'_>, foam: &Foam, decision: &Decision) -> Outcome 
         .iter()
         .map(unknown)
         .collect::<Result<Vec<_>, _>>()?;
-    let limitations = [
+    let mut limitations = vec![
         "The heat and recharge values are a table. A Python slab model computed it for one assumed scenario; no Rust kernel did. The assumptions are in the scenario file.",
         "The range includes difference.allowance, the largest error found when the table was checked against the same model on a finer grid. It was measured at those points and is not a bound.",
         "The error of the model itself is unknown and not included. The verdict holds for this model and these error ranges only.",
         "Each settles_at assumes that the center values stay as given. A new measurement with another center value is a new question.",
         "Each distance_to_change moves one input with every other at its center value, without the allowance. Errors that act together can change the answer sooner.",
-        question.limitation,
     ];
+    limitations.extend(&question.limitations);
     Ok(format!(
         "{{\"schema\":\"fchem.decide-touch.v1\",\"question\":{},\"requirement\":{},\"verdict\":{},\"at_center\":{},\"difference\":{{\"units\":{},\"center\":{},\"allowance\":{},\"lo\":{},\"hi\":{},\"exact_center\":{},\"exact_lo\":{},\"exact_hi\":{}}},\"flipping\":[{}],\"distance_to_change\":{{{}}},\"inputs\":{{{}}},\"source\":{{\"grid\":{},\"grid_blake3\":{},\"scenario\":{},\"scenario_blake3\":{},\"computed_by\":{},\"model\":{}}},\"limitations\":{}}}",
         json::string(question.name),
@@ -238,6 +282,7 @@ pub(crate) fn contact(args: &[String], _sources: &Sources) -> Outcome {
     let known = [("--errors", 2), ("--reference-errors", 2), ("--seconds", 1)];
     let asked = Asked::read(args, &known, CONTACT_USAGE)?;
     let rival = asked.foam()?;
+    asked.needs(&[ERRORS])?;
     let study = Study::published()?;
     let [melting_error_k, fusion_error_j_g] = asked.numbers("--reference-errors")?;
     let reference = Foam {
@@ -261,7 +306,14 @@ pub(crate) fn contact(args: &[String], _sources: &Sources) -> Outcome {
             ("reference_melting_error_K", exact(melting_error_k)),
             ("reference_fusion_error_J_g", exact(fusion_error_j_g)),
         ],
-        limitation: "Heat taken up is not a comfort or coolness rating.",
+        limitations: if asked.flags.contains_key("--reference-errors") {
+            vec![COMFORT]
+        } else {
+            vec![
+                "The reference is the foam that the study declares, so its values count as exact. For a real reference foam give --reference-errors.",
+                COMFORT,
+            ]
+        },
     };
     record(&question, &rival, &decision)
 }
@@ -276,6 +328,14 @@ pub(crate) fn recharge(args: &[String], _sources: &Sources) -> Outcome {
     ];
     let asked = Asked::read(args, &known, RECHARGE_USAGE)?;
     let foam = asked.foam()?;
+    asked.needs(&[
+        ERRORS,
+        (
+            "--supercooling",
+            "how far below its melting point the foam freezes",
+        ),
+        ("--supercooling-error", "the error of that supercooling"),
+    ])?;
     let [supercooling] = asked.numbers("--supercooling")?;
     let [error] = asked.numbers("--supercooling-error")?;
     let target = asked.number(asked.word("--threshold", "0.9"))?;
@@ -292,7 +352,9 @@ pub(crate) fn recharge(args: &[String], _sources: &Sources) -> Outcome {
             ("supercooling_error_K", exact(error)),
             ("target_fraction", exact(target)),
         ],
-        limitation: "The target is the caller's choice. No owner threshold is set (OPEN-OWN-11).",
+        limitations: vec![
+            "The target is the caller's choice. No owner threshold is set (OPEN-OWN-11).",
+        ],
     };
     record(&question, &foam, &decision)
 }

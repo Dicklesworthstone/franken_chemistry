@@ -346,6 +346,20 @@ fn an_error_that_is_not_known_is_never_zero() {
     malformed(&change("new-melting", "\"0.3\"", "\"-0.3\""), "above zero");
 }
 
+/// Somebody who copies the example and calls its values measured has to say how.
+#[test]
+fn a_measured_value_has_a_method() {
+    let measured = change("new-melting", "\"assumed\"", "\"measured\"");
+    malformed(&measured, "it is measured, and its method is \"none\"");
+    let named = after(
+        &measured,
+        &entry("new-melting"),
+        "method = \"none\"",
+        "method = \"DSC, 2 K/min\"",
+    );
+    assert_eq!(ready(&named, None).rival.melting.error, n("0.3"));
+}
+
 #[test]
 fn data_of_two_lots_never_meet() {
     // The same label, the same sample, the same name.

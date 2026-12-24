@@ -43,8 +43,8 @@ fn body(args: &mut Vec<String>, name: &str, k: &str, rho: &str, cp: &str) {
 
 fn contact() -> Vec<String> {
     let mut args = words(&["contact"]);
-    body(&mut args, "body1", "4", "1", "1");
-    body(&mut args, "body2", "4", "1", "1");
+    body(&mut args, "body1", "1", "1000", "1000");
+    body(&mut args, "body2", "1", "1000", "1000");
     quantity(&mut args, "--temperature1-k", "310", "310", "hot control");
     quantity(&mut args, "--temperature2-k", "290", "290", "cold control");
     quantity(&mut args, "--time-s", "4", "4", "selected contact time");
@@ -155,24 +155,27 @@ fn conductivity_intervals_retain_sources_and_exact_support() {
 #[test]
 fn contact_known_answer_reports_signed_heat_and_characteristic_lengths() {
     let output = success(&contact());
-    // Equal effusivities 2, diffusivities 4, temperatures 310/290, t=4.
-    // Tc=300; q=10/sqrt(pi); Q=80/sqrt(pi); sqrt(alpha*t)=4.
-    contains(&output, "body1_effusivity", 2.0);
-    contains(&output, "body2_effusivity", 2.0);
+    // Equal effusivities 1000, diffusivities 1e-6, temperatures 310/290, t=4.
+    // Tc=300; q=5000/sqrt(pi); Q=40000/sqrt(pi); sqrt(alpha*t)=0.002.
+    contains(&output, "body1_effusivity", 1000.0);
+    contains(&output, "body2_effusivity", 1000.0);
     contains(&output, "contact_temperature", 300.0);
     contains(
         &output,
         "heat_flux_into_body2",
-        10.0 / core::f64::consts::PI.sqrt(),
+        5000.0 / core::f64::consts::PI.sqrt(),
     );
     contains(
         &output,
         "cumulative_heat_into_body2",
-        80.0 / core::f64::consts::PI.sqrt(),
+        40000.0 / core::f64::consts::PI.sqrt(),
     );
-    contains(&output, "diffusion_length_body1", 4.0);
-    contains(&output, "diffusion_length_body2", 4.0);
-    assert!(output.contains(r#""body1_diffusivity":{"lo":"4","hi":"4","unit":"m^2/s"}"#));
+    contains(&output, "diffusion_length_body1", 0.002);
+    contains(&output, "diffusion_length_body2", 0.002);
+    assert!(
+        output
+            .contains(r#""body1_diffusivity":{"lo":"1/1000000","hi":"1/1000000","unit":"m^2/s"}"#)
+    );
     assert!(output.contains(
         r#""scope":"ideal semi-infinite constant-sensible-property contact diagnostic""#
     ));
@@ -186,10 +189,10 @@ fn contact_known_answer_reports_signed_heat_and_characteristic_lengths() {
 
 #[test]
 fn one_body_preserves_ranges_sources_and_exact_diffusivity() {
-    let mut args = properties("1", "2", "4", "control");
+    let mut args = properties("1", "200", "400", "control");
     replace_bounds(&mut args, "--k", "1", "4");
-    replace_bounds(&mut args, "--rho", "2", "4");
-    replace_bounds(&mut args, "--cp", "4", "8");
+    replace_bounds(&mut args, "--rho", "200", "400");
+    replace_bounds(&mut args, "--cp", "400", "800");
     let output = success(&args);
     assert!(output.contains(r#""operation":"properties""#));
     assert!(output.contains(r#""admitted":false"#));
@@ -198,10 +201,10 @@ fn one_body_preserves_ranges_sources_and_exact_diffusivity() {
     for field in ["k", "rho", "cp"] {
         assert!(output.contains(&format!(r#""source":"control/{field}""#)));
     }
-    assert!(output.contains(r#""diffusivity":{"lo":"1/32","hi":"1/2","unit":"m^2/s"}"#));
+    assert!(output.contains(r#""diffusivity":{"lo":"1/320000","hi":"1/20000","unit":"m^2/s"}"#));
     let (lo, hi) = interval(&output, "effusivity");
-    assert!(lo <= 8.0_f64.sqrt() && lo > 2.8284);
-    assert!(hi >= 128.0_f64.sqrt() && hi < 11.3138);
+    assert!(lo <= 80_000.0_f64.sqrt() && lo > 282.84);
+    assert!(hi >= 1_280_000.0_f64.sqrt() && hi < 1131.38);
 }
 
 #[test]
@@ -228,6 +231,126 @@ fn published_precision_can_reverse_the_ideal_effusivity_order() {
         "9/33440000",
     );
     assert!(witness.1 < bare.0 && bare.1 < wax.0);
+}
+
+/// `properties` for one material, at a temperature where its values hold.
+fn material(k: &str, rho: &str, cp: &str, kelvin: &str) -> Vec<String> {
+    let mut args = properties(k, rho, cp, "data sheet");
+    replace_bounds(&mut args, "--temperature-domain", kelvin, kelvin);
+    args
+}
+
+#[test]
+fn a_specific_heat_or_a_density_in_grams_is_refused_and_named() {
+    let refused = |args: &[String], texts: [&str; 3]| {
+        let result = cli::execute(args);
+        assert_eq!(result.exit_code, 2, "{}", result.output);
+        assert!(result.output.contains("FCHEM-RUNG-OUT-OF-DOMAIN"));
+        for text in texts {
+            assert!(result.output.contains(text), "{text}: {}", result.output);
+        }
+    };
+    refused(
+        &material("0.37", "1100", "3.5", "307"),
+        ["--cp: ", "3.5 J/(kg K)", "3.5 J/(g K) is 3500 J/(kg K)"],
+    );
+    refused(
+        &material("237", "2.7", "897", "298.15"),
+        ["--rho: ", "2.7 kg/m³", "2.7 g/cm³ is 2700 kg/m³"],
+    );
+    refused(
+        &material("0.37", "1100", "49.9999", "307"),
+        [
+            "49.9999 J/(kg K)",
+            "50 J/(kg K)",
+            "49.9999 J/(g K) is 49999.9 J/(kg K)",
+        ],
+    );
+    // The values hold for the whole domain, so a cold start does not hide the slip.
+    let wide = |mut args: Vec<String>, from: &str, to: &str| {
+        replace_bounds(&mut args, "--temperature-domain", from, to);
+        args
+    };
+    refused(
+        &wide(material("237", "2.7", "897", "300"), "263", "313"),
+        ["--rho: ", "2.7 kg/m³", "2.7 g/cm³ is 2700 kg/m³"],
+    );
+    refused(
+        &wide(material("0.37", "1100", "3.5", "300"), "190", "313"),
+        ["--cp: ", "at 313 K", "3.5 J/(g K) is 3500 J/(kg K)"],
+    );
+    // A domain in °C, with everything else right.
+    refused(
+        &wide(material("0.37", "1100", "3500", "300"), "20", "40"),
+        [
+            "--temperature-domain: ",
+            "20 to 40 K",
+            "20 to 40 °C is 293.15 to 313.15 K",
+        ],
+    );
+    // Domains that reach down to the number in °C do not hide it in a contact.
+    for (flag, celsius, fix) in [
+        ("--temperature1-k", "34", "34 °C is 307.15 K"),
+        ("--temperature2-k", "22", "22 °C is 295.15 K"),
+    ] {
+        let mut args = contact();
+        for domain in ["--body1-temperature-domain", "--body2-temperature-domain"] {
+            replace_bounds(&mut args, domain, "20", "320");
+        }
+        success(&args);
+        replace_bounds(&mut args, flag, celsius, celsius);
+        refused(&args, [&format!("{flag}: "), "wholly below 150 K", fix]);
+    }
+    // Of two bodies the refusal names the right one.
+    let mut skin = contact();
+    replace_bounds(&mut skin, "--body2-cp", "3.4", "3.6");
+    refused(
+        &skin,
+        [
+            "--body2-cp: ",
+            "3.6 J/(kg K)",
+            "3.6 J/(g K) is 3600 J/(kg K)",
+        ],
+    );
+    let mut steel = contact();
+    for (flag, value) in [
+        ("--body1-k", "15"),
+        ("--body1-rho", "7.9"),
+        ("--body1-cp", "500"),
+    ] {
+        replace_bounds(&mut steel, flag, value, value);
+    }
+    refused(
+        &steel,
+        ["--body1-rho: ", "7.9 kg/m³", "7.9 g/cm³ is 7900 kg/m³"],
+    );
+}
+
+#[test]
+fn materials_at_the_edge_of_what_exists_are_answered() {
+    for args in [
+        material("54", "11720", "113", "298.15"), // thorium, the least heat in a kilogram
+        material("237", "2700", "897", "298.15"), // aluminium
+        material("3320", "3515", "516", "300"),   // diamond of one isotope, the fastest heat
+        material("0.026", "1.18", "1007", "300"), // still air
+        material("0.15", "0.164", "5193", "300"), // helium, faster than any foam
+        material("0.015", "3", "1000", "298.15"), // a silica aerogel
+        material("4030", "3515", "195", "200"), // diamond in the cold, faster than at room temperature
+        material("0.11", "900", "1100", "150"), // a plastic at the coldest end that is taken
+    ] {
+        success(&args);
+    }
+    // Aluminium from 20 K on. Its least specific heat belongs to the cold end.
+    let mut cold = material("237", "2700", "897", "298.15");
+    replace_bounds(&mut cold, "--cp", "9", "900");
+    replace_bounds(&mut cold, "--temperature-domain", "20", "300");
+    success(&cold);
+    // The wrong density of skin is possible for a gas or an aerogel. The answer says that nobody checked.
+    let output = success(&material("0.37", "1.1", "3500", "307"));
+    let limit =
+        "temperatures in K and densities in kg/m^3; a density given in g/cm^3 is found only";
+    assert!(output.contains(limit), "{output}");
+    assert!(success(&contact()).contains(limit));
 }
 
 #[test]
@@ -295,8 +418,8 @@ fn ranged_contact_keeps_all_sources_and_both_heat_directions() {
     contains(&output, "contact_temperature", 301.0);
     let (lo, hi) = interval(&output, "heat_flux_into_body2");
     assert!(lo < 0.0 && hi > 0.0);
-    contains(&output, "diffusion_length_body1", 2.0);
-    contains(&output, "diffusion_length_body1", 4.0);
+    contains(&output, "diffusion_length_body1", 0.001);
+    contains(&output, "diffusion_length_body1", 0.002);
     for source in [
         "synthetic body1 k",
         "synthetic body1 rho",

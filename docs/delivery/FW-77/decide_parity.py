@@ -27,7 +27,7 @@ ERRORS = {"melting_K": ("errors", 0), "fusion_J_g": ("errors", 1), "supercooling
 
 README = [
     "contact 26.19 113.4 --errors 0.20 2",
-    "recharge 27.10 100 --supercooling 4 --supercooling-error 0.10",
+    "recharge 27.10 100 --errors 0 0 --supercooling 4 --supercooling-error 0.10",
 ]
 EDGES = [
     # The reference foam against itself, a grid corner, and boxes that touch or pass the end of the grid.
@@ -57,6 +57,12 @@ EDGES = [
     "recharge 32.685 100 --supercooling 8",
     "recharge 32.686 100 --supercooling 8",
 ]
+
+
+def stated(ask):
+    """The question with a zero for each value that decision.py takes as zero. `fchem` asks for a value that is not there."""
+    needed = {"--errors": "0 0"} | ({"--supercooling": "0", "--supercooling-error": "0"} if ask.startswith("recharge") else {})
+    return " ".join([ask, *(f"{flag} {zeros}" for flag, zeros in needed.items() if flag not in ask.split())])
 
 
 def questions():
@@ -134,7 +140,7 @@ def text():
         *(f"# {path.name} {b3(path.read_bytes())}" for path in (GRID, FW73 / "scenario.toml", FW73 / "decision.py")),
         "question\tnominal\tbox\tcenter\tlow\thigh\tone_axis_limits\tsingle_error_limits",
     ]
-    return "\n".join([*head, *("\t".join([ask, *answer(ask)]) for ask in questions())]) + "\n"
+    return "\n".join([*head, *("\t".join([ask, *answer(ask)]) for ask in map(stated, questions()))]) + "\n"
 
 
 def main():

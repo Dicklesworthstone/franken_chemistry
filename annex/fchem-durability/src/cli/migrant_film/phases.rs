@@ -11,8 +11,8 @@ use fchem_rung_meso::film_migration::molar::{
 };
 
 use super::{
-    boundary_json, coefficient, face, fields, insert, invalid, molar_diffusion_spec, needed, q,
-    quantity, sourced, string,
+    boundary_json, coefficient, face, fields, in_kelvin, insert, invalid, molar_diffusion_spec,
+    needed, q, quantity, sourced, string,
 };
 
 pub struct PhaseChange {
@@ -46,7 +46,7 @@ impl PhaseBlock {
         fields(f, 4)?;
         Ok(Self {
             replacement: f[0] == "change-transport",
-            temperature_k: q(f[1])?,
+            temperature_k: in_kelvin(f[0], q(f[1])?)?,
             source: f[2].into(),
             fixed_geometry_premise: f[3].into(),
             conditions: BTreeMap::new(),

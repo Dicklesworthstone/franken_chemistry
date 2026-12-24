@@ -1,2 +1,2 @@
-{"args":["meso","thermal","--no-such-flag"],"claim_class":"Refused","blake3":"3d8ff8b549141c376574a2ab26ee2c0b1570f8279c739d0856dfa3a1ce14d19a"}
-{"payload":null,"refusal":{"code":"FCHEM-ID-COMPOSITION-UNCLOSED","deciding_experiment":null,"fix":"Correct the declared recipe or process. Unsupported fields must be retained explicitly, never guessed or silently discarded.","proposed":false,"what":"unknown thermal operation \"--no-such-flag\""}}
+{"args":["meso","thermal","--no-such-flag"],"claim_class":"Refused","blake3":"cb82c4991352d3d47f061be8102cebb0e85d1975e47b411ba0c20a8b79dd9bda"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"`fchem meso thermal --help` lists every option. Usage: fchem meso thermal conductivity|properties|contact|cellular [options]","proposed":true,"what":"unknown option \"--no-such-flag\""}}

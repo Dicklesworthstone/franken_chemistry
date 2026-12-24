@@ -113,7 +113,8 @@ fn copy(from: &Path, to: &Path, deep: bool) {
         let entry = entry.unwrap();
         let to = to.join(entry.file_name());
         if entry.file_type().unwrap().is_file() {
-            std::fs::copy(entry.path(), to).unwrap();
+            // `fs::copy` would keep the permissions, and an export can be read-only.
+            std::fs::write(to, std::fs::read(entry.path()).unwrap()).unwrap();
         } else if deep {
             copy(&entry.path(), &to, true);
         }
@@ -308,7 +309,11 @@ fn new_root() -> Copy {
         copy(&repository().join(part), &root.0.join(part), true);
     }
     let claims = "fchem-claims.json";
-    std::fs::copy(repository().join(claims), root.0.join(claims)).unwrap();
+    std::fs::write(
+        root.0.join(claims),
+        std::fs::read(repository().join(claims)).unwrap(),
+    )
+    .unwrap();
     root
 }
 

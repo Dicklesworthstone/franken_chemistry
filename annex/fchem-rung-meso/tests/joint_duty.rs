@@ -239,6 +239,34 @@ fn a_tie_is_open_and_no_measurement_settles_it() {
     assert!(near.settled_by.is_empty());
 }
 
+/// The recharged fraction is linear in the fusion heat between two points of the table, so two values give the heat at which
+/// it equals the target exactly.
+#[test]
+fn a_recharge_that_equals_its_target_stays_open() {
+    let margin = |fusion: Rational| {
+        let mut case = both(own("25.23", "0"), own("222", "0"), own("2", "0"));
+        case.contact = false;
+        let mut record = case.record();
+        record.rival.fusion.center = fusion;
+        Study::published().unwrap().joint(&record).unwrap()
+    };
+    let zero = |at: fn(&Joint) -> Rational| {
+        let (a, b) = (n("222"), n("223"));
+        let (at_a, at_b) = (at(&margin(a)), at(&margin(b)));
+        assert_ne!(at_a, at_b);
+        let share = at_a.checked_div(at_a.checked_sub(at_b).unwrap()).unwrap();
+        margin(a.checked_add(share).unwrap())
+    };
+    let equal = zero(|joint| joint.each[0].center);
+    assert_eq!(equal.each[0].center, Rational::ZERO);
+    assert_eq!(equal.all.verdict, OPEN);
+    assert!(equal.all.holds.is_none() && equal.all.fails.is_none());
+    // Equality at the end of the numerical allowance is no strict sign either.
+    let touching = zero(|joint| joint.each[0].range.lo());
+    assert_eq!(touching.each[0].range.lo(), Rational::ZERO);
+    assert_eq!(touching.all.verdict, OPEN);
+}
+
 #[test]
 fn what_the_table_does_not_cover_is_refused_whole() {
     let warm = both(own("33", "0"), own("150", "0"), own("6", "0"));
@@ -265,6 +293,23 @@ fn what_the_table_does_not_cover_is_refused_whole() {
     };
     let alone = study.recharge(&foam, (n("4"), Rational::ZERO), n("0.9"));
     assert_eq!(alone.unwrap_err().reason, early);
+}
+
+/// A wrong unit shows in the value that the message repeats.
+#[test]
+fn a_value_outside_the_table_is_shown_with_its_unit() {
+    let ends = |joint: Case<'_>, end: &str| {
+        let said = joint.refused();
+        assert!(said.ends_with(end), "{said}");
+    };
+    let kelvin = contact(own("300.15", "0.3"), own("150", "0"));
+    ends(kelvin, "range, 18 to 38 °C: it is 299.85 to 300.45");
+    let joules = contact(own("27", "0"), own("200000", "0"));
+    ends(joules, "range, 50 to 250 J/g: it is 200000");
+    let cold = both(own("22", "0"), own("150", "0"), own("4", "0"));
+    ends(cold, "range, 20 to 28 °C: it is 18");
+    let close = contact(own("37.9", "0.101"), own("150", "0"));
+    ends(close, "it is 37.8 to just over 38");
 }
 
 #[test]

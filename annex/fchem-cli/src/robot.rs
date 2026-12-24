@@ -68,12 +68,13 @@ pub(crate) fn section_of(verb: &Verb) -> String {
         )
 }
 
-/// The whole page. `example` runs a verb's example and returns the table it prints.
+/// The whole page. `example` runs a verb's example and returns the table it prints. The page names no commit of its own
+/// build, or it would be out of date with every commit.
 pub fn page(mut example: impl FnMut(&Verb) -> String) -> String {
     let mut out = INTRO.to_owned();
     for verb in VERBS {
         let _ = write!(out, "\n## {}", heading(verb));
-        section(&mut out, verb, &example(verb));
+        section(&mut out, verb, &any_build(&example(verb)));
     }
     out.push_str("\n## Refusal codes\n\n| Code | Verbs | What it means, or what would decide the question |\n|---|---|---|\n");
     let mut listed: Vec<String> = VERBS.iter().flat_map(codes).collect();
@@ -98,6 +99,19 @@ pub fn page(mut example: impl FnMut(&Verb) -> String) -> String {
         let _ = writeln!(out, "| `{code}` | {users} | {meaning} |");
     }
     out
+}
+
+/// `table` without the commit of the build that printed it.
+fn any_build(table: &str) -> String {
+    const KEY: &str = "replayed_by.git_rev";
+    let lines = table.lines().map(|line| match line.strip_prefix(KEY) {
+        Some(rest) => {
+            let gap = rest.len() - rest.trim_start().len();
+            format!("{KEY}{}(the commit of your fchem)", &rest[..gap])
+        }
+        None => line.to_owned(),
+    });
+    lines.collect::<Vec<_>>().join("\n")
 }
 
 fn name(verb: &Verb) -> String {

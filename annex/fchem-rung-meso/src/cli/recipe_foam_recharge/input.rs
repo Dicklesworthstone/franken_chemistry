@@ -70,6 +70,11 @@ fn range(fields: &[String]) -> Result<RationalInterval> {
     RationalInterval::new(fields[0].parse()?, fields[1].parse()?)
 }
 
+/// Two bounds of a temperature. `flag` gave them.
+fn kelvin(flag: &str, fields: &[String]) -> Result<RationalInterval> {
+    crate::cli::in_kelvin(flag, range(fields)?)
+}
+
 fn label(value: &str, field: &str) -> Result<()> {
     if value.trim().is_empty() || value.len() > 512 {
         return Err(invalid(format!(
@@ -143,12 +148,14 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
                 }
                 let fields = take(arguments, &mut cursor, 7, flag)?;
                 label(&fields[0], "class name")?;
+                let radius = sourced(&fields[2..6])?;
+                crate::cli::in_metres(flag, radius.bounds())?;
                 unique(
                     &mut classes,
                     fields[0].clone(),
                     ClassInput {
                         share: fields[1].parse()?,
-                        radius: sourced(&fields[2..6])?,
+                        radius,
                         state: fields[6].clone(),
                     },
                     "population class",
@@ -167,7 +174,7 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
                         declaration: duration.source().to_owned(),
                         law: GrowthLaw::Linear {
                             duration_s: duration,
-                            valid_temperature_k: range(&fields[5..7])?,
+                            valid_temperature_k: kelvin(flag, &fields[5..7])?,
                         },
                     }
                 } else {
@@ -189,7 +196,7 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
                 unique(
                     &mut stage_growth,
                     (fields[0].clone(), fields[1].clone()),
-                    (sourced(&fields[2..6])?, range(&fields[6..8])?),
+                    (sourced(&fields[2..6])?, kelvin(flag, &fields[6..8])?),
                     "stage/class growth duration",
                 )?;
             }
@@ -204,10 +211,12 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
                 if !stage_names.insert(fields[0].clone()) {
                     return Err(invalid("history stage labels must be unique"));
                 }
+                let temperature = sourced(&fields[5..9])?;
+                crate::cli::in_kelvin(flag, temperature.bounds())?;
                 stages.push(StageInput {
                     name: fields[0].clone(),
                     duration: sourced(&fields[1..5])?,
-                    temperature: sourced(&fields[5..9])?,
+                    temperature,
                 });
             }
             "--hazard" => {
@@ -217,13 +226,15 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
                     )));
                 }
                 let fields = take(arguments, &mut cursor, 19, flag)?;
+                let reference = fields[2].parse::<Rational>()?;
+                crate::cli::in_metres(flag, RationalInterval::new(reference, reference)?)?;
                 let card = HazardCard::new(
-                    fields[2].parse()?,
+                    reference,
                     sourced(&fields[7..11])?,
                     sourced(&fields[11..15])?,
                     sourced(&fields[15..19])?,
-                    range(&fields[3..5])?,
-                    range(&fields[5..7])?,
+                    kelvin(flag, &fields[3..5])?,
+                    crate::cli::in_metres(flag, range(&fields[5..7])?)?,
                 )?;
                 unique(
                     &mut hazards,
@@ -246,7 +257,7 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
                     &mut thermal,
                     ThermalInput {
                         driving,
-                        temperature: range(&fields[1..3])?,
+                        temperature: kelvin(flag, &fields[1..3])?,
                         cumulative_time: range(&fields[3..5])?,
                         max_feedback: fields[5].parse()?,
                         max_relaxation: fields[6].parse()?,

@@ -240,7 +240,8 @@ fn copy(from: &Path, to: &Path) {
         if entry.file_type().unwrap().is_dir() {
             copy(&entry.path(), &to.join(name));
         } else {
-            std::fs::copy(entry.path(), to.join(name)).unwrap();
+            // `fs::copy` would keep the permissions, and an export can be read-only.
+            std::fs::write(to.join(name), std::fs::read(entry.path()).unwrap()).unwrap();
         }
     }
 }

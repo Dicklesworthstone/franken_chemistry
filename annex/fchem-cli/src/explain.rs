@@ -33,8 +33,10 @@ fn rows() -> impl Iterator<Item = Row> {
     })
 }
 
+/// An empty word is no code. Most rows have no alias, so it would match the first of them.
 fn find(code: &str) -> Option<Row> {
-    rows().find(|row| row.code == code || row.aliases.split(',').any(|a| a.trim() == code))
+    let named = |row: &Row| row.code == code || row.aliases.split(',').any(|a| a.trim() == code);
+    rows().find(|row| !code.is_empty() && named(row))
 }
 
 /// Whether §29.6 lists `code`.
@@ -130,7 +132,9 @@ pub(crate) fn explain(args: &[String], sources: &Sources) -> Outcome {
         ));
     };
     if !subject.ends_with(".json") {
-        let row = find(subject).ok_or_else(|| unknown(subject))?;
+        let row = find(subject)
+            .or_else(|| find(&spelled(subject)))
+            .ok_or_else(|| unknown(subject))?;
         return Ok(format!(
             "{{\"schema\":\"fchem.explain.v1\",{}}}",
             describe(&row)
@@ -161,10 +165,27 @@ pub(crate) fn explain(args: &[String], sources: &Sources) -> Outcome {
     ))
 }
 
+/// What was typed, in the spelling of the catalogue: capitals, hyphens and the prefix.
+fn spelled(typed: &str) -> String {
+    let code = typed.trim().to_uppercase().replace('_', "-");
+    if code.starts_with("FCHEM-") {
+        code
+    } else {
+        ["FCHEM-", &code].concat()
+    }
+}
+
 fn unknown(code: &str) -> Refused {
+    let typed = spelled(code);
+    let given = code.trim().to_uppercase().replace('_', "-");
+    let whole = given
+        .strip_prefix("FCHEM-")
+        .is_some_and(|rest| !rest.is_empty());
     let mut near: Vec<(usize, &str)> = rows()
-        .filter(|_| code.starts_with("FCHEM-"))
-        .map(|row| (crate::distance(row.code, code), row.code))
+        .filter(|_| typed.len() <= 80)
+        .map(|row| (crate::distance(row.code, &typed), row.code))
+        // Without the `FCHEM-`, only a word that is almost a code was meant as one.
+        .filter(|(far, _)| whole || *far <= 3)
         .collect();
     near.sort_unstable();
     let near: Vec<&str> = near.into_iter().take(3).map(|(_, code)| code).collect();

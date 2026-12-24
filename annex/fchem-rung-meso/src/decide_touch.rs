@@ -22,6 +22,7 @@ use fchem_elements::{Rational, RationalInterval, Refusal, Result};
 
 use crate::domain;
 use crate::frozen::Frozen;
+use crate::handoff::shown;
 
 /// The table and its measured errors.
 pub const GRID: Frozen = Frozen {
@@ -40,8 +41,7 @@ pub const WRITER: &str = "docs/delivery/FW-77/touch_grid.py";
 /// The slab model it ran.
 pub const SOLVER: &str = "docs/delivery/BD-554/slab.py";
 
-const RANGE: &str =
-    "Use inputs and errors inside the study, or measure contact heat and recharge directly.";
+const RANGE: &str = "Check the units. Then use inputs and errors inside the study, or measure contact heat and recharge directly.";
 
 /// A foam of the study's construction, by the melting point and fusion heat of its PCM. The errors are half-widths.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -278,12 +278,28 @@ fn weights(axis: &[Rational], x: Rational) -> Result<[(usize, Rational); 2]> {
     ])
 }
 
+const FUSION: &str = "the fusion heat";
+
 /// The ends of a range and every knot between them. The largest value can lie at a knot inside the range.
 fn split(axis: &[Rational], low: Rational, high: Rational, what: &str) -> Result<Vec<Rational>> {
     let (first, last) = (axis[0], axis[axis.len() - 1]);
     if !(first <= low && low <= high && high <= last) {
+        let unit = if what == FUSION { "J/g" } else { "°C" };
+        // Rounding must not move a value onto the end of the range that it has left.
+        let beside = |x: Rational| match shown(x) {
+            text if x < first && text == shown(first) => format!("just under {text}"),
+            text if x > last && text == shown(last) => format!("just over {text}"),
+            text => text,
+        };
+        let given = if low == high {
+            beside(low)
+        } else {
+            format!("{} to {}", beside(low), beside(high))
+        };
         return Err(domain(
-            format!("{what} with its error leaves the study's range, {first} to {last}"),
+            format!(
+                "{what} with its error leaves the study's range, {first} to {last} {unit}: it is {given}"
+            ),
             RANGE,
         ));
     }
@@ -294,7 +310,7 @@ fn split(axis: &[Rational], low: Rational, high: Rational, what: &str) -> Result
 impl Table {
     fn at(&self, melting: Rational, fusion: Rational) -> Result<Rational> {
         split(&self.melting, melting, melting, self.rows)?;
-        split(&self.fusion, fusion, fusion, "the fusion heat")?;
+        split(&self.fusion, fusion, fusion, FUSION)?;
         let mut total = Rational::ZERO;
         for (row, a) in weights(&self.melting, melting)? {
             for (column, b) in weights(&self.fusion, fusion)? {
@@ -315,7 +331,7 @@ impl Table {
         let (low, high) = ends(melting, melting_error)?;
         let across = split(&self.melting, low, high, self.rows)?;
         let (low, high) = ends(fusion, fusion_error)?;
-        let along = split(&self.fusion, low, high, "the fusion heat")?;
+        let along = split(&self.fusion, low, high, FUSION)?;
         let mut found: Option<(Rational, Rational)> = None;
         for t in &across {
             for h in &along {

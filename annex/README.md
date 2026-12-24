@@ -72,6 +72,57 @@ Hexamethylene diisocyanate has two isocyanate groups and 49.96% NCO. Glycerol ha
 diethanolamine also reacts with isocyanate, so it gets an `eq_weight` for all three groups, 35.05 g/eq. For a commercial lot
 use its certificate. The last command counts a group of your own, here the two epoxide rings of an epoxy resin at 170 g each.
 
+### Write your own recipe
+
+```bash
+fchem formulate recipe annex/fchem-cli/examples/inputs/slabstock/recipe.toml
+```
+
+This is a flexible slabstock foam with invented datasheets: 100 g of polyol, 0.5 g of diethanolamine and 3.5 g of water at
+index 105. It takes 45.91 g of TDI. Within both datasheets the index can lie between 104.2 and 105.8. Copy the file, change
+one line at a time and run the command again. If something is missing or unknown, the answer says what.
+
+The lines at the top stay as they are, except two. `values` is `"specification"` once the ranges come from real
+datasheets. `target_index` says what the index counts: `count_water`, `count_amines` and `count_acids`. Then every
+ingredient has a line in `slot`:
+
+| Field | What it says |
+|---|---|
+| `name` | Your name for it. `compare` and `formulate weighed` use it too. |
+| `role` | `polyol`, `isocyanate`, `extender`, `crosslinker`, `catalyst`, `plasticizer`, `water`, `surfactant`, `solvent`, `pcm_capsule`, `filler` or `matrix` |
+| `package` | The side of the mixing head, such as `"A"` or `"B"`. Optional. |
+| `amount` | Grams, in quotes, such as `"3.5"`. `"from_index"` for the isocyanate that `fchem` is to dose. |
+| `smiles` | A pure compound. Water needs none. |
+| `grade` | A commercial product. It also needs `spec`, `spec_revision` and `tier`. |
+| `spec` | `blake3:` and the digest of the datasheet file. `b3sum FILE` prints it. So everyone can see which datasheet the numbers are from. |
+| `spec_revision` | The revision or date on the datasheet |
+| `tier` | Whether the datasheet may be passed on: `T-OPEN`, `T-SHAREALIKE`, `T-FACTS` for single facts with their source, or `T-QUARANTINE` for not at all |
+| `oh_number` | `[lowest, highest]` in mg KOH/g |
+| `acid_number` | `[lowest, highest]` in mg KOH/g |
+| `nco_pct` | `[lowest, highest]` in mass percent |
+| `eq_weight` | Grams per equivalent, for what an OH number does not cover. `fchem structure inspect` gives it for a pure compound. |
+| `nominal` | The value to dose with. It is never taken as the middle of the range. |
+
+`entry_basis = { pphp = ["polyol"] }` takes amounts per hundred parts of polyol. The
+[second example](../crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml) does that, and holds capsules
+of a phase-change material. The same file goes into `fchem compare index`, `gel`, `sol` and `latent`.
+
+### Check what you weighed
+
+```bash
+fchem formulate weighed annex/fchem-cli/examples/inputs/slabstock/recipe.toml \
+  annex/fchem-cli/examples/inputs/slabstock/weighed.toml --check-command
+```
+
+The recipe above aims for index 105. This invented batch got 45.5 to 45.6 g of TDI, not 45.91 g, and a little more water. With
+the error of the balance and both datasheets, its index is between 102.2 and 105.1 (`pu.achieved_index`).
+`command_match` says `incompatible`: no error of the balance that the file allows turns these readings into the recipe.
+
+For your own batch copy `weighed.toml`, write in your readings and leave out `formulation_id` and `programmed_total_g`. The
+answer then gives you both lines, which go above the first `[table]`. They tie the record to the ingredients and amounts
+of the recipe as it is now, but not to the ranges from the datasheets. So add them on the day you weigh, and keep a copy
+of the recipe file with the record.
+
 ### What can two neighbouring molecules tell us?
 
 Estimate the melting point of a straight-chain acid with 14 carbons, counting the acid carbon. The
@@ -103,18 +154,20 @@ one.
 ### Which foam takes up more heat?
 
 The first two commands compare a rival foam with the reference over 30 minutes. Give the rival's melting
-point in °C and fusion heat in J/g. The two errors are absolute half-widths in K and J/g.
+point in °C and fusion heat in J/g. The two errors are absolute half-widths in K and J/g. `fchem` asks for an error or a
+supercooling that you leave out. Give a 0 to see what would hold if the value were exact.
 
 ```bash
 fchem decide touch contact 26.19 113.4 --errors 0.20 2
 fchem decide touch contact 23.5 88 --errors 0.1 1
-fchem decide touch recharge 27.10 100 --supercooling 4 --supercooling-error 0.10
+fchem decide touch recharge 27.10 100 --errors 0 0 --supercooling 4 --supercooling-error 0.10
 ```
 
 Both rivals lead at the center values. For the first, the difference in heat uptake spans
 −0.136805 to +1.060156 kJ/m², so either foam could lead. For the second, the entire range favors the rival
 (+0.225298 to +0.918899 kJ/m²). The last command asks whether a foam gives back 90% of its fusion heat in
-eight hours. A supercooling of 4 ±0.10 K leaves the answer open, from 86.997% to 95.158%.
+eight hours. Even with an exact melting point and fusion heat, a supercooling of 4 ±0.10 K leaves the answer open, from
+86.997% to 95.158%.
 
 These are `Estimated` comparisons for [one assumed slab model](../docs/delivery/FW-73/ACCURACY.md).
 The ranges include the largest interpolation discrepancies observed in model checks. The model's error
@@ -188,6 +241,10 @@ fchem tack panel annex/fchem-durability/examples/inputs/tack-panel/panel.exposur
   annex/fchem-durability/examples/inputs/tack-panel/b-wet.tack
 ```
 
+A trace holds one line per sample, the separation in metres and then the force in newtons: `sample=0.002,2` is 2 N at 2 mm.
+Tension is positive, so change the signs if your machine writes it as negative. `2.0E-03` is a number too. Convert the
+units of your machine first. To start your own, copy `withdrawal.tack` and replace its lines.
+
 The traces are made up. One of the two specimens was above the limit of 20 J/m² when wet. The second may have been: the
 force calibration leaves its work between 20 and 40 J/m², and nobody measured it dry. So the count is 1 to 2 of 2, and
 the result lists the visits that leave it open.
@@ -222,7 +279,7 @@ ones. Then it scores all three against the observations, and lower is better. Th
 with a mean 90% interval score of 60 kg/m³ against 113.3 for the model. No outside party witnessed the seal, and the
 result says so.
 
-In a terminal each result prints as a table that leads with the answer. Pipe it, or add `--format json`, for one JSON
+In a terminal each result prints as a table that leads with the answer. Pipe it, or add `--json`, for one JSON
 line with every input, digest and derivation. `fchem VERB --help` shows a verb's flags and an example that runs.
 
 Every result says `NoClaim`, `Estimated` or `Refused`, and `not admitted`. Nothing here is validated against a
@@ -239,7 +296,7 @@ python3 planning/tools/fchem_mac.py
 
 A worker compiles the current commit for Apple silicon, and your Mac links the program. The script then asks it every
 recorded question. It puts the program where the command above would, but only if every answer matches the one recorded
-on Linux, byte for byte. Changes that you have not committed are not included. The build takes about 12 minutes once a
+on Linux, byte for byte. Changes that you have not committed are not included. The build takes 12 to 33 minutes once a
 worker is free.
 
 ## Check the examples

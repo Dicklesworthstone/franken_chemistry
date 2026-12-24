@@ -68,18 +68,25 @@ fn evaluate(arguments: &[String]) -> Result<String> {
         match flag.as_str() {
             "--class" => {
                 let v = take(arguments, &mut cursor, 8, flag)?;
+                let radius = sourced(&v[2..6])?;
+                super::in_metres(flag, radius.bounds())?;
                 classes.push((
                     v[0].clone(),
                     v[1].parse::<Rational>()?,
-                    sourced(&v[2..6])?,
+                    radius,
                     v[6].clone(),
-                    v[7].parse::<u32>()
-                        .map_err(|_| invalid("--class cycle index must be a u32"))?,
+                    v[7].parse::<u32>().map_err(|_| {
+                        invalid(format!(
+                            "the cycle number of --class must be a whole number, 0 or more, and not {:?}",
+                            v[7]
+                        ))
+                    })?,
                 ));
             }
             "--reference-radius-m" => {
-                let v = take(arguments, &mut cursor, 1, flag)?;
-                set_once(&mut reference_radius, v[0].parse::<Rational>()?, flag)?;
+                let radius = take(arguments, &mut cursor, 1, flag)?[0].parse::<Rational>()?;
+                super::in_metres(flag, RationalInterval::new(radius, radius)?)?;
+                set_once(&mut reference_radius, radius, flag)?;
             }
             "--rate-temperature-domain"
             | "--rate-radius-domain"
@@ -91,7 +98,14 @@ fn evaluate(arguments: &[String]) -> Result<String> {
                     "--thermal-temperature-domain" => &mut thermal_temperature,
                     _ => &mut thermal_hold,
                 };
-                set_once(target, range(take(arguments, &mut cursor, 2, flag)?)?, flag)?;
+                let mut given = range(take(arguments, &mut cursor, 2, flag)?)?;
+                if flag.ends_with("-temperature-domain") {
+                    given = super::in_kelvin(flag, given)?;
+                }
+                if flag == "--rate-radius-domain" {
+                    given = super::in_metres(flag, given)?;
+                }
+                set_once(target, given, flag)?;
             }
             "--volume-rate"
             | "--surface-rate"
@@ -111,11 +125,11 @@ fn evaluate(arguments: &[String]) -> Result<String> {
                     "--time-s" => &mut time,
                     _ => &mut capacity,
                 };
-                set_once(
-                    target,
-                    sourced(take(arguments, &mut cursor, 4, flag)?)?,
-                    flag,
-                )?;
+                let given = sourced(take(arguments, &mut cursor, 4, flag)?)?;
+                if flag == "--temperature-k" {
+                    super::in_kelvin(flag, given.bounds())?;
+                }
+                set_once(target, given, flag)?;
             }
             "--driving-temperature" => {
                 let v = take(arguments, &mut cursor, 1, flag)?;
@@ -153,7 +167,10 @@ fn evaluate(arguments: &[String]) -> Result<String> {
                         let v = take(arguments, &mut cursor, 6, "--growth linear")?;
                         GrowthLaw::Linear {
                             duration_s: sourced(&v[..4])?,
-                            valid_temperature_k: range(&v[4..])?,
+                            valid_temperature_k: super::in_kelvin(
+                                "--growth linear",
+                                range(&v[4..])?,
+                            )?,
                         }
                     }
                     _ => {

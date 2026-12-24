@@ -1,2 +1,2 @@
-{"args":["meso","phase-stability","--no-such-flag"],"claim_class":"Refused","blake3":"4e1984bd062f29d4571b880cf1c29a242ed751d17756b5495aa72229a52fe908"}
-{"payload":null,"refusal":{"code":"FCHEM-RUNG-OUT-OF-DOMAIN","deciding_experiment":null,"fix":"phase_stability --segments N1 N2 [N3] --chi CHI12 [CHI13 CHI23] --feed PHI1 PHI2 [PHI3] --source TEXT [--max-boxes COUNT]","proposed":false,"what":"--no-such-flag is not an option"}}
+{"args":["meso","phase-stability","--no-such-flag"],"claim_class":"Refused","blake3":"1b068140ee9259e613e8f7e02acf23dfa98113876c753410eaffe8e05f330d5e"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"`fchem meso phase-stability --help` lists every option. Usage: fchem meso phase-stability --segments N1 N2 [N3] --chi CHI12 [CHI13 CHI23] --feed PHI1 PHI2 [PHI3] --source TEXT [--max-boxes COUNT]","proposed":true,"what":"unknown option \"--no-such-flag\""}}

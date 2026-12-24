@@ -18,6 +18,7 @@ use fchem_vv::harness::log::b3;
 use fchem_vv::journey::receipt::{JourneyReceipt, Json};
 
 const FIRST_SESSION: &str = include_str!("first_session.jsonl");
+const SLABSTOCK: &str = "annex/fchem-cli/examples/inputs/slabstock";
 const FOAM_RECIPE: &str =
     "crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml";
 
@@ -989,19 +990,744 @@ fn refusals_say_what_is_wrong_and_exit_by_kind() {
     assert_valid(&runs);
 }
 
+/// The recipe that the README offers for copying: its datasheets, its dose against a calculation by hand, and whether the
+/// fields and roles of the text are those of the reader.
+/// Nobody can guess the identity of a recipe or its exact total, so the answer to a record without them gives both.
 #[test]
-fn every_verb_refuses_an_unknown_flag_with_its_own_code() {
-    let mut runs = Vec::new();
-    for verb in VERBS {
-        let ran = fchem(&[verb.path, &["--no-such-flag"]].concat());
-        assert!(matches!(ran.exit, 1 | 2), "{}", ran.context());
-        assert_ne!(ran.code(), "FCHEM-SUB-INTERNAL", "{}", ran.context());
+fn a_record_of_ones_own_batch_is_told_what_it_needs() {
+    let folder = "annex/fchem-cli/examples/inputs/slabstock";
+    let (recipe, path) = (
+        format!("{folder}/recipe.toml"),
+        format!("{folder}/weighed.toml"),
+    );
+    let record = std::fs::read_to_string(root().join(&path)).unwrap();
+    let ran = fchem(&["formulate", "weighed", &recipe, &path, "--check-command"]);
+    assert_eq!(ran.exit, 0, "{}", ran.context());
+    // The index at every corner of the readings, the balance and the two datasheets.
+    let index = (0..32).map(|corner: u32| {
+        let pick = |bit: u32, lo: f64, hi: f64| if corner >> bit & 1 == 0 { lo } else { hi };
+        let grams = |shown: f64| shown * pick(0, 0.999, 1.001) + pick(1, -0.02, 0.02);
+        // More polyol with a higher OH number and less TDI with less NCO go together, and the other way round.
+        let polyol = grams(pick(2, 99.95, 100.05)) * pick(2, 54.5, 57.5) / 56_106.0;
+        let active = polyol + grams(0.51) / 35.045 + grams(3.52) * 2.0 / 18.015;
+        let nco = grams(pick(3, 45.5, 45.6)) * pick(3, 0.482, 0.484) / 42.017;
+        100.0 * nco / active
+    });
+    let (lo, hi) = index.fold((f64::MAX, f64::MIN), |(lo, hi), i| (lo.min(i), hi.max(i)));
+    let envelope = ran.envelope();
+    let end = |name: &str| {
+        let exact = envelope.at(&format!("payload.pu.achieved_index.{name}"));
+        let (n, d) = exact
+            .and_then(Value::as_str)
+            .unwrap()
+            .split_once('/')
+            .unwrap();
+        n.parse::<f64>().unwrap() / d.parse::<f64>().unwrap()
+    };
+    assert!((end("lo") - lo).abs() < 0.01, "{} and {lo}", end("lo"));
+    assert!((end("hi") - hi).abs() < 0.01, "{} and {hi}", end("hi"));
+    assert_eq!(
+        envelope
+            .at("payload.command_match.status")
+            .and_then(Value::as_str),
+        Some("incompatible")
+    );
+    let ran_index = envelope.at("payload.pu.achieved_index.lo").cloned();
+    let guide = include_str!("../../README.md");
+    let section = guide.split("### Check what you weighed").nth(1).unwrap();
+    let section = section.split("\n### ").next().unwrap();
+    let printed = format!(
+        "between {:.1} and {:.1}",
+        (lo * 10.0).floor() / 10.0,
+        (hi * 10.0).ceil() / 10.0
+    );
+    assert!(
+        section.contains(&path) && section.contains(&printed),
+        "{printed}"
+    );
+
+    let mut runs = vec![ran];
+    let line = |name: &str| record.lines().find(|l| l.starts_with(name)).unwrap();
+    let (id, total) = (line("formulation_id"), line("programmed_total_g"));
+    let mut fix = |old: &str, new: &str| {
+        assert_eq!(record.matches(old).count(), 1, "{old}");
+        let text = record.replace(old, new);
+        let ran = spawn(
+            &["formulate", "weighed", &recipe, "-"],
+            Some(text.as_bytes()),
+        );
+        assert_eq!(ran.exit, 2, "{}", ran.context());
+        let fix = ran
+            .envelope()
+            .at("refusal.fix")
+            .and_then(Value::as_str)
+            .unwrap()
+            .to_owned();
         runs.push(ran);
-        // A word that belongs to nothing is refused too, even when the rest is a complete command.
-        let ran = fchem(&[verb.path, &["stray"], verb.example].concat());
-        assert!(matches!(ran.exit, 1 | 2), "{}", ran.context());
+        fix
+    };
+    let both = fix(&format!("{id}\n{total}\n"), "");
+    assert!(
+        both.contains(&format!(
+            "needs {id} and {total}, above its first [table]. If the recipe was changed"
+        )),
+        "{both}"
+    );
+    // The grams added up by hand.
+    let hand = fix(total, "programmed_total_g = \"149.91\"");
+    assert!(
+        hand.contains(&format!("needs {total}, above")) && !hand.contains(id),
+        "{hand}"
+    );
+    let other = fix(id, "formulation_id = \"batch 1\"");
+    assert!(
+        other.contains(&format!("needs {id}, above")) && !other.contains(total),
+        "{other}"
+    );
+    // An identity that lost its last digit is no identity.
+    let cut = fix(id, &format!("{}\"", &id[..id.len() - 2]));
+    assert!(cut.contains(&format!("needs {id}, above")), "{cut}");
+    let slip = fix("tdi = [", "tdl = [");
+    assert!(
+        slip.contains("No reading for [\"tdi\"]") && slip.contains("no ingredient [\"tdl\"]"),
+        "{slip}"
+    );
+    // The recipe file was changed after the batch was weighed. The answer does not offer the identity of the new version.
+    let ours = std::fs::read_to_string(root().join(&recipe)).unwrap();
+    let edit = |old: &str, new: &str| {
+        assert_eq!(ours.matches(old).count(), 1, "{old}");
+        spawn(
+            &["formulate", "weighed", "-", &path],
+            Some(ours.replace(old, new).as_bytes()),
+        )
+    };
+    let more_water = edit("\"0.5\"", "\"0.6\"");
+    let refusal = more_water.envelope();
+    let told = refusal.at("refusal.fix").and_then(Value::as_str).unwrap();
+    assert_eq!(more_water.exit, 2, "{}", more_water.context());
+    assert!(
+        told.starts_with("The record belongs to another recipe") && !told.contains(" needs "),
+        "{told}"
+    );
+    assert_eq!(told.matches("fchem:formulation:").count(), 2, "{told}");
+    assert!(!told.contains("programmed_total_g"), "{told}");
+    // The identity does not cover the ranges of the datasheets, and the README says so.
+    let wider = edit("[48.2, 48.4]", "[47, 49]");
+    assert_eq!(wider.exit, 0, "{}", wider.context());
+    assert_ne!(
+        wider.envelope().at("payload.pu.achieved_index.lo"),
+        ran_index.as_ref()
+    );
+    assert!(section.contains("not to the ranges"), "{section}");
+    assert_valid(&[more_water, wider]);
+    // A value that is no number is named with its field, wherever it stands.
+    for (old, new, named) in [
+        ("water = \"3.52\"", "water = \"3,52\"", "\"3,52\" for water"),
+        (
+            "[\"0.999\", \"1.001\"]",
+            "[\"0.999\", \"1.001x\"]",
+            "\"1.001x\" for scale",
+        ),
+    ] {
+        assert_eq!(record.matches(old).count(), 1, "{old}");
+        let text = record.replace(old, new);
+        let ran = spawn(
+            &["formulate", "weighed", &recipe, "-"],
+            Some(text.as_bytes()),
+        );
+        let refusal = ran.envelope();
+        let what = refusal.at("refusal.what").and_then(Value::as_str);
+        assert_eq!(
+            what,
+            Some(&format!("the weighing record has no number here: {named}")[..]),
+            "{}",
+            ran.context()
+        );
+        assert_eq!(ran.exit, 2, "{}", ran.context());
+        assert_valid(&[ran]);
+    }
+    // A recipe in parts per hundred has no total of its own.
+    let parts = "crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml";
+    let whole =
+        std::fs::read_to_string(root().join("docs/examples/recipe_foam_balance.toml")).unwrap();
+    let cut: Vec<&str> = whole
+        .lines()
+        .filter(|l| !l.starts_with("programmed_total_g"))
+        .collect();
+    assert_eq!(cut.len() + 1, whole.lines().count());
+    let ran = spawn(
+        &["formulate", "weighed", parts, "-"],
+        Some(cut.join("\n").as_bytes()),
+    );
+    assert!(
+        ran.stdout.contains("size of the batch as planned"),
+        "{}",
+        ran.context()
+    );
+    assert!(
+        !ran.stdout.contains("the weighing record needs"),
+        "{}",
+        ran.context()
+    );
+    assert_valid(&[ran]);
+    // What is right is not brought up.
+    let scale = fix("scale = [\"0.999\"", "scale = [\"zero\"");
+    assert!(
+        !scale.contains("needs") && !scale.contains("No reading"),
+        "{scale}"
+    );
+    assert_valid(&runs);
+}
+
+#[test]
+fn the_recipe_to_copy_works_and_is_described() {
+    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/inputs/slabstock");
+    let path = "annex/fchem-cli/examples/inputs/slabstock/recipe.toml";
+    let recipe = std::fs::read_to_string(folder.join("recipe.toml")).unwrap();
+    for sheet in ["polyol-oh56.txt", "tdi-80.txt"] {
+        let digest = b3(&std::fs::read(folder.join(sheet)).unwrap());
+        let digest = digest.trim_start_matches("b3:");
+        let line = format!("\"blake3:{digest}\",   # b3sum {sheet}");
+        assert!(recipe.contains(&line), "{line}");
+    }
+    let ran = fchem(&["formulate", "recipe", path]);
+    assert_eq!(ran.exit, 0, "{}", ran.context());
+    let envelope = ran.envelope();
+    let slots = envelope.at("payload.slots").and_then(Value::as_array);
+    let tdi = slots
+        .unwrap()
+        .iter()
+        .find(|slot| slot.get("name").and_then(Value::as_str) == Some("tdi"));
+    let grams = tdi.unwrap().at("commanded_amount.value");
+    let (n, d) = grams
+        .and_then(Value::as_str)
+        .unwrap()
+        .split_once('/')
+        .unwrap();
+    let grams = n.parse::<f64>().unwrap() / d.parse::<f64>().unwrap();
+    let active_hydrogen = 100.0 * 56.0 / 56_106.0 + 0.5 / 35.045 + 2.0 * 3.5 / 18.015;
+    let by_hand = active_hydrogen * 1.05 * 42.017 / 0.483;
+    assert!((grams - by_hand).abs() < 0.005, "{grams} and {by_hand}");
+
+    let guide = include_str!("../../README.md");
+    let section = guide.split("### Write your own recipe").nth(1).unwrap();
+    let section = section.split("\n### ").next().unwrap();
+    assert!(section.contains(path) && section.contains(&format!("{by_hand:.2} g of TDI")));
+    let mut runs = vec![ran];
+    let changed = |old: &str, new: &str| {
+        assert_eq!(recipe.matches(old).count(), 1, "{old}");
+        spawn(
+            &["formulate", "recipe", "-"],
+            Some(recipe.replace(old, new).as_bytes()),
+        )
+    };
+    let water = "{ name = \"water\",";
+    let fields: Vec<&str> = section
+        .lines()
+        .filter_map(|line| line.strip_prefix("| `")?.split('`').next())
+        .collect();
+    assert_eq!(fields.len(), 14, "{fields:?}");
+    for field in fields {
+        let ran = changed(water, &format!("{{ {field} = 0, name = \"water\","));
+        assert!(!ran.stdout.contains("unknown key"), "{}", ran.context());
         runs.push(ran);
     }
+    let ran = changed(water, "{ colour = 0, name = \"water\",");
+    assert!(
+        ran.stdout.contains("unknown key") && ran.stdout.contains("Write your own recipe"),
+        "{}",
+        ran.context()
+    );
+    runs.push(ran);
+    let ran = changed("role = \"water\"", "role = \"blowing agent\"");
+    for role in fchem_formulation::Role::ALL.map(fchem_formulation::Role::name) {
+        assert!(section.contains(&format!("`{role}`")), "{role}");
+        assert!(ran.stdout.contains(role), "{role}: {}", ran.context());
+    }
+    runs.push(ran);
+    assert_valid(&runs);
+}
+
+/// The balance of Fe2+ and Ce4+ is 1 to 1. Read as Fe2 and Ce4 with charge +1, it is 3 to 3 and gives 2 and 4, which looks
+/// like an answer.
+#[test]
+fn an_ion_with_two_readings_is_refused_with_both() {
+    let mut runs = Vec::new();
+    for (word, first, second) in [
+        ("Ca2+", "Ca+2", "Ca2+1"),
+        ("O2-", "O-2", "O2-1"),
+        ("SO42-", "SO4-2", "SO42-1"),
+        ("Hg22+", "Hg2+2", "Hg22+1"),
+        ("Fe(CN)63-", "Fe(CN)6-3", "Fe(CN)63-1"),
+        ("[Cu(NH3)4]2+", "[Cu(NH3)4]+2", "[Cu(NH3)4]2+1"),
+        ("[Fe(CN)6]3-", "[Fe(CN)6]-3", "[Fe(CN)6]3-1"),
+        ("[Fe(CN)6]4-", "[Fe(CN)6]-4", "[Fe(CN)6]4-1"),
+        ("SO42-·2NH4+", "SO4-2", "SO42-1"),
+        ("SO4-2·2Na2+", "Na+2", "Na2+1"),
+        // Each of these is the name of two ions.
+        ("FeCl2+", "FeCl+2", "FeCl2+1"),
+        ("Fe(OH)2+", "Fe(OH)+2", "Fe(OH)2+1"),
+        ("TiO2+", "TiO+2", "TiO2+1"),
+        // The counts give these away: 31 oxygen atoms, and more hydrogen than eight carbon atoms hold.
+        ("NO31-", "NO3-1", "NO31-1"),
+        ("Bi3-", "Bi-3", "Bi3-1"),
+        ("Sn4-", "Sn-4", "Sn4-1"),
+        // In the order of a catalogue the metal comes last.
+        ("C30H24N6Ru2+", "C30H24N6Ru+2", "C30H24N6Ru2+1"),
+        ("Cl6Pt2-", "Cl6Pt-2", "Cl6Pt2-1"),
+        ("C8H82-", "C8H8-2", "C8H82-1"),
+    ] {
+        let asked = fchem(&["formula", "parse", word]);
+        assert_eq!(
+            (asked.exit, &asked.code()[..]),
+            (2, "FCHEM-ID-FORMULA-SYNTAX"),
+            "{}",
+            asked.context()
+        );
+        let refusal = asked.envelope();
+        let fix = refusal.at("refusal.fix").and_then(Value::as_str).unwrap();
+        assert!(
+            fix.contains(&format!(
+                "Write {first} for the first, or {second} for the second."
+            )),
+            "{fix}"
+        );
+        // Both ways to write it are read, and they differ.
+        let read = [first, second].map(|written| {
+            let ran = fchem(&["formula", "parse", written]);
+            assert_eq!(ran.exit, 0, "{}", ran.context());
+            let payload = ran.envelope();
+            let canonical = payload.at("payload.canonical").and_then(Value::as_str);
+            let canonical = canonical.unwrap().to_owned();
+            runs.push(ran);
+            canonical
+        });
+        assert_ne!(read[0], read[1], "{word}");
+        runs.push(asked);
+    }
+    for clear in [
+        "Na+",
+        "K4[Fe(CN)6]",
+        "NO3-",
+        "NH4+",
+        "H3O+",
+        "HCO3-",
+        "Al(OH)4-",
+        "C6H12+",
+        "C60-",
+        "C2H3O2-",
+        "C19H42N+",
+        // Only one reading of these is an ion that exists.
+        "I3-",
+        "[2]H2+",
+        "Br3-",
+        "H2+",
+        "H3+",
+        "N2+",
+        "C10H22+",
+        "C16H34+",
+        "BH4-",
+        "C10H8-",
+        "CF3SO3-",
+        "PbNO3+",
+        "AlO2-",
+        "SF3+",
+        "PCl4+",
+        "CaNO3+",
+        "Ag(NH3)2+",
+        "H43O21+",
+        // A count that is as large as counts can be.
+        "C170141183460469231731687303715884105727H2-",
+    ] {
+        let ran = fchem(&["formula", "parse", clear]);
+        assert_eq!(ran.exit, 0, "{}", ran.context());
+        runs.push(ran);
+    }
+    let asked = fchem(&["formula", "balance", "Fe2+", "Ce4+", "--to", "Fe3+", "Ce3+"]);
+    assert_eq!(asked.exit, 2, "{}", asked.context());
+    let checked = fchem(&[
+        "formula", "reaction", "-1", "Ca2+", "-1", "CO3-2", "1", "CaCO3",
+    ]);
+    assert_eq!(checked.exit, 2, "{}", checked.context());
+    let answered = fchem(&["formula", "balance", "Fe+2", "Ce+4", "--to", "Fe+3", "Ce+3"]);
+    assert_eq!(
+        answered.stdout.matches("\"coefficient\":\"1\"").count(),
+        4,
+        "{}",
+        answered.context()
+    );
+    runs.extend([asked, checked, answered]);
+    assert_valid(&runs);
+}
+
+/// Every number of every documented example, written as people also write numbers. The answer must name the word, so that
+/// nobody has to look for it among sixty others.
+#[test]
+fn a_number_that_cannot_be_read_is_named() {
+    let is_number = |word: &str| {
+        let digits = word.trim_start_matches('-');
+        digits.starts_with(|c: char| c.is_ascii_digit())
+            && digits
+                .chars()
+                .all(|c| c.is_ascii_digit() || c == '.' || c == '/')
+    };
+    let mut runs = Vec::new();
+    let mut verbs = BTreeSet::new();
+    for verb in VERBS {
+        let example = command(verb);
+        for at in (verb.path.len()..example.len()).filter(|&at| is_number(example[at])) {
+            let comma = if example[at].contains('.') {
+                example[at].replace('.', ",")
+            } else {
+                format!("{},5", example[at])
+            };
+            for wrong in [comma, format!("{}g", example[at])] {
+                let mut args = example.clone();
+                args[at] = &wrong;
+                let ran = fchem(&args);
+                let refusal = ran.envelope();
+                let what = refusal.at("refusal.what").and_then(Value::as_str);
+                assert_eq!(
+                    (ran.exit, &ran.code()[..]),
+                    (1, "FCHEM-IO-SCHEMA-INVALID"),
+                    "{}",
+                    ran.context()
+                );
+                assert!(
+                    what.is_some_and(|what| what.contains(&format!("{wrong:?}"))),
+                    "{}",
+                    ran.context()
+                );
+                verbs.insert(verb.path.join(" "));
+                runs.push(ran);
+            }
+        }
+    }
+    assert!(verbs.len() >= 9, "{verbs:?}");
+    // A name may start with a digit as well. It is not blamed for the number.
+    let two = fchem(&[
+        "formulate",
+        "pu",
+        "--polyol",
+        "2,4-diol",
+        "100",
+        "54.5",
+        "57.5",
+        "--water",
+        "0",
+        "--nco",
+        "33,4",
+        "34",
+        "--index",
+        "105",
+    ]);
+    assert_eq!(
+        two.envelope().at("refusal.what").and_then(Value::as_str),
+        Some("cannot read this as a number: \"33,4\" after --nco"),
+        "{}",
+        two.context()
+    );
+    // The name alone is no fault, and a number that was read keeps the refusal of its value.
+    let named = fchem(&[
+        "formulate",
+        "pu",
+        "--polyol",
+        "2,4-diol",
+        "100",
+        "54.5",
+        "57.5",
+        "--water",
+        "0",
+        "--nco",
+        "33",
+        "34",
+        "--index",
+        "105",
+    ]);
+    assert_eq!(named.exit, 0, "{}", named.context());
+    let negative = fchem(&[
+        "formulate",
+        "pu",
+        "--polyol",
+        "2,4-diol",
+        "-100",
+        "54.5",
+        "57.5",
+        "--water",
+        "0",
+        "--nco",
+        "33",
+        "34",
+        "--index",
+        "105",
+    ]);
+    assert_eq!(negative.exit, 2, "{}", negative.context());
+    runs.extend([two, named, negative]);
+    // A word that does not even look like a number, beside a source that starts like one.
+    let blend = [
+        "meso",
+        "phase-stability",
+        "--segments",
+        "100",
+        "100",
+        "--chi",
+    ];
+    let rest = ["--feed", "1/2", "1/2", "--source", "2024-03 DSC run"];
+    for wrong in ["~0.05", "\u{2212}0.05", "none", "1/0", "1/2/3"] {
+        let ran = fchem(&[&blend[..], &[wrong], &rest].concat());
+        assert_eq!(
+            ran.envelope().at("refusal.what").and_then(Value::as_str),
+            Some(&format!("cannot read this as a number: {wrong:?} after --chi")[..]),
+            "{}",
+            ran.context()
+        );
+        assert_eq!(ran.exit, 1, "{}", ran.context());
+        runs.push(ran);
+    }
+    // The number is in the file. No word of the command line is to blame.
+    let record = format!("{SLABSTOCK}/weighed.toml");
+    let text = std::fs::read_to_string(root().join(&record)).unwrap();
+    let point = [
+        "--balance-point",
+        "1",
+        "0",
+        "2 balances",
+        "--feed-reading",
+        "tdi",
+        "45.5",
+    ];
+    let recipe = format!("{SLABSTOCK}/recipe.toml");
+    let in_file = spawn(
+        &[&["formulate", "weighed", &recipe, "-"][..], &point].concat(),
+        Some(text.replace("\"3.52\"", "\"3,52\"").as_bytes()),
+    );
+    assert!(
+        in_file
+            .stdout
+            .contains("the weighing record has no number here"),
+        "{}",
+        in_file.context()
+    );
+    runs.push(in_file);
+    // So is a formula, between others that can be read.
+    for (args, word) in [
+        (&["balance", "H2", "2O2", "--to", "H2O"][..], "2O2"),
+        (&["balance", "2", "H2", "O2", "--to", "H2O"], "2"),
+        (&["balance", "H2", "O2", "--to", "2", "H2O"], "2"),
+        (&["balance", "13CH4", "O2", "--to", "CO2", "H2O"], "13CH4"),
+        (&["balance", "H2", "O2", "--to", "H2O(l)"], "H2O(l)"),
+        (&["reaction", "-2", "H2", "-1", "o2", "2", "H2O"], "o2"),
+        (&["parse", "C6H5-CH3"], "C6H5-CH3"),
+    ] {
+        let ran = fchem(&[&["formula"], args].concat());
+        assert_eq!(
+            (ran.exit, &ran.code()[..]),
+            (2, "FCHEM-ID-FORMULA-SYNTAX"),
+            "{}",
+            ran.context()
+        );
+        let start = format!("{word:?}: formula byte ");
+        let refusal = ran.envelope();
+        let what = refusal.at("refusal.what").and_then(Value::as_str);
+        assert!(
+            what.is_some_and(|what| what.starts_with(&start)),
+            "{}",
+            ran.context()
+        );
+        let digit = word.starts_with(|c: char| c.is_ascii_digit());
+        for advice in ["Leave the coefficients out", "as in [13]CH4"] {
+            assert_eq!(ran.stdout.contains(advice), digit, "{}", ran.context());
+        }
+        runs.push(ran);
+    }
+    assert_valid(&runs);
+}
+
+#[test]
+fn a_mistyped_command_line_is_a_usage_error_for_every_verb() {
+    let usage = "FCHEM-IO-SCHEMA-INVALID";
+    let mut runs = Vec::new();
+    for verb in VERBS {
+        for args in [
+            [verb.path, &["--no-such-flag"]].concat(),
+            [&command(verb)[..], &["--no-such-flag"]].concat(),
+        ] {
+            let ran = fchem(&args);
+            assert_eq!((ran.exit, &ran.code()[..]), (1, usage), "{}", ran.context());
+            runs.push(ran);
+        }
+        // A word that belongs to nothing is refused too, even when the rest is a complete command. Two verbs read it as a
+        // formula, one as a structure.
+        let ran = fchem(&[verb.path, &["stray"], verb.example].concat());
+        let (exit, code) = match verb.path {
+            ["formula", "balance" | "reaction"] => (2, "FCHEM-ID-FORMULA-SYNTAX"),
+            ["screen", "melting"] => (2, "FCHEM-IO-SMILES-SYNTAX"),
+            _ => (1, usage),
+        };
+        assert_eq!(
+            (ran.exit, &ran.code()[..]),
+            (exit, code),
+            "{}",
+            ran.context()
+        );
+        runs.push(ran);
+    }
+    // The answer names what is wrong and shows how to write it. It does not blame the recipe.
+    let recipe = "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml";
+    for (args, what) in [
+        (
+            vec!["network", recipe],
+            format!("{recipe:?} stands where --illustrative should"),
+        ),
+        (
+            vec!["meso", "thermal", "cellulr"],
+            "\"cellulr\" stands where conductivity|properties|contact|cellular should".to_owned(),
+        ),
+        (
+            vec!["network", "--ilustrative"],
+            "unknown option \"--ilustrative\"".to_owned(),
+        ),
+        // The beginning of `--point-conversion`.
+        (
+            vec!["network", "--point", "1/2"],
+            "unknown option \"--point\"".to_owned(),
+        ),
+    ] {
+        let ran = fchem(&args);
+        assert_eq!(
+            ran.envelope().at("refusal.what").and_then(Value::as_str),
+            Some(&what[..]),
+            "{}",
+            ran.context()
+        );
+        let usage = format!("Usage: fchem {} ", args[0]);
+        assert!(ran.stdout.contains(&usage), "{}", ran.context());
+        runs.push(ran);
+    }
+    // Every option here is known, so a refusal keeps its own code.
+    for (args, code) in [
+        (
+            vec!["network", "--point-conversion", "1/2"],
+            "FCHEM-ID-MISSING-AXIS",
+        ),
+        (
+            vec![
+                "meso",
+                "phase-stability",
+                "--segments",
+                "1",
+                "--max-boxes",
+                "5",
+            ],
+            "FCHEM-RUNG-OUT-OF-DOMAIN",
+        ),
+    ] {
+        let ran = fchem(&args);
+        assert_eq!((ran.exit, &ran.code()[..]), (2, code), "{}", ran.context());
+        runs.push(ran);
+    }
+    // So are the options that only an illustrative form has. The refusal is about the value.
+    for args in [
+        &["network", "--illustrative", "--point", "2"][..],
+        &[
+            "network",
+            "--illustrative",
+            "--isocyanate-functionality",
+            "5",
+        ],
+        &[
+            "meso",
+            "foam-thermal",
+            "--illustrative",
+            "--retained-co2",
+            "2",
+            "1",
+        ],
+        &[
+            "meso",
+            "foam-recharge",
+            "--illustrative",
+            "--retained-co2",
+            "2",
+            "1",
+        ],
+    ] {
+        let ran = fchem(args);
+        assert_eq!(ran.exit, 2, "{}", ran.context());
+        assert!(!ran.stdout.contains("unknown option"), "{}", ran.context());
+        runs.push(ran);
+    }
+    // An option of the ordinary form is unknown to the illustrative one.
+    let ordinary = fchem(&["network", "--illustrative", "--point-conversion", "1/2"]);
+    assert_eq!(
+        ordinary
+            .envelope()
+            .at("refusal.what")
+            .and_then(Value::as_str),
+        Some("unknown option \"--point-conversion\""),
+        "{}",
+        ordinary.context()
+    );
+    runs.push(ordinary);
+    // The first session with one refused value.
+    let visco = "crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml";
+    let foam = "docs/examples/recipe_foam_balance.toml";
+    let point = [
+        "--balance-point",
+        "1",
+        "0",
+        "foam",
+        "--feed-reading",
+        "water",
+        "2.8",
+    ];
+    let refused = fchem(&[&["formulate", "weighed", visco, foam][..], &point].concat());
+    assert_eq!(refused.exit, 2, "{}", refused.context());
+    assert!(
+        !refused.stdout.contains("unknown option"),
+        "{}",
+        refused.context()
+    );
+    runs.push(refused);
+    // The help of `formulate weighed` names every option that its two readers take, and each one counts as known.
+    let help = fchem(&["formulate", "weighed", "--help"]);
+    let flags = help.envelope();
+    let flags = flags
+        .at("payload.command_help.flags")
+        .and_then(Value::as_array)
+        .unwrap();
+    let flags: Vec<&str> = flags.iter().filter_map(Value::as_str).collect();
+    let mut options = BTreeSet::new();
+    for reader in ["command.rs", "point.rs"] {
+        let folder = "crates/fchem-formulation/examples/recipe/weighed";
+        let code = std::fs::read_to_string(root().join(folder).join(reader)).unwrap();
+        for quoted in code.split('"').filter(|text| text.starts_with("--")) {
+            // With digits, because of `--check-co2`.
+            if quoted[2..]
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+            {
+                options.insert(quoted.to_owned());
+            }
+        }
+    }
+    assert_eq!(options.len(), 11, "{options:?}");
+    let (recipe, record) = (
+        format!("{SLABSTOCK}/recipe.toml"),
+        format!("{SLABSTOCK}/weighed.toml"),
+    );
+    for option in &options {
+        assert!(
+            flags
+                .iter()
+                .any(|flag| flag.split(' ').next() == Some(option)),
+            "{option} is not in {flags:?}"
+        );
+        let ran = fchem(&["formulate", "weighed", &recipe, &record, option]);
+        assert!(!ran.stdout.contains("unknown option"), "{}", ran.context());
+        runs.push(ran);
+    }
+    runs.push(help);
     // The film command prints its records first and refuses last.
     let transport = VERBS
         .iter()
@@ -1041,6 +1767,7 @@ fn help_and_schema_print_plainly() {
         VERBS.len()
     );
     assert_eq!(fchem(&["--help", "--json"]).stdout, listed.stdout);
+    assert_eq!(fchem(&["--json", "--help"]).stdout, listed.stdout);
     let schema = fchem(&["--schema"]);
     let file = root().join("docs/delivery/FW-51/fchem_envelope_v1.schema.json");
     assert_eq!(schema.stdout, std::fs::read_to_string(file).unwrap());
@@ -1065,6 +1792,117 @@ fn help_and_schema_print_plainly() {
         runs.push(ran);
     }
     assert_valid(&runs);
+}
+
+#[test]
+fn properties_copied_in_the_unit_of_the_data_sheet_are_refused() {
+    let example = |path: &[&str]| command(VERBS.iter().find(|verb| verb.path == path).unwrap());
+    let put = |args: &mut Vec<&'static str>, flag: &str, value: &'static str| {
+        let at = args.iter().position(|word| *word == flag).unwrap();
+        args[at + 1..at + 3].fill(value);
+    };
+    let tg = |uncured, cured| {
+        let mut args = example(&["network", "cure-tg"]);
+        put(&mut args, "--uncured-tg-k", uncured);
+        put(&mut args, "--fully-cured-tg-k", cured);
+        args
+    };
+    let skin = |cp| {
+        let mut args = vec!["meso", "thermal", "properties"];
+        for (flag, value) in [("--k", "0.37"), ("--rho", "1100"), ("--cp", cp)] {
+            args.extend([flag, value, value, "illustrative", "skin"]);
+        }
+        args.extend(["--temperature-domain", "300", "310"]);
+        args
+    };
+    let mut runs = Vec::new();
+    for (args, what, fix) in [
+        (tg("350", "250"), "fully cured resin", "swapped"),
+        (tg("25", "120"), "--uncured-tg-k: ", "25 °C is 298.15 K"),
+        (skin("3.5"), "--cp: ", "3.5 J/(g K) is 3500 J/(kg K)"),
+    ] {
+        let ran = fchem(&args);
+        assert_eq!(
+            (ran.exit, &ran.code()[..]),
+            (2, "FCHEM-RUNG-OUT-OF-DOMAIN"),
+            "{}",
+            ran.context()
+        );
+        let refusal = ran.envelope();
+        for (field, text) in [("refusal.what", what), ("refusal.fix", fix)] {
+            let said = refusal.at(field).and_then(Value::as_str).unwrap();
+            assert!(said.contains(text), "{}", ran.context());
+        }
+        runs.push(ran);
+    }
+    for args in [tg("250", "350"), skin("3500")] {
+        let ran = fchem(&args);
+        assert_eq!(ran.exit, 0, "{}", ran.context());
+        runs.push(ran);
+    }
+    assert_valid(&runs);
+}
+
+/// A code typed without its prefix or in small letters is found. An empty word, as from an unset variable, is none.
+#[test]
+fn a_code_in_another_spelling_is_told_the_right_one() {
+    let mut runs = Vec::new();
+    for (typed, code) in [
+        ("fchem-id-missing-axis", "FCHEM-ID-MISSING-AXIS"),
+        ("FCHEM_ID_MISSING_AXIS", "FCHEM-ID-MISSING-AXIS"),
+        ("ID-MISSING-AXIS", "FCHEM-ID-MISSING-AXIS"),
+        // An older name of the code.
+        ("fchem-ref-101", "FCHEM-PROT-NO-PHYSICS"),
+    ] {
+        let ran = fchem(&["explain", typed]);
+        assert_eq!(ran.exit, 0, "{typed:?}: {}", ran.context());
+        let answer = ran.envelope();
+        let found = answer.at("payload.code").and_then(Value::as_str);
+        assert_eq!(found, Some(code), "{typed:?}");
+        runs.push(ran);
+    }
+    for (typed, advice) in [
+        ("MISSING-AXIS", "are FCHEM-ID-MISSING-AXIS"),
+        ("", "Codes look like FCHEM-"),
+        (" ", "Codes look like FCHEM-"),
+        ("formula parse", "Codes look like FCHEM-"),
+        // The prefix alone is close to no code.
+        ("fchem", "Codes look like FCHEM-"),
+        ("FCHEM_", "Codes look like FCHEM-"),
+    ] {
+        let ran = fchem(&["explain", typed]);
+        assert_eq!(ran.exit, 1, "{typed:?}: {}", ran.context());
+        let refusal = ran.envelope();
+        let fix = refusal.at("refusal.fix").and_then(Value::as_str).unwrap();
+        assert!(fix.contains(advice), "{typed:?}: {fix}");
+        runs.push(ran);
+    }
+    assert_valid(&runs);
+}
+
+/// People and programs try `--json` first.
+#[test]
+fn json_can_be_asked_for_in_one_word() {
+    let parse = ["formula", "parse", "H2O"];
+    let answer = |options: &[&str]| {
+        let ran = fchem(&[&parse[..], options].concat());
+        assert_eq!(ran.exit, 0, "{}", ran.context());
+        ran.envelope().at("payload").unwrap().clone()
+    };
+    let plain = answer(&[]);
+    assert_eq!(answer(&["--json"]), plain);
+    assert_eq!(answer(&["--format", "table", "--json"]), plain);
+    let front = fchem(&["--json", "formula", "parse", "H2O"]);
+    assert_eq!(front.envelope().at("payload"), Some(&plain));
+    // A refusal before any verb ran comes in the form that was asked for.
+    let refused = fchem(&["no-such-verb", "--format", "table", "--json"]);
+    assert_eq!(refused.exit, 1, "{}", refused.context());
+    assert_eq!(
+        refused.envelope().at("claim_class").unwrap().as_str(),
+        Some("Refused")
+    );
+    // After `--` it belongs to the verb.
+    assert_eq!(fchem(&["formula", "parse", "H2O", "--", "--json"]).exit, 1);
 }
 
 #[test]

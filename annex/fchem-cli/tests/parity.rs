@@ -143,9 +143,10 @@ fn a_thousand_seeded_formulas_agree() {
         state ^= state << 17;
         state % n
     };
-    let (mut read, mut refused) = (0, 0);
+    let (mut read, mut refused, mut two_ways) = (0, 0, 0);
     for _ in 0..1000 {
         let mut text = String::new();
+        let (mut last, mut elements) = (String::new(), 0);
         for _ in 0..=below(4) {
             // `Xx` and `h` are not elements, so some formulas must refuse.
             let pick = if below(12) == 0 {
@@ -153,11 +154,15 @@ fn a_thousand_seeded_formulas_agree() {
             } else {
                 below(12)
             };
-            text += SYMBOLS[pick as usize];
             let count = below(5);
-            if count > 1 {
-                text += &count.to_string();
-            }
+            let count = if count > 1 {
+                count.to_string()
+            } else {
+                String::new()
+            };
+            last = format!("{}{count}-", SYMBOLS[pick as usize]);
+            text += last.trim_end_matches('-');
+            elements += 1;
         }
         match below(10) {
             0 => text = format!("({text})2"),
@@ -168,6 +173,19 @@ fn a_thousand_seeded_formulas_agree() {
         }
         let (record, exit) = original!(formula::execute(std::slice::from_ref(&text)));
         let (printed, printed_exit) = fchem(&words(&["formula", "parse", &text]));
+        // The one difference: `O2-` is also how people write O with charge 2-, and `ClCu2-` ends in a metal with charge 2-.
+        // There `fchem` asks which is meant.
+        let lone = ["O2-", "S2-", "N3-", "P3-", "C4-", "Si4-", "Sn4-"].contains(&&text[..]);
+        let metals = ["Na", "Fe", "Cu", "Sn"].iter();
+        let metal_last = metals.flat_map(|metal| (2..5).map(move |n| format!("{metal}{n}-")));
+        let metal_last =
+            elements > 1 && text.ends_with(&last) && metal_last.into_iter().any(|end| end == last);
+        if exit == 0 && (lone || metal_last) {
+            assert_eq!(printed_exit, 2, "{text}: {printed}");
+            assert!(printed.contains("can be read in two ways"), "{printed}");
+            two_ways += 1;
+            continue;
+        }
         assert_eq!(printed_exit, exit, "{text}: {printed}");
         if exit == 0 {
             read += 1;
@@ -184,4 +202,5 @@ fn a_thousand_seeded_formulas_agree() {
         }
     }
     assert!(read > 500 && refused > 50, "{read} read, {refused} refused");
+    assert_eq!(two_ways, 10);
 }

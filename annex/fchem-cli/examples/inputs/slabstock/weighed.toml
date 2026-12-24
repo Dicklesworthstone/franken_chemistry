@@ -1,0 +1,24 @@
+# What the balance showed for one batch of recipe.toml, net and in grams. INVENTED READINGS.
+# Copy this file for a batch of your own. annex/README.md, "Check what you weighed", explains it.
+schema = "fchem.weighing.v1"
+origin = "illustrative"        # "batch_record" for a real batch
+source = "invented batch 1"
+# Which recipe the batch was weighed by. Leave these two lines out of your copy, and the answer says what to write.
+formulation_id = "fchem:formulation:c00b3bd6438b65ca8b881f921da24e4a2003b973bcc2d16d30ca4a29c330f4bd"
+programmed_total_g = "139578614699519/931068600063"
+# The balance: true grams = scale * reading + offset, the same for every reading.
+calibration_source = "invented balance"
+scale = ["0.999", "1.001"]
+offset_g = ["-0.02", "0.02"]
+
+[indicated_g]
+polyol = ["99.95", "100.05"]
+diethanolamine = "0.51"
+water = "3.52"
+tdi = ["45.5", "45.6"]
+
+# With this table the answer has the index that the batch reached.
+[pu]
+residual_water_g = "0"
+residual_water_source = "assume that the polyol is dry"
+# An ingredient that does not react needs a line in [pu.inactive], such as: catalyst = "assume no active sites"

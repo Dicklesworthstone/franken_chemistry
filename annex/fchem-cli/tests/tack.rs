@@ -272,6 +272,295 @@ fn one_trace_gives_its_peak_and_its_work() {
     assert_valid(&[plain.line, bounded.line]);
 }
 
+/// The example is 30 J/m². With its separations in millimetres it would be 30,000 J/m², and nothing would look wrong.
+#[test]
+fn a_trace_in_the_units_of_the_machine_is_refused() {
+    let dir = scratch("units");
+    let mut lines = Vec::new();
+    let samples = "sample=0,-2\nsample=0.002,2\nsample=0.005,-1\n";
+    let film = "film_thickness_m=1/10000";
+    let thin = swap(SINGLE, film, "film_thickness_m=1/100000");
+    for (name, base, old, new, field) in [
+        (
+            "millimetres",
+            SINGLE,
+            samples,
+            "sample=0,-2\nsample=2,2\nsample=5,-1\n",
+            "sample=",
+        ),
+        // 0.05 mm, on a film of 0.01 mm.
+        (
+            "a short pull",
+            &thin[..],
+            samples,
+            "sample=0,-2\nsample=0.02,2\nsample=0.05,-1\n",
+            "sample=",
+        ),
+        (
+            "millinewtons",
+            SINGLE,
+            samples,
+            "sample=0,-2000\nsample=0.002,2000\nsample=0.005,-1000\n",
+            "sample=",
+        ),
+        (
+            "square millimetres",
+            SINGLE,
+            "original_area_m2=1/10000",
+            "original_area_m2=100",
+            "original_area_m2",
+        ),
+        (
+            "micrometres",
+            SINGLE,
+            film,
+            "film_thickness_m=100",
+            "film_thickness_m",
+        ),
+        (
+            "millimetres per second",
+            SINGLE,
+            "debond_rate_m_s=1/1000",
+            "debond_rate_m_s=1",
+            "debond_rate_m_s",
+        ),
+        (
+            "degrees Celsius",
+            SINGLE,
+            "temperature_k=298",
+            "temperature_k=25",
+            "temperature_k",
+        ),
+    ] {
+        let file = save(
+            &dir,
+            &format!("{}.tack", name.replace(' ', "-")),
+            &swap(base, old, new),
+        );
+        let ran = tack("trace", &[&file]);
+        assert_eq!(ran.exit, 2, "{name}: {}", ran.line);
+        assert_eq!(
+            ran.text("refusal.code"),
+            Some("FCHEM-PROT-EXTRACT-UNDEFINED")
+        );
+        assert!(
+            ran.text("refusal.what").unwrap().starts_with(&file),
+            "{}",
+            ran.line
+        );
+        let fix = ran.text("refusal.fix").unwrap();
+        assert!(fix.contains(field), "{name}: {}", ran.line);
+        // It does not claim that the unit is wrong, and says what follows if it is right.
+        assert!(
+            fix.starts_with("Check the unit.") && fix.contains("no answer for it"),
+            "{}",
+            ran.line
+        );
+        assert!(
+            ran.text("refusal.what")
+                .unwrap()
+                .ends_with("takes for a tack test"),
+            "{}",
+            ran.line
+        );
+        lines.push(ran.line);
+    }
+    // An f64 conversion would print the allowed boundary, 0.5 m/s, for this refused value.
+    let speed = "50000000000000001/100000000000000000";
+    let record = swap(
+        SINGLE,
+        "debond_rate_m_s=1/1000",
+        &format!("debond_rate_m_s={speed}"),
+    );
+    let file = save(&dir, "above-limit.tack", &record);
+    let ran = tack("trace", &[&file]);
+    assert_eq!(ran.exit, 2, "{}", ran.line);
+    assert!(
+        ran.text("refusal.what").unwrap().contains(speed),
+        "{}",
+        ran.line
+    );
+    // On a film of 5 µm the probe goes on for 2,000 times the film, long after the release. That is an ordinary test, and so
+    // is one at 260 °C.
+    let film_5 = swap(SINGLE, film, "film_thickness_m=1/200000");
+    let far = "sample=0,-2\nsample=0.002,2\nsample=0.01,-0.001\n";
+    for (name, text) in [
+        ("thin", swap(&film_5, samples, far)),
+        (
+            "hot",
+            swap(SINGLE, "temperature_k=298", "temperature_k=533"),
+        ),
+    ] {
+        let file = save(&dir, &format!("{name}.tack"), &text);
+        let ran = tack("trace", &[&file]);
+        assert_eq!(ran.exit, 0, "{}", ran.line);
+        lines.push(ran.line);
+    }
+    // A long pull at the edge of the limits is an answer.
+    let long = "sample=0,-2\nsample=0.002,2\nsample=0.1,-1\n";
+    let file = save(&dir, "long.tack", &swap(SINGLE, samples, long));
+    let ran = tack("trace", &[&file]);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    lines.push(ran.line);
+    // The traces of this panel agree with each other, and all three are in degrees Celsius.
+    let mut panel = Panel::new("units-panel");
+    for (name, _) in TRACES {
+        panel = panel.edit(name, "temperature_k=298", "temperature_k=25");
+    }
+    let paths = panel.paths();
+    let ran = tack(
+        "panel",
+        &paths.iter().map(|path| &path[..]).collect::<Vec<_>>(),
+    );
+    assert_eq!(ran.exit, 2, "{}", ran.line);
+    assert!(
+        ran.text("refusal.what").unwrap().starts_with(&paths[1]),
+        "{}",
+        ran.line
+    );
+    assert!(
+        ran.text("refusal.fix").unwrap().contains("temperature_k"),
+        "{}",
+        ran.line
+    );
+    lines.push(ran.line);
+    assert_valid(&lines);
+}
+
+/// Many machines write tension as negative. Read as it stands, a sticky coating would have no tack.
+#[test]
+fn a_trace_with_the_sign_turned_round_is_refused() {
+    let dir = scratch("sign");
+    let samples = "sample=0,-2\nsample=0.002,2\nsample=0.005,-1\n";
+    let ask = |name: &str, own: &str| {
+        let file = save(&dir, &format!("{name}.tack"), &swap(SINGLE, samples, own));
+        (tack("trace", &[&file]), file)
+    };
+    let mut lines = Vec::new();
+    for (name, own) in [
+        ("plain", "sample=0,0\nsample=0.002,-2\nsample=0.005,0\n"),
+        // The load cell is not quite at rest, before and after.
+        (
+            "noisy",
+            "sample=0,-0.01\nsample=0.002,-2\nsample=0.005,0.01\n",
+        ),
+        // It drifted before the pull.
+        (
+            "drifted",
+            "sample=0,0\nsample=0.001,0.03\nsample=0.002,-2\nsample=0.005,0\n",
+        ),
+        ("low", "sample=0,-0.03\nsample=0.002,-2\nsample=0.005,0\n"),
+        // The probe still presses at the first sample, with more than half of the later pull.
+        (
+            "pressed",
+            "sample=0,1.5\nsample=0.001,0\nsample=0.002,-2\nsample=0.005,0\n",
+        ),
+    ] {
+        let (ran, file) = ask(name, own);
+        assert_eq!((ran.exit, ran.code()), (2, UNDEFINED), "{}", ran.line);
+        let what = ran.text("refusal.what").unwrap();
+        assert!(
+            what.starts_with(&file) && what.ends_with("where a pull belongs"),
+            "{what}"
+        );
+        let fix = ran.text("refusal.fix").unwrap();
+        assert!(fix.contains("change the sign of every force"), "{fix}");
+        assert!(fix.contains("correct the baseline"), "{fix}");
+        lines.push(ran.line);
+    }
+    // Cut off at its start, inside the pull. Changing the sign would give a wrong answer of 1,500 Pa.
+    let own = "sample=0,2\nsample=0.001,1\nsample=0.002,-0.15\nsample=0.005,0\n";
+    let (ran, _) = ask("cropped", own);
+    assert_eq!((ran.exit, ran.code()), (2, UNDEFINED), "{}", ran.line);
+    let what = ran.text("refusal.what").unwrap();
+    assert!(what.contains("omits a tensile onset"), "{what}");
+    lines.push(ran.line);
+    // A coating without tack: the probe starts pressed down and relaxes, or was set to zero before and shows only noise.
+    for (name, own) in [
+        ("relaxes", "sample=0,-2\nsample=0.002,-1\nsample=0.005,0\n"),
+        // It starts pressed down, so a deeper push later says nothing about the sign.
+        (
+            "wavers",
+            "sample=0,-1.31\nsample=0.002,-0.78\nsample=0.005,-2.72\n",
+        ),
+        ("noise", "sample=0,0\nsample=0.002,-0.01\nsample=0.005,0\n"),
+        // With no contact pressure stated, 0.01 N on 1 cm² still counts as noise.
+        (
+            "unpressed",
+            "sample=0,0\nsample=0.002,-0.01\nsample=0.005,0\n",
+        ),
+    ] {
+        let text = swap(SINGLE, samples, own);
+        let text = match name {
+            "unpressed" => swap(&text, "contact_pressure_pa=10000", "contact_pressure_pa=0"),
+            _ => text,
+        };
+        let ran = tack("trace", &[&save(&dir, &format!("{name}.tack"), &text)]);
+        assert_eq!(ran.exit, 0, "{}", ran.line);
+        assert_eq!(ran.text("payload.exact.max_stress_pa"), Some("0"));
+        let limits = list(&ran, "limitations");
+        let says = |limit: &Value| {
+            limit
+                .as_str()
+                .unwrap()
+                .starts_with("No sample shows tension")
+        };
+        assert!(limits.iter().any(says), "{}", ran.line);
+        lines.push(ran.line);
+    }
+    // In a panel the count would have hidden it.
+    let turned = "sample=0,0\nsample=0.001,-3\nsample=0.002,0\n";
+    let panel = Panel::new("sign-panel").edit(
+        "a-wet.tack",
+        "sample=0,0\nsample=0.001,3\nsample=0.002,0\n",
+        turned,
+    );
+    let ran = panel.ask();
+    assert_eq!((ran.exit, ran.code()), (2, UNDEFINED), "{}", ran.line);
+    assert!(
+        ran.text("refusal.what").unwrap().contains("a-wet.tack: "),
+        "{}",
+        ran.line
+    );
+    lines.push(ran.line);
+    assert_valid(&lines);
+}
+
+/// Machines export up to 17 digits. Two hundred such samples no longer fit an exact calculation, and the advice works.
+#[test]
+fn a_trace_with_too_many_digits_is_told_to_round() {
+    let dir = scratch("digits");
+    let samples = |decimals: usize| -> String {
+        let cut = |digits: String| digits[..decimals.min(digits.len())].to_owned();
+        let line = |i: u128| {
+            let pull = if i == 0 || i == 199 { 0 } else { i % 7 + 1 };
+            let separation = cut(format!("{:021}", i * 17_320_508_075_688_773));
+            let force = cut(format!("{:017}", pull * 14_142_135_623_730_951));
+            format!("sample=0.{separation},0.{force}\n")
+        };
+        (0..200).map(line).collect()
+    };
+    let one = "sample=0,-2\nsample=0.002,2\nsample=0.005,-1\n";
+    let wet = "sample=0,0\nsample=0.001,3\nsample=0.002,0\n";
+    let mut lines = Vec::new();
+    for (decimals, exit) in [(21, 2), (8, 0)] {
+        let text = swap(SINGLE, one, &samples(decimals));
+        let file = save(&dir, &format!("{decimals}.tack"), &text);
+        let panel = Panel::new(&format!("digits-{decimals}"));
+        let panel = panel.edit("a-wet.tack", wet, &samples(decimals));
+        for ran in [tack("trace", &[&file]), panel.ask()] {
+            assert_eq!(ran.exit, exit, "{}", ran.line);
+            if exit == 2 {
+                assert_eq!(ran.code(), "FCHEM-NUM-OVERFLOW");
+                let fix = ran.text("refusal.fix").unwrap();
+                assert!(fix.contains("eight decimals"), "{fix}");
+            }
+            lines.push(ran.line);
+        }
+    }
+    assert_valid(&lines);
+}
+
 /// Each zero crossing makes the exact work longer. When it no longer fits in one fraction, the answer shows bounds.
 #[test]
 fn a_noisy_tail_gives_bounds_of_the_work() {
@@ -633,7 +922,7 @@ fn unsuitable_documents_are_refused_and_named() {
             "a visit without a word about it",
             Panel::new("r4").edit(schedule, "missing=B|dry|post-drying acquisition unavailable\n", ""),
             NO_SCHEDULE,
-            "missing planned visit",
+            "missing planned visit of specimen \"B\" at \"dry\"",
         ),
         (
             "a horizon without an inspection",

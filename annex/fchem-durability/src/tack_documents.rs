@@ -34,8 +34,29 @@ fn take<'a>(fields: &mut BTreeMap<&str, &'a str>, name: &str) -> Result<&'a str>
     })
 }
 
+/// A decimal, an integer or a fraction. Machines also write decimals with a power of ten, such as `1.25E-03`.
+fn exact(value: &str) -> Result<Rational> {
+    let split = value.split_once(['e', 'E']);
+    let Some((digits, Ok(power @ -30..=30))) = split.map(|(d, p)| (d, p.parse::<i32>())) else {
+        return value.parse();
+    };
+    if digits.contains('/') {
+        return value.parse();
+    }
+    let mut scale = Rational::ONE;
+    for _ in 0..power.unsigned_abs() {
+        scale = scale.checked_mul(Rational::integer(10))?;
+    }
+    let digits: Rational = digits.parse()?;
+    if power < 0 {
+        digits.checked_div(scale)
+    } else {
+        digits.checked_mul(scale)
+    }
+}
+
 fn number(value: &str, field: &str) -> Result<Rational> {
-    value.parse().map_err(|error: Refusal| {
+    exact(value).map_err(|error: Refusal| {
         if error.code == RefusalCode::Overflow {
             error
         } else {

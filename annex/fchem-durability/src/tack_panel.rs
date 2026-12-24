@@ -40,7 +40,11 @@ pub struct Checkpoint<'a> {
 
 pub enum TackVisit<'a> {
     /// Legacy synthetic control with a site declared only in the roster.
-    Withdrawal { site: &'a str, trace: &'a ProbeTackTrace, calibration: &'a TackCalibration },
+    Withdrawal {
+        site: &'a str,
+        trace: &'a ProbeTackTrace,
+        calibration: &'a TackCalibration,
+    },
     /// The acquisition record supplies its own site and exposure protocol.
     RecordedWithdrawal {
         planned_site: &'a str,
@@ -49,7 +53,9 @@ pub enum TackVisit<'a> {
         trace: &'a ProbeTackTrace,
         calibration: &'a TackCalibration,
     },
-    Missing { reason: &'a str },
+    Missing {
+        reason: &'a str,
+    },
 }
 
 pub struct SpecimenVisits<'a> {
@@ -98,21 +104,39 @@ fn label(text: &str, field: &str) -> Result<()> {
 }
 
 impl<'a> TackVisit<'a> {
-    fn acquisition(&self, protocol: &str) -> Result<Option<(&'a str, &'a ProbeTackTrace, &'a TackCalibration)>> {
+    fn acquisition(
+        &self,
+        protocol: &str,
+        at: &str,
+    ) -> Result<Option<(&'a str, &'a ProbeTackTrace, &'a TackCalibration)>> {
         match self {
             Self::Missing { reason } => {
                 label(reason, "missing inspection reason")?;
                 Ok(None)
             }
-            Self::Withdrawal { site, trace, calibration } => {
+            Self::Withdrawal {
+                site,
+                trace,
+                calibration,
+            } => {
                 if trace.origin == TackTraceOrigin::DeclaredMeasurement {
-                    return Err(path_refusal("a declared measurement needs a probe site and exposure protocol recorded with the acquisition"));
+                    return Err(path_refusal(format!(
+                        "{at}: a declared measurement needs a probe site and exposure protocol recorded with the acquisition"
+                    )));
                 }
                 Ok(Some((*site, *trace, *calibration)))
             }
-            Self::RecordedWithdrawal { planned_site, recorded_site, recorded_exposure_protocol, trace, calibration } => {
+            Self::RecordedWithdrawal {
+                planned_site,
+                recorded_site,
+                recorded_exposure_protocol,
+                trace,
+                calibration,
+            } => {
                 if planned_site != recorded_site || *recorded_exposure_protocol != protocol {
-                    return Err(path_refusal("recorded probe site or exposure protocol disagrees with the planned visit"));
+                    return Err(path_refusal(format!(
+                        "{at}: recorded probe site or exposure protocol disagrees with the planned visit"
+                    )));
                 }
                 Ok(Some((*recorded_site, *trace, *calibration)))
             }
@@ -130,22 +154,32 @@ impl TackPanel<'_> {
         label(self.site_sampling_premise, "site sampling premise")?;
         label(self.threshold_source, "threshold source")?;
         if self.threshold.is_negative() {
-            return Err(path_refusal("instrumental tack threshold must be nonnegative"));
+            return Err(path_refusal(
+                "instrumental tack threshold must be nonnegative",
+            ));
         }
         if matches!(event, FailureEvent::Persistent { dwell_s } if dwell_s <= Rational::ZERO) {
             return Err(path_refusal("persistent failure requires positive dwell"));
         }
-        if self.checkpoints.is_empty() || self.checkpoints.len() > MAX_CHECKPOINTS
-            || self.specimens.is_empty() || self.specimens.len() > MAX_PANEL_VISITS / self.checkpoints.len()
+        if self.checkpoints.is_empty()
+            || self.checkpoints.len() > MAX_CHECKPOINTS
+            || self.specimens.is_empty()
+            || self.specimens.len() > MAX_PANEL_VISITS / self.checkpoints.len()
         {
-            return Err(path_refusal("need a nonempty rectangular panel of at most 256 inspections and 4096 specimen visits"));
+            return Err(path_refusal(
+                "need a nonempty rectangular panel of at most 256 inspections and 4096 specimen visits",
+            ));
         }
         let times: Vec<_> = self.checkpoints.iter().map(|c| c.time_s).collect();
         if times[0].is_negative() || times.windows(2).any(|w| w[0] >= w[1]) {
-            return Err(path_refusal("inspection times must be nonnegative and strictly increasing"));
+            return Err(path_refusal(
+                "inspection times must be nonnegative and strictly increasing",
+            ));
         }
-        let through = times.binary_search(&horizon_s)
-            .map_err(|_| path_refusal("observed panel horizon must be a scheduled inspection"))? + 1;
+        let through = times
+            .binary_search(&horizon_s)
+            .map_err(|_| path_refusal("observed panel horizon must be a scheduled inspection"))?
+            + 1;
         let mut checkpoints = BTreeSet::new();
         for c in &self.checkpoints {
             label(c.label, "checkpoint")?;
@@ -161,24 +195,37 @@ impl TackPanel<'_> {
         for unit in &self.specimens {
             label(unit.specimen, "specimen")?;
             if !unit_ids.insert(unit.specimen) || unit.visits.len() != times.len() {
-                return Err(path_refusal("each distinct specimen needs one withdrawal or explicit missing record per checkpoint"));
+                return Err(path_refusal(
+                    "each distinct specimen needs one withdrawal or explicit missing record per checkpoint",
+                ));
             }
             let mut sites = BTreeSet::new();
             let mut supports = Vec::with_capacity(times.len());
             let (mut low, mut high) = (Vec::with_capacity(through), Vec::with_capacity(through));
             for (c, visit) in self.checkpoints.iter().zip(&unit.visits) {
-                let support = match visit.acquisition(self.exposure_protocol)? {
+                let at = format!("specimen {:?} at {:?}", unit.specimen, c.label);
+                let support = match visit.acquisition(self.exposure_protocol, &at)? {
                     None => None,
                     Some((site, trace, calibration)) => {
                         label(site, "probe site")?;
-                        if trace.specimen != unit.specimen || trace.checkpoint != c.label || trace.origin != self.origin {
-                            return Err(path_refusal("withdrawal specimen, checkpoint or acquisition origin differs from the panel binding"));
+                        if trace.specimen != unit.specimen
+                            || trace.checkpoint != c.label
+                            || trace.origin != self.origin
+                        {
+                            return Err(path_refusal(format!(
+                                "{at}: withdrawal specimen, checkpoint or acquisition origin differs from the panel binding"
+                            )));
                         }
-                        if !sites.insert(site) || !acquisitions.insert(trace.trace_source.as_str()) {
-                            return Err(path_refusal("each withdrawal needs a distinct fresh site on its specimen and a unique acquisition reference"));
+                        if !sites.insert(site) || !acquisitions.insert(trace.trace_source.as_str())
+                        {
+                            return Err(path_refusal(format!(
+                                "{at}: each withdrawal needs a distinct fresh site on its specimen and a unique acquisition reference"
+                            )));
                         }
                         if method.is_some_and(|previous| previous != &trace.method) {
-                            return Err(path_refusal("the eleven PROT-TACK-01 method axes must agree across the panel"));
+                            return Err(path_refusal(format!(
+                                "{at}: the eleven PROT-TACK-01 method axes must agree across the panel"
+                            )));
                         }
                         method = Some(&trace.method);
                         let reduced = trace.reduce_with_calibration(calibration)?;
@@ -198,14 +245,28 @@ impl TackPanel<'_> {
             let possible = inspected_event(&high, &times[..through], event)?;
             certain_count += certain as usize;
             possible_count += possible as usize;
-            specimens.push(SpecimenEvent { specimen: unit.specimen.into(), supports, certain, possible });
+            specimens.push(SpecimenEvent {
+                specimen: unit.specimen.into(),
+                supports,
+                certain,
+                possible,
+            });
         }
-        if method.is_none() { return Err(path_refusal("at least one withdrawal must identify the panel method")); }
+        if method.is_none() {
+            return Err(path_refusal(
+                "at least one withdrawal must identify the panel method",
+            ));
+        }
         let units = self.specimens.len() as i128;
         let fraction = RationalInterval::new(
             Rational::new(certain_count as i128, units)?,
             Rational::new(possible_count as i128, units)?,
         )?;
-        Ok(TackPanelResult { specimens, certain_count, possible_count, fraction })
+        Ok(TackPanelResult {
+            specimens,
+            certain_count,
+            possible_count,
+            fraction,
+        })
     }
 }

@@ -33,7 +33,8 @@ impl Copied {
         let bodies = std::fs::read_dir(from.join("forecasts")).unwrap();
         let bodies = bodies.map(|entry| Path::new("forecasts").join(entry.unwrap().file_name()));
         for file in bodies.chain(["SEAL.toml", "observations.toml"].map(PathBuf::from)) {
-            std::fs::copy(from.join(&file), to.join(&file)).unwrap();
+            // `fs::copy` would keep the permissions, and an export can be read-only.
+            std::fs::write(to.join(&file), std::fs::read(from.join(&file)).unwrap()).unwrap();
         }
         Self(to)
     }
@@ -392,6 +393,33 @@ fn planted_defects_are_refused_with_their_codes() {
     same.reseal();
     assert_eq!(std::fs::read(same.0.join("SEAL.toml")).unwrap(), before);
     assert_eq!(same.score(GRID).exit, 0);
+}
+
+#[test]
+fn a_number_in_another_form_is_told_the_right_one() {
+    let refused = |new: &str| {
+        let set = Copied::new("forms");
+        set.edit("observations.toml", "value = \"82\"", new);
+        let ran = set.score(MODEL);
+        assert_eq!(ran.exit, 1, "{new}: {}", ran.line);
+        let text = |key| ran.text(key).unwrap().to_owned();
+        (text("refusal.what"), text("refusal.fix"))
+    };
+    for bare in ["value = 82", "value = 82.5"] {
+        let (what, fix) = refused(bare);
+        assert!(what.ends_with("\"value\" is not in quotes"), "{what}");
+        assert!(fix.contains("Write value = \"...\""), "{fix}");
+    }
+    for form in ["82,5", "82 kg/m^3", "82 +- 3", "8.2e1", "nan"] {
+        let (what, fix) = refused(&format!("value = \"{form}\""));
+        assert!(
+            what.contains("\"foam-1a\" is not a plain decimal"),
+            "{what}"
+        );
+        assert!(fix.contains("like \"82.5\""), "{fix}");
+    }
+    let (what, _) = refused("");
+    assert!(what.contains("no text entry \"value\""), "{what}");
 }
 
 /// The digest of every file is in the seal here. Only the place of one file is wrong.

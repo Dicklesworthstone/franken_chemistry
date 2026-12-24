@@ -115,13 +115,14 @@ impl BodyOptions {
     }
 
     fn build(self, prefix: &str) -> Result<ThermalBody> {
-        ThermalBody::new(
+        let body = ThermalBody::new(
             self.k.ok_or_else(|| missing(&format!("--{prefix}k")))?,
             self.rho.ok_or_else(|| missing(&format!("--{prefix}rho")))?,
             self.cp.ok_or_else(|| missing(&format!("--{prefix}cp")))?,
             self.temperature_domain
                 .ok_or_else(|| missing(&format!("--{prefix}temperature-domain")))?,
-        )
+        )?;
+        super::in_si_units(body, prefix)
     }
 }
 
@@ -158,11 +159,11 @@ fn contact_command(arguments: &[String]) -> Result<String> {
                 "--time-s" => &mut time,
                 _ => return Err(invalid(format!("unknown contact option {flag:?}"))),
             };
-            set_once(
-                target,
-                sourced(take(arguments, &mut cursor, 4, flag)?)?,
-                flag,
-            )?;
+            let value = sourced(take(arguments, &mut cursor, 4, flag)?)?;
+            if flag != "--time-s" {
+                super::in_kelvin(flag, value.bounds())?;
+            }
+            set_once(target, value, flag)?;
         }
     }
     let result = ideal_contact(

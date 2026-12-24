@@ -206,6 +206,44 @@ fn command() -> Vec<String> {
     thermal_command(&id, foam)
 }
 
+#[test]
+fn a_specific_heat_in_grams_is_refused_for_the_foam_and_for_the_counterface() {
+    for (flag, kilograms) in [("--bulk-cp", "1500"), ("--counterface-cp", "4500")] {
+        let mut args = prepend(command(), contact_options("1"));
+        let at = args.iter().position(|word| word == flag).unwrap();
+        assert_eq!(args[at + 1..at + 3], [kilograms, kilograms]);
+        assert_eq!(cli::execute(&args).exit_code, 0);
+        let grams = kilograms.replace("500", ".5");
+        args[at + 1..at + 3].fill(grams.clone());
+        let refused = cli::execute(&args);
+        assert_eq!(refused.exit_code, 2, "{}", refused.output);
+        for text in [
+            format!("{flag}: "),
+            format!("{grams} J/(g K) is {kilograms} J/(kg K)"),
+        ] {
+            assert!(refused.output.contains(&text), "{text}: {}", refused.output);
+        }
+    }
+}
+
+#[test]
+fn contact_temperatures_in_celsius_are_refused_and_named() {
+    for (flag, celsius, fix) in [
+        ("--foam-temperature-k", "22", "22 °C is 295.15 K"),
+        ("--counterface-temperature-k", "34", "34 °C is 307.15 K"),
+    ] {
+        let mut args = prepend(command(), contact_options("1"));
+        assert_eq!(cli::execute(&args).exit_code, 0);
+        replace(&mut args, flag, 1, celsius);
+        replace(&mut args, flag, 2, celsius);
+        let refused = cli::execute(&args);
+        assert_eq!(refused.exit_code, 2, "{}", refused.output);
+        for text in ["FCHEM-RUNG-OUT-OF-DOMAIN", &format!("{flag}: "), fix] {
+            assert!(refused.output.contains(text), "{text}: {}", refused.output);
+        }
+    }
+}
+
 fn prepend(mut arguments: Vec<String>, mut options: Vec<String>) -> Vec<String> {
     options.append(&mut arguments);
     options
@@ -300,6 +338,9 @@ fn preserves_the_full_bound_recipe_and_dsc_budget_beside_bulk_sensible_propertie
     assert!(output.contains(r#""total_batch_j":"4845/2""#));
     assert!(output.contains(r#""ideal_contact":{"status":"absent""#));
     assert!(output.contains(r#""observed_contact":{"status":"absent""#));
+    // Without a second body, too, the answer says how the density was read.
+    let end = output.rsplit_once(r#""assumptions":["temperatures in K and densities in kg/m^3; "#);
+    assert!(end.is_some_and(|(_, end)| !end.contains('{')), "{output}");
 }
 
 #[test]

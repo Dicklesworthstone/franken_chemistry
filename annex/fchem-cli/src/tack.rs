@@ -10,9 +10,10 @@ use fchem_durability::tack_documents::panel::{
     MAX_PANEL_BYTES, OpenVisit, PanelAnswer, PanelDocuments,
 };
 use fchem_durability::tack_documents::{MAX_DOCUMENT_BYTES, Withdrawal};
-use fchem_durability::{ProbeTackMethod, TackTraceOrigin};
+use fchem_durability::{ProbeTackMethod, ProbeTackTrace, TackTraceOrigin};
 use fchem_elements::codec::document_hash;
 use fchem_elements::{Rational, RationalInterval, Refusal};
+use fchem_rung_network::digits as shown;
 
 use crate::decide::{down, exact, up};
 use crate::envelope::{Outcome, Refused};
@@ -84,13 +85,139 @@ fn document<'a>(file: &str, sources: &'a Sources) -> Result<&'a str, Refused> {
     Ok(text)
 }
 
+/// Machines export up to 17 digits, which can be too many for the exact calculation. The library's own advice is about
+/// expressions, and here nobody can split one.
+fn rounding_helps(refusal: Refusal) -> Refused {
+    let mut refused = Refused::from(refusal);
+    if refused.code == "FCHEM-NUM-OVERFLOW" {
+        refused.fix = "The numbers have too many digits for an exact calculation. Round them in the trace: eight decimals of a `sample=` line are 10 nm and 10 nN.".to_owned();
+    }
+    refused
+}
+
 /// A refusal of the reader, with the file that caused it.
 fn in_file(file: &str, refusal: Refusal) -> Refused {
-    let refused = Refused::from(refusal);
+    let refused = rounding_helps(refusal);
     Refused {
         what: format!("{file}: {}", refused.what),
         ..refused
     }
+}
+
+/// Screen for instrument units in fields that require SI. Values within the supported range can still have wrong units.
+fn in_si_units(file: &str, trace: &ProbeTackTrace) -> Result<(), Refused> {
+    let method = &trace.method;
+    let ratio = Rational::new;
+    let (film, area) = (method.film_thickness_m, trace.original_area_m2);
+    let ends = trace.samples.first().zip(trace.samples.last());
+    let travel = ends.map_or(Ok(Rational::ZERO), |(first, last)| {
+        last.separation_m.checked_sub(first.separation_m)
+    })?;
+    let force = trace.samples.iter().map(|sample| sample.tensile_force_n);
+    let peak = force.max().unwrap_or(Rational::ZERO);
+    let stress = peak.checked_div(area)?;
+    // The probe may travel on after the release. What counts for the film is how long it pulled with a tenth of the peak.
+    let mut pull = Rational::ZERO;
+    for sample in &trace.samples {
+        let pulling = sample.tensile_force_n > Rational::ZERO
+            && sample.tensile_force_n.checked_mul(Rational::integer(10))? >= peak;
+        if let (true, Some(first)) = (pulling, trace.samples.first()) {
+            pull = sample.separation_m.checked_sub(first.separation_m)?;
+        }
+    }
+    let kelvin = method.temperature_k;
+    for (wrong, what, fix) in [
+        (
+            film > ratio(1, 100)?,
+            format!("the film is {} m thick", shown(film)),
+            "`film_thickness_m` is in metres: 100 µm is 0.0001.",
+        ),
+        (
+            area > ratio(1, 100)?,
+            format!("the contact area is {} m²", shown(area)),
+            "`original_area_m2` is in square metres: 1 cm² is 0.0001.",
+        ),
+        (
+            travel > ratio(1, 10)?,
+            format!("the probe moves {} m", shown(travel)),
+            "`sample=` takes the separation in metres and then the force in newtons: 2 N at 2 mm is `sample=0.002,2`.",
+        ),
+        (
+            pull > film.checked_mul(Rational::integer(1000))?,
+            format!(
+                "the film is {} m thick and still pulls at {} m",
+                shown(film),
+                shown(pull)
+            ),
+            "`sample=` takes the separation in metres and then the force in newtons: 2 N at 2 mm is `sample=0.002,2`.",
+        ),
+        (
+            stress > Rational::integer(10_000_000),
+            format!("the peak stress is {} Pa", shown(stress)),
+            "`sample=` takes the separation in metres and then the force in newtons: 20 mN at 2 mm is `sample=0.002,0.02`.",
+        ),
+        (
+            method.debond_rate_m_s > ratio(1, 2)?,
+            format!("the probe moves at {} m/s", shown(method.debond_rate_m_s)),
+            "`debond_rate_m_s` is in metres per second: 1 mm/s is 0.001.",
+        ),
+        (
+            kelvin < Rational::integer(150) || kelvin > Rational::integer(800),
+            format!("the temperature is {} K", shown(kelvin)),
+            "`temperature_k` is in kelvin: 25 °C is 298.15.",
+        ),
+    ] {
+        if wrong {
+            let what =
+                format!("{file}: {what}. That is outside what this command takes for a tack test");
+            let fix = format!(
+                "Check the unit. {fix} A value with the right unit stays as it is; this command has no answer for it."
+            );
+            return Err(Refused::typed("FCHEM-PROT-EXTRACT-UNDEFINED", what, fix));
+        }
+    }
+    Ok(())
+}
+
+/// Whether the force goes far below zero where a pull belongs.
+///
+/// A trace recorded with negative tension can hide the pull. Screen two shapes for a possible sign or baseline error.
+/// Allow a compressive start relaxing toward zero and a truncated pull ending just below zero.
+fn sign_turned(trace: &ProbeTackTrace) -> fchem_elements::Result<bool> {
+    let mut force = trace.samples.iter().map(|sample| sample.tensile_force_n);
+    let Some(first) = force.next() else {
+        return Ok(false);
+    };
+    let (low, peak) = force.fold((first, first), |(low, peak), x| (low.min(x), peak.max(x)));
+    // Apply a screening threshold of one tenth of the contact pressure, with a floor of 100 Pa.
+    let pressure = trace
+        .method
+        .contact_pressure_pa
+        .max(Rational::integer(1000));
+    let noise = pressure
+        .checked_mul(trace.original_area_m2)?
+        .checked_div(Rational::integer(10))?;
+    let depth = low.checked_neg()?;
+    if trace.original_area_m2 <= Rational::ZERO || depth <= noise {
+        return Ok(false);
+    }
+    let near_zero = first.checked_neg()? <= depth.checked_div(Rational::integer(10))?;
+    let hardly_pulls = peak <= depth.checked_div(Rational::integer(2))?;
+    let presses = first > Rational::ZERO && peak == first;
+    let falls_far = first <= depth.checked_mul(Rational::integer(2))?;
+    Ok((near_zero && hardly_pulls) || (presses && falls_far))
+}
+
+/// Refuse a trace whose sign is turned round.
+fn tension_is_positive(file: &str, trace: &ProbeTackTrace) -> Result<(), Refused> {
+    if sign_turned(trace).map_err(|refusal| in_file(file, refusal))? {
+        return Err(Refused::typed(
+            "FCHEM-PROT-EXTRACT-UNDEFINED",
+            format!("{file}: the force goes far below zero where a pull belongs"),
+            "`sample=` takes the separation and then the force, with tension positive. If the machine writes tension as negative, change the sign of every force. If tension is positive already, the zero of the force has drifted: correct the baseline first.",
+        ));
+    }
+    Ok(())
 }
 
 /// Whether the document has a line `name=...`.
@@ -163,6 +290,8 @@ pub(crate) fn trace(args: &[String], sources: &Sources) -> Outcome {
     }
     let read = Withdrawal::parse(text).map_err(|refusal| in_file(file, refusal))?;
     let trace = &read.trace;
+    // Before the reduction, which would only say that the pull is not complete.
+    tension_is_positive(file, trace)?;
     let (nominal, calibration, bounds) = match &read.calibration {
         None => {
             let nominal = trace.reduce().map_err(|refusal| in_file(file, refusal))?;
@@ -191,6 +320,7 @@ pub(crate) fn trace(args: &[String], sources: &Sources) -> Outcome {
             (bounded.nominal, shown, exact)
         }
     };
+    in_si_units(file, trace)?;
     let location = read.location.as_ref();
     let mut limitations = vec![
         "These are the numbers of one recorded pull-off. One specimen says nothing about how others vary.",
@@ -203,6 +333,9 @@ pub(crate) fn trace(args: &[String], sources: &Sources) -> Outcome {
     }
     if trace.origin == TackTraceOrigin::SyntheticControl {
         limitations.push(SYNTHETIC);
+    }
+    if nominal.max_stress_pa.is_zero() {
+        limitations.push("No sample shows tension, so the peak and the work are zero. Tension has to be positive in this file.");
     }
     let work = nominal.work_j_m2;
     let only = (work.lo() == work.hi()).then(|| work.lo());
@@ -437,11 +570,13 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
         }
         panel.add(text).map_err(|refusal| in_file(file, refusal))?;
         let read = Withdrawal::parse(text).map_err(|refusal| in_file(file, refusal))?;
+        in_si_units(file, &read.trace)?;
+        tension_is_positive(file, &read.trace)?;
         let key = (read.trace.specimen.clone(), read.trace.checkpoint.clone());
         let blake3 = blake3(text);
         filed.insert(key, Filed { file, blake3, read });
     }
-    let answer = panel.evaluate()?;
+    let answer = panel.evaluate().map_err(rounding_helps)?;
     let open = answer.open_visits()?;
     let result = &answer.result;
 

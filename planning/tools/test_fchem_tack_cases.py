@@ -435,7 +435,11 @@ class Examples(unittest.TestCase):
         return ran.returncode, json.loads(ran.stdout)
 
     def test_every_trace(self):
-        for name, text, code_exit, code, _ in tack.trace_questions():
+        questions = list(tack.trace_questions())
+        self.assertLessEqual(tack.ONLY_FCHEM, {name for name, *_ in questions})
+        for name, text, code_exit, code, _ in questions:
+            if name in tack.ONLY_FCHEM:
+                code_exit, code = 0, ""
             status, record = self.ask("probe_tack", tack.save(self.dir / f"{name}.tack", text))
             self.assertEqual((status != 0, record.get("refusal", "")), (code_exit != 0, code), name)
             if code:

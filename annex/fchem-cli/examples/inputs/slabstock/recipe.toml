@@ -1,0 +1,23 @@
+# A flexible slabstock foam on 100 g of polyol. INVENTED VALUES, NOT A REAL PRODUCT.
+# Copy this file to start a recipe of your own. annex/README.md, "Write your own recipe", explains every field.
+schema = "fchem.recipe.v1"
+values = "illustrative"        # "specification" when the ranges below come from real datasheets
+entry_basis = "mass_g"         # every amount is in grams
+conversions = "PU-CONV-1"
+target_index = { value = "105", count_water = true, count_amines = true }
+slot = [
+  # A commercial grade: its datasheet, and the range that the datasheet allows.
+  { name = "polyol", role = "polyol", package = "A", amount = "100",
+    grade = "EXAMPLE-POLYOL-OH56", spec_revision = "example-1", tier = "T-OPEN",
+    spec = "blake3:534867a575ef399cb66a243c5780e7e36a18bb45bc278d7afa5e70fba150022c",   # b3sum polyol-oh56.txt
+    oh_number = [54.5, 57.5], nominal = 56 },
+  # A pure compound: its structure is enough. `fchem structure inspect OCCNCCO` gives the equivalent weight.
+  { name = "diethanolamine", role = "crosslinker", package = "A", amount = "0.5",
+    smiles = "OCCNCCO", eq_weight = "35.045" },
+  { name = "water", role = "water", package = "A", amount = "3.5" },
+  # The dose to calculate.
+  { name = "tdi", role = "isocyanate", package = "B", amount = "from_index",
+    grade = "EXAMPLE-TDI-80", spec_revision = "example-1", tier = "T-OPEN",
+    spec = "blake3:50dec6971381f1a3b066a90be8d870498e572f7853e73e9039b18366bdfbc3ca",   # b3sum tdi-80.txt
+    nco_pct = [48.2, 48.4], nominal = 48.3 },
+]

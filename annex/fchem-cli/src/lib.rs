@@ -76,7 +76,7 @@ struct Globals {
 const GLOBAL_FLAGS: [(&str, &str); 8] = [
     (
         "--format json|table",
-        "json unless standard output is a terminal",
+        "json unless standard output is a terminal; --json is short for --format json",
     ),
     (
         "--out-receipt FILE",
@@ -133,6 +133,7 @@ fn globals(args: &[String]) -> Result<Globals, Refused> {
                     }
                 });
             }
+            "--json" => out.format = Some(Format::Json),
             "--seed" => {
                 out.seed = Some(whole("--seed", value()?)?);
             }
@@ -307,9 +308,10 @@ fn deliver(
 
 /// A refusal before any verb ran.
 fn refuse(args: &[String], terminal: bool, refused: Refused) -> Reply {
-    // Honour --format even when another argument is wrong.
+    // Honour --format and --json even when another argument is wrong.
     let asked = args.windows(2).find(|w| w[0] == "--format").map(|w| &w[1]);
-    let table = asked.map_or(terminal, |format| format == "table");
+    let table = asked.map_or(terminal, |format| format == "table")
+        && !args.iter().any(|arg| arg == "--json");
     finish(
         args,
         &[],
@@ -346,10 +348,11 @@ fn run_with(args: &[String], stdin: &mut dyn Read, terminal: bool, claim: &dyn F
     if globals.schema && rest.is_empty() {
         return plain(SCHEMA.to_owned());
     }
-    if globals.help_json || matches!(&rest[..], [a, b] if a == "--help" && b == "--json") {
+    let only_help = matches!(&rest[..], [only] if asks_help(only));
+    if globals.help_json || (only_help && globals.format == Some(Format::Json)) {
         return plain(help_json());
     }
-    if matches!(&rest[..], [only] if asks_help(only)) {
+    if only_help {
         return plain(help(VERBS));
     }
     if let [first, named @ ..] = &rest[..]
@@ -449,7 +452,7 @@ fn answer(
             inputs = digest(verb.path, verb_args, &files, &[], None);
             canonical = sources.with_corpus(&sorted, &verb.stamp);
             let wall = Duration::from_secs(wall_s);
-            let work = || (verb.run)(verb_args, &sources);
+            let work = || commands::answer(verb, verb_args, &sources);
             let outcome = if inside {
                 work()
             } else {
@@ -793,9 +796,10 @@ fn verb_json(verb: &Verb) -> String {
 /// `fchem VERB --help`: this verb, then the wrapped command's own flags.
 fn verb_help(verb: &Verb) -> String {
     format!(
-        "{{\"schema\":\"fchem.cli-verb-help.v1\",{},\"command_help\":{}}}",
+        "{{\"schema\":\"fchem.cli-verb-help.v1\",{},\"command_help\":{},\"illustrative_help\":{}}}",
         verb_json(verb),
-        commands::help(verb.run).unwrap_or_else(|| "null".to_owned())
+        commands::help(verb.run).unwrap_or_else(|| "null".to_owned()),
+        commands::illustrative_help(verb).unwrap_or_else(|| "null".to_owned())
     )
 }
 

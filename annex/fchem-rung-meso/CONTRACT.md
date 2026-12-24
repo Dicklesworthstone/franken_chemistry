@@ -46,6 +46,16 @@ the declared temperature domain, a numerical enclosure for effusivity and exact 
 diffusivity bounds over the input box. The outputs share inputs and cannot be treated as
 independent observations. No contact partner, dwell time or heat flow is implied.
 
+Each command screens its inputs for possible unit errors. These limits define the supported range of the commands.
+For each body, the temperature domain must reach 150 K and the specific heat band must reach 50 J/(kg K).
+If the domain reaches 273 K, the command also refuses a diffusivity band wholly above 0.003 m²/s. Check for
+temperatures in °C, specific heat in J/(g K) and density in g/cm³. These checks can miss a wrong unit when the
+value still falls inside the supported range. Each answer records its interpretation in `assumptions`.
+
+Contact temperatures and the temperatures in `meso recharge` and `meso foam-recharge` have the same 150 K check.
+The recharge commands also refuse capsule radii above 0.01 m. Check for µm or mm. A value in mm of 0.01 or less
+can pass that check even if it was meant to describe a capsule of radius 10 µm or less.
+
 ```bash
 cargo run -j 1 --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example thermal -- properties \
   --k 0.066 0.066 illustrative PMC8235355/PW1/claim-69 \

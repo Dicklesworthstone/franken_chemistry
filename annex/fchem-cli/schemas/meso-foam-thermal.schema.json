@@ -41,7 +41,7 @@
       "required": [
        "schema", "ok", "authority", "model_status", "grants", "scope", "binding_scope", "foam",
        "thermal_card", "selected_article", "implied_bulk_volume", "contact_inputs", "ideal_contact",
-       "observed_contact"
+       "observed_contact", "assumptions"
       ],
       "properties": {
        "schema": {"const": "fchem.foam-thermal.v1"},
@@ -49,6 +49,7 @@
        "authority": {"type": "string"},
        "model_status": {"type": "string"},
        "grants": {"type": "array"},
+       "assumptions": {"type": "array", "items": {"type": "string"}},
        "scope": {"type": "string"},
        "binding_scope": {"type": "string"},
        "foam": {
