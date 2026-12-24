@@ -30,6 +30,8 @@ STD = "mac-std.tar.gz"
 PACK = "fchem-mac.tgz"
 # The worker's cargo calls this script as the linker while this variable is set.
 LINKING = "FCHEM_MAC_LINK_PACK"
+# Compile jobs, and the build slots reserved for them. With a full queue, builds that ask for two hardly ever start.
+JOBS = "1"
 # Log lines inside an answer say when and by which build they were made, as in tests/golden.rs.
 VARIES = ("ts", "git_rev", "elapsed_ms")
 # What rch says when it could not hand the job to a worker.
@@ -117,7 +119,7 @@ def compile_for_mac(out, revision):
     env |= {"CARGO_BUILD_BUILD_DIR": "{workspace-root}/target", "FCHEM_GIT_REV": revision, "SDKROOT": str(sdk),
             LINKING: str((out / PACK).resolve())}
     return subprocess.run([
-        "cargo", "build", "-j", "2", "--release", "--locked", "--manifest-path", "annex/Cargo.toml", "-p", "fchem-cli",
+        "cargo", "build", "-j", JOBS, "--release", "--locked", "--manifest-path", "annex/Cargo.toml", "-p", "fchem-cli",
         "--target", TARGET, "--config", f'target.{TARGET}.linker="{linker}"',
         "--config", f'target.{TARGET}.rustflags=["--sysroot={sysroot}"]',
         "--config", 'profile.release.strip="none"',  # the worker has no strip for Mac programs
@@ -188,7 +190,9 @@ def refused_unstarted(log):
 
 
 def why_it_ended(log):
-    """A worker that is too slow is stopped after an hour. That says nothing about the code."""
+    """A worker that is too slow is stopped after an hour. That says nothing about the code, and neither does a cancelled job."""
+    if "cancelled before remote admission" in log and "Selected worker" not in log:
+        return "the job was cancelled before a worker took it"
     if "completion is unconfirmed" in log and not re.search(r"^error(\[|:)", log, re.MULTILINE):
         return ("the worker stopped before the build was complete, and shows no error of the compiler. A run may take one hour, "
                 "and a busy worker needs longer. Try again later")
@@ -197,7 +201,7 @@ def why_it_ended(log):
 
 def on_a_worker(tree, results, revision, log, pause=120, tries=600):
     """Let a worker compile `tree`. Ask again while no worker takes it, and never after one has started."""
-    env = os.environ | {"RCH_REQUIRE_REMOTE": "1", "RCH_BUILD_SLOTS": "2", "RCH_SYNC_TIMEOUT_MS": "400000",
+    env = os.environ | {"RCH_REQUIRE_REMOTE": "1", "RCH_BUILD_SLOTS": JOBS, "RCH_SYNC_TIMEOUT_MS": "400000",
                         # rch ends a waiting job after 24 hours. If this gave up long before, the job would stay unsettled.
                         "RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS": "82800"}
     told = False
@@ -232,7 +236,7 @@ def build(rev, out):
     revision = output("git", "rev-parse", "--verify", f"{rev}^{{commit}}")
     parent = os.environ.get("BIG_SCRATCH") or os.environ.get("TMPDIR")
     work = Path(tempfile.mkdtemp(prefix="fchem-mac-", dir=parent)).resolve()
-    print(f"Building {revision} in {work}. A worker needs 12 to 33 minutes, once one is free. "
+    print(f"Building {revision} in {work}. Once a worker is free, it can need up to an hour. "
           "With a long queue that can take many hours. Keep this running, or its place in the queue is lost.", flush=True)
     tree, results, here = work / "tree", work / "results", work / "link"
     for folder in (tree, results, here):
@@ -240,6 +244,8 @@ def build(rev, out):
     subprocess.run(["git", "archive", "-o", str(work / "tree.tar"), revision], cwd=ROOT, check=True)
     with tarfile.open(work / "tree.tar") as tar:
         tar.extractall(tree, filter="data")
+    # The worker has to use the slots that are reserved here, whatever version of this script REV holds.
+    shutil.copy2(__file__, tree / "planning/tools" / Path(__file__).name)
     std = Path(output("rustc", "--print", "sysroot")) / "lib/rustlib" / TARGET / "lib"
     with tarfile.open(tree / STD, "w:gz", compresslevel=1) as tar:
         tar.add(std, "lib")

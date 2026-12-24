@@ -111,6 +111,10 @@ class Mac(unittest.TestCase):
             record = f'{{"data":{{"terminal_acknowledged":{ended},"command_started":{started}}}}}'
             self.assertEqual(tries(refused, record=record)[0], runs, record)
         self.assertEqual(tries(refused, record="no answer")[0], 1)
+        count, ended = tries("echo [RCH] cancelled before remote admission; exit 130")
+        self.assertEqual(count, 1)
+        self.assertIn("cancelled before a worker took it", ended)
+        self.assertNotIn("the build failed", ended)
         slow = "echo Selected worker; echo remote execution completion is unconfirmed; "
         for first, words in ((slow, "A run may take one hour"), (slow + "echo error: no such crate; ", "the build failed")):
             count, ended = tries(first + "exit 1")
