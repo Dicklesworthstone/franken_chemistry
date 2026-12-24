@@ -361,3 +361,39 @@ fn a_question_that_no_pack_answers_is_refused() {
     let unknown = query(&["--pack", "fchem-pcm-nowhere"]);
     refuses(&unknown, unknown.code(), "fchem-pcm-nowhere");
 }
+
+/// fc-bd-001-xeapp: an id with a digit missing was answered with advice for the curator who seals a pack.
+#[test]
+fn a_mistyped_pack_id_names_the_sealed_one() {
+    const TYPED: &str = "fchem-pcm-ma1110189";
+    const LISTS: &str = "Run `fchem pack verify` to list the sealed packs.";
+    let near = format!("Did you mean {PCM}?");
+    let inspect: &[&str] = &["pack", "inspect"];
+    let rights: &[&str] = &["pack", "rights"];
+    for (verb, what, far) in [
+        (inspect, "is not sealed in data/chemdb", LISTS),
+        (
+            &["catalog", "query", "--pack"],
+            "is not sealed in data/chemdb",
+            LISTS,
+        ),
+        (
+            rights,
+            "has no RightsRecord",
+            "The files in data/chemreg/rights are named for the artefacts that have a record. A new artefact needs a two-curator record there.",
+        ),
+    ] {
+        for (id, fix) in [(TYPED, near.as_str()), ("nothing-here", far)] {
+            let ran = fchem(&[verb, &[id]].concat());
+            assert_eq!(ran.exit, 2, "{}", ran.line);
+            refuses(&ran, ran.code(), what);
+            assert!(ran.text("refusal.what").unwrap().contains(id));
+            assert_eq!(ran.text("refusal.fix"), Some(fix), "{verb:?} {id}");
+            assert_valid(&[ran.line]);
+        }
+        let sealed = fchem(&[verb, &[PCM]].concat());
+        assert_eq!(sealed.exit, 0, "{}", sealed.line);
+    }
+    let code = |verb: &[&str]| fchem(&[verb, &[TYPED]].concat()).code().to_owned();
+    assert_eq!(code(inspect), "FCHEM-DATA-PACK-RULE");
+}

@@ -35,6 +35,31 @@ pub(crate) fn refused(error: &fchem_packs::Refusal) -> Refused {
     )
 }
 
+/// Where a reader finds the ids of the sealed packs.
+pub(crate) const LIST_PACKS: &str = "Run `fchem pack verify` to list the sealed packs.";
+
+/// A refusal for an id that is not among the `known` ones. The library tells a curator how to add an entry, but here
+/// somebody typed the id, so the fix names the known ids within two edits of it, or says where they are listed.
+pub(crate) fn unknown_id<'a>(
+    error: &fchem_packs::Refusal,
+    id: &str,
+    known: impl Iterator<Item = &'a str>,
+    list: &str,
+) -> Refused {
+    let near: Vec<&str> = known
+        .filter(|known| crate::distance(known, id) <= 2)
+        .collect();
+    let fix = if near.is_empty() {
+        list.to_owned()
+    } else {
+        format!("Did you mean {}?", near.join(" or "))
+    };
+    Refused {
+        fix,
+        ..refused(error)
+    }
+}
+
 /// The private copy of the root, the value of each of `flags`, and the other words.
 type Options<'a, const N: usize> = (PathBuf, [Option<&'a str>; N], Vec<&'a str>);
 
@@ -135,6 +160,7 @@ pub(crate) fn inspect(args: &[String], sources: &Sources) -> Outcome {
             "`fchem pack verify` lists the ids.",
         ));
     };
+    let mut known = Vec::new();
     for partition in PARTITIONS {
         let corpus = sealed(&root, partition)?;
         if let Some(pack) = corpus
@@ -147,13 +173,17 @@ pub(crate) fn inspect(args: &[String], sources: &Sources) -> Outcome {
                 pack_json(partition, pack)
             ));
         }
+        known.extend(corpus.packs.keys().map(|id| id.as_str().to_owned()));
     }
     // The library owns the refusal for a card outside the seal.
     match sealed(&root, Partition::Root)?.resolve(id) {
         Ok(_) => Err(Refused::internal(format!(
             "{id} resolved but was not listed"
         ))),
-        Err(e) => Err(refused(&e)),
+        Err(e) => {
+            let known = known.iter().map(String::as_str);
+            Err(unknown_id(&e, id, known, LIST_PACKS))
+        }
     }
 }
 
@@ -211,11 +241,13 @@ pub(crate) fn verify(args: &[String], sources: &Sources) -> Outcome {
 
 /// What the records under `root` allow for `artefact`.
 ///
-/// With no date, every grant that can expire counts as expired. The wall clock is never read.
+/// With no date, every grant that can expire counts as expired. The wall clock is never read. `unrecorded` words the
+/// refusal for an artefact without a record, from the library's refusal and the artefacts that have one.
 pub(crate) fn profile(
     root: &Path,
     artefact: &str,
     date: Option<&str>,
+    unrecorded: impl FnOnce(&fchem_packs::Refusal, &[&str]) -> Refused,
 ) -> Result<RightsProfile, Refused> {
     let as_of = Date::parse(date.unwrap_or("9999-12-31")).map_err(|e| refused(&e))?;
     let records = load_records_dir(&root.join(RIGHTS_DIR)).map_err(|e| refused(&e))?;
@@ -230,7 +262,10 @@ pub(crate) fn profile(
             ));
         }
     };
-    audit_artefact(artefact, &records, as_of, latch.as_ref()).map_err(|e| refused(&e))
+    audit_artefact(artefact, &records, as_of, latch.as_ref()).map_err(|e| {
+        let known: Vec<&str> = records.keys().map(String::as_str).collect();
+        unrecorded(&e, &known)
+    })
 }
 
 /// `pack rights ARTEFACT`.
@@ -242,7 +277,14 @@ pub(crate) fn rights(args: &[String], sources: &Sources) -> Outcome {
             "The records are in data/chemreg/rights.",
         ));
     };
-    let profile = profile(&root, artefact, date)?;
+    let profile = profile(&root, artefact, date, |e, known| {
+        unknown_id(
+            e,
+            artefact,
+            known.iter().copied(),
+            "The files in data/chemreg/rights are named for the artefacts that have a record. A new artefact needs a two-curator record there.",
+        )
+    })?;
     let rows: Vec<String> = profile
         .rows
         .iter()

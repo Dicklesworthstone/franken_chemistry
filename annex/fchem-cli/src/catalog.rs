@@ -12,7 +12,7 @@ use fchem_packs::seal::{Partition, SealedPack};
 
 use crate::envelope::{Outcome, Refused};
 use crate::json;
-use crate::pack::{options, profile, refused, sealed};
+use crate::pack::{LIST_PACKS, options, profile, refused, sealed, unknown_id};
 use crate::sources::Sources;
 
 pub(crate) const USAGE: &str = "fchem catalog query [--pack ID] [--property TEXT] [--root DIR]";
@@ -140,7 +140,7 @@ fn rows(pack: &str, table: &str) -> Result<Vec<Row>, Refused> {
 /// The measurements of one pack, after both checks.
 fn read(root: &Path, pack: &SealedPack) -> Result<(Source, Vec<Row>), Refused> {
     let id = pack.entry.pack_id.as_str();
-    let rights = profile(root, id, None)?;
+    let rights = profile(root, id, None, |e, _| refused(e))?;
     if !rights
         .rows
         .iter()
@@ -224,7 +224,14 @@ pub(crate) fn query(args: &[String], sources: &Sources) -> Outcome {
     // `data/inferred` holds computed values. They are not measurements.
     let corpus = sealed(&root, Partition::Root)?;
     let shown: Vec<&SealedPack> = match pack {
-        Some(id) => vec![corpus.resolve(id).map_err(|e| refused(&e))?],
+        Some(id) => {
+            let known = corpus.packs.keys().map(|pack| pack.as_str());
+            vec![
+                corpus
+                    .resolve(id)
+                    .map_err(|e| unknown_id(&e, id, known, LIST_PACKS))?,
+            ]
+        }
         None => corpus.packs.values().collect(),
     };
     let (mut sources, mut found) = (Vec::new(), Vec::new());
