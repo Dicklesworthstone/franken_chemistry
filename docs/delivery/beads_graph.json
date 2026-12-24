@@ -1,7 +1,7 @@
 {
  "plan_beads": 258,
  "plan_edges": 694,
- "br_issues": 3831,
+ "br_issues": 3863,
  "br_blocks_edges": 694,
  "beads": [
   {
@@ -26719,7 +26719,8 @@
    "depends_on": [
     "BD-107",
     "FW-51.01",
-    "FW-51.09"
+    "FW-51.09",
+    "FW-51.12"
    ]
   },
   {
@@ -26728,6 +26729,7 @@
    "depends_on": [
     "BD-078",
     "BD-079",
+    "BD-080",
     "FW-50.06"
    ]
   },
@@ -27317,7 +27319,23 @@
     "FW-60.02",
     "FW-60.03",
     "FW-60.04",
-    "FW-60.05"
+    "FW-60.05",
+    "FW-60.08"
+   ]
+  },
+  {
+   "ref": "FW-60.07",
+   "br": "fc-bd-001-fw-60-calibrated-gates-13nif.13",
+   "depends_on": [
+    "FW-60.01",
+    "FW-60.02"
+   ]
+  },
+  {
+   "ref": "FW-60.08",
+   "br": "fc-bd-001-fw-60-calibrated-gates-13nif.14",
+   "depends_on": [
+    "FW-60.07"
    ]
   },
   {
@@ -27944,7 +27962,8 @@
    "br": "fc-bd-001-fw-74-m0-one-candidate-rqvct.4",
    "depends_on": [
     "FW-75.01",
-    "FW-75.05"
+    "FW-75.05",
+    "FW-75.10"
    ]
   },
   {
@@ -27984,6 +28003,7 @@
    "depends_on": [
     "FW-74.02",
     "FW-75.01",
+    "FW-75.11",
     "FW-79.10"
    ]
   },
@@ -28005,7 +28025,8 @@
     "FW-75.04",
     "FW-75.05",
     "FW-75.06",
-    "FW-75.08"
+    "FW-75.08",
+    "FW-75.10"
    ]
   },
   {
@@ -28018,6 +28039,22 @@
    "br": "fc-bd-075-p0b.15",
    "depends_on": [
     "BD-063.11"
+   ]
+  },
+  {
+   "ref": "FW-75.10",
+   "br": "fc-bd-001-fw-75-receipts-that-survive-unrelated-ed-ujjwq.9",
+   "depends_on": [
+    "FW-75.09",
+    "FW-75.11"
+   ]
+  },
+  {
+   "ref": "FW-75.11",
+   "br": "fc-bd-001-fw-75-receipts-that-survive-unrelated-ed-ujjwq.10",
+   "depends_on": [
+    "BD-063.10",
+    "FW-75.01"
    ]
   },
   {
@@ -28065,7 +28102,10 @@
     "FW-76.05",
     "FW-76.07",
     "FW-76.08",
-    "FW-76.09"
+    "FW-76.09",
+    "FW-76.10",
+    "FW-76.11",
+    "FW-76.12"
    ]
   },
   {
@@ -28086,6 +28126,16 @@
   {
    "ref": "FW-76.10",
    "br": "fc-bd-001-fw-76-staged-fchem-ready-to-move-library-1blqg.10",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-76.11",
+   "br": "fc-bd-001-fw-76-staged-fchem-ready-to-move-library-1blqg.11",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-76.12",
+   "br": "fc-bd-001-fw-76-staged-fchem-ready-to-move-library-1blqg.12",
    "depends_on": []
   },
   {
@@ -28161,7 +28211,8 @@
     "FW-78.04",
     "FW-78.06",
     "FW-78.07",
-    "FW-78.08"
+    "FW-78.08",
+    "FW-78.10"
    ]
   },
   {
@@ -28176,7 +28227,9 @@
    "ref": "FW-78.07",
    "br": "fc-bd-001-fw-78-seal-forecasts-for-the-three-reque-px72l.7",
    "depends_on": [
-    "FW-78.04"
+    "FW-78.04",
+    "FW-78.09",
+    "FW-78.11"
    ]
   },
   {
@@ -28184,6 +28237,28 @@
    "br": "fc-bd-001-fw-78-seal-forecasts-for-the-three-reque-px72l.8",
    "depends_on": [
     "FW-78.03"
+   ]
+  },
+  {
+   "ref": "FW-78.09",
+   "br": "fc-bd-001-fw-78-seal-forecasts-for-the-three-reque-px72l.9",
+   "depends_on": [
+    "FW-78.03",
+    "FW-78.08"
+   ]
+  },
+  {
+   "ref": "FW-78.10",
+   "br": "fc-bd-001-fw-78-seal-forecasts-for-the-three-reque-px72l.10",
+   "depends_on": [
+    "FW-78.07"
+   ]
+  },
+  {
+   "ref": "FW-78.11",
+   "br": "fc-bd-001-fw-78-seal-forecasts-for-the-three-reque-px72l.11",
+   "depends_on": [
+    "FW-78.09"
    ]
   },
   {
@@ -28243,7 +28318,11 @@
     "FW-79.10",
     "FW-79.11",
     "FW-79.12",
-    "FW-79.13"
+    "FW-79.13",
+    "FW-79.14",
+    "FW-79.15",
+    "FW-79.18",
+    "FW-79.20"
    ]
   },
   {
@@ -28280,6 +28359,43 @@
    "ref": "FW-79.15",
    "br": "fc-bd-001-fw-79-steering-and-capacity-owner-ruling-et617.15",
    "depends_on": []
+  },
+  {
+   "ref": "FW-79.16",
+   "br": "fc-bd-001-fw-79-steering-and-capacity-owner-ruling-et617.16",
+   "depends_on": [
+    "FW-79.06"
+   ]
+  },
+  {
+   "ref": "FW-79.17",
+   "br": "fc-bd-001-fw-79-steering-and-capacity-owner-ruling-et617.17",
+   "depends_on": [
+    "FW-79.05"
+   ]
+  },
+  {
+   "ref": "FW-79.18",
+   "br": "fc-bd-001-fw-79-steering-and-capacity-owner-ruling-et617.18",
+   "depends_on": [
+    "FW-79.16",
+    "FW-79.17"
+   ]
+  },
+  {
+   "ref": "FW-79.19",
+   "br": "fc-bd-001-fw-79-steering-and-capacity-owner-ruling-et617.19",
+   "depends_on": [
+    "FW-79.17",
+    "FW-79.18"
+   ]
+  },
+  {
+   "ref": "FW-79.20",
+   "br": "fc-bd-001-fw-79-steering-and-capacity-owner-ruling-et617.20",
+   "depends_on": [
+    "FW-79.19"
+   ]
   },
   {
    "ref": "FW-80",
@@ -28320,6 +28436,90 @@
     "FW-80.02",
     "FW-80.03",
     "FW-80.04"
+   ]
+  },
+  {
+   "ref": "FW-81",
+   "br": "fc-bd-001-fw-81-foam-decision-wcadt",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-81.01",
+   "br": "fc-bd-001-fw-81-foam-decision-wcadt.1",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-81.02",
+   "br": "fc-bd-001-fw-81-foam-decision-wcadt.2",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-81.03",
+   "br": "fc-bd-001-fw-81-foam-decision-wcadt.3",
+   "depends_on": [
+    "FW-77.02",
+    "FW-81.02"
+   ]
+  },
+  {
+   "ref": "FW-81.04",
+   "br": "fc-bd-001-fw-81-foam-decision-wcadt.4",
+   "depends_on": [
+    "FW-76.04",
+    "FW-76.11",
+    "FW-77.01",
+    "FW-81.01",
+    "FW-81.03"
+   ]
+  },
+  {
+   "ref": "FW-81.05",
+   "br": "fc-bd-001-fw-81-foam-decision-wcadt.5",
+   "depends_on": [
+    "FW-76.07",
+    "FW-81.04"
+   ]
+  },
+  {
+   "ref": "FW-81.06",
+   "br": "fc-bd-001-fw-81-foam-decision-wcadt.6",
+   "depends_on": [
+    "FW-81.05"
+   ]
+  },
+  {
+   "ref": "FW-82",
+   "br": "fc-bd-001-fw-82-tack-panel-ouup1",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-82.01",
+   "br": "fc-bd-001-fw-82-tack-panel-ouup1.1",
+   "depends_on": []
+  },
+  {
+   "ref": "FW-82.02",
+   "br": "fc-bd-001-fw-82-tack-panel-ouup1.2",
+   "depends_on": [
+    "FW-76.04",
+    "FW-76.11",
+    "FW-81.01",
+    "FW-82.01"
+   ]
+  },
+  {
+   "ref": "FW-82.03",
+   "br": "fc-bd-001-fw-82-tack-panel-ouup1.3",
+   "depends_on": [
+    "FW-76.07",
+    "FW-82.02"
+   ]
+  },
+  {
+   "ref": "FW-82.04",
+   "br": "fc-bd-001-fw-82-tack-panel-ouup1.4",
+   "depends_on": [
+    "FW-82.03"
    ]
   },
   {

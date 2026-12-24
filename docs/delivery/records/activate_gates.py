@@ -452,9 +452,16 @@ def tested_subject(locator: str) -> str | None:
     return SHARED.get(locator) if crate in ("fchem-admit", "fchem-vv") else crate.removeprefix("fchem-")
 
 
-def row_receipts(text: str, bodies: dict[str, str], ran: dict[str, set[str]]) -> tuple[str, dict[str, str], dict[str, list[str]]]:
+def row_receipts(
+    text: str,
+    bodies: dict[str, str],
+    ran: dict[str, set[str]],
+    *,
+    ref_for=None,
+) -> tuple[str, dict[str, str], dict[str, list[str]]]:
     """The claims text with each fully covered implemented row `green`, its receipts, and what the other rows lack."""
     written, lacking = {}, {}
+    make_ref = ref_for or (lambda path, _body: f"receipt:{path}")
     for row in json.loads(text)["rows"]:
         if row["implementation_status"] != "implemented":
             continue
@@ -477,8 +484,9 @@ def row_receipts(text: str, bodies: dict[str, str], ran: dict[str, set[str]]) ->
             receipt = json.loads(bodies[gate])
             outcomes = {arm: SPELLED[o] for arm, o in receipt["outcomes"].items()}
             subject = {"tested_subject": family, "target_subject": family}
-            written[path] = json.dumps({**receipt, "row": key, "outcomes": outcomes, **subject}, indent=1) + "\n"
-            row["gate_evidence"][gate]["last_run"] = f"receipt:{path}"
+            body = json.dumps({**receipt, "row": key, "outcomes": outcomes, **subject}, indent=1) + "\n"
+            written[path] = body
+            row["gate_evidence"][gate]["last_run"] = make_ref(path, body)
         start = text.index(f'      "qoi": {json.dumps(qoi)},\n')
         end = text.index("\n    }", start)
         block = text[start:end]
@@ -489,6 +497,107 @@ def row_receipts(text: str, bodies: dict[str, str], ran: dict[str, set[str]]) ->
                 sys.exit(f"{CLAIMS}: row {qoi} is not in its usual form; not rewriting it")
         text = text[:start] + block + text[end:]
     return text, written, lacking
+
+
+def prepare_record(
+    tree: pathlib.Path,
+    claims_text: str,
+    doc: dict,
+    rev: str,
+    vi,
+    *,
+    ref_mode: str = "receipt",
+) -> dict:
+    """Pure preparation of candidate gate & claim-row receipts against `tree` (no checkout reads or writes).
+
+    `ref_mode` is `"receipt"` (in-tree `receipt:docs/delivery/BD-063/receipts/...`) or
+    `"ledger"` (content-addressed `ledger:b3:<64-hex>`).
+    """
+    if ref_mode not in ("receipt", "ledger"):
+        raise ValueError(f"unsupported ref_mode: {ref_mode!r}")
+    decls, cache, own = vi.parse_gate_inputs(tree / vi.GATE_INPUTS_PATH), {}, declared_files(tree)
+    tree_claims_bytes = (tree / CLAIMS).read_bytes()
+    if vi.project_bytes(CLAIMS, claims_text.encode()) != vi.project_bytes(CLAIMS, tree_claims_bytes):
+        raise ValueError(f"{CLAIMS}: a field that every gate reads has changed since {rev}")
+    claims = json.loads(claims_text)
+    tail = claims_text.rsplit('\n  "gate_evidence": ', 1)[1]
+    one_line = lambda m: "[" + " ".join(m[1].split()) + "]"  # the file keeps a list of strings on one line
+    render = lambda e: re.sub(r"\[([^\]]*)\]", one_line, json.dumps(e, indent=2, sort_keys=True)).replace("\n", "\n  ") + "\n}\n"
+    if render(claims["gate_evidence"]) != tail:
+        raise ValueError(f"{CLAIMS}: gate_evidence is not in its usual form; not rewriting it")
+    written, held, bodies, bodies_by_hex, selected_gates = {}, {}, {}, {}, {}
+    for gate, g in sorted(doc["gates"].items()):
+        decl = decls.get(gate)
+        why = why_not(g, lambda r: vi._covers(decl, r)) if decl else "declares no inputs"
+        if not why and (other := other_bytes(g["files"], own, lambda r: vi._covers(decl, r))):
+            why = f"{len(other)} inputs were not this revision's: " + ", ".join(other[:5])
+        if not why and (missing := vi.undeclared_build_inputs(tree, decl)):
+            why = "compiles undeclared inputs: " + ", ".join(sorted(missing)[:5])
+        if not why and any(doc["env"].get(k) != v for k, v in decl["env"].items()):
+            why = f"ran on {doc['env']}, declared {decl['env']}"
+        if why:
+            held[gate] = why
+            continue
+        body = json.dumps({
+            "schema": vi.RECEIPT_SCHEMA, "gate": gate, "row": gate, "revision": rev, "digest_version": vi.DIGEST_VERSION,
+            "digests": vi.compute_exec_digests(tree, decl, cache), "observed_reads": g["reads"], "env": doc["env"],
+            "outcomes": {"planted": "FAIL", "honest": "PASS"}, "tested_subject": None, "target_subject": None,
+            "oc_envelope": None,
+        }, indent=1) + "\n"
+        digest = vi.b3_bytes(body.encode())
+        hex64 = digest.removeprefix("b3:")
+        bodies[gate] = body
+        bodies_by_hex[hex64] = body
+        if gate not in claims["gate_evidence"]:
+            selected_gates[gate] = {
+                "gate": gate, "row": gate, "scope": "claim_only", "b3": digest, "ref": f"ledger:{digest}",
+            }
+            continue  # not an M0 table gate: it serves claim rows only
+        rel = f"{RECEIPTS}/{gate}.json"
+        ref = f"ledger:{digest}" if ref_mode == "ledger" else f"receipt:{rel}"
+        written[rel] = body
+        fresh = {"commit": rev, "date": g["date"], "artefact_digest": digest,
+                 "last_run": ref, "planted_outcome": "FAIL", "honest_outcome": "PASS",
+                 "outcome": "PASS", "method": "measured"}
+        row = claims["gate_evidence"][gate]
+        row.update(fresh)
+        if gate == BUNDLE:
+            row["round_trip"].update(fresh)
+        selected_gates[gate] = {
+            "gate": gate, "row": gate, "scope": "m0_bundle" if gate == BUNDLE else "m0_gate",
+            "b3": digest, "ref": ref, "rel": rel,
+        }
+    ran = {gate: {t for a in g["arms"] for t in a["tests"]} for gate, g in doc["gates"].items()}
+    row_ref_for = (lambda _path, b: f"ledger:{vi.b3_bytes(b.encode())}") if ref_mode == "ledger" else None
+    updated_text, for_rows, lacking = row_receipts(claims_text, bodies, ran, ref_for=row_ref_for)
+    selected_rows = {}
+    for rel, body in sorted(for_rows.items()):
+        digest = vi.b3_bytes(body.encode())
+        hex64 = digest.removeprefix("b3:")
+        bodies_by_hex[hex64] = body
+        rc = json.loads(body)
+        qoi_gate = rel.removeprefix(f"{RECEIPTS}/").removesuffix(".json")
+        selected_rows[qoi_gate] = {
+            "gate": rc["gate"], "row": rc["row"], "scope": "claim_row",
+            "b3": digest, "ref": f"ledger:{digest}" if ref_mode == "ledger" else f"receipt:{rel}", "rel": rel,
+        }
+    head = updated_text.rsplit('\n  "gate_evidence": ', 1)[0]
+    rendered_claims = head + '\n  "gate_evidence": ' + render(claims["gate_evidence"])
+    if vi.project_bytes(CLAIMS, rendered_claims.encode()) != vi.project_bytes(CLAIMS, tree_claims_bytes):
+        raise ValueError(f"{CLAIMS}: evidence update unexpectedly altered projected non-evidence fields")
+    written |= for_rows
+    return {
+        "revision": rev,
+        "claims_text": rendered_claims,
+        "written": written,
+        "bodies_by_hex": bodies_by_hex,
+        "selected_gates": selected_gates,
+        "selected_rows": selected_rows,
+        "held": held,
+        "lacking": lacking,
+        "gate_bodies": bodies,
+        "ran": ran,
+    }
 
 
 def record(paths: list[pathlib.Path], apply: bool) -> int:
@@ -510,50 +619,12 @@ def record(paths: list[pathlib.Path], apply: bool) -> int:
 
 def record_from(tree: pathlib.Path, doc: dict, rev: str, vi, apply: bool) -> int:
     """Record against `tree`, the files of `rev`. Only the claims file and the receipts of this checkout are written."""
-    decls, cache, own = vi.parse_gate_inputs(tree / vi.GATE_INPUTS_PATH), {}, declared_files(tree)
     text = (ROOT / CLAIMS).read_text(encoding="utf-8")
-    if vi.project_bytes(CLAIMS, text.encode()) != vi.project_bytes(CLAIMS, (tree / CLAIMS).read_bytes()):
-        sys.exit(f"{CLAIMS}: a field that every gate reads has changed since {rev}")
-    claims = json.loads(text)
-    tail = text.rsplit('\n  "gate_evidence": ', 1)[1]
-    one_line = lambda m: "[" + " ".join(m[1].split()) + "]"  # the file keeps a list of strings on one line
-    render = lambda e: re.sub(r"\[([^\]]*)\]", one_line, json.dumps(e, indent=2, sort_keys=True)).replace("\n", "\n  ") + "\n}\n"
-    if render(claims["gate_evidence"]) != tail:
-        sys.exit(f"{CLAIMS}: gate_evidence is not in its usual form; not rewriting it")
-    written, held, bodies = {}, {}, {}
-    for gate, g in sorted(doc["gates"].items()):
-        decl = decls.get(gate)
-        why = why_not(g, lambda r: vi._covers(decl, r)) if decl else "declares no inputs"
-        if not why and (other := other_bytes(g["files"], own, lambda r: vi._covers(decl, r))):
-            why = f"{len(other)} inputs were not this revision's: " + ", ".join(other[:5])
-        if not why and (missing := vi.undeclared_build_inputs(tree, decl)):
-            why = "compiles undeclared inputs: " + ", ".join(sorted(missing)[:5])
-        if not why and any(doc["env"].get(k) != v for k, v in decl["env"].items()):
-            why = f"ran on {doc['env']}, declared {decl['env']}"
-        if why:
-            held[gate] = why
-            continue
-        body = json.dumps({
-            "schema": vi.RECEIPT_SCHEMA, "gate": gate, "row": gate, "revision": rev, "digest_version": vi.DIGEST_VERSION,
-            "digests": vi.compute_exec_digests(tree, decl, cache), "observed_reads": g["reads"], "env": doc["env"],
-            "outcomes": {"planted": "FAIL", "honest": "PASS"}, "tested_subject": None, "target_subject": None,
-            "oc_envelope": None,
-        }, indent=1) + "\n"
-        bodies[gate] = body
-        if gate not in claims["gate_evidence"]:
-            continue  # not an M0 table gate: it serves claim rows only
-        written[f"{RECEIPTS}/{gate}.json"] = body
-        fresh = {"commit": rev, "date": g["date"], "artefact_digest": vi.b3_bytes(body.encode()),
-                 "last_run": f"receipt:{RECEIPTS}/{gate}.json", "planted_outcome": "FAIL", "honest_outcome": "PASS",
-                 "outcome": "PASS", "method": "measured"}
-        row = claims["gate_evidence"][gate]
-        row.update(fresh)
-        if gate == BUNDLE:
-            row["round_trip"].update(fresh)
-    ran = {gate: {t for a in g["arms"] for t in a["tests"]} for gate, g in doc["gates"].items()}
-    text, for_rows, lacking = row_receipts(text, bodies, ran)
-    head = text.rsplit('\n  "gate_evidence": ', 1)[0]
-    written |= for_rows
+    try:
+        prep = prepare_record(tree, text, doc, rev, vi, ref_mode="receipt")
+    except ValueError as exc:
+        sys.exit(str(exc))
+    written, held, lacking = prep["written"], prep["held"], prep["lacking"]
     for gate, why in held.items():
         print(f"no receipt: {gate}: {why}")
     for qoi, lacks in lacking.items():
@@ -563,7 +634,7 @@ def record_from(tree: pathlib.Path, doc: dict, rev: str, vi, apply: bool) -> int
         for rel, body in written.items():
             (ROOT / rel).parent.mkdir(parents=True, exist_ok=True)
             (ROOT / rel).write_text(body, encoding="utf-8")
-        (ROOT / CLAIMS).write_text(head + '\n  "gate_evidence": ' + render(claims["gate_evidence"]), encoding="utf-8")
+        (ROOT / CLAIMS).write_text(prep["claims_text"], encoding="utf-8")
     return 1 if held else 0
 
 

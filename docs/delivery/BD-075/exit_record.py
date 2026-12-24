@@ -2,8 +2,8 @@
 """Measure the G-WEDGE-00 exit at one revision and write docs/delivery/G-WEDGE-00.md from what was measured.
 BD-075.01 to .09; plan §37.5, §50.0, §53.0 rule 4, §54.0 rules 2 to 5 and 7, §54.2.
 
-    exit_record.py draft REV              print the record for candidate REV
-    exit_record.py check                  compare the committed record with the evidence, at the commit that adds it
+    exit_record.py draft REV [--require-exact-commit]  print the record for candidate REV
+    exit_record.py check [--require-exact-commit]      compare the committed record with the evidence, at the commit that adds it
     exit_record.py tests REV LOG...       print tests.json: the outcomes of the named tests in `cargo test` logs of REV
     exit_record.py log                    one log line per OPEN item: is it in the committed record, word for word?
     exit_record.py --test                 the same rules on planted mistakes
@@ -58,6 +58,8 @@ G-SUB-08 G-VV-100 G-PORT-102 G-SUB-100 G-SUB-101 G-SUB-102 G-SUB-103 G-SUB-105 G
 G-GYM-09""".split()
 CG = """CG0-01 CG0-03 CG0-04 CG0-09 CG0-12 CG1-02 CG3-01 CG3-02 CG3-04 CG3-07 CG3-11 CG4-01 CG4-05 CG5-01 CG5-02 CG5-03
 CGX-04 CGR-01 CGR-02 CGR-03 CGR-04 CGR-05 CGR-06 CGR-07 CGR-08 CGO-01 CGO-02 CGO-03 CGO-04""".split()
+# Composite G-RUNG-01 components (§13.5, §50.2; twin of xtask check_gates::G_RUNG_01_COMPONENTS).
+G_RUNG_01_COMPONENTS = ("G-VV-CG0-01", "G-VV-CG0-04", "G-VV-CG0-12", "G-VV-CG3-01", "G-VV-CG3-02")
 NAMED_PD = [9, 13, 14, 21, 34, 38, 41, 47, *range(52, 64)]
 WEEK1 = {"G-SUB-01", "G-WK-00", "G-DATA-17"}  # measured once at their date, so not bound to the candidate
 # Gates that are due on every CI run and whose record is the merge lane's own planted and honest tests.
@@ -347,6 +349,50 @@ def interop(f: dict) -> list[Line]:
 
 # ---- gates, kills, deferrals, blockers, claims -------------------------------------------------------------------------
 
+def _receipt_gate_line(f: dict, gate: str) -> Line:
+    g = f["gates"].get(gate)
+    if not g:
+        return Line(gate, "no record", PENDING, "no record of it in docs/delivery")
+    if g["planted"] not in ("FAIL", "CAUGHT", "FAIL_AS_REQUIRED") or g["honest"] != "PASS":
+        return Line(gate, f"planted {g['planted']}, honest {g['honest']}", MISS, "an arm gave the wrong result")
+    if g["commit"] != f["candidate"] and gate not in WEEK1:
+        if f.get("require_exact_commit") or not g.get("carried"):
+            why = (f"exact-commit required; its record is bound to {g['commit'][:12]}"
+                   if f.get("require_exact_commit") else f"its record is bound to {g['commit'][:12]}")
+            return Line(gate, "stale", PENDING, why)
+        return Line(gate, f"planted caught, honest passes ({g['date']}, reusable digest from {g['commit'][:12]})", MET)
+    rule = f"week-1 record at {g['commit'][:12]}" if gate in WEEK1 and g["commit"] != f["candidate"] else "exact revision"
+    return Line(gate, f"planted caught, honest passes ({g['date']}, {rule})", MET)
+
+
+def _g_rung_01_line(f: dict) -> Line:
+    """Composite G-RUNG-01 evaluator (§13.5, §50.2; twin of xtask check_gates::evaluate_g_rung_01).
+    CriterionMet iff all 5 component gates AND the BD-036 round-trip receipt are CriterionMet;
+    a fresh top-level round-trip receipt never overrides a stale or failing component."""
+    rt = _receipt_gate_line(f, "G-RUNG-01")
+    comps = [(cid, gate_line(f, cid)) for cid in G_RUNG_01_COMPONENTS]
+    inputs = [*comps, ("G-RUNG-01/round-trip", rt)]
+    if bad := [(name, x) for name, x in inputs if x.disposition in (MISS, NA)]:
+        if len(bad) == 1 and bad[0][0] == "G-RUNG-01/round-trip":
+            return rt
+        names = ", ".join(name for name, _ in bad)
+        details = "; ".join(f"{name}: {x.why or x.value}" for name, x in bad)
+        return Line("G-RUNG-01", f"failed via {names}", MISS, f"§13.5 composite failed ({details})")
+    if wait := [(name, x) for name, x in inputs if x.disposition != MET]:
+        if len(wait) == 1 and wait[0][0] == "G-RUNG-01/round-trip":
+            return rt
+        names = ", ".join(name for name, _ in wait)
+        details = "; ".join(f"{name}: {x.why or x.value}" for name, x in wait)
+        note = "; top-level round-trip receipt alone cannot pass §13.5" if rt.disposition == MET else ""
+        return Line("G-RUNG-01", f"blocked by {names}", PENDING, f"§13.5 composite incomplete ({details}{note})")
+    reused = any(
+        (g := f["gates"].get(cid)) is not None and g["commit"] != f["candidate"]
+        for cid in (*G_RUNG_01_COMPONENTS, "G-RUNG-01")
+    )
+    rule = "reusable digest" if reused else "exact revision"
+    return Line("G-RUNG-01", f"composite met (5 components + round-trip; {rule}; {f['gates']['G-RUNG-01']['date']})", MET)
+
+
 def gate_line(f: dict, gate: str) -> Line:
     if gate in LANE_GATES:
         x = by_lane(f, gate, "planted caught, honest passes (merge lane)", *LANE_GATES[gate])
@@ -359,16 +405,9 @@ def gate_line(f: dict, gate: str) -> Line:
         return by_tests(f, gate, *TEST_GATES[gate])
     if gate == "G-SUB-100" and f["build_arm"] == "Unavailable":  # OPEN-SUB-100: due by M1; ADR-120 until then
         return Line(gate, "no host class is qualified; deferred below", "Unavailable", blocks=False)
-    g = f["gates"].get(gate)
-    if not g:
-        return Line(gate, "no record", PENDING, "no record of it in docs/delivery")
-    if g["planted"] not in ("FAIL", "CAUGHT", "FAIL_AS_REQUIRED") or g["honest"] != "PASS":
-        return Line(gate, f"planted {g['planted']}, honest {g['honest']}", MISS, "an arm gave the wrong result")
-    if g["commit"] != f["candidate"] and gate not in WEEK1:
-        if not g.get("carried"):
-            return Line(gate, "stale", PENDING, f"its record is bound to {g['commit'][:12]}")
-        return Line(gate, f"planted caught, honest passes ({g['date']}, run at {g['commit'][:12]} on the same inputs)", MET)
-    return Line(gate, f"planted caught, honest passes ({g['date']})", MET)
+    if gate == "G-RUNG-01":
+        return _g_rung_01_line(f)
+    return _receipt_gate_line(f, gate)
 
 
 def kill_line(f: dict, kill: str) -> Line:
@@ -650,8 +689,143 @@ def index(name: str = "verify_index"):
     return module
 
 
+def _clean_git_env(git_dir: pathlib.Path | None = None, work_tree: pathlib.Path | None = None) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    if git_dir is not None:
+        env["GIT_DIR"] = str(git_dir.resolve())
+    if work_tree is not None:
+        env["GIT_WORK_TREE"] = str(work_tree.resolve())
+        env["GIT_OPTIONAL_LOCKS"] = "0"
+    return env
+
+
 def git(*args: str) -> bytes:
-    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, check=True).stdout
+    return subprocess.run(
+        ["git", "-C", str(ROOT), *args],
+        env=_clean_git_env(),
+        capture_output=True,
+        check=True,
+        timeout=120,
+    ).stdout
+
+
+def _strict_json_loads(text: str, label: str = "json"):
+    def no_dups(pairs):
+        out = {}
+        for k, v in pairs:
+            if k in out:
+                raise ValueError(f"{label}: duplicate JSON key {k!r}")
+            out[k] = v
+        return out
+    return json.loads(text, object_pairs_hook=no_dups)
+
+
+def _safe_bundle_path(rel: str, root: pathlib.Path, label: str) -> pathlib.Path:
+    if not rel or "\x00" in rel or rel.startswith("/") or "\\" in rel:
+        raise ValueError(f"{label}: unsafe path {rel!r}")
+    parts = pathlib.PurePosixPath(rel).parts
+    if any(p in ("", ".", "..") for p in parts):
+        raise ValueError(f"{label}: path escape {rel!r}")
+    root_res = root.resolve()
+    cur = root_res
+    for part in parts:
+        cur = cur / part
+        if cur.is_symlink():
+            raise ValueError(f"{label}: symlink rejected {rel!r}")
+    res = cur.resolve()
+    res.relative_to(root_res)
+    return res
+
+
+def _verify_bound_receipt(
+    *,
+    vi,
+    gate_id: str,
+    ref: str,
+    expected_artefact_digest: str | None,
+    rev: str,
+    require_exact_commit: bool,
+    view_dir: pathlib.Path,
+    bodies_dir: pathlib.Path,
+    history_dir: pathlib.Path,
+    decls: dict,
+    file_cache: dict[str, str],
+) -> tuple[dict | None, str | None, str | None, bool, str | None]:
+    """Resolve and verify a receipt body & scope even when revision == rev.
+
+    Returns `(rc, actual_b3, resolved_ref, carried_ok, error_reason)`.
+    """
+    try:
+        if ref.startswith("ledger:b3:"):
+            hex64 = ref.removeprefix("ledger:b3:")
+            if not re.fullmatch(r"[0-9a-f]{64}", hex64):
+                return None, None, ref, False, f"malformed ledger ref {ref!r}"
+            bp = _safe_bundle_path(hex64, bodies_dir, ref)
+            if not bp.is_file():
+                return None, None, ref, False, f"missing body in bundle store: {ref}"
+            raw = bp.read_bytes()
+            actual_b3 = vi.b3_bytes(raw)
+            if actual_b3 != f"b3:{hex64}":
+                return None, actual_b3, ref, False, f"body digest mismatch for {ref}: actual {actual_b3}"
+        elif ref.startswith("receipt:"):
+            rel = ref.removeprefix("receipt:")
+            rp = _safe_bundle_path(rel, view_dir, ref)
+            if not rp.is_file():
+                return None, None, ref, False, f"missing in-view receipt: {ref}"
+            raw = rp.read_bytes()
+            actual_b3 = vi.b3_bytes(raw)
+        else:
+            return None, None, ref, False, f"unsupported receipt ref {ref!r}"
+
+        if expected_artefact_digest and expected_artefact_digest != actual_b3:
+            return None, actual_b3, ref, False, f"artefact_digest {expected_artefact_digest} != body {actual_b3}"
+        rc = _strict_json_loads(raw.decode("utf-8"), ref)
+        if not isinstance(rc, dict):
+            return None, actual_b3, ref, False, "receipt body must be a JSON object"
+        if rc.get("schema") != vi.RECEIPT_SCHEMA or rc.get("digest_version") != vi.DIGEST_VERSION:
+            return rc, actual_b3, ref, False, "invalid receipt schema or digest_version"
+        if rc.get("gate") != gate_id or rc.get("row") != gate_id:
+            return rc, actual_b3, ref, False, f"receipt scope mismatch: gate={rc.get('gate')!r}, row={rc.get('row')!r}"
+        outcomes = rc.get("outcomes") or {}
+        if outcomes.get("planted") not in ("FAIL", "CAUGHT") or outcomes.get("honest") != "PASS":
+            return rc, actual_b3, ref, False, f"invalid receipt outcomes: {outcomes!r}"
+        decl = decls.get(gate_id)
+        if decl is None:
+            return rc, actual_b3, ref, False, f"gate {gate_id} has no declaration in {vi.GATE_INPUTS_PATH}"
+        env = rc.get("env") or {}
+        for k, want in decl["env"].items():
+            if env.get(k) != want:
+                return rc, actual_b3, ref, False, f"env {k}={env.get(k)!r} != {want!r}"
+        obs = rc.get("observed_reads") or []
+        if not obs or not all(vi._covers(decl, p) for p in obs):
+            return rc, actual_b3, ref, False, "observed_reads empty or outside declared inputs"
+        rc_rev = rc.get("revision")
+        if not isinstance(rc_rev, str) or not re.fullmatch(r"[0-9a-f]{40}", rc_rev):
+            return rc, actual_b3, ref, False, f"invalid receipt revision {rc_rev!r}"
+        # For an older receipt under exact-commit mode, it is immediately stale (Pending) without recomputing full digests
+        # (unless it was explicitly bound via ledger:b3:, in which case we still check full body/digests).
+        if rc_rev != rev and require_exact_commit and ref.startswith("receipt:"):
+            return rc, actual_b3, ref, False, None
+        is_carried = False
+        if rc_rev != rev:
+            anc = subprocess.run(
+                ["git", "-C", str(view_dir), "merge-base", "--is-ancestor", rc_rev, rev],
+                env=_clean_git_env(history_dir, view_dir),
+                capture_output=True,
+                check=False,
+                timeout=60,
+            )
+            if anc.returncode != 0:
+                return rc, actual_b3, ref, False, f"revision {rc_rev} is not an ancestor of {rev} in exported history"
+            is_carried = not require_exact_commit
+        live = vi.compute_exec_digests(view_dir, decl, file_cache)
+        if any((rc.get("digests") or {}).get(g) != live[g] for g in vi.GROUPS):
+            return rc, actual_b3, ref, False, "fchem-exec-input-v1 digest mismatch"
+        if vi.undeclared_build_inputs(view_dir, decl):
+            return rc, actual_b3, ref, False, "undeclared build inputs"
+        return rc, actual_b3, ref, is_carried, None
+    except (ValueError, OSError, KeyError, UnicodeDecodeError) as exc:
+        return None, None, ref, False, str(exc)
 
 
 def carried(vi, rev: str, receipts: dict[str, str]) -> set[str]:
@@ -675,10 +849,27 @@ def carried(vi, rev: str, receipts: dict[str, str]) -> set[str]:
         return {g for g, p in older.items() if same(p) and vi._verify_reusable_receipt(tree, g, f"receipt:{p}", rev, decls, files)}
 
 
-def gather(rev: str) -> dict:
+def gather(rev: str, *, require_exact_commit: bool = False, candidate_index: pathlib.Path | None = None) -> dict:
     vi = index()
-    rev = git("rev-parse", "--verify", rev + "^{commit}").decode().strip()
-    at = lambda path, r=rev: git("show", f"{r}:{path}")
+    bundle_dir = view_dir = bodies_dir = history_dir = idx_doc = None
+    if candidate_index is not None:
+        idx_doc = _strict_json_loads(candidate_index.read_text(encoding="utf-8"), str(candidate_index))
+        bundle_dir = candidate_index.parent.resolve()
+        layout = idx_doc.get("layout") or {}
+        view_dir = _safe_bundle_path(str(layout.get("view_rel", "view")), bundle_dir, "view_rel")
+        bodies_dir = _safe_bundle_path(str(layout.get("bodies_rel", "bodies")), bundle_dir, "bodies_rel")
+        history_dir = _safe_bundle_path(str(layout.get("history_rel", "history")), bundle_dir, "history_rel")
+        rev = idx_doc["candidate_rev"] if rev == idx_doc["candidate_rev"] else git("rev-parse", "--verify", rev + "^{commit}").decode().strip()
+        if rev != idx_doc["candidate_rev"]:
+            raise ValueError(f"candidate_index candidate_rev {idx_doc['candidate_rev']} != requested {rev}")
+    else:
+        rev = git("rev-parse", "--verify", rev + "^{commit}").decode().strip()
+
+    def at(path: str, r: str = rev) -> bytes:
+        if view_dir is not None and r == rev and (view_dir / path).is_file():
+            return (view_dir / path).read_bytes()
+        return git("show", f"{r}:{path}")
+
     toml = lambda path, r=rev: tomllib.loads(at(path, r).decode())
 
     def source(path: str, commit: str, date: str, **more) -> dict:
@@ -689,7 +880,8 @@ def gather(rev: str) -> dict:
     asupersync = lambda r: sum(p["name"] == "asupersync" for p in toml("Cargo.lock", r)["package"])
     spec = {r["id"]: r for r in toml("plan/spec/phase_tables.toml")["phase_table"]}["M0"]
     criteria = next(o["rows"] for o in spec["summary_obligations"] if o["gate_id"] == "G-WEDGE-00")[:9]
-    f: dict = {"candidate": rev, "criteria": [re.sub(r"^Row \d: ", "", c) for c in criteria]}
+    f: dict = {"candidate": rev, "require_exact_commit": require_exact_commit,
+               "criteria": [re.sub(r"^Row \d: ", "", c) for c in criteria]}
     f["toolchain"] = toml("rust-toolchain.toml")["toolchain"]["channel"]
 
     path = "docs/delivery/BD-016/gate_evidence.json"
@@ -777,14 +969,86 @@ def gather(rev: str) -> dict:
             new = source(str(e.relative_to(ROOT)), doc["commit"], doc["date"], planted=g["planted_outcome"], honest=g["honest_outcome"])
             if g["gate_id"] not in f["gates"] or new["commit"] == rev:
                 f["gates"][g["gate_id"]] = new
-    registry = load("fchem-claims.json")
-    f["claims"] = registry["rows"]
-    refs = {g: ref for g, e in registry["gate_evidence"].items() if (ref := str(e.get("last_run") or "").removeprefix("receipt:")) and exists(ref)}
-    reused = carried(vi, rev, refs)
-    for g, ref in refs.items():
-        got = load(ref)
-        f["gates"][g] = source(ref, got["revision"], registry["gate_evidence"][g]["date"], planted=got["outcomes"]["planted"],
-                               honest=got["outcomes"]["honest"], carried=g in reused)
+    if candidate_index is not None and view_dir is not None and bodies_dir is not None and history_dir is not None:
+        claims_bytes = (view_dir / "fchem-claims.json").read_bytes()
+        if vi.b3_bytes(vi.project_bytes("fchem-claims.json", claims_bytes)) != idx_doc["digests"]["claims_projection_b3"]:
+            raise ValueError("candidate view fchem-claims.json projection digest does not match candidate_index")
+        registry = _strict_json_loads(claims_bytes.decode("utf-8"), "view/fchem-claims.json")
+        f["claims"] = registry["rows"]
+        decls = vi.parse_gate_inputs(view_dir / vi.GATE_INPUTS_PATH)
+        file_cache: dict[str, str] = {}
+        for g, e in registry["gate_evidence"].items():
+            if not isinstance(e, dict):
+                continue
+            ref = str(e.get("last_run") or "")
+            if g == "G-RUNG-01":
+                comps = e.get("components")
+                comps_bad = (
+                    not isinstance(comps, list)
+                    or len(comps) != len(G_RUNG_01_COMPONENTS)
+                    or sorted(str(c) for c in comps) != sorted(G_RUNG_01_COMPONENTS)
+                )
+                rt = e.get("round_trip") if isinstance(e.get("round_trip"), dict) else {}
+                explicit_fail = (
+                    e.get("outcome") in ("FAIL", "CriterionNotMet")
+                    or e.get("honest_outcome") == "FAIL"
+                    or e.get("planted_outcome") == "PASS"
+                    or rt.get("outcome") in ("FAIL", "CriterionNotMet")
+                    or rt.get("honest_outcome") == "FAIL"
+                    or rt.get("planted_outcome") == "PASS"
+                )
+                if comps_bad or explicit_fail:
+                    why_tag = "INVALID(malformed G-RUNG-01 components)" if comps_bad else "FAIL"
+                    f["gates"][g] = {"path": ref or "G-RUNG-01", "digest": str(e.get("artefact_digest") or ""),
+                                     "commit": str(e.get("commit") or rev), "date": str(e.get("date") or "")[:10],
+                                     "planted": why_tag, "honest": "FAIL", "carried": False}
+                    continue
+                ref = str(rt.get("last_run") or ref)
+                art_dig = rt.get("artefact_digest") or e.get("artefact_digest")
+                date_str = str(rt.get("date") or e.get("date") or "")[:10]
+            else:
+                if (
+                    e.get("outcome") in ("FAIL", "CriterionNotMet")
+                    or e.get("honest_outcome") == "FAIL"
+                    or e.get("planted_outcome") == "PASS"
+                ):
+                    f["gates"][g] = {"path": ref or g, "digest": str(e.get("artefact_digest") or ""),
+                                     "commit": str(e.get("commit") or rev), "date": str(e.get("date") or "")[:10],
+                                     "planted": str(e.get("planted_outcome") or "FAIL"), "honest": "FAIL", "carried": False}
+                    continue
+                art_dig = e.get("artefact_digest")
+                date_str = str(e.get("date") or "")[:10]
+            if not ref:
+                continue
+            rc, actual_b3, resolved_ref, is_carried, err = _verify_bound_receipt(
+                vi=vi,
+                gate_id=g,
+                ref=ref,
+                expected_artefact_digest=art_dig,
+                rev=rev,
+                require_exact_commit=require_exact_commit,
+                view_dir=view_dir,
+                bodies_dir=bodies_dir,
+                history_dir=history_dir,
+                decls=decls,
+                file_cache=file_cache,
+            )
+            if err is not None:
+                f["gates"][g] = {"path": resolved_ref or ref, "digest": actual_b3 or "", "commit": rev,
+                                 "date": date_str, "planted": f"INVALID({err})", "honest": "FAIL", "carried": False}
+            elif rc is not None:
+                f["gates"][g] = {"path": resolved_ref, "digest": actual_b3, "commit": rc["revision"],
+                                 "date": date_str, "planted": rc["outcomes"]["planted"],
+                                 "honest": rc["outcomes"]["honest"], "carried": is_carried}
+    else:
+        registry = load("fchem-claims.json")
+        f["claims"] = registry["rows"]
+        refs = {g: ref for g, e in registry["gate_evidence"].items() if (ref := str(e.get("last_run") or "").removeprefix("receipt:")) and exists(ref)}
+        reused = set() if require_exact_commit else carried(vi, rev, refs)
+        for g, ref in refs.items():
+            got = load(ref)
+            f["gates"][g] = source(ref, got["revision"], registry["gate_evidence"][g]["date"], planted=got["outcomes"]["planted"],
+                                   honest=got["outcomes"]["honest"], carried=g in reused)
     spec_gates = toml("plan/spec/gates.toml")["gate"]
     f["due"] = [g["id"] for g in spec_gates if re.match(r"M0\b|Commit 1\b|Week 1\b", g["phase"]) or re.search(r"from M0\b", g["phase"])]
     staging = toml("crates/fchem-vv/registers/g_vv_staging.toml")
@@ -954,6 +1218,25 @@ def self_test() -> int:
          "G-CLM-70: its record is bound to")
     case("a reused receipt with a failed arm", both(put("gates/G-CLM-70/commit", old), put("gates/G-CLM-70/carried", True), put("gates/G-CLM-70/honest", "FAIL")),
          "G-CLM-70: an arm gave")
+    case("exact-commit rejects a reusable receipt", both(put("require_exact_commit", True), put("gates/G-CLM-70/commit", old), put("gates/G-CLM-70/carried", True)),
+         "G-CLM-70: exact-commit required", line=lambda f: gate_line(f, "G-CLM-70"), want=(PENDING, "Continue", False))
+    # G-RUNG-01 composite (§13.5): top-level round-trip receipt never overrides a stale or failing component
+    for cid in G_RUNG_01_COMPONENTS:
+        case(f"G-RUNG-01 stale component {cid} under fresh parent", put(f"gates/{cid}/commit", old),
+             f"G-RUNG-01: §13.5 composite incomplete ({cid}:", line=lambda f: gate_line(f, "G-RUNG-01"), want=(PENDING, "Continue", False))
+    case("G-RUNG-01 failing component under fresh parent", put("gates/G-VV-CG3-01/planted", "PASS"),
+         "G-RUNG-01: §13.5 composite failed (G-VV-CG3-01:", line=lambda f: gate_line(f, "G-RUNG-01"), want=(MISS, "Stop", False))
+    case("G-RUNG-01 failing component overrides another stale component",
+         both(put("gates/G-VV-CG0-04/commit", old), put("gates/G-VV-CG3-01/honest", "FAIL")),
+         "G-RUNG-01: §13.5 composite failed (G-VV-CG3-01:", line=lambda f: gate_line(f, "G-RUNG-01"), want=(MISS, "Stop", False))
+    case("G-RUNG-01 stale round-trip with all 5 components met", put("gates/G-RUNG-01/commit", old),
+         "G-RUNG-01: its record is bound to", line=lambda f: gate_line(f, "G-RUNG-01"), want=(PENDING, "Continue", False))
+    case("G-RUNG-01 composite met via reusable digest", both(put("gates/G-VV-CG0-04/commit", old), put("gates/G-VV-CG0-04/carried", True)),
+         None, line=lambda f: gate_line(f, "G-RUNG-01"), want=(MET, "Continue", False))
+    case("G-RUNG-01 exact-commit rejects reusable component",
+         both(put("require_exact_commit", True), put("gates/G-VV-CG0-04/commit", old), put("gates/G-VV-CG0-04/carried", True)),
+         "G-RUNG-01: §13.5 composite incomplete (G-VV-CG0-04: exact-commit required",
+         line=lambda f: gate_line(f, "G-RUNG-01"), want=(PENDING, "Continue", False))
     case("a gate without a record", put("gates/G-SUB-103", ...), "G-SUB-103: no record")
     case("an envelope test that did not run", put("tests/outcomes/" + ENVELOPE[2], ...), "G-SUB-08: did not run")
     case("an envelope test that failed", put("tests/outcomes/" + ENVELOPE[1], "FAILED"), "G-SUB-08: failed")
@@ -1126,13 +1409,40 @@ def main() -> int:
     match sys.argv[1:]:
         case ["--test"]:
             return self_test()
-        case ["draft", rev]:
-            f = gather(rev)
+        case ["draft", *rest] if rest:
+            rev = None
+            req_exact = False
+            cand_idx = None
+            i = 0
+            while i < len(rest):
+                tok = rest[i]
+                if tok == "--require-exact-commit":
+                    req_exact = True
+                    i += 1
+                elif tok == "--candidate-index" and i + 1 < len(rest):
+                    cand_idx = pathlib.Path(rest[i + 1])
+                    i += 2
+                elif not tok.startswith("-") and rev is None:
+                    rev = tok
+                    i += 1
+                else:
+                    print(__doc__)
+                    return 2
+            if rev is None:
+                print(__doc__)
+                return 2
+            f = gather(rev, require_exact_commit=req_exact, candidate_index=cand_idx)
             print(render(f))
             return 3 if reasons(f) else 0
         case ["check"]:
             text = (ROOT / RECORD).read_text(encoding="utf-8")
             got = verdict(f := gather(re.search(r"Candidate `([0-9a-f]{40})`", text)[1]), text.removesuffix("\n"))
+            print({0: "the exit holds", 1: f"{RECORD} is not what the evidence gives", 3: "the exit is blocked:"}[got])
+            print("\n".join(f"  {r}" for r in reasons(f)) if got == 3 else "", end="\n" if got == 3 else "")
+            return got
+        case ["check", "--require-exact-commit"]:
+            text = (ROOT / RECORD).read_text(encoding="utf-8")
+            got = verdict(f := gather(re.search(r"Candidate `([0-9a-f]{40})`", text)[1], require_exact_commit=True), text.removesuffix("\n"))
             print({0: "the exit holds", 1: f"{RECORD} is not what the evidence gives", 3: "the exit is blocked:"}[got])
             print("\n".join(f"  {r}" for r in reasons(f)) if got == 3 else "", end="\n" if got == 3 else "")
             return got
