@@ -55,9 +55,6 @@ DORMANT = {
         "standard_uncertainty.", "fchem-claim"),
     "crates/fchem-runtime/src/profile/reserve.rs::control_held": (
         "Introspection of the control pool's held captures and bytes; no report prints it yet.", "fchem-runtime"),
-    "crates/fchem-runtime/src/currency/allocator.rs::of_envelope": (
-        "Constructor of a Share from an Envelope; the one shipped Share is built directly in lineage.rs.",
-        "fchem-runtime"),
     "crates/fchem-runtime/src/currency/allocator.rs::now_ticks": (
         "Reads a lineage's elapsed ticks; the allocator reads its clock directly when it charges time, and no "
         "caller asks for the reading yet.", "fchem-runtime"),

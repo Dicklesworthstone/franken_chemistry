@@ -141,7 +141,11 @@ def main():
     parser.add_argument("--review", action="store_true", help="print matching passages, without accepting changes")
     parser.add_argument("--site", type=Path, help="also check all HTML under this built site")
     parser.add_argument("--no-log", action="store_true", help="check without appending a notebook run")
+    parser.add_argument("--emit-log", action="store_true",
+                        help="print the single §56.0 JSONL record to stdout instead of appending to the source tree")
     args = parser.parse_args()
+    if args.no_log and args.emit_log:
+        parser.error("--emit-log and --no-log are mutually exclusive")
     files = {LOG}
     rendered = []
     start = monotonic()
@@ -168,10 +172,11 @@ def main():
                    for p, d in zip(rendered, raw.splitlines(), strict=True)}
     if not args.no_log:
         record_check(__file__, "FW-61.06", "novelty", start, status, files, arguments=sys.argv[1:],
-                     passages=counts, site_inputs=digests, pages=len(rendered))
+                     emit_log=args.emit_log, passages=counts, site_inputs=digests, pages=len(rendered))
     if not status:
-        print(f"{sum(counts.values())} passages match the wording log across {len(files) - 1} source files "
-              f"and {len(rendered)} rendered pages. No finding of priority.")
+        summary = (f"{sum(counts.values())} passages match the wording log across {len(files) - 1} source files "
+                   f"and {len(rendered)} rendered pages. No finding of priority.")
+        print(summary, file=sys.stderr if args.emit_log else sys.stdout)
     return status
 
 

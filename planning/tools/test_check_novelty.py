@@ -105,6 +105,72 @@ class Wording(unittest.TestCase):
             with self.subTest(html=html):
                 self.assertEqual(list(review.passages("study.html", html)), expected)
 
+    def test_emit_log_and_fchem_git_rev_work_in_gitless_export_and_reject_bad_revs(self):
+        import json
+        import subprocess
+        import notebook_log
+
+        rev = "05edd31b1c5cbb7cdcac59e58b426d8080ad248d"
+        folder = TemporaryDirectory(prefix="fchem-novelty-export-", dir=os.getenv("BIG_SCRATCH"))
+        self.addCleanup(folder.cleanup)
+        export_root = Path(folder.name)
+        # Mirror only the files check_novelty needs (no .git directory).
+        (export_root / "planning/tools").mkdir(parents=True)
+        for name in ("check_novelty.py", "notebook_log.py"):
+            (export_root / "planning/tools" / name).write_bytes((Path(review.__file__).parent / name).read_bytes())
+        (export_root / "README.md").write_bytes((review.ROOT / "README.md").read_bytes())
+        book = export_root / "docs/lab-notebook"
+        for path in review.BOOK.rglob("*"):
+            if path.suffix in (".md", ".html") and path.is_file():
+                copy = book / path.relative_to(review.BOOK)
+                copy.parent.mkdir(parents=True, exist_ok=True)
+                copy.write_bytes(path.read_bytes())
+
+        # The merge lane sets GIT_DIR, which would hand this export a history it must not have.
+        base_env = {k: v for k, v in os.environ.items() if k != "FCHEM_GIT_REV" and not k.startswith("GIT_")}
+        script = str(export_root / "planning/tools/check_novelty.py")
+
+        # 1. Valid 40-hex FCHEM_GIT_REV + --emit-log succeeds in a git-less export without writing a log file.
+        ok = subprocess.run([sys.executable, "-IB", script, "--emit-log"],
+                            cwd=export_root, env=base_env | {"FCHEM_GIT_REV": rev},
+                            capture_output=True, text=True, timeout=30, check=False)
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        self.assertIn("No finding of priority.", ok.stderr)
+        rec = json.loads(ok.stdout)
+        self.assertEqual(rec["git_rev"], rev)
+        self.assertEqual(rec["outcome"], "PASS")
+        self.assertEqual(rec["stage"], "FW-61.06/novelty")
+        self.assertFalse((export_root / "docs/delivery/FW-61/log.jsonl").exists())
+
+        # 2. Malformed FCHEM_GIT_REV fails closed (never accepts dirty or non-40-hex values).
+        for bad in ("not-a-sha", rev[:12], rev + "-dirty", ""):
+            with self.subTest(bad=bad):
+                res = subprocess.run([sys.executable, "-IB", script, "--emit-log"],
+                                     cwd=export_root, env=base_env | {"FCHEM_GIT_REV": bad},
+                                     capture_output=True, text=True, timeout=30, check=False)
+                self.assertNotEqual(res.returncode, 0)
+                self.assertIn("FCHEM_GIT_REV", res.stderr)
+
+        # 3. Unset FCHEM_GIT_REV with no .git directory still fails closed (never fabricates a revision).
+        no_git = subprocess.run([sys.executable, "-IB", script, "--emit-log"],
+                                cwd=export_root, env=base_env,
+                                capture_output=True, text=True, timeout=30, check=False)
+        self.assertNotEqual(no_git.returncode, 0)
+
+        # 4. --emit-log and --no-log are mutually exclusive.
+        both = subprocess.run([sys.executable, "-IB", script, "--emit-log", "--no-log"],
+                              cwd=export_root, env=base_env | {"FCHEM_GIT_REV": rev},
+                              capture_output=True, text=True, timeout=30, check=False)
+        self.assertEqual(both.returncode, 2)
+        self.assertIn("mutually exclusive", both.stderr)
+
+        # Direct unit check on notebook_log._resolve_git_rev.
+        with mock.patch.dict(os.environ, {"FCHEM_GIT_REV": rev}):
+            self.assertEqual(notebook_log._resolve_git_rev(), rev)
+        with mock.patch.dict(os.environ, {"FCHEM_GIT_REV": "bad"}):
+            with self.assertRaises(ValueError):
+                notebook_log._resolve_git_rev()
+
 
 if __name__ == "__main__":
     unittest.main()

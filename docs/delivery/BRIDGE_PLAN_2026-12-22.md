@@ -18,7 +18,9 @@ examples. Each action can expose a failure without waiting for a new measurement
 
 ## Where the eight targets stand
 
-| Test due by 28 January | 23 December evidence | Next result to insist on |
+All eight tests are due by 28 January.
+
+| Test | 23 December evidence | Next result to insist on |
 |---|---|---|
 | T1 Single clean candidate | **Open.** The [log](FW-74/candidate_tests.jsonl) has four test attempts at `6ae17c69`. Network passed, claim failed on a stale input, xtask lacked the graph input and verification ran out of compile time. Two fresh native requests here did not start. | FW-74.02 must give all 18 packages a test and lint disposition at one revision. Include the complete graph inputs. Give each failure an owner. |
 | T2 M0 exit | **Blocked.** One of nine wedge rows met. Nine of 29 verification receipts still matched their inputs. Zero of six green claim rows had a fully matching battery. | BD-027 through BD-075. Require the certified merge, strict verifier, correct composite, claim-specific checks and the exit record on one source. |

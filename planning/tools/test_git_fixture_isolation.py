@@ -39,8 +39,13 @@ def make_victim(base: pathlib.Path) -> pathlib.Path:
     """A repository with one commit on main and its own user.email; returns its .git directory."""
     work = base / "victim"
     work.mkdir()
+    # Disable auto-maintenance/gc so the victim's own setup commit never leaves a detached
+    # `git maintenance run --auto` daemon unlinking `objects/maintenance.lock` mid-test.
     for args in (["init", "-q", "-b", "main"], ["config", "user.email", "victim@example.invalid"],
-                 ["config", "user.name", "victim"], ["commit", "-q", "--allow-empty", "-m", "victim"]):
+                 ["config", "user.name", "victim"], ["config", "maintenance.auto", "false"],
+                 ["config", "gc.auto", "0"],
+                 ["-c", "maintenance.auto=false", "-c", "gc.auto=0",
+                  "commit", "-q", "--allow-empty", "-m", "victim"]):
         subprocess.run(["git", *args], cwd=work, env=quiet_env(), check=True, capture_output=True)
     return work / ".git"
 
