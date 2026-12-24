@@ -569,9 +569,17 @@ every original energy share.
 
 Construction requires a sourced internal-relaxation premise below its declared
 limit and a complete body domain strictly below the melting onset. The whole
-domain lies in each hazard card, and bath/current temperatures plus the
-conservative remaining-release envelope must fit. This is an explicit model
-premise, not a validated interface-resistance reduction. Prescribed-history
+domain lies in each hazard card, and bath/current temperatures must fit. The
+specimen must also provably stay inside for the rest of the stage, by one of two
+bounds. Either all the remaining heat at once fits, or, at the upper end of the
+domain, the surroundings take up at least as much heat as the capsules can still
+release there. The rates fall with temperature and the unfinished part only
+shrinks, so the temperature then cannot cross that end. With finite growth every
+unfinished capsule counts as growing, which is coarse and can refuse a specimen
+that would have stayed inside. No law is evaluated outside the domain, and a
+trial step that would end outside is repeated with half the length. That the
+domain ends below melting is an explicit model premise, not a validated
+interface-resistance reduction. Prescribed-history
 thermal guards remain unchanged. Interval-valued inputs, undeclared temperature-dependent
 growth laws, remelting, appreciable internal resistance and undeclared state changes are not
 silently reduced to supported inputs.
@@ -595,7 +603,7 @@ estimates, not global error bounds or physical uncertainty enclosures. Work is
 bounded to 20,000,000 evaluations, 131,072 unfinished cohorts, 256 classes and 64 stages; unresolved precision,
 overflow or exhausted work refuses without returning partial success.
 
-The `coupled_recharge` example takes all material, class, thermal-history and
+The `coupled_recharge` example and `fchem meso coupled-recharge` take all material, class, thermal-history and
 numerical declarations explicitly. Its single JSON record retains sources,
 per-class survival, growing-capsule/material fractions and energy tails, per-stage temperatures, cumulative heat and
 diagnostics, with `model_status: Estimated`, `admitted: false` and no grants.
@@ -656,7 +664,8 @@ receiver residual and joint residual alongside the unchanged specimen ledger.
 
 The initial receiver temperature must fit the original specimen temperature
 domain even for a detached first stage, matching the prescribed-bath entry
-check. The specimen keeps its conservative whole-release temperature envelope.
+check. The specimen keeps its two temperature bounds. The heat loss is taken at
+the warmest temperature that the receiver can reach.
 The receiver's complete path is bounded using its initial temperature and the
 joint thermal mean: its interior temperature extrema require Ts=Tb, and that
 mean increases only by the declared nonnegative crystallization heat. Its own
@@ -674,6 +683,8 @@ receiver, contact declarations and controls. It is a selected, conditional
 propagated physical-uncertainty enclosure nor a global numerical error bound,
 and it does not close FW-29 or the full G-RUNG-61 gates.
 
+`tests/pcm_heat_loss.rs` checks the bound by the heat loss on both of its sides,
+for a fixed bath and for a receiver, against a separate integration.
 `tests/pcm_finite_bath.rs` contains independent two-body Newton and RK4
 controls, finite-versus-prescribed-bath recharge, the large-capacity limit with
 a retained sub-ulp temperature change and exact narrow-domain guards, weak-contact

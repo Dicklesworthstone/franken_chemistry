@@ -1,0 +1,1748 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/meso-coupled-recharge.schema.json",
+ "title": "fchem meso coupled-recharge",
+ "type": "object",
+ "properties": {"command": {"const": ["meso", "coupled-recharge"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-ID-COMPOSITION-UNCLOSED", "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW", "FCHEM-PROT-CAPSULE-INTEGRITY",
+       "FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {"type": "null"},
+     {"title": "the command's own refusal", "type": "object", "properties": {}}
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "The surroundings keep the temperature that each stage gives.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "kind", "model_status", "admitted", "grants", "model", "fraction_semantics", "initial_state",
+       "physical_uncertainty_enclosure", "numerical_error_scope", "thermal_body", "crystallization_energy",
+       "energy_allocation_assumption", "classes", "controls", "stages", "limitations"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.coupled-recharge.v1"},
+       "ok": {"const": true},
+       "kind": {"const": "coupled_pcm_recharge"},
+       "model_status": {"const": "Estimated"},
+       "admitted": {"const": false},
+       "grants": {"type": "array", "maxItems": 0},
+       "model": {"type": "string"},
+       "fraction_semantics": {
+        "type": "object",
+        "required": [
+         "survival", "nucleated_growing_fraction", "nucleated_uncrystallized_fraction", "crystallized_fraction",
+         "uncrystallized_fraction"
+        ],
+        "properties": {
+         "survival": {"type": "string"},
+         "nucleated_growing_fraction": {"type": "string"},
+         "nucleated_uncrystallized_fraction": {"type": "string"},
+         "crystallized_fraction": {"type": "string"},
+         "uncrystallized_fraction": {"type": "string"}
+        }
+       },
+       "initial_state": {"const": "fully-remelted"},
+       "physical_uncertainty_enclosure": {"const": false},
+       "numerical_error_scope": {"type": "string"},
+       "thermal_body": {
+        "type": "object",
+        "required": [
+         "sensible_heat_capacity", "initial_temperature", "temperature_domain", "melting_onset", "relaxation_ratio",
+         "maximum_relaxation_ratio", "declaration"
+        ],
+        "properties": {
+         "sensible_heat_capacity": {
+          "type": "object",
+          "required": [
+           "quantity", "input_kind", "source"
+          ],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": [
+             "lo", "hi", "unit"
+            ],
+            "properties": {
+             "lo": {
+              "type": "string"
+             },
+             "hi": {
+              "type": "string"
+             },
+             "unit": {
+              "type": "string"
+             }
+            }
+           },
+           "input_kind": {
+            "enum": [
+             "command", "specification", "measurement", "illustrative", "derived"
+            ]
+           },
+           "source": {
+            "type": "string"
+           }
+          }
+         },
+         "initial_temperature": {
+          "type": "object",
+          "required": [
+           "quantity", "input_kind", "source"
+          ],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": [
+             "lo", "hi", "unit"
+            ],
+            "properties": {
+             "lo": {
+              "type": "string"
+             },
+             "hi": {
+              "type": "string"
+             },
+             "unit": {
+              "type": "string"
+             }
+            }
+           },
+           "input_kind": {
+            "enum": [
+             "command", "specification", "measurement", "illustrative", "derived"
+            ]
+           },
+           "source": {
+            "type": "string"
+           }
+          }
+         },
+         "temperature_domain": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {
+            "type": "string"
+           },
+           "hi": {
+            "type": "string"
+           },
+           "unit": {
+            "type": "string"
+           }
+          }
+         },
+         "melting_onset": {
+          "type": "object",
+          "required": [
+           "quantity", "input_kind", "source"
+          ],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": [
+             "lo", "hi", "unit"
+            ],
+            "properties": {
+             "lo": {
+              "type": "string"
+             },
+             "hi": {
+              "type": "string"
+             },
+             "unit": {
+              "type": "string"
+             }
+            }
+           },
+           "input_kind": {
+            "enum": [
+             "command", "specification", "measurement", "illustrative", "derived"
+            ]
+           },
+           "source": {
+            "type": "string"
+           }
+          }
+         },
+         "relaxation_ratio": {
+          "type": "object",
+          "required": [
+           "quantity", "input_kind", "source"
+          ],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": [
+             "lo", "hi", "unit"
+            ],
+            "properties": {
+             "lo": {
+              "type": "string"
+             },
+             "hi": {
+              "type": "string"
+             },
+             "unit": {
+              "type": "string"
+             }
+            }
+           },
+           "input_kind": {
+            "enum": [
+             "command", "specification", "measurement", "illustrative", "derived"
+            ]
+           },
+           "source": {
+            "type": "string"
+           }
+          }
+         },
+         "maximum_relaxation_ratio": {"type": "string"},
+         "declaration": {"type": "string"}
+        }
+       },
+       "crystallization_energy": {
+        "type": "object",
+        "required": ["quantity", "input_kind", "source"],
+        "properties": {
+         "quantity": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {
+            "type": "string"
+           },
+           "hi": {
+            "type": "string"
+           },
+           "unit": {
+            "type": "string"
+           }
+          }
+         },
+         "input_kind": {
+          "enum": [
+           "command", "specification", "measurement", "illustrative", "derived"
+          ]
+         },
+         "source": {"type": "string"}
+        }
+       },
+       "energy_allocation_assumption": {"type": "string"},
+       "classes": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "name", "crystallization_energy_share", "full_crystallization_energy_j", "radius", "state", "growth",
+          "growth_duration", "growth_temperature_domain", "growth_clock", "growth_declaration", "reference_radius_m",
+          "volume_reference_rate", "surface_reference_rate", "nucleant_reference_rate", "reference_temperature",
+          "theta", "temperature_domain", "radius_domain", "temperature_law_assumption"
+         ],
+         "properties": {
+          "name": {"type": "string"},
+          "crystallization_energy_share": {"type": "string"},
+          "full_crystallization_energy_j": {"type": "string"},
+          "radius": {
+           "type": "object",
+           "required": [
+            "quantity", "input_kind", "source"
+           ],
+           "properties": {
+            "quantity": {
+             "type": "object",
+             "required": [
+              "lo", "hi", "unit"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              },
+              "unit": {
+               "type": "string"
+              }
+             }
+            },
+            "input_kind": {
+             "enum": [
+              "command", "specification", "measurement", "illustrative", "derived"
+             ]
+            },
+            "source": {
+             "type": "string"
+            }
+           }
+          },
+          "state": {"type": "string"},
+          "growth": {"enum": ["instantaneous", "linear"]},
+          "growth_duration": {
+           "anyOf": [
+            {
+             "type": "object",
+             "required": ["quantity", "input_kind", "source"],
+             "properties": {
+              "quantity": {
+               "type": "object",
+               "required": ["lo", "hi", "unit"],
+               "properties": {
+                "lo": {"type": "string"},
+                "hi": {"type": "string"},
+                "unit": {"type": "string"}
+               }
+              },
+              "input_kind": {
+               "enum": [
+                "command", "specification", "measurement", "illustrative", "derived"
+               ]
+              },
+              "source": {"type": "string"}
+             }
+            },
+            {"type": "null"}
+           ]
+          },
+          "growth_temperature_domain": {
+           "anyOf": [
+            {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"type": "string"}}
+            },
+            {"type": "null"}
+           ]
+          },
+          "growth_clock": {
+           "anyOf": [
+            {
+             "type": "object",
+             "required": ["law", "reference_temperature", "temperature_scale", "assumption"],
+             "properties": {
+              "law": {"type": "string"},
+              "reference_temperature": {
+               "type": "object",
+               "required": ["quantity", "input_kind", "source"],
+               "properties": {
+                "quantity": {
+                 "type": "object",
+                 "required": [
+                  "lo", "hi", "unit"
+                 ],
+                 "properties": {
+                  "lo": {
+                   "type": "string"
+                  },
+                  "hi": {
+                   "type": "string"
+                  },
+                  "unit": {
+                   "type": "string"
+                  }
+                 }
+                },
+                "input_kind": {
+                 "enum": [
+                  "command", "specification", "measurement", "illustrative", "derived"
+                 ]
+                },
+                "source": {"type": "string"}
+               }
+              },
+              "temperature_scale": {
+               "type": "object",
+               "required": ["quantity", "input_kind", "source"],
+               "properties": {
+                "quantity": {
+                 "type": "object",
+                 "required": ["lo", "hi", "unit"],
+                 "properties": {
+                  "lo": {
+                   "type": "string"
+                  },
+                  "hi": {
+                   "type": "string"
+                  },
+                  "unit": {
+                   "type": "string"
+                  }
+                 }
+                },
+                "input_kind": {
+                 "enum": [
+                  "command", "specification", "measurement", "illustrative", "derived"
+                 ]
+                },
+                "source": {"type": "string"}
+               }
+              },
+              "assumption": {"type": "string"}
+             }
+            },
+            {"type": "null"}
+           ]
+          },
+          "growth_declaration": {"type": ["string", "null"]},
+          "reference_radius_m": {"type": "string"},
+          "volume_reference_rate": {
+           "type": "object",
+           "required": [
+            "quantity", "input_kind", "source"
+           ],
+           "properties": {
+            "quantity": {
+             "type": "object",
+             "required": [
+              "lo", "hi", "unit"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              },
+              "unit": {
+               "type": "string"
+              }
+             }
+            },
+            "input_kind": {
+             "enum": [
+              "command", "specification", "measurement", "illustrative", "derived"
+             ]
+            },
+            "source": {
+             "type": "string"
+            }
+           }
+          },
+          "surface_reference_rate": {
+           "type": "object",
+           "required": [
+            "quantity", "input_kind", "source"
+           ],
+           "properties": {
+            "quantity": {
+             "type": "object",
+             "required": [
+              "lo", "hi", "unit"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              },
+              "unit": {
+               "type": "string"
+              }
+             }
+            },
+            "input_kind": {
+             "enum": [
+              "command", "specification", "measurement", "illustrative", "derived"
+             ]
+            },
+            "source": {
+             "type": "string"
+            }
+           }
+          },
+          "nucleant_reference_rate": {
+           "type": "object",
+           "required": [
+            "quantity", "input_kind", "source"
+           ],
+           "properties": {
+            "quantity": {
+             "type": "object",
+             "required": [
+              "lo", "hi", "unit"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              },
+              "unit": {
+               "type": "string"
+              }
+             }
+            },
+            "input_kind": {
+             "enum": [
+              "command", "specification", "measurement", "illustrative", "derived"
+             ]
+            },
+            "source": {
+             "type": "string"
+            }
+           }
+          },
+          "reference_temperature": {
+           "type": "object",
+           "required": [
+            "quantity", "input_kind", "source"
+           ],
+           "properties": {
+            "quantity": {
+             "type": "object",
+             "required": [
+              "lo", "hi", "unit"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              },
+              "unit": {
+               "type": "string"
+              }
+             }
+            },
+            "input_kind": {
+             "enum": [
+              "command", "specification", "measurement", "illustrative", "derived"
+             ]
+            },
+            "source": {
+             "type": "string"
+            }
+           }
+          },
+          "theta": {
+           "type": "object",
+           "required": [
+            "quantity", "input_kind", "source"
+           ],
+           "properties": {
+            "quantity": {
+             "type": "object",
+             "required": [
+              "lo", "hi", "unit"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              },
+              "unit": {
+               "type": "string"
+              }
+             }
+            },
+            "input_kind": {
+             "enum": [
+              "command", "specification", "measurement", "illustrative", "derived"
+             ]
+            },
+            "source": {"type": "string"}
+           }
+          },
+          "temperature_domain": {
+           "type": "object",
+           "required": [
+            "lo", "hi", "unit"
+           ],
+           "properties": {
+            "lo": {
+             "type": "string"
+            },
+            "hi": {
+             "type": "string"
+            },
+            "unit": {
+             "type": "string"
+            }
+           }
+          },
+          "radius_domain": {
+           "type": "object",
+           "required": ["lo", "hi", "unit"],
+           "properties": {
+            "lo": {
+             "type": "string"
+            },
+            "hi": {
+             "type": "string"
+            },
+            "unit": {
+             "type": "string"
+            }
+           }
+          },
+          "temperature_law_assumption": {"type": "string"}
+         }
+        }
+       },
+       "controls": {
+        "type": "object",
+        "required": [
+         "maximum_step_s", "minimum_step_s", "temperature_tolerance_k", "fraction_tolerance", "energy_tolerance_j",
+         "maximum_work"
+        ],
+        "properties": {
+         "maximum_step_s": {"type": "number"},
+         "minimum_step_s": {"type": "number"},
+         "temperature_tolerance_k": {"type": "number"},
+         "fraction_tolerance": {"type": "number"},
+         "energy_tolerance_j": {"type": "number"},
+         "maximum_work": {"type": "integer"}
+        }
+       },
+       "stages": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "label", "duration", "bath_temperature", "conductance", "elapsed_s", "temperature_k",
+          "crystallized_energy_fraction", "uncrystallized_energy_fraction", "released_crystallization_energy_j",
+          "remaining_crystallization_energy_j", "sensible_energy_change_j", "boundary_heat_into_specimen_j",
+          "energy_residual_j", "classes", "numerical_diagnostics"
+         ],
+         "properties": {
+          "label": {"type": "string"},
+          "duration": {
+           "type": "object",
+           "required": [
+            "quantity", "input_kind", "source"
+           ],
+           "properties": {
+            "quantity": {
+             "type": "object",
+             "required": [
+              "lo", "hi", "unit"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              },
+              "unit": {
+               "type": "string"
+              }
+             }
+            },
+            "input_kind": {
+             "enum": [
+              "command", "specification", "measurement", "illustrative", "derived"
+             ]
+            },
+            "source": {
+             "type": "string"
+            }
+           }
+          },
+          "bath_temperature": {
+           "type": "object",
+           "required": [
+            "quantity", "input_kind", "source"
+           ],
+           "properties": {
+            "quantity": {
+             "type": "object",
+             "required": [
+              "lo", "hi", "unit"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              },
+              "unit": {
+               "type": "string"
+              }
+             }
+            },
+            "input_kind": {
+             "enum": [
+              "command", "specification", "measurement", "illustrative", "derived"
+             ]
+            },
+            "source": {
+             "type": "string"
+            }
+           }
+          },
+          "conductance": {
+           "type": "object",
+           "required": [
+            "quantity", "input_kind", "source"
+           ],
+           "properties": {
+            "quantity": {
+             "type": "object",
+             "required": [
+              "lo", "hi", "unit"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              },
+              "unit": {
+               "type": "string"
+              }
+             }
+            },
+            "input_kind": {
+             "enum": [
+              "command", "specification", "measurement", "illustrative", "derived"
+             ]
+            },
+            "source": {
+             "type": "string"
+            }
+           }
+          },
+          "elapsed_s": {
+           "description": "Seconds since the start, exact.",
+           "type": "string"
+          },
+          "temperature_k": {
+           "description": "Temperature of the specimen at the end of the stage.",
+           "type": "number"
+          },
+          "crystallized_energy_fraction": {
+           "description": "The part of the heat of crystallization that is released, which is the melting capacity recovered.",
+           "type": "number"
+          },
+          "uncrystallized_energy_fraction": {"type": "number"},
+          "released_crystallization_energy_j": {"type": "number"},
+          "remaining_crystallization_energy_j": {"type": "number"},
+          "sensible_energy_change_j": {"type": "number"},
+          "boundary_heat_into_specimen_j": {"type": "number"},
+          "energy_residual_j": {"type": "number"},
+          "classes": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "required": [
+             "name", "survival", "effective_growth_time_s", "nucleated_growing_fraction",
+             "nucleated_uncrystallized_fraction", "crystallized_fraction", "uncrystallized_fraction",
+             "full_crystallization_energy_j", "released_crystallization_energy_j",
+             "remaining_crystallization_energy_j"
+            ],
+            "properties": {
+             "name": {
+              "type": "string"
+             },
+             "survival": {
+              "type": "number"
+             },
+             "effective_growth_time_s": {
+              "type": [
+               "number", "null"
+              ]
+             },
+             "nucleated_growing_fraction": {
+              "type": "number"
+             },
+             "nucleated_uncrystallized_fraction": {
+              "type": "number"
+             },
+             "crystallized_fraction": {
+              "type": "number"
+             },
+             "uncrystallized_fraction": {
+              "type": "number"
+             },
+             "full_crystallization_energy_j": {
+              "type": "number"
+             },
+             "released_crystallization_energy_j": {
+              "type": "number"
+             },
+             "remaining_crystallization_energy_j": {
+              "type": "number"
+             }
+            }
+           }
+          },
+          "numerical_diagnostics": {
+           "type": "object",
+           "required": [
+            "accepted_substeps", "attempted_steps", "work_evaluations", "maximum_accepted_local_temperature_error_k",
+            "maximum_accepted_local_fraction_error", "maximum_latent_solve_residual_j",
+            "maximum_absolute_energy_residual_j"
+           ],
+           "properties": {
+            "accepted_substeps": {
+             "type": "integer"
+            },
+            "attempted_steps": {
+             "type": "integer"
+            },
+            "work_evaluations": {
+             "type": "integer"
+            },
+            "maximum_accepted_local_temperature_error_k": {
+             "type": "number"
+            },
+            "maximum_accepted_local_fraction_error": {
+             "type": "number"
+            },
+            "maximum_latent_solve_residual_j": {
+             "type": "number"
+            },
+            "maximum_absolute_energy_residual_j": {
+             "type": "number"
+            }
+           }
+          }
+         }
+        }
+       },
+       "limitations": {"type": "string"}
+      }
+     },
+     {
+      "description": "The surroundings are one receiver that warms up.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "model_status", "admitted", "grants", "bath", "coupled", "energy_contract", "limitations"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.finite-bath-recharge.v1"},
+       "ok": {"const": true},
+       "model_status": {"const": "Estimated"},
+       "admitted": {"const": false},
+       "grants": {"type": "array", "maxItems": 0},
+       "bath": {
+        "type": "object",
+        "required": [
+         "heat_capacity", "initial_temperature", "temperature_domain", "declaration"
+        ],
+        "properties": {
+         "heat_capacity": {
+          "type": "object",
+          "required": [
+           "lo", "hi", "unit", "input_kind", "source"
+          ],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "unit": {"type": "string"},
+           "input_kind": {
+            "enum": [
+             "command", "specification", "measurement", "illustrative", "derived"
+            ]
+           },
+           "source": {"type": "string"}
+          }
+         },
+         "initial_temperature": {
+          "type": "object",
+          "required": [
+           "lo", "hi", "unit", "input_kind", "source"
+          ],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "unit": {"type": "string"},
+           "input_kind": {
+            "enum": [
+             "command", "specification", "measurement", "illustrative", "derived"
+            ]
+           },
+           "source": {"type": "string"}
+          }
+         },
+         "temperature_domain": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "unit": {"type": "string"}
+          }
+         },
+         "declaration": {"type": "string"}
+        }
+       },
+       "coupled": {
+        "type": "object",
+        "required": [
+         "kind", "model_status", "admitted", "grants", "model", "fraction_semantics", "initial_state",
+         "physical_uncertainty_enclosure", "numerical_error_scope", "thermal_body", "crystallization_energy",
+         "energy_allocation_assumption", "classes", "controls", "stages", "limitations"
+        ],
+        "properties": {
+         "kind": {"const": "coupled_pcm_recharge"},
+         "model_status": {"const": "Estimated"},
+         "admitted": {"const": false},
+         "grants": {"type": "array", "maxItems": 0},
+         "model": {"type": "string"},
+         "fraction_semantics": {
+          "type": "object",
+          "required": [
+           "survival", "nucleated_growing_fraction", "nucleated_uncrystallized_fraction", "crystallized_fraction",
+           "uncrystallized_fraction"
+          ],
+          "properties": {
+           "survival": {
+            "type": "string"
+           },
+           "nucleated_growing_fraction": {
+            "type": "string"
+           },
+           "nucleated_uncrystallized_fraction": {
+            "type": "string"
+           },
+           "crystallized_fraction": {
+            "type": "string"
+           },
+           "uncrystallized_fraction": {
+            "type": "string"
+           }
+          }
+         },
+         "initial_state": {"const": "fully-remelted"},
+         "physical_uncertainty_enclosure": {"const": false},
+         "numerical_error_scope": {"type": "string"},
+         "thermal_body": {
+          "type": "object",
+          "required": [
+           "sensible_heat_capacity", "initial_temperature", "temperature_domain", "melting_onset",
+           "relaxation_ratio", "maximum_relaxation_ratio", "declaration"
+          ],
+          "properties": {
+           "sensible_heat_capacity": {
+            "type": "object",
+            "required": [
+             "quantity", "input_kind", "source"
+            ],
+            "properties": {
+             "quantity": {
+              "type": "object",
+              "required": [
+               "lo", "hi", "unit"
+              ],
+              "properties": {
+               "lo": {
+                "type": "string"
+               },
+               "hi": {
+                "type": "string"
+               },
+               "unit": {
+                "type": "string"
+               }
+              }
+             },
+             "input_kind": {
+              "enum": [
+               "command", "specification", "measurement", "illustrative", "derived"
+              ]
+             },
+             "source": {
+              "type": "string"
+             }
+            }
+           },
+           "initial_temperature": {
+            "type": "object",
+            "required": [
+             "quantity", "input_kind", "source"
+            ],
+            "properties": {
+             "quantity": {
+              "type": "object",
+              "required": [
+               "lo", "hi", "unit"
+              ],
+              "properties": {
+               "lo": {
+                "type": "string"
+               },
+               "hi": {
+                "type": "string"
+               },
+               "unit": {
+                "type": "string"
+               }
+              }
+             },
+             "input_kind": {
+              "enum": [
+               "command", "specification", "measurement", "illustrative", "derived"
+              ]
+             },
+             "source": {
+              "type": "string"
+             }
+            }
+           },
+           "temperature_domain": {
+            "type": "object",
+            "required": [
+             "lo", "hi", "unit"
+            ],
+            "properties": {
+             "lo": {
+              "type": "string"
+             },
+             "hi": {
+              "type": "string"
+             },
+             "unit": {
+              "type": "string"
+             }
+            }
+           },
+           "melting_onset": {
+            "type": "object",
+            "required": [
+             "quantity", "input_kind", "source"
+            ],
+            "properties": {
+             "quantity": {
+              "type": "object",
+              "required": [
+               "lo", "hi", "unit"
+              ],
+              "properties": {
+               "lo": {
+                "type": "string"
+               },
+               "hi": {
+                "type": "string"
+               },
+               "unit": {
+                "type": "string"
+               }
+              }
+             },
+             "input_kind": {
+              "enum": [
+               "command", "specification", "measurement", "illustrative", "derived"
+              ]
+             },
+             "source": {
+              "type": "string"
+             }
+            }
+           },
+           "relaxation_ratio": {
+            "type": "object",
+            "required": [
+             "quantity", "input_kind", "source"
+            ],
+            "properties": {
+             "quantity": {
+              "type": "object",
+              "required": [
+               "lo", "hi", "unit"
+              ],
+              "properties": {
+               "lo": {
+                "type": "string"
+               },
+               "hi": {
+                "type": "string"
+               },
+               "unit": {
+                "type": "string"
+               }
+              }
+             },
+             "input_kind": {
+              "enum": [
+               "command", "specification", "measurement", "illustrative", "derived"
+              ]
+             },
+             "source": {
+              "type": "string"
+             }
+            }
+           },
+           "maximum_relaxation_ratio": {
+            "type": "string"
+           },
+           "declaration": {
+            "type": "string"
+           }
+          }
+         },
+         "crystallization_energy": {
+          "type": "object",
+          "required": [
+           "quantity", "input_kind", "source"
+          ],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": [
+             "lo", "hi", "unit"
+            ],
+            "properties": {
+             "lo": {
+              "type": "string"
+             },
+             "hi": {
+              "type": "string"
+             },
+             "unit": {
+              "type": "string"
+             }
+            }
+           },
+           "input_kind": {
+            "enum": [
+             "command", "specification", "measurement", "illustrative", "derived"
+            ]
+           },
+           "source": {
+            "type": "string"
+           }
+          }
+         },
+         "energy_allocation_assumption": {"type": "string"},
+         "classes": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "name", "crystallization_energy_share", "full_crystallization_energy_j", "radius", "state", "growth",
+            "growth_duration", "growth_temperature_domain", "growth_clock", "growth_declaration",
+            "reference_radius_m", "volume_reference_rate", "surface_reference_rate", "nucleant_reference_rate",
+            "reference_temperature", "theta", "temperature_domain", "radius_domain", "temperature_law_assumption"
+           ],
+           "properties": {
+            "name": {"type": "string"},
+            "crystallization_energy_share": {
+             "type": "string"
+            },
+            "full_crystallization_energy_j": {
+             "type": "string"
+            },
+            "radius": {
+             "type": "object",
+             "required": [
+              "quantity", "input_kind", "source"
+             ],
+             "properties": {
+              "quantity": {
+               "type": "object",
+               "required": [
+                "lo", "hi", "unit"
+               ],
+               "properties": {
+                "lo": {
+                 "type": "string"
+                },
+                "hi": {
+                 "type": "string"
+                },
+                "unit": {
+                 "type": "string"
+                }
+               }
+              },
+              "input_kind": {
+               "enum": [
+                "command", "specification", "measurement", "illustrative", "derived"
+               ]
+              },
+              "source": {
+               "type": "string"
+              }
+             }
+            },
+            "state": {
+             "type": "string"
+            },
+            "growth": {
+             "enum": [
+              "instantaneous", "linear"
+             ]
+            },
+            "growth_duration": {
+             "anyOf": [
+              {
+               "type": "object",
+               "required": ["quantity", "input_kind", "source"],
+               "properties": {
+                "quantity": {
+                 "type": "object",
+                 "required": ["lo", "hi", "unit"],
+                 "properties": {
+                  "lo": {"type": "string"},
+                  "hi": {"type": "string"},
+                  "unit": {"type": "string"}
+                 }
+                },
+                "input_kind": {
+                 "enum": [
+                  "command", "specification", "measurement", "illustrative", "derived"
+                 ]
+                },
+                "source": {"type": "string"}
+               }
+              },
+              {"type": "null"}
+             ]
+            },
+            "growth_temperature_domain": {
+             "anyOf": [
+              {
+               "type": "object",
+               "required": ["lo", "hi", "unit"],
+               "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"type": "string"}}
+              },
+              {"type": "null"}
+             ]
+            },
+            "growth_clock": {
+             "anyOf": [
+              {
+               "type": "object",
+               "required": ["law", "reference_temperature", "temperature_scale", "assumption"],
+               "properties": {
+                "law": {"type": "string"},
+                "reference_temperature": {
+                 "type": "object",
+                 "required": ["quantity", "input_kind", "source"],
+                 "properties": {
+                  "quantity": {
+                   "type": "object",
+                   "required": [
+                    "lo", "hi", "unit"
+                   ],
+                   "properties": {
+                    "lo": {
+                     "type": "string"
+                    },
+                    "hi": {
+                     "type": "string"
+                    },
+                    "unit": {
+                     "type": "string"
+                    }
+                   }
+                  },
+                  "input_kind": {
+                   "enum": [
+                    "command", "specification", "measurement", "illustrative", "derived"
+                   ]
+                  },
+                  "source": {"type": "string"}
+                 }
+                },
+                "temperature_scale": {
+                 "type": "object",
+                 "required": ["quantity", "input_kind", "source"],
+                 "properties": {
+                  "quantity": {
+                   "type": "object",
+                   "required": ["lo", "hi", "unit"],
+                   "properties": {
+                    "lo": {
+                     "type": "string"
+                    },
+                    "hi": {
+                     "type": "string"
+                    },
+                    "unit": {
+                     "type": "string"
+                    }
+                   }
+                  },
+                  "input_kind": {
+                   "enum": [
+                    "command", "specification", "measurement", "illustrative", "derived"
+                   ]
+                  },
+                  "source": {"type": "string"}
+                 }
+                },
+                "assumption": {"type": "string"}
+               }
+              },
+              {"type": "null"}
+             ]
+            },
+            "growth_declaration": {
+             "type": [
+              "string", "null"
+             ]
+            },
+            "reference_radius_m": {
+             "type": "string"
+            },
+            "volume_reference_rate": {
+             "type": "object",
+             "required": [
+              "quantity", "input_kind", "source"
+             ],
+             "properties": {
+              "quantity": {
+               "type": "object",
+               "required": [
+                "lo", "hi", "unit"
+               ],
+               "properties": {
+                "lo": {
+                 "type": "string"
+                },
+                "hi": {
+                 "type": "string"
+                },
+                "unit": {
+                 "type": "string"
+                }
+               }
+              },
+              "input_kind": {
+               "enum": [
+                "command", "specification", "measurement", "illustrative", "derived"
+               ]
+              },
+              "source": {
+               "type": "string"
+              }
+             }
+            },
+            "surface_reference_rate": {
+             "type": "object",
+             "required": [
+              "quantity", "input_kind", "source"
+             ],
+             "properties": {
+              "quantity": {
+               "type": "object",
+               "required": [
+                "lo", "hi", "unit"
+               ],
+               "properties": {
+                "lo": {
+                 "type": "string"
+                },
+                "hi": {
+                 "type": "string"
+                },
+                "unit": {
+                 "type": "string"
+                }
+               }
+              },
+              "input_kind": {
+               "enum": [
+                "command", "specification", "measurement", "illustrative", "derived"
+               ]
+              },
+              "source": {
+               "type": "string"
+              }
+             }
+            },
+            "nucleant_reference_rate": {
+             "type": "object",
+             "required": [
+              "quantity", "input_kind", "source"
+             ],
+             "properties": {
+              "quantity": {
+               "type": "object",
+               "required": [
+                "lo", "hi", "unit"
+               ],
+               "properties": {
+                "lo": {
+                 "type": "string"
+                },
+                "hi": {
+                 "type": "string"
+                },
+                "unit": {
+                 "type": "string"
+                }
+               }
+              },
+              "input_kind": {
+               "enum": [
+                "command", "specification", "measurement", "illustrative", "derived"
+               ]
+              },
+              "source": {
+               "type": "string"
+              }
+             }
+            },
+            "reference_temperature": {
+             "type": "object",
+             "required": [
+              "quantity", "input_kind", "source"
+             ],
+             "properties": {
+              "quantity": {
+               "type": "object",
+               "required": [
+                "lo", "hi", "unit"
+               ],
+               "properties": {
+                "lo": {
+                 "type": "string"
+                },
+                "hi": {
+                 "type": "string"
+                },
+                "unit": {
+                 "type": "string"
+                }
+               }
+              },
+              "input_kind": {
+               "enum": [
+                "command", "specification", "measurement", "illustrative", "derived"
+               ]
+              },
+              "source": {
+               "type": "string"
+              }
+             }
+            },
+            "theta": {
+             "type": "object",
+             "required": [
+              "quantity", "input_kind", "source"
+             ],
+             "properties": {
+              "quantity": {
+               "type": "object",
+               "required": [
+                "lo", "hi", "unit"
+               ],
+               "properties": {
+                "lo": {
+                 "type": "string"
+                },
+                "hi": {
+                 "type": "string"
+                },
+                "unit": {
+                 "type": "string"
+                }
+               }
+              },
+              "input_kind": {
+               "enum": [
+                "command", "specification", "measurement", "illustrative", "derived"
+               ]
+              },
+              "source": {
+               "type": "string"
+              }
+             }
+            },
+            "temperature_domain": {
+             "type": "object",
+             "required": [
+              "lo", "hi", "unit"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              },
+              "unit": {
+               "type": "string"
+              }
+             }
+            },
+            "radius_domain": {
+             "type": "object",
+             "required": [
+              "lo", "hi", "unit"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              },
+              "unit": {
+               "type": "string"
+              }
+             }
+            },
+            "temperature_law_assumption": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "controls": {
+          "type": "object",
+          "required": [
+           "maximum_step_s", "minimum_step_s", "temperature_tolerance_k", "fraction_tolerance", "energy_tolerance_j",
+           "maximum_work"
+          ],
+          "properties": {
+           "maximum_step_s": {"type": "number"},
+           "minimum_step_s": {"type": "number"},
+           "temperature_tolerance_k": {
+            "type": "number"
+           },
+           "fraction_tolerance": {
+            "type": "number"
+           },
+           "energy_tolerance_j": {
+            "type": "number"
+           },
+           "maximum_work": {"type": "integer"}
+          }
+         },
+         "stages": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": [
+            "label", "duration", "conductance", "specimen", "bath_temperature_k", "bath_temperature_change_k",
+            "bath_sensible_energy_change_j", "bath_energy_residual_j", "joint_energy_residual_j"
+           ],
+           "properties": {
+            "label": {"type": "string"},
+            "duration": {
+             "type": "object",
+             "required": [
+              "lo", "hi", "unit", "input_kind", "source"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              },
+              "unit": {
+               "type": "string"
+              },
+              "input_kind": {
+               "enum": [
+                "command", "specification", "measurement", "illustrative", "derived"
+               ]
+              },
+              "source": {
+               "type": "string"
+              }
+             }
+            },
+            "conductance": {
+             "type": "object",
+             "required": [
+              "lo", "hi", "unit", "input_kind", "source"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              },
+              "unit": {
+               "type": "string"
+              },
+              "input_kind": {
+               "enum": [
+                "command", "specification", "measurement", "illustrative", "derived"
+               ]
+              },
+              "source": {
+               "type": "string"
+              }
+             }
+            },
+            "specimen": {
+             "type": "object",
+             "required": [
+              "elapsed_s", "temperature_k", "crystallized_energy_fraction", "uncrystallized_energy_fraction",
+              "released_crystallization_energy_j", "remaining_crystallization_energy_j", "sensible_energy_change_j",
+              "boundary_heat_into_specimen_j", "energy_residual_j", "classes", "numerical_diagnostics"
+             ],
+             "properties": {
+              "elapsed_s": {
+               "description": "Seconds since the start, exact.",
+               "type": "string"
+              },
+              "temperature_k": {
+               "description": "Temperature of the specimen at the end of the stage.",
+               "type": "number"
+              },
+              "crystallized_energy_fraction": {
+               "description": "The part of the heat of crystallization that is released, which is the melting capacity recovered.",
+               "type": "number"
+              },
+              "uncrystallized_energy_fraction": {
+               "type": "number"
+              },
+              "released_crystallization_energy_j": {
+               "type": "number"
+              },
+              "remaining_crystallization_energy_j": {
+               "type": "number"
+              },
+              "sensible_energy_change_j": {
+               "type": "number"
+              },
+              "boundary_heat_into_specimen_j": {
+               "type": "number"
+              },
+              "energy_residual_j": {
+               "type": "number"
+              },
+              "classes": {
+               "type": "array",
+               "items": {
+                "type": "object",
+                "required": [
+                 "name", "survival", "effective_growth_time_s", "nucleated_growing_fraction",
+                 "nucleated_uncrystallized_fraction", "crystallized_fraction", "uncrystallized_fraction",
+                 "full_crystallization_energy_j", "released_crystallization_energy_j",
+                 "remaining_crystallization_energy_j"
+                ],
+                "properties": {
+                 "name": {
+                  "type": "string"
+                 },
+                 "survival": {
+                  "type": "number"
+                 },
+                 "effective_growth_time_s": {
+                  "type": [
+                   "number", "null"
+                  ]
+                 },
+                 "nucleated_growing_fraction": {
+                  "type": "number"
+                 },
+                 "nucleated_uncrystallized_fraction": {
+                  "type": "number"
+                 },
+                 "crystallized_fraction": {
+                  "type": "number"
+                 },
+                 "uncrystallized_fraction": {
+                  "type": "number"
+                 },
+                 "full_crystallization_energy_j": {
+                  "type": "number"
+                 },
+                 "released_crystallization_energy_j": {
+                  "type": "number"
+                 },
+                 "remaining_crystallization_energy_j": {
+                  "type": "number"
+                 }
+                }
+               }
+              },
+              "numerical_diagnostics": {
+               "type": "object",
+               "required": [
+                "accepted_substeps", "attempted_steps", "work_evaluations",
+                "maximum_accepted_local_temperature_error_k", "maximum_accepted_local_fraction_error",
+                "maximum_latent_solve_residual_j", "maximum_absolute_energy_residual_j"
+               ],
+               "properties": {
+                "accepted_substeps": {
+                 "type": "integer"
+                },
+                "attempted_steps": {
+                 "type": "integer"
+                },
+                "work_evaluations": {
+                 "type": "integer"
+                },
+                "maximum_accepted_local_temperature_error_k": {
+                 "type": "number"
+                },
+                "maximum_accepted_local_fraction_error": {
+                 "type": "number"
+                },
+                "maximum_latent_solve_residual_j": {
+                 "type": "number"
+                },
+                "maximum_absolute_energy_residual_j": {
+                 "type": "number"
+                }
+               }
+              }
+             }
+            },
+            "bath_temperature_k": {
+             "description": "Temperature of the receiver at the end of the stage.",
+             "type": "number"
+            },
+            "bath_temperature_change_k": {
+             "type": "number"
+            },
+            "bath_sensible_energy_change_j": {
+             "type": "number"
+            },
+            "bath_energy_residual_j": {
+             "type": "number"
+            },
+            "joint_energy_residual_j": {
+             "type": "number"
+            }
+           }
+          }
+         },
+         "limitations": {"type": "string"}
+        }
+       },
+       "energy_contract": {"type": "string"},
+       "limitations": {"type": "string"}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

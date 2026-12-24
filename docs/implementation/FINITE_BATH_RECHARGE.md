@@ -39,6 +39,8 @@ one cumulative control budget across the complete history.
 
 ## Runnable synthetic control
 
+`fchem meso coupled-recharge` takes the same arguments and gives the same record.
+
 The following is an explicit synthetic heat-exchange control. Its zero hazard
 keeps the original 5 J latent inventory inactive, allowing comparison with the
 independent two-body Newton-cooling solution.

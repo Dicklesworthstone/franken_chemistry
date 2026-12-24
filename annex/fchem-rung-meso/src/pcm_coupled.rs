@@ -778,6 +778,24 @@ struct Prepared {
     temperature_lo: f64,
     temperature_hi: f64,
 }
+impl NumericClass {
+    fn rate(&self, temperature: f64) -> f64 {
+        self.rate_at_reference * (-(temperature - self.reference_temperature) / self.theta).exp()
+    }
+    fn clock_speed(&self, temperature: f64) -> f64 {
+        self.growth_clock.map_or(1.0, |(reference, scale)| {
+            (-(temperature - reference) / scale).exp()
+        })
+    }
+}
+/// A number in the text of a refusal.
+fn short(value: f64) -> String {
+    if value == 0.0 || (1e-3..1e6).contains(&value.abs()) {
+        format!("{value:.4}")
+    } else {
+        format!("{value:.3e}")
+    }
+}
 impl Prepared {
     fn new(population: &CoupledPopulation) -> Result<Self> {
         let mut classes = Vec::with_capacity(population.classes.len());
@@ -843,6 +861,47 @@ impl Prepared {
             ));
         }
         Ok(())
+    }
+    /// Whether the surroundings keep the specimen inside its domain for the rest of a stage, although all the remaining
+    /// heat at once (`at_once`) would not. `bath` is the warmest that the surroundings can get.
+    ///
+    /// Suppose the specimen reached the upper end. No capsule solidifies faster there than now or later: the rates fall
+    /// with temperature, and the unfinished part only shrinks. If the surroundings take up at least that much heat, the
+    /// temperature cannot rise further. A growing capsule releases its heat over its growth time, whenever it nucleated,
+    /// so with finite growth the bound counts every unfinished capsule as growing.
+    fn check_held(&self, state: &State, bath: f64, conductance: f64, at_once: f64) -> Result<()> {
+        let end = self.temperature_hi;
+        let release: f64 = self
+            .classes
+            .iter()
+            .enumerate()
+            .filter(|(_, class)| class.rate_at_reference > 0.0)
+            .map(|(index, class)| {
+                let survival = (-state.depth[index]).exp();
+                class.energy
+                    * match class.growth_duration {
+                        None => survival * class.rate(end),
+                        Some(tau) => {
+                            (survival + state.growing[index]).min(1.0) * class.clock_speed(end)
+                                / tau
+                        }
+                    }
+            })
+            .sum();
+        let loss = conductance * (end - bath);
+        if release <= loss {
+            return Ok(());
+        }
+        Err(domain(
+            format!(
+                "a coupled specimen temperature leaves the complete declared sub-melting domain, or this cannot be excluded: the domain ends at {} K, the remaining heat released at once gives {} K, and at the end of the domain the surroundings take up {} W while the capsules can still release up to {} W",
+                short(end),
+                short(at_once),
+                short(loss),
+                short(release)
+            ),
+            "Check the heat capacity in J/K, the crystallization energy in J and the conductance in W/K. A specimen that really gets this warm needs a model with remelting; do not declare a wider domain than the sources of the cards cover.",
+        ))
     }
     fn released(&self, state: &State) -> f64 {
         self.classes
@@ -1228,6 +1287,7 @@ struct PopulationUpdate {
     growing: Vec<f64>,
     newborn: Vec<Vec<Cohort>>,
 }
+/// One implicit step. `None`: it would end outside the specimen's domain, although the model stays inside. Take a shorter one.
 #[allow(clippy::too_many_arguments)]
 fn step(
     model: &Prepared,
@@ -1238,7 +1298,7 @@ fn step(
     finite_bath: Option<&PreparedBath>,
     controls: CoupledControls,
     work: &mut Work,
-) -> Result<Step> {
+) -> Result<Option<Step>> {
     work.spend(1)?;
     let bath = finite_bath.map_or(bath, |receiver| receiver.temperature(old));
     let z = finite_bath.map_or_else(
@@ -1271,10 +1331,20 @@ fn step(
             _ => Ok(GrowthCarry::default()),
         })
         .collect::<Result<Vec<_>>>()?;
-    // Conservative whole-release envelope covers every bisection query. A run
-    // needing a tighter domain certificate must use a different domain reduction.
+    // The whole remaining release at once is the simplest bound, and it covers
+    // every bisection query. If it is too warm, the heat loss must hold the
+    // specimen inside the domain, and the queries are limited to the domain.
     model.check_temperature(old.temperature.min(bath))?;
-    model.check_temperature(old.temperature.max(bath) + remaining / model.capacity)?;
+    let at_once = old.temperature.max(bath) + remaining / model.capacity;
+    let covered = model.check_temperature(at_once).is_ok();
+    if !covered {
+        model.check_temperature(old.temperature.max(bath))?;
+        let warmest = finite_bath.map_or(bath, |receiver| {
+            let mean_rise = old.temperature - bath + remaining / model.capacity;
+            bath + (receiver.specimen_weight * mean_rise).max(0.0)
+        });
+        model.check_held(old, warmest, conductance, at_once)?;
+    }
     if let Some(receiver) = finite_bath {
         let bath_change = old.bath_temperature_change.value();
         receiver.check_temperature_change(bath_change)?;
@@ -1291,24 +1361,25 @@ fn step(
             receiver.check_temperature_change(bath_change.max(upper_change))?;
         }
     }
+    let midpoint_at = |latent: f64| match finite_bath {
+        Some(receiver) => {
+            finite_heat_state(
+                old.temperature,
+                bath,
+                model.capacity,
+                receiver,
+                conductance,
+                dt * 0.5,
+                z * 0.5,
+                latent * 0.5,
+            )
+            .0
+        }
+        None => heat_state(old.temperature, bath, model.capacity, z * 0.5, latent * 0.5),
+    };
     let mut evaluate = |latent: f64| -> Result<(f64, PopulationUpdate)> {
         work.spend(model.classes.len() as u64)?;
-        let midpoint = match finite_bath {
-            Some(receiver) => {
-                finite_heat_state(
-                    old.temperature,
-                    bath,
-                    model.capacity,
-                    receiver,
-                    conductance,
-                    dt * 0.5,
-                    z * 0.5,
-                    latent * 0.5,
-                )
-                .0
-            }
-            None => heat_state(old.temperature, bath, model.capacity, z * 0.5, latent * 0.5),
-        };
+        let midpoint = midpoint_at(latent);
         model.check_temperature(midpoint)?;
         let mut released = 0.0;
         let mut update = PopulationUpdate {
@@ -1324,8 +1395,7 @@ fn step(
             let rate = if class.rate_at_reference == 0.0 {
                 0.0
             } else {
-                class.rate_at_reference
-                    * (-(midpoint - class.reference_temperature) / class.theta).exp()
+                class.rate(midpoint)
             };
             if !rate.is_finite() || rate < 0.0 {
                 return Err(numerical(
@@ -1340,9 +1410,7 @@ fn step(
                     "a coupled integrated hazard left its physical range",
                 ));
             }
-            let speed = class.growth_clock.map_or(1.0, |(reference, scale)| {
-                (-(midpoint - reference) / scale).exp()
-            });
+            let speed = class.clock_speed(midpoint);
             let (increment, crystals, pending, growing, newborn) = if let Some(tau) =
                 class.growth_duration
             {
@@ -1447,6 +1515,18 @@ fn step(
             .min(model.capacity * minimum_theta * controls.fraction_tolerance * 0.05);
         let mut lo = 0.0;
         let mut hi = remaining;
+        if !covered {
+            // The midpoint temperature is linear in the release, so this is the
+            // largest one that keeps the laws inside the domain. The margin of
+            // 1e-9 is for rounding.
+            let (none, all) = (midpoint_at(0.0), midpoint_at(remaining));
+            if all > model.temperature_hi {
+                hi *= (model.temperature_hi - none) / (all - none) * (1.0 - 1e-9);
+                if hi < evaluate(hi)?.0 {
+                    return Ok(None);
+                }
+            }
+        }
         let mut answer = None;
         for _ in 0..MAX_SCALAR_ITERATIONS {
             let trial = lo + (hi - lo) * 0.5;
@@ -1489,6 +1569,9 @@ fn step(
             (temperature, 0.0, heat)
         }
     };
+    if !covered && temperature > model.temperature_hi {
+        return Ok(None);
+    }
     model.check_temperature(temperature)?;
     let energy_residual = model.capacity * (temperature - old.temperature) - latent - boundary_heat;
     let mut bath_temperature_change = old.bath_temperature_change;
@@ -1544,7 +1627,7 @@ fn step(
             "the coupled sensible/latent/boundary energy ledger exceeds its declared tolerance",
         ));
     }
-    Ok(Step {
+    Ok(Some(Step {
         state,
         rates: update.rates,
         clock_speeds: update.clock_speeds,
@@ -1553,7 +1636,18 @@ fn step(
             .abs()
             .max(cumulative.abs())
             .max(receiver_residual),
-    })
+    }))
+}
+/// Half of a step that was too long.
+fn halved(dt: f64, controls: CoupledControls) -> Result<f64> {
+    let shorter = dt * 0.5;
+    if shorter < controls.minimum_step_s {
+        return Err(domain(
+            "coupled integration cannot meet its local numerical error tolerances above the minimum step",
+            "Reduce the declared minimum step or use suitable numerical tolerances and bounded work; the current trajectory is not returned as successful.",
+        ));
+    }
+    Ok(shorter)
 }
 /// Supremum discrepancy between two frozen-rate survival histories on a local
 /// interval. Their difference has at most one interior stationary point. Both
@@ -1862,7 +1956,7 @@ fn integrate(
                 ));
             }
             diagnostics.attempted_steps += 1;
-            let full = step(
+            let Some(full) = step(
                 model,
                 &state,
                 dt,
@@ -1871,8 +1965,12 @@ fn integrate(
                 receiver.as_ref(),
                 controls,
                 &mut work,
-            )?;
-            let half = step(
+            )?
+            else {
+                next_dt = halved(dt, controls)?;
+                continue;
+            };
+            let Some(half) = step(
                 model,
                 &state,
                 dt * 0.5,
@@ -1881,8 +1979,12 @@ fn integrate(
                 receiver.as_ref(),
                 controls,
                 &mut work,
-            )?;
-            let fine = step(
+            )?
+            else {
+                next_dt = halved(dt, controls)?;
+                continue;
+            };
+            let Some(fine) = step(
                 model,
                 &half.state,
                 dt * 0.5,
@@ -1891,7 +1993,11 @@ fn integrate(
                 receiver.as_ref(),
                 controls,
                 &mut work,
-            )?;
+            )?
+            else {
+                next_dt = halved(dt, controls)?;
+                continue;
+            };
             let divisor = if finite_growth { 1.0 } else { 3.0 };
             let temperature_error = (fine.state.temperature - full.state.temperature).abs().max(
                 if receiver.is_some() {
@@ -2019,13 +2125,7 @@ fn integrate(
                     dt
                 };
             } else {
-                next_dt = dt * 0.5;
-                if next_dt < controls.minimum_step_s {
-                    return Err(domain(
-                        "coupled integration cannot meet its local numerical error tolerances above the minimum step",
-                        "Reduce the declared minimum step or use suitable numerical tolerances and bounded work; the current trajectory is not returned as successful.",
-                    ));
-                }
+                next_dt = halved(dt, controls)?;
             }
         }
         elapsed = elapsed.checked_add(stage.duration_s.bounds().lo())?;

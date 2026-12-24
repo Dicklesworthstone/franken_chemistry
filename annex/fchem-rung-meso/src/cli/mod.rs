@@ -3,7 +3,9 @@
 //! `fchem` runs them (`annex/fchem-cli`), and each is also a program of its own under `examples/`.
 
 mod composition;
+pub mod coupled_recharge;
 pub mod documents;
+pub mod finite_bath_recharge;
 pub mod foam;
 pub mod foam_thermal;
 pub mod j0_foam_recharge;

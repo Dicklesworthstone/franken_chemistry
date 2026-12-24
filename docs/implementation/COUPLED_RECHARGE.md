@@ -62,6 +62,8 @@ fraction about 0.3199 and temperature about 296.5995 K. Holding the specimen at
 continues the first stage's surviving population while exchanging heat with the
 cooling bath; it does not restart the capsules.
 
+`fchem meso coupled-recharge` takes the same arguments and gives the same record.
+
 Use `--help` for the complete grammar. Success emits one JSON record and exits 0;
 typed refusals exit 2. Every accepted report retains the original sourced inputs,
 per-class energies, all bath stages, per-stage temperature and survival, released
@@ -182,7 +184,7 @@ additional models and are refused or outside scope.
 
 ## Reuse the authored input path
 
-The example module exposes `prepare(args) -> PreparedCoupled`, returning the
+`fchem_rung_meso::cli::coupled_recharge` exposes `prepare(args) -> PreparedCoupled`, returning the
 population, ordered stages, numerical controls and a `growth_declarations` map.
 Preparation parses and constructs the physical inputs without running the
 integrator. Numerical controls and the complete history are checked by
@@ -279,10 +281,25 @@ no partial trajectory presented as success.
 The complete body domain must lie strictly below the sourced melting onset and
 inside every class's hazard and finite-growth domains. Each bath also lies in
 that body domain.
-A conservative envelope from the bath/current temperature and all remaining
-adiabatic release must fit inside it. This can refuse a trajectory that a more
-refined domain certificate could support; the solver does not extrapolate a
-material card to avoid that refusal. A declared relaxation ratio above its
+
+The specimen must also provably stay inside that domain. One of two conditions is
+enough:
+
+1. All the remaining heat, released at once from the warmer of bath and specimen,
+   does not lead out of the domain.
+2. At the upper end of the domain, the surroundings take up at least as much heat
+   as the capsules can still release there:
+   `Σ Q_p λ_p(T_end) S_p ≤ G (T_end − T_b)`. The rates fall with temperature and
+   the uncrystallized part only shrinks, so the temperature cannot cross that end.
+   A class with finite growth counts as `Q_p (S_p + growing fraction) / τ_p`, at
+   the speed of its growth clock at `T_end`. That is coarse and can refuse a
+   specimen that would have stayed inside. For a finite receiver, `T_b` is the
+   warmest temperature that it can reach.
+
+An ordinary foam needs the second condition: 100 g with 10 g of core would warm by
+about 13 K if all its heat came at once, but loses it to the room over an hour and
+gets only 2 K warmer. A refusal names both temperatures and both heat flows. The
+solver evaluates no law outside the domain. A declared relaxation ratio above its
 explicit common-temperature limit also refuses.
 
 ## Verification scope
@@ -295,6 +312,9 @@ zero-hazard tails, tiny positive tails, energy closure, source domains and work
 limits. Finite-growth controls compare the retained birth-history convolution
 with analytic constant-hazard solutions, exercise ongoing growth across stage
 boundaries and distinguish growing capsule counts from uncrystallized inventory.
+`tests/pcm_heat_loss.rs` checks the second domain condition just above and just
+below its limit, after part of the heat is released, with finite growth and with
+a receiver, against an integration written separately in the test.
 A zero-exotherm Newton-cooling control detects inaccurate retained histories
 whose endpoint fractions agree, and a separate delay-equation control checks
 self-heating through the first maturation front.

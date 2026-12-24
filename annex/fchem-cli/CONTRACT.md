@@ -464,11 +464,13 @@ These print with `"proposed": true`:
 - `tests/golden.rs` compares each verb's documented example, and its refusal of an unknown option, with the text in
   `tests/golden/`. Those answers were recorded before FW-76.01 moved the commands from example files into libraries.
   Four were recorded again, after corrections that changed them: both `decide touch` verbs, `screen melting` and
-  `meso phase-stability`, which used to print a trial composition as if it were a phase. Those of `score`, a newer verb,
-  were recorded from its first tested build. The move changed one answer that no golden file
-  covers: `meso phase-stability` now refuses a stray word before its first option, which it used to ignore.
+  `meso phase-stability`, which used to print a trial composition as if it were a phase. Those of newer verbs, such
+  as `score` and `meso coupled-recharge`, were recorded from their first tested builds. The move changed one answer that
+  no golden file covers: `meso phase-stability` now refuses a stray word before its first option, which it used to ignore.
   `journey run` is left out because its receipt holds times. A number changed in its last digit, a renamed refusal code
   and a digest of another answer must each fail and name the verb.
+- `tests/coupled_recharge.rs` compares both forms of `meso coupled-recharge` with an integration of its own, and the README's
+  command and figures with the answer.
 - `tests/routes.rs` checks that every imported crate has a row in `routes.toml`, and that no annex example file is
   compiled into the command.
 - `tests/compare.rs` checks `compare sol` on random pairs against the same Python file, which solves the textbook

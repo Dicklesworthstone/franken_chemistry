@@ -13,12 +13,14 @@ use fchem_formulation::recipe::toml;
 use fchem_formulation::{BasisDecl, RecipeDecl, Role};
 
 use crate::envelope::{Outcome, Refused};
-use crate::json::Value;
+use crate::json::{self, Value};
 use crate::sources::{Sources, file_positions};
 use crate::verbs::{Run, Verb};
 
 use fchem_durability::cli::migrant_film;
 use fchem_durability::cli::migrant_ledger;
+use fchem_rung_meso::cli::coupled_recharge;
+use fchem_rung_meso::cli::finite_bath_recharge;
 use fchem_rung_meso::cli::foam_thermal;
 use fchem_rung_meso::cli::j0_foam_recharge;
 use fchem_rung_meso::cli::j0_thermal;
@@ -360,6 +362,29 @@ pub(crate) fn meso_recharge_history(args: &[String], _sources: &Sources) -> Outc
     run!(recharge_history::execute(args))
 }
 
+/// The surroundings keep their temperature, or they are a receiver that warms up. The options of a receiver come first.
+pub(crate) fn meso_coupled_recharge(args: &[String], _sources: &Sources) -> Outcome {
+    let of_receiver = |word: &String| {
+        matches!(&word[..], "--population" | "--contact-stage") || word.starts_with("--bath-")
+    };
+    if matches!(args, [only] if only == "--help") {
+        // The help has to name every option of both forms.
+        return Ok(format!(
+            "{{\"receiver\":{{\"scope\":{},\"options\":{}}},{}",
+            json::string(
+                "Surroundings that warm up. Begin with these options, and write the others after --population, without --stage."
+            ),
+            json::strings(&finite_bath_recharge::RECEIVER_OPTIONS),
+            &coupled_recharge::execute(args).output[1..]
+        ));
+    }
+    if args.first().is_some_and(of_receiver) {
+        run!(finite_bath_recharge::execute(args))
+    } else {
+        run!(coupled_recharge::execute(args))
+    }
+}
+
 pub(crate) fn meso_foam_recharge(args: &[String], sources: &Sources) -> Outcome {
     match illustrative(args) {
         Some(rest) => run!(j0_foam_recharge::execute(&rest)),
@@ -411,7 +436,8 @@ pub(crate) fn answer(verb: &Verb, args: &[String], sources: &Sources) -> Outcome
         );
         return Err(Refused::usage(what, fix));
     }
-    if refused.what.starts_with("the cycle number of --class ") {
+    let unread = ["the cycle number of --class ", "--controls: "];
+    if unread.iter().any(|start| refused.what.starts_with(start)) {
         return Err(Refused::usage(
             refused.what,
             format!("Usage: {}", verb.usage),

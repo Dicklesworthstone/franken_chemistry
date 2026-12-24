@@ -191,6 +191,43 @@ Copy the file and enter your own values. If one is missing, the command names th
 from `fchem screen melting`, saved with `--out-receipt`, can stand in for a melting point: add `--screen RESULT.json` and
 say in the record how far the lot may be from the pure crystal.
 
+### How much of its cooling does a foam get back overnight?
+
+The core has to solidify before the foam can cool again. Solidifying gives off heat, the heat warms the foam, and a warmer
+foam solidifies more slowly. This command calculates both together. The example is a thin 100 g pad with 10 g of core, under
+a blanket in a room at 295 K (22 °C):
+
+```bash
+fchem meso coupled-recharge --initial-state fully-remelted \
+  --growth instantaneous \
+  --heat-capacity-j-k 150 150 illustrative 'made up: 100 g at 1.5 J/(g K)' \
+  --initial-temperature-k 295 295 illustrative 'made up' \
+  --temperature-domain 285 299 \
+  --melting-onset-k 300 300 illustrative 'made up' \
+  --relaxation-ratio 0.05 0.05 illustrative 'made up' \
+  --relaxation-limit 0.1 \
+  --thermal-assumption 'a thin pad has one temperature' \
+  --crystallization-energy-j 2000 2000 illustrative 'made up: 10 g of core at 200 J/g' \
+  --energy-allocation 'one kind of capsule' \
+  --class capsules 1 0.000005 0.000005 illustrative 'made up' 'intact and completely melted' \
+  --hazard capsules 0.000005 295 295 illustrative 'made up' 1 1 illustrative 'made up' 285 299 0.000001 0.00001 'the rate falls by a factor of e per kelvin' \
+  --volume-rate capsules 1/600 1/600 illustrative 'made up' \
+  --surface-rate capsules 0 0 illustrative 'left out' \
+  --nucleant-rate capsules 0 0 illustrative 'left out' \
+  --stage 'first hour' 3600 3600 illustrative 'made up' 295 295 illustrative room 0.2 0.2 illustrative 'made up: under a blanket' \
+  --stage 'rest of the night' 25200 25200 illustrative 'made up' 295 295 illustrative room 0.2 0.2 illustrative 'made up: under a blanket' \
+  --controls 60 0.000001 0.000001 0.000001 0.000001 1000000
+```
+
+After an hour 69.8% of the core is solid, and the pad is 1.4 K warmer than the room. Without the heat that the core gives off,
+it would be 99.8%. By morning all of it is solid.
+
+Every value here is made up. How fast real capsules solidify is an input (`--volume-rate`, `--hazard`), and `fchem` does not
+know it for any product. The model gives the whole pad one temperature, which does not hold inside a thick foam. It covers no
+melting: if the surroundings take up too little heat to rule that out, the command refuses and names both heat flows. For
+surroundings that warm up too, give them a heat capacity with `--bath-capacity-j-k`. `fchem meso coupled-recharge --help`
+lists the options, and the [guide](../docs/implementation/COUPLED_RECHARGE.md) explains the equations.
+
 ### Compare recipes and check a service-life request
 
 ```bash

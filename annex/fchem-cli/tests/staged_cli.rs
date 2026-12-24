@@ -494,6 +494,17 @@ fn further(verb: &Verb) -> Vec<Ran> {
             assert_eq!(ran.exit, 0, "{}", ran.context());
             vec![ran]
         }
+        ["meso", "coupled-recharge"] => {
+            // The same pad on something with a heat capacity of its own.
+            let named = |word: &str| verb.example.iter().position(|w| *w == word).unwrap();
+            let (stages, controls) = (named("--stage"), named("--controls"));
+            let receiver = "--bath-capacity-j-k 2000 2000 illustrative x --bath-initial-temperature-k 295 295 illustrative x --bath-temperature-domain 285 299 --bath-assumption x --contact-stage hour 3600 3600 illustrative x 0.2 0.2 illustrative x --population";
+            let receiver: Vec<&str> = receiver.split(' ').collect();
+            let population = [&verb.example[..stages], &verb.example[controls..]].concat();
+            let ran = fchem(&[verb.path, &receiver, &population].concat());
+            assert_eq!(ran.exit, 0, "{}", ran.context());
+            vec![ran]
+        }
         ["migrate", "film"] => {
             let mut args = command(verb);
             *args.last_mut().unwrap() = FILM_HISTORY;

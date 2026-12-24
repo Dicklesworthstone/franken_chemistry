@@ -1,7 +1,5 @@
 #![forbid(unsafe_code)]
-#[allow(dead_code)]
-#[path = "../examples/finite_bath_recharge.rs"]
-mod cli;
+use fchem_rung_meso::cli::finite_bath_recharge as cli;
 
 fn words(values: &[&str]) -> Vec<String> {
     values.iter().map(|value| (*value).to_owned()).collect()
@@ -190,7 +188,7 @@ fn receiver_cli_matches_independent_two_body_heat_exchange_and_preserves_sources
     println!(
         "FINITE_BATH_ARGS_JSON=[{}]",
         args.iter()
-            .map(|value| cli::bound_pu::design::string(value))
+            .map(|value| fchem_rung_meso::cli::bound_pu::design::string(value))
             .collect::<Vec<_>>()
             .join(",")
     );

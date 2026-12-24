@@ -1,16 +1,28 @@
-//! Shared population inputs and report used by both coupled recharge commands.
+//! Recharge of a capsule population that warms the specimen while it solidifies.
+//!
+//! The surroundings keep their temperature. `finite_bath_recharge` reads the same population and lets them warm up.
 use super::bound_pu;
-use bound_pu::design::{self, CliOutcome, invalid, missing, string, take};
-use bound_pu::{set_once, sourced};
-use fchem_elements::{Rational, RationalInterval, Result};
-use fchem_formulation::{InputKind, QuantityInput};
-use fchem_rung_meso::pcm_coupled::{
+use crate::pcm_coupled::{
     CommonTemperatureBody, CoupledBathStage, CoupledClass, CoupledControls, CoupledPopulation,
     CoupledRecharge, CoupledTrace, ExponentialGrowthClock, ExponentialTemperatureHazard,
     coupled_recharge,
 };
-use fchem_rung_meso::pcm_population::{CapsuleClass, GrowthLaw, HazardCard};
+use crate::pcm_population::{CapsuleClass, GrowthLaw, HazardCard};
+use bound_pu::design::{self, CliOutcome, invalid, missing, string, take};
+use bound_pu::{set_once, sourced};
+use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
+use fchem_formulation::{InputKind, QuantityInput};
 use std::collections::BTreeMap;
+use std::process::ExitCode;
+
+pub fn main() -> ExitCode {
+    let outcome = match design::process_arguments() {
+        Ok(arguments) => execute(&arguments),
+        Err(error) => design::refused(error),
+    };
+    println!("{}", outcome.output);
+    ExitCode::from(outcome.exit_code)
+}
 
 pub fn execute(arguments: &[String]) -> CliOutcome {
     match evaluate(arguments) {
@@ -24,11 +36,24 @@ pub fn execute(arguments: &[String]) -> CliOutcome {
 fn range(values: &[String]) -> Result<RationalInterval> {
     RationalInterval::new(values[0].parse()?, values[1].parse()?)
 }
+/// A sourced temperature that `flag` gave. One that is most likely in °C is refused.
+pub(super) fn kelvin(flag: &str, values: &[String]) -> Result<QuantityInput> {
+    let given = sourced(values)?;
+    super::in_kelvin(flag, given.bounds())?;
+    Ok(given)
+}
 fn unique<T>(map: &mut BTreeMap<String, T>, name: &str, value: T, flag: &str) -> Result<()> {
     if map.insert(name.to_owned(), value).is_some() {
         return Err(invalid(format!("{flag} repeats class {name:?}")));
     }
     Ok(())
+}
+fn receiver_first(flag: &str) -> Refusal {
+    Refusal::new(
+        RefusalCode::CompositionUnclosed,
+        format!("{flag} belongs to a receiver that warms up, whose options come first"),
+        "Begin with --bath-capacity-j-k, --bath-initial-temperature-k, --bath-temperature-domain, --bath-assumption and every --contact-stage. Then write --population and the other options, without --stage.",
+    )
 }
 struct ClassInput {
     share: Rational,
@@ -64,7 +89,11 @@ fn evaluate(arguments: &[String]) -> Result<String> {
     }
     let prepared = prepare(arguments)?;
     let result = coupled_recharge(&prepared.population, &prepared.stages, prepared.controls)?;
-    Ok(report(&result, &prepared.growth_declarations))
+    let report = report(&result, &prepared.growth_declarations);
+    Ok(format!(
+        r#"{{"schema":"fchem.coupled-recharge.v1","ok":true,{}"#,
+        &report[1..]
+    ))
 }
 /// Parse a fully authored diagnostic without running the coupled solver.
 pub fn prepare(arguments: &[String]) -> Result<PreparedCoupled> {
@@ -135,16 +164,17 @@ fn prepare_input(
                     "--relaxation-ratio" => &mut relaxation,
                     _ => &mut crystallization_energy,
                 };
-                set_once(
-                    target,
-                    sourced(take(arguments, &mut cursor, 4, flag)?)?,
-                    flag,
-                )?;
+                let values = take(arguments, &mut cursor, 4, flag)?;
+                let given = match flag.as_str() {
+                    "--initial-temperature-k" | "--melting-onset-k" => kelvin(flag, values)?,
+                    _ => sourced(values)?,
+                };
+                set_once(target, given, flag)?;
             }
             "--temperature-domain" => {
                 set_once(
                     &mut temperature_domain,
-                    range(take(arguments, &mut cursor, 2, flag)?)?,
+                    super::in_kelvin(flag, range(take(arguments, &mut cursor, 2, flag)?)?)?,
                     flag,
                 )?;
             }
@@ -167,31 +197,30 @@ fn prepare_input(
             }
             "--controls" => {
                 let values = take(arguments, &mut cursor, 6, flag)?;
-                let n = |index: usize| {
-                    values[index].parse::<f64>().map_err(|_| {
-                        invalid("numerical integration controls require finite numeric values")
-                    })
+                let unread = |index: usize| {
+                    invalid(format!("--controls: {:?} is not a number", values[index]))
                 };
+                let n = |index: usize| values[index].parse::<f64>().map_err(|_| unread(index));
                 let value = CoupledControls {
                     maximum_step_s: n(0)?,
                     minimum_step_s: n(1)?,
                     temperature_tolerance_k: n(2)?,
                     fraction_tolerance: n(3)?,
                     energy_tolerance_j: n(4)?,
-                    maximum_work: values[5]
-                        .parse::<u64>()
-                        .map_err(|_| invalid("maximum work must be an unsigned integer"))?,
+                    maximum_work: values[5].parse::<u64>().map_err(|_| unread(5))?,
                 };
                 set_once(&mut controls, value, flag)?;
             }
             "--class" => {
                 let values = take(arguments, &mut cursor, 7, flag)?;
+                let radius = sourced(&values[2..6])?;
+                super::in_metres(flag, radius.bounds())?;
                 unique(
                     &mut classes,
                     &values[0],
                     ClassInput {
                         share: values[1].parse()?,
-                        radius: sourced(&values[2..6])?,
+                        radius,
                         state: values[6].clone(),
                     },
                     flag,
@@ -199,15 +228,17 @@ fn prepare_input(
             }
             "--hazard" => {
                 let values = take(arguments, &mut cursor, 15, flag)?;
+                let reference_radius = values[1].parse()?;
+                super::in_metres(flag, RationalInterval::point(reference_radius))?;
                 unique(
                     &mut hazards,
                     &values[0],
                     HazardInput {
-                        reference_radius: values[1].parse()?,
-                        reference_temperature: sourced(&values[2..6])?,
+                        reference_radius,
+                        reference_temperature: kelvin(flag, &values[2..6])?,
                         theta: sourced(&values[6..10])?,
-                        temperature_domain: range(&values[10..12])?,
-                        radius_domain: range(&values[12..14])?,
+                        temperature_domain: super::in_kelvin(flag, range(&values[10..12])?)?,
+                        radius_domain: super::in_metres(flag, range(&values[12..14])?)?,
                         assumption: values[14].clone(),
                     },
                     flag,
@@ -228,7 +259,7 @@ fn prepare_input(
                     &mut growth_clocks,
                     &values[0],
                     ExponentialGrowthClock {
-                        reference_temperature_k: sourced(&values[1..5])?,
+                        reference_temperature_k: kelvin(flag, &values[1..5])?,
                         temperature_scale_k: sourced(&values[5..9])?,
                         assumption: values[9].clone(),
                     },
@@ -257,7 +288,7 @@ fn prepare_input(
                             declaration: duration_s.source().to_owned(),
                             law: GrowthLaw::Linear {
                                 duration_s,
-                                valid_temperature_k: range(&values[4..6])?,
+                                valid_temperature_k: super::in_kelvin(flag, range(&values[4..6])?)?,
                             },
                         }
                     }
@@ -274,10 +305,12 @@ fn prepare_input(
                 stages.push(CoupledBathStage::new(
                     &values[0],
                     sourced(&values[1..5])?,
-                    sourced(&values[5..9])?,
+                    kelvin(flag, &values[5..9])?,
                     sourced(&values[9..13])?,
                 )?);
             }
+            "--population" | "--contact-stage" => return Err(receiver_first(flag)),
+            _ if flag.starts_with("--bath-") => return Err(receiver_first(flag)),
             _ => return Err(invalid(format!("unknown option {flag:?}"))),
         }
     }

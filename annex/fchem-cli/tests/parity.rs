@@ -11,6 +11,7 @@ use fchem_cli::verbs::VERBS;
 
 use fchem_durability::cli::migrant_film;
 use fchem_durability::cli::migrant_ledger;
+use fchem_rung_meso::cli::coupled_recharge;
 use fchem_rung_meso::cli::j0_foam_recharge;
 use fchem_rung_meso::cli::j0_thermal;
 use fchem_rung_meso::cli::phase_stability;
@@ -67,6 +68,7 @@ fn original(path: &[&str], args: &[String]) -> Option<(String, u8)> {
         ["meso", "foam-thermal"] => original!(j0_thermal::execute(&rest())),
         ["meso", "recharge"] => original!(recharge::execute(args)),
         ["meso", "recharge-history"] => original!(recharge_history::execute(args)),
+        ["meso", "coupled-recharge"] => original!(coupled_recharge::execute(args)),
         ["meso", "foam-recharge"] => original!(j0_foam_recharge::execute(&rest())),
         ["meso", "phase-stability"] => phase_stability::execute(args),
         ["migrate", "ledger"] => original!(migrant_ledger::execute(args)),
@@ -127,7 +129,7 @@ fn payloads_are_the_original_records() {
         assert!(same, "{:?}: {printed}", verb.path);
         compared += 1;
     }
-    assert_eq!(compared, 16);
+    assert_eq!(compared, 17);
 }
 
 #[test]

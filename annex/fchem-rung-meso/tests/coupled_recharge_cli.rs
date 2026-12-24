@@ -1,9 +1,7 @@
 #![forbid(unsafe_code)]
-#[allow(dead_code)]
-#[path = "../examples/coupled_recharge.rs"]
-mod cli;
 use fchem_elements::RationalInterval;
 use fchem_formulation::{InputKind, QuantityInput};
+use fchem_rung_meso::cli::coupled_recharge as cli;
 use fchem_rung_meso::pcm_coupled::coupled_recharge;
 use fchem_rung_meso::pcm_population::GrowthLaw;
 fn words(values: &[&str]) -> Vec<String> {
@@ -188,7 +186,7 @@ fn coupled_cli_runs_a_full_history_and_preserves_sources_in_one_estimated_record
     println!(
         "COUPLED_RECHARGE_ARGS_JSON=[{}]",
         args.iter()
-            .map(|v| cli::bound_pu::design::string(v))
+            .map(|v| fchem_rung_meso::cli::bound_pu::design::string(v))
             .collect::<Vec<_>>()
             .join(",")
     );
@@ -387,7 +385,7 @@ fn finite_growth_cli_separates_induction_growth_and_crystals_across_stage_bounda
     println!(
         "COUPLED_FINITE_ARGS_JSON=[{}]",
         args.iter()
-            .map(|v| cli::bound_pu::design::string(v))
+            .map(|v| fchem_rung_meso::cli::bound_pu::design::string(v))
             .collect::<Vec<_>>()
             .join(",")
     );

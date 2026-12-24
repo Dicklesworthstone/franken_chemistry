@@ -7,10 +7,8 @@ mod composition;
 use fchem_rung_meso::cli::documents;
 #[path = "recipe_coupled_recharge/empirical.rs"]
 mod empirical;
-#[allow(dead_code)]
-#[path = "finite_bath_recharge.rs"]
-mod finite_bath;
 use fchem_rung_meso::cli::json;
+use fchem_rung_meso::cli::{coupled_recharge as coupled, finite_bath_recharge as finite_bath};
 #[path = "recipe_coupled_recharge/weighed.rs"]
 mod weighed;
 
@@ -19,7 +17,6 @@ use fchem_formulation::recipe::weighed::WeighedLatentInput;
 use fchem_rung_meso::pcm_coupled_inventory::weighed::{
     WeighedThermalInventory, WeighedThermalPoint,
 };
-use finite_bath::coupled;
 use std::collections::BTreeMap;
 use std::io::Read;
 use std::process::ExitCode;

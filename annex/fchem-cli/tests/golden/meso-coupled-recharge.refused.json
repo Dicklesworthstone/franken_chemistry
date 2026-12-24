@@ -1,0 +1,2 @@
+{"args":["meso","coupled-recharge","--no-such-option"],"claim_class":"Refused","blake3":"f23acd09730ed7903076291a012168cb36de28a59bb68578ef7b9c4f608af213"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"`fchem meso coupled-recharge --help` lists every option. Usage: fchem meso coupled-recharge --stage ... --class ... [options] | fchem meso coupled-recharge --bath-capacity-j-k ... --contact-stage ... --population --class ... [options]","proposed":true,"what":"unknown option \"--no-such-option\""}}

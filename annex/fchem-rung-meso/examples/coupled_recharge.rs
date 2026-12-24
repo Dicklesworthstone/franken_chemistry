@@ -1,19 +1,5 @@
 #![forbid(unsafe_code)]
-//! Explicit sourced-input population recalescence and finite-bath diagnostic.
-pub(crate) use fchem_rung_network::cli::bound_pu;
 
-#[path = "coupled_recharge/command.rs"]
-mod command;
-
-use bound_pu::design;
-pub use command::*;
-use std::process::ExitCode;
-
-fn main() -> ExitCode {
-    let outcome = match design::process_arguments() {
-        Ok(arguments) => execute(&arguments),
-        Err(error) => design::refused(error),
-    };
-    println!("{}", outcome.output);
-    ExitCode::from(outcome.exit_code)
+fn main() -> std::process::ExitCode {
+    fchem_rung_meso::cli::coupled_recharge::main()
 }
