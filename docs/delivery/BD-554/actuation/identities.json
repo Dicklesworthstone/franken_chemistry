@@ -1,0 +1,283 @@
+{
+  "schema": "quiet.identities.v1",
+  "admitted": false,
+  "grants": [],
+  "wasm_sha256": "08408c2e4f27c1cd12de016581cab570c3f1556c974e740164b303651df44371",
+  "molecules": [
+    {
+      "name": "acetonitrile",
+      "smiles": "CC#N",
+      "formula": "H3C2N",
+      "canonical": "C(C)#N",
+      "id": "fchem:molecule:6a7b529fd5dac4bc186d07f13271d4ae99772c2cbdabdc1e3e0c94efa2f5afb4",
+      "atoms": [
+        {
+          "el": "C",
+          "h": 3,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        }
+      ],
+      "bonds": [
+        {
+          "a": 0,
+          "b": 1,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        }
+      ]
+    },
+    {
+      "name": "benzonitrile",
+      "smiles": "N#Cc1ccccc1",
+      "formula": "H5C7N",
+      "canonical": "C(c1ccccc1)#N",
+      "id": "fchem:molecule:2c56c491f4ea573035fc10fed86d50988c50d9b647d96d7da7475f80f5a4b713",
+      "atoms": [
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        }
+      ],
+      "bonds": [
+        {
+          "a": 0,
+          "b": 1,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 3,
+          "b": 4,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 4,
+          "b": 5,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 5,
+          "b": 6,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 6,
+          "b": 7,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 2,
+          "b": 7,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        }
+      ]
+    },
+    {
+      "name": "N-methylacetamide",
+      "smiles": "CNC(=O)C",
+      "formula": "H7C3NO",
+      "canonical": "C(C)(NC)=O",
+      "id": "fchem:molecule:1581ec0dbf69ccd2caae6b092c498c630c76bb0f3b0678a28c9802de32c59b48",
+      "atoms": [
+        {
+          "el": "C",
+          "h": 3,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "N",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "O",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 3,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        }
+      ],
+      "bonds": [
+        {
+          "a": 0,
+          "b": 1,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "o": 2,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 2,
+          "b": 4,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        }
+      ]
+    },
+    {
+      "name": "ethane",
+      "smiles": "CC",
+      "formula": "H6C2",
+      "canonical": "CC",
+      "id": "fchem:molecule:4a6f8bf1ca8064d6d0c81097981e06cc626025ce86678075c7d90abce2988d8b",
+      "atoms": [
+        {
+          "el": "C",
+          "h": 3,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 3,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        }
+      ],
+      "bonds": [
+        {
+          "a": 0,
+          "b": 1,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        }
+      ]
+    }
+  ]
+}

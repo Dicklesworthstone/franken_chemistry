@@ -1,0 +1,184 @@
+{
+  "schema": "quiet.tack.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "TACK_FORECAST.md": "dc7b97715f92aaf0a4f9bf35769e680ca7b67d2d5a7306920e97ac423f7054a1",
+    "pulls.json": "bae58b60452b3bb910bca3c0215d996bf15ffd34cd92a1f2ccd549c0da6f9c76",
+    "challenge.json": "b64977ea582eefebc3a15bd2b24a2f93e8dbd3f6a007aa77ac7d2d810f07dfde"
+  },
+  "Q21": {
+    "score": {
+      "identity": true,
+      "release": false,
+      "ambiguity_a": true,
+      "ambiguity_b": true,
+      "three": true
+    },
+    "critical_uJ": 0.297699087406,
+    "cases": [
+      {
+        "name": "A",
+        "middle_uJ": 0.75,
+        "fourth_at_half_mm_s_uJ": 0.666666666667,
+        "last_interaction_ms": 100.0,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "damping_Ns_m": 2.0,
+        "terminal_s": 0.801693819902,
+        "total_nJ": 698.715876969,
+        "saddle_margin_nJ": 128.321043085,
+        "inward_um": 12.7206287672,
+        "outcome": "trapped"
+      },
+      {
+        "name": "B",
+        "middle_uJ": 0.75,
+        "fourth_at_half_mm_s_uJ": 0.583333333333,
+        "last_interaction_ms": 100.0,
+        "adhesion_uJ": 0.25,
+        "loss_uJ": 1.0,
+        "damping_Ns_m": 2.0,
+        "terminal_s": 0.556092707887,
+        "total_nJ": 887.200839456,
+        "saddle_margin_nJ": null,
+        "inward_um": null,
+        "outcome": "no_well"
+      }
+    ],
+    "alternative_a": {
+      "W_uJ": 0.26,
+      "L_uJ": 0.68,
+      "rate_mm_s": 0.25,
+      "well": false,
+      "omitted_middle_uJ": 0.804
+    },
+    "alternative_b": {
+      "W_uJ": 0.37,
+      "L_uJ": 1.36,
+      "rate_mm_s": 4.0,
+      "well": true,
+      "omitted_middle_uJ": 0.642
+    },
+    "intervals": {
+      "A": [
+        {
+          "error_fraction": 0.0,
+          "verdict": "well_possible",
+          "scale_mm_s": [
+            1.0,
+            1.0
+          ],
+          "W_uJ": [
+            0.5,
+            0.5
+          ]
+        },
+        {
+          "error_fraction": 0.01,
+          "verdict": "well_possible",
+          "scale_mm_s": [
+            0.71181556196,
+            1.395256917
+          ],
+          "W_uJ": [
+            0.462935222672,
+            0.527889518414
+          ]
+        },
+        {
+          "error_fraction": 0.02,
+          "verdict": "well_possible",
+          "scale_mm_s": [
+            0.492385786802,
+            1.97087378641
+          ],
+          "W_uJ": [
+            0.409175257732,
+            0.550197044335
+          ]
+        },
+        {
+          "error_fraction": 0.05,
+          "verdict": "unresolved",
+          "scale_mm_s": [
+            0.0654205607477,
+            8.69230769231
+          ],
+          "W_uJ": [
+            0.0,
+            0.599336283186
+          ]
+        },
+        {
+          "error_fraction": 0.1,
+          "verdict": "unresolved"
+        }
+      ],
+      "B": [
+        {
+          "error_fraction": 0.0,
+          "verdict": "no_well",
+          "scale_mm_s": [
+            1.0,
+            1.0
+          ],
+          "W_uJ": [
+            0.25,
+            0.25
+          ]
+        },
+        {
+          "error_fraction": 0.01,
+          "verdict": "no_well",
+          "scale_mm_s": [
+            0.844720496894,
+            1.17985611511
+          ],
+          "W_uJ": [
+            0.218382352941,
+            0.277134146341
+          ]
+        },
+        {
+          "error_fraction": 0.02,
+          "verdict": "unresolved",
+          "scale_mm_s": [
+            0.709302325581,
+            1.390625
+          ],
+          "W_uJ": [
+            0.180737704918,
+            0.300842696629
+          ]
+        },
+        {
+          "error_fraction": 0.05,
+          "verdict": "unresolved",
+          "scale_mm_s": [
+            0.390243902439,
+            2.31578947368
+          ],
+          "W_uJ": [
+            0.0,
+            0.357954545455
+          ]
+        },
+        {
+          "error_fraction": 0.1,
+          "verdict": "unresolved",
+          "scale_mm_s": [
+            0.0384615384615,
+            7.25
+          ],
+          "W_uJ": [
+            0.0,
+            0.426724137931
+          ]
+        }
+      ]
+    }
+  }
+}

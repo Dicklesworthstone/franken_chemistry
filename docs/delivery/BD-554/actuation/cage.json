@@ -1,0 +1,486 @@
+{
+  "schema": "quiet.cage.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "CAGE_FORECAST.md": "2d92f458ff78e9b42be805a826462d1eae01354c9966a0f58d55548f11eb13e0",
+    "tripod_scan.json": "45aef0a873069b1b04ff60584ba17590f9c2d4c700cf29e8c63c01228f179324",
+    "tripod_identities.json": "ffa95e98e2e233ee9458d612f0f5e5c3029ee32e36b04f5eb1b6bf502d21309b",
+    "tripods.json": "4e23b03259497abbe665242297c726a18f5a75d66c14d9a025ca4aadc3a080d6",
+    "grip.json": "2a6fe4baaccdeb125ffbd11f7a558c3ec3b4c57ac16d1eb1b80e5aabc34a1ad1",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae",
+    "balance_roles.json": "04df047876a2018bcce1041890ccd8147952285d2dfba3c316f01f5b2fba65ac",
+    "support_scan.json": "1aa59147c84f6bd3ac482eaae67db88d7f26ebde860efd16b3669bfba75ac072",
+    "pins.json": "3398721dffe59cebb531a6f7512a5c94f6468e756c1d6113b403a9e2cd1e1aab",
+    "junctions.json": "fbd0f02591882669006e84c6e53d4b94e3a601a66bcb5fb7f5e0957b3f08ade4",
+    "junction_identities.json": "8be12a770801e86ea8da2799a6bc4e30c2d11ae60f64f793bdeaf5f4bb1a636f",
+    "face_scan.json": "05ace99febc0094913dbd0cf44661981f798f7cd065493a2a0382b5d76290e16",
+    "isomer_scan.json": "e1dac7b58a5d7d5ae4328fdca1881e3ae4c4ca45ec622a8be086cf5b249b51fe",
+    "cap_scan.json": "2de722560954efee825e9ade31bda46b837b2b7174b9b33576a47c51cd1a6189",
+    "cage_control.jsonl": "5cde244613deaf7d370034aa20c996bc14f730595232edf424306491ceaa15e5",
+    "cage_primary.jsonl": "fb4a4fc310a137cb9e73ede2d5cc6871118da85da1fc3e456f984fe60cbe727e",
+    "cage_refined.jsonl": "c4ea300962707995c954c692d449872c238837fbb23675a3b2ccf30d60a35435"
+  },
+  "Q125": {
+    "score": {
+      "voltage": true,
+      "linear": true,
+      "charges": true,
+      "field": true,
+      "mounted": true,
+      "slope": true
+    },
+    "primary": {
+      "mmff": {
+        "mounted": {
+          "voltage": -2.25514051877e-14,
+          "charge": -0.000631541808067,
+          "M": 2.23168013229,
+          "e": 27.838582393,
+          "permittivity": 27.771386201,
+          "strain": -0.0226714819183,
+          "field": 0.0475512696304,
+          "host_angle": -0.0112227755341,
+          "stress": -0.0500000000001,
+          "enthalpy": 0.000565099027956,
+          "residual": 7.01799729441e-14,
+          "quality": {
+            "force": 2.20362352603e-11,
+            "least": 0.00158055720448,
+            "width": 0.267564459168,
+            "grip": 0.900095534161,
+            "direct": 1.47885176327e-16,
+            "gradient": 2.20362352603e-11,
+            "directional": 4.93501226009e-07,
+            "spacing": 3.87037083927e-06,
+            "asymmetry": 8.57617691281e-05
+          }
+        },
+        "loaded": {
+          "voltage": 21.9689366596,
+          "charge": 0.00160542320337,
+          "M": 2.23322436107,
+          "e": 27.7752458221,
+          "permittivity": 27.7923080314,
+          "strain": 0.0188373847895,
+          "field": 4.27290869707,
+          "host_angle": 0.0584542748945,
+          "stress": -0.0807475252048,
+          "enthalpy": -0.00428985675945,
+          "residual": 6.74252320643e-14,
+          "quality": {
+            "force": 5.15793545299e-12,
+            "least": 0.00157932800956,
+            "width": 0.267784685522,
+            "grip": 0.900193084475,
+            "direct": 1.06136345372e-14,
+            "gradient": 5.15793546654e-12,
+            "directional": 4.93273720481e-07,
+            "spacing": 3.87954281256e-06,
+            "asymmetry": 8.57569235677e-05
+          }
+        }
+      },
+      "alternate": {
+        "mounted": {
+          "voltage": -2.34187669257e-14,
+          "charge": -0.000321932387522,
+          "M": 2.18860630408,
+          "e": 13.9052391924,
+          "permittivity": 9.6746971533,
+          "strain": -0.0231360100596,
+          "field": 0.0242395571699,
+          "host_angle": -0.0118612162073,
+          "stress": -0.05,
+          "enthalpy": 0.000576561889187,
+          "residual": 4.60048665829e-15,
+          "quality": {
+            "force": 1.36601414488e-09,
+            "least": 0.00158056489881,
+            "width": 0.267562631141,
+            "grip": 0.900098153106,
+            "direct": 1.17961196366e-16,
+            "gradient": 1.36601414488e-09,
+            "directional": 4.92000212848e-07,
+            "spacing": 3.87098938537e-06,
+            "asymmetry": 8.57611224774e-05
+          }
+        },
+        "loaded": {
+          "voltage": 43.2995779876,
+          "charge": 0.000998780048044,
+          "M": 2.18720098035,
+          "e": 13.8858939926,
+          "permittivity": 9.7217576599,
+          "strain": 0.0183728566481,
+          "field": 8.58471351468,
+          "host_angle": 0.0605623333469,
+          "stress": -0.0807475252048,
+          "enthalpy": -0.00506610139413,
+          "residual": 3.25711679849e-14,
+          "quality": {
+            "force": 7.47085130304e-12,
+            "least": 0.0015805138519,
+            "width": 0.267610456953,
+            "grip": 0.900120169409,
+            "direct": 2.25752576355e-15,
+            "gradient": 7.47085141146e-12,
+            "directional": 4.93155835179e-07,
+            "spacing": 3.90007017659e-06,
+            "asymmetry": 8.57574799511e-05
+          }
+        }
+      }
+    },
+    "differences": {
+      "mmff": {
+        "voltage": 0.00564020124589,
+        "field": 4.22535742744,
+        "slope": -0.003222617349,
+        "M": 0.0179742255633
+      },
+      "alternate": {
+        "voltage": 0.0054947712157,
+        "field": 8.56047395751,
+        "slope": -0.00241760349287,
+        "M": 0.0191924069731
+      }
+    }
+  },
+  "Q126": {
+    "score": {
+      "stable": true,
+      "width": true,
+      "ends": true,
+      "change": false,
+      "subset": true,
+      "mounting": false
+    },
+    "width_change": 0.000257072293,
+    "control": {
+      "16": {
+        "mmff": {
+          "mounted": {
+            "voltage": -3.31679128607e-13,
+            "charge": -0.000631400143395,
+            "M": 2.23165152256,
+            "e": 27.8319686741,
+            "permittivity": 27.7875876946,
+            "strain": -0.0226717817445,
+            "field": 0.0475406031393,
+            "host_angle": -0.0112230524427,
+            "stress": -0.0499999999999,
+            "enthalpy": 0.000565106443359,
+            "residual": 6.0292049131e-14,
+            "quality": {
+              "force": 2.07657901816e-11,
+              "least": 0.00158055720376,
+              "width": 0.267564458874,
+              "grip": 0.900072869307,
+              "direct": 1.36175792864e-16,
+              "gradient": 2.07657901816e-11,
+              "directional": 1.78717983134e-07,
+              "spacing": 3.87035647009e-06,
+              "asymmetry": 8.57559341512e-05
+            }
+          },
+          "loaded": {
+            "voltage": 21.9739654473,
+            "charge": 0.00160616790972,
+            "M": 2.23320062838,
+            "e": 27.768566492,
+            "permittivity": 27.8084969513,
+            "strain": 0.0188370849632,
+            "field": 4.27385838273,
+            "host_angle": 0.0584649499632,
+            "stress": -0.0807475252048,
+            "enthalpy": -0.0042922899655,
+            "residual": 3.25711679849e-14,
+            "quality": {
+              "force": 1.88815188881e-08,
+              "least": 0.00157935260141,
+              "width": 0.267769025203,
+              "grip": 0.900146766962,
+              "direct": 1.11676076373e-14,
+              "gradient": 1.88815188881e-08,
+              "directional": 1.78325732544e-07,
+              "spacing": 3.87954875514e-06,
+              "asymmetry": 8.57556390201e-05
+            }
+          }
+        },
+        "alternate": {
+          "mounted": {
+            "voltage": 8.69096461464e-15,
+            "charge": -0.000322167250676,
+            "M": 2.18862506609,
+            "e": 13.915511275,
+            "permittivity": 9.67628745667,
+            "strain": -0.023135800982,
+            "field": 0.0242572409416,
+            "host_angle": -0.011861002877,
+            "stress": -0.0500000000001,
+            "enthalpy": 0.000576556744893,
+            "residual": 6.36365959927e-14,
+            "quality": {
+              "force": 1.31981368428e-09,
+              "least": 0.00158056490165,
+              "width": 0.267562367772,
+              "grip": 0.900075905724,
+              "direct": 1.26634813746e-16,
+              "gradient": 1.31981368428e-09,
+              "directional": 1.78549935897e-07,
+              "spacing": 3.87097022303e-06,
+              "asymmetry": 8.57544722521e-05
+            }
+          },
+          "loaded": {
+            "voltage": 43.2678719142,
+            "charge": 0.000998547790398,
+            "M": 2.18721385571,
+            "e": 13.8961785145,
+            "permittivity": 9.72327963162,
+            "strain": 0.0183730657257,
+            "field": 8.5783897876,
+            "host_angle": 0.0605247397443,
+            "stress": -0.0807475252049,
+            "enthalpy": -0.00506194454502,
+            "residual": 9.2356677861e-14,
+            "quality": {
+              "force": 5.3458259412e-12,
+              "least": 0.00158065028739,
+              "width": 0.267605478236,
+              "grip": 0.900073775781,
+              "direct": 1.95633440003e-15,
+              "gradient": 5.3458259412e-12,
+              "directional": 1.79085725741e-07,
+              "spacing": 3.90002868578e-06,
+              "asymmetry": 8.57563792351e-05
+            }
+          }
+        }
+      },
+      "32": {
+        "mmff": {
+          "mounted": {
+            "voltage": -2.29261054585e-13,
+            "charge": -0.000631400115494,
+            "M": 2.23165181937,
+            "e": 27.8319687399,
+            "permittivity": 27.7875877397,
+            "strain": -0.0226717807249,
+            "field": 0.0475406010386,
+            "host_angle": -0.011223051938,
+            "stress": -0.0499999999999,
+            "enthalpy": 0.000565106405194,
+            "residual": 7.51482209793e-14,
+            "quality": {
+              "force": 2.17912238377e-11,
+              "least": 0.00158055720369,
+              "width": 0.267564458882,
+              "grip": 0.900072869295,
+              "direct": 1.18828558104e-16,
+              "gradient": 2.17912238369e-11,
+              "directional": 1.78569005421e-07,
+              "spacing": 3.87037164085e-06,
+              "asymmetry": 8.57554072127e-05
+            }
+          },
+          "loaded": {
+            "voltage": 21.9739660595,
+            "charge": 0.00160616809735,
+            "M": 2.23320073287,
+            "e": 27.768566508,
+            "permittivity": 27.808506935,
+            "strain": 0.0188370859828,
+            "field": 4.27385849104,
+            "host_angle": 0.0584649517238,
+            "stress": -0.0807475252047,
+            "enthalpy": -0.0042922903812,
+            "residual": 1.16698317676e-13,
+            "quality": {
+              "force": 5.38491473634e-12,
+              "least": 0.00157935255777,
+              "width": 0.267769030837,
+              "grip": 0.900146767005,
+              "direct": 4.33960051054e-15,
+              "gradient": 5.38491473634e-12,
+              "directional": 1.78384154236e-07,
+              "spacing": 3.87954928938e-06,
+              "asymmetry": 8.57567011963e-05
+            }
+          }
+        },
+        "alternate": {
+          "mounted": {
+            "voltage": 1.94115556962e-14,
+            "charge": -0.000322167233846,
+            "M": 2.18862537411,
+            "e": 13.9155112986,
+            "permittivity": 9.67628745775,
+            "strain": -0.0231357997643,
+            "field": 0.0242572396744,
+            "host_angle": -0.0118610022533,
+            "stress": -0.0500000000001,
+            "enthalpy": 0.000576556697912,
+            "residual": 1.09634523682e-13,
+            "quality": {
+              "force": 1.32291680473e-09,
+              "least": 0.00158056490186,
+              "width": 0.267562367756,
+              "grip": 0.900075905705,
+              "direct": 8.58688120609e-17,
+              "gradient": 1.32291680473e-09,
+              "directional": 1.79195224943e-07,
+              "spacing": 3.87098633797e-06,
+              "asymmetry": 8.57556758547e-05
+            }
+          },
+          "loaded": {
+            "voltage": 43.2678732579,
+            "charge": 0.000998547831927,
+            "M": 2.18721404302,
+            "e": 13.8961785279,
+            "permittivity": 9.72327968746,
+            "strain": 0.0183730669435,
+            "field": 8.57839005321,
+            "host_angle": 0.0605247419558,
+            "stress": -0.0807475252048,
+            "enthalpy": -0.00506194491001,
+            "residual": 6.74321709582e-14,
+            "quality": {
+              "force": 7.19952081892e-12,
+              "least": 0.00158061487226,
+              "width": 0.267605478232,
+              "grip": 0.900073775789,
+              "direct": 1.80758186197e-15,
+              "gradient": 7.19952081892e-12,
+              "directional": 1.7861669175e-07,
+              "spacing": 3.9000328162e-06,
+              "asymmetry": 8.57568672927e-05
+            }
+          }
+        }
+      }
+    },
+    "control_delta": {
+      "mmff": 6.12187591287e-07,
+      "alternate": 1.34368468707e-06
+    },
+    "refined": {
+      "mmff": {
+        "mounted": {
+          "voltage": 1.11161080341e-13,
+          "charge": -0.000631541808076,
+          "M": 2.23168012843,
+          "e": 27.8385823471,
+          "permittivity": 27.771386229,
+          "strain": -0.022671481931,
+          "field": 0.0475512696311,
+          "host_angle": -0.0112227755407,
+          "stress": -0.0499999999999,
+          "enthalpy": 0.00056509902843,
+          "residual": 7.54743489928e-14,
+          "quality": {
+            "force": 2.21020986682e-11,
+            "least": 0.00158055720431,
+            "width": 0.267565029954,
+            "grip": 0.900095534157,
+            "direct": 1.552577511e-16,
+            "gradient": 2.21020986682e-11,
+            "directional": 4.94140691093e-07,
+            "spacing": 3.87037555771e-06,
+            "asymmetry": 8.57611789797e-05
+          }
+        },
+        "loaded": {
+          "voltage": 21.9689366494,
+          "charge": 0.00160542321619,
+          "M": 2.2332243636,
+          "e": 27.7752458521,
+          "permittivity": 27.7923090711,
+          "strain": 0.0188373847767,
+          "field": 4.27290869405,
+          "host_angle": 0.0584542748535,
+          "stress": -0.0807475252048,
+          "enthalpy": -0.00428985677029,
+          "residual": 3.25711679849e-14,
+          "quality": {
+            "force": 5.4697131156e-12,
+            "least": 0.00157931072086,
+            "width": 0.267784685527,
+            "grip": 0.900193084486,
+            "direct": 5.50045577662e-15,
+            "gradient": 5.4697131156e-12,
+            "directional": 4.92827415162e-07,
+            "spacing": 3.87952320335e-06,
+            "asymmetry": 8.57579340163e-05
+          }
+        }
+      },
+      "alternate": {
+        "mounted": {
+          "voltage": -1.0901002323e-13,
+          "charge": -0.000321932387384,
+          "M": 2.18860630028,
+          "e": 13.9052391881,
+          "permittivity": 9.67469715467,
+          "strain": -0.023136010053,
+          "field": 0.0242395571595,
+          "host_angle": -0.0118612162039,
+          "stress": -0.0500000000001,
+          "enthalpy": 0.00057656188871,
+          "residual": 1.1480399964e-13,
+          "quality": {
+            "force": 1.37367492475e-09,
+            "least": 0.00158056489882,
+            "width": 0.267562922399,
+            "grip": 0.9000981531,
+            "direct": 1.44415729375e-16,
+            "gradient": 1.37367492475e-09,
+            "directional": 4.93749706817e-07,
+            "spacing": 3.87096526316e-06,
+            "asymmetry": 8.57614746792e-05
+          }
+        },
+        "loaded": {
+          "voltage": 43.299577984,
+          "charge": 0.000998780048154,
+          "M": 2.18720097872,
+          "e": 13.8858939977,
+          "permittivity": 9.72175766167,
+          "strain": 0.0183728566548,
+          "field": 8.58471351395,
+          "host_angle": 0.060562333346,
+          "stress": -0.0807475252048,
+          "enthalpy": -0.00506610139424,
+          "residual": 6.74252320643e-14,
+          "quality": {
+            "force": 8.01856953232e-12,
+            "least": 0.0015805011558,
+            "width": 0.26761070109,
+            "grip": 0.900122859896,
+            "direct": 5.03725750348e-15,
+            "gradient": 8.01856953232e-12,
+            "directional": 4.93868183111e-07,
+            "spacing": 3.90007191736e-06,
+            "asymmetry": 8.57578862679e-05
+          }
+        }
+      }
+    },
+    "population_delta": {
+      "mmff": 1.0274163742e-08,
+      "alternate": 3.60852681069e-09
+    },
+    "angular_error": [
+      0.0180035837693,
+      2.77555756156e-17,
+      2.58493941423e-26,
+      2.08166817117e-17
+    ]
+  }
+}

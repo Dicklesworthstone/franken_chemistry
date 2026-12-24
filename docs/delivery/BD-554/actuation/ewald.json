@@ -1,0 +1,269 @@
+{
+  "schema": "quiet.ewald.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "CELL_FORECAST.md": "7022c875bda2cfd2748245eea5f2e74b1ed9aab198bd789d6baf6766da4ca2cf",
+    "cell.json": "d8149d3c2bdcf87f7d64fb1f821d29cad76e166ebe2600f2bb81e75ff70fc65f",
+    "width.json": "ce23340e5b7cf86e6100d8d5fa97cafec8e79788e98f8ad65410e816ebed6dfa",
+    "mesogens.json": "2d9ca2ca70c15eb4b3635e5c0dd04848add8d7f8548d1fde9555bbcf59a2ef07",
+    "mesogen_identities.json": "792acc3ab3ca9c1d414086d4b631536e224e5c40f66bc4b817986b4d3e76f634",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb"
+  },
+  "Q84": {
+    "score": {
+      "parallel": true,
+      "opposite": true,
+      "model": false,
+      "lines": true,
+      "surface": false,
+      "size": false
+    },
+    "cases": [
+      {
+        "charge": 0,
+        "seed": 8191,
+        "clear": true,
+        "conducting": 1.20758896758,
+        "line": 0.22962885777,
+        "sphere": 0.260228791952,
+        "line_error": 1.38222766566e-14,
+        "invariance": 3.27386728838e-12,
+        "records": {
+          "parallel": {
+            "conducting": -1.27394920507,
+            "spherical": -0.198161103301,
+            "additional": 1.07578810177,
+            "cell_moment_eA": [
+              4.57771557949,
+              0.296107111489,
+              -1.50116761815
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 155190
+          },
+          "parallel_line": {
+            "conducting": -0.13818225263,
+            "spherical": 0.829495196469,
+            "additional": 0.967677449099,
+            "cell_moment_eA": [
+              4.57771557949,
+              4.4408920985e-16,
+              0.0
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 156448
+          },
+          "opposite": {
+            "conducting": -0.0663602374854,
+            "spherical": 0.0620676886518,
+            "additional": 0.128427926137,
+            "cell_moment_eA": [
+              7.46066249467e-15,
+              -1.66767999634,
+              -0.00255819108349
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 154582
+          },
+          "opposite_line": {
+            "conducting": 0.0914466051394,
+            "spherical": 0.0914466051394,
+            "additional": 2.57943051641e-30,
+            "cell_moment_eA": [
+              7.46066249467e-15,
+              4.4408920985e-16,
+              0.0
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 152896
+          }
+        }
+      },
+      {
+        "charge": 1,
+        "seed": 8191,
+        "clear": true,
+        "conducting": 0.930615436799,
+        "line": 0.371031522901,
+        "sphere": 0.674374167412,
+        "line_error": 1.83186799063e-15,
+        "invariance": 1.41298084344e-12,
+        "records": {
+          "parallel": {
+            "conducting": -0.641443459734,
+            "spherical": -0.365276647733,
+            "additional": 0.276166812,
+            "cell_moment_eA": [
+              2.38575570478,
+              -0.388605896069,
+              -0.371037347482
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 155190
+          },
+          "parallel_line": {
+            "conducting": -0.157508399772,
+            "spherical": 0.105327661635,
+            "additional": 0.262836061407,
+            "cell_moment_eA": [
+              2.38575570478,
+              1.55431223448e-15,
+              0.0
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 156448
+          },
+          "opposite": {
+            "conducting": 0.289171977065,
+            "spherical": 0.309097519679,
+            "additional": 0.0199255426131,
+            "cell_moment_eA": [
+              3.51211119404e-16,
+              -0.656883061392,
+              -0.00100764678729
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 154582
+          },
+          "opposite_line": {
+            "conducting": 0.213523123129,
+            "spherical": 0.213523123129,
+            "additional": 1.17256259638e-31,
+            "cell_moment_eA": [
+              3.51211119404e-16,
+              1.55431223448e-15,
+              0.0
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 152896
+          }
+        }
+      },
+      {
+        "charge": 0,
+        "seed": 65537,
+        "clear": true,
+        "conducting": -0.223637737635,
+        "line": 0.220586930039,
+        "sphere": -1.68614072757,
+        "line_error": 3.05311331772e-15,
+        "invariance": 3.04700709108e-12,
+        "records": {
+          "parallel": {
+            "conducting": 0.676781971512,
+            "spherical": 2.19151933715,
+            "additional": 1.51473736564,
+            "cell_moment_eA": [
+              5.48749837399,
+              1.21727101076,
+              1.0990520623
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 153296
+          },
+          "parallel_line": {
+            "conducting": 0.373025292325,
+            "spherical": 1.76355995051,
+            "additional": 1.39053465818,
+            "cell_moment_eA": [
+              5.48749837399,
+              4.4408920985e-16,
+              0.0
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 149420
+          },
+          "opposite": {
+            "conducting": 0.453144233877,
+            "spherical": 0.505378609581,
+            "additional": 0.0522343757043,
+            "cell_moment_eA": [
+              8.97877696103e-15,
+              -0.228249191731,
+              1.03877843685
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 153284
+          },
+          "opposite_line": {
+            "conducting": 0.593612222363,
+            "spherical": 0.593612222363,
+            "additional": 3.73188699206e-30,
+            "cell_moment_eA": [
+              8.97877696103e-15,
+              4.4408920985e-16,
+              0.0
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 151484
+          }
+        }
+      },
+      {
+        "charge": 1,
+        "seed": 65537,
+        "clear": true,
+        "conducting": -0.336906156619,
+        "line": -0.0904031269783,
+        "sphere": -0.695354184091,
+        "line_error": 2.04003480775e-15,
+        "invariance": 1.23412391417e-12,
+        "records": {
+          "parallel": {
+            "conducting": 0.692404108044,
+            "spherical": 1.05116586297,
+            "additional": 0.358761754925,
+            "cell_moment_eA": [
+              2.691614345,
+              0.686426902565,
+              0.230594033449
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 153296
+          },
+          "parallel_line": {
+            "conducting": 0.353275351612,
+            "spherical": 0.687823535899,
+            "additional": 0.334548184287,
+            "cell_moment_eA": [
+              2.691614345,
+              1.55431223448e-15,
+              0.0
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 149420
+          },
+          "opposite": {
+            "conducting": 0.355497951424,
+            "spherical": 0.355811678878,
+            "additional": 0.000313727453508,
+            "cell_moment_eA": [
+              -1.23349917921e-14,
+              -0.0176891639133,
+              0.0805046532685
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 153284
+          },
+          "opposite_line": {
+            "conducting": 0.262872224634,
+            "spherical": 0.262872224634,
+            "additional": 7.13760221429e-30,
+            "cell_moment_eA": [
+              -1.23349917921e-14,
+              1.55431223448e-15,
+              0.0
+            ],
+            "reciprocal_waves": 3364,
+            "real_terms": 151484
+          }
+        }
+      }
+    ],
+    "unresolved": 0
+  }
+}

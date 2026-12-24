@@ -1,0 +1,905 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Quiet muscles · FrankenChemistry</title>
+<style>
+:root{color-scheme:light;--ink:#132e38;--teal:#006c64;--cyan:#dceee8;--amber:#a5431c;--honey:#fbecdf;--tone:#52676d;--ink2:#203e48;--card:#fffefa;--bone:#f4f3ec;--line:#cbd4cc;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;--serif:Georgia,"Times New Roman",serif}
+*{box-sizing:border-box}body{padding:0;margin:0;background:var(--bone);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}main,header,footer{width:min(1200px,92%);margin:auto}header,nav,.line,.top,.tags,.value,.head,.brand,.bar,footer{display:flex;align-items:center;gap:12px}.top{justify-content:space-between;padding:20px 0 16px}header{display:block}.brand{font-size:16px;letter-spacing:-.03em;font-weight:650}.brand svg{width:34px;color:var(--teal)}.brand span{color:var(--tone);font-weight:420}.tags,.caption,.kicker,.stamp,th,.axis{font:600 11px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.075em}.tags{color:var(--tone)}.stamp{border:1px solid #a4bab3;border-radius:5px;padding:4px 9px;color:#235b54;background:#eaf1eb;font-size:10px}
+button,input,select{font:inherit;color:inherit;accent-color:var(--teal);cursor:pointer}button,select{border-radius:6px;border:1px solid #bfcdc7;background:var(--card);padding:8px 13px}button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid #d17529;outline-offset:3px}button:hover:not([aria-pressed=true],[aria-current=page]){background:#e1ebe4}button[aria-pressed=true]{color:white;background:var(--ink2);border-color:var(--ink2)}nav{border-block:1px solid var(--line);gap:25px}nav button{padding:12px 3px;position:relative;border:0;border-radius:0;background:none;color:var(--tone);font-size:14px;font-weight:550}nav button[aria-current=page]{color:var(--teal)}nav button[aria-current=page]:after{content:"";height:3px;background:var(--teal);position:absolute;inset:auto 0 -1px}nav small{font:11px var(--mono);margin-right:9px;color:var(--tone)}
+main{padding-bottom:14px}section{margin:0}h1,h2,h3,p{margin:0}h1,h2{font-family:var(--serif);font-weight:400;letter-spacing:-.045em;line-height:1.1}h1{font-size:clamp(34px,4vw,54px);margin:0 0 8px}h2{font-size:29px}h3,.label{font-size:14px;font-weight:650;color:var(--ink)}.head{align-items:flex-end;justify-content:space-between;padding:28px 0 22px}.head p{color:var(--tone);max-width:760px;font-size:15px}.head .kicker{margin:0 0 7px;color:var(--teal);font-size:11px}.head aside{color:var(--tone);text-align:right;font:12px/1.55 var(--mono);white-space:nowrap}.layout{display:grid;grid-template-columns:minmax(0,2.08fr) minmax(304px,1fr);align-items:stretch;gap:18px}.pane,.card{background:var(--card);border:1px solid var(--line);border-radius:11px;min-width:0;overflow:hidden}.pane{padding:21px 23px}.card{padding:20px}.line,.value,.bar{justify-content:space-between}.line{margin-bottom:12px}.legend{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--tone)}.legend i{display:inline-block;width:16px;height:3px;background:var(--teal);vertical-align:middle;margin-right:5px}.legend .alt{background:var(--amber)}.legend .dash{background:none;border-top:2px dashed var(--tone)}.caption,.kicker,th,.hint{color:var(--tone)}.chart{width:100%;height:250px;display:block;touch-action:pan-y;overflow:visible;position:relative}.chart.tall{height:310px}.chart svg{width:100%;height:100%;display:block;overflow:visible}.chart text{font:11px var(--mono);fill:var(--tone)}.chart text.band{font-size:10px;fill:#2d7667;letter-spacing:.04em}.chart line,.chart path{vector-effect:non-scaling-stroke}.units,.hint,.meta{font-size:13px;line-height:1.5;color:var(--tone)}.hint{margin-top:8px}.rule,.divider{border:0;border-top:1px solid var(--line);padding-top:15px;margin-top:16px}.grid2,.metrics,.radio{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.metrics{grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--line);padding-top:14px;margin-top:12px;gap:10px}.metrics b,.value b{font-weight:550;letter-spacing:-.03em;line-height:1.15;display:block;font-size:24px}.metrics span,.value span{font-size:13px;color:var(--tone)}.metrics small,.value small{font-size:13px;letter-spacing:0;font-weight:450;color:var(--tone)}.radio{gap:5px;margin:9px 0 14px}.radio button{font-size:13px;font-weight:540;padding:8px}.radio.four{grid-template-columns:repeat(4,minmax(0,1fr))}.radio.three{grid-template-columns:repeat(3,minmax(0,1fr))}fieldset{margin:0;padding:0;border:0;min-width:0}legend{padding:0}.card select{display:block;margin:7px 0 14px;width:100%;font-size:14px;min-height:38px}.card label,.bar label,legend{font-weight:600;font-size:14px}input[type=range]{display:block;width:100%;margin:8px 0;padding:0;height:19px}output{font:13px var(--mono);color:var(--teal)}.reading{background:var(--cyan);border-left:3px solid var(--teal);padding:12px 14px;border-radius:4px;line-height:1.4;margin:10px 0 14px}.reading.warn{background:var(--honey);border-color:var(--amber)}.reading strong{font-size:16px;font-weight:630;display:block;color:var(--teal);letter-spacing:-.02em}.reading.warn strong{color:var(--amber)}.reading p{font-size:13px;margin:4px 0 0}.value{margin:8px 0}.value b{font-size:18px}.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;padding:18px 0 8px}.facts h3{margin-bottom:4px}.facts p,details{font-size:14px;color:var(--tone)}details{margin:12px 0;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer;font-weight:600;color:var(--ink)}details p{padding-top:9px;max-width:85ch}.meta{margin:6px 0}table{width:100%;text-align:left;border-collapse:collapse;margin-top:9px}td,th{border-bottom:1px solid #dce1d9;vertical-align:top;padding:8px 6px}td{font-size:14px}th:first-child,td:first-child{padding-left:0}td:last-child,th:last-child{text-align:right}tr:last-child td{border:0}.ok{color:var(--teal)}.bad{color:var(--amber)}.em{color:var(--teal);font-weight:650}.cursor{font:12px var(--mono);color:var(--tone);min-height:20px;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px}.cursor span{color:var(--ink)}.track{height:25px;margin:3px 10px 7px 46px;position:relative;background:#f0f1ea;border-radius:4px}.track i{position:absolute;top:5px;height:15px;min-width:2px;background:#126e67;border-radius:1px}.track i.double{background:var(--amber)}.track .tick{position:absolute;height:100%;border-right:1px solid var(--ink2);left:50%}.track em{position:absolute;right:calc(100% + 8px);font:10px/25px var(--mono);color:var(--tone)}.track i+ i:before{content:"";position:absolute;top:-3px;bottom:-3px;left:-1px;background:var(--bone);width:1px}.quiet{font-size:13px;color:var(--tone)}.signal{padding:9px 0 0;position:relative}.hscroll{overflow-x:auto}footer{font:12px/1.5 var(--mono);color:var(--tone);padding:14px 0 28px;border-top:1px solid var(--line);justify-content:space-between;flex-wrap:wrap}footer div{display:flex;gap:18px;flex-wrap:wrap}a{color:var(--teal);text-underline-offset:3px}strong{font-weight:640}a:hover{text-decoration-thickness:2px}.suppress,[hidden]{display:none!important}
+@media(max-width:920px){.head aside{display:none}.layout{grid-template-columns:minmax(0,1fr) 300px}.pane,.card{padding:17px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.tags span:first-child{display:none}.line{align-items:flex-start;flex-wrap:wrap}nav{gap:16px}.chart{height:240px}.facts{gap:15px}}
+@media(max-width:760px){main,header,footer{width:calc(100% - 28px)}.layout,.facts{grid-template-columns:1fr;gap:13px}.head{padding:20px 0 16px}h1{font-size:37px}.head p{font-size:14px}.top{padding:15px 0}.brand{font-size:15px;gap:6px}.brand svg{width:26px}.brand span,nav small{display:none}.stamp{font-size:9px;padding:4px 6px}nav{justify-content:space-between;gap:2px}nav button{font-size:13px;padding:12px 2px}.pane,.card{padding:15px}.chart{height:213px}.chart.tall{height:234px}.chart text{font-size:10px}.metrics b{font-size:22px}.metrics{gap:12px;padding-top:9px;margin-top:7px}.metrics span{font-size:12px}.cursor{font-size:11px;gap:4px}.track{margin-left:41px}.facts{padding-top:15px}td{font-size:12px}th{font-size:10px;letter-spacing:0}.legend{gap:10px}.reading strong{font-size:15px}.line{gap:6px;margin-bottom:7px}.radio button,button{min-height:37px}.tags{gap:0}.value span{font-size:13px}.pane input[type=range]{margin:5px 0}footer div{gap:11px}}
+@media(max-width:370px){nav button{font-size:12px}h1{font-size:31px}.radio button{font-size:12px;padding:8px 4px}.brand{font-size:14px}.cursor{line-height:1.6}.caption{font-size:10px}}
+.legend .zone{background:#e2f0e9;border:1px solid #b5d3c7;height:10px}
+h1{text-wrap:balance}
+#track{margin-left:var(--chart-left,46px)}
+#rest .chart text.band{letter-spacing:0}
+@media(max-width:820px){nav small{display:none}}
+@media(max-width:350px){nav button{padding-inline:0;font-size:11.5px}}
+@media(max-width:1040px){nav{gap:10px;justify-content:space-between}}
+@media(max-width:920px){nav small{display:none}}
+@media(max-width:575px){nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 5px}nav button{font-size:13px;padding:10px 0}}
+@media(max-width:355px){nav button{font-size:12px}}
+#power .chart text.band,#order .chart text.band{letter-spacing:0}
+.chart .cross{fill:#fffefa;stroke:#203e48;stroke-width:1.8}
+.chart .marker{fill:#fffefa;stroke-width:1.6}
+#structure,.molecular{display:block;width:100%;height:clamp(190px,30vw,344px);touch-action:pan-y;cursor:grab;background:radial-gradient(ellipse,#eaf2ed80,transparent 72%)}
+#structure:active,.molecular:active{cursor:grabbing}
+#structure svg,.molecular svg{height:100%;width:100%;display:block}
+.molecular{height:clamp(208px,30vw,338px)}
+.fine{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px}
+.inset{padding:5px 9px;font-size:12px}
+.noTop{margin-top:0}
+.stripe{border-top:1px solid var(--line);margin:17px 0 12px;padding-top:14px}
+nav{justify-content:space-between;gap:4px}
+@media(max-width:1090px){nav small{display:none}}
+@media(max-width:832px){nav{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:0 4px}nav button{padding:9px 0}}
+@media(max-width:575px){nav{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:390px){.card select{font-size:13px}.legend{gap:6px 10px}}
+@media(max-width:350px){nav button{font-size:11.5px}}
+@media(min-width:761px) and (max-width:820px){.metrics b{font-size:21px}}
+.stripe h3{margin-bottom:5px}
+#near .value b,#packing .value b,#mix .value b{white-space:nowrap}
+.chart .smalltick{letter-spacing:0}
+#pair .band,#near .band,#mix .band{letter-spacing:0}
+#near .reading,#mix .reading{margin-top:4px}
+.legend .dot{width:10px;height:10px;border-radius:10px}
+.legend .held{width:12px;height:12px;border-radius:12px;border:2px solid #b65d15;background:#f5d5a9}
+.meter{display:grid;grid-template-columns:minmax(70px,1fr) 2fr minmax(69px,1fr);align-items:center;gap:10px;margin:10px 0;font-size:13px}
+.meter div{height:13px;background:#f0efe7;border-radius:3px;overflow:hidden}.meter b{text-align:right;font:13px var(--mono)}
+.meter i{display:block;height:100%;min-width:1px;border-radius:3px;background:var(--teal)}.meter i.warm{background:#b35830}
+#cage .molecular{height:clamp(224px,29vw,320px)}
+#crystal .molecular{height:clamp(240px,31vw,360px)}
+#crystal .value b,#stack .value b{white-space:nowrap}
+#mapGrid{width:100%;height:260px;touch-action:manipulation;cursor:crosshair}
+#mapGrid canvas{width:100%;height:100%;display:block}
+#stack .legend i,#stack .legend .alt{height:10px;border-radius:2px}
+#stack .legend .alt{background:#efcfbd}
+#cage .radio button{font-size:12px}.digits{font-family:var(--mono)}
+#stack .bar{margin-top:11px}
+#stack .reading,#crystal .reading{margin-bottom:9px}
+@media(max-width:1270px){nav small{display:none}}
+@media(min-width:1021px){nav button{font-size:13px}}
+@media(max-width:1020px){nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0 4px}nav button{padding:7px 0;min-height:35px}}
+@media(max-width:485px){nav button{font-size:12px}.meter{gap:5px;font-size:12px}}
+@media(max-width:380px){nav button{font-size:11px;padding:8px 0}nav{column-gap:1px}.meter b{font-size:12px}#mapGrid{height:212px}}
+</style>
+</head>
+<body>
+<header><div class="top"><div class="brand"><svg viewBox="0 0 34 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="M2 9 16 2 32 9 18 16Z" fill="#bddecf"/><path d="m2 15 16 7 14-7M2 21l16 7 14-7"/><path d="M12 9h10" stroke="#a5431c"/></svg>FrankenChemistry <span>/ Quiet muscles</span></div><div class="tags"><span>Research notebook &nbsp;·&nbsp; 24 Dec 2026</span><span class="stamp">Estimated · Model only</span></div></div>
+<nav aria-label="Studies"><button data-tab="power"><small>01</small>Power</button><button data-tab="order"><small>02</small>Domains</button><button data-tab="touch"><small>03</small>Touch</button><button data-tab="film"><small>04</small>Film</button><button data-tab="rotor"><small>05</small>Rotor</button><button data-tab="skin"><small>06</small>Surface</button><button data-tab="hold"><small>07</small>Handoff</button><button data-tab="rest"><small>08</small>Rest</button><button data-tab="packing"><small>09</small>Packing</button><button data-tab="pair"><small>10</small>Pair</button><button data-tab="near"><small>11</small>Near</button><button data-tab="mix"><small>12</small>Mixture</button><button data-tab="cage"><small>13</small>Cages</button><button data-tab="crystal"><small>14</small>Crystal</button><button data-tab="stack"><small>15</small>Stack</button></nav></header>
+<main>
+<noscript>JavaScript is needed for the interactive curves. All results are in the <a href="README.md">research notes</a>.</noscript>
+<section id="power" hidden>
+<div class="head"><div><div class="kicker">01 / Source power &nbsp; · &nbsp; Q57–60</div><h1>Which film draws less power?</h1><p>Match the two travel peaks, then change how much electrical energy the driver recovers. Even a small leakage current can reverse the choice.</p></div><aside>4.20 cm³ · 9,000 layers<br>10% adhesion B · 60 ms</aside></div>
+<div class="layout"><div class="pane">
+<div class="line"><h3 id="billTitle">Mean source power · mW</h3><div class="legend"><span><i></i>Polar shear</span><span><i class="alt"></i>Ordinary dielectric</span></div></div>
+<div id="billplot" class="chart tall" role="img" aria-label="Mean supply power as a function of recovered electrical energy"></div>
+<div class="bar"><label for="credit">Returned energy recovered</label><output id="creditValue" for="credit"></output></div>
+<input type="range" id="credit" min="0" max="100" value="95">
+<div class="metrics" id="billMetrics"></div></div>
+<div class="card">
+<label for="conductivity">Active conductivity in both films</label><select id="conductivity"><option value="0">Insulating</option><option value="1">10⁻¹¹ S/m</option><option value="2">10⁻¹⁰ S/m</option><option value="3">2 × 10⁻¹⁰ S/m</option><option value="4">10⁻⁹ S/m</option></select>
+<fieldset><legend>Ordinary film · relative permittivity</legend><div class="radio" id="permittivity"><button data-v="normal">3</button><button data-v="high_k">8</button></div></fieldset>
+<div id="billRead" class="reading" role="status"></div>
+<div id="billTable"></div>
+<p class="hint">Source power is gross supply minus the recovered share of the returned power. Joule heat is already included.</p></div></div>
+<div class="facts"><div><h3>What was matched?</h3><p>In the insulating comparison the spring moves 1.673 mm and 0.811 mm. Waveforms, contact times and net work differ. The driver keeps the original commands as conductivity changes.</p></div>
+<div><h3>What could change the result?</h3><p>Measure leakage under strain, heating, real driver recovery and the loaded motion on the same clock. The ordinary film needs a larger field. The polar film pays for rotation. <a href="POWER.md">Read the comparison</a></p></div>
+<div><h3>Does the chemistry suffice?</h3><p>The polar model assumes a stable ordered phase. Test how much the groups must turn together in <a href="#order">Domains</a>. For contact after the final command see <a href="#rest">Rest</a>.</p></div></div>
+<details id="referencePanel"><summary>Inspect the two insulating traces at relative permittivity 3</summary>
+<p>This reference stays fixed as the controls above change. Samples are 0.5 ms apart. Integrated peaks and voltages use the full simulation.</p>
+<div class="radio three" id="compareWave"><button data-v="load_mm">Travel · mm</button><button data-v="force_N">Force · N</button><button data-v="volts">Voltage · V</button></div>
+<div class="legend"><span><i></i>Polar shear</span><span><i class="alt"></i>Ordinary dielectric</span></div>
+<div id="comparison" class="chart" role="img" aria-label="Insulating reference on the fourth and fifth slots"></div>
+<div id="comparisonTable" class="hscroll"></div></details>
+</section>
+<section id="order" hidden>
+<div class="head"><div><div class="kicker">02 / Molecular cooperation &nbsp; · &nbsp; Q65–69</div><h1>How many must turn together?</h1><p>Each hypothetical region shares one orientation. Increase its size to compare loaded equilibrium travel and the response of a separate small film.</p></div><aside>298.15 K · polar anchoring<br>32% by mass · r = 1.5</aside></div>
+<div class="layout"><div class="pane">
+<div class="line"><h3 id="regionTitle"></h3><div class="legend" id="regionLegend"></div></div>
+<div id="regionplot" class="chart tall" role="img" aria-label="Response against the number of cooperating sites on a doubling scale"></div>
+<div class="bar"><label for="count">Sites turning together</label><output id="countValue" for="count"></output></div>
+<input type="range" id="count" min="0" max="8" value="5">
+<div class="metrics" id="regionMetrics"></div></div>
+<div class="card">
+<fieldset><legend>Observation</legend><div class="radio three" id="observable"><button data-v="travel">Travel</button><button data-v="e">Charge</button><button data-v="residual">Loss</button></div></fieldset>
+<div id="frequencyControls"><label for="frequency">Small film · test frequency</label><select id="frequency"><option value="0">1 Hz</option><option value="1" selected>10 Hz</option><option value="2">100 Hz</option><option value="3">1 kHz</option></select></div>
+<div class="reading" id="regionRead" role="status"></div>
+<div id="regionTable"></div><p class="hint" id="regionHint"></p></div></div>
+<div class="facts"><div><h3>Perfect alignment has a cost</h3><p>Thermal motion changes both alignment and response. At 90% order the clamped model already needs groups of at least 11 sites under transverse symmetry. <a href="DOMAINS.md">Derivation</a></p></div>
+<div><h3>Measure more than capacitance</h3><p>An equal population of both polarities retains a large dielectric response with zero linear coupling to shear. Measure tilt, charge and motion together. <a href="COUPON.md">One-film tests</a></p></div>
+<div><h3>Keep the two tests separate</h3><p>Travel uses a preloaded pad at static equilibrium. Charge and loss use an unbiased, linear film without that load. No observation establishes a real region size or a usable rate.</p></div></div>
+</section>
+<section id="touch" hidden>
+<div class="head"><div><div class="kicker">03 / Direct shear &nbsp; · &nbsp; Q45–46</div><h1>Can the pad let go?</h1><p>A firm touch and a soft touch, 100 ms apart. Shorten the drive to leave more time for the receiver to settle.</p></div><aside>20 mm stack · 0.60 cm³<br>10 Hz · 4,000 active layers</aside></div>
+<div class="layout">
+<div class="pane">
+<div class="line"><h3 id="plotName">Receiver travel · mm</h3><div class="legend" id="legend"></div></div>
+<div id="wave" class="chart" role="img" aria-label="Two successive modeled pulses"></div>
+<div class="track" id="track"></div>
+<div class="cursor" id="cursor"></div>
+<input type="range" id="time" min="0" max="400" step="1" value="80" aria-label="Sample time across two slots">
+<div class="metrics" id="touchMetrics"></div>
+</div>
+<div class="card">
+<fieldset><legend>Drive duration per 100 ms</legend><div class="radio four" id="duration"><button data-v="50">50 ms</button><button data-v="60">60 ms</button><button data-v="70">70 ms</button><button data-v="80">80 ms</button></div></fieldset>
+<label for="cover">Contact surface</label><select id="cover"><option value="bare.0">Bare · no attraction</option><option value="A.10">A · 10% adhesion</option><option value="B.10" selected>B · 10% adhesion</option><option value="A.100">A · full adhesion</option><option value="B.100">B · full adhesion</option></select>
+<div id="touchStatus" class="reading" role="status"></div>
+<fieldset><legend>Trace</legend><div class="radio three" id="mode"><button data-v="load_mm">Travel</button><button data-v="gap_um">Gap</button><button data-v="force_N">Force</button></div></fieldset>
+<div class="bar"><label for="recovery">Return recovery</label><output id="rec" for="recovery"></output></div>
+<input type="range" id="recovery" min="0" max="100" value="95">
+<div id="touchPower"></div></div>
+</div>
+<div class="facts"><div><h3>Count the hits</h3><p>Bars mark compressive intervals. Orange marks slots with repeat hits. A negative gap means compression. The lines sample every 0.5 ms.</p></div><div><h3>Check the residual speed</h3><p>Position can cross zero at speed. Reset requires a free-motion bound of 10 µm or less. The pad rests at −50 V. <a href="#rest">What if power goes to zero?</a></p></div><div><h3>Count the whole stack</h3><p id="stackLimit"></p></div></div>
+<details><summary>See the four scored slots and energy assumptions</summary><div id="slotTable" class="hscroll"></div>
+<p>Six slots start with a soft command. The graph shows slots 4 and 5. The decision covers slots 2–5 on one mounting. Firm travel must reach 1.50 mm. Soft travel must land within 0.70–1.15 mm. Each slot needs one ordered touch, exit by 95 ms, at least 5 ms clear and at most 0.02 mm change from an earlier matching peak where available.</p>
+<p>The reset bound is √(y² + mv²/k) for the free receiver. The source pays gross electrical input less the recovered fraction of returned energy, averaged over the four scored slots. The load spring returns most of its stored energy. Receiver work here is the much smaller net transfer.</p>
+<p>Assumptions include an ordered 32 wt% network, chain step ratio 1.5, angular relaxation time 5 ms, coupled 9 g and 1 g bodies, a 250 µm initial gap, compression loss and 5 nm passive interlayers. No evidence establishes this combination in one material. <a href="POLAR.md">Read the model limits</a>.</p></details>
+</section>
+<section id="film" hidden>
+<div class="head"><div><div class="kicker">04 / Molecular inventory &nbsp; · &nbsp; Q31, 33, 44</div><h1>How much network is enough?</h1><p>Adding junctions increases the rubber stiffness but leaves less mass for the polar segments. Two design goals favor different mixtures.</p></div><aside>1,200 kg/m³ · 298.15 K<br>11.8 D · unit projection</aside></div>
+<div class="layout"><div class="pane">
+<div class="line"><h3 id="chemTitle">Travel at fixed size · mm</h3><span class="caption">Axial model</span></div>
+<div id="chemplot" class="chart tall" role="img" aria-label="Composition tradeoff, from 1 to 50 weight percent"></div>
+<div class="bar"><label for="fraction">Diacrylate mass fraction</label><output for="fraction" id="pct"></output></div>
+<input type="range" min="1" max="50" id="fraction" value="32">
+<div class="metrics" id="filmMetrics"></div></div>
+<div class="card"><fieldset><legend>Axial design goal</legend><div id="goal" class="radio"><button data-v="fixed_peak_mm">Max travel</button><button data-v="min_cm3">Min volume</button></div></fieldset>
+<div class="reading" id="chemResult" role="status"></div>
+<h3>Same inventory in shear</h3><p class="hint">See a separate static calculation at one of the seven tested mixtures.</p>
+<label for="steps">Chain step ratio</label><select id="steps"><option>1</option><option>1.1</option><option>1.2</option><option selected>1.5</option><option>2</option></select>
+<div id="traceResult"></div><p class="hint">A ratio of one is isotropic. Changing chain shape can alter both torque and shear stiffness.</p></div>
+</div>
+<div class="facts"><div><h3>Fixed versus adjustable size</h3><p>The fixed strip uses 50 mm of length and 5 cm³. The least volume allows length and area to change together for 1.5 mm of travel.</p></div>
+<div><h3>Shared mass</h3><p>Polarization assumes perfect alignment. The stiffness calculation assumes every junction is active. Competing sources of stiffness are excluded.</p></div>
+<div><h3>Missing phase test</h3><p>A preprint reports an electrical loop at 3 wt% crosslinker. No evidence here shows the polar phase at 32%, or a measured chain step ratio. <a href="POLAR.md">Trace energy</a></p></div></div>
+<div class="head rule"><div><div class="kicker">Molecular restraints &nbsp; · &nbsp; Q55–56, 61–64</div><h2>Does a third arm stop the core from turning?</h2><p>Compare the best sampled shape from each batch. Fix the three carbons of one acrylate or repeat that restraint on every arm.</p></div><aside>Isolated precursors<br>MMFF94 geometry</aside></div>
+<div class="layout"><div class="pane">
+<div class="line"><h3 id="structureName"></h3><div class="legend"><span><i class="dot" style="background:#294952"></i>C</span><span><i class="dot" style="background:#376cb7"></i>N</span><span><i class="dot" style="background:#bc422d"></i>O</span><span><i class="dot"></i>F</span><span><i class="held"></i>Held</span></div></div>
+<div id="structure" role="img" aria-label="Molecule with restrained carbon atoms highlighted"></div>
+<div class="bar"><label for="orbit">View about the core axis</label><output id="turn" for="orbit"></output></div>
+<input type="range" min="-180" max="180" value="25" id="orbit">
+<div class="metrics" id="atomMetrics"></div>
+<p class="hint">Drag left or right to rotate the view. The sites are fixed in the calculation. Hydrogen atoms are hidden. Springs are in kJ per mole per radian squared.</p>
+</div><div class="card">
+<label for="graphChoice">Precursor</label><select id="graphChoice"><option value="J3">J3 · three arms</option><option value="J2">J2 · two arms</option><option value="RFM-5">RFM-5 · one arm</option><option value="RFM-4">RFM-4</option><option value="RFM-6">RFM-6</option><option value="aryl-ether">Aryl ether</option><option value="no-CN">Nitrile replaced by H</option></select>
+<fieldset><legend>Geometry from 24 starts</legend><div class="radio" id="seed"><button data-v="0">Batch A</button><button data-v="1">Batch B</button></div></fieldset>
+<label for="grip">Arm restraints</label><select id="grip"><option value="0">All arms</option><option value="1">First arm</option><option value="2">Second arm</option><option value="3">Third arm</option></select>
+<fieldset><legend>Fixed charges</legend><div class="radio" id="charges"><button data-v="0">MMFF94</button><button data-v="1">Gasteiger</button></div></fieldset>
+<div class="reading" id="atomRead" role="status"></div>
+<p class="hint">This is a local curvature test on a neutral molecule. Cure, neighbors and mobile anchors could change every spring. <a href="JUNCTIONS.md">See the movable supports</a>.</p></div></div>
+</section>
+<section id="rotor" hidden>
+<div class="head"><div><div class="kicker">05 / Molecular geometry &nbsp; · &nbsp; Q34–35, 40</div><h1>What if the molecule swivels?</h1><p>Hold both terminal carbons and allow the supporting ring to turn. The dipole projection that changes with their separation is the part that can help.</p></div><aside>Two-terminal probes<br>−10 to +10 MV/m</aside></div>
+<div class="layout"><div class="pane"><div class="line"><h3>Signed response · pm/V</h3><span class="caption">Zero bias</span></div>
+<div id="rotorBars" role="img" aria-label="Signed shortening derivative for seven attachment and field controls"></div>
+<div id="rotorMetrics" class="metrics"></div></div>
+<div class="card"><label for="constraint">Molecular boundary</label><select id="constraint"><option value="0">N2-35 · ring fixed</option><option value="1" selected>N2-35 · axial swivel</option><option value="2">N2-35 · field at 45°</option><option value="3">N2-35 · transverse field</option><option value="4">N2-35 · 10% reversed</option><option value="5">N2-35 · 50% reversed</option><option value="6">N2-45 · axial control</option></select>
+<div class="reading" id="rotorRead" role="status"></div>
+<svg viewBox="0 0 320 146" width="100%" role="img" aria-label="Schematic of the loading chord, field and free swivel"><defs><marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3" orient="auto"><path d="M0 0 6 3 0 6Z" fill="#a5431c"/></marker></defs>
+<g stroke="#183b44" fill="none" stroke-width="2"><path d="M26 72H293" stroke="#809a99" stroke-dasharray="5 4"/><path d="M35 72 109 36 210 103 283 72" stroke-width="4"/><circle cx="35" cy="72" r="5" fill="#183b44"/><circle cx="283" cy="72" r="5" fill="#183b44"/><circle cx="109" cy="36" r="5" fill="#fff"/><circle cx="210" cy="103" r="5" fill="#fff"/><ellipse id="spin" cx="160" cy="72" rx="21" ry="57" stroke="#006c64" stroke-dasharray="4 4"/><path d="M159 72h114" id="fieldArrow" stroke="#a5431c" stroke-width="2" marker-end="url(#arrow)"/></g><g fill="#52676d" font-size="13"><text x="8" y="94">end A</text><text x="268" y="94">end B</text><text x="218" y="135" fill="#a5431c">field axis</text></g></svg>
+<p class="hint">Schematic constraint only. Negative means extension for increasing field. Reverse the drive to pull.</p></div></div>
+<div class="facts"><div><h3>The changing distance</h3><p>Positive shortening is minus terminal distance divided by mean distance. At zero stress, its covariance with the field projection determines the derivative.</p></div><div><h3>The missing sign</h3><p>A transverse field or equal head populations cancels the first derivative here. A response even in field can remain.</p></div><div><h3>What was calculated?</h3><p>Static sizing with a rising load, a 10.742 MPa host and 50 kPa preload. No measured mobility or bulk phase. <a href="MOLECULES.md">Probe calculations</a></p></div></div></section>
+<section id="skin" hidden>
+<div class="head"><div><div class="kicker">06 / Opening work &nbsp; · &nbsp; Q21–22, 29</div><h1>One pull can hide two surfaces</h1><p>Find the speed where two different adhesion laws give the same withdrawal trace. Then compare what happens after charge cutoff.</p></div><aside>20 µm interaction range<br>10 mm² assumed area</aside></div>
+<div class="layout"><div class="pane"><div class="line"><h3>Opening work · µJ</h3><div class="legend"><span><i></i>Surface A</span><span><i class="alt"></i>Surface B</span></div></div>
+<div id="adhplot" class="chart tall" role="img" aria-label="Two work curves crossing at one millimetre per second"></div>
+<div class="bar"><label for="speed">Withdrawal speed</label><output id="rate" for="speed"></output></div><input type="range" id="speed" min="0" max="400" step="1" value="100">
+<div class="metrics" id="skinMetrics"></div></div>
+<div class="card"><fieldset><legend>Command on the reference pad</legend><div id="profile" class="radio three"><button data-v="hold">Hold</button><button data-v="shoulder">Shoulder</button><button data-v="scaled">Scaled</button></div></fieldset>
+<div id="pullResult" class="reading" role="status"></div><div id="releaseTable"></div>
+<p class="hint">Late hits start after the 45 ms cutoff. “Inside” means the receiver remains within interaction range at 100 ms. Moving the speed slider does not change the pulse simulations.</p></div></div>
+<div class="facts"><div><h3>Same curve at 1 mm/s</h3><p>The scale is W + L v/(v + 1) for speed in mm/s. A uses 0.50 and 0.50 µJ. B uses 0.25 and 1.00 µJ. The spatial shape is identical.</p></div><div><h3>Same mounting</h3><p>Two commanded charges, 75 and 100 µC, share a 100 µm gap and 1 N s/m damping. The table shows the second pulse. This electrical reference is distinct from the shear stack.</p></div><div><h3>One more observation</h3><p>Record both directions, several speeds and the complete gap after unloading. Force returning to zero does not establish separation. <a href="CONTACT.md">Release tests</a></p></div></div></section>
+<section id="hold" hidden>
+<div class="head"><div><div class="kicker">07 / Supported load transfer &nbsp; · &nbsp; Q4, 19–20</div><h1>Who carries the last newton?</h1><p>The arm has already taken almost all the load. Vary the remaining force deficit and watch the joint settle after the restraint lets go.</p></div><aside>40 mm moment arm<br>176.58 N total load</aside></div>
+<div class="layout"><div class="pane"><div class="line"><h3>Angular deflection · degrees</h3><div class="legend"><span><i></i>Joint</span><span><i class="alt"></i>0.2° limit</span></div></div>
+<div id="armplot" class="chart tall" role="img" aria-label="Small-angle motion over 350 milliseconds"></div><div class="bar"><label for="deficit">Force still to transfer</label><output id="shortfall" for="deficit"></output></div><input id="deficit" type="range" min="0" max="20" step=".1" value="10">
+<div id="holdMetrics" class="metrics"></div></div>
+<div class="card"><fieldset><legend>Release schedule</legend><div class="radio three" id="transfer"><button data-v="step">Step</button><button data-v="complete">50 ms</button><button data-v="staged">Staged</button></div></fieldset>
+<div id="armResult" class="reading" role="status"></div><div id="armRows"></div>
+<p class="hint">The staged schedule still carries 4.8% of the shortfall at 50 ms and finishes at 100 ms. It cannot meet a requirement of complete release at 50 ms.</p></div></div>
+<div class="facts"><div><h3>Holding comes first</h3><p>In the separate 60 s bonded-overlap example, the 2° travel allowance has only 0.72 µm left. The assumed overlap need not engage in reality.</p></div><div><h3>Force, measured directly</h3><p>Control against the remaining force on the original support. Inferring it from the initial position can miss creep.</p></div><div><h3>An ideal linear joint</h3><p>0.204 kg m² inertia, 160 N m/rad stiffness and 0.2 damping ratio. Scaling with force is exact for these equations. <a href="CONTACT.md">Derivation and checks</a></p></div></div></section>
+<section id="rest" hidden>
+<div class="head"><div><div class="kicker">08 / After the last touch &nbsp; · &nbsp; Q49–52</div><h1>Zero volts, one more hit</h1><p>Two mountings pass the same soft and firm test. Only one stays clear when the voltage goes to zero.</p></div><aside>10% adhesion B · 60 ms<br>50 nm passive layers</aside></div>
+<div class="layout"><div class="pane">
+<div class="line"><h3 id="idleTitle">Compression · N</h3><div class="legend"><span><i class="alt"></i>−50 V rest</span><span><i></i>0 V rest</span></div></div>
+<div id="idleplot" class="chart tall" role="img" aria-label="Last firm command followed by 200 milliseconds of shutdown"></div>
+<div id="idleTime" class="cursor"></div>
+<input type="range" id="when" min="0" max="600" step="1" value="260" aria-label="Time through the last pulse and shutdown">
+<div class="metrics" id="idleMetrics"></div></div>
+<div class="card">
+<fieldset><legend>Trace</legend><div id="quantity" class="radio four"><button data-v="force_N">Force</button><button data-v="load_mm">Travel</button><button data-v="rail_V">Volts</button><button data-v="gap_um">Gap</button></div></fieldset>
+<label for="filmCase">Film and conduction</label><select id="filmCase"><option value="reference">Nominal · insulating</option><option value="reference_leaky">Nominal · conducting</option><option value="axial">Weaker · insulating</option><option value="axial_leaky">Weaker · conducting</option></select>
+<div class="reading" id="idleRead" role="status"></div>
+<div class="hscroll" id="idleTable"></div>
+<p class="hint">Power averages the four scored slots before shutdown. Source assumes 95% electrical return recovery. Receiver power is net.</p></div>
+</div>
+<div class="facts"><div><h3>Read the last 300 ms</h3><p>At 100 ms the orange rail begins a 20 ms taper to zero. The teal rail has already returned to zero. Both are held at zero for the final 180 ms. Negative gap means compression.</p></div>
+<div><h3>The cost of a neutral rest</h3><p>Set the same 250 µm gap at zero voltage. The original body then misses both travel targets. Double the active height and quadruple volume to recover them. Full adhesion B still fails reset.</p></div>
+<div><h3>Boundaries matter</h3><p>Weaker uses the axial dipole, less chain anisotropy and slower rotation. Conducting assumes 10⁻⁹ S/m in both media. A prescribed short leaves the open-circuit question unresolved. <a href="POLAR.md">All conditions</a></p></div></div>
+</section>
+<section id="packing" hidden>
+<div class="head"><div><div class="kicker">09 / Molecular packing &nbsp; · &nbsp; Q79–87</div><h1>Can the molecules turn around?</h1>
+<p>Compare the tightest contact in three periodic cells. Reversing a neighbor in place and letting it slide and rotate into its own position give very different answers.</p></div><aside>RFM-5 · 65 atoms each<br>8 Å spacing · 33.10 Å repeat</aside></div>
+<div class="layout"><div class="pane">
+<div class="line"><h3 id="contactName"></h3><span class="caption">Nearest periodic pair</span></div>
+<div id="cellPicture" class="molecular" role="img" aria-label="Two periodic neighbors and their closest atoms"></div>
+<div class="bar"><label for="cellSpin">Rotate the view</label><output id="cellAngle" for="cellSpin"></output></div>
+<input type="range" min="-180" max="180" value="-48" id="cellSpin">
+<div class="metrics" id="cellMetrics"></div>
+<p class="hint">Drag to rotate. Gold circles are the contact radii of the two limiting atoms. The distance uses all three dimensions. Projected circles can overlap in a clear cell.</p>
+</div><div class="card">
+<fieldset><legend>Placement</legend><div class="radio three" id="pose"><button data-v="parallel">Parallel</button><button data-v="fixed">Flip here</button><button data-v="opposite">Refit flip</button></div></fieldset>
+<fieldset><legend>Fixed conformation</legend><div class="radio" id="lattice"><button data-v="0">8191</button><button data-v="1">65537</button></div></fieldset>
+<div class="reading" id="cellRead" role="status"></div>
+<fieldset><legend>Charge estimate for both searches</legend><div class="radio" id="ions"><button data-v="0">MMFF94</button><button data-v="1">Gasteiger</button></div></fieldset>
+<div id="cellTable"></div>
+<p class="hint">Positive values favor parallel. The first row uses the two refitted placements. The second weights many allowed cells by energy. Neither uses the frozen flip.</p>
+</div></div>
+<div class="facts"><div><h3>Where is there room?</h3><p id="available"></p></div>
+<div><h3>A density penalty</h3><p>Widening the spacing from 6 to 8 Å keeps just 9/16 of the sites. Keeping the earlier polarization would give this looser arrangement an unearned advantage.</p></div>
+<div><h3>Two possibilities</h3><p>The frozen flip shows overlap. Refitting finds a different endpoint. Neither demonstrates a switching path. See <a href="PACKING.md">the search</a> or try using <a href="#pair">both orientations</a>.</p></div></div></section>
+<section id="pair" hidden>
+<div class="head"><div><div class="kicker">10 / Opposite moments &nbsp; · &nbsp; Q88–93</div><h1>Two opposite turns, one push</h1>
+<p>Reverse the electrical sign and the mechanical attachment together. Both turns can drive the pad in the same direction. Compare this idealized pair with an ordinary dielectric at matched travel.</p></div><aside>Two angles · insulated<br>10 Hz · weak B contact</aside></div>
+<div class="layout"><div class="pane">
+<div class="line"><h3 id="pairTitle"></h3><div class="legend" id="pairLegend"></div></div>
+<div id="pairChart" class="chart tall" role="img" aria-label="Counterrotation and the two matched pulse responses"></div>
+<div class="cursor" id="pairNow"></div>
+<input type="range" min="0" max="400" value="80" id="pairTick" aria-label="Time in the matched experiment">
+<div class="metrics" id="pairMetrics"></div>
+<p class="hint">Both pulses use the same mounted sample. Power averages four scored slots. Electrical recovery is 95%. The 48.03 V firm and 26.18 V soft commands belong to the pair.</p>
+</div><div class="card">
+<fieldset><legend>Matched traces</legend><div class="radio four" id="wavePair"><button data-v="angle">Angles</button><button data-v="load_mm">Travel</button><button data-v="force_N">Force</button><button data-v="volts">Volts</button></div></fieldset>
+<div class="stripe"><h3>Separate fixed drive test</h3><p class="hint">Hold the pair at 50 and 28.125 V. Pick a change to the material or contact below. The matched traces stay fixed.</p></div>
+<label for="variant">Condition</label><select id="variant"><option value="primary">Opposite signs · free to turn</option><option value="half">0.5 MPa angular lock</option><option value="axial">Weaker electric moment</option><option value="dilute">9/16 of the sites</option><option value="identical">Same attachment · opposite signs</option><option value="control">Same attachment · same sign</option><option value="fullB">Full B attraction</option><option value="weakA">Weak A attraction</option><option value="bare">Bare contact</option></select>
+<div class="reading" id="pairRead" role="status"></div>
+<div id="pairTable"></div>
+</div></div>
+<div class="facts"><div><h3>What could stop it?</h3><p>Turn one population against the other and the pair can work. If either attachment can take either sign at random, the linear signal disappears. Measure retention after the selecting bias is gone.</p></div>
+<div><h3>What is the cost?</h3><p>Most of the paired film’s source power goes into angular friction. The single polar film needs less at every common recovery fraction. <a href="#power">Compare the controls</a>.</p></div>
+<div><h3>Where chemistry enters</h3><p>The two-angle response is hypothetical. <a href="#near">One molecular geometry</a> gives the reversed mechanical sign in a different static model. <a href="PAIRS.md">See the distinction</a>.</p></div></div>
+<details><summary>Small-signal predictions for the 10 Hz film as lock stiffness increases</summary><div class="hscroll" id="pairLock"></div><p>The last column shows the fraction of angular loss remaining under optimal combined shear and electric forcing at fixed electric amplitude. These small-signal numbers describe an unloaded film.</p></details>
+</section>
+<section id="near" hidden>
+<div class="head"><div><div class="kicker">11 / Three-point attachment &nbsp; · &nbsp; Q99–110</div><h1>Where does the molecule take the load?</h1>
+<p>One hypothetical precursor, 96 calculated shapes. The three gold points are the centers of the bonds used to carry load. When they lie close to the dashed plane, the molecule can turn with little resistance.</p></div><aside>Near · 49 heavy atoms<br>Three equal springs · 500 k₀</aside></div>
+<div class="layout"><div class="pane">
+<div class="line"><h3 id="nearName"></h3><div class="legend"><span><i class="dot" style="background:#294952"></i>C</span><span><i class="dot"></i>F</span><span><i class="dot" style="background:#bc422d"></i>O</span><span><i class="dot" style="background:#376cb7"></i>N</span><span><i class="held"></i>Contact</span></div></div>
+<div id="nearPicture" class="molecular" role="img" aria-label="The three supported midpoints versus a transverse reference plane"></div>
+<div class="bar"><label for="nearSpin">Rotate the view</label><output id="nearAngle" for="nearSpin"></output></div>
+<input type="range" id="nearSpin" min="-180" max="180" value="30">
+<div class="metrics" id="nearMetrics"></div>
+<p class="hint">Drag to rotate. Hydrogen atoms are hidden. The dashed line is the unloaded mean plane seen edge on. The four numbers above are unloaded estimates in every view.</p>
+</div><div class="card">
+<label for="shape">Near geometry</label><select id="shape"></select>
+<fieldset><legend>External field charges</legend><div id="method" class="radio"><button data-v="mmff">MMFF94</button><button data-v="alternate">Gasteiger</button></div></fieldset>
+<div id="endpointControls"><fieldset><legend>Coordinates shown</legend><div class="radio" id="end"><button data-v="free">Unloaded</button><button data-v="loaded">1.5 mm load</button></div></fieldset></div>
+<div class="reading" id="nearRead" role="status"></div>
+<div id="shapeTest"></div>
+<p class="hint" id="nearHint"></p>
+</div></div>
+<div id="loadedPath" class="stripe">
+<div class="layout"><div class="pane">
+<div class="line"><h3>Travel of the receiving spring · mm</h3><div class="legend"><span><i></i>MMFF94</span><span><i class="alt"></i>Gasteiger</span></div></div>
+<div class="chart" id="nearLoad" role="img" aria-label="Static travel versus voltage for the two charge models"></div>
+<div class="bar"><label for="nearStep">Position along the imposed shear</label><output id="nearFraction" for="nearStep"></output></div>
+<input type="range" id="nearStep" min="0" max="8" value="8">
+<div id="loadMetrics" class="metrics"></div>
+</div><div class="card">
+<h3>What is being moved?</h3>
+<p class="hint">The model holds a 50 kPa preload at zero voltage. Then it crosses a 250 µm gap and compresses the contact before it can move the receiver. The field and voltage follow from force balance.</p>
+<div id="loadValues" class="stripe"></div>
+<p class="hint">Each point averages eight orientations. Only the final loaded coordinates for the first orientation are shown above. Moving this slider selects the readings below the graph.</p>
+<p class="hint"><a href="NEAR.md">Check the mechanical work and assumptions</a></p>
+</div></div></div>
+<div class="facts"><div><h3>A rare shape</h3><p>Only one of 144 new starts across three graphs had axial spread below 0.50 Å. Two starts were unresolved. The counts do not estimate a population in a solid. <a href="SHAPES.md">Read the search</a>.</p></div>
+<div><h3>A dry stack in the model</h3><p>The selected examples use 9,000 layers, 4.20 cm³ active volume, a perfectly oriented host and 43.845% junction volume. The supporting structure has no separate mass in this calculation.</p></div>
+<div><h3>The decisive uncertainty</h3><p>The spring locations are hypothetical. Curing changes the attachments. A little extra stiffness or a mix of shapes can erase the advantage. <a href="#mix">Test the mix</a>.</p></div></div>
+</section>
+<section id="mix" hidden>
+<div class="head"><div><div class="kicker">12 / Mixtures &nbsp; · &nbsp; Q111–113</div><h1>How many shapes have to cooperate?</h1>
+<p>Give two selected Near shapes a larger share of the film. Split the rest among 75 other eligible shapes. Change how the regions touch and how much extra stiffness they carry.</p></div><aside>1.5 mm target · 50 V screen<br>Linear extrapolation</aside></div>
+<div class="layout"><div class="pane">
+<div class="line"><h3 id="mixTitle"></h3><div class="legend"><span><i></i>MMFF94</span><span><i class="alt"></i>Gasteiger</span></div></div>
+<div class="chart tall" id="mixPlot" role="img" aria-label="Conditional mixture response at twelve tested compositions"></div>
+<div class="bar"><label for="pure">Share of selected regions</label><output id="pureValue" for="pure"></output></div>
+<input type="range" id="pure" min="0" max="11" value="10">
+<div class="metrics" id="mixMetrics"></div>
+<p class="hint">The horizontal axis spaces the tested mixtures equally to resolve small minorities. The last point has no other shapes. Each reading shows the worse of the two charge estimates.</p>
+</div><div class="card">
+<fieldset><legend>How regions meet</legend><div id="side" class="radio"><button data-v="side">Side by side</button><button data-v="stack">Stacked</button></div></fieldset>
+<label for="stiff">Additional passive modulus</label><select id="stiff"><option value="0">None</option><option value="1">0.5 MPa</option><option value="2">1 MPa</option></select>
+<fieldset><legend>Quantity to inspect</legend><div id="mixWhat" class="radio three"><button data-v="voltage">Volts</button><button data-v="max_field">Field</button><button data-v="imbalance">Balance</button></div></fieldset>
+<div id="mixRead" class="reading" role="status"></div>
+<h3>First share passing each test</h3>
+<div id="mixTable"></div>
+<p class="hint">Both charge estimates must pass on a finer grid with 0.1 percentage point steps. The strict test also limits imbalance, local field and local shear.</p>
+</div></div>
+<div class="facts"><div><h3>Sharing the load</h3><p>Side-by-side regions share shear and field. Stacked regions share stress and electric displacement, so a minority can see much more field than the bulk.</p></div>
+<div><h3>Screening conditions</h3><p>At most 50 V per layer, 5% axial imbalance, 10 MV/m local field change and 5% local shear change. These are research cutoffs. Large extrapolations can lie outside the linear regime.</p></div>
+<div><h3>What would decide it?</h3><p>Measure attachment geometry and stiffness after curing. These equal weights are a sensitivity test. <a href="#near">Inspect the two selected shapes</a> or <a href="NEAR.md">read the mixture model</a>.</p></div></div>
+</section>
+<section id="cage" hidden>
+<div class="head"><div><div class="kicker">13 / Molecular shape &nbsp; · &nbsp; Q117–156</div>
+<h1>What fits on three feet?</h1>
+<p>Swap the head on a rigid cage. A larger moment can come with fewer molecules per unit volume. The three orange bonds mark hypothetical attachment points.</p></div><aside>Isolated geometry<br>1,200 kg/m³ assumed</aside></div>
+<div class="layout"><div class="pane">
+<div class="line"><h3 id="headName"></h3><div class="legend"><span><i class="held"></i>Support</span><span><i class="dot" style="background:#376cb7"></i>N</span><span><i class="dot"></i>F</span><span><i class="dot" style="background:#bc422d"></i>O</span></div></div>
+<div class="molecular" id="cagePicture" role="img" aria-label="Molecule and three marked support bonds"></div>
+<div class="bar"><label for="headTurn">Drag or rotate</label><output for="headTurn" id="headAngle"></output></div>
+<input type="range" id="headTurn" min="-180" max="180" value="-19">
+<div class="metrics" id="cageValues"></div>
+</div><aside class="card">
+<label for="headGroup">Cage and head</label>
+<select id="headGroup">
+<option value="CN">CN · cyano</option><option value="F">F · fluorine</option><option value="CF3">CF₃ · trifluoromethyl</option><option value="YCN">YCN · cyanoethynyl</option><option value="TC">TC · tricyanomethyl</option><option value="PhCN">PhCN · cyanophenyl</option><option value="ArF">ArF · fluorinated ring</option><option value="A3">A3 · long reference</option>
+</select>
+<h3>Moment along the support normal</h3>
+<div id="dipoleMeters"></div>
+<p class="hint">Two charge estimates and a separate electronic calculation on the same geometry. The scale ends at 13 D.</p>
+<div class="reading" id="headReading" role="status"></div>
+<div id="initialFilm"></div>
+<p class="hint" id="headContext"></p>
+</aside></div>
+<div class="facts"><div><h3>Read the drawing</h3><p>The dashed line is the support plane in side view. Hydrogens are hidden. No reaction or attachment strength is assumed by highlighting a bond.</p></div>
+<div><h3>What makes CN useful?</h3><p>The small nitrile head makes the transverse moment negligible. The weaker charge estimate still misses 50 V in the first layout. <a href="AXIAL.md">See the seven-head comparison</a>.</p></div>
+<div><h3>Order could erase the gain</h3><p>Putting two molecules side by side can cancel the dipole. <a href="#crystal">Compare the CN packings</a> or <a href="#stack">try a different stack length</a>.</p></div></div>
+</section>
+<section id="crystal" hidden>
+<div class="head"><div><div class="kicker">14 / Two-molecule cells &nbsp; · &nbsp; Q184–199</div>
+<h1>Can a crystal pull on its own?</h1>
+<p>Compare the lowest-energy local structures found from the same starting positions. Switch the alignment, then check which way the energy, travel and electrical response change.</p></div><aside>72 matched starts<br>298.15 K thermal scale</aside></div>
+<div class="layout"><div class="pane">
+<div class="line"><h3 id="crystalName"></h3><div class="legend"><span><i class="dot" style="background:#294952"></i>Carbon</span><span><i class="dot" style="background:#376cb7"></i>Nitrile nitrogen</span></div></div>
+<div id="crystalPicture" class="molecular" role="img" aria-label="Two CN molecules in a periodic local energy minimum"></div>
+<div class="bar"><label for="pairRoll">Rotate around the first axis</label><output id="pairAngle" for="pairRoll"></output></div>
+<input type="range" id="pairRoll" min="-180" max="180" value="-15">
+<div class="metrics" id="crystalValues"></div>
+<p class="hint">Direct linear upper estimates at 10 MV/m. Travel uses 75 mm and the energy uses 5 cm³. Each column gets its own favorable direction. Target travel is 1,500 µm with 0.933 mJ in the receiver.</p>
+</div><aside class="card">
+<fieldset><legend>Molecular alignment</legend><div class="radio" id="polarity"><button data-v="0">Polar pair</button><button data-v="1">Opposing pair</button></div></fieldset>
+<fieldset><legend>Short-range potential</legend><div class="radio" id="packingLaw"><button data-v="0">Buffered 14–7</button><button data-v="1">Simple 12–6</button></div></fieldset>
+<fieldset><legend>Atomic charges</legend><div class="radio" id="chargeLaw"><button data-v="0">MMFF94</button><button data-v="1">Gasteiger</button></div></fieldset>
+<h3>Preference for opposing dipoles</h3>
+<div id="orderingMeters"></div>
+<p class="hint">In thermal units per molecule. The last bar gives a fully polar pair the full field advantage.</p>
+<div class="reading" id="crystalRead" role="status"></div>
+<div id="crystalInfo"></div>
+</aside></div>
+<div class="facts"><div><h3>A local comparison</h3><p>Each view shows two neighboring sites from one model packing. Hydrogens are hidden. The harmonic correction includes small collective vibrations. Defects and molecular jumps are outside it.</p></div>
+<div><h3>Force is only half the story</h3><p>A stiff polar crystal can press hard and still move very little. The opposing geometry can respond electrically while losing its linear stroke. <a href="PIEZO.md">Inspect the reciprocity check</a>.</p></div>
+<div><h3>Another path to motion</h3><p>The proposed mechanism cuts the solid into strips and lets them turn on supports. That adds sliding interfaces and stored stress. <a href="#stack">Test the conditional stack</a>.</p></div></div>
+</section>
+<section id="stack" hidden>
+<div class="head"><div><div class="kicker">15 / Supported strips &nbsp; · &nbsp; Q156–179</div>
+<h1>Can a longer stack help?</h1>
+<p>Pick an active length and spring bias. Each point must lift the same receiver through 1.5 mm in both strip widths and both charge models. Each case gets a separate voltage command.</p></div><aside>Ideal stress cancellation<br>50 V · 10 MV/m screens</aside></div>
+<div class="layout"><div class="pane">
+<div class="line"><h3>Return spring bias · kPa</h3><div class="legend"><span><i></i>Inside limits</span><span><i class="alt"></i>Outside limits</span></div></div>
+<div id="mapGrid" role="img" aria-label="Passing combinations of active length and spring bias"><canvas id="gridCanvas"></canvas></div>
+<div class="bar"><label for="activeLength">Active length</label><output id="lengthValue" for="activeLength"></output></div>
+<input type="range" id="activeLength" min="0" max="20" value="11">
+<div class="bar"><label for="springBias">Return spring bias</label><output id="biasValue" for="springBias"></output></div>
+<input type="range" id="springBias" min="0" max="200" value="159">
+<div class="metrics" id="mountMetrics"></div>
+</div><aside class="card">
+<fieldset><legend>Active volume</legend><div class="radio" id="capacity"><button data-v="0">4.20 cm³</button><button data-v="1">5.00 cm³</button></div></fieldset>
+<fieldset><legend>Sliding stiffness</legend><div class="radio" id="sliding"><button data-v="0">Free slide</button><button data-v="1">10¹³ Pa/m</button></div></fieldset>
+<div class="reading" id="stackRead" role="status"></div>
+<div class="fine"><h3>Best common setting</h3><button id="bestPoint" class="inset">Select best</button></div>
+<div id="stackInfo"></div>
+<p class="hint">The spring release and receiver energy refer to the best point for this volume and stiffness. The spring must be recharged on return.</p>
+</aside></div>
+<div class="facts"><div><h3>What was granted?</h3><p>A perfect opposing stress is supplied separately for every model. Its required size varies from 34 to 123 MPa. No chemistry or mounting has supplied it. <a href="CENTER.md">Read the energy balance</a>.</p></div>
+<div><h3>What was tested?</h3><p>The map includes all 4,221 sampled settings for the selected volume and sliding stiffness. Choose a point by tapping it or moving the sliders. A pass is static and model-dependent.</p></div>
+<div><h3>What may stop it?</h3><p>Relative motion can lock where surfaces deform. The direct crystal has a short stroke. <a href="SURFACE.md">Inspect the sliding calculation</a> or <a href="#crystal">return to the molecules</a>.</p></div></div>
+</section>
+</main>
+<footer><span>Estimated calculations · No specimens or safety ratings</span><div><a href="README.md">Decisions</a><a href="PORTFOLIO.md">All proposals</a><a href="REPLAY.md">Replay</a></div></footer>
+<script type="application/json" id="inputs">@@INPUTS@@</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),data=JSON.parse($('inputs').textContent);
+const ink='#132e38',teal='#006c64',orange='#a5431c',line='#ccd7ce';
+let active='power',u={duration:String(data.preferred),mode:'load_mm',goal:'fixed_peak_mm',profile:'shoulder',transfer:'staged',quantity:'force_N',permittivity:'normal',compareWave:'load_mm',observable:'travel',seed:'0',charges:'0',pose:'parallel',lattice:'0',ions:'0',side:'side',mixWhat:'voltage',wavePair:'angle',end:'free',method:'mmff',packingLaw:'0',chargeLaw:'0',polarity:'0',capacity:'0',sliding:'0'};
+const f=(x,n=2)=>Number(x).toFixed(n),pct=x=>f(x*100,0)+'%',max=x=>Math.max(...x);
+function metric(label,val,unit=''){return '<div><span>'+label+'</span><b>'+val+' <small>'+unit+'</small></b></div>'}
+function value(label,val,unit=''){return '<div class="value"><span>'+label+'</span><b>'+val+' <small>'+unit+'</small></b></div>'}
+function status(id,ok,title,body){const box=$(id);box.classList.toggle('warn',!ok);box.innerHTML='<strong>'+title+'</strong><p>'+body+'</p>'}
+function table(head,rows){return '<table><thead><tr>'+head.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(row=>'<tr>'+row.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function graph(id,series,c){
+  const el=$(id),w=el.clientWidth,h=el.clientHeight,A=w<440?39:46,R=w-10,T=22,B=h-28;
+  if(w<=A+10||h<=T+28)return;
+  const x=t=>A+(R-A)*(t-(c.xmin||0))/(c.to-(c.xmin||0)),y=t=>B-(B-T)*(t-c.min)/(c.max-c.min);
+  let a='<svg viewBox="0 0 '+w+' '+h+'" aria-hidden="true">';
+  const rule=(x1,y1,x2,y2,color,dash='',wide=1)=>'<line x1="'+x1+'" x2="'+x2+'" y1="'+y1+'" y2="'+y2+'" stroke="'+color+'" stroke-width="'+wide+'" stroke-dasharray="'+dash+'"/>';
+  const label=(xx,yy,val,end='middle',cl='')=>'<text x="'+xx+'" y="'+yy+'" text-anchor="'+end+'" class="'+cl+'">'+val+'</text>';
+  for(const [left,right,bottom,top] of c.boxes||[])a+='<rect x="'+x(left)+'" width="'+(x(right)-x(left))+'" y="'+y(top)+'" height="'+(y(bottom)-y(top))+'" fill="#e2f0e9"/>';
+  for(const n of c.yticks){
+    a+=rule(A,y(n),R,y(n),n===0?'#a2b5aa':'#e4e7e1')+label(A-7,y(n)+4,c.ytick?c.ytick(n):n,'end');
+  }
+  for(const n of c.xticks){
+    if(n!==(c.xmin||0) && n!==c.to) a+=rule(x(n),T,x(n),B,'#e5e8e1','2 4');
+    a+=label(x(n),B+18,c.tick?c.tick(n):n===c.to?n+' '+c.unit:n,n===c.to?'end':'middle');
+  }
+  for(const [n,col,until] of c.guide||[])a+=rule(A,y(n),until?x(until):R,y(n),col,'6 4',1.5);
+  if(c.rest)a+=rule(x(100),T-4,x(100),B,'#8fa39a','4 3')+label(x(50),12,'FIRM · 06','middle','band')+label(x(200),12,'SHUTDOWN','middle','band');
+  if(c.pair)a+=rule(x(100),T-4,x(100),B,'#8fa39a','4 3')+label(x(50),12,'FIRM · 04','middle','band')+label(x(150),12,'SOFT · 05','middle','band');
+  if(c.caption)a+=label(A,12,c.caption,'start','band');
+  for(const s of series){
+    const path=s.values.map((v,i)=>(i?'L':'M')+f(x(s.xs?s.xs[i]:i*s.dx),2)+' '+f(y(v),2)).join('');
+    a+='<path d="'+path+'" stroke="'+s.color+'" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    if(c.dots)for(const [i,v] of s.values.entries())a+='<circle class="marker" cx="'+x(s.xs?s.xs[i]:i*s.dx)+'" cy="'+y(v)+'" r="3" stroke="'+s.color+'"/>';
+  }
+  if(c.cross){
+    const [at,level]=c.cross;
+    a+=rule(x(at),y(level),x(at),B,ink,'3 4')+'<circle class="cross" cx="'+x(at)+'" cy="'+y(level)+'" r="4"/>';
+  }
+  if(c.cursor!=null){
+    a+=rule(x(c.cursor),T,x(c.cursor),B,'#50656a','3 3');
+    for(const [index,q] of (c.ys||[]).entries())a+='<circle cx="'+x(c.cursor)+'" cy="'+y(q)+'" r="4.6" fill="'+series[index].color+'" stroke="white" stroke-width="1.6"/>';
+  }
+  el.innerHTML=a+'</svg>';
+  if(c.pair && id==='wave')$('track').style.setProperty('--chart-left',A+'px');
+  el.onpointerdown=c.pick?e=>{
+    const pos=Math.min(1,Math.max(0,(e.clientX-el.getBoundingClientRect().left-A)/(R-A)));
+    c.pick(pos);
+  }:null;
+}
+function updateBill(){
+  const i=+$('conductivity').value,r=data.bills.cases[i],p=r.polar,q=r[u.permittivity],x=+$('credit').value;
+  const price=(s,k)=>1000*(s.gross_W-k*.01*s.returned_W);
+  const a=price(p,x),b=price(q,x),slope=q.returned_W-p.returned_W;
+  const cut=Math.abs(slope)<1e-10?NaN:100*(q.gross_W-p.gross_W)/slope;
+  const inside=cut>=0&&cut<=100, crossing=inside?f(cut,1)+'%':'None';
+  const largest=Math.max(price(p,0),price(q,0)),step=Math.ceil(largest/500)*100;
+  const y=Array.from({length:6},(_,j)=>step*j);
+  graph('billplot',[p,q].map((s,j)=>({values:[price(s,0),price(s,100)],dx:100,color:j?orange:teal})),
+    {min:0,max:max(y),to:100,unit:'%',yticks:y,xticks:[0,25,50,75,100],cursor:x,ys:[a,b],
+      caption:inside?'EQUAL POWER AT '+crossing:'NO CROSSING IN THIS RANGE',cross:inside?[cut,price(p,cut)]:null,
+      pick:t=>{$('credit').value=Math.round(100*t);updateBill()}});
+  $('creditValue').textContent=x+'%';
+  $('credit').setAttribute('aria-valuetext',x+'% recovered. Polar '+f(a,1)+' milliwatts. Ordinary '+f(b,1)+' milliwatts.');
+  $('billMetrics').innerHTML=metric('Polar shear',f(a,1),'mW')+metric('Ordinary',f(b,1),'mW')+metric('Equal power',crossing)+metric('Peak mismatch',f(p.mismatch_mm*1000,2),'µm');
+  const title=Math.abs(a-b)<.05?'Equal to display precision':(a<b?'Polar shear':'Ordinary dielectric')+' saves '+f(Math.abs(a-b),1)+' mW';
+  status('billRead',a<=b,title,inside?'Below '+crossing+' recovery, polar shear draws less. Above it, the ordinary film draws less.':'Polar shear draws less across the full recovery range in this case.');
+  const cost=key=>[f(p[key]*1000,1),f(q[key]*1000,1)];
+  const voltage=data.bills.waves;
+  $('billTable').innerHTML=table(['Quantity','Polar','Ordinary'],[['Gross mW',...cost('gross_W')],['Returned mW',...cost('returned_W')],['Joule mW',...cost('joule_W')],['Peak V',f(max(voltage.polar.volts),2),f(u.permittivity==='normal'?max(voltage.ordinary.volts):data.bills.high,2)]]);
+  if($('referencePanel').open){
+    const key=u.compareWave, v=key==='volts',lo=key==='load_mm'?-.12:0;
+    graph('comparison',['polar','ordinary'].map((k,j)=>({values:voltage[k][key],dx:.5,color:j?orange:teal})),
+      {min:lo,max:v?260:2,to:200,unit:'ms',yticks:v?[0,50,100,150,200,250]:[0,.5,1,1.5,2],xticks:[0,50,100,150,200],pair:true});
+    const cols=['polar','ordinary'].map(k=>data.bills.reference[k]);
+    $('comparisonTable').innerHTML=table(['Insulating','Polar','Ordinary'],[
+      ['Firm compression · ms',...cols.map(v=>f(v.peaks[2].compression_ms))],
+      ['Soft compression · ms',...cols.map(v=>f(v.peaks[3].compression_ms))],
+      ['Peak force · N',...cols.map(v=>f(v.peaks[2].force_N,3))],
+      ['Receiver · µW net',...cols.map(v=>f(v.load_W*1e6,1))]]);
+  }
+}
+function updateRegion(){
+  const i=+$('count').value, rows=data.regions,r=rows[i],j=+$('frequency').value,k=u.observable;
+  const trav=k==='travel',loss=k==='residual',hz=r.primary[j].hz;
+  $('frequencyControls').hidden=trav;
+  $('countValue').textContent=r.N;
+  $('count').setAttribute('aria-valuetext',r.N+' sites per region');
+  const columns=trav?['reference','axial']:['primary','slow'];
+  const vals=columns.map(name=>rows.map(q=>trav?q[name]:q[name][j][k]*(loss?100:1)));
+  const a=vals[0][i], b=vals[1][i], left=trav?'11.8 D':'Volume drag',right=trav?'9.946 D':'Extra drag';
+  const title=trav?'Static receiver travel · mm':loss?'Loss left at the minimum · %':'Charge slope magnitude · mC/m²';
+  $('regionTitle').textContent=title;
+  $('regionLegend').innerHTML='<span><i></i>'+left+'</span><span><i class="alt"></i>'+right+'</span>';
+  const ymax=Math.max(max(vals[0]),max(vals[1]));
+  const step=trav ? .5 : loss ? 20 : ymax>10 ? 4 : ymax>5 ? 2 : ymax>1 ? 1 : .2;
+  const ticks=Array.from({length:6},(_,j)=>+f(step*j,1));
+  const narrow=$('regionplot').clientWidth<410;
+  graph('regionplot',vals.map((v,j)=>({values:v,dx:1,color:j?orange:teal})),
+    {min:0,max:max(ticks),to:8,yticks:ticks,xticks:narrow?[0,2,4,6,8]:[0,1,2,3,4,5,6,7,8],tick:v=>2**v,
+     caption:trav?'SITES PER REGION · 50 V':'SITES PER REGION · '+hz+' Hz',guide:trav?[[1.5,ink]]:loss?[[36,ink]]:[],
+     dots:true,cursor:i,ys:[a,b],pick:t=>{$('count').value=Math.round(t*8);updateRegion()}});
+  const suffix=trav?'mm':loss?'%':'mC/m²',digits=trav?3:loss?2:3;
+  $('regionMetrics').innerHTML=metric(left,f(a,digits),suffix)+metric(right,f(b,digits),suffix)+metric('Zero-field order',f(100*r.order,1)+'%')+metric('Region size',r.N,r.N===1?'site':'sites');
+  if(trav){
+    status('regionRead',a>=1.5,a>=1.5?'The nominal case clears 1.5 mm':'The nominal case falls short','At the lower firm voltage from the power comparison, the same group reaches '+f(r.matched,3)+' mm.');
+    $('regionTable').innerHTML=table(['Static travel','mm'],[['Nominal · 50 V',f(a,3)],['Axial · 50 V',f(b,3)],['Nominal · 40.85 V',f(r.matched,3)],['Restricted · 50 V',f(r.sector,3)]]);
+    $('regionHint').textContent='The restricted case keeps the director in one hemisphere with a symmetric anchoring energy. Both cases use a 250 µm gap. The dashed line marks 1.5 mm.';
+  }else{
+    const msg=loss?'The dashed 36% line is the earlier example with 10% reversed patches. The two curves here have no such patches.':'Measure current under forced shear and stress under an electric drive at the same frequency.';
+    status('regionRead',true,loss?'Thermal motion leaves a residual':'Charge and motion share a slope',msg);
+    $('regionTable').innerHTML=table(['At '+hz+' Hz','Volume','Extra'],[['|e| · mC/m²',...columns.map(c=>f(r[c][j].e,3))],['Loss left · %',...columns.map(c=>f(100*r[c][j].residual,3))]]);
+    $('regionHint').textContent='Volume drag is proportional to region volume. Extra drag multiplies it by the cube root of the site count. Both give the same equilibrium slope of '+f(r.static,3)+' mC/m².';
+  }
+}
+function updateTouch(){
+  const d=data.pad[u.duration][$('cover').value],v=d.wave,i=+$('time').value,t=i/2,key=u.mode;
+  const firm=d.states[2],soft=d.states[3],on=key==='load_mm',gap=key==='gap_um';
+  $('plotName').textContent=on?'Receiver travel · mm':gap?'Gap · µm':'Compressive force · N';
+  $('legend').innerHTML=on?'<span><i></i>Receiver</span><span><i class="zone"></i>Peak targets</span>':'<span><i></i>'+(gap?'Signed gap':'Compression')+'</span>';
+  const vals=v[key],lower=on?-.25:gap?Math.floor(Math.min(...vals)/50)*50:0;
+  const upper=on?2:gap?Math.ceil(max(vals)/50)*50:Math.max(2,Math.ceil(max(vals)));
+  const yt=on?[0,.5,1,1.5,2]:gap?[lower,0,Math.round(upper/2),upper]:[0,upper/2,upper];
+  graph('wave',[{values:vals,dx:.5,color:teal}],{min:lower,max:upper,to:200,unit:'ms',yticks:yt,xticks:[0,50,100,150,200],pair:true,
+    boxes:on?[[0,100,1.5,2],[100,200,.7,1.15]]:[],guide:on?[[1.5,'#637479',100]]:gap?[[0,orange]]:[],
+    cursor:t,ys:[vals[i]],pick:p=>{$('time').value=Math.round(p*400);updateTouch()}});
+  let bars='<em>HITS</em><span class="tick"></span>';
+  for(const [slot,r] of [firm,soft].entries()){
+    r.entries_ms.forEach((at,j)=>{const end=r.departures_ms[j]??100;
+      bars+='<i class="'+(r.entries_ms.length>1?'double':'')+'" style="left:'+((slot*100+at)/2)+'%;width:'+((end-at)/2)+'%" title="Compression '+f(at)+'–'+f(end)+' ms within slot"></i>';
+    });
+  }
+  $('track').innerHTML=bars;
+  $('cursor').innerHTML='<span>'+f(t,1)+' ms</span> <span>'+f(v.load_mm[i],3)+' mm</span> <span>'+f(v.gap_um[i],1)+' µm gap</span> <span>'+f(v.applied_MVm[i],2)+' MV/m</span>';
+  $('time').setAttribute('aria-valuetext',f(t,1)+' milliseconds, '+f(v.load_mm[i],3)+' millimetres of travel');
+  $('touchMetrics').innerHTML=metric('Firm peak',f(firm.peak_mm,3),'mm')+metric('Soft peak',f(soft.peak_mm,3),'mm')+metric('Hits in pair',firm.entries_ms.length+soft.entries_ms.length)+metric('Worst reset',f(d.worst_um),'µm');
+  const reasons=[];
+  if(d.states.some(s=>s.entries_ms.length>1))reasons.push('an extra hit');
+  else if(d.states.some(s=>!s.sequence))reasons.push('incomplete separation');
+  if(d.states.some(s=>!s.stroke))reasons.push('travel outside target');
+  if(d.states.some(s=>!s.repeat))reasons.push('unequal repeated peaks');
+  if(d.states.some(s=>!s.reset))reasons.push('excess terminal displacement');
+  if(d.worst_um>10)reasons.push('residual energy above the bound');
+  const title=d.strict?'All four slots pass the model':d.cleared?'Position passes, energy misses':'The cycle misses the task';
+  status('touchStatus',d.strict,title,d.strict?'One hit per slot. The worst free-motion bound leaves '+f(10-d.worst_um)+' µm of margin.':'The run shows '+reasons.join(' and ')+'.');
+  const rec=+$('recovery').value;
+  $('rec').value=rec+'%';
+  $('touchPower').innerHTML=value('Mean source power',f((d.gross-rec*d.returned/100)*1000,1),'mW')+value('Angular heat',f(d.angular_W*1000,1),'mW')+value('Net to receiver',f(d.load_W*1e6,1),'µW');
+  $('stackLimit').textContent='At 5 nm per passive face, this case reaches '+f(d.interlayer_MVm,0)+' MV/m in the interlayer and '+f(d.peak_A*1000,1)+' mA on the rails. Neither is a hardware rating.';
+  $('slotTable').innerHTML=table(['Slot','Peak mm','Entry ms','Final exit ms','End µm','Bound µm','Strict'],d.states.map(s=>[s.cycle+' · '+s.level,f(s.peak_mm,3),s.entries_ms.map(t=>f(t)).join(', '),s.ends_ms.length?f(s.ends_ms.at(-1)):'None',f(s.end_um),f(s.R_um),s.strict?'Pass':'Miss']));
+}
+function molecule(){
+  const k=$('graphChoice').value,g=data.probes[k],r=g.cases[+u.seed],picker=$('grip');
+  Array.from(picker.options).forEach((opt,i)=>{opt.disabled=opt.hidden=i>=r.modes.length});
+  if(+picker.value>=r.modes.length)picker.value='0';
+  picker.disabled=r.modes.length===1;
+  const m=r.modes[+picker.value],label=u.seed==='0'?'A':'B',q=+u.charges;
+  const degrees=+$('orbit').value,held=new Set(m.held);
+  drawModel('structure',g,r.xyz,degrees,held);
+  $('structure').setAttribute('aria-label',k+', batch '+label+', '+held.size+' fixed carbon atoms. '+degrees+' degrees about the molecular axis.');
+  $('turn').textContent=degrees+'°';
+  $('structureName').textContent=k+' · batch '+label+' · '+held.size+' held';
+  $('atomMetrics').innerHTML=metric('Axial dipole',f(r.dipoles[q]),'D')+metric('Mean tilt',f(m.slope[q],3),'mrad/(MV/m)')+metric('Soft spring',f(m.soft,1))+metric('Hard spring',f(m.hard,1));
+  const comparison=r.modes.length>1?'All arms together make the soft spring '+f(r.modes[0].soft/Math.min(...r.modes.slice(1).map(a=>a.soft)))+' times as stiff as the loosest single arm.':'This precursor has one acrylate. There is a single restraint choice.';
+  status('atomRead',m.rms<=.3,'Harmonic spread · '+f(m.rms,3)+' rad',comparison);
+}
+function drawModel(id,g,xyz,degrees,held,opts={}){
+  const angle=degrees*Math.PI/180,span=$(id),w=span.clientWidth,h=span.clientHeight;
+  if(w<70||h<70)return;
+  const cs=Math.cos(angle),sn=Math.sin(angle),pts=xyz.map(([x,y,z])=>[x,y*cs-z*sn,y*sn+z*cs]);
+  const low=Math.min(...pts.map(a=>a[0])),high=max(pts.map(a=>a[0]));
+  const diameter=max(pts.map(([,y,z])=>max(pts.map(([,a,b])=>Math.hypot(y-a,z-b)))));
+  const mid=(Math.min(...pts.map(a=>a[1]))+max(pts.map(a=>a[1])))*.5;
+  const scale=Math.min((w-38)/(high-low),(h-48)/diameter);
+  const p=pts.map(([x,y,z])=>[w/2+scale*(x-.5*(low+high)),h/2-9-(y-mid)*scale,z]);
+  const size=Math.min(8.4,scale*.266);
+  const colors={C:'#294952',F:teal,O:'#bc422d',N:'#376cb7',H:'#b8c5c1'};
+  const defs=Object.entries(colors).map(([element,col])=>'<radialGradient id="'+id+element+'" cx="32%" cy="28%" r="74%"><stop stop-color="#ffffff" stop-opacity=".78"/><stop offset=".5" stop-color="'+col+'"/><stop offset="1" stop-color="'+col+'"/></radialGradient>').join('');
+  const objects=[];
+  for(const [i,j,order] of g.bonds){
+    const [x,y,z]=p[i],[a,b,c]=p[j],len=Math.hypot(a-x,b-y)||1, thick=order===1?size*.48:size*.31;
+    const shifts=order===1?[0]:order===3?[-.54,0,.54]:[-.31,.31];
+    for(const shift of shifts){
+      const dx=shift*size*(y-b)/len,dy=shift*size*(a-x)/len;
+      const dash=order===1.5&&shift>0?' stroke-dasharray="'+size*.42+' '+size*.55+'"':'';
+      objects.push([(z+c)/2-.12,'<line x1="'+(x+dx)+'" y1="'+(y+dy)+'" x2="'+(a+dx)+'" y2="'+(b+dy)+'" stroke="'+(held.has(i)&&held.has(j)?'#b65d15':'#8c9c9e')+'" stroke-width="'+thick+'"'+dash+'/>']);
+    }
+  }
+  for(const [i,[x,y,z]] of p.entries()){
+    const atom=g.elements[i],fixed=held.has(i);
+    const ring=fixed?'<circle r="'+(size*1.54)+'" fill="#f5d5a9" stroke="#b65d15" stroke-width="1.6"/>':'';
+    const rad=atom==='H'?size*.75:size;
+    objects.push([z+.1,'<g transform="translate('+x+','+y+')" data-element="'+atom+'" data-held="'+fixed+'"><title>'+atom+' · '+i+(fixed?' · highlighted':'')+'</title>'+ring+'<circle r="'+rad+'" fill="'+colors[atom]+'"/><circle r="'+rad+'" fill="url(#'+id+atom+')" stroke="white" stroke-width=".5"/></g>']);
+  }
+  let before='',after='';
+  if(opts.hit){
+    const [i,j]=opts.hit,[x,y]=p[i],[a,b]=p[j];
+    after+='<line x1="'+x+'" x2="'+a+'" y1="'+y+'" y2="'+b+'" stroke="#953f17" stroke-width="2" stroke-dasharray="3 2"/>';
+    for(const k of [i,j]){
+      const [u,v]=p[k],r=g.radii[k]*scale;
+      after+='<circle cx="'+u+'" cy="'+v+'" r="'+r+'" fill="#dd8326" fill-opacity=".10" stroke="#ae591e" stroke-width="1.3"/>';
+    }
+  }
+  if(opts.arms){
+    const plane=w/2-scale*.5*(low+high);
+    before+='<path d="M'+plane+' 10V'+(h-34)+'" stroke="'+teal+'" stroke-width="1.6" stroke-dasharray="4 4"/>';
+    for(const [i,j] of opts.arms){
+      const x=(p[i][0]+p[j][0])*.5,y=(p[i][1]+p[j][1])*.5;
+      after+='<path d="M'+plane+' '+y+'H'+x+'" stroke="'+orange+'" stroke-width="2"/><circle cx="'+x+'" cy="'+y+'" r="'+(size*.75+1)+'" fill="#e79734" stroke="white" stroke-width="1.3"/>';
+    }
+  }
+  const bar='<path d="M10 '+(h-8)+' v-6 m0 3 h'+(5*scale)+' m0 -3 v6" stroke="'+ink+'" stroke-width="1.2"/><text x="'+(16+5*scale)+'" y="'+(h-7)+'" fill="'+ink+'" font-size="12">5 Å</text>';
+  span.innerHTML='<svg viewBox="0 0 '+w+' '+h+'" aria-hidden="true"><defs>'+defs+'</defs>'+before+objects.sort((a,b)=>a[0]-b[0]).map(v=>v[1]).join('')+after+bar+'</svg>';
+}
+function orbitControl(id,knob,update){
+  let drag=null;
+  $(id).addEventListener('pointerdown',e=>{
+    drag={x:e.clientX,angle:+$(knob).value};
+    $(id).setPointerCapture(e.pointerId);
+  });
+  $(id).addEventListener('pointermove',e=>{
+    if(!drag)return;
+    $(knob).value=((drag.angle+(e.clientX-drag.x)*.8+180)%360+360)%360-180;
+    update();
+  });
+  $(id).addEventListener('lostpointercapture',()=>drag=null);
+}
+orbitControl('structure','orbit',molecule);
+function updateFilm(){
+  molecule();
+  const n=+$('fraction').value,k=u.goal,fix=k==='fixed_peak_mm',r=data.chem[n-1];
+  const values=data.chem.map(row=>row[k]),a=(fix?Math.max:Math.min)(...values),best=values.indexOf(a)+1;
+  $('pct').value=n+' wt%';$('chemTitle').textContent=fix?'Travel at fixed size · mm':'Active volume at 1.5 mm · cm³';
+  graph('chemplot',[{values,xs:data.chem.map(q=>Math.round(100*q.f)),color:teal}],{min:0,max:fix?1.7:35,unit:'%',xmin:1,to:50,xticks:[1,10,20,30,40,50],
+    yticks:fix?[0,.5,1,1.5]:[0,5,10,20,30,35],cursor:n,ys:[r[k]],guide:[[fix?1.5:5,orange]],pick:p=>{$('fraction').value=Math.round(1+p*49);updateFilm()}});
+  $('filmMetrics').innerHTML=metric('Polarization',f(r.P_C_m2*1000,1),'mC/m²')+metric('Modulus',f(r.Y_MPa),'MPa')+metric('Fixed travel',f(r.fixed_peak_mm,3),'mm')+metric('Least volume',f(r.min_cm3),'cm³');
+  status('chemResult',fix?r[k]>=1.5:r[k]<=5,best+' wt% gives the '+(fix?'longest stroke':'least volume'),fix?'The best fixed strip reaches '+f(a,3)+' mm. None reaches the 1.50 mm line.':'The best point needs '+f(a)+' cm³. At your fraction the corresponding length is '+f(r.length_mm,1)+' mm.');
+  const ratio=+$('steps').value,rows=data.network.filter(q=>q.r===ratio);
+  const j=rows.reduce((a,b)=>Math.abs(a.f-n/100)<=Math.abs(b.f-n/100)?a:b);
+  $('traceResult').innerHTML=value('Nearest tested fraction',pct(j.f))+value('50 mm static travel',f(j.fixed_peak_mm,3),'mm')+value('Least volume',j.min_cm3==null?'None':f(j.min_cm3),j.min_cm3==null?'':'cm³')+(j.large?'<span class="bad">Reference shear exceeds 25%.</span>':'');
+}
+function updateRotor(){
+  const idx=+$('constraint').value,q=data.molecules[idx],r=q.rating,labels=['Ring held','Axial swivel','45° field','Transverse','10% reversed','50% reversed','N2-45 control'];
+  $('rotorBars').innerHTML=data.molecules.map((a,i)=>'<div style="padding:9px 5px" class="'+(idx===i?'em':'')+'"><div class="bar" style="font-size:13px"><span>'+labels[i]+'</span><span>'+f(a.zero_pm_V,2)+'</span></div><div style="background:#edf0ea;height:6px;margin-top:4px"><div style="height:100%;margin-left:auto;width:'+Math.abs(a.zero_pm_V/5.5)+'%;background:'+(i===idx?orange:teal)+'"></div></div></div>').join('');
+  $('rotorMetrics').innerHTML=metric('Free change',f(q.signed_free*100,4),'%')+metric('Mean span',f(q.span_A),'Å')+metric('50 mm strip',r?f(r.fixed_peak_mm,4):'0','mm')+metric('Least volume',r&&r.min_cm3>1e4?'Over 10⁴':r?f(r.min_cm3):'None',r?'cm³':'');
+  status('rotorRead',false,r?'Outside the 5 cm³ budget':'Signed change cancels',r?'With drive polarity chosen for shortening, the 50 mm strip reaches '+f(r.fixed_peak_mm,4)+' mm. A different length still needs more active material.':'There is no signed travel between opposite endpoint fields in this model.');
+  $('spin').style.visibility=idx===0?'hidden':'visible';
+  $('fieldArrow').setAttribute('d','M159 72l'+f(98*Math.cos(q.angle_deg*Math.PI/180),3)+' '+f(-62*Math.sin(q.angle_deg*Math.PI/180),3));
+}
+function updateSkin(){
+  const v=+$('speed').value/100,a=x=>.5+.5*x/(1+x),b=x=>.25+x/(1+x),xs=Array.from({length:401},(_,i)=>i/100);
+  $('rate').value=f(v)+' mm/s';
+  graph('adhplot',[{values:xs.map(a),dx:.01,color:teal},{values:xs.map(b),dx:.01,color:orange}],{min:0,max:1.2,unit:'mm/s',to:4,xticks:[0,1,2,3,4],yticks:[0,.25,.5,.75,1,1.2],cursor:v,ys:[a(v),b(v)],pick:p=>{$('speed').value=Math.round(p*400);updateSkin()}});
+  const small=Math.abs(a(v)-b(v))<1e-8;
+  $('skinMetrics').innerHTML=metric('A',f(a(v),3),'µJ')+metric('B',f(b(v),3),'µJ')+metric('Difference',f(Math.abs(a(v)-b(v)),3),'µJ')+metric('Trace',small?'Equal':'Distinct');
+  const rows=data.pulls[u.profile];
+  status('pullResult',false,small?'Identical pull, different laws':'The curves separate',small?'The full pull trace matches here. Pulse history can still reveal a difference.':'The speed changes the dissipative force. Compare the outcomes below under a fixed charge command.');
+  $('releaseTable').innerHTML=table(['Cover','Peak mm','Late hits','Inside'],['blank','A','B'].map(k=>{const m=rows[k];return [k==='blank'?'Bare':k,f(m.peak_mm,3),m.post_charge_contacts,m.inside_at_end?'Yes':'No']}));
+}
+function updateHold(){
+  const n=+$('deficit').value,r=data.arm[u.transfer],peak=n*r.peak/10;
+  $('shortfall').value=f(n,1)+' N';
+  graph('armplot',[{values:r.deg.map(x=>x*n/10),dx:1,color:teal}],{min:0,max:.46,unit:'ms',to:350,xticks:[0,100,200,350],yticks:[0,.1,.2,.3,.4],guide:[[.2,orange]],cursor:n?r.at:null,ys:[peak]});
+  $('holdMetrics').innerHTML=metric('Peak',f(peak,4),'°')+metric('Peak time',n?f(r.at,1):'—',n?'ms':'')+metric('Left at 50 ms',f(r.left*n,2),'N')+metric('Force margin',f(r.shortfall-n,2),'N');
+  status('armResult',peak<=.2,peak<=.2?'Within the 0.2° limit':'Over the 0.2° limit','For this schedule the deficit must be at most '+f(r.shortfall,3)+' N. The limit applies only to handoff.');
+  $('armRows').innerHTML=table(['Schedule','Peak','Decision'],Object.keys(data.arm).map((k,i)=>{const y=data.arm[k].peak*n/10;return [['Step','50 ms','Staged'][i],f(y,4)+'°',y<=.2?'Pass':'Miss']}));
+}
+function updateRest(){
+  const {biased:a,neutral:b}=data.rest[$('filmCase').value],i=+$('when').value,k=u.quantity;
+  const [title,unit,lo,hi,yticks,digits]={
+    force_N:['Compression','N',0,2,[0,.5,1,1.5,2],3],
+    load_mm:['Receiver travel','mm',-.2,2.4,[0,.5,1,1.5,2],3],
+    gap_um:['Gap','µm',-150,350,[-100,0,100,200,300],1],
+    rail_V:['Applied voltage','V',-60,60,[-50,-25,0,25,50],1]
+  }[k];
+  $('idleTitle').textContent=title+' · '+unit;
+  graph('idleplot',[{values:a[k],dx:.5,color:orange},{values:b[k],dx:.5,color:teal}],
+    {min:lo,max:hi,to:300,unit:'ms',yticks,xticks:[0,50,100,150,200,300],rest:true,
+    cursor:i/2,ys:[a[k][i],b[k][i]],pick:p=>{$('when').value=Math.round(p*600);updateRest()}});
+  const left=f(a[k][i],digits)+' '+unit,right=f(b[k][i],digits)+' '+unit;
+  $('idleTime').innerHTML='<span>'+f(i/2,1)+' ms</span> <b class="bad">−50 V · '+left+'</b> <b class="ok">0 V · '+right+'</b>';
+  $('when').setAttribute('aria-valuetext',f(i/2,1)+' ms. Biased mounting '+left+'. Zero mounting '+right);
+  $('idleMetrics').innerHTML=metric('Hit after taper starts','+'+f(a.hits_ms[0]),'ms')+metric('Final · biased mount',f(a.idle_N,3),'N')+metric('Final · neutral mount',f(b.idle_N,3),'N')+metric('Active volume',f(b.active_cm3/a.active_cm3,0)+'×');
+  status('idleRead',false,'The biased pad stays pressed','Contact returns '+f(a.hits_ms[0])+' ms into the taper. The zero-volt mounting stays clear for 200 ms.');
+  const c=(key,d=2,scale=1)=>[f(a[key]*scale,d),f(b[key]*scale,d)];
+  $('idleTable').innerHTML=table(['Rest','−50 V','0 V'],[['Layers',a.layers,b.layers],['Active cm³',...c('active_cm3')],['Firm mm',...c('firm_mm',3)],['Soft mm',...c('soft_mm',3)],['Reset µm',...c('worst_um')],['Source mW',...c('source_W',1,1000)],['Receiver µW',...c('load_W',1,1e6)]]);
+}
+function updatePacking(){
+  const m=data.packing,g=m.cases[+u.lattice],row=g[u.pose],energy=g.energies[+u.ions];
+  const label={parallel:'Refitted parallel',fixed:'Reversed in place',opposite:'Refitted opposite'}[u.pose];
+  const degrees=+$('cellSpin').value;
+  drawModel('cellPicture',m,row.xyz,degrees,new Set(row.hit),{hit:row.hit});
+  $('cellAngle').textContent=degrees+'°';
+  $('contactName').textContent=label+' · '+row.hit.map(i=>m.elements[i]).join('–');
+  $('cellMetrics').innerHTML=metric('Closest pair',f(row.distance,3),'Å')+metric('Radii sum',f(row.sum,2),'Å')+
+    metric('Ratio',f(row.ratio,3))+metric('Axial offset',f(row.shift,2),'Å');
+  $('cellPicture').setAttribute('aria-label',label+' at '+g.seed+'. Closest contact '+f(row.distance,3)+' angstroms between '+row.hit.map(i=>m.elements[i]).join(' and ')+'.');
+  const gap=row.distance-row.sum;
+  status('cellRead',gap>=0,(gap>=0?'Clear by ':'Overlap of ')+f(Math.abs(gap),3)+' Å',
+    'Periodic neighbor ('+row.image.join(', ')+'). '+(u.pose==='fixed'?'The angular settings and slide stay at the parallel optimum.':'The contact ratio was maximized before comparing energy.'));
+  $('cellTable').innerHTML=value('Energy gap · kBT per molecule',f(energy.gap,3))+value('Log weight ratio per cell',f(energy.logZ,3));
+  $('available').textContent='At the unit cutoff, '+f(100*g.allowed[0])+'% of parallel placements are clear, compared with '+f(100*g.allowed[1])+'% of opposite placements. Both counts vary with the contact convention.';
+}
+orbitControl('cellPicture','cellSpin',updatePacking);
+
+function updatePair(){
+  const a=data.counter,ref=data.bills.waves.ordinary,k=u.wavePair,i=+$('pairTick').value;
+  const [title,unit,lo,hi,ticks,digits]={
+    angle:['Angle about rest','mrad',-150,150,[-150,-75,0,75,150],1],
+    load_mm:['Receiver travel','mm',-.12,2,[0,.5,1,1.5,2],3],
+    force_N:['Contact force','N',0,1.6,[0,.4,.8,1.2,1.6],3],
+    volts:['Command','V',0,260,[0,50,100,150,200,250],2]
+  }[k];
+  const angular=k==='angle',label=angular?['Prolate','Oblate']:['Pair','Ordinary'];
+  const waves=angular?[a.wave.angle1_rad.map(v=>v*1000),a.wave.angle2_rad.map(v=>v*1000)]:[a.wave[k],ref[k]];
+  $('pairTitle').textContent=title+' · '+unit;
+  $('pairLegend').innerHTML='<span><i></i>'+label[0]+'</span><span><i class="alt"></i>'+label[1]+'</span>';
+  graph('pairChart',waves.map((values,j)=>({values,dx:.5,color:j?orange:teal})),
+    {min:lo,max:hi,to:200,unit:'ms',yticks:ticks,xticks:[0,50,100,150,200],pair:true,
+      cursor:i*.5,ys:waves.map(s=>s[i]),pick:x=>{$('pairTick').value=Math.round(400*x);updatePair()}});
+  $('pairNow').innerHTML=f(.5*i,1)+' ms '+waves.map((s,j)=>'<span>'+label[j]+' · '+f(s[i],digits)+' '+unit+'</span>').join('');
+  const r=a.power;
+  $('pairMetrics').innerHTML=metric('Gross supply',f(1e3*r.gross_W,1),'mW')+metric('Returned',f(1e3*r.returned_W,1),'mW')+
+    metric('Angular loss',f(1e3*r.heat_W,1),'mW')+metric('Source',f(1e3*r.source95_W,1),'mW');
+  const variant=$('variant').value,t=a.sensitivity[variant],ok=t.strict&&t.idle;
+  status('pairRead',ok,ok?'Contact and idle pass':variant==='identical'?'No contact':variant==='fullB'?'Too much residual motion':'Firm travel falls short',
+    'Fixed commands give '+f(t.peaks[0],3)+' mm firm and '+f(t.peaks[1],3)+' mm soft.');
+  $('pairTable').innerHTML=value('Source at 95%',f(1000*t.price,1),'mW')+value('Reset measure',f(t.residual),'µm');
+  $('pairLock').innerHTML=table(['Lock · MPa','Charge · mC/m²','Free shear · pm/V','Loss left'],a.locks.map(m=>[m.k,f(m.e),f(m.d,0),f(100*m.heat)+'%']));
+}
+const shapeOptions=[3,52,5,...Array.from({length:data.near.cases.length},(_,i)=>i).filter(i=>![3,52,5].includes(i))];
+for(const i of shapeOptions){
+  const r=data.near.cases[i];
+  const title={3:'A · selected',52:'B · selected',5:'Low energy'}[i]||f(r.x,2)+' Å';
+  $('shape').add(new Option(title+' · '+r.seed+' / '+r.index,i));
+}
+function updateNear(){
+  const m=data.near,r=m.cases[+$('shape').value],t=r.tangent,q=t[u.method],path=r.paths[u.method],degrees=+$('nearSpin').value;
+  $('loadedPath').hidden=$('endpointControls').hidden=!path;
+  const loaded=path&&u.end==='loaded';
+  drawModel('nearPicture',m,loaded?path.xyz:r.xyz,degrees,new Set(r.arms.flat()),r);
+  $('nearName').textContent='Near · '+r.seed+' / '+r.index+(loaded?' · loaded':'');
+  $('nearAngle').textContent=degrees+'°';
+  $('nearPicture').setAttribute('aria-label','Near geometry '+r.seed+', start '+r.index+', '+(loaded?'loaded at 1.5 mm.':'unloaded.')+' Initial axial spread '+f(r.x,3)+' angstroms.');
+  $('nearMetrics').innerHTML=metric('Axial spread',f(r.x,3),'Å')+metric('Core rms',f(t.core_rad,3),'rad')+
+    metric('Junction modulus',f(t.M_MPa,t.M_MPa<1?3:2),'MPa')+metric('Energy gap',f(r.gap),'kcal/mol');
+  const reason=[];
+  if(t.core_rad>.30)reason.push('angular spread');
+  if(t.contact_A>1.)reason.push('contact motion');
+  if(Math.abs(q.e)<10.)reason.push('charge slope');
+  if(Math.abs(q.d)<5000.)reason.push('free response');
+  if(q.mismatch>.05)reason.push('resting imbalance');
+  status('nearRead',q.five,q.five?'Five conditions met':q.four?'Four motion conditions met':'Outside the screen',
+    q.five?(t.mmff.five&&t.alternate.five?'This shape meets the linear screen under both charge estimates.':'This shape passes only under one of the charge estimates. Switch charges to see why.'): 'Outside limits for '+reason.join(', ')+'.');
+  $('shapeTest').innerHTML=value('Charge slope',f(q.e),'mC/m²')+value('Free response',f(q.d,0),'pm/V')+value('Resting imbalance',f(100*q.mismatch),'%');
+  $('nearHint').textContent=path?'The loaded position uses the first of eight azimuths. Compare the two charge models in the load plot below.':'Only the two selected shapes have a finite load calculation. This comparison uses their common linear screen.';
+  if(!path)return;
+  const paths=[r.paths.mmff.steps,r.paths.alternate.steps],i=+$('nearStep').value,point=path.steps[i],x=point.voltage;
+  graph('nearLoad',paths.map((rows,j)=>({xs:rows.map(s=>s.voltage),values:rows.map(s=>s.receiver_mm),color:j?orange:teal})),
+    {min:0,max:1.65,to:45,unit:'V',xticks:[0,10,20,30,45],yticks:[0,.5,1,1.5],dots:true,cross:[x,point.receiver_mm],
+      pick:p=>{$('nearStep').value=path.steps.reduce((best,s,j)=>Math.abs(s.voltage-45*p)<Math.abs(path.steps[best].voltage-45*p)?j:best,0);updateNear()}});
+  $('nearFraction').textContent=f(i*12.5,1)+'%';
+  $('loadMetrics').innerHTML=metric('Receiver',f(point.receiver_mm,3),'mm')+metric('Layer voltage',f(point.voltage),'V')+
+    metric('Active field',f(point.field),'MV/m')+metric('Shear change',f(100*(point.strain-path.steps[0].strain)),'%');
+  $('loadValues').innerHTML=value('Charges',u.method==='mmff'?'MMFF94':'Gasteiger')+value('Linear target',f(path.linear),'V')+value('Finite target',f(path.steps[8].voltage),'V');
+}
+orbitControl('nearPicture','nearSpin',updateNear);
+function updateMix(){
+  const r=data.mixture[u.side][+$('stiff').value],i=+$('pure').value,row=r.rows[i],k=u.mixWhat;
+  const [title,cap,ticks,factor,log]={
+    voltage:['Required voltage · V',50,[10,25,50,100,250,500,1000],1,true],
+    max_field:['Largest local field change · MV/m',10,[2,5,10,20,50,100,200],1,true],
+    imbalance:['Resting imbalance · %',5,[0,4,8,12,16],100,false]
+  }[k];
+  const y=log?x=>Math.log10(x):x=>x,labels=ticks.map(y);
+  const waves=['mmff','alternate'].map((key,j)=>({values:r.rows.map(a=>y(a[key][k]*factor)),color:j?orange:teal,dx:1}));
+  $('mixTitle').textContent=title;
+  const small=$('mixPlot').clientWidth<620;
+  graph('mixPlot',waves,{min:labels[0],max:max(labels),to:11,xticks:small?[0,2,4,6,8,11]:[0,1,2,3,4,5,6,7,8,9,11],
+    yticks:labels,ytick:v=>ticks[labels.indexOf(v)],tick:v=>+(r.rows[v].r*100).toFixed(1)+'%',dots:true,
+    caption:log?'LOG SCALE · DASHED LIMIT':'RESEARCH CUTOFF DASHED',guide:[[y(cap),ink]],cursor:i,ys:waves.map(q=>q.values[i]),
+    pick:t=>{$('pure').value=Math.round(11*t);updateMix()}});
+  const percent=v=>v==null?'None':f(v*100,1)+'%';
+  $('pureValue').textContent=percent(row.r);
+  $('pure').setAttribute('aria-valuetext',percent(row.r)+' selected shapes');
+  const worst=key=>Math.max(row.mmff[key],row.alternate[key]);
+  $('mixMetrics').innerHTML=metric('Voltage',f(worst('voltage'),2),'V')+metric('Local field',f(worst('max_field'),2),'MV/m')+
+    metric('Local shear',f(100*worst('max_shear')),'%')+metric('Imbalance',f(100*worst('imbalance')),'%');
+  const price=worst('voltage')<=50.,balance=worst('imbalance')<=.05,local=worst('max_shear')<=.05&&worst('max_field')<=10.;
+  const reasons=[!price?'layer voltage':'',!balance?'resting imbalance':'',!local?'local exposure':''].filter(Boolean);
+  status('mixRead',!reasons.length,!reasons.length?'Both estimates pass':price?'Voltage alone would mislead':'Voltage exceeds 50 V',
+    !reasons.length?'No modeled cutoff exceeded at this assumed composition.':'Outside limits for '+reasons.join(', ')+'.');
+  $('mixTable').innerHTML=value('Voltage only',percent(r.joint))+value('Add resting balance',percent(r.rest))+value('All conditions',percent(r.complete));
+}
+function meter(label,x,limit,unit,n=2,warm=false){
+  return '<div class="meter"><span>'+label+'</span><div><i class="'+(warm?'warm':'')+'" style="width:'+f(x/limit*100,4)+'%"></i></div><b>'+f(x,n)+' '+unit+'</b></div>';
+}
+function updateCage(){
+  const k=$('headGroup').value,g=data.cages[k],turn=+$('headTurn').value;
+  $('headAngle').textContent=turn+'°';
+  $('headName').textContent=k+' · '+g.formula.replace(/(\d)/g,c=>'₀₁₂₃₄₅₆₇₈₉'[+c]);
+  drawModel('cagePicture',g,g.xyz,turn,new Set(g.arms.flat()),g);
+  $('cagePicture').setAttribute('aria-label',k+', '+g.elements.length+' heavy atoms with three terminal bonds indicated.');
+  $('dipoleMeters').innerHTML=g.axial.map((v,i)=>meter(['MMFF94','Gasteiger','RHF'][i],v,13,'D',2,i===2)).join('');
+  $('cageValues').innerHTML=metric('Electronic',f(g.axial[2]),'D')+metric('Polarization',f(g.density,1),'mC/m²')+
+                            metric('Heavy atoms',g.elements.length)+metric('Start',g.index);
+  const present=!!g.volts;
+  status('headReading',!present,present?'First layout exceeds 50 V':'Long reference head',
+    present?'Even after optimizing the layout, the more demanding of the two charge estimates requires at least '+f(max(g.volts))+' V.':
+    'Its large dipole comes with a much larger molecule. Direct CN retains '+pct(data.cages.CN.density/g.density)+' of its projected electronic polarization per volume.');
+  $('initialFilm').innerHTML=present?value('MMFF94 minimum',f(g.volts[0]),'V')+value('Gasteiger minimum',f(g.volts[1]),'V')+value('Strip fill at 24 repeats',pct(g.available)):value('CN reference',f(data.cages.CN.density,1),'mC/m²');
+  $('headContext').textContent=present?'This first layout gives 60% of the stack volume to the polar molecules. All seven heads miss at least one condition.':'A3 was studied in an earlier comparison. It has no entry in the seven-head layout sweep.';
+}
+orbitControl('cagePicture','headTurn',updateCage);
+function updateCrystal(){
+  const m=data.crystal,g=m.rows[4*(+u.packingLaw)+2*(+u.chargeLaw)+(+u.polarity)],angle=+$('pairRoll').value;
+  const polar=g.label==='polar';
+  $('crystalName').textContent=(polar?'Polar':'Opposing')+' · net order '+f(g.order,3);
+  $('pairAngle').textContent=angle+'°';
+  drawModel('crystalPicture',m,g.xyz,angle,new Set());
+  $('crystalPicture').setAttribute('aria-label','Two CN molecules. '+(polar?'Dipole axes largely aligned.':'Dipole axes opposed.')+' Projected order '+f(g.order,3)+'.');
+  const show=(x,n=2)=>x<1e-5?'≈ 0':f(x,n);
+  $('crystalValues').innerHTML=metric('Free response',show(g.slope),'pm/V')+metric('Stress norm',show(g.blocked,3),'MPa')+
+    metric('Travel bound',show(g.travel),'µm')+metric('Energy scale',show(g.work,3),'mJ');
+  $('orderingMeters').innerHTML=meter('Static',-g.gap,5.5,'kBT')+meter('Vibrating',-g.harmonic,5.5,'kBT')+meter('Field bias',g.bias,5.5,'kBT',3,true);
+  status('crystalRead',false,polar?'Short stroke even if aligned':'Linear response cancels',
+    'After the thermal correction, the opposing pair leads by '+f(-g.harmonic)+' kBT per molecule, '+f(-g.harmonic/g.bias,0)+' times the maximum field preference.');
+  $('crystalInfo').innerHTML=value('Static energy',f(g.energy),'kBT')+value('Molecular volume',f(g.cell_volume,1),'Å³');
+}
+orbitControl('crystalPicture','pairRoll',updateCrystal);
+function selectedStack(){return data.mounts[+u.capacity+2*(+u.sliding)]}
+function mapStack(g,i,j){
+  const span=$('mapGrid'),canvas=$('gridCanvas'),w=span.clientWidth,h=span.clientHeight;
+  if(w<80)return;
+  const ratio=Math.min(3,window.devicePixelRatio||1);
+  canvas.width=w*ratio;canvas.height=h*ratio;
+  const ctx=canvas.getContext('2d');ctx.scale(ratio,ratio);
+  const l=30,t=13,b=h-30,r=w-9,dw=(r-l)/21,dh=(b-t)/201;
+  const x=k=>l+(k+.5)*dw,y=k=>b-(k+.5)*dh;
+  ctx.fillStyle='#efcfbd';ctx.fillRect(l,t,r-l,b-t);
+  for(const [k,col] of g.rows.entries()){
+    ctx.fillStyle=teal;
+    for(let z=0;z<201;){
+      if(col.valid[z]!==2){z++;continue}
+      let end=z+1;while(end<201&&col.valid[end]===2)end++;
+      ctx.fillRect(l+dw*k,b-dh*end,dw+.3,(end-z)*dh);
+      z=end;
+    }
+  }
+  ctx.font='11px ui-monospace, monospace';ctx.fillStyle=ink;ctx.textAlign='right';
+  ctx.strokeStyle='#ffffff70';ctx.lineWidth=1;
+  for(let k=0;k<=200;k+=40){
+    ctx.fillText(k/4,l-7,y(k)+3);
+    ctx.beginPath();ctx.moveTo(l,y(k));ctx.lineTo(r,y(k));ctx.stroke();
+  }
+  for(let k=0;k<=20;k+=4){
+    ctx.textAlign=k===20?'right':'center';
+    if(w>315||k!==16)ctx.fillText(40+k*2.5+(k===20?' mm':''),k===20?r:x(k),b+18);
+    ctx.beginPath();ctx.moveTo(x(k),t);ctx.lineTo(x(k),b);ctx.stroke();
+  }
+  ctx.strokeStyle=ink;ctx.setLineDash([3,4]);ctx.beginPath();ctx.moveTo(l,y(j));ctx.lineTo(r,y(j));ctx.moveTo(x(i),t);ctx.lineTo(x(i),b);ctx.stroke();
+  ctx.setLineDash([]);ctx.beginPath();ctx.arc(x(i),y(j),6,0,Math.PI*2);ctx.fillStyle=ink;ctx.fill();ctx.strokeStyle='#fffefa';ctx.lineWidth=2;ctx.stroke();
+  span.onpointerdown=e=>{
+    const rect=span.getBoundingClientRect(),px=e.clientX-rect.left,py=e.clientY-rect.top;
+    $('activeLength').value=Math.max(0,Math.min(20,Math.floor((px-l)/dw)));
+    $('springBias').value=Math.max(0,Math.min(200,Math.floor((b-py)/dh)));
+    updateStack();
+  };
+}
+function updateStack(){
+  const g=selectedStack(),i=+$('activeLength').value,j=+$('springBias').value;
+  const row=g.rows[i],best=g.rows[g.best],pass=row.valid[j]===2,v=row.volt[j]/1000,pk=row.peak[j]/10000;
+  mapStack(g,i,j);
+  $('lengthValue').textContent=row.length+' mm';
+  $('biasValue').textContent=f(j/4)+' kPa';
+  $('activeLength').setAttribute('aria-valuetext',$('lengthValue').textContent);
+  $('springBias').setAttribute('aria-valuetext',$('biasValue').textContent);
+  $('mapGrid').setAttribute('aria-label',g.count+' of 4221 grid points inside all limits. Current length '+row.length+' millimetres, spring bias '+j/4+' kilopascals. '+(pass?'Inside limits.':'Outside limits.'));
+  $('mountMetrics').innerHTML=metric('Worst voltage',f(v,3),'V')+metric('Peak field',f(pk,3),'MV/m')+
+    metric('Active area',f(row.area,1),'mm²')+metric('Films',row.layers.toLocaleString('en-US'));
+  status('stackRead',pass,pass?'Inside static limits':'Outside static limits',
+    g.count?g.count.toLocaleString('en-US')+' of 4,221 settings meet the modeled limits with separate stress corrections.':'None of the 4,221 settings meet both electrical limits. Check the larger volume or remove the sliding stiffness.');
+  $('stackInfo').innerHTML=value('Best length',best.length,'mm')+value('Spring bias',f(best.optimum/4),'kPa')+
+    value('Worst voltage',f(best.volt[best.optimum]/1000,3),'V')+value('Spring releases',f(g.spring,3),'mJ')+value('In receiver',f(g.receiver,3),'mJ');
+}
+$('bestPoint').addEventListener('click',()=>{
+  const g=selectedStack();$('activeLength').value=g.best;$('springBias').value=g.rows[g.best].optimum;updateStack();
+});
+function render(){
+  document.querySelectorAll('main>section').forEach(p=>p.hidden=p.id!==active);
+  document.querySelectorAll('nav button').forEach(button=>button.dataset.tab===active?button.setAttribute('aria-current','page'):button.removeAttribute('aria-current'));
+  for(const k of Object.keys(u)) $(k).querySelectorAll('button').forEach(button=>button.setAttribute('aria-pressed',button.dataset.v===u[k]?'true':'false'));
+  ({power:updateBill,order:updateRegion,touch:updateTouch,film:updateFilm,rotor:updateRotor,skin:updateSkin,hold:updateHold,rest:updateRest,near:updateNear,packing:updatePacking,pair:updatePair,mix:updateMix,cage:updateCage,crystal:updateCrystal,stack:updateStack})[active]();
+}
+function route(){active=['power','order','touch','film','rotor','skin','hold','rest','packing','pair','near','mix','cage','crystal','stack'].includes(location.hash.slice(1))?location.hash.slice(1):'power';render()}
+$('referencePanel').addEventListener('toggle',()=>{if(active==='power')updateBill()});
+for(const b of document.querySelectorAll('nav button')) b.addEventListener('click',()=>{location.hash=b.dataset.tab;route()});
+for(const k of Object.keys(u))for(const b of $(k).querySelectorAll('button'))b.addEventListener('click',()=>{u[k]=b.dataset.v;render()});
+for(const el of document.querySelectorAll('select,input'))el.addEventListener('input',render);
+window.addEventListener('resize',render);window.addEventListener('hashchange',route);route();
+</script>
+</body></html>

@@ -1,0 +1,2025 @@
+{
+  "schema": "quiet.strain-path.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "AXIAL_FORECAST.md": "64ab05ec117ce1c9d4041025f16246020e82049918207083d892768d7cbe8252",
+    "axial_identities.json": "43ae30d0251f96343184ed1828427806d7c5ff9777e0e7af46925d29befa28ba",
+    "axial_scan.json": "8c71e6e3993de414d26d4942d663fb372be8bae96738a7b58466f894e616817d",
+    "CAGE_FORECAST.md": "2d92f458ff78e9b42be805a826462d1eae01354c9966a0f58d55548f11eb13e0",
+    "tripod_scan.json": "45aef0a873069b1b04ff60584ba17590f9c2d4c700cf29e8c63c01228f179324",
+    "tripod_identities.json": "ffa95e98e2e233ee9458d612f0f5e5c3029ee32e36b04f5eb1b6bf502d21309b",
+    "tripods.json": "4e23b03259497abbe665242297c726a18f5a75d66c14d9a025ca4aadc3a080d6",
+    "grip.json": "2a6fe4baaccdeb125ffbd11f7a558c3ec3b4c57ac16d1eb1b80e5aabc34a1ad1",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae",
+    "balance_roles.json": "04df047876a2018bcce1041890ccd8147952285d2dfba3c316f01f5b2fba65ac",
+    "support_scan.json": "1aa59147c84f6bd3ac482eaae67db88d7f26ebde860efd16b3669bfba75ac072",
+    "pins.json": "3398721dffe59cebb531a6f7512a5c94f6468e756c1d6113b403a9e2cd1e1aab",
+    "junctions.json": "fbd0f02591882669006e84c6e53d4b94e3a601a66bcb5fb7f5e0957b3f08ade4",
+    "junction_identities.json": "8be12a770801e86ea8da2799a6bc4e30c2d11ae60f64f793bdeaf5f4bb1a636f",
+    "face_scan.json": "05ace99febc0094913dbd0cf44661981f798f7cd065493a2a0382b5d76290e16",
+    "isomer_scan.json": "e1dac7b58a5d7d5ae4328fdca1881e3ae4c4ca45ec622a8be086cf5b249b51fe",
+    "cap_scan.json": "2de722560954efee825e9ade31bda46b837b2b7174b9b33576a47c51cd1a6189",
+    "FRAME_FORECAST.md": "e8a2b0b464d1b13fe4ef4243a59c814652789c3dfec5796fbf32e9c357c6c0f2",
+    "solid.json": "dc52d987dd177d1b04ac4c748ae4e68269c61db9a42e56bfff35ddd872326a0d",
+    "frame.json": "151b51848f086222a0abca35788006800ddc37ea1eb6181a2bfeb439d8b2de37",
+    "LATTICE_FORECAST.md": "7a5c128378ad902cde046b0e5a5fb8c92ab58b96dcf4190588cd3f83cfb6e976",
+    "ROOM_FORECAST.md": "3dbfc58ef6a545f060a66075caba9fa3c64116d41373a2bc6aba2c1da54a87c7",
+    "pivot.json": "8061e9efc949882a78227c153c0c8c3e4f56b26d82fdb02895556c23527737e3",
+    "room.json": "98ca466e3b3e4b86cc183eb710fbd8dfd4d898e768ea37054fc9e13ceac06cea",
+    "room_scan.jsonl": "8bb5ec7582ccd7e0c4cdfbff35486bced004803971e671da6cb99951e67439f6",
+    "tripod_moments.json": "a583396c0b99afb5cf3f345a34e9612acd3de965d4a7a1132207edb7e991f76d",
+    "REGISTER_FORECAST.md": "6feffa69f927a6ab27915c548fff6973a54c31dbfd2bee89b5e5c19643ca336f",
+    "axial_charges.jsonl": "0b1b0602de15f763e74e14a7d6596d6bcca1deb6a6888aeca1471692fabed749",
+    "axial_room.jsonl": "12f35430ae74ed5eb7fe5f3450230dba3359a03b4b4ab8077b71a909807971d9",
+    "axial.json": "1a6945d433463ae34763edff3387ea9d1d99f40fb3237174ab115333158bc534",
+    "FILL_FORECAST.md": "b84fa5c57f8769ceb1b10b1d12163099689d546107c62f4bdc88ad9a57a00a46",
+    "fill.json": "e079df80098948935ffb53261b33a9e1d803e76ceae7d3da336a1dc85d3b4346",
+    "SURFACE_FORECAST.md": "ad74e47341256c7e578eebeb1638ee028a5d0553dbf613ea3abe1d47be4afde2",
+    "strips.json": "376b8e9c2053e574f433cebc1c1918c8e71618638b3a1dd1afe05223f53f8fb6",
+    "CRYSTAL_FORECAST.md": "faf0cea9cd40fed844275015e37210a4938547277acd3c07a5953d16693716e1",
+    "crystal_scan.json": "7cb477a81f44e3b2df86340bc2d246cec9b7b4dcd2943d182263881bf5eef86f",
+    "crystal.json": "9dca6deeefab975bb8e87d779c14c0cc4f0da8076232931febefb3b55f585130",
+    "prestress.json": "53a11b49bfa21dd339f4fff4eb00caa08a2c2eb8183de46392dac35a0c16faca",
+    "NEIGHBORHOOD_FORECAST.md": "86fe210edefc216fca51143dfdd0e9d0b30d384f636794081960d802926fb65b",
+    "buffered_scan.json": "0ad83d0905c84a2bc2de2b778c48862b925336b714e7a64869756b48bf9ab239",
+    "neighborhood.json": "9eee16b859414c3397472a19667278571fb7b0f55b36fb4e3f5a3bc3c296a480",
+    "WAVES_FORECAST.md": "e1bf11fcbc6ebb14dce03962eb9eb27d5471b05bcebdea8d80e329fa449d1b7c",
+    "waves.json": "52c56fe9b52c239608098ddc6ba51fab39d4354ee3af88c9038fe7d88fa31e70"
+  },
+  "Q174": {
+    "score": {
+      "sign": true,
+      "large": true,
+      "failed": true,
+      "softened": true,
+      "cost": true
+    },
+    "rows": [
+      {
+        "code": "A43",
+        "law": "lj",
+        "model": "mmff",
+        "stable_2": false,
+        "coarse": [
+          {
+            "gamma": 0.0,
+            "weighted_T": 10.8031041894,
+            "weighted_C": -502.811325697,
+            "fixed_C": -436.849819165,
+            "lost_C": 65.9615065318,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              11.0531041894,
+              11.3292540607
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 7.70325708771e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97857711217,
+                "peak": 9.97857711217,
+                "passive_V": 0.107114439136,
+                "compression_kPa": [
+                  144.73686353,
+                  144.73686353
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": -97.8988024277,
+              "lost": 14.7820880598,
+              "slope": 2.42099439268,
+              "curvature": -112.680890487,
+              "spacing": 2.69229083472e-06,
+              "schur": 2.71612776714e-08,
+              "lowest": 7.15426827623,
+              "vector": [
+                0.999991609529,
+                0.00379198477493,
+                -0.00154974923782
+              ],
+              "potential": -12.4509140406
+            }
+          }
+        ],
+        "fine": [
+          {
+            "gamma": 0.0,
+            "weighted_T": 10.8282984576,
+            "weighted_C": -503.322185437,
+            "fixed_C": -437.383151612,
+            "lost_C": 65.9390338257,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              11.0782984576,
+              11.354448329
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 7.70325708771e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97857711217,
+                "peak": 9.97857711217,
+                "passive_V": 0.107114439136,
+                "compression_kPa": [
+                  144.73686353,
+                  144.73686353
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": -98.0183231543,
+              "lost": 14.7770518873,
+              "slope": 2.4266404719,
+              "curvature": -112.795375042,
+              "spacing": 1.03065704593e-06,
+              "schur": 2.57539909398e-07,
+              "lowest": 7.15426632548,
+              "vector": [
+                0.999991612439,
+                0.00379103929571,
+                -0.00155018465948
+              ],
+              "potential": -12.5553106819
+            }
+          }
+        ]
+      },
+      {
+        "code": "A43",
+        "law": "buffered",
+        "model": "mmff",
+        "stable_2": true,
+        "coarse": [
+          {
+            "gamma": 0.0,
+            "weighted_T": -33.9270562996,
+            "weighted_C": 3886.91666433,
+            "fixed_C": 5194.32685292,
+            "lost_C": 1307.41018859,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              -33.6770562996,
+              -33.4009064283
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 7.70325708771e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97857711217,
+                "peak": 9.97857711217,
+                "passive_V": 0.107114439136,
+                "compression_kPa": [
+                  144.73686353,
+                  144.73686353
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1164.05766012,
+              "lost": 292.992891674,
+              "slope": -7.60311218162,
+              "curvature": 871.064768441,
+              "spacing": 3.08271921767e-06,
+              "schur": 7.17989678378e-07,
+              "lowest": 7.17243312958,
+              "vector": [
+                0.999969807666,
+                -0.00538352601961,
+                0.00560369564991
+              ],
+              "potential": -16.7816478705
+            }
+          },
+          {
+            "gamma": 0.08,
+            "weighted_T": -21.2596045675,
+            "weighted_C": 4058.97763415,
+            "fixed_C": 5369.51132393,
+            "lost_C": 1310.53368979,
+            "stress_kPa": 1006.95164802,
+            "tangent_MPa": 38.0749183954,
+            "balanced": [
+              39.2650271542,
+              39.5307405307
+            ],
+            "unbalanced": [
+              5.98248382251,
+              6.248197199
+            ],
+            "mechanical": [
+              1.05218131592,
+              1.07399321984
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0869048491296,
+                "peak": 0.0869048491296,
+                "passive_V": -0.434524245648,
+                "compression_kPa": [
+                  1053.42984532,
+                  1075.24174925
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0654858395,
+                "peak": 10.0654858395,
+                "passive_V": -0.327429197577,
+                "compression_kPa": [
+                  1196.79483301,
+                  1218.60673694
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1203.31680402,
+              "lost": 293.692873713,
+              "slope": -4.76431426989,
+              "curvature": 909.623930309,
+              "spacing": 8.23512266379e-07,
+              "schur": 2.33857008425e-07,
+              "lowest": 7.17243476436,
+              "vector": [
+                0.999960109003,
+                -0.0060569503411,
+                0.00656458348594
+              ],
+              "potential": -16.8014053848
+            }
+          },
+          {
+            "gamma": 0.1,
+            "weighted_T": -13.9195093595,
+            "weighted_C": 4164.75551751,
+            "fixed_C": 5476.79033298,
+            "lost_C": 1312.03481547,
+            "stress_kPa": 1980.9452416,
+            "tangent_MPa": 60.2441198372,
+            "balanced": [
+              61.9500351783,
+              62.2100226724
+            ],
+            "unbalanced": [
+              29.0240615123,
+              29.2840490065
+            ],
+            "mechanical": [
+              2.05495942834,
+              2.08203029114
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.108437312149,
+                "peak": 0.108437312149,
+                "passive_V": -0.542186560747,
+                "compression_kPa": [
+                  2056.50898509,
+                  2083.57984788
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0870204624,
+                "peak": 10.0870204624,
+                "passive_V": -0.43510231216,
+                "compression_kPa": [
+                  2199.10981958,
+                  2226.18068237
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1227.35821608,
+              "lost": 294.029278582,
+              "slope": -3.11938619839,
+              "curvature": 933.328937501,
+              "spacing": 2.10202233575e-06,
+              "schur": 2.53687971963e-07,
+              "lowest": 7.17243575877,
+              "vector": [
+                0.999954196674,
+                -0.00641110951648,
+                0.00710649208764
+              ],
+              "potential": -16.8084493103
+            }
+          }
+        ],
+        "fine": [
+          {
+            "gamma": 0.0,
+            "weighted_T": -33.9198111331,
+            "weighted_C": 3886.25087888,
+            "fixed_C": 5193.69528607,
+            "lost_C": 1307.44440719,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              -33.6698111331,
+              -33.3936612618
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 7.70325708771e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97857711217,
+                "peak": 9.97857711217,
+                "passive_V": 0.107114439136,
+                "compression_kPa": [
+                  144.73686353,
+                  144.73686353
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1163.91612489,
+              "lost": 293.000560122,
+              "slope": -7.60148852723,
+              "curvature": 870.915564765,
+              "spacing": 1.28045724068e-06,
+              "schur": 7.70702399677e-08,
+              "lowest": 7.17243312785,
+              "vector": [
+                0.999969807097,
+                -0.00538364953614,
+                0.0056036784059
+              ],
+              "potential": -16.8835343552
+            }
+          },
+          {
+            "gamma": 0.08,
+            "weighted_T": -21.2544634647,
+            "weighted_C": 4058.32432207,
+            "fixed_C": 5368.89162315,
+            "lost_C": 1310.56730108,
+            "stress_kPa": 1006.78439336,
+            "tangent_MPa": 38.0687261153,
+            "balanced": [
+              39.2588348741,
+              39.5245482506
+            ],
+            "unbalanced": [
+              5.98339907234,
+              6.24911244883
+            ],
+            "mechanical": [
+              1.05201406126,
+              1.07382596518
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0869048491296,
+                "peak": 0.0869048491296,
+                "passive_V": -0.434524245648,
+                "compression_kPa": [
+                  1053.26259067,
+                  1075.07449459
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0654858395,
+                "peak": 10.0654858395,
+                "passive_V": -0.327429197577,
+                "compression_kPa": [
+                  1196.62757835,
+                  1218.43948228
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1203.177928,
+              "lost": 293.700406062,
+              "slope": -4.76316213982,
+              "curvature": 909.477521938,
+              "spacing": 4.10782377003e-07,
+              "schur": 2.30024397752e-07,
+              "lowest": 7.17243476254,
+              "vector": [
+                0.999960108234,
+                -0.00605709157496,
+                0.00656457018554
+              ],
+              "potential": -16.9032874446
+            }
+          },
+          {
+            "gamma": 0.1,
+            "weighted_T": -13.9155266537,
+            "weighted_C": 4164.11136179,
+            "fixed_C": 5476.17956391,
+            "lost_C": 1312.06820212,
+            "stress_kPa": 1980.62222569,
+            "tangent_MPa": 60.2346390085,
+            "balanced": [
+              61.9405543496,
+              62.2005418437
+            ],
+            "unbalanced": [
+              29.0216120676,
+              29.2815995618
+            ],
+            "mechanical": [
+              2.05463641243,
+              2.08170727522
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.108437312149,
+                "peak": 0.108437312149,
+                "passive_V": -0.542186560747,
+                "compression_kPa": [
+                  2056.18596917,
+                  2083.25683197
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0870204624,
+                "peak": 10.0870204624,
+                "passive_V": -0.43510231216,
+                "compression_kPa": [
+                  2198.78680366,
+                  2225.85766646
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1227.22134167,
+              "lost": 294.036760588,
+              "slope": -3.11849366712,
+              "curvature": 933.184581086,
+              "spacing": 8.51170966598e-07,
+              "schur": 3.15088414027e-07,
+              "lowest": 7.17243575694,
+              "vector": [
+                0.999954195783,
+                -0.0064112600628,
+                0.00710648154555
+              ],
+              "potential": -16.9103295455
+            }
+          }
+        ]
+      },
+      {
+        "code": "A43",
+        "law": "lj",
+        "model": "alternate",
+        "stable_2": false,
+        "coarse": [
+          {
+            "gamma": 0.0,
+            "weighted_T": -2.91307240666,
+            "weighted_C": -193.576992442,
+            "fixed_C": -186.23584252,
+            "lost_C": 7.34114992255,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              -2.66307240666,
+              -2.38692253529
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 4.54281039182e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97969542754,
+                "peak": 9.97969542754,
+                "passive_V": 0.101522862318,
+                "compression_kPa": [
+                  72.6622404077,
+                  72.6622404077
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": -41.7357754356,
+              "lost": 1.64516443485,
+              "slope": -0.652824580636,
+              "curvature": -43.3809398705,
+              "spacing": 1.87072579649e-06,
+              "schur": 5.97470801722e-08,
+              "lowest": 7.16005409576,
+              "vector": [
+                0.999999328356,
+                0.00110637069812,
+                -0.000345300309293
+              ],
+              "potential": -11.7393146118
+            }
+          }
+        ],
+        "fine": [
+          {
+            "gamma": 0.0,
+            "weighted_T": -2.88719941431,
+            "weighted_C": -194.100081966,
+            "fixed_C": -186.763172674,
+            "lost_C": 7.33690929165,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              -2.63719941431,
+              -2.36104954294
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 4.54281039182e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97969542754,
+                "peak": 9.97969542754,
+                "passive_V": 0.101522862318,
+                "compression_kPa": [
+                  72.6622404077,
+                  72.6622404077
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": -41.8539510383,
+              "lost": 1.64421410211,
+              "slope": -0.647026398159,
+              "curvature": -43.4981651404,
+              "spacing": 2.29446094124e-07,
+              "schur": 7.75175053036e-08,
+              "lowest": 7.16005329436,
+              "vector": [
+                0.999999329309,
+                0.00110539923788,
+                -0.000345651440992
+              ],
+              "potential": -11.8437153858
+            }
+          }
+        ]
+      },
+      {
+        "code": "A43",
+        "law": "buffered",
+        "model": "alternate",
+        "stable_2": true,
+        "coarse": [
+          {
+            "gamma": 0.0,
+            "weighted_T": -47.3298457934,
+            "weighted_C": 4044.83582057,
+            "fixed_C": 5439.90837899,
+            "lost_C": 1395.07255842,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              -47.0798457934,
+              -46.803695922
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 4.54281039182e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97969542754,
+                "peak": 9.97969542754,
+                "passive_V": 0.101522862318,
+                "compression_kPa": [
+                  72.6622404077,
+                  72.6622404077
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1219.0929062,
+              "lost": 312.638180851,
+              "slope": -10.6067005616,
+              "curvature": 906.454725351,
+              "spacing": 1.0621133697e-06,
+              "schur": 2.40506892624e-07,
+              "lowest": 7.17243875702,
+              "vector": [
+                0.999969926158,
+                -0.00542797044426,
+                0.00553930650772
+              ],
+              "potential": -15.9944301973
+            }
+          },
+          {
+            "gamma": 0.08,
+            "weighted_T": -34.1611137493,
+            "weighted_C": 4215.39428681,
+            "fixed_C": 5621.23471842,
+            "lost_C": 1405.84043162,
+            "stress_kPa": 1046.79904961,
+            "tangent_MPa": 39.5550507698,
+            "balanced": [
+              40.7451595286,
+              41.0108729051
+            ],
+            "unbalanced": [
+              -5.68556023646,
+              -5.41984685997
+            ],
+            "mechanical": [
+              1.09202871751,
+              1.11384062143
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0436288232567,
+                "peak": 0.0436288232567,
+                "passive_V": -0.218144116283,
+                "compression_kPa": [
+                  1092.34335399,
+                  1114.15525792
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0233249649,
+                "peak": 10.0233249649,
+                "passive_V": -0.116624824618,
+                "compression_kPa": [
+                  1164.31476946,
+                  1186.12667339
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1259.72845348,
+              "lost": 315.051279917,
+              "slope": -7.6555648622,
+              "curvature": 944.67717356,
+              "spacing": 1.03990885236e-06,
+              "schur": 2.57920987679e-07,
+              "lowest": 7.17244042335,
+              "vector": [
+                0.999960232573,
+                -0.00610915907933,
+                0.00649703373549
+              ],
+              "potential": -16.0235891143
+            }
+          },
+          {
+            "gamma": 0.1,
+            "weighted_T": -26.5424204835,
+            "weighted_C": 4320.44780266,
+            "fixed_C": 5732.04017744,
+            "lost_C": 1411.59237478,
+            "stress_kPa": 2058.16092178,
+            "tangent_MPa": 62.5272317257,
+            "balanced": [
+              64.2331470668,
+              64.493134561
+            ],
+            "unbalanced": [
+              18.299858825,
+              18.5598463192
+            ],
+            "mechanical": [
+              2.13217510852,
+              2.15924597131
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0544387515551,
+                "peak": 0.0544387515551,
+                "passive_V": -0.272193757775,
+                "compression_kPa": [
+                  2132.56560546,
+                  2159.63646826
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0341352909,
+                "peak": 10.0341352909,
+                "passive_V": -0.170676454715,
+                "compression_kPa": [
+                  2204.15286524,
+                  2231.22372803
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1284.5601491,
+              "lost": 316.340300361,
+              "slope": -5.94820248256,
+              "curvature": 968.219848734,
+              "spacing": 3.75995523427e-06,
+              "schur": 6.53160441288e-08,
+              "lowest": 7.17244143977,
+              "vector": [
+                0.999954314518,
+                -0.00646793615682,
+                0.00703808779126
+              ],
+              "potential": -16.0357391915
+            }
+          }
+        ],
+        "fine": [
+          {
+            "gamma": 0.0,
+            "weighted_T": -47.3225228797,
+            "weighted_C": 4044.16730509,
+            "fixed_C": 5439.27538605,
+            "lost_C": 1395.10808096,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              -47.0725228797,
+              -46.7963730083
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 4.54281039182e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97969542754,
+                "peak": 9.97969542754,
+                "passive_V": 0.101522862318,
+                "compression_kPa": [
+                  72.6622404077,
+                  72.6622404077
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1218.95105138,
+              "lost": 312.646141514,
+              "slope": -10.6050594839,
+              "curvature": 906.304909871,
+              "spacing": 7.77156174081e-07,
+              "schur": 2.41688780989e-07,
+              "lowest": 7.17243875529,
+              "vector": [
+                0.999969925591,
+                -0.00542809265979,
+                0.00553928908358
+              ],
+              "potential": -16.0963166745
+            }
+          },
+          {
+            "gamma": 0.08,
+            "weighted_T": -34.1559038076,
+            "weighted_C": 4214.73867957,
+            "fixed_C": 5620.61393711,
+            "lost_C": 1405.87525754,
+            "stress_kPa": 1046.63108681,
+            "tangent_MPa": 39.5488352478,
+            "balanced": [
+              40.7389440066,
+              41.0046573831
+            ],
+            "unbalanced": [
+              -5.68459195826,
+              -5.41887858176
+            ],
+            "mechanical": [
+              1.09186075471,
+              1.11367265863
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0436288232567,
+                "peak": 0.0436288232567,
+                "passive_V": -0.218144116283,
+                "compression_kPa": [
+                  1092.1753912,
+                  1113.98729512
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0233249649,
+                "peak": 10.0233249649,
+                "passive_V": -0.116624824618,
+                "compression_kPa": [
+                  1164.14680667,
+                  1185.95871059
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1259.58933531,
+              "lost": 315.059084468,
+              "slope": -7.65439730521,
+              "curvature": 944.53025084,
+              "spacing": 9.25185759115e-08,
+              "schur": 1.45969124787e-07,
+              "lowest": 7.17244042153,
+              "vector": [
+                0.999960231808,
+                -0.00610929882654,
+                0.00649702008876
+              ],
+              "potential": -16.1254711145
+            }
+          },
+          {
+            "gamma": 0.1,
+            "weighted_T": -26.5383732862,
+            "weighted_C": 4319.80104804,
+            "fixed_C": 5731.42809018,
+            "lost_C": 1411.62704215,
+            "stress_kPa": 2057.83659341,
+            "tangent_MPa": 62.5177125556,
+            "balanced": [
+              64.2236278967,
+              64.4836153908
+            ],
+            "unbalanced": [
+              18.297446492,
+              18.5574339862
+            ],
+            "mechanical": [
+              2.13185078016,
+              2.15892164295
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0544387515551,
+                "peak": 0.0544387515551,
+                "passive_V": -0.272193757775,
+                "compression_kPa": [
+                  2132.2412771,
+                  2159.3121399
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0341352909,
+                "peak": 10.0341352909,
+                "passive_V": -0.170676454715,
+                "compression_kPa": [
+                  2203.82853688,
+                  2230.89939967
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1284.42297928,
+              "lost": 316.348069377,
+              "slope": -5.94729549862,
+              "curvature": 968.074909902,
+              "spacing": 3.58972101822e-07,
+              "schur": 4.21716208621e-07,
+              "lowest": 7.17244143791,
+              "vector": [
+                0.999954313631,
+                -0.00646808512498,
+                0.00703807677989
+              ],
+              "potential": -16.1376193403
+            }
+          }
+        ]
+      },
+      {
+        "code": "A42",
+        "law": "lj",
+        "model": "mmff",
+        "stable_2": true,
+        "coarse": [
+          {
+            "gamma": 0.0,
+            "weighted_T": 13.4805206858,
+            "weighted_C": -283.528646518,
+            "fixed_C": -258.534991281,
+            "lost_C": 24.9936552366,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              13.7305206858,
+              14.0066705572
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 7.70325708771e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97857711217,
+                "peak": 9.97857711217,
+                "passive_V": 0.107114439136,
+                "compression_kPa": [
+                  144.73686353,
+                  144.73686353
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": -57.9381401152,
+              "lost": 5.60112150357,
+              "slope": 3.02100807496,
+              "curvature": -63.5392616188,
+              "spacing": 1.69123973848e-06,
+              "schur": 1.73861451458e-07,
+              "lowest": 7.16281763485,
+              "vector": [
+                0.999999949062,
+                -0.000318793523337,
+                1.5719080502e-05
+              ],
+              "potential": -13.1625305453
+            }
+          }
+        ],
+        "fine": [
+          {
+            "gamma": 0.0,
+            "weighted_T": 13.5152275946,
+            "weighted_C": -283.953504369,
+            "fixed_C": -258.976869802,
+            "lost_C": 24.9766345672,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              13.7652275946,
+              14.041377466
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 7.70325708771e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97857711217,
+                "peak": 9.97857711217,
+                "passive_V": 0.107114439136,
+                "compression_kPa": [
+                  144.73686353,
+                  144.73686353
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": -58.0371658584,
+              "lost": 5.59730714202,
+              "slope": 3.02878595344,
+              "curvature": -63.6344730004,
+              "spacing": 8.56722103038e-07,
+              "schur": 8.31044673077e-08,
+              "lowest": 7.16281721119,
+              "vector": [
+                0.999999949122,
+                -0.000318600275476,
+                1.5819860571e-05
+              ],
+              "potential": -13.2693808752
+            }
+          }
+        ]
+      },
+      {
+        "code": "A42",
+        "law": "buffered",
+        "model": "mmff",
+        "stable_2": true,
+        "coarse": [
+          {
+            "gamma": 0.0,
+            "weighted_T": -107.452124507,
+            "weighted_C": 4746.31864118,
+            "fixed_C": 6400.97102897,
+            "lost_C": 1654.65238779,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              -107.202124507,
+              -106.925974636
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 7.70325708771e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97857711217,
+                "peak": 9.97857711217,
+                "passive_V": 0.107114439136,
+                "compression_kPa": [
+                  144.73686353,
+                  144.73686353
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1434.46871355,
+              "lost": 370.810470994,
+              "slope": -24.080207536,
+              "curvature": 1063.65824255,
+              "spacing": 4.20034371018e-06,
+              "schur": 8.42511326482e-07,
+              "lowest": 7.17251109927,
+              "vector": [
+                0.999998754122,
+                0.0011860219199,
+                -0.00104168414256
+              ],
+              "potential": -16.0942701802
+            }
+          },
+          {
+            "gamma": 0.08,
+            "weighted_T": -91.9981056997,
+            "weighted_C": 4944.70832173,
+            "fixed_C": 6570.02967774,
+            "lost_C": 1625.32135601,
+            "stress_kPa": 1228.45936467,
+            "tangent_MPa": 46.405357013,
+            "balanced": [
+              47.5954657718,
+              47.8611791483
+            ],
+            "unbalanced": [
+              -57.8153885744,
+              -57.5496751979
+            ],
+            "mechanical": [
+              1.27368903256,
+              1.29550093649
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0869048491296,
+                "peak": 0.0869048491296,
+                "passive_V": -0.434524245648,
+                "compression_kPa": [
+                  1274.93756197,
+                  1296.74946589
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0654858395,
+                "peak": 10.0654858395,
+                "passive_V": -0.327429197577,
+                "compression_kPa": [
+                  1418.30254966,
+                  1440.11445358
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1472.35505006,
+              "lost": 364.237335882,
+              "slope": -20.6169351079,
+              "curvature": 1108.11771418,
+              "spacing": 1.68013752955e-06,
+              "schur": 9.8722466646e-07,
+              "lowest": 7.17251460157,
+              "vector": [
+                0.999999959306,
+                0.000210502792146,
+                -0.000192551445185
+              ],
+              "potential": -16.165595416
+            }
+          },
+          {
+            "gamma": 0.1,
+            "weighted_T": -83.0676383119,
+            "weighted_C": 5059.98154467,
+            "fixed_C": 6672.092158,
+            "lost_C": 1612.11061333,
+            "stress_kPa": 2414.3055639,
+            "tangent_MPa": 73.2677745123,
+            "balanced": [
+              74.9736898534,
+              75.2336773476
+            ],
+            "unbalanced": [
+              -29.3078543698,
+              -29.0478668757
+            ],
+            "mechanical": [
+              2.48831975064,
+              2.51539061343
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.108437312149,
+                "peak": 0.108437312149,
+                "passive_V": -0.542186560747,
+                "compression_kPa": [
+                  2489.86930738,
+                  2516.94017018
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0870204624,
+                "peak": 10.0870204624,
+                "passive_V": -0.43510231216,
+                "compression_kPa": [
+                  2632.47014187,
+                  2659.54100467
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1495.22742897,
+              "lost": 361.276785528,
+              "slope": -18.6156018715,
+              "curvature": 1133.95064344,
+              "spacing": 9.99200437946e-08,
+              "schur": 3.22848336509e-07,
+              "lowest": 7.17251545716,
+              "vector": [
+                0.999999910962,
+                -0.000308115809151,
+                0.000288340181601
+              ],
+              "potential": -16.2006244165
+            }
+          }
+        ],
+        "fine": [
+          {
+            "gamma": 0.0,
+            "weighted_T": -107.430066262,
+            "weighted_C": 4745.67240458,
+            "fixed_C": 6400.36209034,
+            "lost_C": 1654.68968576,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              -107.180066262,
+              -106.903916391
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 7.70325708771e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97857711217,
+                "peak": 9.97857711217,
+                "passive_V": 0.107114439136,
+                "compression_kPa": [
+                  144.73686353,
+                  144.73686353
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1434.33224934,
+              "lost": 370.818829536,
+              "slope": -24.0752642451,
+              "curvature": 1063.51341981,
+              "spacing": 3.66373569705e-07,
+              "schur": 8.10923211247e-07,
+              "lowest": 7.1725110985,
+              "vector": [
+                0.999998754107,
+                0.00118604302647,
+                -0.00104167524723
+              ],
+              "potential": -16.1984865569
+            }
+          },
+          {
+            "gamma": 0.08,
+            "weighted_T": -91.9781331499,
+            "weighted_C": 4944.04943088,
+            "fixed_C": 6569.40993064,
+            "lost_C": 1625.36049977,
+            "stress_kPa": 1228.29357014,
+            "tangent_MPa": 46.399147501,
+            "balanced": [
+              47.5892562598,
+              47.8549696363
+            ],
+            "unbalanced": [
+              -57.7999588824,
+              -57.5342455059
+            ],
+            "mechanical": [
+              1.27352323804,
+              1.29533514196
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0869048491296,
+                "peak": 0.0869048491296,
+                "passive_V": -0.434524245648,
+                "compression_kPa": [
+                  1274.77176745,
+                  1296.58367137
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0654858395,
+                "peak": 10.0654858395,
+                "passive_V": -0.327429197577,
+                "compression_kPa": [
+                  1418.13675514,
+                  1439.94865906
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1472.21616366,
+              "lost": 364.246108067,
+              "slope": -20.6124592248,
+              "curvature": 1107.97005559,
+              "spacing": 1.14722979561e-07,
+              "schur": 3.61130560123e-07,
+              "lowest": 7.17251460079,
+              "vector": [
+                0.999999959306,
+                0.000210506665161,
+                -0.000192550005117
+              ],
+              "potential": -16.2697967678
+            }
+          },
+          {
+            "gamma": 0.1,
+            "weighted_T": -83.0488445961,
+            "weighted_C": 5059.32001743,
+            "fixed_C": 6671.47048706,
+            "lost_C": 1612.15046963,
+            "stress_kPa": 2413.98234319,
+            "tangent_MPa": 73.258121384,
+            "balanced": [
+              74.9640367251,
+              75.2240242193
+            ],
+            "unbalanced": [
+              -29.2961001239,
+              -29.0361126297
+            ],
+            "mechanical": [
+              2.48799652993,
+              2.51506739272
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.108437312149,
+                "peak": 0.108437312149,
+                "passive_V": -0.542186560747,
+                "compression_kPa": [
+                  2489.54608667,
+                  2516.61694947
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0870204624,
+                "peak": 10.0870204624,
+                "passive_V": -0.43510231216,
+                "compression_kPa": [
+                  2632.14692116,
+                  2659.21778396
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1495.08811143,
+              "lost": 361.285717393,
+              "slope": -18.6113901672,
+              "curvature": 1133.80239404,
+              "spacing": 8.6227328211e-07,
+              "schur": 3.75572199118e-07,
+              "lowest": 7.17251545635,
+              "vector": [
+                0.999999910962,
+                -0.000308121600941,
+                0.000288338195934
+              ],
+              "potential": -16.3048180128
+            }
+          }
+        ]
+      },
+      {
+        "code": "A42",
+        "law": "lj",
+        "model": "alternate",
+        "stable_2": false,
+        "coarse": [
+          {
+            "gamma": 0.0,
+            "weighted_T": -4.3557700132,
+            "weighted_C": -3.81532322891,
+            "fixed_C": -2.00831280524,
+            "lost_C": 1.80701042367,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              -4.1057700132,
+              -3.82962014183
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 4.54281039182e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97969542754,
+                "peak": 9.97969542754,
+                "passive_V": 0.101522862318,
+                "compression_kPa": [
+                  72.6622404077,
+                  72.6622404077
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": -0.450066384161,
+              "lost": 0.404954171185,
+              "slope": -0.976135617402,
+              "curvature": -0.855020555346,
+              "spacing": 6.53181212784e-07,
+              "schur": 1.15710947268e-07,
+              "lowest": 7.16436870047,
+              "vector": [
+                0.9999999928,
+                0.000119432515491,
+                -1.16546839339e-05
+              ],
+              "potential": -12.4139372327
+            }
+          }
+        ],
+        "fine": [
+          {
+            "gamma": 0.0,
+            "weighted_T": -4.32011598318,
+            "weighted_C": -4.25958137994,
+            "fixed_C": -2.45101344275,
+            "lost_C": 1.80856793718,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              -4.07011598318,
+              -3.79396611182
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 4.54281039182e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97969542754,
+                "peak": 9.97969542754,
+                "passive_V": 0.101522862318,
+                "compression_kPa": [
+                  72.6622404077,
+                  72.6622404077
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": -0.549276365132,
+              "lost": 0.405303212664,
+              "slope": -0.968145487414,
+              "curvature": -0.954579577797,
+              "spacing": 5.58812255691e-07,
+              "schur": 5.97608206254e-08,
+              "lowest": 7.16436842968,
+              "vector": [
+                0.999999992778,
+                0.000119628384809,
+                -1.15577626505e-05
+              ],
+              "potential": -12.5207917868
+            }
+          }
+        ]
+      },
+      {
+        "code": "A42",
+        "law": "buffered",
+        "model": "alternate",
+        "stable_2": true,
+        "coarse": [
+          {
+            "gamma": 0.0,
+            "weighted_T": -122.972093856,
+            "weighted_C": 4935.21464748,
+            "fixed_C": 6652.86221614,
+            "lost_C": 1717.64756866,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              -122.722093856,
+              -122.445943985
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 4.54281039182e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97969542754,
+                "peak": 9.97969542754,
+                "passive_V": 0.101522862318,
+                "compression_kPa": [
+                  72.6622404077,
+                  72.6622404077
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1490.91796563,
+              "lost": 384.927800328,
+              "slope": -27.5582595949,
+              "curvature": 1105.99016531,
+              "spacing": 3.89669537526e-07,
+              "schur": 3.82716052627e-07,
+              "lowest": 7.17251518033,
+              "vector": [
+                0.999998760364,
+                0.00119427929449,
+                -0.00102614229322
+              ],
+              "potential": -15.2816115871
+            }
+          },
+          {
+            "gamma": 0.08,
+            "weighted_T": -106.914910337,
+            "weighted_C": 5133.89906154,
+            "fixed_C": 6828.29099322,
+            "lost_C": 1694.39193167,
+            "stress_kPa": 1276.40568515,
+            "tangent_MPa": 48.192533148,
+            "balanced": [
+              49.3826419068,
+              49.6483552833
+            ],
+            "unbalanced": [
+              -71.2533486198,
+              -70.9876352433
+            ],
+            "mechanical": [
+              1.32163535304,
+              1.34344725697
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0436288232567,
+                "peak": 0.0436288232567,
+                "passive_V": -0.218144116283,
+                "compression_kPa": [
+                  1321.94998953,
+                  1343.76189346
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0233249649,
+                "peak": 10.0233249649,
+                "passive_V": -0.116624824618,
+                "compression_kPa": [
+                  1393.921405,
+                  1415.73330893
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1530.23185895,
+              "lost": 379.716171729,
+              "slope": -23.9598169084,
+              "curvature": 1150.51568722,
+              "spacing": 1.44884097608e-06,
+              "schur": 4.72429974252e-07,
+              "lowest": 7.17251885952,
+              "vector": [
+                0.999999959499,
+                0.000211988116682,
+                -0.000189906429075
+              ],
+              "potential": -15.3638155978
+            }
+          },
+          {
+            "gamma": 0.1,
+            "weighted_T": -97.646706137,
+            "weighted_C": 5249.10655642,
+            "fixed_C": 6933.9199957,
+            "lost_C": 1684.81343928,
+            "stress_kPa": 2507.46413062,
+            "tangent_MPa": 76.0348979573,
+            "balanced": [
+              77.7408132984,
+              78.0008007926
+            ],
+            "unbalanced": [
+              -41.6027539183,
+              -41.3427664241
+            ],
+            "mechanical": [
+              2.58147831736,
+              2.60854918016
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0544387515551,
+                "peak": 0.0544387515551,
+                "passive_V": -0.272193757775,
+                "compression_kPa": [
+                  2581.86881431,
+                  2608.9396771
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0341352909,
+                "peak": 10.0341352909,
+                "passive_V": -0.170676454715,
+                "compression_kPa": [
+                  2653.45607408,
+                  2680.52693688
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1553.90350168,
+              "lost": 377.569614966,
+              "slope": -21.8827962664,
+              "curvature": 1176.33388671,
+              "spacing": 5.88749742292e-07,
+              "schur": 3.99983264288e-07,
+              "lowest": 7.17251975358,
+              "vector": [
+                0.999999911363,
+                -0.00031031472689,
+                0.000284567668339
+              ],
+              "potential": -15.4047452836
+            }
+          }
+        ],
+        "fine": [
+          {
+            "gamma": 0.0,
+            "weighted_T": -122.949902577,
+            "weighted_C": 4934.56559777,
+            "fixed_C": 6652.25190315,
+            "lost_C": 1717.68630538,
+            "stress_kPa": 0.0,
+            "tangent_MPa": 0.0,
+            "balanced": [
+              0.25,
+              0.526149871367
+            ],
+            "unbalanced": [
+              -122.699902577,
+              -122.423752706
+            ],
+            "mechanical": [
+              0.0,
+              0.0
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0,
+                "peak": 4.54281039182e-09,
+                "passive_V": 0.0,
+                "compression_kPa": [
+                  0.0,
+                  0.0
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 9.97969542754,
+                "peak": 9.97969542754,
+                "passive_V": 0.101522862318,
+                "compression_kPa": [
+                  72.6622404077,
+                  72.6622404077
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1490.78119343,
+              "lost": 384.936481294,
+              "slope": -27.5532864908,
+              "curvature": 1105.84471214,
+              "spacing": 1.73749913301e-06,
+              "schur": 8.54686732055e-07,
+              "lowest": 7.17251517958,
+              "vector": [
+                0.999998760348,
+                0.00119430024137,
+                -0.00102613341476
+              ],
+              "potential": -15.3858280907
+            }
+          },
+          {
+            "gamma": 0.08,
+            "weighted_T": -106.894811426,
+            "weighted_C": 5133.23723432,
+            "fixed_C": 6827.66966141,
+            "lost_C": 1694.43242708,
+            "stress_kPa": 1276.23936019,
+            "tangent_MPa": 48.1862985355,
+            "balanced": [
+              49.3764072943,
+              49.6421206708
+            ],
+            "unbalanced": [
+              -71.2378135213,
+              -70.9721001448
+            ],
+            "mechanical": [
+              1.32146902809,
+              1.34328093201
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0436288232567,
+                "peak": 0.0436288232567,
+                "passive_V": -0.218144116283,
+                "compression_kPa": [
+                  1321.78366458,
+                  1343.5955685
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0233249649,
+                "peak": 10.0233249649,
+                "passive_V": -0.116624824618,
+                "compression_kPa": [
+                  1393.75508005,
+                  1415.56698397
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1530.09261742,
+              "lost": 379.725246821,
+              "slope": -23.9553127075,
+              "curvature": 1150.36737059,
+              "spacing": 2.07241555472e-07,
+              "schur": 5.8082423493e-07,
+              "lowest": 7.17251885875,
+              "vector": [
+                0.999999959498,
+                0.00021199196653,
+                -0.000189904994025
+              ],
+              "potential": -15.4680169836
+            }
+          },
+          {
+            "gamma": 0.1,
+            "weighted_T": -97.627792012,
+            "weighted_C": 5248.44148586,
+            "fixed_C": 6933.29618651,
+            "lost_C": 1684.85470065,
+            "stress_kPa": 2507.1396599,
+            "tangent_MPa": 76.0251978413,
+            "balanced": [
+              77.7311131824,
+              77.9911006765
+            ],
+            "unbalanced": [
+              -41.5909175511,
+              -41.3309300569
+            ],
+            "mechanical": [
+              2.58115384664,
+              2.60822470943
+            ],
+            "diagnostics": [
+              {
+                "volts": 0.0,
+                "active": 0.0544387515551,
+                "peak": 0.0544387515551,
+                "passive_V": -0.272193757775,
+                "compression_kPa": [
+                  2581.54434358,
+                  2608.61520638
+                ]
+              },
+              {
+                "volts": 50.0,
+                "active": 10.0341352909,
+                "peak": 10.0341352909,
+                "passive_V": -0.170676454715,
+                "compression_kPa": [
+                  2653.13160336,
+                  2680.20246616
+                ]
+              }
+            ],
+            "derivative": {
+              "fixed": 1553.76370496,
+              "lost": 377.578861709,
+              "slope": -21.8785575782,
+              "curvature": 1176.18484325,
+              "spacing": 8.93729520612e-07,
+              "schur": 4.08223286286e-07,
+              "lowest": 7.17251975277,
+              "vector": [
+                0.999999911362,
+                -0.000310320481534,
+                0.000284565691248
+              ],
+              "potential": -15.5089388646
+            }
+          }
+        ]
+      }
+    ],
+    "cutoff_scores": [
+      {
+        "sign": true,
+        "large": true,
+        "failed": true,
+        "softened": true,
+        "cost": true
+      },
+      {
+        "stress": true,
+        "tangent": true,
+        "negative": false,
+        "cutoff": true,
+        "difference": true
+      }
+    ]
+  },
+  "Q175": {
+    "score": {
+      "stress": true,
+      "tangent": true,
+      "negative": false,
+      "cutoff": true,
+      "difference": true
+    }
+  }
+}

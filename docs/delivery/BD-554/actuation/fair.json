@@ -1,0 +1,1752 @@
+{
+  "schema": "quiet.fair.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "AXIAL_FORECAST.md": "64ab05ec117ce1c9d4041025f16246020e82049918207083d892768d7cbe8252",
+    "axial_identities.json": "43ae30d0251f96343184ed1828427806d7c5ff9777e0e7af46925d29befa28ba",
+    "axial_scan.json": "8c71e6e3993de414d26d4942d663fb372be8bae96738a7b58466f894e616817d",
+    "CAGE_FORECAST.md": "2d92f458ff78e9b42be805a826462d1eae01354c9966a0f58d55548f11eb13e0",
+    "tripod_scan.json": "45aef0a873069b1b04ff60584ba17590f9c2d4c700cf29e8c63c01228f179324",
+    "tripod_identities.json": "ffa95e98e2e233ee9458d612f0f5e5c3029ee32e36b04f5eb1b6bf502d21309b",
+    "tripods.json": "4e23b03259497abbe665242297c726a18f5a75d66c14d9a025ca4aadc3a080d6",
+    "grip.json": "2a6fe4baaccdeb125ffbd11f7a558c3ec3b4c57ac16d1eb1b80e5aabc34a1ad1",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae",
+    "balance_roles.json": "04df047876a2018bcce1041890ccd8147952285d2dfba3c316f01f5b2fba65ac",
+    "support_scan.json": "1aa59147c84f6bd3ac482eaae67db88d7f26ebde860efd16b3669bfba75ac072",
+    "pins.json": "3398721dffe59cebb531a6f7512a5c94f6468e756c1d6113b403a9e2cd1e1aab",
+    "junctions.json": "fbd0f02591882669006e84c6e53d4b94e3a601a66bcb5fb7f5e0957b3f08ade4",
+    "junction_identities.json": "8be12a770801e86ea8da2799a6bc4e30c2d11ae60f64f793bdeaf5f4bb1a636f",
+    "face_scan.json": "05ace99febc0094913dbd0cf44661981f798f7cd065493a2a0382b5d76290e16",
+    "isomer_scan.json": "e1dac7b58a5d7d5ae4328fdca1881e3ae4c4ca45ec622a8be086cf5b249b51fe",
+    "cap_scan.json": "2de722560954efee825e9ade31bda46b837b2b7174b9b33576a47c51cd1a6189",
+    "FRAME_FORECAST.md": "e8a2b0b464d1b13fe4ef4243a59c814652789c3dfec5796fbf32e9c357c6c0f2",
+    "solid.json": "dc52d987dd177d1b04ac4c748ae4e68269c61db9a42e56bfff35ddd872326a0d",
+    "frame.json": "151b51848f086222a0abca35788006800ddc37ea1eb6181a2bfeb439d8b2de37",
+    "LATTICE_FORECAST.md": "7a5c128378ad902cde046b0e5a5fb8c92ab58b96dcf4190588cd3f83cfb6e976",
+    "ROOM_FORECAST.md": "3dbfc58ef6a545f060a66075caba9fa3c64116d41373a2bc6aba2c1da54a87c7",
+    "pivot.json": "8061e9efc949882a78227c153c0c8c3e4f56b26d82fdb02895556c23527737e3",
+    "room.json": "98ca466e3b3e4b86cc183eb710fbd8dfd4d898e768ea37054fc9e13ceac06cea",
+    "room_scan.jsonl": "8bb5ec7582ccd7e0c4cdfbff35486bced004803971e671da6cb99951e67439f6",
+    "tripod_moments.json": "a583396c0b99afb5cf3f345a34e9612acd3de965d4a7a1132207edb7e991f76d",
+    "REGISTER_FORECAST.md": "6feffa69f927a6ab27915c548fff6973a54c31dbfd2bee89b5e5c19643ca336f",
+    "axial_charges.jsonl": "0b1b0602de15f763e74e14a7d6596d6bcca1deb6a6888aeca1471692fabed749",
+    "axial_room.jsonl": "12f35430ae74ed5eb7fe5f3450230dba3359a03b4b4ab8077b71a909807971d9",
+    "axial.json": "1a6945d433463ae34763edff3387ea9d1d99f40fb3237174ab115333158bc534",
+    "FILL_FORECAST.md": "b84fa5c57f8769ceb1b10b1d12163099689d546107c62f4bdc88ad9a57a00a46",
+    "fill.json": "e079df80098948935ffb53261b33a9e1d803e76ceae7d3da336a1dc85d3b4346",
+    "SURFACE_FORECAST.md": "ad74e47341256c7e578eebeb1638ee028a5d0553dbf613ea3abe1d47be4afde2",
+    "strips.json": "376b8e9c2053e574f433cebc1c1918c8e71618638b3a1dd1afe05223f53f8fb6",
+    "CRYSTAL_FORECAST.md": "faf0cea9cd40fed844275015e37210a4938547277acd3c07a5953d16693716e1",
+    "crystal_scan.json": "7cb477a81f44e3b2df86340bc2d246cec9b7b4dcd2943d182263881bf5eef86f",
+    "crystal.json": "9dca6deeefab975bb8e87d779c14c0cc4f0da8076232931febefb3b55f585130",
+    "prestress.json": "53a11b49bfa21dd339f4fff4eb00caa08a2c2eb8183de46392dac35a0c16faca",
+    "NEIGHBORHOOD_FORECAST.md": "86fe210edefc216fca51143dfdd0e9d0b30d384f636794081960d802926fb65b",
+    "buffered_scan.json": "0ad83d0905c84a2bc2de2b778c48862b925336b714e7a64869756b48bf9ab239",
+    "neighborhood.json": "9eee16b859414c3397472a19667278571fb7b0f55b36fb4e3f5a3bc3c296a480",
+    "WAVES_FORECAST.md": "e1bf11fcbc6ebb14dce03962eb9eb27d5471b05bcebdea8d80e329fa449d1b7c",
+    "waves.json": "52c56fe9b52c239608098ddc6ba51fab39d4354ee3af88c9038fe7d88fa31e70",
+    "strain_path.json": "4cd5ffb68835727b73067931ad9e8e48353eb2bdcb62d4213c410088342e1c8c",
+    "center.json": "d6c7f9fcf7f0090f5a9c1f9d9b7f9c26c099fde40f95ad9dfcd4436e084212f7",
+    "FREE_CELL_FORECAST.md": "2db3a0dbe260904d53026307952e2ba4fdf719cf117f7ed5bb945c3820725eb2",
+    "free_cell.json": "356dffa6f8228ceef91c59c24dd801650da8bff1acbb0d1fbe09908cc232ad2c",
+    "DOMAINS_CN_FORECAST.md": "54a7bb7608b0d6e3099bb6c32f64e1758f62e3c97cfb86a1392b4fe05b06b767",
+    "inversion.json": "ae041bd87f25daf430a97f8cb81bd04b7d2aa90190448969acd9cfd09fa968ef",
+    "competition.json": "f1621e3728434c29f386de63aee1e692d6a4f0503abe67ba4a83d79754fe86f5",
+    "FAIR_FORECAST.md": "b371984a928743db1185bd603aa327f72d9b152e3ea1a67ae7e6c97ba464cb64",
+    "fair_scan.jsonl": "18b4f763ef9d85fbe999cc5f3704f79c698c701433211014d0b716225b9a5e21"
+  },
+  "Q188": {
+    "score": {
+      "radial": true,
+      "electric": true,
+      "charge": true,
+      "sensitivity": true,
+      "simple": true
+    },
+    "rows": [
+      {
+        "geometry": "mmff",
+        "model": "mmff",
+        "law": "buffered",
+        "polar": {
+          "electrical": -0.687229201917,
+          "dispersion": -18.3214375644,
+          "total": -19.0086667663,
+          "moment": 1.67029605976
+        },
+        "anti": {
+          "electrical": -0.676801428653,
+          "dispersion": -23.531698955,
+          "total": -24.2085003836,
+          "moment": 4.14463573805e-16
+        },
+        "delta": {
+          "total": -5.19983361737,
+          "electrical": 0.0104277732639,
+          "dispersion": -5.21026139063
+        }
+      },
+      {
+        "geometry": "mmff",
+        "model": "mmff",
+        "law": "lj",
+        "polar": {
+          "electrical": -0.687229201917,
+          "dispersion": -11.3560282025,
+          "total": -12.0432574044,
+          "moment": 1.67029605976
+        },
+        "anti": {
+          "electrical": -0.676801428653,
+          "dispersion": -14.8726192609,
+          "total": -15.5494206895,
+          "moment": 4.14463573805e-16
+        },
+        "delta": {
+          "total": -3.50616328515,
+          "electrical": 0.0104277732639,
+          "dispersion": -3.51659105841
+        }
+      },
+      {
+        "geometry": "mmff",
+        "model": "alternate",
+        "law": "buffered",
+        "polar": {
+          "electrical": -0.191571970502,
+          "dispersion": -18.3214375644,
+          "total": -18.5130095349,
+          "moment": 0.838444682045
+        },
+        "anti": {
+          "electrical": -0.264408468976,
+          "dispersion": -23.531698955,
+          "total": -23.796107424,
+          "moment": 8.21289943819e-12
+        },
+        "delta": {
+          "total": -5.2830978891,
+          "electrical": -0.0728364984738,
+          "dispersion": -5.21026139063
+        }
+      },
+      {
+        "geometry": "mmff",
+        "model": "alternate",
+        "law": "lj",
+        "polar": {
+          "electrical": -0.191571970502,
+          "dispersion": -11.3560282025,
+          "total": -11.547600173,
+          "moment": 0.838444682045
+        },
+        "anti": {
+          "electrical": -0.264408468976,
+          "dispersion": -14.8726192609,
+          "total": -15.1370277298,
+          "moment": 8.21289943819e-12
+        },
+        "delta": {
+          "total": -3.58942755688,
+          "electrical": -0.0728364984738,
+          "dispersion": -3.51659105841
+        }
+      },
+      {
+        "geometry": "alternate",
+        "model": "mmff",
+        "law": "buffered",
+        "polar": {
+          "electrical": -0.607699552917,
+          "dispersion": -18.3745281417,
+          "total": -18.9822276946,
+          "moment": 1.67029605976
+        },
+        "anti": {
+          "electrical": -0.543898008144,
+          "dispersion": -23.6142712799,
+          "total": -24.158169288,
+          "moment": 1.80061024255e-16
+        },
+        "delta": {
+          "total": -5.1759415934,
+          "electrical": 0.0638015447738,
+          "dispersion": -5.23974313818
+        }
+      },
+      {
+        "geometry": "alternate",
+        "model": "mmff",
+        "law": "lj",
+        "polar": {
+          "electrical": -0.607699552917,
+          "dispersion": -11.373140747,
+          "total": -11.9808402999,
+          "moment": 1.67029605976
+        },
+        "anti": {
+          "electrical": -0.543898008144,
+          "dispersion": -14.9212071738,
+          "total": -15.4651051819,
+          "moment": 1.80061024255e-16
+        },
+        "delta": {
+          "total": -3.48426488197,
+          "electrical": 0.0638015447738,
+          "dispersion": -3.54806642675
+        }
+      },
+      {
+        "geometry": "alternate",
+        "model": "alternate",
+        "law": "buffered",
+        "polar": {
+          "electrical": -0.165484717745,
+          "dispersion": -18.3745281417,
+          "total": -18.5400128595,
+          "moment": 0.838444682045
+        },
+        "anti": {
+          "electrical": -0.230208333298,
+          "dispersion": -23.6142712799,
+          "total": -23.8444796132,
+          "moment": 8.24960375283e-12
+        },
+        "delta": {
+          "total": -5.30446675373,
+          "electrical": -0.0647236155523,
+          "dispersion": -5.23974313818
+        }
+      },
+      {
+        "geometry": "alternate",
+        "model": "alternate",
+        "law": "lj",
+        "polar": {
+          "electrical": -0.165484717745,
+          "dispersion": -11.373140747,
+          "total": -11.5386254648,
+          "moment": 0.838444682045
+        },
+        "anti": {
+          "electrical": -0.230208333298,
+          "dispersion": -14.9212071738,
+          "total": -15.1514155071,
+          "moment": 8.24960375283e-12
+        },
+        "delta": {
+          "total": -3.6127900423,
+          "electrical": -0.0647236155523,
+          "dispersion": -3.54806642675
+        }
+      }
+    ]
+  },
+  "Q189": {
+    "score": {
+      "stationary": true,
+      "changed": false,
+      "middle": false,
+      "partial": true,
+      "lost": false
+    },
+    "rows": [
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 1,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -19.0086667663,
+        "initial": -13.3838931567,
+        "curvature": 16.8568225804,
+        "volume": 413.944182179,
+        "direct": {
+          "electrical": -0.687229204114,
+          "dispersion": -18.3214375622,
+          "total": -19.0086667663,
+          "moment": 1.67029605976
+        },
+        "steps": 53
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 1,
+        "sign": -1,
+        "alignment": 3.87772329685e-10,
+        "category": "compensating",
+        "final": -24.2085003838,
+        "initial": 116.604179516,
+        "curvature": 22.1251092076,
+        "volume": 362.654544667,
+        "direct": {
+          "electrical": -0.676801436174,
+          "dispersion": -23.5316989477,
+          "total": -24.2085003838,
+          "moment": 6.47694495479e-10
+        },
+        "steps": 116
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 2,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -19.0086667663,
+        "initial": -15.5406286231,
+        "curvature": 16.7342291872,
+        "volume": 413.944181833,
+        "direct": {
+          "electrical": -0.68722920255,
+          "dispersion": -18.3214375637,
+          "total": -19.0086667663,
+          "moment": 1.67029605976
+        },
+        "steps": 51
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 2,
+        "sign": -1,
+        "alignment": 9.1421736632e-10,
+        "category": "compensating",
+        "final": -20.9636149596,
+        "initial": 145.852953788,
+        "curvature": 38.8590157111,
+        "volume": 390.922644513,
+        "direct": {
+          "electrical": -0.526840459137,
+          "dispersion": -20.4367745005,
+          "total": -20.9636149596,
+          "moment": 1.52701357698e-09
+        },
+        "steps": 80
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 3,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -19.0086667663,
+        "initial": -12.8212938759,
+        "curvature": 32.6250115063,
+        "volume": 413.944182178,
+        "direct": {
+          "electrical": -0.68722919923,
+          "dispersion": -18.321437567,
+          "total": -19.0086667663,
+          "moment": 1.67029605976
+        },
+        "steps": 53
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 3,
+        "sign": -1,
+        "alignment": 4.13133467925e-10,
+        "category": "compensating",
+        "final": -24.2085003836,
+        "initial": 14.687169222,
+        "curvature": 47.2250410558,
+        "volume": 362.654545042,
+        "direct": {
+          "electrical": -0.676801430632,
+          "dispersion": -23.531698953,
+          "total": -24.2085003836,
+          "moment": 6.90055103212e-10
+        },
+        "steps": 78
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 4,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -19.0086667663,
+        "initial": -15.6649560482,
+        "curvature": 21.5109802193,
+        "volume": 413.944181958,
+        "direct": {
+          "electrical": -0.687229201226,
+          "dispersion": -18.3214375651,
+          "total": -19.0086667663,
+          "moment": 1.67029605976
+        },
+        "steps": 58
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 4,
+        "sign": -1,
+        "alignment": 2.53655515689e-09,
+        "category": "compensating",
+        "final": -21.3266938028,
+        "initial": 66.3364694251,
+        "curvature": 10.6887771357,
+        "volume": 388.814630013,
+        "direct": {
+          "electrical": -0.837235900249,
+          "dispersion": -20.4894579025,
+          "total": -21.3266938028,
+          "moment": 4.23679806066e-09
+        },
+        "steps": 89
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 5,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -19.0086667663,
+        "initial": -12.8955218156,
+        "curvature": 30.2322542288,
+        "volume": 413.944181852,
+        "direct": {
+          "electrical": -0.687229202534,
+          "dispersion": -18.3214375637,
+          "total": -19.0086667663,
+          "moment": 1.67029605976
+        },
+        "steps": 52
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 5,
+        "sign": -1,
+        "alignment": 7.64945575313e-10,
+        "category": "compensating",
+        "final": -23.3552806093,
+        "initial": 184.866653552,
+        "curvature": 14.2254173769,
+        "volume": 378.304863475,
+        "direct": {
+          "electrical": -0.931037102133,
+          "dispersion": -22.4242435072,
+          "total": -23.3552806093,
+          "moment": 1.27768611053e-09
+        },
+        "steps": 82
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 6,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -19.0086667663,
+        "initial": -16.1507368614,
+        "curvature": 20.9058070191,
+        "volume": 413.944182022,
+        "direct": {
+          "electrical": -0.687229202204,
+          "dispersion": -18.3214375641,
+          "total": -19.0086667663,
+          "moment": 1.67029605976
+        },
+        "steps": 52
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 6,
+        "sign": -1,
+        "alignment": 1.36098932609e-10,
+        "category": "compensating",
+        "final": -23.5497286382,
+        "initial": 218.249263377,
+        "curvature": 13.6450302611,
+        "volume": 366.475064925,
+        "direct": {
+          "electrical": -1.08854828842,
+          "dispersion": -22.4611803498,
+          "total": -23.5497286382,
+          "moment": 2.273251736e-10
+        },
+        "steps": 101
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 7,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -19.0086667663,
+        "initial": -13.4355450606,
+        "curvature": 22.4104408993,
+        "volume": 413.944181958,
+        "direct": {
+          "electrical": -0.687229200639,
+          "dispersion": -18.3214375656,
+          "total": -19.0086667663,
+          "moment": 1.67029605976
+        },
+        "steps": 53
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 7,
+        "sign": -1,
+        "alignment": 3.42844361233e-10,
+        "category": "compensating",
+        "final": -21.4954987615,
+        "initial": 97.1331971798,
+        "curvature": 26.1170873604,
+        "volume": 386.540274141,
+        "direct": {
+          "electrical": -1.08634037866,
+          "dispersion": -20.4091583828,
+          "total": -21.4954987615,
+          "moment": 5.7265164984e-10
+        },
+        "steps": 79
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 8,
+        "sign": 1,
+        "alignment": 0.996916184044,
+        "category": "polar",
+        "final": -17.6000186052,
+        "initial": 42444.0333462,
+        "curvature": 14.371085123,
+        "volume": 428.349787565,
+        "direct": {
+          "electrical": -0.688332355978,
+          "dispersion": -16.9116862492,
+          "total": -17.6000186052,
+          "moment": 1.66514517412
+        },
+        "steps": 134
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 8,
+        "sign": -1,
+        "alignment": 9.89531977245e-11,
+        "category": "compensating",
+        "final": -24.2085003836,
+        "initial": -16.3287142001,
+        "curvature": 47.2250416001,
+        "volume": 362.654544657,
+        "direct": {
+          "electrical": -0.676801432179,
+          "dispersion": -23.5316989515,
+          "total": -24.2085003836,
+          "moment": 1.65280642053e-10
+        },
+        "steps": 49
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 9,
+        "sign": 1,
+        "alignment": 0.963020605144,
+        "category": "polar",
+        "final": -19.0753890853,
+        "initial": 33624.7347454,
+        "curvature": 13.1677127298,
+        "volume": 410.483154434,
+        "direct": {
+          "electrical": -0.572247198338,
+          "dispersion": -18.503141887,
+          "total": -19.0753890853,
+          "moment": 1.60852952224
+        },
+        "steps": 143
+      },
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "seed": 9,
+        "sign": -1,
+        "alignment": 9.44138393916e-10,
+        "category": "compensating",
+        "final": -23.8780586284,
+        "initial": -15.8421103271,
+        "curvature": 54.0976421948,
+        "volume": 368.739589354,
+        "direct": {
+          "electrical": -1.39308700405,
+          "dispersion": -22.4849716243,
+          "total": -23.8780586284,
+          "moment": 1.57699020718e-09
+        },
+        "steps": 46
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 1,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -18.5400128595,
+        "initial": -12.84628069,
+        "curvature": 17.6371147311,
+        "volume": 413.769401006,
+        "direct": {
+          "electrical": -0.165484717647,
+          "dispersion": -18.3745281418,
+          "total": -18.5400128595,
+          "moment": 0.838444682049
+        },
+        "steps": 53
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 1,
+        "sign": -1,
+        "alignment": 9.20862171929e-11,
+        "category": "compensating",
+        "final": -22.6400988397,
+        "initial": 116.551806568,
+        "curvature": 11.0220089846,
+        "volume": 371.836361221,
+        "direct": {
+          "electrical": 0.0431122931825,
+          "dispersion": -22.6832111329,
+          "total": -22.6400988397,
+          "moment": 7.85000033694e-11
+        },
+        "steps": 90
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 2,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -18.5400128595,
+        "initial": -14.8883202255,
+        "curvature": 18.5875192523,
+        "volume": 413.769401217,
+        "direct": {
+          "electrical": -0.165484717673,
+          "dispersion": -18.3745281418,
+          "total": -18.5400128595,
+          "moment": 0.838444682045
+        },
+        "steps": 51
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 2,
+        "sign": -1,
+        "alignment": 3.384552766e-10,
+        "category": "compensating",
+        "final": -20.7187770721,
+        "initial": 144.29916839,
+        "curvature": 37.8984583836,
+        "volume": 390.648169366,
+        "direct": {
+          "electrical": -0.187420837053,
+          "dispersion": -20.531356235,
+          "total": -20.7187770721,
+          "moment": 2.8181213373e-10
+        },
+        "steps": 85
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 3,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -18.5400128595,
+        "initial": -12.2326309271,
+        "curvature": 31.9546062977,
+        "volume": 413.769401126,
+        "direct": {
+          "electrical": -0.165484716818,
+          "dispersion": -18.3745281426,
+          "total": -18.5400128595,
+          "moment": 0.838444682045
+        },
+        "steps": 53
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 3,
+        "sign": -1,
+        "alignment": 3.89397630995e-11,
+        "category": "compensating",
+        "final": -23.8444796132,
+        "initial": 12.7551044667,
+        "curvature": 42.3604756598,
+        "volume": 362.049743474,
+        "direct": {
+          "electrical": -0.230208333819,
+          "dispersion": -23.6142712794,
+          "total": -23.8444796132,
+          "moment": 2.98264800786e-11
+        },
+        "steps": 73
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 4,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -18.5400128595,
+        "initial": -15.0391998814,
+        "curvature": 21.1841696361,
+        "volume": 413.769400973,
+        "direct": {
+          "electrical": -0.165484718856,
+          "dispersion": -18.3745281406,
+          "total": -18.5400128595,
+          "moment": 0.838444682051
+        },
+        "steps": 56
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 4,
+        "sign": -1,
+        "alignment": 1.80092951163e-10,
+        "category": "compensating",
+        "final": -20.5891412004,
+        "initial": 64.8136733469,
+        "curvature": 9.83360801178,
+        "volume": 389.445874568,
+        "direct": {
+          "electrical": -0.00921830108859,
+          "dispersion": -20.5799228994,
+          "total": -20.5891412004,
+          "moment": 1.48996446353e-10
+        },
+        "steps": 89
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 5,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -18.5400128595,
+        "initial": -12.3475484399,
+        "curvature": 31.2340932757,
+        "volume": 413.769401078,
+        "direct": {
+          "electrical": -0.165484717961,
+          "dispersion": -18.3745281415,
+          "total": -18.5400128595,
+          "moment": 0.838444682051
+        },
+        "steps": 52
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 5,
+        "sign": -1,
+        "alignment": 7.87733514999e-11,
+        "category": "compensating",
+        "final": -22.9220992169,
+        "initial": 179.554486039,
+        "curvature": 27.1205027022,
+        "volume": 368.306244267,
+        "direct": {
+          "electrical": 0.119103655564,
+          "dispersion": -23.0412028724,
+          "total": -22.9220992169,
+          "moment": 6.65629650626e-11
+        },
+        "steps": 85
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 6,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -18.5400128595,
+        "initial": -15.528989761,
+        "curvature": 20.8460827693,
+        "volume": 413.769401075,
+        "direct": {
+          "electrical": -0.165484718044,
+          "dispersion": -18.3745281414,
+          "total": -18.5400128595,
+          "moment": 0.838444682051
+        },
+        "steps": 52
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 6,
+        "sign": -1,
+        "alignment": 9.85491457613e-10,
+        "category": "compensating",
+        "final": -22.8764211322,
+        "initial": 211.039410295,
+        "curvature": 49.6842189444,
+        "volume": 369.632119274,
+        "direct": {
+          "electrical": -0.223812957559,
+          "dispersion": -22.6526081747,
+          "total": -22.8764211322,
+          "moment": 8.26198436305e-10
+        },
+        "steps": 91
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 7,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -18.5400128595,
+        "initial": -12.9246352355,
+        "curvature": 23.6736336406,
+        "volume": 413.769401421,
+        "direct": {
+          "electrical": -0.165484717159,
+          "dispersion": -18.3745281423,
+          "total": -18.5400128595,
+          "moment": 0.838444682051
+        },
+        "steps": 52
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 7,
+        "sign": -1,
+        "alignment": 1.74876275981e-10,
+        "category": "compensating",
+        "final": -20.6952613921,
+        "initial": 93.4204241387,
+        "curvature": 26.8173279681,
+        "volume": 387.850371345,
+        "direct": {
+          "electrical": -0.190712972656,
+          "dispersion": -20.5045484194,
+          "total": -20.6952613921,
+          "moment": 1.48420507689e-10
+        },
+        "steps": 94
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 8,
+        "sign": 1,
+        "alignment": 0.98670454226,
+        "category": "polar",
+        "final": -18.0243933281,
+        "initial": 64226.2826153,
+        "curvature": 16.9967984503,
+        "volume": 413.322357348,
+        "direct": {
+          "electrical": -0.26309048161,
+          "dispersion": -17.7613028465,
+          "total": -18.0243933281,
+          "moment": 0.827297176209
+        },
+        "steps": 157
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 8,
+        "sign": -1,
+        "alignment": 6.93695383631e-10,
+        "category": "compensating",
+        "final": -23.8444796132,
+        "initial": -15.8984414107,
+        "curvature": 42.3604752902,
+        "volume": 362.049743553,
+        "direct": {
+          "electrical": -0.230208333028,
+          "dispersion": -23.6142712802,
+          "total": -23.8444796132,
+          "moment": 5.84032144622e-10
+        },
+        "steps": 49
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 9,
+        "sign": 1,
+        "alignment": 0.994769161475,
+        "category": "polar",
+        "final": -18.4274641765,
+        "initial": 7505.25056664,
+        "curvature": 8.78204639358,
+        "volume": 410.904066132,
+        "direct": {
+          "electrical": -0.136084752751,
+          "dispersion": -18.2913794238,
+          "total": -18.4274641765,
+          "moment": 0.834058913302
+        },
+        "steps": 163
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "seed": 9,
+        "sign": -1,
+        "alignment": 9.20890776471e-11,
+        "category": "compensating",
+        "final": -22.3852831786,
+        "initial": -15.1054084043,
+        "curvature": 28.4772408937,
+        "volume": 374.004469979,
+        "direct": {
+          "electrical": -0.168015249726,
+          "dispersion": -22.2172679288,
+          "total": -22.3852831786,
+          "moment": 7.92274758918e-11
+        },
+        "steps": 50
+      }
+    ]
+  },
+  "Q190": {
+    "score": {
+      "found": true,
+      "improved": false,
+      "ordering": true,
+      "bias": true,
+      "other": false
+    },
+    "results": [
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "qualified": 18,
+        "original": -19.0086667663,
+        "bias": 0.0325054089614,
+        "polar": {
+          "count": 9,
+          "seed": 9,
+          "sign": 1,
+          "energy": -19.0753890853,
+          "alignment": 0.963020605144
+        },
+        "compensating": {
+          "count": 9,
+          "seed": 1,
+          "sign": -1,
+          "energy": -24.2085003838,
+          "alignment": 3.87772329685e-10
+        },
+        "gap": -5.13311129854,
+        "ratio": 157.915604281
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "qualified": 18,
+        "original": -18.5400128595,
+        "bias": 0.016316860189,
+        "polar": {
+          "count": 9,
+          "seed": 2,
+          "sign": 1,
+          "energy": -18.5400128595,
+          "alignment": 1.0
+        },
+        "compensating": {
+          "count": 9,
+          "seed": 8,
+          "sign": -1,
+          "energy": -23.8444796132,
+          "alignment": 6.93695383631e-10
+        },
+        "gap": -5.30446675373,
+        "ratio": 325.091144515
+      }
+    ]
+  },
+  "Q191": {
+    "score": {
+      "fewer": false,
+      "switches": false,
+      "classes": true,
+      "smaller": true,
+      "reversed": false
+    },
+    "results": [
+      {
+        "law": "lj",
+        "model": "mmff",
+        "qualified": 18,
+        "original": -19.0086667663,
+        "bias": 0.0325054089614,
+        "polar": {
+          "count": 9,
+          "seed": 9,
+          "sign": 1,
+          "energy": -22.3351615609,
+          "alignment": 0.935670053382
+        },
+        "compensating": {
+          "count": 9,
+          "seed": 9,
+          "sign": -1,
+          "energy": -25.4773186732,
+          "alignment": 4.36260400988e-10
+        },
+        "gap": -3.1421571123,
+        "ratio": 96.6656692748
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "qualified": 18,
+        "original": -18.5400128595,
+        "bias": 0.016316860189,
+        "polar": {
+          "count": 9,
+          "seed": 8,
+          "sign": 1,
+          "energy": -20.2877948228,
+          "alignment": 0.849977644573
+        },
+        "intermediate": {
+          "count": 1,
+          "seed": 1,
+          "sign": -1,
+          "energy": -17.77098726,
+          "alignment": 0.213188714167
+        },
+        "compensating": {
+          "count": 8,
+          "seed": 8,
+          "sign": -1,
+          "energy": -23.0493496997,
+          "alignment": 4.99461221439e-11
+        },
+        "gap": -2.76155487685,
+        "ratio": 169.245482578
+      }
+    ],
+    "rows": [
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 1,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -17.8899745846,
+        "initial": -11.5734657494,
+        "curvature": 10.3431891962,
+        "volume": 331.27900909,
+        "direct": {
+          "electrical": -0.933792825567,
+          "dispersion": -16.956181759,
+          "total": -17.8899745846,
+          "moment": 1.67029605976
+        },
+        "steps": 63
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 1,
+        "sign": -1,
+        "alignment": 0.0921119090123,
+        "category": "compensating",
+        "final": -17.4284568105,
+        "initial": 97.4250194911,
+        "curvature": 9.76692360524,
+        "volume": 342.444357897,
+        "direct": {
+          "electrical": -1.40924100706,
+          "dispersion": -16.0192158034,
+          "total": -17.4284568105,
+          "moment": 0.153854158684
+        },
+        "steps": 84
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 2,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -17.8899745846,
+        "initial": -12.0290085798,
+        "curvature": 19.1564578637,
+        "volume": 331.279009276,
+        "direct": {
+          "electrical": -0.933792829832,
+          "dispersion": -16.9561817547,
+          "total": -17.8899745846,
+          "moment": 1.67029605976
+        },
+        "steps": 62
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 2,
+        "sign": -1,
+        "alignment": 2.00290423585e-10,
+        "category": "compensating",
+        "final": -19.3085853219,
+        "initial": 103.835379467,
+        "curvature": 32.2643568549,
+        "volume": 330.244554022,
+        "direct": {
+          "electrical": -2.48173454431,
+          "dispersion": -16.8268507776,
+          "total": -19.3085853219,
+          "moment": 3.34544343381e-10
+        },
+        "steps": 74
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 3,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -17.8899745846,
+        "initial": -11.5428481912,
+        "curvature": 32.1191930014,
+        "volume": 331.279008982,
+        "direct": {
+          "electrical": -0.933792830963,
+          "dispersion": -16.9561817536,
+          "total": -17.8899745846,
+          "moment": 1.67029605976
+        },
+        "steps": 56
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 3,
+        "sign": -1,
+        "alignment": 3.16724221361e-10,
+        "category": "compensating",
+        "final": -23.2352033131,
+        "initial": -3.20530719832,
+        "curvature": 66.3910700786,
+        "volume": 293.867173844,
+        "direct": {
+          "electrical": -2.79004009425,
+          "dispersion": -20.4451632188,
+          "total": -23.2352033131,
+          "moment": 5.2902314742e-10
+        },
+        "steps": 68
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 4,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -17.8899745846,
+        "initial": -12.04228479,
+        "curvature": 29.2995750137,
+        "volume": 331.279009123,
+        "direct": {
+          "electrical": -0.933792832021,
+          "dispersion": -16.9561817525,
+          "total": -17.8899745846,
+          "moment": 1.67029605976
+        },
+        "steps": 61
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 4,
+        "sign": -1,
+        "alignment": 1.81390750961e-10,
+        "category": "compensating",
+        "final": -21.8658362876,
+        "initial": 12.5457181239,
+        "curvature": 21.2478975208,
+        "volume": 311.989411549,
+        "direct": {
+          "electrical": -3.72444935768,
+          "dispersion": -18.14138693,
+          "total": -21.8658362876,
+          "moment": 3.0297599853e-10
+        },
+        "steps": 75
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 5,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -17.8899745846,
+        "initial": -11.5960033613,
+        "curvature": 2.87600605603,
+        "volume": 331.279009255,
+        "direct": {
+          "electrical": -0.933792834791,
+          "dispersion": -16.9561817498,
+          "total": -17.8899745846,
+          "moment": 1.67029605976
+        },
+        "steps": 63
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 5,
+        "sign": -1,
+        "alignment": 1.85140058391e-10,
+        "category": "compensating",
+        "final": -22.5823673917,
+        "initial": 120.905128715,
+        "curvature": 24.920003546,
+        "volume": 297.464838529,
+        "direct": {
+          "electrical": -1.93334290209,
+          "dispersion": -20.6490244896,
+          "total": -22.5823673917,
+          "moment": 3.09238917799e-10
+        },
+        "steps": 83
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 6,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -17.8899745846,
+        "initial": -11.9769557292,
+        "curvature": 37.6869500414,
+        "volume": 331.279009232,
+        "direct": {
+          "electrical": -0.933792830015,
+          "dispersion": -16.9561817546,
+          "total": -17.8899745846,
+          "moment": 1.67029605976
+        },
+        "steps": 55
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 6,
+        "sign": -1,
+        "alignment": 1.55784311694e-10,
+        "category": "compensating",
+        "final": -22.9388926151,
+        "initial": 127.41489614,
+        "curvature": 36.6195993405,
+        "volume": 293.377820105,
+        "direct": {
+          "electrical": -2.53074095206,
+          "dispersion": -20.408151663,
+          "total": -22.9388926151,
+          "moment": 2.60205930125e-10
+        },
+        "steps": 100
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 7,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -17.8899745846,
+        "initial": -11.5516985886,
+        "curvature": 21.9252156026,
+        "volume": 331.279009273,
+        "direct": {
+          "electrical": -0.933792830994,
+          "dispersion": -16.9561817536,
+          "total": -17.8899745846,
+          "moment": 1.67029605976
+        },
+        "steps": 58
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 7,
+        "sign": -1,
+        "alignment": 1.7406862572e-10,
+        "category": "compensating",
+        "final": -19.9694176411,
+        "initial": 20.6199941846,
+        "curvature": 23.6839329932,
+        "volume": 331.702080431,
+        "direct": {
+          "electrical": -3.11234051427,
+          "dispersion": -16.8570771269,
+          "total": -19.9694176411,
+          "moment": 2.90746204019e-10
+        },
+        "steps": 58
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 8,
+        "sign": 1,
+        "alignment": 0.983432971148,
+        "category": "polar",
+        "final": -20.4603161823,
+        "initial": 189521326.611,
+        "curvature": 19.4180804456,
+        "volume": 315.576588072,
+        "direct": {
+          "electrical": -2.71709149139,
+          "dispersion": -17.7432246909,
+          "total": -20.4603161823,
+          "moment": 1.64262421674
+        },
+        "steps": 180
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 8,
+        "sign": -1,
+        "alignment": 2.23252552839e-10,
+        "category": "compensating",
+        "final": -23.3051394451,
+        "initial": -15.3084204594,
+        "curvature": 26.0392428174,
+        "volume": 285.758275829,
+        "direct": {
+          "electrical": -0.977784445322,
+          "dispersion": -22.3273549997,
+          "total": -23.3051394451,
+          "moment": 3.72897735181e-10
+        },
+        "steps": 52
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 9,
+        "sign": 1,
+        "alignment": 0.935670053382,
+        "category": "polar",
+        "final": -22.3351615609,
+        "initial": 100269150.678,
+        "curvature": 36.0944788655,
+        "volume": 303.695955662,
+        "direct": {
+          "electrical": -2.47674370367,
+          "dispersion": -19.8584178572,
+          "total": -22.3351615609,
+          "moment": 1.5628460034
+        },
+        "steps": 273
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "seed": 9,
+        "sign": -1,
+        "alignment": 4.36260400988e-10,
+        "category": "compensating",
+        "final": -25.4773186732,
+        "initial": -14.920112635,
+        "curvature": 72.7705851314,
+        "volume": 282.438986058,
+        "direct": {
+          "electrical": -2.8873513175,
+          "dispersion": -22.5899673557,
+          "total": -25.4773186732,
+          "moment": 7.286837989e-10
+        },
+        "steps": 47
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 1,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -17.3085092407,
+        "initial": -11.0019961287,
+        "curvature": 6.38810717992,
+        "volume": 331.342490924,
+        "direct": {
+          "electrical": -0.239152629863,
+          "dispersion": -17.0693566108,
+          "total": -17.3085092407,
+          "moment": 0.838444682048
+        },
+        "steps": 65
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 1,
+        "sign": -1,
+        "alignment": 0.213188714167,
+        "category": "intermediate",
+        "final": -17.77098726,
+        "initial": 88.4626945165,
+        "curvature": 46.4835229764,
+        "volume": 318.291759603,
+        "direct": {
+          "electrical": 0.284457134794,
+          "dispersion": -18.0554443948,
+          "total": -17.77098726,
+          "moment": 0.178746943661
+        },
+        "steps": 78
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 2,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -17.3085092407,
+        "initial": -11.4547925511,
+        "curvature": 13.9392395397,
+        "volume": 331.342490893,
+        "direct": {
+          "electrical": -0.239152629677,
+          "dispersion": -17.069356611,
+          "total": -17.3085092407,
+          "moment": 0.838444682045
+        },
+        "steps": 60
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 2,
+        "sign": -1,
+        "alignment": 2.72311408594e-10,
+        "category": "compensating",
+        "final": -19.2341791224,
+        "initial": 94.6173976191,
+        "curvature": 36.3169048694,
+        "volume": 310.985578225,
+        "direct": {
+          "electrical": -0.13300490832,
+          "dispersion": -19.1011742141,
+          "total": -19.2341791224,
+          "moment": 2.22230289438e-10
+        },
+        "steps": 81
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 3,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -17.3085092407,
+        "initial": -10.9872010364,
+        "curvature": 31.2177327329,
+        "volume": 331.342491004,
+        "direct": {
+          "electrical": -0.239152628238,
+          "dispersion": -17.0693566125,
+          "total": -17.3085092407,
+          "moment": 0.838444682045
+        },
+        "steps": 59
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 3,
+        "sign": -1,
+        "alignment": 1.08135088131e-10,
+        "category": "compensating",
+        "final": -22.3356468016,
+        "initial": -3.98565535376,
+        "curvature": 78.7103126946,
+        "volume": 283.860867167,
+        "direct": {
+          "electrical": 0.443853859142,
+          "dispersion": -22.7795006608,
+          "total": -22.3356468016,
+          "moment": 8.35972136178e-11
+        },
+        "steps": 83
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 4,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -17.3085092407,
+        "initial": -11.465620432,
+        "curvature": 26.7462066312,
+        "volume": 331.342490716,
+        "direct": {
+          "electrical": -0.239152629769,
+          "dispersion": -17.0693566109,
+          "total": -17.3085092407,
+          "moment": 0.83844468205
+        },
+        "steps": 59
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 4,
+        "sign": -1,
+        "alignment": 7.77338100997e-11,
+        "category": "compensating",
+        "final": -22.3685416252,
+        "initial": 10.1860397963,
+        "curvature": 53.1969139791,
+        "volume": 288.03672976,
+        "direct": {
+          "electrical": -0.219912551088,
+          "dispersion": -22.1486290741,
+          "total": -22.3685416252,
+          "moment": 6.78820756771e-11
+        },
+        "steps": 102
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 5,
+        "sign": 1,
+        "alignment": 0.999914547022,
+        "category": "polar",
+        "final": -17.3085692961,
+        "initial": -11.0462122808,
+        "curvature": 0.520856610229,
+        "volume": 331.286210078,
+        "direct": {
+          "electrical": -0.239031749523,
+          "dispersion": -17.0695375466,
+          "total": -17.3085692961,
+          "moment": 0.838373034455
+        },
+        "steps": 65
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 5,
+        "sign": -1,
+        "alignment": 5.23083653445e-10,
+        "category": "compensating",
+        "final": -22.0783432344,
+        "initial": 108.855125288,
+        "curvature": 45.9795969058,
+        "volume": 291.751933193,
+        "direct": {
+          "electrical": -0.0609604559866,
+          "dispersion": -22.0173827784,
+          "total": -22.0783432344,
+          "moment": 4.35221299716e-10
+        },
+        "steps": 88
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 6,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -17.3085092407,
+        "initial": -11.3889891748,
+        "curvature": 29.588510555,
+        "volume": 331.342490949,
+        "direct": {
+          "electrical": -0.239152628458,
+          "dispersion": -17.0693566123,
+          "total": -17.3085092407,
+          "moment": 0.83844468205
+        },
+        "steps": 56
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 6,
+        "sign": -1,
+        "alignment": 4.85289007761e-11,
+        "category": "compensating",
+        "final": -19.7546593225,
+        "initial": 114.740380705,
+        "curvature": 25.9470983789,
+        "volume": 308.76085766,
+        "direct": {
+          "electrical": -0.447421556219,
+          "dispersion": -19.3072377663,
+          "total": -19.7546593225,
+          "moment": 4.28251601918e-11
+        },
+        "steps": 88
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 7,
+        "sign": 1,
+        "alignment": 1.0,
+        "category": "polar",
+        "final": -17.3085092407,
+        "initial": -10.9677670905,
+        "curvature": 17.5314676049,
+        "volume": 331.342490907,
+        "direct": {
+          "electrical": -0.239152636659,
+          "dispersion": -17.0693566041,
+          "total": -17.3085092407,
+          "moment": 0.83844468205
+        },
+        "steps": 59
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 7,
+        "sign": -1,
+        "alignment": 4.19439295916e-10,
+        "category": "compensating",
+        "final": -17.993404017,
+        "initial": 17.0630464945,
+        "curvature": 29.7386008952,
+        "volume": 332.996691881,
+        "direct": {
+          "electrical": -0.581451830074,
+          "dispersion": -17.4119521869,
+          "total": -17.993404017,
+          "moment": 3.51475461017e-10
+        },
+        "steps": 62
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 8,
+        "sign": 1,
+        "alignment": 0.849977644573,
+        "category": "polar",
+        "final": -20.2877948228,
+        "initial": 954382326.148,
+        "curvature": 59.458989321,
+        "volume": 305.726643809,
+        "direct": {
+          "electrical": -0.168297438159,
+          "dispersion": -20.1194973847,
+          "total": -20.2877948229,
+          "moment": 0.712659235947
+        },
+        "steps": 204
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 8,
+        "sign": -1,
+        "alignment": 4.99461221439e-11,
+        "category": "compensating",
+        "final": -23.0493496997,
+        "initial": -14.713186265,
+        "curvature": 50.4229635206,
+        "volume": 283.367412094,
+        "direct": {
+          "electrical": -0.272174997587,
+          "dispersion": -22.7771747021,
+          "total": -23.0493496997,
+          "moment": 4.75342578861e-11
+        },
+        "steps": 52
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 9,
+        "sign": 1,
+        "alignment": 0.989154550342,
+        "category": "polar",
+        "final": -18.0937928766,
+        "initial": 2052037.30591,
+        "curvature": 14.8087352823,
+        "volume": 319.079683106,
+        "direct": {
+          "electrical": 0.117341918616,
+          "dispersion": -18.2111347952,
+          "total": -18.0937928766,
+          "moment": 0.829351372457
+        },
+        "steps": 178
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "seed": 9,
+        "sign": -1,
+        "alignment": 4.69003939173e-10,
+        "category": "compensating",
+        "final": -22.7666376234,
+        "initial": -13.0486400162,
+        "curvature": 92.521377805,
+        "volume": 287.796600282,
+        "direct": {
+          "electrical": -0.237376178608,
+          "dispersion": -22.5292614448,
+          "total": -22.7666376234,
+          "moment": 3.91983155467e-10
+        },
+        "steps": 47
+      }
+    ],
+    "changed": 1
+  }
+}

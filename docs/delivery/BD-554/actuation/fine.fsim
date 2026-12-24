@@ -1,0 +1,23 @@
+; Conditional equivalent for one harmonic in a bilateral fixture. No material admission.
+; N2-2,3-CN, three gated sites, v row, 10.0 A, 15 MPa.
+; Steel is a mass surrogate. The source supplies an assumed offset and harmonic force.
+(assembly "rotor_fine"
+  (version 1) (units "SI") (seed 0x24)
+  (versions (constellation "2026-07") (workspace "quiet-muscles-v1"))
+  (budget (wall 45s) (mem 128MiB))
+  (capability :cores 1cores :mem 128MiB :wall 45s :ops (assembly.*))
+  (reference-state unloaded) (environment earth-lab-air)
+  (time-plan :horizon 0.5s :dt 0.000125s :sample-rate 8000Hz)
+  (part "index" :kind rigid-body :geometry (box 0.01m 0.01m 0.0115059090429m)
+    :material "steel-music-wire-ligo-p1400229" :query-temp 293.15K
+    :physics (mechanics) :fidelity lumped)
+  (joint "support" :kind prismatic :parent root :child "index"
+    :axis (1.0 0.0 0.0) :damping 0.6196392948732501N*s/m :stiffness 1477.6092303496835N/m)
+  (source "projection" :part "index" :port "mechanics"
+    :history (harmonic :amplitude 0.6899533226815933N :frequency 10.0Hz
+      :phase -1.5877471962127463 :offset 0.6899533226815933N))
+  (probe "travel" :kind field-quantity :target "index"
+    :quantity "position" :dims (1 0 0 0 0 0) :sample-rate 8000Hz)
+  (probe "speed" :kind field-quantity :target "index"
+    :quantity "velocity" :dims (1 0 -1 0 0 0) :sample-rate 8000Hz)
+)

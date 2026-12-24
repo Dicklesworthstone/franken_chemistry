@@ -1,0 +1,2120 @@
+{
+  "schema": "quiet.relax.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "inputs_sha256": [
+    "485d7ef72b7dffe61230e9a49562f41f82309772745a6100ac5d9ba4638d98fa",
+    "50d90814306c5272c24f774f950b52085743b0ce7313d944b4fa1d69c442f018"
+  ],
+  "rdkit": "2026.09.3",
+  "numpy": "2.5.5",
+  "records": [
+    {
+      "name": "biphenyl",
+      "id": "fchem:molecule:9c6c720cf8a4ba26864c381e1c3dce53f5b0a7fcce074f45ee58ef686f59e390",
+      "conformer": 6,
+      "converged_starts": 12,
+      "mmff_kcal_mol": 39.329228090039805,
+      "start_deg": 126.14092552255102,
+      "radial_D": 1.331440218114334e-08,
+      "alternate_D": -1.2279782675357831e-08,
+      "radius_A": 1.203944509313403,
+      "points": [
+        {
+          "target_deg": 0,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 15.188471884922183,
+              "error_deg": 6.062960778763227e-06,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 15.188471787635253,
+              "error_deg": 1.0213353476729026e-05,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 15,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 10.44555388642816,
+              "error_deg": 0.005707134922232626,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 10.445554019612958,
+              "error_deg": 0.005707733524729974,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 30,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 3.896259628281782,
+              "error_deg": 0.004176479422113744,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 3.896258318384876,
+              "error_deg": 0.004180317265479516,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 45,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 0.4626295989288041,
+              "error_deg": 0.001323474579237427,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 0.46262938992788266,
+              "error_deg": 0.0013256259286151817,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 60,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 0.17022349127969977,
+              "error_deg": 0.0006156117798070682,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 0.17022388524219947,
+              "error_deg": 0.0006152543739403882,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 75,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 1.332778287503512,
+              "error_deg": 0.0009612923040265287,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 1.3327781562641265,
+              "error_deg": 0.0009620200104905052,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 90,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 2.0212949818851276,
+              "error_deg": 1.9502944383020804e-05,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 2.0212942013193307,
+              "error_deg": 3.2983252822305076e-06,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 105,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 1.332050400798787,
+              "error_deg": 0.0009602354087405729,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 1.3320499974818747,
+              "error_deg": 0.0009654512488168621,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 120,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 0.16994451773211972,
+              "error_deg": 0.000616088574247442,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 0.16994463121410075,
+              "error_deg": 0.0006137424510939127,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 135,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 0.463021667260964,
+              "error_deg": 0.0013264129175070138,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 0.4630215213999708,
+              "error_deg": 0.0013259511320313777,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 150,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 3.9261904922284665,
+              "error_deg": 0.00423375812846416,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 3.926190556989166,
+              "error_deg": 0.004233493093721563,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 165,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 10.55125326662839,
+              "error_deg": 0.005724676814935492,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 10.551254346107376,
+              "error_deg": 0.005722260643608479,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 180,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 15.188471859213372,
+              "error_deg": 1.1407000783947296e-06,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 15.188471862641823,
+              "error_deg": 1.4515040334117657e-06,
+              "converged": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2-CN",
+      "id": "fchem:molecule:8aaa55f6c4625c11c462119ad98075b3cded095c8bf9fcbc1ddc2bf582056bbb",
+      "conformer": 7,
+      "converged_starts": 12,
+      "mmff_kcal_mol": 52.923165639802654,
+      "start_deg": -73.75274572358809,
+      "radial_D": -4.033098839844014,
+      "alternate_D": -2.0042284196565587,
+      "radius_A": 1.186286767928415,
+      "points": [
+        {
+          "target_deg": 0,
+          "trials": [
+            {
+              "start": 7,
+              "dU_kJ_mol": 43.92031409401347,
+              "error_deg": 8.966573830093694e-07,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 43.92031409035569,
+              "error_deg": 2.408046981372536e-06,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 15,
+          "trials": [
+            {
+              "start": 7,
+              "dU_kJ_mol": 29.746326364939886,
+              "error_deg": 0.013296297992184236,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 29.746326106958833,
+              "error_deg": 0.013296526493434158,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 30,
+          "trials": [
+            {
+              "start": 7,
+              "dU_kJ_mol": 14.837929954283778,
+              "error_deg": 0.009993776282243516,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 14.83792992712487,
+              "error_deg": 0.009993668483218698,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 45,
+          "trials": [
+            {
+              "start": 7,
+              "dU_kJ_mol": 5.1349206462132395,
+              "error_deg": 0.005465746052209397,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 5.134921118761782,
+              "error_deg": 0.005464928390580326,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 60,
+          "trials": [
+            {
+              "start": 7,
+              "dU_kJ_mol": 0.7976078530713866,
+              "error_deg": 0.001706700630393243,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 0.7976078129485661,
+              "error_deg": 0.0017038966237237219,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 75,
+          "trials": [
+            {
+              "start": 7,
+              "dU_kJ_mol": 0.0033663331929924996,
+              "error_deg": 6.48701293926024e-05,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 0.00336630652984735,
+              "error_deg": 6.444044964837303e-05,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 90,
+          "trials": [
+            {
+              "start": 7,
+              "dU_kJ_mol": 0.16286991937106785,
+              "error_deg": 2.7118401817460835e-05,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 0.1628704308595397,
+              "error_deg": 6.670578889611534e-05,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 105,
+          "trials": [
+            {
+              "start": 7,
+              "dU_kJ_mol": 0.006314961853979526,
+              "error_deg": 7.722805352727846e-05,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 0.006315013201292289,
+              "error_deg": 8.392905516529936e-05,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 120,
+          "trials": [
+            {
+              "start": 7,
+              "dU_kJ_mol": 0.6739677918591698,
+              "error_deg": 0.0014843109076991823,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 0.6739678380103398,
+              "error_deg": 0.0014874900421375514,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 135,
+          "trials": [
+            {
+              "start": 7,
+              "dU_kJ_mol": 4.582180994048359,
+              "error_deg": 0.005043840566003155,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 4.58218153964358,
+              "error_deg": 0.005041667109765058,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 150,
+          "trials": [
+            {
+              "start": 7,
+              "dU_kJ_mol": 13.872721112527072,
+              "error_deg": 0.009861426738325463,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 13.872721208120721,
+              "error_deg": 0.009861254483951143,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 165,
+          "trials": [
+            {
+              "start": 7,
+              "dU_kJ_mol": 29.022092979650658,
+              "error_deg": 0.013808384330332046,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 29.022093275854694,
+              "error_deg": 0.013807859740637696,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 180,
+          "trials": [
+            {
+              "start": 7,
+              "dU_kJ_mol": 43.92031398290628,
+              "error_deg": 3.3008494142450218e-06,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 43.92031400047723,
+              "error_deg": 9.91649449133547e-06,
+              "converged": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3-CN",
+      "id": "fchem:molecule:078743f1605dd9d876193c37658b2b908716e7f0aa9a9e9fdfd05bed1a404b51",
+      "conformer": 6,
+      "converged_starts": 12,
+      "mmff_kcal_mol": 48.63410985131457,
+      "start_deg": 125.96700737802081,
+      "radial_D": -3.8161080276067976,
+      "alternate_D": -1.9034547813494846,
+      "radius_A": 1.205326379673667,
+      "points": [
+        {
+          "target_deg": 0,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 15.470086854478257,
+              "error_deg": 5.25068248862226e-05,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 15.470086479565635,
+              "error_deg": 1.362097805213125e-06,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 15,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 10.62651082620228,
+              "error_deg": 0.005811371885556582,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 10.626511041546115,
+              "error_deg": 0.005811271018245634,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 30,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 3.970672242429917,
+              "error_deg": 0.0042424722397811365,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 3.9706724104585684,
+              "error_deg": 0.004242174080047789,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 45,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 0.47874595431094064,
+              "error_deg": 0.0013547794391399748,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 0.4787460123679347,
+              "error_deg": 0.0013542507515751367,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 60,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 0.16464976500940412,
+              "error_deg": 0.0006129676908983583,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 0.16464990541641403,
+              "error_deg": 0.0006115390193883741,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 75,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 1.3232860241397353,
+              "error_deg": 0.0009634451322995119,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 1.3232861931800384,
+              "error_deg": 0.0009617390961693673,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 90,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 2.009688902210636,
+              "error_deg": 2.679213949363657e-05,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 2.0096887863373945,
+              "error_deg": 3.324118492287198e-05,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 105,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 1.3167481054248753,
+              "error_deg": 0.0009641977778187538,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 1.3167480716418765,
+              "error_deg": 0.0009636134354877868,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 120,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 0.16130347719610746,
+              "error_deg": 0.0006067564597174169,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 0.16130371918750933,
+              "error_deg": 0.0006014126508659956,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 135,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 0.4841739709847055,
+              "error_deg": 0.001362225546273521,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 0.48417389216606177,
+              "error_deg": 0.0013634268801467897,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 150,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 4.010595983756122,
+              "error_deg": 0.004299648281971713,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 4.010596047570425,
+              "error_deg": 0.0042997694898190275,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 165,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 10.739656944733392,
+              "error_deg": 0.0058215624936792665,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 10.739656850736612,
+              "error_deg": 0.005821784023225973,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 180,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 15.470086517085196,
+              "error_deg": 8.506158906129713e-07,
+              "converged": true
+            },
+            {
+              "start": 1,
+              "dU_kJ_mol": 15.470086136752423,
+              "error_deg": 5.57782965415754e-06,
+              "converged": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4-CN",
+      "id": "fchem:molecule:640331df3b9e091273259cf3d987023405ead2409a54fedb695183f942cf833c",
+      "conformer": 6,
+      "converged_starts": 12,
+      "mmff_kcal_mol": 52.250588099269585,
+      "start_deg": -54.00338154106359,
+      "radial_D": -2.5613147597952557e-06,
+      "alternate_D": -1.1284189758641976e-06,
+      "radius_A": 1.2045151527304887,
+      "points": [
+        {
+          "target_deg": 0,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 15.302086023446982,
+              "error_deg": 4.5389305569187854e-05,
+              "converged": true
+            },
+            {
+              "start": 10,
+              "dU_kJ_mol": 15.302085709475167,
+              "error_deg": 4.3961381095414254e-05,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 15,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 10.530202785634327,
+              "error_deg": 0.005738690772460586,
+              "converged": true
+            },
+            {
+              "start": 10,
+              "dU_kJ_mol": 10.530202156849214,
+              "error_deg": 0.005739954317078855,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 30,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 3.941869119029923,
+              "error_deg": 0.004204884389338304,
+              "converged": true
+            },
+            {
+              "start": 10,
+              "dU_kJ_mol": 3.9418691290838317,
+              "error_deg": 0.0042047846755508544,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 45,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 0.47717441226660195,
+              "error_deg": 0.001346193665796136,
+              "converged": true
+            },
+            {
+              "start": 10,
+              "dU_kJ_mol": 0.47717442984316416,
+              "error_deg": 0.0013459239096675901,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 60,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 0.1619592676426026,
+              "error_deg": 0.0006013238517539321,
+              "converged": true
+            },
+            {
+              "start": 10,
+              "dU_kJ_mol": 0.16195930028682806,
+              "error_deg": 0.0006022320792453684,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 75,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 1.309937792233909,
+              "error_deg": 0.0009542069766155237,
+              "converged": true
+            },
+            {
+              "start": 10,
+              "dU_kJ_mol": 1.309937696788786,
+              "error_deg": 0.0009534769438346302,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 90,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 1.9932534756681364,
+              "error_deg": 2.0637635600451176e-06,
+              "converged": true
+            },
+            {
+              "start": 10,
+              "dU_kJ_mol": 1.9932534793384622,
+              "error_deg": 2.039719277036056e-06,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 105,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 1.309217266344589,
+              "error_deg": 0.0009555647934007538,
+              "converged": true
+            },
+            {
+              "start": 10,
+              "dU_kJ_mol": 1.3092174379418033,
+              "error_deg": 0.0009559114470789609,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 120,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 0.1616894889077849,
+              "error_deg": 0.0006017031981286891,
+              "converged": true
+            },
+            {
+              "start": 10,
+              "dU_kJ_mol": 0.16168947612194956,
+              "error_deg": 0.0006018612935747569,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 135,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 0.477544078343302,
+              "error_deg": 0.001347519385973328,
+              "converged": true
+            },
+            {
+              "start": 10,
+              "dU_kJ_mol": 0.477543836899213,
+              "error_deg": 0.0013493089739426978,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 150,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 3.971690480245995,
+              "error_deg": 0.004262041130829175,
+              "converged": true
+            },
+            {
+              "start": 10,
+              "dU_kJ_mol": 3.9716905689103843,
+              "error_deg": 0.004261577865833033,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 165,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 10.635779811624596,
+              "error_deg": 0.005757461789443141,
+              "converged": true
+            },
+            {
+              "start": 10,
+              "dU_kJ_mol": 10.635779808338578,
+              "error_deg": 0.005757466636822528,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 180,
+          "trials": [
+            {
+              "start": 6,
+              "dU_kJ_mol": 15.302085429295417,
+              "error_deg": 3.9345655977740535e-07,
+              "converged": true
+            },
+            {
+              "start": 10,
+              "dU_kJ_mol": 15.302085268254057,
+              "error_deg": 2.2281051315076184e-07,
+              "converged": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2,3-CN",
+      "id": "fchem:molecule:feacec334f49188d5ae638639e18b7731d1114e5e12f67cd34bf25e48e4eca9e",
+      "conformer": 3,
+      "converged_starts": 12,
+      "mmff_kcal_mol": 47.246723870669626,
+      "start_deg": 103.137264395994,
+      "radial_D": -7.569709825927576,
+      "alternate_D": -3.7794052932351527,
+      "radius_A": 1.1909775914393963,
+      "points": [
+        {
+          "target_deg": 0,
+          "trials": [
+            {
+              "start": 3,
+              "dU_kJ_mol": 48.731329797946024,
+              "error_deg": 5.032278323824357e-06,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 48.731329858525925,
+              "error_deg": 3.4909806259975085e-05,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 15,
+          "trials": [
+            {
+              "start": 3,
+              "dU_kJ_mol": 32.466621063257826,
+              "error_deg": 0.014329954559997304,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 32.466623293685466,
+              "error_deg": 0.014328534479545851,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 30,
+          "trials": [
+            {
+              "start": 3,
+              "dU_kJ_mol": 16.501340204788388,
+              "error_deg": 0.01069952659437945,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 16.50133890307222,
+              "error_deg": 0.010701006754231912,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 45,
+          "trials": [
+            {
+              "start": 3,
+              "dU_kJ_mol": 6.028344321845171,
+              "error_deg": 0.005992325074430482,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 6.028344055576058,
+              "error_deg": 0.00599243405076777,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 60,
+          "trials": [
+            {
+              "start": 3,
+              "dU_kJ_mol": 1.1333921157928304,
+              "error_deg": 0.0020620789592555866,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 1.1333917722900513,
+              "error_deg": 0.002062734506353081,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 75,
+          "trials": [
+            {
+              "start": 3,
+              "dU_kJ_mol": 0.009826814424688565,
+              "error_deg": 0.00010663199157079362,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 0.009826799336987848,
+              "error_deg": 0.0001086919259591923,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 90,
+          "trials": [
+            {
+              "start": 3,
+              "dU_kJ_mol": 0.06359515893218708,
+              "error_deg": 4.447511435046181e-05,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 0.06359458697604725,
+              "error_deg": 2.3357075150443052e-05,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 105,
+          "trials": [
+            {
+              "start": 3,
+              "dU_kJ_mol": 0.005684776506104697,
+              "error_deg": 7.823095469916552e-05,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 0.005684804704966382,
+              "error_deg": 7.665119247235452e-05,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 120,
+          "trials": [
+            {
+              "start": 3,
+              "dU_kJ_mol": 0.9684897862122837,
+              "error_deg": 0.001797919290424943,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 0.9684898546939085,
+              "error_deg": 0.0017974462279255476,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 135,
+          "trials": [
+            {
+              "start": 3,
+              "dU_kJ_mol": 5.359857453399157,
+              "error_deg": 0.00550184632447781,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 5.35985713888871,
+              "error_deg": 0.0055027034725583235,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 150,
+          "trials": [
+            {
+              "start": 3,
+              "dU_kJ_mol": 15.333330919887059,
+              "error_deg": 0.010501589240703879,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 15.333330896677396,
+              "error_deg": 0.010501616168681949,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 165,
+          "trials": [
+            {
+              "start": 3,
+              "dU_kJ_mol": 31.46409506052837,
+              "error_deg": 0.014791385329118611,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 31.464095098014216,
+              "error_deg": 0.014791346746562795,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 180,
+          "trials": [
+            {
+              "start": 3,
+              "dU_kJ_mol": 48.7312721465448,
+              "error_deg": 0.0004377227815837159,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 48.73033240960939,
+              "error_deg": 0.0023884223294317053,
+              "converged": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2,6-CN",
+      "id": "fchem:molecule:e0eeeff8280c482d652a069345d462f36e2ea9f55522ceeb9115765a0872829c",
+      "conformer": 4,
+      "converged_starts": 12,
+      "mmff_kcal_mol": 60.59564794304853,
+      "start_deg": 89.99779644897119,
+      "radial_D": 5.694767890549603e-06,
+      "alternate_D": 2.9726236200636404e-06,
+      "radius_A": 1.2129528344671352,
+      "points": [
+        {
+          "target_deg": 0,
+          "trials": [
+            {
+              "start": 4,
+              "dU_kJ_mol": 83.85596620775762,
+              "error_deg": 0.024484457358710188,
+              "converged": true
+            },
+            {
+              "start": 5,
+              "dU_kJ_mol": 83.85596456305827,
+              "error_deg": 0.024485227687364386,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 15,
+          "trials": [
+            {
+              "start": 4,
+              "dU_kJ_mol": 53.40161330159995,
+              "error_deg": 0.022524789840133508,
+              "converged": true
+            },
+            {
+              "start": 5,
+              "dU_kJ_mol": 53.40161305537165,
+              "error_deg": 0.02252485468983423,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 30,
+          "trials": [
+            {
+              "start": 4,
+              "dU_kJ_mol": 28.80141113982947,
+              "error_deg": 0.01645142182997006,
+              "converged": true
+            },
+            {
+              "start": 5,
+              "dU_kJ_mol": 28.80141161004948,
+              "error_deg": 0.01645099973202946,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 45,
+          "trials": [
+            {
+              "start": 4,
+              "dU_kJ_mol": 12.333022575071253,
+              "error_deg": 0.009851054438342999,
+              "converged": true
+            },
+            {
+              "start": 5,
+              "dU_kJ_mol": 12.333026039007125,
+              "error_deg": 0.009846846016984045,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 60,
+          "trials": [
+            {
+              "start": 4,
+              "dU_kJ_mol": 3.643490035405238,
+              "error_deg": 0.0043053892494526735,
+              "converged": true
+            },
+            {
+              "start": 5,
+              "dU_kJ_mol": 3.6434900737187452,
+              "error_deg": 0.004305737425170264,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 75,
+          "trials": [
+            {
+              "start": 4,
+              "dU_kJ_mol": 0.5398490992645985,
+              "error_deg": 0.0010833720580478712,
+              "converged": true
+            },
+            {
+              "start": 5,
+              "dU_kJ_mol": 0.539850353244263,
+              "error_deg": 0.0010780985856513325,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 90,
+          "trials": [
+            {
+              "start": 4,
+              "dU_kJ_mol": -9.984758776226954e-09,
+              "error_deg": 0.0,
+              "converged": true
+            },
+            {
+              "start": 5,
+              "dU_kJ_mol": -4.041696024614794e-08,
+              "error_deg": 3.221675058284745e-05,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 105,
+          "trials": [
+            {
+              "start": 4,
+              "dU_kJ_mol": 0.5385981143088998,
+              "error_deg": 0.0010765934138703415,
+              "converged": true
+            },
+            {
+              "start": 5,
+              "dU_kJ_mol": 0.5385979879643525,
+              "error_deg": 0.0010778500476931185,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 120,
+          "trials": [
+            {
+              "start": 4,
+              "dU_kJ_mol": 3.626297848770574,
+              "error_deg": 0.004286703509194467,
+              "converged": true
+            },
+            {
+              "start": 5,
+              "dU_kJ_mol": 3.6262977225392947,
+              "error_deg": 0.004286783718384868,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 135,
+          "trials": [
+            {
+              "start": 4,
+              "dU_kJ_mol": 12.370879190954788,
+              "error_deg": 0.010017468307097488,
+              "converged": true
+            },
+            {
+              "start": 5,
+              "dU_kJ_mol": 12.370874793797986,
+              "error_deg": 0.010022474499550071,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 150,
+          "trials": [
+            {
+              "start": 4,
+              "dU_kJ_mol": 29.43095166708543,
+              "error_deg": 0.01729614065260421,
+              "converged": true
+            },
+            {
+              "start": 5,
+              "dU_kJ_mol": 29.4309522478388,
+              "error_deg": 0.017295738426696516,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 165,
+          "trials": [
+            {
+              "start": 4,
+              "dU_kJ_mol": 55.52131985296673,
+              "error_deg": 0.02390014337842672,
+              "converged": true
+            },
+            {
+              "start": 5,
+              "dU_kJ_mol": 55.52131981991533,
+              "error_deg": 0.023900163646800365,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 180,
+          "trials": [
+            {
+              "start": 4,
+              "dU_kJ_mol": 86.46814982481152,
+              "error_deg": 0.021936414629834644,
+              "converged": true
+            },
+            {
+              "start": 5,
+              "dU_kJ_mol": 86.46815177694694,
+              "error_deg": 0.021935035765068278,
+              "converged": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "N2-2,3-CN",
+      "id": "fchem:molecule:724d76f12c169d3fb17ff112accab949e1322a3630b86116061501fcdf25aba8",
+      "conformer": 9,
+      "converged_starts": 12,
+      "mmff_kcal_mol": 12.47207361686386,
+      "start_deg": 138.5383210252083,
+      "radial_D": -7.6025922349520405,
+      "alternate_D": -3.7937902361379203,
+      "radius_A": 1.188286046451432,
+      "points": [
+        {
+          "target_deg": 0,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 4.434140157064354,
+              "error_deg": 3.6025268457251514e-06,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 4.434140156409964,
+              "error_deg": 4.904288459783857e-07,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 15,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 3.1525238192786813,
+              "error_deg": 0.001777150321231602,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 3.1525238264131987,
+              "error_deg": 0.0017771074645622775,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 30,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 0.8844480753672931,
+              "error_deg": 0.0014913204400386348,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 0.8844480943856278,
+              "error_deg": 0.0014910998480104354,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 45,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 0.016058819422487432,
+              "error_deg": 0.00022212734847926185,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 0.016058827976317348,
+              "error_deg": 0.00022151574671624985,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 60,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 1.381176124743985,
+              "error_deg": 0.0017890226054930736,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 1.3811761153012994,
+              "error_deg": 0.0017890771874249367,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 75,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 3.8029335272301896,
+              "error_deg": 0.0017150179624536577,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 3.802933465378676,
+              "error_deg": 0.001715831260980849,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 90,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 4.919354990238046,
+              "error_deg": 9.408934471366592e-05,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 4.919354989445156,
+              "error_deg": 9.418728831178669e-05,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 105,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 3.7003934854207325,
+              "error_deg": 0.0016348219708106626,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 3.70039339883148,
+              "error_deg": 0.0016353658209595778,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 120,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 1.4659149567570964,
+              "error_deg": 0.0016682779825885063,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 1.465914958850821,
+              "error_deg": 0.0016682402465733048,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 135,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 0.06082898244920381,
+              "error_deg": 0.0004065505616210885,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 0.06082898257601332,
+              "error_deg": 0.00040657060506532616,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 150,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 0.6433984203344071,
+              "error_deg": 0.001310443510561754,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 0.643398445170089,
+              "error_deg": 0.0013101297204798357,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 165,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 2.919301643907358,
+              "error_deg": 0.0019789412032196196,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 2.9193016770309876,
+              "error_deg": 0.0019787494512399917,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 180,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 4.43414015630317,
+              "error_deg": 2.2559032686331193e-07,
+              "converged": true
+            },
+            {
+              "start": 2,
+              "dU_kJ_mol": 4.434140158169192,
+              "error_deg": 9.72753667838333e-07,
+              "converged": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "N2-3-CN",
+      "id": "fchem:molecule:7e7a8e2b23570137fa3eea80c0b9f006b0092c949451ae8e046378e4faa0f61a",
+      "conformer": 2,
+      "converged_starts": 12,
+      "mmff_kcal_mol": 27.673760766997486,
+      "start_deg": -0.00031747728442101515,
+      "radial_D": -3.8114353789947484,
+      "alternate_D": -1.9020525773958608,
+      "radius_A": 1.203229959961778,
+      "points": [
+        {
+          "target_deg": 0,
+          "trials": [
+            {
+              "start": 2,
+              "dU_kJ_mol": -2.3031140017337748e-10,
+              "error_deg": 0.0,
+              "converged": true
+            },
+            {
+              "start": 0,
+              "dU_kJ_mol": 8.327338704816611e-08,
+              "error_deg": 5.929751125677285e-07,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 15,
+          "trials": [
+            {
+              "start": 2,
+              "dU_kJ_mol": 0.8991240518042738,
+              "error_deg": 0.0014570106203564137,
+              "converged": true
+            },
+            {
+              "start": 0,
+              "dU_kJ_mol": 0.8991240704267506,
+              "error_deg": 0.0014566121873826887,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 30,
+          "trials": [
+            {
+              "start": 2,
+              "dU_kJ_mol": 3.7342461988146023,
+              "error_deg": 0.0030748190737881487,
+              "converged": true
+            },
+            {
+              "start": 0,
+              "dU_kJ_mol": 3.734246006496675,
+              "error_deg": 0.003075586430838939,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 45,
+          "trials": [
+            {
+              "start": 2,
+              "dU_kJ_mol": 8.52723264886164,
+              "error_deg": 0.004465530921862637,
+              "converged": true
+            },
+            {
+              "start": 0,
+              "dU_kJ_mol": 8.527232571373345,
+              "error_deg": 0.0044657439183311,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 60,
+          "trials": [
+            {
+              "start": 2,
+              "dU_kJ_mol": 14.49550427424106,
+              "error_deg": 0.004794227935434492,
+              "converged": true
+            },
+            {
+              "start": 0,
+              "dU_kJ_mol": 14.495503786381848,
+              "error_deg": 0.004795578218676155,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 75,
+          "trials": [
+            {
+              "start": 2,
+              "dU_kJ_mol": 19.7776821158413,
+              "error_deg": 0.003276502754374633,
+              "converged": true
+            },
+            {
+              "start": 0,
+              "dU_kJ_mol": 19.777682155956303,
+              "error_deg": 0.0032763395498704995,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 90,
+          "trials": [
+            {
+              "start": 2,
+              "dU_kJ_mol": 21.921497147765773,
+              "error_deg": 7.049265923342318e-05,
+              "converged": true
+            },
+            {
+              "start": 0,
+              "dU_kJ_mol": 21.92149714970108,
+              "error_deg": 6.837529002723386e-05,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 105,
+          "trials": [
+            {
+              "start": 2,
+              "dU_kJ_mol": 19.632439657656665,
+              "error_deg": 0.0033532255062311833,
+              "converged": true
+            },
+            {
+              "start": 0,
+              "dU_kJ_mol": 19.632440156268093,
+              "error_deg": 0.0033508779134763245,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 120,
+          "trials": [
+            {
+              "start": 2,
+              "dU_kJ_mol": 14.329250637719449,
+              "error_deg": 0.004754304987443447,
+              "converged": true
+            },
+            {
+              "start": 0,
+              "dU_kJ_mol": 14.329250406312992,
+              "error_deg": 0.004754681216752488,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 135,
+          "trials": [
+            {
+              "start": 2,
+              "dU_kJ_mol": 8.439649310469267,
+              "error_deg": 0.004392608932846542,
+              "converged": true
+            },
+            {
+              "start": 0,
+              "dU_kJ_mol": 8.439648571640136,
+              "error_deg": 0.004394200811645987,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 150,
+          "trials": [
+            {
+              "start": 2,
+              "dU_kJ_mol": 3.7123816441263564,
+              "error_deg": 0.003042066516456998,
+              "converged": true
+            },
+            {
+              "start": 0,
+              "dU_kJ_mol": 3.7123816468955484,
+              "error_deg": 0.003042059786025675,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 165,
+          "trials": [
+            {
+              "start": 2,
+              "dU_kJ_mol": 0.8971812617423071,
+              "error_deg": 0.0014522729020143288,
+              "converged": true
+            },
+            {
+              "start": 0,
+              "dU_kJ_mol": 0.8971811803242987,
+              "error_deg": 0.0014530069579166138,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 180,
+          "trials": [
+            {
+              "start": 2,
+              "dU_kJ_mol": 6.28422061765832e-08,
+              "error_deg": 5.045749105647701e-06,
+              "converged": true
+            },
+            {
+              "start": 0,
+              "dU_kJ_mol": 8.898011230940029e-09,
+              "error_deg": 2.4905439204303548e-06,
+              "converged": true
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3-CN-5-NH2",
+      "id": "fchem:molecule:11fe11572d17091bec556d2b4db3781b08768384218f4ec604b4decf4da72510",
+      "conformer": 9,
+      "converged_starts": 12,
+      "mmff_kcal_mol": 35.33734269739975,
+      "start_deg": 125.15396391268968,
+      "radial_D": -4.0390423713925,
+      "alternate_D": -1.5183663621122352,
+      "radius_A": 1.2033633345507435,
+      "points": [
+        {
+          "target_deg": 0,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 16.229484277965952,
+              "error_deg": 0.0003412684022521262,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 16.229484379023337,
+              "error_deg": 0.00033890717881490673,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 15,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 11.059053815913655,
+              "error_deg": 0.005911387353506825,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 11.059053763790144,
+              "error_deg": 0.005911512441429068,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 30,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 4.376925374356715,
+              "error_deg": 0.004223380575211877,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 4.376925186970491,
+              "error_deg": 0.004223874193314714,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 45,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 0.9047145421704815,
+              "error_deg": 0.0013517418607875697,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 0.9047145693591779,
+              "error_deg": 0.0013526483251098398,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 60,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 0.5582713180563461,
+              "error_deg": 0.0005558904315421387,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 0.5582713767099142,
+              "error_deg": 0.0005542906138202852,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 75,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 1.610789127594539,
+              "error_deg": 0.0008497167903271929,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 1.6107891166984938,
+              "error_deg": 0.0008489505279101195,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 90,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 2.135242243125287,
+              "error_deg": 0.0001397155916720294,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 2.1352422281611108,
+              "error_deg": 0.00014074192469593072,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 105,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 1.30178560610556,
+              "error_deg": 0.001039188235210986,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 1.3017856304032789,
+              "error_deg": 0.0010389184077155278,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 120,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 0.12651573830000268,
+              "error_deg": 0.0005552428656301345,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 0.12651574122885495,
+              "error_deg": 0.0005569402291030201,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 135,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 0.5986919675864609,
+              "error_deg": 0.001550931929671151,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 0.5986922982825646,
+              "error_deg": 0.0015493397384034324,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 150,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 4.429466875981539,
+              "error_deg": 0.004582296026597987,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 4.429466901337228,
+              "error_deg": 0.0045821173712852215,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 165,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 11.497339655784007,
+              "error_deg": 0.006038161931570585,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 11.497339674996532,
+              "error_deg": 0.006038091743874929,
+              "converged": true
+            }
+          ]
+        },
+        {
+          "target_deg": 180,
+          "trials": [
+            {
+              "start": 9,
+              "dU_kJ_mol": 16.23227895366353,
+              "error_deg": 0.0002499605923276249,
+              "converged": true
+            },
+            {
+              "start": 8,
+              "dU_kJ_mol": 16.232278909646645,
+              "error_deg": 0.0002488527084665293,
+              "converged": true
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

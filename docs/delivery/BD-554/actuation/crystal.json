@@ -1,0 +1,392 @@
+{
+  "schema": "quiet.crystal.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "AXIAL_FORECAST.md": "64ab05ec117ce1c9d4041025f16246020e82049918207083d892768d7cbe8252",
+    "axial_identities.json": "43ae30d0251f96343184ed1828427806d7c5ff9777e0e7af46925d29befa28ba",
+    "axial_scan.json": "8c71e6e3993de414d26d4942d663fb372be8bae96738a7b58466f894e616817d",
+    "CAGE_FORECAST.md": "2d92f458ff78e9b42be805a826462d1eae01354c9966a0f58d55548f11eb13e0",
+    "tripod_scan.json": "45aef0a873069b1b04ff60584ba17590f9c2d4c700cf29e8c63c01228f179324",
+    "tripod_identities.json": "ffa95e98e2e233ee9458d612f0f5e5c3029ee32e36b04f5eb1b6bf502d21309b",
+    "tripods.json": "4e23b03259497abbe665242297c726a18f5a75d66c14d9a025ca4aadc3a080d6",
+    "grip.json": "2a6fe4baaccdeb125ffbd11f7a558c3ec3b4c57ac16d1eb1b80e5aabc34a1ad1",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae",
+    "balance_roles.json": "04df047876a2018bcce1041890ccd8147952285d2dfba3c316f01f5b2fba65ac",
+    "support_scan.json": "1aa59147c84f6bd3ac482eaae67db88d7f26ebde860efd16b3669bfba75ac072",
+    "pins.json": "3398721dffe59cebb531a6f7512a5c94f6468e756c1d6113b403a9e2cd1e1aab",
+    "junctions.json": "fbd0f02591882669006e84c6e53d4b94e3a601a66bcb5fb7f5e0957b3f08ade4",
+    "junction_identities.json": "8be12a770801e86ea8da2799a6bc4e30c2d11ae60f64f793bdeaf5f4bb1a636f",
+    "face_scan.json": "05ace99febc0094913dbd0cf44661981f798f7cd065493a2a0382b5d76290e16",
+    "isomer_scan.json": "e1dac7b58a5d7d5ae4328fdca1881e3ae4c4ca45ec622a8be086cf5b249b51fe",
+    "cap_scan.json": "2de722560954efee825e9ade31bda46b837b2b7174b9b33576a47c51cd1a6189",
+    "FRAME_FORECAST.md": "e8a2b0b464d1b13fe4ef4243a59c814652789c3dfec5796fbf32e9c357c6c0f2",
+    "solid.json": "dc52d987dd177d1b04ac4c748ae4e68269c61db9a42e56bfff35ddd872326a0d",
+    "frame.json": "151b51848f086222a0abca35788006800ddc37ea1eb6181a2bfeb439d8b2de37",
+    "LATTICE_FORECAST.md": "7a5c128378ad902cde046b0e5a5fb8c92ab58b96dcf4190588cd3f83cfb6e976",
+    "ROOM_FORECAST.md": "3dbfc58ef6a545f060a66075caba9fa3c64116d41373a2bc6aba2c1da54a87c7",
+    "pivot.json": "8061e9efc949882a78227c153c0c8c3e4f56b26d82fdb02895556c23527737e3",
+    "room.json": "98ca466e3b3e4b86cc183eb710fbd8dfd4d898e768ea37054fc9e13ceac06cea",
+    "room_scan.jsonl": "8bb5ec7582ccd7e0c4cdfbff35486bced004803971e671da6cb99951e67439f6",
+    "tripod_moments.json": "a583396c0b99afb5cf3f345a34e9612acd3de965d4a7a1132207edb7e991f76d",
+    "REGISTER_FORECAST.md": "6feffa69f927a6ab27915c548fff6973a54c31dbfd2bee89b5e5c19643ca336f",
+    "axial_charges.jsonl": "0b1b0602de15f763e74e14a7d6596d6bcca1deb6a6888aeca1471692fabed749",
+    "axial_room.jsonl": "12f35430ae74ed5eb7fe5f3450230dba3359a03b4b4ab8077b71a909807971d9",
+    "axial.json": "1a6945d433463ae34763edff3387ea9d1d99f40fb3237174ab115333158bc534",
+    "FILL_FORECAST.md": "b84fa5c57f8769ceb1b10b1d12163099689d546107c62f4bdc88ad9a57a00a46",
+    "fill.json": "e079df80098948935ffb53261b33a9e1d803e76ceae7d3da336a1dc85d3b4346",
+    "SURFACE_FORECAST.md": "ad74e47341256c7e578eebeb1638ee028a5d0553dbf613ea3abe1d47be4afde2",
+    "strips.json": "376b8e9c2053e574f433cebc1c1918c8e71618638b3a1dd1afe05223f53f8fb6",
+    "CRYSTAL_FORECAST.md": "faf0cea9cd40fed844275015e37210a4938547277acd3c07a5953d16693716e1",
+    "crystal_scan.json": "7cb477a81f44e3b2df86340bc2d246cec9b7b4dcd2943d182263881bf5eef86f"
+  },
+  "Q164": {
+    "score": {
+      "narrow": true,
+      "loose": true,
+      "relative": true,
+      "rigid": true,
+      "exposed": true
+    },
+    "spacing_error_A2": 8.47922205227e-08,
+    "max_free_A": 0.702799834812,
+    "widths_A": [
+      0.403814120265,
+      0.460879743774,
+      0.532072858852,
+      0.395876378426,
+      0.403814118071,
+      0.460879739467,
+      0.532072859014,
+      0.395876378752,
+      0.403814118548,
+      0.460879740801,
+      0.532072858938,
+      0.395876378669,
+      0.468469092645,
+      0.479862260785,
+      0.468469092022,
+      0.468469095437,
+      0.59068593134,
+      0.702799834812,
+      0.633253369173,
+      0.466298860331,
+      0.425000813826,
+      0.63325335726,
+      0.466298860257,
+      0.425000812539,
+      0.63325336088,
+      0.425000814193,
+      0.466298860039,
+      0.520621493893,
+      0.520621490385,
+      0.520621489967,
+      0.520621492253,
+      0.520621494314,
+      0.520621494582
+    ],
+    "seed": 196613,
+    "contacts": [
+      {
+        "gap_A": 0.0292726952497,
+        "ratio": 1.00860961625,
+        "gap_ratio": 1.00860961625,
+        "image": [
+          0,
+          1,
+          0
+        ],
+        "pair": [
+          2,
+          6
+        ],
+        "vector": [
+          3.0366996164,
+          1.17362873547,
+          -1.0774795819
+        ],
+        "radius": 3.4,
+        "code": "A43",
+        "stretch": 1.0,
+        "atoms": [
+          "C",
+          "C"
+        ],
+        "thermal": {
+          "full": {
+            "sigma_A": 0.733982745658,
+            "projected": 0.484093603307,
+            "sphere": 0.421683401349,
+            "delta": 1.38777878078e-15,
+            "sample": 0.422790527344,
+            "half": 0.437321837797
+          },
+          "rigid": {
+            "sigma_A": 0.730900513416,
+            "projected": 0.484026561275,
+            "sphere": 0.423014178854,
+            "delta": 1.44328993201e-15
+          },
+          "clamped": {
+            "sigma_A": 0.156068617297,
+            "projected": 0.425609623637,
+            "sphere": 0.414194285031,
+            "delta": 1.33226762955e-15
+          }
+        }
+      },
+      {
+        "gap_A": 0.0102245745822,
+        "ratio": 1.00300722782,
+        "gap_ratio": 1.00300722782,
+        "image": [
+          0,
+          1,
+          0
+        ],
+        "pair": [
+          2,
+          6
+        ],
+        "vector": [
+          3.02162905382,
+          1.17362873547,
+          -1.05923798152
+        ],
+        "radius": 3.4,
+        "code": "A43",
+        "stretch": 1.00498756211,
+        "atoms": [
+          "C",
+          "C"
+        ],
+        "thermal": {
+          "full": {
+            "sigma_A": 0.734051352415,
+            "projected": 0.494443327171,
+            "sphere": 0.431750949901,
+            "delta": 1.33226762955e-15,
+            "sample": 0.434158325195,
+            "half": 0.457795654484
+          },
+          "rigid": {
+            "sigma_A": 0.730977405225,
+            "projected": 0.49441996146,
+            "sphere": 0.433139048852,
+            "delta": 1.38777878078e-15
+          },
+          "clamped": {
+            "sigma_A": 0.156034526905,
+            "projected": 0.473876949339,
+            "sphere": 0.462241028484,
+            "delta": 1.55431223448e-15
+          }
+        }
+      },
+      {
+        "gap_A": 0.00711889712275,
+        "ratio": 1.00245479211,
+        "gap_ratio": 1.00245479211,
+        "image": [
+          1,
+          0,
+          -1
+        ],
+        "pair": [
+          10,
+          31
+        ],
+        "vector": [
+          0.220965696078,
+          -1.31956537816,
+          -2.58094200941
+        ],
+        "radius": 2.9,
+        "code": "A42",
+        "stretch": 1.0,
+        "atoms": [
+          "C",
+          "H"
+        ],
+        "thermal": {
+          "full": {
+            "sigma_A": 0.6637902679,
+            "projected": 0.495721578414,
+            "sphere": 0.403931981858,
+            "delta": 1.05471187339e-15,
+            "sample": 0.405006408691,
+            "half": 0.445635879012
+          },
+          "rigid": {
+            "sigma_A": 0.650472972702,
+            "projected": 0.495633988685,
+            "sphere": 0.406661972875,
+            "delta": 1.11022302463e-15
+          },
+          "clamped": {
+            "sigma_A": 0.13310851864,
+            "projected": 0.478673973943,
+            "sphere": 0.46144617814,
+            "delta": 1.60982338571e-15
+          }
+        }
+      },
+      {
+        "gap_A": 0.0310912145366,
+        "ratio": 1.01072110846,
+        "gap_ratio": 1.01072110846,
+        "image": [
+          0,
+          1,
+          0
+        ],
+        "pair": [
+          2,
+          29
+        ],
+        "vector": [
+          0.205895133484,
+          2.91916236797,
+          0.165511242353
+        ],
+        "radius": 2.9,
+        "code": "A42",
+        "stretch": 1.00498756211,
+        "atoms": [
+          "C",
+          "H"
+        ],
+        "thermal": {
+          "full": {
+            "sigma_A": 0.664173013623,
+            "projected": 0.481331563998,
+            "sphere": 0.39046644581,
+            "delta": 1.05471187339e-15,
+            "sample": 0.389999389648,
+            "half": 0.417496544192
+          },
+          "rigid": {
+            "sigma_A": 0.650786904327,
+            "projected": 0.480947859944,
+            "sphere": 0.392855226792,
+            "delta": 1.11022302463e-15
+          },
+          "clamped": {
+            "sigma_A": 0.133174106613,
+            "projected": 0.407700983476,
+            "sphere": 0.39105566751,
+            "delta": 1.33226762955e-15
+          }
+        }
+      },
+      {
+        "gap_A": 0.0360965676865,
+        "ratio": 1.01244709231,
+        "gap_ratio": 1.01244709231,
+        "image": [
+          0,
+          1,
+          -1
+        ],
+        "pair": [
+          27,
+          6
+        ],
+        "vector": [
+          -0.270212674988,
+          1.59959698981,
+          -2.44723060524
+        ],
+        "radius": 2.9,
+        "code": "B81",
+        "stretch": 1.0,
+        "atoms": [
+          "H",
+          "C"
+        ],
+        "thermal": {
+          "full": {
+            "sigma_A": 0.662242823461,
+            "projected": 0.478265797437,
+            "sphere": 0.387098585156,
+            "delta": 1.11022302463e-15,
+            "sample": 0.387252807617,
+            "half": 0.41127152343
+          },
+          "rigid": {
+            "sigma_A": 0.648952626839,
+            "projected": 0.477821147039,
+            "sphere": 0.389443164603,
+            "delta": 1.11022302463e-15
+          },
+          "clamped": {
+            "sigma_A": 0.133013085674,
+            "projected": 0.393050904744,
+            "sphere": 0.376549879818,
+            "delta": 1.38777878078e-15
+          }
+        }
+      },
+      {
+        "gap_A": 0.0328357161866,
+        "ratio": 1.01132266075,
+        "gap_ratio": 1.01132266075,
+        "image": [
+          0,
+          1,
+          -1
+        ],
+        "pair": [
+          27,
+          6
+        ],
+        "vector": [
+          -0.232114568873,
+          1.59959698981,
+          -2.44723060524
+        ],
+        "radius": 2.9,
+        "code": "B80",
+        "stretch": 1.0,
+        "atoms": [
+          "H",
+          "C"
+        ],
+        "thermal": {
+          "full": {
+            "sigma_A": 0.663401444365,
+            "projected": 0.480262013439,
+            "sphere": 0.389265796383,
+            "delta": 9.99200722163e-16,
+            "sample": 0.387908935547,
+            "half": 0.415309439255
+          },
+          "rigid": {
+            "sigma_A": 0.650060619926,
+            "projected": 0.47985728289,
+            "sphere": 0.391642125179,
+            "delta": 1.05471187339e-15
+          },
+          "clamped": {
+            "sigma_A": 0.133105133424,
+            "projected": 0.402574041674,
+            "sphere": 0.385973322147,
+            "delta": 1.33226762955e-15
+          }
+        }
+      }
+    ]
+  },
+  "Q165": {
+    "score": {
+      "contacts": true,
+      "plane": true,
+      "residual": true,
+      "lower": false,
+      "half": true
+    }
+  }
+}

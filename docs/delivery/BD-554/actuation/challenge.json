@@ -1,0 +1,767 @@
+{
+  "schema": "quiet.challenge.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "ELECTRONIC_FORECAST.md": "0150edd11ea086f2bc230c9f8073a23ab4d79c74aeeda15dcd852c4b9fbe47f7",
+    "CONTACT_FORECAST.md": "079ab5b0986b2bfcf05d15a68148f066e7d6ba4fcfe7a5ca47d426266a04902d",
+    "TRAP_FORECAST.md": "6039fb9b98a53ef98af970f7cf0f0ee80b35124824f81796d8c32c4d557ae342",
+    "electronic.jsonl": "8c9c7dc9d1a460dd49d5c6b8df30f4c52b19a854666224d784fca381fb7882e0",
+    "relax.json": "8025afa962e5df8c90bb46e862f8c280524299a993f8432fecd05b358c9b2dc7",
+    "results.json": "73565c3f411fa64d43c3ecc0944639d245f6eb9bffaf49850c54286662c47837"
+  },
+  "Q14": {
+    "score": {
+      "large": true,
+      "nearer": true,
+      "ordering": true,
+      "RHF_0": true,
+      "RHF_90": true,
+      "MP2_0": true,
+      "MP2_90": true
+    },
+    "contrast": {
+      "N2-2,3-CN": {
+        "RHF_D": 7.52200830988,
+        "MMFF_D": 7.11889735817,
+        "alternate_D": 3.55242033965
+      },
+      "2,3-CN": {
+        "RHF_D": 10.6484908068,
+        "MMFF_D": 10.4250139139,
+        "alternate_D": 5.20500173381
+      },
+      "3-CN": {
+        "RHF_D": 4.87412946825,
+        "MMFF_D": 4.3679221206,
+        "alternate_D": 2.17869677296
+      }
+    },
+    "endpoints": [
+      {
+        "target_deg": 0,
+        "RHF_kJ_mol": 5.43602217301,
+        "MP2_kJ_mol": 5.92807867822,
+        "MMFF_kJ_mol": 4.43414015641
+      },
+      {
+        "target_deg": 90,
+        "RHF_kJ_mol": 9.75544074374,
+        "MP2_kJ_mol": 12.1732959946,
+        "MMFF_kJ_mol": 4.91935498945
+      }
+    ]
+  },
+  "Q15": {
+    "score": {
+      "small_peak_change": true,
+      "second_touch": true,
+      "stronger_second": false,
+      "no_damped": true,
+      "aliases": true,
+      "paired": true
+    },
+    "control": [
+      {
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.0,
+        "loss_uJ": 0.0,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 1.01517348509,
+            "peak_time_ms": 24.95,
+            "entries_ms": [
+              8.55
+            ],
+            "last_compression_ms": 36.42,
+            "last_interaction_ms": 36.42,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -2.87747776428
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.84670735344,
+            "peak_time_ms": 25.38,
+            "entries_ms": [
+              7.3,
+              50.89
+            ],
+            "last_compression_ms": 51.94,
+            "last_interaction_ms": 51.94,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.0536106586447,
+            "residual_um": -4.07871036552
+          }
+        ],
+        "gross_mJ": 27.5577325302,
+        "returned_mJ": 26.5956723474,
+        "heat_mJ": 0.96204717001,
+        "opening_uJ": 0.0,
+        "remaining_nJ": 12.9979209602,
+        "residual_J": 1.4945786064e-11,
+        "terminal": [
+          -4.02722361135e-06,
+          -0.000213591687627,
+          -4.07871036552e-06,
+          0.00245431679642
+        ]
+      },
+      {
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.0,
+        "loss_uJ": 0.0,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.968980985323,
+            "peak_time_ms": 25.53,
+            "entries_ms": [
+              8.92
+            ],
+            "last_compression_ms": 40.07,
+            "last_interaction_ms": 40.07,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": 1.50451298345
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.75672625537,
+            "peak_time_ms": 25.9,
+            "entries_ms": [
+              7.61
+            ],
+            "last_compression_ms": 39.79,
+            "last_interaction_ms": 39.79,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": 1.9432782915
+          }
+        ],
+        "gross_mJ": 27.7750491268,
+        "returned_mJ": 26.3395662998,
+        "heat_mJ": 1.43548123591,
+        "opening_uJ": 0.0,
+        "remaining_nJ": 1.59084833842,
+        "residual_J": 2.21165371032e-13,
+        "terminal": [
+          -2.12977606952e-08,
+          1.68254785171e-05,
+          1.9432782915e-06,
+          -0.000218028272723
+        ]
+      }
+    ],
+    "skin": [
+      {
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 1.01570413231,
+            "peak_time_ms": 24.89,
+            "entries_ms": [
+              8.49,
+              10.42,
+              46.04
+            ],
+            "last_compression_ms": 47.13,
+            "last_interaction_ms": 47.47,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.145700349387,
+            "residual_um": -1.76453450697
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.84837434195,
+            "peak_time_ms": 25.34,
+            "entries_ms": [
+              7.22,
+              9.08,
+              48.95,
+              50.75
+            ],
+            "last_compression_ms": 55.64,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 2,
+            "post_charge_peak_N": 0.0213623114922,
+            "residual_um": -31.9212181266
+          }
+        ],
+        "gross_mJ": 27.5582054594,
+        "returned_mJ": 26.5888499735,
+        "heat_mJ": 0.966977211756,
+        "opening_uJ": 1.67377869926,
+        "remaining_nJ": 704.494862833,
+        "residual_J": 5.83339909978e-13,
+        "terminal": [
+          6.40871293132e-05,
+          -0.000110261753611,
+          -3.19212181266e-05,
+          -1.16639195197e-05
+        ]
+      },
+      {
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.969225361391,
+            "peak_time_ms": 25.45,
+            "entries_ms": [
+              8.85,
+              10.81
+            ],
+            "last_compression_ms": 40.18,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -28.8375137638
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.75887094182,
+            "peak_time_ms": 26.0,
+            "entries_ms": [
+              5.25
+            ],
+            "last_compression_ms": 40.12,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -28.8548073893
+          }
+        ],
+        "gross_mJ": 27.7629850311,
+        "returned_mJ": 26.334917291,
+        "heat_mJ": 1.42713890097,
+        "opening_uJ": 0.230123244215,
+        "remaining_nJ": 698.715876969,
+        "residual_J": 4.04929323452e-14,
+        "terminal": [
+          6.71790690085e-05,
+          -1.71570317431e-05,
+          -2.88548073893e-05,
+          -1.40444985839e-05
+        ]
+      }
+    ],
+    "fine": [
+      {
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 1.01570517136,
+            "peak_time_ms": 24.885,
+            "entries_ms": [
+              8.485,
+              10.42,
+              46.04
+            ],
+            "last_compression_ms": 47.13,
+            "last_interaction_ms": 47.47,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.145700347956,
+            "residual_um": -1.7645344792
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.84837625213,
+            "peak_time_ms": 25.335,
+            "entries_ms": [
+              7.22,
+              9.08,
+              48.95,
+              50.745
+            ],
+            "last_compression_ms": 55.645,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 2,
+            "post_charge_peak_N": 0.0213623097833,
+            "residual_um": -31.921218284
+          }
+        ],
+        "gross_mJ": 27.5582054593,
+        "returned_mJ": 26.588849974,
+        "heat_mJ": 0.966977212358,
+        "opening_uJ": 1.67377807264,
+        "remaining_nJ": 704.494863432,
+        "residual_J": -4.31230222683e-15,
+        "terminal": [
+          6.40871291544e-05,
+          -0.000110261771037,
+          -3.1921218284e-05,
+          -1.1663931666e-05
+        ]
+      },
+      {
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.969226094936,
+            "peak_time_ms": 25.455,
+            "entries_ms": [
+              8.845,
+              10.805
+            ],
+            "last_compression_ms": 40.18,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -28.8375137644
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.75887120436,
+            "peak_time_ms": 25.995,
+            "entries_ms": [
+              5.245
+            ],
+            "last_compression_ms": 40.12,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -28.8548073891
+          }
+        ],
+        "gross_mJ": 27.7629850312,
+        "returned_mJ": 26.334917291,
+        "heat_mJ": 1.42713890108,
+        "opening_uJ": 0.230123233362,
+        "remaining_nJ": 698.715876969,
+        "residual_J": -4.50166226554e-15,
+        "terminal": [
+          6.7179069009e-05,
+          -1.71570317339e-05,
+          -2.88548073891e-05,
+          -1.40444985164e-05
+        ]
+      }
+    ],
+    "sensitivity": [
+      {
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.0,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 1.01609219327,
+            "peak_time_ms": 24.9,
+            "entries_ms": [
+              8.49,
+              10.45
+            ],
+            "last_compression_ms": 36.3,
+            "last_interaction_ms": 38.62,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -3.11172152231
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.84799436277,
+            "peak_time_ms": 25.35,
+            "entries_ms": [
+              7.24,
+              9.12,
+              50.85
+            ],
+            "last_compression_ms": 51.92,
+            "last_interaction_ms": 52.31,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.0988033686448,
+            "residual_um": -3.89635999876
+          }
+        ],
+        "gross_mJ": 27.5582686825,
+        "returned_mJ": 26.5932665207,
+        "heat_mJ": 0.964988486102,
+        "opening_uJ": 0.0,
+        "remaining_nJ": 13.6755560184,
+        "residual_J": 1.40147841187e-13,
+        "terminal": [
+          -4.21884889021e-06,
+          -9.53229144743e-05,
+          -3.89635999876e-06,
+          0.00288995462025
+        ]
+      },
+      {
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.0,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 1.01517348509,
+            "peak_time_ms": 24.95,
+            "entries_ms": [
+              8.55
+            ],
+            "last_compression_ms": 36.42,
+            "last_interaction_ms": 38.53,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -3.14226810327
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.84689305859,
+            "peak_time_ms": 25.37,
+            "entries_ms": [
+              7.28,
+              50.89
+            ],
+            "last_compression_ms": 51.96,
+            "last_interaction_ms": 52.43,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.0726806486646,
+            "residual_um": -3.63335228489
+          }
+        ],
+        "gross_mJ": 27.5578457463,
+        "returned_mJ": 26.5933774052,
+        "heat_mJ": 0.963032089564,
+        "opening_uJ": 1.42582755572,
+        "remaining_nJ": 10.4264689185,
+        "residual_J": -2.45370062998e-12,
+        "terminal": [
+          -4.13387838722e-06,
+          -0.000159032513716,
+          -3.63335228489e-06,
+          0.00189798751302
+        ]
+      },
+      {
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.05,
+        "loss_uJ": 0.05,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 1.01530721813,
+            "peak_time_ms": 24.95,
+            "entries_ms": [
+              8.54
+            ],
+            "last_compression_ms": 36.4,
+            "last_interaction_ms": 37.86,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -3.02095410608
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.84684575592,
+            "peak_time_ms": 25.38,
+            "entries_ms": [
+              7.29,
+              50.88
+            ],
+            "last_compression_ms": 51.94,
+            "last_interaction_ms": 52.4,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.059903488857,
+            "residual_um": -4.01162840055
+          }
+        ],
+        "gross_mJ": 27.557787765,
+        "returned_mJ": 26.595292041,
+        "heat_mJ": 0.96233862962,
+        "opening_uJ": 0.14434678244,
+        "remaining_nJ": 12.747533889,
+        "residual_J": 1.09174739398e-13,
+        "terminal": [
+          -4.04967602588e-06,
+          -0.000200281329773,
+          -4.01162840055e-06,
+          0.00244090850755
+        ]
+      },
+      {
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 1.0,
+        "loss_uJ": 1.0,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 1.0144563105,
+            "peak_time_ms": 24.77,
+            "entries_ms": [
+              8.45,
+              10.31,
+              44.48,
+              51.49
+            ],
+            "last_compression_ms": 51.85,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.0265880749228,
+            "residual_um": -29.3188392433
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.86064651443,
+            "peak_time_ms": 25.44,
+            "entries_ms": [
+              4.88,
+              43.0,
+              43.99,
+              64.96,
+              68.84
+            ],
+            "last_compression_ms": 69.28,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 2,
+            "post_charge_peak_N": 0.0716896040001,
+            "residual_um": -28.7670157884
+          }
+        ],
+        "gross_mJ": 27.5611372366,
+        "returned_mJ": 26.5754539686,
+        "heat_mJ": 0.98476762225,
+        "opening_uJ": 0.669738875159,
+        "remaining_nJ": 245.906939493,
+        "residual_J": -5.84040962302e-14,
+        "terminal": [
+          6.94637229067e-05,
+          0.00214777389254,
+          -2.87670157884e-05,
+          0.00206386187498
+        ]
+      }
+    ],
+    "tracks": [
+      {
+        "split": 0.9,
+        "drift": 0.05,
+        "mismatch": 0.0,
+        "swelling_um": 0.0,
+        "first_N": 158.922,
+        "single_error_N": 21.8264883467,
+        "paired_error_N": 0.0,
+        "paired_max_error_N": 2.20725,
+        "second_magnitude_um": 3.2,
+        "phase_unresolved": false
+      },
+      {
+        "split": 0.9,
+        "drift": 0.05,
+        "mismatch": 0.02,
+        "swelling_um": 0.0,
+        "first_N": 158.922,
+        "single_error_N": 21.8264883467,
+        "paired_error_N": -4.12357728757,
+        "paired_max_error_N": 6.33082728757,
+        "second_magnitude_um": 3.19368553097,
+        "phase_unresolved": false
+      },
+      {
+        "split": 0.9,
+        "drift": 0.05,
+        "mismatch": 0.0,
+        "swelling_um": 0.25,
+        "first_N": 158.922,
+        "single_error_N": 16.3083633467,
+        "paired_error_N": -5.518125,
+        "paired_max_error_N": 7.725375,
+        "second_magnitude_um": 3.2,
+        "phase_unresolved": false
+      },
+      {
+        "split": 0.5,
+        "drift": 0.05,
+        "mismatch": 0.0,
+        "swelling_um": 0.0,
+        "first_N": 88.29,
+        "single_error_N": 0.0,
+        "paired_error_N": 0.0,
+        "paired_max_error_N": 2.20725,
+        "second_magnitude_um": 8.881784197e-16,
+        "phase_unresolved": true
+      }
+    ]
+  },
+  "Q16": {
+    "score": {
+      "onset": true,
+      "fast": true,
+      "damped": true,
+      "wider_no_well": true,
+      "history": true
+    },
+    "effective_N_m": 248.853023042,
+    "nominal": {
+      "critical_uJ": 0.297699087406,
+      "adhesion_uJ": 0.5,
+      "width_um": 20.0,
+      "attached": true,
+      "saddle": {
+        "s": 0.16566238154,
+        "x_um": 58.310868581,
+        "y_um": -25.0023790498,
+        "force_error_N": 6.93889390391e-17,
+        "potential_nJ": 827.036920054
+      },
+      "well": {
+        "s": 0.801157215387,
+        "x_um": 67.2065140621,
+        "y_um": -28.8166302456,
+        "force_error_N": 7.2858385991e-17,
+        "potential_nJ": 698.713455197
+      },
+      "depth_nJ": 128.323464857
+    },
+    "wider": {
+      "critical_uJ": 0.522457521618,
+      "adhesion_uJ": 0.5,
+      "width_um": 40.0,
+      "attached": false
+    },
+    "histories": {
+      "control": [
+        {
+          "adhesion_uJ": 0.0,
+          "loss_uJ": 0.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -3.99742566229,
+          "total_nJ": 12.9979209602,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        },
+        {
+          "adhesion_uJ": 0.0,
+          "loss_uJ": 0.0,
+          "damping_Ns_m": 2.0,
+          "terminal_s": -4.09822880261,
+          "total_nJ": 1.59084833842,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      ],
+      "skin": [
+        {
+          "adhesion_uJ": 0.5,
+          "loss_uJ": 0.5,
+          "damping_Ns_m": 1.0,
+          "terminal_s": 0.800417371989,
+          "total_nJ": 704.494862833,
+          "saddle_margin_nJ": 122.542057221,
+          "inward_um": 12.695099809,
+          "outcome": "trapped"
+        },
+        {
+          "adhesion_uJ": 0.5,
+          "loss_uJ": 0.5,
+          "damping_Ns_m": 2.0,
+          "terminal_s": 0.801693819887,
+          "total_nJ": 698.715876969,
+          "saddle_margin_nJ": 128.321043085,
+          "inward_um": 12.7206287669,
+          "outcome": "trapped"
+        }
+      ],
+      "fine": [
+        {
+          "adhesion_uJ": 0.5,
+          "loss_uJ": 0.5,
+          "damping_Ns_m": 1.0,
+          "terminal_s": 0.800417371922,
+          "total_nJ": 704.494863432,
+          "saddle_margin_nJ": 122.542056622,
+          "inward_um": 12.6950998076,
+          "outcome": "trapped"
+        },
+        {
+          "adhesion_uJ": 0.5,
+          "loss_uJ": 0.5,
+          "damping_Ns_m": 2.0,
+          "terminal_s": 0.801693819902,
+          "total_nJ": 698.715876969,
+          "saddle_margin_nJ": 128.321043085,
+          "inward_um": 12.7206287672,
+          "outcome": "trapped"
+        }
+      ],
+      "sensitivity": [
+        {
+          "adhesion_uJ": 0.5,
+          "loss_uJ": 0.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -4.01612444457,
+          "total_nJ": 13.6755560184,
+          "saddle_margin_nJ": 813.361364036,
+          "inward_um": -83.6357365223,
+          "outcome": "excluded"
+        },
+        {
+          "adhesion_uJ": 0.0,
+          "loss_uJ": 0.5,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -4.02502630512,
+          "total_nJ": 10.4264689185,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        },
+        {
+          "adhesion_uJ": 0.05,
+          "loss_uJ": 0.05,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -4.00190238127,
+          "total_nJ": 12.747533889,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        },
+        {
+          "adhesion_uJ": 1.0,
+          "loss_uJ": 1.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": 0.911536934756,
+          "total_nJ": 245.906939493,
+          "saddle_margin_nJ": 564.545064072,
+          "inward_um": 16.7731054011,
+          "outcome": "trapped"
+        }
+      ]
+    }
+  }
+}

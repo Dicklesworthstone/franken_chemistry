@@ -1,0 +1,136 @@
+{
+  "schema": "quiet.dwell.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "DWELL_FORECAST.md": "202343ecab2ef13b80655c4a47f5c5d0611e065d2cb7ea0c1c953e60797f95d6",
+    "tack.json": "0532c2ac4deecff3d7402bc27893ac7b85642e232ba9d267dc0d1dbe65a16cce"
+  },
+  "Q22": {
+    "score": {
+      "by_300": true,
+      "through_120": true,
+      "trapped": true
+    },
+    "cases": [
+      {
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "fine": false,
+        "passive_start": "trapped",
+        "starts_inside": true,
+        "crossings_ms": [],
+        "exits_ms": [],
+        "last_exit_ms": null,
+        "final_inside": true,
+        "final_nJ": 698.713455197,
+        "heat_nJ": 0.00242177252124,
+        "residual_J": -3.02267870919e-22,
+        "exclusion_threshold_nJ": 796.329673736,
+        "cannot_return": false
+      },
+      {
+        "adhesion_uJ": 0.25,
+        "loss_uJ": 1.0,
+        "width_um": 20.0,
+        "fine": false,
+        "passive_start": "no_well",
+        "starts_inside": true,
+        "crossings_ms": [
+          209.049126943
+        ],
+        "exits_ms": [
+          209.049126943
+        ],
+        "last_exit_ms": 209.049126943,
+        "final_inside": false,
+        "final_nJ": 5.18449912826e-11,
+        "heat_nJ": 887.200839453,
+        "residual_J": 3.1383629487e-18,
+        "exclusion_threshold_nJ": 796.329673736,
+        "cannot_return": true
+      },
+      {
+        "adhesion_uJ": 0.25,
+        "loss_uJ": 0.75,
+        "width_um": 20.0,
+        "fine": false,
+        "passive_start": "no_well",
+        "starts_inside": true,
+        "crossings_ms": [
+          167.937110198
+        ],
+        "exits_ms": [
+          167.937110198
+        ],
+        "last_exit_ms": 167.937110198,
+        "final_inside": false,
+        "final_nJ": 8.34376221875e-13,
+        "heat_nJ": 883.699205552,
+        "residual_J": 3.19405536498e-18,
+        "exclusion_threshold_nJ": 796.329673736,
+        "cannot_return": true
+      },
+      {
+        "adhesion_uJ": 0.25,
+        "loss_uJ": 1.0,
+        "width_um": 30.0,
+        "fine": false,
+        "passive_start": "no_well",
+        "starts_inside": false,
+        "crossings_ms": [],
+        "exits_ms": [],
+        "last_exit_ms": null,
+        "final_inside": false,
+        "final_nJ": 1.30361992325e-16,
+        "heat_nJ": 37.0499007653,
+        "residual_J": 4.69104051546e-19,
+        "exclusion_threshold_nJ": 609.689906454,
+        "cannot_return": true
+      }
+    ],
+    "refinement": [
+      {
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "fine": true,
+        "passive_start": "trapped",
+        "starts_inside": true,
+        "crossings_ms": [],
+        "exits_ms": [],
+        "last_exit_ms": null,
+        "final_inside": true,
+        "final_nJ": 698.713455197,
+        "heat_nJ": 0.00242177252121,
+        "residual_J": -5.84777918984e-23,
+        "exclusion_threshold_nJ": 796.329673736,
+        "cannot_return": false
+      },
+      {
+        "adhesion_uJ": 0.25,
+        "loss_uJ": 1.0,
+        "width_um": 20.0,
+        "fine": true,
+        "passive_start": "no_well",
+        "starts_inside": true,
+        "crossings_ms": [
+          209.049126943
+        ],
+        "exits_ms": [
+          209.049126943
+        ],
+        "last_exit_ms": 209.049126943,
+        "final_inside": false,
+        "final_nJ": 5.18451955495e-11,
+        "heat_nJ": 887.200839457,
+        "residual_J": -2.49345323848e-19,
+        "exclusion_threshold_nJ": 796.329673736,
+        "cannot_return": true
+      }
+    ]
+  }
+}

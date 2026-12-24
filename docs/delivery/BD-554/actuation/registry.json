@@ -1,0 +1,1114 @@
+{
+  "schema": "quiet.registry.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "REGISTRY_FORECAST.md": "e6ce25ea68cfe43095ba135360ba6b0f7093639a9be80e78b0948c9e0c110fd5",
+    "planar_scan.jsonl": "6c6118b9f686f876698e30f05d83a80f1bef4642d2b2513ac21c0282de7d3bca",
+    "planar.json": "90389d0ba78731fb0d392e880e651b8e91d7e0f74309956a7ebd549f488c2404"
+  },
+  "Q35": {
+    "score": {
+      "negative": true,
+      "weak": false,
+      "loaded": true,
+      "finite": true,
+      "order": true,
+      "cancellation": true
+    },
+    "cases": [
+      {
+        "energy": "MMFF",
+        "charge": "mu_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": -399.189413392,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.00108623064,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 229677.792654,
+        "d_pm_V": [
+          -404.130948281,
+          3.68848613912
+        ],
+        "compliance_Pa_inv": [
+          6.92948724967e-08,
+          -2.39665899104e-11
+        ],
+        "epsilon_F_m": [
+          8.88773080198e-11,
+          -5.67777074844e-13
+        ],
+        "min_tension_kPa": 188.149923278,
+        "travel_pp": 0.0085717868734,
+        "output_J_m3": 832.782296083,
+        "net_J_m3": 1219.06923899,
+        "gross_J_m3": 22536.6283524,
+        "returned_J_m3": 21317.5591134,
+        "eta_ideal": 0.683129611878,
+        "eta_95": 0.364464569698,
+        "conductivity_for_equal_loss_S_m": 8.86595810173e-11,
+        "recovery_for_half_ideal": 0.942813845032
+      },
+      {
+        "energy": "RHF",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": -485.886859088,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 8.93776455889,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 228040.004812,
+        "d_pm_V": [
+          -493.305465822,
+          20.071515665
+        ],
+        "compliance_Pa_inv": [
+          6.9792437944e-08,
+          -1.2717971687e-10
+        ],
+        "epsilon_F_m": [
+          1.04494460859e-10,
+          -3.16772503089e-12
+        ],
+        "min_tension_kPa": 175.037001345,
+        "travel_pp": 0.0104637182364,
+        "output_J_m3": 1232.11959496,
+        "net_J_m3": 3369.31888824,
+        "gross_J_m3": 27388.2585605,
+        "returned_J_m3": 24018.9396722,
+        "eta_ideal": 0.365688032458,
+        "eta_95": 0.269594730266,
+        "conductivity_for_equal_loss_S_m": 2.4504137369e-10,
+        "recovery_for_half_ideal": 0.859722413469
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": -538.574313301,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 227300.082548,
+        "d_pm_V": [
+          -538.308776911,
+          57.2396604874
+        ],
+        "compliance_Pa_inv": [
+          7.00188391288e-08,
+          -3.5659391922e-10
+        ],
+        "epsilon_F_m": [
+          1.13067659213e-10,
+          -9.18800601538e-12
+        ],
+        "min_tension_kPa": 168.205231585,
+        "travel_pp": 0.0114544980066,
+        "output_J_m3": 1471.70737137,
+        "net_J_m3": 7631.26856007,
+        "gross_J_m3": 31700.0519672,
+        "returned_J_m3": 24068.7834071,
+        "eta_ideal": 0.192852257758,
+        "eta_95": 0.166582462745,
+        "conductivity_for_equal_loss_S_m": 5.55001349823e-10,
+        "recovery_for_half_ideal": 0.682939165184,
+        "finite": {
+          "name": "N2-35",
+          "half": false,
+          "cycles": 3,
+          "B_Pa_s": 227300.082548,
+          "closure": 1.68892194379e-08,
+          "points": 2048,
+          "tol": 2e-08,
+          "travel_pp": 0.0114424909917,
+          "min_tension_kPa": 168.08313831,
+          "output_J_m3": 1468.93644332,
+          "work_integral_J_m3": 1468.93816494,
+          "net_J_m3": 7619.97686931,
+          "gross_J_m3": 31787.1880061,
+          "returned_J_m3": 24167.2111368,
+          "eta_95": 0.16638879694,
+          "work_relative_to_linear": 0.998117201761
+        }
+      }
+    ],
+    "charge_effects": [
+      {
+        "energy": "MMFF",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": -407.591676931,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.00108623064,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 229676.451798,
+        "d_pm_V": [
+          -412.687398184,
+          3.76718775465
+        ],
+        "compliance_Pa_inv": [
+          6.92952770403e-08,
+          -2.39703655782e-11
+        ],
+        "epsilon_F_m": [
+          9.15116585793e-11,
+          -5.92155671231e-13
+        ],
+        "min_tension_kPa": 186.84077399,
+        "travel_pp": 0.00875327265175,
+        "output_J_m3": 868.414632623,
+        "net_J_m3": 1271.28724419,
+        "gross_J_m3": 23208.9242538,
+        "returned_J_m3": 21937.6370096,
+        "eta_ideal": 0.68309867545,
+        "eta_95": 0.366702966683,
+        "conductivity_for_equal_loss_S_m": 9.2457254123e-11,
+        "recovery_for_half_ideal": 0.942049946235
+      },
+      {
+        "energy": "MP2",
+        "charge": "mu_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": -528.186609853,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 227301.551091,
+        "d_pm_V": [
+          -527.866744645,
+          56.1156128571
+        ],
+        "compliance_Pa_inv": [
+          7.00183868772e-08,
+          -3.56567286841e-10
+        ],
+        "epsilon_F_m": [
+          1.09766778219e-10,
+          -8.8313538231e-12
+        ],
+        "min_tension_kPa": 169.791561255,
+        "travel_pp": 0.0112322766323,
+        "output_J_m3": 1415.16712382,
+        "net_J_m3": 7335.58403382,
+        "gross_J_m3": 30739.3569749,
+        "returned_J_m3": 23403.7729411,
+        "eta_ideal": 0.19291812585,
+        "eta_95": 0.16637725659,
+        "conductivity_for_equal_loss_S_m": 5.33497020641e-10,
+        "recovery_for_half_ideal": 0.686564040239
+      },
+      {
+        "energy": "MMFF",
+        "charge": "alternate_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": -200.042233371,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.00108623064,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 229715.65498,
+        "d_pm_V": [
+          -201.59167372,
+          1.83577872472
+        ],
+        "compliance_Pa_inv": [
+          6.92834511933e-08,
+          -2.38003957185e-11
+        ],
+        "epsilon_F_m": [
+          4.21347565173e-11,
+          -1.41625804437e-13
+        ],
+        "min_tension_kPa": 219.142357883,
+        "travel_pp": 0.00427584813536,
+        "output_J_m3": 207.254938086,
+        "net_J_m3": 303.626745404,
+        "gross_J_m3": 10611.8702327,
+        "returned_J_m3": 10308.2434873,
+        "eta_ideal": 0.68259776592,
+        "eta_95": 0.253046507417,
+        "conductivity_for_equal_loss_S_m": 2.20819451203e-11,
+        "recovery_for_half_ideal": 0.970545248977
+      }
+    ],
+    "interpolation": [
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 48,
+        "forward": 1.0,
+        "zero_pm_V": -538.592123574,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05257752408,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 227324.264848,
+        "d_pm_V": [
+          -537.104935608,
+          62.4387031799
+        ],
+        "compliance_Pa_inv": [
+          7.00112180386e-08,
+          -3.88977878553e-10
+        ],
+        "epsilon_F_m": [
+          1.12877792205e-10,
+          -1.00226767342e-11
+        ],
+        "min_tension_kPa": 168.309250147,
+        "travel_pp": 0.0114387143428,
+        "output_J_m3": 1467.81044601,
+        "net_J_m3": 8184.5054477,
+        "gross_J_m3": 31958.9625129,
+        "returned_J_m3": 23774.4570652,
+        "eta_ideal": 0.179340151386,
+        "eta_95": 0.156596041287,
+        "conductivity_for_equal_loss_S_m": 5.95236759833e-10,
+        "recovery_for_half_ideal": 0.655743749469
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 96,
+        "forward": 1.0,
+        "zero_pm_V": -538.593699125,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05257691665,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 227331.689964,
+        "d_pm_V": [
+          -536.730167768,
+          63.9684499943
+        ],
+        "compliance_Pa_inv": [
+          7.00088776508e-08,
+          -3.98509591358e-10
+        ],
+        "epsilon_F_m": [
+          1.12817782003e-10,
+          -1.02681854267e-11
+        ],
+        "min_tension_kPa": 168.341330024,
+        "travel_pp": 0.0114338489061,
+        "output_J_m3": 1466.60995292,
+        "net_J_m3": 8347.11143953,
+        "gross_J_m3": 32034.577946,
+        "returned_J_m3": 23687.4665065,
+        "eta_ideal": 0.175702692308,
+        "eta_95": 0.153870041143,
+        "conductivity_for_equal_loss_S_m": 6.07062650148e-10,
+        "recovery_for_half_ideal": 0.647614849936
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 192,
+        "forward": 1.0,
+        "zero_pm_V": -538.593721649,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05257693748,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 227333.624136,
+        "d_pm_V": [
+          -536.632389944,
+          64.359558613
+        ],
+        "compliance_Pa_inv": [
+          7.00082680757e-08,
+          -4.00946634418e-10
+        ],
+        "epsilon_F_m": [
+          1.1280209819e-10,
+          -1.03309522761e-11
+        ],
+        "min_tension_kPa": 168.349703258,
+        "travel_pp": 0.0114325792156,
+        "output_J_m3": 1466.29672216,
+        "net_J_m3": 8388.67258881,
+        "gross_J_m3": 32053.8599845,
+        "returned_J_m3": 23665.1873957,
+        "eta_ideal": 0.174794844671,
+        "eta_95": 0.153187123404,
+        "conductivity_for_equal_loss_S_m": 6.10085279186e-10,
+        "recovery_for_half_ideal": 0.645526889411
+      }
+    ],
+    "controls": [
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": -538.574313301,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 50.0,
+        "slack": true,
+        "B_Pa_s": 227320.663937,
+        "d_pm_V": [
+          -537.271510825,
+          57.1076984968
+        ],
+        "compliance_Pa_inv": [
+          7.00125036724e-08,
+          -3.55779262814e-10
+        ],
+        "epsilon_F_m": [
+          1.12897656537e-10,
+          -9.16663184479e-12
+        ],
+        "min_tension_kPa": -31.6446579956,
+        "travel_pp": 0.0114324414438,
+        "output_J_m3": 1466.17779127,
+        "net_J_m3": 7612.01235958,
+        "gross_J_m3": 31649.4331336,
+        "returned_J_m3": 24037.420774,
+        "eta_ideal": 0.192613690311,
+        "eta_95": 0.166348671184,
+        "conductivity_for_equal_loss_S_m": 5.53600898878e-10,
+        "recovery_for_half_ideal": 0.683326575212
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": 0.0,
+        "angle_deg": 90.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 227387.726305,
+        "d_pm_V": [
+          -0.22710838365,
+          -0.000896767711551
+        ],
+        "compliance_Pa_inv": [
+          6.99918732617e-08,
+          -3.52106375375e-10
+        ],
+        "epsilon_F_m": [
+          8.68090392879e-11,
+          -4.76110787616e-13
+        ],
+        "min_tension_kPa": 249.965670296,
+        "travel_pp": 4.80566135867e-06,
+        "output_J_m3": 0.000259145156948,
+        "net_J_m3": 336.543146838,
+        "gross_J_m3": 21871.1189627,
+        "returned_J_m3": 21534.5758158,
+        "eta_ideal": 7.70020603251e-07,
+        "eta_95": 1.83365387827e-07,
+        "conductivity_for_equal_loss_S_m": 2.44758652245e-11,
+        "recovery_for_half_ideal": 0.984371963037
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": 538.574313301,
+        "angle_deg": 180.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 227484.782678,
+        "d_pm_V": [
+          529.017357483,
+          -55.7441689722
+        ],
+        "compliance_Pa_inv": [
+          6.99620342763e-08,
+          -3.47345141582e-10
+        ],
+        "epsilon_F_m": [
+          1.11546610307e-10,
+          -8.94620340197e-12
+        ],
+        "min_tension_kPa": 169.55467709,
+        "travel_pp": 0.0112563756037,
+        "output_J_m3": 1422.39184133,
+        "net_J_m3": 7425.28893437,
+        "gross_J_m3": 31228.6634866,
+        "returned_J_m3": 23803.3745522,
+        "eta_ideal": 0.191560470427,
+        "eta_95": 0.16509765321,
+        "conductivity_for_equal_loss_S_m": 5.40021013409e-10,
+        "recovery_for_half_ideal": 0.688057299687
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": -538.574313301,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 100.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 238322.1971,
+        "d_pm_V": [
+          -18.5348862632,
+          48.7257736127
+        ],
+        "compliance_Pa_inv": [
+          6.67807284807e-08,
+          -3.03511857879e-10
+        ],
+        "epsilon_F_m": [
+          2.96346850511e-11,
+          -7.8247678334e-12
+        ],
+        "min_tension_kPa": 241.738856778,
+        "travel_pp": 0.0011033817205,
+        "output_J_m3": 14.3181139152,
+        "net_J_m3": 5510.73960521,
+        "gross_J_m3": 10615.659524,
+        "returned_J_m3": 5104.91991882,
+        "eta_ideal": 0.00259822001056,
+        "eta_95": 0.00248320320335,
+        "conductivity_for_equal_loss_S_m": 4.00781062197e-10,
+        "recovery_for_half_ideal": 0.0
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": -538.574313301,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 1000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 233089.841113,
+        "d_pm_V": [
+          -256.091407526,
+          264.240078278
+        ],
+        "compliance_Pa_inv": [
+          6.8260668035e-08,
+          -1.64617109793e-09
+        ],
+        "epsilon_F_m": [
+          6.77668090829e-11,
+          -4.241552057e-11
+        ],
+        "min_tension_kPa": 193.51608982,
+        "travel_pp": 0.00771350091219,
+        "output_J_m3": 684.378198111,
+        "net_J_m3": 29275.9741312,
+        "gross_J_m3": 36511.1404728,
+        "returned_J_m3": 7235.16634166,
+        "eta_ideal": 0.0233767865433,
+        "eta_95": 0.0230914493646,
+        "conductivity_for_equal_loss_S_m": 2.12916175499e-09,
+        "recovery_for_half_ideal": 0.0
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": -538.574313301,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 100000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 227177.958314,
+        "d_pm_V": [
+          -544.495013629,
+          5.79151433664
+        ],
+        "compliance_Pa_inv": [
+          7.00573784386e-08,
+          -3.60802074386e-11
+        ],
+        "epsilon_F_m": [
+          1.14060658966e-10,
+          -9.29643289174e-13
+        ],
+        "min_tension_kPa": 167.580687008,
+        "travel_pp": 0.0115481635333,
+        "output_J_m3": 1495.07091368,
+        "net_J_m3": 2120.82757888,
+        "gross_J_m3": 29053.7687523,
+        "returned_J_m3": 26932.9411734,
+        "eta_ideal": 0.704946940792,
+        "eta_95": 0.431169963722,
+        "conductivity_for_equal_loss_S_m": 1.54242005737e-10,
+        "recovery_for_half_ideal": 0.92125525522
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": -538.574313301,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 2.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 216862.5258,
+        "d_pm_V": [
+          -539.561388403,
+          57.397624671
+        ],
+        "compliance_Pa_inv": [
+          7.33863014017e-08,
+          -7.15137316536e-10
+        ],
+        "epsilon_F_m": [
+          6.99178400989e-11,
+          -4.60680158174e-12
+        ],
+        "min_tension_kPa": 171.959634057,
+        "travel_pp": 0.0114547314753,
+        "output_J_m3": 1404.18421624,
+        "net_J_m3": 4347.09967755,
+        "gross_J_m3": 19187.6455403,
+        "returned_J_m3": 14840.5458628,
+        "eta_ideal": 0.32301633742,
+        "eta_95": 0.27591848746,
+        "conductivity_for_equal_loss_S_m": 3.16152703822e-10,
+        "recovery_for_half_ideal": 0.707079529436
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": -538.574313301,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 1.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 15862.3200715,
+        "d_pm_V": [
+          -538.308776911,
+          57.2396604874
+        ],
+        "compliance_Pa_inv": [
+          1.00335217246e-06,
+          -3.5659391922e-10
+        ],
+        "epsilon_F_m": [
+          1.13067659213e-10,
+          -9.18800601538e-12
+        ],
+        "min_tension_kPa": 244.278386014,
+        "travel_pp": 0.0114815883706,
+        "output_J_m3": 103.190663332,
+        "net_J_m3": 6573.83821435,
+        "gross_J_m3": 31682.4669518,
+        "returned_J_m3": 25108.6287375,
+        "eta_ideal": 0.0156971711149,
+        "eta_95": 0.0131801135903,
+        "conductivity_for_equal_loss_S_m": 4.7809732468e-10,
+        "recovery_for_half_ideal": 0.73818410065
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": -538.574313301,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 10.7422942513,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 165025.193338,
+        "d_pm_V": [
+          -538.308776911,
+          57.2396604874
+        ],
+        "compliance_Pa_inv": [
+          9.64421564643e-08,
+          -3.5659391922e-10
+        ],
+        "epsilon_F_m": [
+          1.13067659213e-10,
+          -9.18800601538e-12
+        ],
+        "min_tension_kPa": 190.57381603,
+        "travel_pp": 0.0114624570184,
+        "output_J_m3": 1069.97945884,
+        "net_J_m3": 7319.53945019,
+        "gross_J_m3": 31693.0532097,
+        "returned_J_m3": 24373.5137595,
+        "eta_ideal": 0.146181254452,
+        "eta_95": 0.125316525939,
+        "conductivity_for_equal_loss_S_m": 5.32330141832e-10,
+        "recovery_for_half_ideal": 0.699692891128
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 1.0,
+        "zero_pm_V": -538.574313301,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 5.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 78265.5510693,
+        "d_pm_V": [
+          -538.308776911,
+          57.2396604874
+        ],
+        "compliance_Pa_inv": [
+          2.03352172462e-07,
+          -3.5659391922e-10
+        ],
+        "epsilon_F_m": [
+          1.13067659213e-10,
+          -9.18800601538e-12
+        ],
+        "min_tension_kPa": 221.788953074,
+        "travel_pp": 0.0114735730006,
+        "output_J_m3": 508.437721201,
+        "net_J_m3": 6885.64151601,
+        "gross_J_m3": 31685.8445222,
+        "returned_J_m3": 24800.2030062,
+        "eta_ideal": 0.0738402834389,
+        "eta_95": 0.0625719317145,
+        "conductivity_for_equal_loss_S_m": 5.00773928437e-10,
+        "recovery_for_half_ideal": 0.722355437401
+      }
+    ],
+    "mixtures": [
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 0.9,
+        "zero_pm_V": -430.859450641,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 227318.539231,
+        "d_pm_V": [
+          -431.576163471,
+          45.9412775414
+        ],
+        "compliance_Pa_inv": [
+          7.00131586435e-08,
+          -3.55669041456e-10
+        ],
+        "epsilon_F_m": [
+          1.12915554322e-10,
+          -9.16382575404e-12
+        ],
+        "min_tension_kPa": 184.416450662,
+        "travel_pp": 0.00918354138464,
+        "output_J_m3": 946.073725069,
+        "net_J_m3": 7207.93827703,
+        "gross_J_m3": 31644.534099,
+        "returned_J_m3": 24436.595822,
+        "eta_ideal": 0.131254415439,
+        "eta_95": 0.1122301014,
+        "conductivity_for_equal_loss_S_m": 5.24213692875e-10,
+        "recovery_for_half_ideal": 0.705035090422
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 0.75,
+        "zero_pm_V": -269.287156651,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 227346.229807,
+        "d_pm_V": [
+          -271.477243312,
+          28.9937031225
+        ],
+        "compliance_Pa_inv": [
+          7.00046379157e-08,
+          -3.54281724811e-10
+        ],
+        "epsilon_F_m": [
+          1.12687396986e-10,
+          -9.12755536203e-12
+        ],
+        "min_tension_kPa": 208.738600005,
+        "travel_pp": 0.00577705271262,
+        "output_J_m3": 374.42959379,
+        "net_J_m3": 6740.65014195,
+        "gross_J_m3": 31566.7795713,
+        "returned_J_m3": 24826.1294293,
+        "eta_ideal": 0.055547994022,
+        "eta_95": 0.0469095000041,
+        "conductivity_for_equal_loss_S_m": 4.90229101232e-10,
+        "recovery_for_half_ideal": 0.728485660194
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 0.5,
+        "zero_pm_V": -0.0,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 227392.395574,
+        "d_pm_V": [
+          -4.64570971364,
+          0.747745757606
+        ],
+        "compliance_Pa_inv": [
+          6.99904367025e-08,
+          -3.51969530401e-10
+        ],
+        "epsilon_F_m": [
+          1.1230713476e-10,
+          -9.06710470868e-12
+        ],
+        "min_tension_kPa": 249.288706698,
+        "travel_pp": 9.95687166754e-05,
+        "output_J_m3": 0.111247819124,
+        "net_J_m3": 6409.2299007,
+        "gross_J_m3": 31445.7039707,
+        "returned_J_m3": 25036.47407,
+        "eta_ideal": 1.73574393254e-05,
+        "eta_95": 1.45212166461e-05,
+        "conductivity_for_equal_loss_S_m": 4.6612581096e-10,
+        "recovery_for_half_ideal": 0.744004292187
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 0.25,
+        "zero_pm_V": 269.287156651,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 227438.579861,
+        "d_pm_V": [
+          262.185823885,
+          -27.4982116073
+        ],
+        "compliance_Pa_inv": [
+          6.99762354894e-08,
+          -3.49657335992e-10
+        ],
+        "epsilon_F_m": [
+          1.11926872534e-10,
+          -9.00665405533e-12
+        ],
+        "min_tension_kPa": 210.141338523,
+        "travel_pp": 0.00557838780298,
+        "output_J_m3": 349.261962443,
+        "net_J_m3": 6637.3340205,
+        "gross_J_m3": 31331.5477735,
+        "returned_J_m3": 24694.213753,
+        "eta_ideal": 0.052620820553,
+        "eta_95": 0.0443673753633,
+        "conductivity_for_equal_loss_S_m": 4.82715201491e-10,
+        "recovery_for_half_ideal": 0.731219058566
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 0.1,
+        "zero_pm_V": 430.859450641,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 227466.299327,
+        "d_pm_V": [
+          422.284744044,
+          -44.4457860262
+        ],
+        "compliance_Pa_inv": [
+          6.99677147616e-08,
+          -3.48270019346e-10
+        ],
+        "epsilon_F_m": [
+          1.11698715198e-10,
+          -8.97038366331e-12
+        ],
+        "min_tension_kPa": 185.791476955,
+        "travel_pp": 0.00898515855888,
+        "output_J_m3": 906.229723664,
+        "net_J_m3": 7042.90397146,
+        "gross_J_m3": 31267.7703504,
+        "returned_J_m3": 24224.8663789,
+        "eta_ideal": 0.128672736039,
+        "eta_95": 0.109790835053,
+        "conductivity_for_equal_loss_S_m": 5.12211197924e-10,
+        "recovery_for_half_ideal": 0.709269646268
+      },
+      {
+        "energy": "MP2",
+        "charge": "dipole_D",
+        "name": "N2-35",
+        "bins": 24,
+        "forward": 0.0,
+        "zero_pm_V": 538.574313301,
+        "angle_deg": 0.0,
+        "half": false,
+        "Y_MPa": 15.0,
+        "span_A": 9.05222978067,
+        "volume_nm3": 1.0,
+        "hz": 10.0,
+        "diffusion": 10000.0,
+        "tension_kPa": 250.0,
+        "slack": false,
+        "B_Pa_s": 227484.782678,
+        "d_pm_V": [
+          529.017357483,
+          -55.7441689722
+        ],
+        "compliance_Pa_inv": [
+          6.99620342763e-08,
+          -3.47345141582e-10
+        ],
+        "epsilon_F_m": [
+          1.11546610307e-10,
+          -8.94620340197e-12
+        ],
+        "min_tension_kPa": 169.55467709,
+        "travel_pp": 0.0112563756037,
+        "output_J_m3": 1422.39184133,
+        "net_J_m3": 7425.28893437,
+        "gross_J_m3": 31228.6634866,
+        "returned_J_m3": 23803.3745522,
+        "eta_ideal": 0.191560470427,
+        "eta_95": 0.16509765321,
+        "conductivity_for_equal_loss_S_m": 5.40021013409e-10,
+        "recovery_for_half_ideal": 0.688057299687
+      }
+    ],
+    "ratios": [
+      0.642840923049,
+      0.254418508104,
+      7.55909913128e-05,
+      0.237317532845,
+      0.615767605227,
+      0.966490940384
+    ],
+    "profiles": {
+      "MMFF": {
+        "near_normal_kJ_mol": 4.65659299631,
+        "near_flat_kJ_mol": 3.97148464879,
+        "sampled_kJ_mol": [
+          3.97148464879,
+          1.82986901832,
+          0.0,
+          0.259084476941,
+          2.45790254111,
+          4.65659299631,
+          4.85256260924,
+          3.28318956384,
+          1.69667187264,
+          1.6753398986,
+          3.76776269213,
+          6.56118134267
+        ]
+      },
+      "RHF": {
+        "near_normal_kJ_mol": 9.65184302159,
+        "near_flat_kJ_mol": 4.70292892651,
+        "sampled_kJ_mol": [
+          4.70292892651,
+          1.75940803195,
+          0.0,
+          1.60947955526,
+          5.79757099602,
+          9.65184302159,
+          10.0854570967,
+          6.93688892214,
+          3.17626540516,
+          1.66830161108,
+          3.48160966926,
+          6.84985520385
+        ]
+      },
+      "MP2": {
+        "near_normal_kJ_mol": 12.3202430883,
+        "near_flat_kJ_mol": 5.3286038482,
+        "sampled_kJ_mol": [
+          5.3286038482,
+          1.76633523281,
+          0.0,
+          2.34552862904,
+          7.66411848653,
+          12.3202430883,
+          12.4696875164,
+          8.35768024997,
+          3.55262400881,
+          1.14270491879,
+          2.55610526346,
+          6.34884876606
+        ]
+      }
+    }
+  }
+}

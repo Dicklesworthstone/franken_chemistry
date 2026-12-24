@@ -1,0 +1,76 @@
+{
+  "schema": "quiet.projection.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "ISOMER_FORECAST.md": "69d398b496ae4ffde423499936fa960ae5660b438ccd9625e5484fe51a1bfee9",
+    "isomer_identities.json": "ecc122921f6130fd68af2103ba58148568823b93c5c8e7215211caac41873907",
+    "isomer_scan.json": "e1dac7b58a5d7d5ae4328fdca1881e3ae4c4ca45ec622a8be086cf5b249b51fe",
+    "isomer_dipoles.jsonl": "ba6c6c6bbbc7da21ccc449aec73b722cb17ed8da53919f2db1e56316c83e8183",
+    "dipoles.json": "2e586659b406f302348779a630d948ce1245a10d592f72a932a912f3a944aa9f",
+    "junction.json": "177c7be9132de3f52234ca7cc7320203e0c9e6884d9da4c612d4d0980e2e444e",
+    "junctions.json": "fbd0f02591882669006e84c6e53d4b94e3a601a66bcb5fb7f5e0957b3f08ade4",
+    "junction_identities.json": "8be12a770801e86ea8da2799a6bc4e30c2d11ae60f64f793bdeaf5f4bb1a636f",
+    "balance_roles.json": "04df047876a2018bcce1041890ccd8147952285d2dfba3c316f01f5b2fba65ac",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae"
+  },
+  "Q103": {
+    "score": {
+      "positive": true,
+      "span": true,
+      "order": false,
+      "mass": true,
+      "charge": true,
+      "rest": true
+    },
+    "fixed": 0.438450159708,
+    "parent_sites": 1393.59992649,
+    "rows": [
+      {
+        "name": "Near",
+        "seed": 104729,
+        "conformer": 5,
+        "cycles": 15,
+        "error_D": 1.90709670278e-11,
+        "primary_D": 13.8330411742,
+        "alternate_D": 6.92198695308,
+        "axial_D": 11.7912106503,
+        "norm_D": 12.3059939709,
+        "per_mass_vs_J3": 1.17817521974,
+        "balancing": 0.401046782172,
+        "fixed_imbalance": 0.0766747214282
+      },
+      {
+        "name": "Middle",
+        "seed": 130363,
+        "conformer": 11,
+        "cycles": 15,
+        "error_D": 2.64401833761e-11,
+        "primary_D": 12.3081013227,
+        "alternate_D": 6.03466800475,
+        "axial_D": 10.6962149296,
+        "norm_D": 11.7307610471,
+        "per_mass_vs_J3": 1.06876348398,
+        "balancing": 0.424667664727,
+        "fixed_imbalance": 0.0280858926328
+      },
+      {
+        "name": "Far",
+        "seed": 104729,
+        "conformer": 11,
+        "cycles": 15,
+        "error_D": 1.61817226285e-11,
+        "primary_D": 16.5802900927,
+        "alternate_D": 7.26141403324,
+        "axial_D": 14.3887581522,
+        "norm_D": 14.5850074753,
+        "per_mass_vs_J3": 1.43772160471,
+        "balancing": 0.354298342185,
+        "fixed_imbalance": 0.174565591741
+      }
+    ]
+  }
+}

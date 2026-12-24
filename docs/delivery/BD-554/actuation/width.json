@@ -1,0 +1,397 @@
+{
+  "schema": "quiet.width.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "WIDTH_FORECAST.md": "49348d812de3818de7df9e94b1b2c059bb4968cc5068f02d6ba72af184250140",
+    "slide.json": "e817041272b58b3b3c2f90f0d43157ecc07c02369bd62442b5dfb199c7e381ca",
+    "mesogens.json": "2d9ca2ca70c15eb4b3635e5c0dd04848add8d7f8548d1fde9555bbcf59a2ef07",
+    "mesogen_identities.json": "792acc3ab3ca9c1d414086d4b631536e224e5c40f66bc4b817986b4d3e76f634",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae"
+  },
+  "Q81": {
+    "score": {
+      "zero": true,
+      "better": false,
+      "aligned": true,
+      "free": true,
+      "dilute": true,
+      "different": true
+    },
+    "cases": [
+      {
+        "seed": 8191,
+        "zero": {
+          "d_A": 6.0,
+          "fixed_A": 0.0,
+          "low": 0.416080631901,
+          "high": 0.427669360002,
+          "alpha_rad": 0.77619427867,
+          "beta_rad": 3.91778693226,
+          "shift_A": 0.0,
+          "subdivisions": 248,
+          "contact": {
+            "pair": "AB",
+            "image": [
+              1,
+              0,
+              0
+            ],
+            "atoms": [
+              40,
+              42
+            ],
+            "elements": [
+              "F",
+              "H"
+            ],
+            "distance_A": 1.11093528717,
+            "sum_A": 2.67
+          }
+        },
+        "half": {
+          "d_A": 6.0,
+          "fixed_A": 16.5492564696,
+          "low": 0.476495647289,
+          "high": 0.487765303708,
+          "alpha_rad": 0.797670009701,
+          "beta_rad": 0.797670009701,
+          "shift_A": 16.5492564696,
+          "subdivisions": 186,
+          "contact": {
+            "pair": "AA",
+            "image": [
+              1,
+              1,
+              0
+            ],
+            "atoms": [
+              3,
+              12
+            ],
+            "elements": [
+              "O",
+              "C"
+            ],
+            "distance_A": 1.53431598427,
+            "sum_A": 3.22
+          }
+        },
+        "primary": {
+          "d_A": 6.0,
+          "fixed_A": 9.4535662415,
+          "low": 0.511293950545,
+          "high": 0.521224335186,
+          "alpha_rad": 0.770058355519,
+          "beta_rad": 1.61374778886,
+          "shift_A": 9.4535662415,
+          "subdivisions": 237,
+          "contact": {
+            "pair": "BB",
+            "image": [
+              -1,
+              -1,
+              0
+            ],
+            "atoms": [
+              57,
+              46
+            ],
+            "elements": [
+              "H",
+              "H"
+            ],
+            "distance_A": 1.22710548131,
+            "sum_A": 2.4
+          }
+        },
+        "alternate": {
+          "d_A": 6.0,
+          "fixed_A": 8.65065308716,
+          "low": 0.508393188365,
+          "high": 0.520342368287,
+          "alpha_rad": 0.773126317094,
+          "beta_rad": 1.69351478983,
+          "shift_A": 8.65065308716,
+          "subdivisions": 259,
+          "contact": {
+            "pair": "AA",
+            "image": [
+              1,
+              1,
+              0
+            ],
+            "atoms": [
+              3,
+              12
+            ],
+            "elements": [
+              "O",
+              "C"
+            ],
+            "distance_A": 1.63702606654,
+            "sum_A": 3.22
+          }
+        },
+        "free": {
+          "d_A": 6.0,
+          "fixed_A": null,
+          "low": 0.537128987942,
+          "high": 0.5490723154,
+          "alpha_rad": 0.705631162427,
+          "beta_rad": 1.65669925092,
+          "shift_A": 10.2786397604,
+          "subdivisions": 3350,
+          "contact": {
+            "pair": "AA",
+            "image": [
+              -1,
+              -1,
+              0
+            ],
+            "atoms": [
+              41,
+              3
+            ],
+            "elements": [
+              "C",
+              "O"
+            ],
+            "distance_A": 1.72955534117,
+            "sum_A": 3.22
+          }
+        },
+        "dilute": {
+          "d_A": 8.0,
+          "fixed_A": null,
+          "low": 1.11849386393,
+          "high": 1.13018292492,
+          "alpha_rad": 0.892776818549,
+          "beta_rad": 2.32551487443,
+          "shift_A": 9.66450719614,
+          "subdivisions": 2517,
+          "contact": {
+            "pair": "AB",
+            "image": [
+              0,
+              1,
+              0
+            ],
+            "atoms": [
+              44,
+              60
+            ],
+            "elements": [
+              "H",
+              "H"
+            ],
+            "distance_A": 2.68438527343,
+            "sum_A": 2.4
+          }
+        }
+      },
+      {
+        "seed": 65537,
+        "zero": {
+          "d_A": 6.0,
+          "fixed_A": 0.0,
+          "low": 0.390976183677,
+          "high": 0.402737372045,
+          "alpha_rad": 1.10446616728,
+          "beta_rad": 1.10446616728,
+          "shift_A": 0.0,
+          "subdivisions": 248,
+          "contact": {
+            "pair": "AB",
+            "image": [
+              -1,
+              0,
+              0
+            ],
+            "atoms": [
+              44,
+              15
+            ],
+            "elements": [
+              "H",
+              "F"
+            ],
+            "distance_A": 1.04390641042,
+            "sum_A": 2.67
+          }
+        },
+        "half": {
+          "d_A": 6.0,
+          "fixed_A": 16.5492564696,
+          "low": 0.754040549653,
+          "high": 0.764893319266,
+          "alpha_rad": 0.644271930912,
+          "beta_rad": 5.39347645021,
+          "shift_A": 16.5492564696,
+          "subdivisions": 79,
+          "contact": {
+            "pair": "AB",
+            "image": [
+              1,
+              0,
+              -1
+            ],
+            "atoms": [
+              32,
+              49
+            ],
+            "elements": [
+              "C",
+              "H"
+            ],
+            "distance_A": 2.18671759399,
+            "sum_A": 2.9
+          }
+        },
+        "primary": {
+          "d_A": 6.0,
+          "fixed_A": 8.82906997174,
+          "low": 0.446883591417,
+          "high": 0.458832940944,
+          "alpha_rad": 0.724038931882,
+          "beta_rad": 6.22182607566,
+          "shift_A": 8.82906997174,
+          "subdivisions": 358,
+          "contact": {
+            "pair": "AB",
+            "image": [
+              0,
+              -1,
+              0
+            ],
+            "atoms": [
+              50,
+              59
+            ],
+            "elements": [
+              "H",
+              "H"
+            ],
+            "distance_A": 1.0725206194,
+            "sum_A": 2.4
+          }
+        },
+        "alternate": {
+          "d_A": 6.0,
+          "fixed_A": 8.61048812269,
+          "low": 0.448451339959,
+          "high": 0.460167541205,
+          "alpha_rad": 1.13514578304,
+          "beta_rad": 0.325203927032,
+          "shift_A": 8.61048812269,
+          "subdivisions": 384,
+          "contact": {
+            "pair": "AB",
+            "image": [
+              0,
+              -1,
+              0
+            ],
+            "atoms": [
+              49,
+              37
+            ],
+            "elements": [
+              "H",
+              "C"
+            ],
+            "distance_A": 1.30050888588,
+            "sum_A": 2.9
+          }
+        },
+        "free": {
+          "d_A": 6.0,
+          "fixed_A": null,
+          "low": 0.764267732738,
+          "high": 0.776185606293,
+          "alpha_rad": 0.644271930912,
+          "beta_rad": 5.3812046039,
+          "shift_A": 16.3876426369,
+          "subdivisions": 700,
+          "contact": {
+            "pair": "AB",
+            "image": [
+              1,
+              0,
+              -1
+            ],
+            "atoms": [
+              32,
+              49
+            ],
+            "elements": [
+              "C",
+              "H"
+            ],
+            "distance_A": 2.21637642494,
+            "sum_A": 2.9
+          }
+        },
+        "dilute": {
+          "d_A": 8.0,
+          "fixed_A": null,
+          "low": 1.27556065002,
+          "high": 1.28739583732,
+          "alpha_rad": 0.71790300873,
+          "beta_rad": 2.22120418086,
+          "shift_A": 16.4846109366,
+          "subdivisions": 582,
+          "contact": {
+            "pair": "AB",
+            "image": [
+              0,
+              -1,
+              0
+            ],
+            "atoms": [
+              49,
+              31
+            ],
+            "elements": [
+              "H",
+              "C"
+            ],
+            "distance_A": 3.69912588506,
+            "sum_A": 2.9
+          }
+        }
+      }
+    ],
+    "period_A": 33.0985129393,
+    "unresolved": [],
+    "contrasts": {
+      "zero": [
+        0.372330639998,
+        0.383919368099
+      ],
+      "better": [
+        -0.0511737127135,
+        -0.0283153281924
+      ],
+      "aligned": [
+        0.478775664814,
+        0.488706049455
+      ],
+      "free": [
+        0.0238143937074,
+        0.0357322672623
+      ],
+      "dilute": [
+        0.318493863931,
+        0.33018292492
+      ],
+      "different": [
+        0.165195417338,
+        0.18905661835
+      ]
+    }
+  }
+}

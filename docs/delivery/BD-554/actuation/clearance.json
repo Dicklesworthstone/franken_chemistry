@@ -1,0 +1,2686 @@
+{
+  "schema": "quiet.clearance.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "CLEARANCE_FORECAST.md": "c8e593e35ecc6980c3856e0dd27e4ded29dce638c98693d5cbe7a396193adf70",
+    "shear.json": "02141b714eb071e90dd63165837cd3593229bbd5e3f6145d9edeebdbce94ba46",
+    "shoulder.json": "bf1ca75e226475f14acab7dc0e3d1ea7cc08d9ddc4e978d626012788c2958328"
+  },
+  "Q38": {
+    "score": {
+      "small": true,
+      "static": true,
+      "enough": true,
+      "bounce": true,
+      "common": false
+    },
+    "bounds": [
+      {
+        "law": "A",
+        "gap_um": 100.0,
+        "drive_stiffness_N_m": 14504.5888676,
+        "lower_critical_uJ": 0.297699087406,
+        "tangent_critical_uJ": 0.939566667357,
+        "max_residual_N": -0.781067074578,
+        "min_residual_N": -1.87170341209,
+        "excluded": false
+      },
+      {
+        "law": "B",
+        "gap_um": 100.0,
+        "drive_stiffness_N_m": 14504.5888676,
+        "lower_critical_uJ": 0.297699087406,
+        "tangent_critical_uJ": 0.939566667357,
+        "max_residual_N": -1.21809988842,
+        "min_residual_N": -1.87170341209,
+        "excluded": true
+      },
+      {
+        "law": "A",
+        "gap_um": 250.0,
+        "drive_stiffness_N_m": 14504.5888676,
+        "lower_critical_uJ": 0.795983894394,
+        "tangent_critical_uJ": 2.51220096588,
+        "max_residual_N": -3.58862116752,
+        "min_residual_N": -4.67925548355,
+        "excluded": true
+      },
+      {
+        "law": "B",
+        "gap_um": 250.0,
+        "drive_stiffness_N_m": 14504.5888676,
+        "lower_critical_uJ": 0.795983894394,
+        "tangent_critical_uJ": 2.51220096588,
+        "max_residual_N": -4.02565310171,
+        "min_residual_N": -4.67925548355,
+        "excluded": true
+      }
+    ],
+    "grid": [
+      {
+        "damping": 2.0,
+        "gap_um": 100.0,
+        "clean": false
+      },
+      {
+        "damping": 2.0,
+        "gap_um": 175.0,
+        "clean": false
+      },
+      {
+        "damping": 2.0,
+        "gap_um": 250.0,
+        "clean": false
+      },
+      {
+        "damping": 2.0,
+        "gap_um": 325.0,
+        "clean": false
+      },
+      {
+        "damping": 4.0,
+        "gap_um": 100.0,
+        "clean": false
+      },
+      {
+        "damping": 4.0,
+        "gap_um": 175.0,
+        "clean": false
+      },
+      {
+        "damping": 4.0,
+        "gap_um": 250.0,
+        "clean": false
+      },
+      {
+        "damping": 4.0,
+        "gap_um": 325.0,
+        "clean": false
+      }
+    ],
+    "cases": [
+      {
+        "law": "bare",
+        "damping": 2.0,
+        "gap_um": 100.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.74344353346,
+        "heat_W": 2.42996680443,
+        "gross_mJ": 404.033472502,
+        "returned_mJ": 160.659798152,
+        "load_mJ": 0.0160933022231,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 8.2096005341e-14,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.74344450831,
+            "entries_ms": [
+              10.6499970651
+            ],
+            "departures_ms": [
+              99.954470353
+            ],
+            "starts_ms": [
+              10.6499970651
+            ],
+            "ends_ms": [
+              99.954470353
+            ],
+            "min_gap_um": -109.438393603,
+            "max_gap_um": 66.8088885676,
+            "clear_ms": [
+              10.696482857
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.74344353196,
+            "entries_ms": [
+              10.65095321
+            ],
+            "departures_ms": [
+              99.9544839553
+            ],
+            "starts_ms": [
+              10.65095321
+            ],
+            "ends_ms": [
+              99.9544839553
+            ],
+            "min_gap_um": -109.43803722,
+            "max_gap_um": 66.855512406,
+            "clear_ms": [
+              10.6964697736
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.74344353346,
+            "entries_ms": [
+              10.650953729
+            ],
+            "departures_ms": [
+              99.9544838863
+            ],
+            "starts_ms": [
+              10.650953729
+            ],
+            "ends_ms": [
+              99.9544838863
+            ],
+            "min_gap_um": -109.43803969,
+            "max_gap_um": 66.8553885448,
+            "clear_ms": [
+              10.6964698634
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true
+      },
+      {
+        "law": "A",
+        "damping": 2.0,
+        "gap_um": 100.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.74347883815,
+        "heat_W": 2.42987776804,
+        "gross_mJ": 404.016166049,
+        "returned_mJ": 160.651667509,
+        "load_mJ": 0.016066179188,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 7.3722465741e-15,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.74347885291,
+            "entries_ms": [
+              10.2420643686
+            ],
+            "departures_ms": [
+              99.9608399116
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.233134833,
+            "max_gap_um": 5.20983292871,
+            "clear_ms": [],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.74347883814,
+            "entries_ms": [
+              10.2420439288
+            ],
+            "departures_ms": [
+              99.9608397363
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.233153672,
+            "max_gap_um": 5.20974022443,
+            "clear_ms": [],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.74347883815,
+            "entries_ms": [
+              10.2420439233
+            ],
+            "departures_ms": [
+              99.9608397368
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.233153688,
+            "max_gap_um": 5.20974022369,
+            "clear_ms": [],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "B",
+        "damping": 2.0,
+        "gap_um": 100.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.74357048485,
+        "heat_W": 2.4298794777,
+        "gross_mJ": 404.016397725,
+        "returned_mJ": 160.651671424,
+        "load_mJ": 0.0160626323819,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 1.35020527539e-14,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.74357048747,
+            "entries_ms": [
+              10.0598789984
+            ],
+            "departures_ms": [
+              99.9615379196
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.226559448,
+            "max_gap_um": 6.0633333444,
+            "clear_ms": [],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.74357048485,
+            "entries_ms": [
+              10.0598915118
+            ],
+            "departures_ms": [
+              99.9615376942
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.226568772,
+            "max_gap_um": 6.06370574325,
+            "clear_ms": [],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.74357048485,
+            "entries_ms": [
+              10.0598915271
+            ],
+            "departures_ms": [
+              99.9615377766
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.226568785,
+            "max_gap_um": 6.06370565966,
+            "clear_ms": [],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "bare",
+        "damping": 2.0,
+        "gap_um": 175.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.67564929958,
+        "heat_W": 2.43025686732,
+        "gross_mJ": 404.076664984,
+        "returned_mJ": 160.673281166,
+        "load_mJ": 0.0159615654609,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 2.48349518034e-14,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.67564747571,
+            "entries_ms": [
+              13.0477459913
+            ],
+            "departures_ms": [
+              96.9351876663
+            ],
+            "starts_ms": [
+              13.0477459913
+            ],
+            "ends_ms": [
+              96.9351876663
+            ],
+            "min_gap_um": -106.713770972,
+            "max_gap_um": 132.43713078,
+            "clear_ms": [
+              16.1156801918
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.67564930758,
+            "entries_ms": [
+              13.0508678581
+            ],
+            "departures_ms": [
+              96.9352828678
+            ],
+            "starts_ms": [
+              13.0508678581
+            ],
+            "ends_ms": [
+              96.9352828678
+            ],
+            "min_gap_um": -106.715974115,
+            "max_gap_um": 132.306679707,
+            "clear_ms": [
+              16.1155830222
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.67564929958,
+            "entries_ms": [
+              13.05086589
+            ],
+            "departures_ms": [
+              96.9352827208
+            ],
+            "starts_ms": [
+              13.05086589
+            ],
+            "ends_ms": [
+              96.9352827208
+            ],
+            "min_gap_um": -106.71596483,
+            "max_gap_um": 132.306869498,
+            "clear_ms": [
+              16.1155831204
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true
+      },
+      {
+        "law": "A",
+        "damping": 2.0,
+        "gap_um": 175.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.67658272255,
+        "heat_W": 2.43017822916,
+        "gross_mJ": 404.05719082,
+        "returned_mJ": 160.655263358,
+        "load_mJ": 0.0206742169679,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 5.05034628009e-14,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.67658275365,
+            "entries_ms": [
+              13.9159372367,
+              16.0472756265,
+              17.8649834378
+            ],
+            "departures_ms": [
+              15.1398125504,
+              17.6073510817,
+              96.9267391567
+            ],
+            "starts_ms": [
+              13.6583341572
+            ],
+            "ends_ms": [
+              2.34236564972
+            ],
+            "min_gap_um": -108.300760181,
+            "max_gap_um": 207.051168611,
+            "clear_ms": [
+              11.3159685075
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.67658272255,
+            "entries_ms": [
+              13.9159415918,
+              16.0472464523,
+              17.8649187401
+            ],
+            "departures_ms": [
+              15.1398357865,
+              17.607382987,
+              96.9267429032
+            ],
+            "starts_ms": [
+              13.658323511
+            ],
+            "ends_ms": [
+              2.3423851646
+            ],
+            "min_gap_um": -108.300665351,
+            "max_gap_um": 207.046394155,
+            "clear_ms": [
+              11.3159383464
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.67658272255,
+            "entries_ms": [
+              13.9159415873,
+              16.0472464902,
+              17.8649187707
+            ],
+            "departures_ms": [
+              15.1398357828,
+              17.6073829959,
+              96.9267428997
+            ],
+            "starts_ms": [
+              13.6583235074
+            ],
+            "ends_ms": [
+              2.34238515236
+            ],
+            "min_gap_um": -108.300665379,
+            "max_gap_um": 207.046394318,
+            "clear_ms": [
+              11.3159383551
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "B",
+        "damping": 2.0,
+        "gap_um": 175.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.67537050376,
+        "heat_W": 2.43011524399,
+        "gross_mJ": 404.036522814,
+        "returned_mJ": 160.644503274,
+        "load_mJ": 0.0180575410839,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 4.60190531142e-14,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.6753705139,
+            "entries_ms": [
+              13.482965611
+            ],
+            "departures_ms": [
+              96.9343659598
+            ],
+            "starts_ms": [
+              9.74112015063
+            ],
+            "ends_ms": [
+              3.25282564996
+            ],
+            "min_gap_um": -106.552653181,
+            "max_gap_um": 210.259994898,
+            "clear_ms": [
+              6.48829450067
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.67537050373,
+            "entries_ms": [
+              13.4829823716
+            ],
+            "departures_ms": [
+              96.9343657451
+            ],
+            "starts_ms": [
+              9.74118833889
+            ],
+            "ends_ms": [
+              3.25288018546
+            ],
+            "min_gap_um": -106.552653147,
+            "max_gap_um": 210.258950544,
+            "clear_ms": [
+              6.48830815343
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.67537050376,
+            "entries_ms": [
+              13.4829823752
+            ],
+            "departures_ms": [
+              96.9343657458
+            ],
+            "starts_ms": [
+              9.74118834056
+            ],
+            "ends_ms": [
+              3.25288018488
+            ],
+            "min_gap_um": -106.552653169,
+            "max_gap_um": 210.258950483,
+            "clear_ms": [
+              6.48830815568
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true
+      },
+      {
+        "law": "bare",
+        "damping": 2.0,
+        "gap_um": 250.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.60765063248,
+        "heat_W": 2.43063332814,
+        "gross_mJ": 404.128191249,
+        "returned_mJ": 160.685331596,
+        "load_mJ": 0.0164289582406,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 3.84359861647e-13,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60765236505,
+            "entries_ms": [
+              15.424153909,
+              17.5615719953
+            ],
+            "departures_ms": [
+              16.87736146,
+              94.7216857734
+            ],
+            "starts_ms": [
+              15.424153909,
+              17.5615719953
+            ],
+            "ends_ms": [
+              16.87736146,
+              94.7216857734
+            ],
+            "min_gap_um": -104.696372106,
+            "max_gap_um": 218.49644554,
+            "clear_ms": [
+              0.6842105353,
+              20.7024040859
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60765063384,
+            "entries_ms": [
+              15.4240898593,
+              17.5607394734
+            ],
+            "departures_ms": [
+              16.8778062583,
+              94.7216385408
+            ],
+            "starts_ms": [
+              15.4240898593,
+              17.5607394734
+            ],
+            "ends_ms": [
+              16.8778062583,
+              94.7216385408
+            ],
+            "min_gap_um": -104.695054665,
+            "max_gap_um": 218.447008101,
+            "clear_ms": [
+              0.682933215037,
+              20.7024538548
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60765063248,
+            "entries_ms": [
+              15.4240923956,
+              17.5607390507
+            ],
+            "departures_ms": [
+              16.8778106626,
+              94.7216385452
+            ],
+            "starts_ms": [
+              15.4240923956,
+              17.5607390507
+            ],
+            "ends_ms": [
+              16.8778106626,
+              94.7216385452
+            ],
+            "min_gap_um": -104.695051483,
+            "max_gap_um": 218.446756108,
+            "clear_ms": [
+              0.682928388081,
+              20.7024538482
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "A",
+        "damping": 2.0,
+        "gap_um": 250.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.60878193909,
+        "heat_W": 2.43056560416,
+        "gross_mJ": 404.114801577,
+        "returned_mJ": 160.67352368,
+        "load_mJ": 0.0207408200875,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 2.65293859455e-14,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60878183644,
+            "entries_ms": [
+              16.4178416456,
+              18.3500052728
+            ],
+            "departures_ms": [
+              17.7820719917,
+              94.7010184405
+            ],
+            "starts_ms": [
+              16.0752482621
+            ],
+            "ends_ms": [
+              98.6293047659
+            ],
+            "min_gap_um": -105.372690229,
+            "max_gap_um": 274.270688442,
+            "clear_ms": [
+              17.4464615209
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60878193898,
+            "entries_ms": [
+              16.4184456096,
+              18.3505316202
+            ],
+            "departures_ms": [
+              17.7828018278,
+              94.7009341785
+            ],
+            "starts_ms": [
+              16.0757662868
+            ],
+            "ends_ms": [
+              98.6293072459
+            ],
+            "min_gap_um": -105.372566609,
+            "max_gap_um": 274.322093845,
+            "clear_ms": [
+              17.4464599547
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60878193909,
+            "entries_ms": [
+              16.4184467025,
+              18.3505325425
+            ],
+            "departures_ms": [
+              17.7828031768,
+              94.7009340285
+            ],
+            "starts_ms": [
+              16.0757672006
+            ],
+            "ends_ms": [
+              98.6293072504
+            ],
+            "min_gap_um": -105.372566276,
+            "max_gap_um": 274.322175528,
+            "clear_ms": [
+              17.446459952
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "B",
+        "damping": 2.0,
+        "gap_um": 250.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.60714714099,
+        "heat_W": 2.43053179809,
+        "gross_mJ": 404.110230965,
+        "returned_mJ": 160.673583313,
+        "load_mJ": 0.0198440243468,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 3.09507361468e-14,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60714743959,
+            "entries_ms": [
+              15.6788622994
+            ],
+            "departures_ms": [
+              94.7130335183
+            ],
+            "starts_ms": [
+              13.2309476568
+            ],
+            "ends_ms": [
+              99.2279072792
+            ],
+            "min_gap_um": -103.871096514,
+            "max_gap_um": 291.055044986,
+            "clear_ms": [
+              14.0030214012
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60714714125,
+            "entries_ms": [
+              15.6786795992
+            ],
+            "departures_ms": [
+              94.7130269451
+            ],
+            "starts_ms": [
+              13.2309286804
+            ],
+            "ends_ms": [
+              99.2279073007
+            ],
+            "min_gap_um": -103.870840612,
+            "max_gap_um": 291.057882442,
+            "clear_ms": [
+              14.003021357
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60714714099,
+            "entries_ms": [
+              15.6786794368
+            ],
+            "departures_ms": [
+              94.7130269392
+            ],
+            "starts_ms": [
+              13.2309286577
+            ],
+            "ends_ms": [
+              99.2279073008
+            ],
+            "min_gap_um": -103.870840387,
+            "max_gap_um": 291.057883668,
+            "clear_ms": [
+              14.0030213569
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true
+      },
+      {
+        "law": "bare",
+        "damping": 2.0,
+        "gap_um": 325.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.53962991751,
+        "heat_W": 2.43106159142,
+        "gross_mJ": 404.18091663,
+        "returned_mJ": 160.695057493,
+        "load_mJ": 0.0155519710893,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 4.77548014154e-13,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.53962941897,
+            "entries_ms": [
+              17.4606799221
+            ],
+            "departures_ms": [
+              92.8128160962
+            ],
+            "starts_ms": [
+              17.4606799221
+            ],
+            "ends_ms": [
+              92.8128160962
+            ],
+            "min_gap_um": -101.461704786,
+            "max_gap_um": 299.323524664,
+            "clear_ms": [
+              24.6480561424
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.53962991729,
+            "entries_ms": [
+              17.4608722385
+            ],
+            "departures_ms": [
+              92.8128022822
+            ],
+            "starts_ms": [
+              17.4608722385
+            ],
+            "ends_ms": [
+              92.8128022822
+            ],
+            "min_gap_um": -101.462243207,
+            "max_gap_um": 299.310990141,
+            "clear_ms": [
+              24.6480686021
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.53962991751,
+            "entries_ms": [
+              17.4608708843
+            ],
+            "departures_ms": [
+              92.8128022987
+            ],
+            "starts_ms": [
+              17.4608708843
+            ],
+            "ends_ms": [
+              92.8128022987
+            ],
+            "min_gap_um": -101.462243521,
+            "max_gap_um": 299.310875076,
+            "clear_ms": [
+              24.6480685909
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true
+      },
+      {
+        "law": "A",
+        "damping": 2.0,
+        "gap_um": 325.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.53971649217,
+        "heat_W": 2.43100984031,
+        "gross_mJ": 404.182124654,
+        "returned_mJ": 160.695289915,
+        "load_mJ": 0.0205571502179,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 3.74427178918e-14,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.53971459198,
+            "entries_ms": [
+              16.4738643995,
+              18.6104943079
+            ],
+            "departures_ms": [
+              17.6706086342,
+              92.868002735
+            ],
+            "starts_ms": [
+              16.1577838337
+            ],
+            "ends_ms": [
+              96.1574634832
+            ],
+            "min_gap_um": -102.047027912,
+            "max_gap_um": 338.344520797,
+            "clear_ms": [
+              20.0012999871
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.53971649069,
+            "entries_ms": [
+              16.4741649448,
+              18.6119593977
+            ],
+            "departures_ms": [
+              17.6704088347,
+              92.8680983012
+            ],
+            "starts_ms": [
+              16.1587634702
+            ],
+            "ends_ms": [
+              96.1574675662
+            ],
+            "min_gap_um": -102.050796228,
+            "max_gap_um": 338.418264801,
+            "clear_ms": [
+              20.0012964429
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.53971649217,
+            "entries_ms": [
+              16.4741649995,
+              18.6119603129
+            ],
+            "departures_ms": [
+              17.6704085087,
+              92.8680983674
+            ],
+            "starts_ms": [
+              16.1587640091
+            ],
+            "ends_ms": [
+              96.1574675713
+            ],
+            "min_gap_um": -102.0507989,
+            "max_gap_um": 338.418320561,
+            "clear_ms": [
+              20.0012964383
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "B",
+        "damping": 2.0,
+        "gap_um": 325.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.53962106422,
+        "heat_W": 2.4309942158,
+        "gross_mJ": 404.181245036,
+        "returned_mJ": 160.693621327,
+        "load_mJ": 0.0219397193659,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 5.40705578286e-14,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.53962072585,
+            "entries_ms": [
+              16.5737923204,
+              18.7615955431
+            ],
+            "departures_ms": [
+              17.7492128563,
+              92.8669693873
+            ],
+            "starts_ms": [
+              16.3037462193
+            ],
+            "ends_ms": [
+              96.6507974994
+            ],
+            "min_gap_um": -102.129006341,
+            "max_gap_um": 343.941938462,
+            "clear_ms": [
+              19.6530835481
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.53962106894,
+            "entries_ms": [
+              16.5739098067,
+              18.7617287206
+            ],
+            "departures_ms": [
+              17.7493267786,
+              92.8669668783
+            ],
+            "starts_ms": [
+              16.3038810475
+            ],
+            "ends_ms": [
+              96.6507974658
+            ],
+            "min_gap_um": -102.129211329,
+            "max_gap_um": 343.941495333,
+            "clear_ms": [
+              19.6530835476
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.53962106422,
+            "entries_ms": [
+              16.5739097731,
+              18.7617261533
+            ],
+            "departures_ms": [
+              17.7493267428,
+              92.8669669591
+            ],
+            "starts_ms": [
+              16.3038810134
+            ],
+            "ends_ms": [
+              96.6507974668
+            ],
+            "min_gap_um": -102.129209223,
+            "max_gap_um": 343.941495157,
+            "clear_ms": [
+              19.6530835471
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "bare",
+        "damping": 4.0,
+        "gap_um": 100.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.74321688231,
+        "heat_W": 2.42926660997,
+        "gross_mJ": 404.170720225,
+        "returned_mJ": 160.506542919,
+        "load_mJ": 0.0160715471574,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 2.80621012538e-13,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.74321702888,
+            "entries_ms": [
+              10.7744406267
+            ],
+            "departures_ms": [
+              0.0991191498274
+            ],
+            "starts_ms": [
+              10.7744406267
+            ],
+            "ends_ms": [
+              0.0991191498274
+            ],
+            "min_gap_um": -109.306554388,
+            "max_gap_um": 66.6776376629,
+            "clear_ms": [
+              10.6753214769
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.74321688234,
+            "entries_ms": [
+              10.7747278827
+            ],
+            "departures_ms": [
+              0.0996010140588
+            ],
+            "starts_ms": [
+              10.7747278827
+            ],
+            "ends_ms": [
+              0.0996010140588
+            ],
+            "min_gap_um": -109.306476639,
+            "max_gap_um": 66.6933960941,
+            "clear_ms": [
+              10.6751268686
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.74321688231,
+            "entries_ms": [
+              10.7747280309
+            ],
+            "departures_ms": [
+              0.0996029227526
+            ],
+            "starts_ms": [
+              10.7747280309
+            ],
+            "ends_ms": [
+              0.0996029227526
+            ],
+            "min_gap_um": -109.306476785,
+            "max_gap_um": 66.6933850097,
+            "clear_ms": [
+              10.6751251081
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true
+      },
+      {
+        "law": "A",
+        "damping": 4.0,
+        "gap_um": 100.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.74330104315,
+        "heat_W": 2.42917868059,
+        "gross_mJ": 404.15519912,
+        "returned_mJ": 160.500334163,
+        "load_mJ": 0.016057268315,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 3.60572127195e-15,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.74330104424,
+            "entries_ms": [
+              10.3539180866
+            ],
+            "departures_ms": [
+              0.0951064015045
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.18511568,
+            "max_gap_um": 5.1813486163,
+            "clear_ms": [],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.74330104316,
+            "entries_ms": [
+              10.3539271658
+            ],
+            "departures_ms": [
+              0.101768352727
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.185117961,
+            "max_gap_um": 5.18132195957,
+            "clear_ms": [],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.74330104315,
+            "entries_ms": [
+              10.3539271678
+            ],
+            "departures_ms": [
+              0.101768346726
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.185117964,
+            "max_gap_um": 5.1813219595,
+            "clear_ms": [],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "B",
+        "damping": 4.0,
+        "gap_um": 100.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.74334634263,
+        "heat_W": 2.4291803683,
+        "gross_mJ": 404.155177295,
+        "returned_mJ": 160.500082259,
+        "load_mJ": 0.0160539438604,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 3.60790884174e-14,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.74334634156,
+            "entries_ms": [
+              10.182123488
+            ],
+            "departures_ms": [
+              0.0966026956395
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.181576731,
+            "max_gap_um": 6.03331313659,
+            "clear_ms": [],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.74334634263,
+            "entries_ms": [
+              10.182120501
+            ],
+            "departures_ms": [
+              0.101825082177
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.181577873,
+            "max_gap_um": 6.03340389031,
+            "clear_ms": [],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.74334634263,
+            "entries_ms": [
+              10.1821204987
+            ],
+            "departures_ms": [
+              0.101825085723
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.181577872,
+            "max_gap_um": 6.03340388946,
+            "clear_ms": [],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "bare",
+        "damping": 4.0,
+        "gap_um": 175.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.6752815737,
+        "heat_W": 2.42955476621,
+        "gross_mJ": 404.213803935,
+        "returned_mJ": 160.519290335,
+        "load_mJ": 0.015930779484,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 1.13456119499e-13,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.67528121599,
+            "entries_ms": [
+              13.1754503575
+            ],
+            "departures_ms": [
+              97.0673144904
+            ],
+            "starts_ms": [
+              13.1754503575
+            ],
+            "ends_ms": [
+              97.0673144904
+            ],
+            "min_gap_um": -106.52486703,
+            "max_gap_um": 132.377170216,
+            "clear_ms": [
+              16.1093428747
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.67528157444,
+            "entries_ms": [
+              13.1766573651
+            ],
+            "departures_ms": [
+              97.067326933
+            ],
+            "starts_ms": [
+              13.1766573651
+            ],
+            "ends_ms": [
+              97.067326933
+            ],
+            "min_gap_um": -106.525294541,
+            "max_gap_um": 132.325622597,
+            "clear_ms": [
+              16.109329493
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.6752815737,
+            "entries_ms": [
+              13.176656426
+            ],
+            "departures_ms": [
+              97.0673268997
+            ],
+            "starts_ms": [
+              13.176656426
+            ],
+            "ends_ms": [
+              97.0673268997
+            ],
+            "min_gap_um": -106.525293673,
+            "max_gap_um": 132.325674787,
+            "clear_ms": [
+              16.1093293604
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true
+      },
+      {
+        "law": "A",
+        "damping": 4.0,
+        "gap_um": 175.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.67571756189,
+        "heat_W": 2.42947556021,
+        "gross_mJ": 404.190459515,
+        "returned_mJ": 160.497752902,
+        "load_mJ": 0.020138803534,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 1.21624602217e-13,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.67571754018,
+            "entries_ms": [
+              14.0407059901,
+              16.1614414785
+            ],
+            "departures_ms": [
+              15.2697015672,
+              97.0636404918
+            ],
+            "starts_ms": [
+              13.7830880434
+            ],
+            "ends_ms": [
+              2.48468035481
+            ],
+            "min_gap_um": -107.47979447,
+            "max_gap_um": 206.637159673,
+            "clear_ms": [
+              11.2984076885
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.67571756189,
+            "entries_ms": [
+              14.0406753847,
+              16.1614088349
+            ],
+            "departures_ms": [
+              15.2696731878,
+              97.0636422874
+            ],
+            "starts_ms": [
+              13.7830542987
+            ],
+            "ends_ms": [
+              2.48462458351
+            ],
+            "min_gap_um": -107.479781207,
+            "max_gap_um": 206.635304094,
+            "clear_ms": [
+              11.2984297152
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.67571756189,
+            "entries_ms": [
+              14.0406753831,
+              16.1614088484
+            ],
+            "departures_ms": [
+              15.2696731817,
+              97.0636422863
+            ],
+            "starts_ms": [
+              13.7830543001
+            ],
+            "ends_ms": [
+              2.48462458122
+            ],
+            "min_gap_um": -107.479781228,
+            "max_gap_um": 206.635304086,
+            "clear_ms": [
+              11.2984297189
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "B",
+        "damping": 4.0,
+        "gap_um": 175.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.67507518763,
+        "heat_W": 2.42941262433,
+        "gross_mJ": 404.171870166,
+        "returned_mJ": 160.489235402,
+        "load_mJ": 0.018020767157,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 1.46944936721e-13,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.67507519277,
+            "entries_ms": [
+              13.6041007096
+            ],
+            "departures_ms": [
+              97.0660259627
+            ],
+            "starts_ms": [
+              9.84197573037
+            ],
+            "ends_ms": [
+              3.39866276401
+            ],
+            "min_gap_um": -106.41428593,
+            "max_gap_um": 209.747034325,
+            "clear_ms": [
+              6.44331296636
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.6750751877,
+            "entries_ms": [
+              13.6041075916
+            ],
+            "departures_ms": [
+              97.066025887
+            ],
+            "starts_ms": [
+              9.8419893171
+            ],
+            "ends_ms": [
+              3.39867757081
+            ],
+            "min_gap_um": -106.414284922,
+            "max_gap_um": 209.746786571,
+            "clear_ms": [
+              6.44331174629
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.67507518763,
+            "entries_ms": [
+              13.6041076688
+            ],
+            "departures_ms": [
+              97.066025886
+            ],
+            "starts_ms": [
+              9.84198931586
+            ],
+            "ends_ms": [
+              3.39867757104
+            ],
+            "min_gap_um": -106.414284903,
+            "max_gap_um": 209.746786582,
+            "clear_ms": [
+              6.44331174482
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true
+      },
+      {
+        "law": "bare",
+        "damping": 4.0,
+        "gap_um": 250.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.60702917846,
+        "heat_W": 2.42992873894,
+        "gross_mJ": 404.264992766,
+        "returned_mJ": 160.530206405,
+        "load_mJ": 0.0162430177551,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 2.41935594822e-13,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.6070296316,
+            "entries_ms": [
+              15.5558910925,
+              17.6874071354
+            ],
+            "departures_ms": [
+              17.0175675336,
+              94.8445087807
+            ],
+            "starts_ms": [
+              15.5558910925,
+              17.6874071354
+            ],
+            "ends_ms": [
+              17.0175675336,
+              94.8445087807
+            ],
+            "min_gap_um": -104.17053323,
+            "max_gap_um": 218.313190636,
+            "clear_ms": [
+              0.669839601826,
+              20.711333855
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60702917902,
+            "entries_ms": [
+              15.5558426356,
+              17.6870659207
+            ],
+            "departures_ms": [
+              17.0177137314,
+              94.8445015808
+            ],
+            "starts_ms": [
+              15.5558426356,
+              17.6870659207
+            ],
+            "ends_ms": [
+              17.0177137314,
+              94.8445015808
+            ],
+            "min_gap_um": -104.170261302,
+            "max_gap_um": 218.295354103,
+            "clear_ms": [
+              0.669352189273,
+              20.7113414313
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60702917846,
+            "entries_ms": [
+              15.5558430122,
+              17.6870654949
+            ],
+            "departures_ms": [
+              17.0177145891,
+              94.8445015738
+            ],
+            "starts_ms": [
+              15.5558430122,
+              17.6870654949
+            ],
+            "ends_ms": [
+              17.0177145891,
+              94.8445015738
+            ],
+            "min_gap_um": -104.170260702,
+            "max_gap_um": 218.29530472,
+            "clear_ms": [
+              0.669350905782,
+              20.7113414387
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "A",
+        "damping": 4.0,
+        "gap_um": 250.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.60785322321,
+        "heat_W": 2.42986063596,
+        "gross_mJ": 404.253669471,
+        "returned_mJ": 160.52072623,
+        "load_mJ": 0.0203340718839,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 1.63600469077e-11,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60785321671,
+            "entries_ms": [
+              16.549418811,
+              18.4754279756
+            ],
+            "departures_ms": [
+              17.9316467167,
+              94.8342838991
+            ],
+            "starts_ms": [
+              16.2010200494
+            ],
+            "ends_ms": [
+              98.7684287635
+            ],
+            "min_gap_um": -104.597783957,
+            "max_gap_um": 274.432485505,
+            "clear_ms": [
+              17.4327224879
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60785322321,
+            "entries_ms": [
+              16.5495845158,
+              18.4755642725
+            ],
+            "departures_ms": [
+              17.9318645913,
+              94.8342754301
+            ],
+            "starts_ms": [
+              16.2011512514
+            ],
+            "ends_ms": [
+              98.7684289379
+            ],
+            "min_gap_um": -104.597748968,
+            "max_gap_um": 274.445317547,
+            "clear_ms": [
+              17.4327223735
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60785322321,
+            "entries_ms": [
+              16.5495845901,
+              18.4755643328
+            ],
+            "departures_ms": [
+              17.9318646847,
+              94.8342754266
+            ],
+            "starts_ms": [
+              16.2011513114
+            ],
+            "ends_ms": [
+              98.7684289379
+            ],
+            "min_gap_um": -104.597748956,
+            "max_gap_um": 274.445322889,
+            "clear_ms": [
+              17.4327223735
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "B",
+        "damping": 4.0,
+        "gap_um": 250.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.60684095852,
+        "heat_W": 2.42982773984,
+        "gross_mJ": 404.249797249,
+        "returned_mJ": 160.521332677,
+        "load_mJ": 0.0198278767828,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 2.06436311865e-14,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60684086123,
+            "entries_ms": [
+              15.8549759404
+            ],
+            "departures_ms": [
+              94.8408761566
+            ],
+            "starts_ms": [
+              13.3979949117
+            ],
+            "ends_ms": [
+              99.3655957429
+            ],
+            "min_gap_um": -103.692699156,
+            "max_gap_um": 291.027313331,
+            "clear_ms": [
+              14.032421109
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60684095854,
+            "entries_ms": [
+              15.8550705704
+            ],
+            "departures_ms": [
+              94.8408772427
+            ],
+            "starts_ms": [
+              13.3980168519
+            ],
+            "ends_ms": [
+              99.3655957398
+            ],
+            "min_gap_um": -103.692768277,
+            "max_gap_um": 291.027101924,
+            "clear_ms": [
+              14.0324211176
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60684095852,
+            "entries_ms": [
+              15.8550705339
+            ],
+            "departures_ms": [
+              94.8408772423
+            ],
+            "starts_ms": [
+              13.3980168574
+            ],
+            "ends_ms": [
+              99.3655957395
+            ],
+            "min_gap_um": -103.692768254,
+            "max_gap_um": 291.027101766,
+            "clear_ms": [
+              14.0324211178
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true
+      },
+      {
+        "law": "bare",
+        "damping": 4.0,
+        "gap_um": 325.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.53908381448,
+        "heat_W": 2.43035453868,
+        "gross_mJ": 404.318233281,
+        "returned_mJ": 160.539461552,
+        "load_mJ": 0.0154539496767,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 9.53350029129e-13,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.53908367409,
+            "entries_ms": [
+              17.5928009766
+            ],
+            "departures_ms": [
+              92.958155338
+            ],
+            "starts_ms": [
+              17.5928009766
+            ],
+            "ends_ms": [
+              92.958155338
+            ],
+            "min_gap_um": -101.056249761,
+            "max_gap_um": 299.00039909,
+            "clear_ms": [
+              24.6347246423
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.53908381497,
+            "entries_ms": [
+              17.5928799803
+            ],
+            "departures_ms": [
+              92.9581530566
+            ],
+            "starts_ms": [
+              17.5928799803
+            ],
+            "ends_ms": [
+              92.9581530566
+            ],
+            "min_gap_um": -101.056395085,
+            "max_gap_um": 298.995016475,
+            "clear_ms": [
+              24.6347270981
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.53908381448,
+            "entries_ms": [
+              17.5928801548
+            ],
+            "departures_ms": [
+              92.9581531906
+            ],
+            "starts_ms": [
+              17.5928801548
+            ],
+            "ends_ms": [
+              92.9581531906
+            ],
+            "min_gap_um": -101.056394459,
+            "max_gap_um": 298.995067528,
+            "clear_ms": [
+              24.6347265521
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true
+      },
+      {
+        "law": "A",
+        "damping": 4.0,
+        "gap_um": 325.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.53899757832,
+        "heat_W": 2.43030236693,
+        "gross_mJ": 404.316211537,
+        "returned_mJ": 160.536623214,
+        "load_mJ": 0.0203235185642,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 1.24384311368e-13,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.53899728536,
+            "entries_ms": [
+              16.6042768094,
+              18.7485454398
+            ],
+            "departures_ms": [
+              17.8014921794,
+              92.9804841779
+            ],
+            "starts_ms": [
+              16.2915605525
+            ],
+            "ends_ms": [
+              96.2940554465
+            ],
+            "min_gap_um": -101.434223285,
+            "max_gap_um": 338.539975705,
+            "clear_ms": [
+              19.9978914065
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.53899757827,
+            "entries_ms": [
+              16.6044053704,
+              18.7491422722
+            ],
+            "departures_ms": [
+              17.8014293209,
+              92.9804961583
+            ],
+            "starts_ms": [
+              16.291946853
+            ],
+            "ends_ms": [
+              96.294055596
+            ],
+            "min_gap_um": -101.435160622,
+            "max_gap_um": 338.569167007,
+            "clear_ms": [
+              19.9978912681
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.53899757832,
+            "entries_ms": [
+              16.6044053597,
+              18.7491423441
+            ],
+            "departures_ms": [
+              17.8014292909,
+              92.9804961598
+            ],
+            "starts_ms": [
+              16.2919468641
+            ],
+            "ends_ms": [
+              96.2940555985
+            ],
+            "min_gap_um": -101.435160747,
+            "max_gap_um": 338.569169078,
+            "clear_ms": [
+              19.9978912663
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "B",
+        "damping": 4.0,
+        "gap_um": 325.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_mm": 1.53884345314,
+        "heat_W": 2.43028653587,
+        "gross_mJ": 404.314282683,
+        "returned_mJ": 160.533956005,
+        "load_mJ": 0.0216845675415,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 6.78402635971e-14,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.53884348557,
+            "entries_ms": [
+              16.708744436,
+              18.9066030672
+            ],
+            "departures_ms": [
+              17.8858804605,
+              92.9789944728
+            ],
+            "starts_ms": [
+              16.440749536
+            ],
+            "ends_ms": [
+              96.7876981577
+            ],
+            "min_gap_um": -101.472257845,
+            "max_gap_um": 344.206910718,
+            "clear_ms": [
+              19.6530997149
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.53884345314,
+            "entries_ms": [
+              16.708784649,
+              18.9066563526
+            ],
+            "departures_ms": [
+              17.8859166028,
+              92.9789938271
+            ],
+            "starts_ms": [
+              16.4407978726
+            ],
+            "ends_ms": [
+              96.7876981449
+            ],
+            "min_gap_um": -101.472310204,
+            "max_gap_um": 344.207087987,
+            "clear_ms": [
+              19.6530997211
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.53884345314,
+            "entries_ms": [
+              16.7087846437,
+              18.9066563455
+            ],
+            "departures_ms": [
+              17.8859165973,
+              92.9789938271
+            ],
+            "starts_ms": [
+              16.4407978659
+            ],
+            "ends_ms": [
+              96.787698145
+            ],
+            "min_gap_um": -101.472310193,
+            "max_gap_um": 344.207087838,
+            "clear_ms": [
+              19.6530997209
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      }
+    ],
+    "fine": [
+      {
+        "law": "bare",
+        "damping": 2.0,
+        "gap_um": 100.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": true,
+        "peak_mm": 1.74344353347,
+        "heat_W": 2.42996680443,
+        "gross_mJ": 404.033398819,
+        "returned_mJ": 160.65972447,
+        "load_mJ": 0.016093302114,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 7.25895038522e-15,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.74344450844,
+            "entries_ms": [
+              10.6499970643
+            ],
+            "departures_ms": [
+              99.9544703465
+            ],
+            "starts_ms": [
+              10.6499970643
+            ],
+            "ends_ms": [
+              99.9544703465
+            ],
+            "min_gap_um": -109.438393623,
+            "max_gap_um": 66.8088887337,
+            "clear_ms": [
+              10.6964828641
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.74344353208,
+            "entries_ms": [
+              10.6509532106
+            ],
+            "departures_ms": [
+              99.954483949
+            ],
+            "starts_ms": [
+              10.6509532106
+            ],
+            "ends_ms": [
+              99.954483949
+            ],
+            "min_gap_um": -109.438037233,
+            "max_gap_um": 66.8555125273,
+            "clear_ms": [
+              10.6964697821
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.74344353347,
+            "entries_ms": [
+              10.6509537311
+            ],
+            "departures_ms": [
+              99.9544838841
+            ],
+            "starts_ms": [
+              10.6509537311
+            ],
+            "ends_ms": [
+              99.9544838841
+            ],
+            "min_gap_um": -109.438039562,
+            "max_gap_um": 66.8553886193,
+            "clear_ms": [
+              10.6964698407
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true
+      },
+      {
+        "law": "A",
+        "damping": 2.0,
+        "gap_um": 100.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": true,
+        "peak_mm": 1.74347883802,
+        "heat_W": 2.42987776804,
+        "gross_mJ": 404.016332432,
+        "returned_mJ": 160.651833892,
+        "load_mJ": 0.0160661791875,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 2.46643953138e-15,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.74347885279,
+            "entries_ms": [
+              10.2420643698
+            ],
+            "departures_ms": [
+              99.9608399006
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.233207722,
+            "max_gap_um": 5.2098366399,
+            "clear_ms": [],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.74347883802,
+            "entries_ms": [
+              10.2420439216
+            ],
+            "departures_ms": [
+              99.9608397255
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.233226241,
+            "max_gap_um": 5.20974418538,
+            "clear_ms": [],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.74347883802,
+            "entries_ms": [
+              10.2420439227
+            ],
+            "departures_ms": [
+              99.9608397255
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.233226242,
+            "max_gap_um": 5.20974418433,
+            "clear_ms": [],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "B",
+        "damping": 2.0,
+        "gap_um": 100.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": true,
+        "peak_mm": 1.74357048498,
+        "heat_W": 2.4298794777,
+        "gross_mJ": 404.016373202,
+        "returned_mJ": 160.651646901,
+        "load_mJ": 0.0160626325269,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 2.64382874461e-15,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.74357048761,
+            "entries_ms": [
+              10.0598790054
+            ],
+            "departures_ms": [
+              99.9615379291
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.22661326,
+            "max_gap_um": 6.06333334415,
+            "clear_ms": [],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.74357048498,
+            "entries_ms": [
+              10.0598915119
+            ],
+            "departures_ms": [
+              99.9615377864
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.226622487,
+            "max_gap_um": 6.06370574351,
+            "clear_ms": [],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.74357048498,
+            "entries_ms": [
+              10.0598915149
+            ],
+            "departures_ms": [
+              99.9615377864
+            ],
+            "starts_ms": [],
+            "ends_ms": [],
+            "min_gap_um": -109.226622489,
+            "max_gap_um": 6.06370572772,
+            "clear_ms": [],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "bare",
+        "damping": 2.0,
+        "gap_um": 250.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": true,
+        "peak_mm": 1.60765093182,
+        "heat_W": 2.43063332814,
+        "gross_mJ": 404.128576305,
+        "returned_mJ": 160.685716653,
+        "load_mJ": 0.0164289580295,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 2.23798139309e-13,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60765260037,
+            "entries_ms": [
+              15.4241539094,
+              17.5615719459
+            ],
+            "departures_ms": [
+              16.8773615073,
+              94.7216857488
+            ],
+            "starts_ms": [
+              15.4241539094,
+              17.5615719459
+            ],
+            "ends_ms": [
+              16.8773615073,
+              94.7216857488
+            ],
+            "min_gap_um": -104.69701224,
+            "max_gap_um": 218.496444355,
+            "clear_ms": [
+              0.684210438633,
+              20.7024041109
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60765093395,
+            "entries_ms": [
+              15.4240898597,
+              17.5607396604
+            ],
+            "departures_ms": [
+              16.8778062891,
+              94.7216385313
+            ],
+            "starts_ms": [
+              15.4240898597,
+              17.5607396604
+            ],
+            "ends_ms": [
+              16.8778062891,
+              94.7216385313
+            ],
+            "min_gap_um": -104.695594389,
+            "max_gap_um": 218.447082469,
+            "clear_ms": [
+              0.682933371256,
+              20.7024538639
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60765093182,
+            "entries_ms": [
+              15.4240923952,
+              17.5607389055
+            ],
+            "departures_ms": [
+              16.8778106869,
+              94.7216385191
+            ],
+            "starts_ms": [
+              15.4240923952,
+              17.5607389055
+            ],
+            "ends_ms": [
+              16.8778106869,
+              94.7216385191
+            ],
+            "min_gap_um": -104.695590938,
+            "max_gap_um": 218.446829716,
+            "clear_ms": [
+              0.682928218591,
+              20.7024538768
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "A",
+        "damping": 2.0,
+        "gap_um": 250.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": true,
+        "peak_mm": 1.6087819391,
+        "heat_W": 2.43056560416,
+        "gross_mJ": 404.114872229,
+        "returned_mJ": 160.673594332,
+        "load_mJ": 0.0207408200822,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 4.96808116971e-15,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60878183646,
+            "entries_ms": [
+              16.4178416457,
+              18.3500052703
+            ],
+            "departures_ms": [
+              17.7820719911,
+              94.7010184746
+            ],
+            "starts_ms": [
+              16.0752482622
+            ],
+            "ends_ms": [
+              98.6293047653
+            ],
+            "min_gap_um": -105.372690256,
+            "max_gap_um": 274.274348428,
+            "clear_ms": [
+              17.4464615212
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60878193898,
+            "entries_ms": [
+              16.4184456094,
+              18.3505316156
+            ],
+            "departures_ms": [
+              17.7828018226,
+              94.7009342131
+            ],
+            "starts_ms": [
+              16.0757662865
+            ],
+            "ends_ms": [
+              98.6293072451
+            ],
+            "min_gap_um": -105.372638443,
+            "max_gap_um": 274.324964865,
+            "clear_ms": [
+              17.4464599553
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.6087819391,
+            "entries_ms": [
+              16.4184467025,
+              18.3505325455
+            ],
+            "departures_ms": [
+              17.7828031763,
+              94.7009340613
+            ],
+            "starts_ms": [
+              16.0757672004
+            ],
+            "ends_ms": [
+              98.6293072494
+            ],
+            "min_gap_um": -105.372638442,
+            "max_gap_um": 274.325044988,
+            "clear_ms": [
+              17.4464599526
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false
+      },
+      {
+        "law": "B",
+        "damping": 2.0,
+        "gap_um": 250.0,
+        "height_mm": 35.0,
+        "d_nm": 0.0,
+        "tau_ms": 5.0,
+        "width_um": 20.0,
+        "fine": true,
+        "peak_mm": 1.60714714088,
+        "heat_W": 2.43053179809,
+        "gross_mJ": 404.110152154,
+        "returned_mJ": 160.673504503,
+        "load_mJ": 0.0198440243256,
+        "min_shear_kPa": 50.0,
+        "max_error_J": 3.68287786708e-15,
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60714743953,
+            "entries_ms": [
+              15.6788623029
+            ],
+            "departures_ms": [
+              94.7130335149
+            ],
+            "starts_ms": [
+              13.2309476567
+            ],
+            "ends_ms": [
+              99.2279072792
+            ],
+            "min_gap_um": -103.87146133,
+            "max_gap_um": 291.055044988,
+            "clear_ms": [
+              14.0030214013
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60714714105,
+            "entries_ms": [
+              15.6786795072
+            ],
+            "departures_ms": [
+              94.7130269387
+            ],
+            "starts_ms": [
+              13.2309286804
+            ],
+            "ends_ms": [
+              99.2279073009
+            ],
+            "min_gap_um": -103.871196648,
+            "max_gap_um": 291.057882439,
+            "clear_ms": [
+              14.0030213565
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60714714088,
+            "entries_ms": [
+              15.6786794062
+            ],
+            "departures_ms": [
+              94.713026935
+            ],
+            "starts_ms": [
+              13.2309286574
+            ],
+            "ends_ms": [
+              99.2279073009
+            ],
+            "min_gap_um": -103.871196501,
+            "max_gap_um": 291.057883675,
+            "clear_ms": [
+              14.0030213566
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true
+      }
+    ]
+  }
+}

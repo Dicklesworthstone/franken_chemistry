@@ -1,0 +1,7227 @@
+{
+  "schema": "quiet.frame.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "CAGE_FORECAST.md": "2d92f458ff78e9b42be805a826462d1eae01354c9966a0f58d55548f11eb13e0",
+    "tripod_scan.json": "45aef0a873069b1b04ff60584ba17590f9c2d4c700cf29e8c63c01228f179324",
+    "tripod_identities.json": "ffa95e98e2e233ee9458d612f0f5e5c3029ee32e36b04f5eb1b6bf502d21309b",
+    "tripods.json": "4e23b03259497abbe665242297c726a18f5a75d66c14d9a025ca4aadc3a080d6",
+    "grip.json": "2a6fe4baaccdeb125ffbd11f7a558c3ec3b4c57ac16d1eb1b80e5aabc34a1ad1",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae",
+    "balance_roles.json": "04df047876a2018bcce1041890ccd8147952285d2dfba3c316f01f5b2fba65ac",
+    "support_scan.json": "1aa59147c84f6bd3ac482eaae67db88d7f26ebde860efd16b3669bfba75ac072",
+    "pins.json": "3398721dffe59cebb531a6f7512a5c94f6468e756c1d6113b403a9e2cd1e1aab",
+    "junctions.json": "fbd0f02591882669006e84c6e53d4b94e3a601a66bcb5fb7f5e0957b3f08ade4",
+    "junction_identities.json": "8be12a770801e86ea8da2799a6bc4e30c2d11ae60f64f793bdeaf5f4bb1a636f",
+    "face_scan.json": "05ace99febc0094913dbd0cf44661981f798f7cd065493a2a0382b5d76290e16",
+    "isomer_scan.json": "e1dac7b58a5d7d5ae4328fdca1881e3ae4c4ca45ec622a8be086cf5b249b51fe",
+    "cap_scan.json": "2de722560954efee825e9ade31bda46b837b2b7174b9b33576a47c51cd1a6189",
+    "FRAME_FORECAST.md": "e8a2b0b464d1b13fe4ef4243a59c814652789c3dfec5796fbf32e9c357c6c0f2",
+    "solid.json": "dc52d987dd177d1b04ac4c748ae4e68269c61db9a42e56bfff35ddd872326a0d"
+  },
+  "Q130": {
+    "score": {
+      "motion": true,
+      "cost": true,
+      "charge": true,
+      "transverse": true,
+      "symmetry": true
+    },
+    "contacts": {
+      "mmff": {
+        "p": 0.0473568418322,
+        "e": 0.0473568418323,
+        "ct": 2.17571131983e-05,
+        "cl": 1.22670074184e-06,
+        "affine_M": 18.6639146693,
+        "affine_e": 0.045938979223
+      },
+      "alternate": {
+        "p": 0.022702963204,
+        "e": 0.022702963204,
+        "ct": 3.49571634834e-06,
+        "cl": 1.97151624909e-07,
+        "affine_M": 18.6639146693,
+        "affine_e": 0.0219795296914
+      }
+    },
+    "audit": {
+      "residual_Pa": 0.0180253116435,
+      "core": 0.212685668023,
+      "drift": 0.532051632326,
+      "starts": 48
+    }
+  },
+  "Q131": {
+    "score": {
+      "middle": true,
+      "dilute": true,
+      "stiff": true,
+      "axial": true,
+      "loss": true,
+      "gain": true
+    },
+    "grid": [
+      {
+        "v": 0.25,
+        "G": 0.1,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.18529698224,
+          "field": 9.00636744422,
+          "voltage": 44.8229899531,
+          "minimum": 0.987833396267,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.185886258627,
+          "field": 18.7081153846,
+          "voltage": 93.5810880462,
+          "minimum": 0.989100471715,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.1,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.115513929799,
+          "field": 10.7700030779,
+          "voltage": 53.8152383814,
+          "minimum": 1.2949828364,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.115723766704,
+          "field": 22.430913831,
+          "voltage": 112.30716749,
+          "minimum": 1.29518241179,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.1,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0933598882584,
+          "field": 11.6334067425,
+          "voltage": 58.191761969,
+          "minimum": 1.29234545738,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0934931401904,
+          "field": 24.2451913455,
+          "voltage": 121.420911694,
+          "minimum": 1.29227307584,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.1,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0700515339671,
+          "field": 12.6812947349,
+          "voltage": 63.4956615109,
+          "minimum": 1.19992107062,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0701243329884,
+          "field": 26.4433019685,
+          "voltage": 132.459080097,
+          "minimum": 1.19931699553,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.1,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.056184467659,
+          "field": 13.262479708,
+          "voltage": 66.4394766507,
+          "minimum": 1.05921625086,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0562304572928,
+          "field": 27.661139993,
+          "voltage": 138.575684732,
+          "minimum": 1.05805716606,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.1,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0449644144221,
+          "field": 13.5788014772,
+          "voltage": 68.0499000523,
+          "minimum": 0.918285363276,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0449934378525,
+          "field": 28.3234302721,
+          "voltage": 141.905981443,
+          "minimum": 0.916411056972,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.1,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0359232383397,
+          "field": 13.765593755,
+          "voltage": 69.0062600948,
+          "minimum": 0.900312671967,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0359415426682,
+          "field": 28.7125493316,
+          "voltage": 143.865266548,
+          "minimum": 0.898182632402,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.25,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.1420682442,
+          "field": 8.66799653509,
+          "voltage": 43.2213512263,
+          "minimum": 0.945769143093,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.142574209414,
+          "field": 18.0131427583,
+          "voltage": 90.1443152639,
+          "minimum": 0.945937259283,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.25,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0999273961378,
+          "field": 10.3839232513,
+          "voltage": 51.914717626,
+          "minimum": 1.29516689615,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.100127621073,
+          "field": 21.6267624806,
+          "voltage": 108.29466458,
+          "minimum": 1.29479914048,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.25,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0834615528051,
+          "field": 11.2734688409,
+          "voltage": 56.4097331302,
+          "minimum": 1.30610774846,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0835910853208,
+          "field": 23.4939860901,
+          "voltage": 117.667673855,
+          "minimum": 1.30559984491,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.25,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0646487233787,
+          "field": 12.4103248413,
+          "voltage": 62.1495793792,
+          "minimum": 1.24669298858,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0647204621535,
+          "field": 25.8767723263,
+          "voltage": 129.626348907,
+          "minimum": 1.245780964,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.25,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0527739096234,
+          "field": 13.1062308852,
+          "voltage": 65.6639499233,
+          "minimum": 1.14371424005,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0528194877632,
+          "field": 27.3337223875,
+          "voltage": 136.938858447,
+          "minimum": 1.14231617629,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.25,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0428134086329,
+          "field": 13.5853429356,
+          "voltage": 68.087479873,
+          "minimum": 1.05344611311,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0428422718354,
+          "field": 28.3356003719,
+          "voltage": 141.969255918,
+          "minimum": 1.05138378799,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.25,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0345672951427,
+          "field": 13.9919570234,
+          "voltage": 70.143824974,
+          "minimum": 1.04998492152,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0345855368823,
+          "field": 29.1833564199,
+          "voltage": 146.225613515,
+          "minimum": 1.0478519201,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.5,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0918295868738,
+          "field": 9.31631810704,
+          "voltage": 46.5818075992,
+          "minimum": 1.03349782546,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0921219105598,
+          "field": 19.3796122714,
+          "voltage": 97.0442213954,
+          "minimum": 1.0323030621,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.5,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0769331136498,
+          "field": 10.4790336195,
+          "voltage": 52.4425086195,
+          "minimum": 1.30547025988,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.077096686287,
+          "field": 21.8256619955,
+          "voltage": 109.315746143,
+          "minimum": 1.30524009849,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.5,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0681301857315,
+          "field": 11.2433363665,
+          "voltage": 56.2928247656,
+          "minimum": 1.40195728551,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0682447800502,
+          "field": 23.4294390733,
+          "voltage": 117.360641925,
+          "minimum": 1.40073390379,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.5,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.055971925275,
+          "field": 12.3581153119,
+          "voltage": 61.9072329109,
+          "minimum": 1.37637454377,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0560393471847,
+          "field": 25.7651069258,
+          "voltage": 129.076139453,
+          "minimum": 1.37494960687,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.5,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0472145889951,
+          "field": 13.1511297648,
+          "voltage": 65.9013742927,
+          "minimum": 1.32426125128,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0472585072829,
+          "field": 27.4245306833,
+          "voltage": 137.399778813,
+          "minimum": 1.32246791306,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.5,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0392761005747,
+          "field": 13.8305138224,
+          "voltage": 69.3241710733,
+          "minimum": 1.30088992409,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0393043274104,
+          "field": 28.8443421624,
+          "voltage": 144.521999489,
+          "minimum": 1.29875222467,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.5,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0323256792462,
+          "field": 14.5498518066,
+          "voltage": 72.9450147854,
+          "minimum": 1.29954871595,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0323436765634,
+          "field": 30.3446847722,
+          "voltage": 152.046645374,
+          "minimum": 1.29738831164,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 1.0,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.049273858052,
+          "field": 12.3291607777,
+          "voltage": 61.7770373246,
+          "minimum": 1.4515120616,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0493697069065,
+          "field": 25.6843561206,
+          "voltage": 128.678676228,
+          "minimum": 1.44963241255,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 1.0,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0472443400409,
+          "field": 12.6712289416,
+          "voltage": 63.4960221767,
+          "minimum": 1.55476169183,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0473259760831,
+          "field": 26.4027652452,
+          "voltage": 132.280325723,
+          "minimum": 1.55326649424,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 1.0,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0452544890591,
+          "field": 13.0075007483,
+          "voltage": 65.185867081,
+          "minimum": 1.66268697799,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0453243596431,
+          "field": 27.1082776804,
+          "voltage": 135.817313616,
+          "minimum": 1.66151343745,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 1.0,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0411763180889,
+          "field": 13.6969018776,
+          "voltage": 68.650266974,
+          "minimum": 1.80106584814,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0412271666782,
+          "field": 28.5528656816,
+          "voltage": 143.059552141,
+          "minimum": 1.79889860821,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 1.0,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0371243770568,
+          "field": 14.3857346647,
+          "voltage": 72.1117593777,
+          "minimum": 1.80041040067,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0371612800171,
+          "field": 29.9942102755,
+          "voltage": 150.285506518,
+          "minimum": 1.79825371523,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 1.0,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.032601997668,
+          "field": 15.2077154141,
+          "voltage": 76.2416428869,
+          "minimum": 1.79949854387,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0326274182832,
+          "field": 31.7116549158,
+          "voltage": 158.89531244,
+          "minimum": 1.79736146955,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 1.0,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0279962160803,
+          "field": 16.3461735953,
+          "voltage": 81.9579101669,
+          "minimum": 1.79834453236,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.028013123542,
+          "field": 34.0867807221,
+          "voltage": 170.800402435,
+          "minimum": 1.79621834514,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 2.0,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0249285233334,
+          "field": 19.2569865645,
+          "voltage": 96.5538756354,
+          "minimum": 2.42855454243,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0249536318741,
+          "field": 40.1492965027,
+          "voltage": 201.178867932,
+          "minimum": 2.42654308564,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 2.0,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0247773782559,
+          "field": 19.3241968932,
+          "voltage": 96.8910735933,
+          "minimum": 2.45147470837,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0248018870479,
+          "field": 40.2897443974,
+          "voltage": 201.882720109,
+          "minimum": 2.44952020628,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 2.0,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0245958533654,
+          "field": 19.4068703264,
+          "voltage": 97.305841015,
+          "minimum": 2.47917568209,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0246196629241,
+          "field": 40.4624775999,
+          "voltage": 202.748364838,
+          "minimum": 2.47728756031,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 2.0,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0240944654033,
+          "field": 19.6476692173,
+          "voltage": 98.5138530305,
+          "minimum": 2.55667403859,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0241164555602,
+          "field": 40.9654356481,
+          "voltage": 205.268887381,
+          "minimum": 2.55495847088,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 2.0,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0233737064329,
+          "field": 20.0327060352,
+          "voltage": 100.445280816,
+          "minimum": 2.67060630305,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.023393340309,
+          "field": 41.7692841773,
+          "voltage": 209.297204972,
+          "minimum": 2.66911358812,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 2.0,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0222266644807,
+          "field": 20.7759504509,
+          "voltage": 104.173011102,
+          "minimum": 2.79631108024,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0222430804046,
+          "field": 43.3201104318,
+          "voltage": 217.068582634,
+          "minimum": 2.79419690342,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 2.0,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0206020732597,
+          "field": 22.2665696458,
+          "voltage": 111.647681999,
+          "minimum": 2.79582471676,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0206148171337,
+          "field": 46.4288155533,
+          "voltage": 232.645955971,
+          "minimum": 2.79369217991,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.1,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.184104602559,
+          "field": 5.67919064052,
+          "voltage": 27.9678177982,
+          "minimum": 0.985307001032,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.185611806,
+          "field": 11.7181010047,
+          "voltage": 58.4699849024,
+          "minimum": 0.988507577526,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.1,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.11508916149,
+          "field": 6.75435158021,
+          "voltage": 33.5997182056,
+          "minimum": 1.29430922244,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.115626042067,
+          "field": 14.03134622,
+          "voltage": 70.1780627981,
+          "minimum": 1.29496986236,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.1,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0930901221848,
+          "field": 7.28558272614,
+          "voltage": 36.3409315224,
+          "minimum": 1.29216755706,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0934310834522,
+          "field": 15.1610472144,
+          "voltage": 75.8761811788,
+          "minimum": 1.29216678397,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.1,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0699041407574,
+          "field": 7.93246719452,
+          "voltage": 39.666432608,
+          "minimum": 1.20074994332,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0700904302347,
+          "field": 16.5307356945,
+          "voltage": 82.7788472119,
+          "minimum": 1.19943175197,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.1,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0560913503781,
+          "field": 8.2918422415,
+          "voltage": 41.517302956,
+          "minimum": 1.06112823178,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0562090399068,
+          "field": 17.2898179652,
+          "voltage": 86.6059629587,
+          "minimum": 1.05841483532,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.1,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0449056477112,
+          "field": 8.4875420826,
+          "voltage": 42.5382821295,
+          "minimum": 0.921622454479,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0449799216936,
+          "field": 17.7025889071,
+          "voltage": 88.6933558656,
+          "minimum": 0.917093188585,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.1,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0358861749986,
+          "field": 8.60415517528,
+          "voltage": 43.1550557156,
+          "minimum": 0.904214838329,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0359330184012,
+          "field": 17.9455525797,
+          "voltage": 89.9261962305,
+          "minimum": 0.899003858049,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.25,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.141048070579,
+          "field": 5.46015149464,
+          "voltage": 27.0199856814,
+          "minimum": 0.945472693945,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.142338409982,
+          "field": 11.2796657437,
+          "voltage": 56.3455468916,
+          "minimum": 0.945856112441,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.25,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0995225103469,
+          "field": 6.51174962934,
+          "voltage": 32.4386556524,
+          "minimum": 1.29566296671,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.100034355565,
+          "field": 13.5278887518,
+          "voltage": 67.6819601166,
+          "minimum": 1.29485857915,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.25,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0831994772811,
+          "field": 7.06042811718,
+          "voltage": 35.2473319321,
+          "minimum": 1.30683298358,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0835307542086,
+          "field": 14.6912771304,
+          "voltage": 73.5392569762,
+          "minimum": 1.30570458036,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.25,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0645035209352,
+          "field": 7.76363495996,
+          "voltage": 38.8392712684,
+          "minimum": 1.24816289888,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0646870513642,
+          "field": 16.1768008787,
+          "voltage": 81.0146758691,
+          "minimum": 1.24604608599,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.25,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.05268164218,
+          "field": 8.1949233901,
+          "voltage": 41.0435780112,
+          "minimum": 1.14612069213,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.052798261332,
+          "field": 17.085469378,
+          "voltage": 85.5878982368,
+          "minimum": 1.14278940392,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.25,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0427549726846,
+          "field": 8.49242120739,
+          "voltage": 42.5704112206,
+          "minimum": 1.05716350875,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0428288300368,
+          "field": 17.7105342574,
+          "voltage": 88.7368433312,
+          "minimum": 1.05215333694,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.25,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0345303609558,
+          "field": 8.74638478171,
+          "voltage": 43.8729259151,
+          "minimum": 1.05390455453,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0345770416642,
+          "field": 18.2401377713,
+          "voltage": 91.4045407991,
+          "minimum": 1.04867923579,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.5,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0912420146123,
+          "field": 5.85609372648,
+          "voltage": 29.1810801459,
+          "minimum": 1.03593642951,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0919855998647,
+          "field": 12.1288731352,
+          "voltage": 60.6858565547,
+          "minimum": 1.03285753326,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.5,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0766029840631,
+          "field": 6.57027542375,
+          "voltage": 32.8135364358,
+          "minimum": 1.30595724624,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0770204673821,
+          "field": 13.6515059786,
+          "voltage": 68.340561875,
+          "minimum": 1.30534468075,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.5,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.06789862101,
+          "field": 7.042114404,
+          "voltage": 35.2099933198,
+          "minimum": 1.40413041801,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0681913948392,
+          "field": 14.6509804983,
+          "voltage": 73.3635274015,
+          "minimum": 1.40117244394,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.5,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0558355466181,
+          "field": 7.73232438254,
+          "voltage": 38.7131974037,
+          "minimum": 1.37888550814,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0560079433698,
+          "field": 16.1075047904,
+          "voltage": 80.6822952993,
+          "minimum": 1.37545495516,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.5,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0471257147162,
+          "field": 8.22446388349,
+          "voltage": 41.2114823547,
+          "minimum": 1.3274647012,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0472380525274,
+          "field": 17.1428375354,
+          "voltage": 85.8848468326,
+          "minimum": 1.32312408124,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.5,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0392189654298,
+          "field": 8.64709549735,
+          "voltage": 43.3584443883,
+          "minimum": 1.30478167632,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0392911814669,
+          "field": 18.0291224471,
+          "voltage": 90.3391850851,
+          "minimum": 1.29956592038,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.5,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0322892446102,
+          "field": 9.09637126323,
+          "voltage": 45.6354946511,
+          "minimum": 1.30353920712,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0323352949836,
+          "field": 18.9665341673,
+          "voltage": 95.0480006047,
+          "minimum": 1.2982347549,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 1.0,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0490808578972,
+          "field": 7.72621207896,
+          "voltage": 38.7066371163,
+          "minimum": 1.45531651132,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0493250264066,
+          "field": 16.0627338056,
+          "voltage": 80.4693912458,
+          "minimum": 1.45050584236,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 1.0,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.047079764744,
+          "field": 7.93701190167,
+          "voltage": 39.770569986,
+          "minimum": 1.55779218199,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0472879289261,
+          "field": 16.5102575976,
+          "voltage": 82.7152030949,
+          "minimum": 1.55396039069,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 1.0,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0451135069697,
+          "field": 8.14465891439,
+          "voltage": 40.8185728901,
+          "minimum": 1.66506805453,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.045291801012,
+          "field": 16.9499502114,
+          "voltage": 84.9217066799,
+          "minimum": 1.66205710701,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 1.0,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0410735871675,
+          "field": 8.57140872323,
+          "voltage": 42.9723927685,
+          "minimum": 1.80499979206,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0412034773369,
+          "field": 17.850752112,
+          "voltage": 89.442186971,
+          "minimum": 1.79971956314,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 1.0,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0370497614936,
+          "field": 8.99899753627,
+          "voltage": 45.1303609109,
+          "minimum": 1.80435660481,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0371440900814,
+          "field": 18.7500932336,
+          "voltage": 93.9552983536,
+          "minimum": 1.79908332656,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 1.0,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0325505696999,
+          "field": 9.51070876543,
+          "voltage": 47.7117513833,
+          "minimum": 1.80344414115,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0326155781684,
+          "field": 19.8224041338,
+          "voltage": 99.3358806287,
+          "minimum": 1.79819804092,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 1.0,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0279619985541,
+          "field": 10.2216058355,
+          "voltage": 51.2920313782,
+          "minimum": 1.80230401488,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0280052490844,
+          "field": 21.3063944166,
+          "voltage": 106.779331934,
+          "minimum": 1.79706482147,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 2.0,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0248778341405,
+          "field": 12.0457575223,
+          "voltage": 60.447999038,
+          "minimum": 2.43261599461,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0249419327296,
+          "field": 25.0975837117,
+          "voltage": 125.780419924,
+          "minimum": 2.42747503099,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 2.0,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0247278945396,
+          "field": 12.087586774,
+          "voltage": 60.6582349386,
+          "minimum": 2.45542109786,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0247904675686,
+          "field": 25.1852675925,
+          "voltage": 126.220021094,
+          "minimum": 2.45042549083,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 2.0,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0245477755094,
+          "field": 12.139056314,
+          "voltage": 60.9169078031,
+          "minimum": 2.48298790917,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0246085694827,
+          "field": 25.2931158261,
+          "voltage": 126.760708275,
+          "minimum": 2.47816176613,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 2.0,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0240500476644,
+          "field": 12.2890618399,
+          "voltage": 61.6707005192,
+          "minimum": 2.5601372159,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0241062103828,
+          "field": 25.607189545,
+          "voltage": 128.335241158,
+          "minimum": 2.55575185374,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 2.0,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0233340331054,
+          "field": 12.5291506086,
+          "voltage": 62.8768831258,
+          "minimum": 2.67361800967,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0233841935319,
+          "field": 26.1092678617,
+          "voltage": 130.85215125,
+          "minimum": 2.66980249125,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 2.0,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0221934777226,
+          "field": 12.9931220673,
+          "voltage": 65.2069638909,
+          "minimum": 2.80029083749,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0222354334098,
+          "field": 27.0781595912,
+          "voltage": 135.708771139,
+          "minimum": 2.7950572825,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 2.0,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0205762974922,
+          "field": 13.9245995465,
+          "voltage": 69.8824788277,
+          "minimum": 2.79984562207,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0206088811907,
+          "field": 29.0208174848,
+          "voltage": 145.445287914,
+          "minimum": 2.79456251078,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.1,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.183005384282,
+          "field": 4.57937160244,
+          "voltage": 22.3367880468,
+          "minimum": 0.983026656667,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.185358528219,
+          "field": 9.39247540661,
+          "voltage": 46.7581847549,
+          "minimum": 0.987963251741,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.1,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.11469735174,
+          "field": 5.41996916832,
+          "voltage": 26.8508484316,
+          "minimum": 1.29377831981,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.115535847096,
+          "field": 11.2333415193,
+          "voltage": 56.1286686158,
+          "minimum": 1.29482003882,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.1,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0928412529197,
+          "field": 5.83889803066,
+          "voltage": 29.0482694442,
+          "minimum": 1.29209977781,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.093373806538,
+          "field": 12.1340995684,
+          "voltage": 60.6891397943,
+          "minimum": 1.29212280964,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.1,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0697681486033,
+          "field": 6.35063318057,
+          "voltage": 31.7167668311,
+          "minimum": 1.20162049981,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0700591379995,
+          "field": 13.2269745943,
+          "voltage": 66.2148631451,
+          "minimum": 1.19960199568,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.1,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0560054308809,
+          "field": 6.6353965804,
+          "voltage": 33.2059031835,
+          "minimum": 1.06300390832,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0561892714219,
+          "field": 13.8328571322,
+          "voltage": 69.2803506505,
+          "minimum": 1.0588152789,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.1,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0448514214706,
+          "field": 6.79058403251,
+          "voltage": 34.0337383015,
+          "minimum": 0.924815707142,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0449674460266,
+          "field": 14.1623543281,
+          "voltage": 70.9553241258,
+          "minimum": 0.917796439929,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.1,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0358519744055,
+          "field": 6.8838645138,
+          "voltage": 34.5415662428,
+          "minimum": 0.907916739757,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0359251503009,
+          "field": 14.3566705672,
+          "voltage": 71.948297105,
+          "minimum": 0.899827766501,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.25,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.140111904225,
+          "field": 4.39884452701,
+          "voltage": 21.6187814902,
+          "minimum": 0.945254572343,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.142121031409,
+          "field": 9.03900428343,
+          "voltage": 45.0774285884,
+          "minimum": 0.945784404047,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.25,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0991495476279,
+          "field": 5.2250563364,
+          "voltage": 25.9424129754,
+          "minimum": 1.29620897958,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0999483027972,
+          "field": 10.8300989886,
+          "voltage": 54.141253409,
+          "minimum": 1.29495701282,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.25,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0829578945467,
+          "field": 5.65872376085,
+          "voltage": 28.1887781601,
+          "minimum": 1.30759526774,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0834750800742,
+          "field": 11.7582050995,
+          "voltage": 58.8267460015,
+          "minimum": 1.3058523627,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.25,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0643696027268,
+          "field": 6.21600868022,
+          "voltage": 31.0657884866,
+          "minimum": 1.24962163277,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0646562159779,
+          "field": 12.9440069723,
+          "voltage": 64.8085434149,
+          "minimum": 1.24635250667,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.25,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0525965267006,
+          "field": 6.5584391941,
+          "voltage": 32.8352227287,
+          "minimum": 1.14845043649,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0527786701454,
+          "field": 13.6696360047,
+          "voltage": 68.4697915188,
+          "minimum": 1.14329489698,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.25,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0427010591971,
+          "field": 6.79509153943,
+          "voltage": 34.0659238079,
+          "minimum": 1.06070770664,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0428164234028,
+          "field": 14.1689888337,
+          "voltage": 70.9931635534,
+          "minimum": 1.05293733816,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.25,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0344962824252,
+          "field": 6.99821883463,
+          "voltage": 35.1209915777,
+          "minimum": 1.05761992672,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0345692005287,
+          "field": 14.5926040222,
+          "voltage": 73.13337603,
+          "minimum": 1.04950694864,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.5,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0907049418965,
+          "field": 4.70905111521,
+          "voltage": 23.3926026352,
+          "minimum": 1.03821293526,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.091860055447,
+          "field": 9.71503276586,
+          "voltage": 48.5712476755,
+          "minimum": 1.03337103828,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.5,
+        "G": 0.5,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0762996386613,
+          "field": 5.2713409366,
+          "voltage": 26.2760219511,
+          "minimum": 1.30643691639,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0769501832379,
+          "field": 10.9286498751,
+          "voltage": 54.684041323,
+          "minimum": 1.3054433181,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.5,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0676855039649,
+          "field": 5.64456451612,
+          "voltage": 28.1857457319,
+          "minimum": 1.40622584527,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.068142148515,
+          "field": 11.7261398567,
+          "voltage": 58.6987857427,
+          "minimum": 1.40162809483,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.5,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0557098690525,
+          "field": 6.19200651767,
+          "voltage": 30.9840203132,
+          "minimum": 1.38130318472,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0559789656713,
+          "field": 12.8890308599,
+          "voltage": 64.5516092879,
+          "minimum": 1.37598259933,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.5,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0470437686533,
+          "field": 6.58321221401,
+          "voltage": 32.9841847429,
+          "minimum": 1.33052986521,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0472191756391,
+          "field": 13.7160498339,
+          "voltage": 68.7142336325,
+          "minimum": 1.32379887232,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.5,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.039166266865,
+          "field": 6.91992961493,
+          "voltage": 34.7076286834,
+          "minimum": 1.30848137375,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.039279048684,
+          "field": 14.4243674367,
+          "voltage": 72.2803368341,
+          "minimum": 1.30038717256,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.5,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0322556325612,
+          "field": 7.27919809998,
+          "voltage": 36.5398337057,
+          "minimum": 1.30731625094,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0323275590298,
+          "field": 15.1741801317,
+          "voltage": 76.0522441912,
+          "minimum": 1.29907766257,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 1.0,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0489040348033,
+          "field": 6.19592796504,
+          "voltage": 31.0340134125,
+          "minimum": 1.45883149208,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0492838533512,
+          "field": 12.8574838142,
+          "voltage": 64.4078414365,
+          "minimum": 1.45131286231,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 1.0,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.046928756987,
+          "field": 6.36240465096,
+          "voltage": 31.8775471709,
+          "minimum": 1.56059925788,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0472528561839,
+          "field": 13.2144305458,
+          "voltage": 66.200718966,
+          "minimum": 1.55460213255,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 1.0,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.044983999789,
+          "field": 6.52669652152,
+          "voltage": 32.7099902234,
+          "minimum": 1.66727924102,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0452617797735,
+          "field": 13.5652823278,
+          "voltage": 67.9629716114,
+          "minimum": 1.66256047766,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 1.0,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0409790633859,
+          "field": 6.86511231327,
+          "voltage": 34.4246897762,
+          "minimum": 1.80869540624,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0411816259323,
+          "field": 14.2844504866,
+          "voltage": 71.5751955586,
+          "minimum": 1.80054987146,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 1.0,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.036981036445,
+          "field": 7.20507431497,
+          "voltage": 36.1471108343,
+          "minimum": 1.80810128636,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0371282300873,
+          "field": 15.0028771083,
+          "voltage": 75.1836465615,
+          "minimum": 1.79991645712,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 1.0,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0325031671894,
+          "field": 7.61301085937,
+          "voltage": 38.2124996043,
+          "minimum": 1.80717912966,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0326046522699,
+          "field": 15.8600010932,
+          "voltage": 79.4880664908,
+          "minimum": 1.79903142212,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 1.0,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0279304446365,
+          "field": 8.18133506707,
+          "voltage": 41.0825068539,
+          "minimum": 1.80604283299,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0279979818652,
+          "field": 17.0469600827,
+          "voltage": 85.4453528873,
+          "minimum": 1.79790157622,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 2.0,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0248312392485,
+          "field": 9.64435497832,
+          "voltage": 48.4320347849,
+          "minimum": 2.43636669798,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0249311436966,
+          "field": 20.0816473643,
+          "voltage": 100.65768311,
+          "minimum": 2.42833705069,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 2.0,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.024682401522,
+          "field": 9.67769424933,
+          "voltage": 48.5998640668,
+          "minimum": 2.45906632981,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0247799361098,
+          "field": 20.1517307222,
+          "voltage": 101.009169769,
+          "minimum": 2.45126298035,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 2.0,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0245035680241,
+          "field": 9.71872923445,
+          "voltage": 48.8064140003,
+          "minimum": 2.48651011953,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0245983383346,
+          "field": 20.2379368519,
+          "voltage": 101.441507021,
+          "minimum": 2.4789706609,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 2.0,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0240091894575,
+          "field": 9.83839122591,
+          "voltage": 49.4086127691,
+          "minimum": 2.5633391561,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0240967606949,
+          "field": 20.4890179863,
+          "voltage": 102.700659858,
+          "minimum": 2.5564863893,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 2.0,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0232975213765,
+          "field": 10.030081878,
+          "voltage": 50.3729378513,
+          "minimum": 2.67640529649,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0233757560104,
+          "field": 20.8904786835,
+          "voltage": 104.713781788,
+          "minimum": 2.67044092097,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 2.0,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0221629169501,
+          "field": 10.4009050039,
+          "voltage": 52.2373336802,
+          "minimum": 2.80403436865,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0222283783785,
+          "field": 21.6653892177,
+          "voltage": 108.599043466,
+          "minimum": 2.79589922223,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 2.0,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0205525464863,
+          "field": 11.1460726399,
+          "voltage": 55.980846612,
+          "minimum": 2.80362692146,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0206034039695,
+          "field": 23.2194500525,
+          "voltage": 116.389380247,
+          "minimum": 2.79541313414,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.1,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.181663840812,
+          "field": 3.85213455677,
+          "voltage": 18.5755870218,
+          "minimum": 0.9803070238,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.185049047213,
+          "field": 7.84512002658,
+          "voltage": 38.9458705897,
+          "minimum": 0.987301537929,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.1,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.114218825627,
+          "field": 4.53315446886,
+          "voltage": 22.3454598795,
+          "minimum": 1.29318477034,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.115425623878,
+          "field": 9.36935998519,
+          "voltage": 46.7588589755,
+          "minimum": 1.29465287204,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.1,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0925372534515,
+          "field": 4.87618888962,
+          "voltage": 24.1810692383,
+          "minimum": 1.29206793456,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0933038088082,
+          "field": 10.1169698966,
+          "voltage": 50.5613683695,
+          "minimum": 1.29208714253,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.1,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.069602007977,
+          "field": 5.29684306187,
+          "voltage": 26.4130079807,
+          "minimum": 1.20273231757,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0700208949207,
+          "field": 11.0248205523,
+          "voltage": 55.1699752345,
+          "minimum": 1.19983103891,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.1,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0559004567508,
+          "field": 5.5314070314,
+          "voltage": 27.6625650673,
+          "minimum": 1.06534242447,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0561651115062,
+          "field": 11.5283530769,
+          "voltage": 57.7285750538,
+          "minimum": 1.05932737827,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.1,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0447851664289,
+          "field": 5.65936947429,
+          "voltage": 28.3637308256,
+          "minimum": 0.928762468379,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0449521988417,
+          "field": 11.8022382401,
+          "voltage": 59.1297038272,
+          "minimum": 0.918679535527,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.1,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0358101860359,
+          "field": 5.73712093875,
+          "voltage": 28.8016497988,
+          "minimum": 0.91247911489,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.035915534215,
+          "field": 11.9641445286,
+          "voltage": 59.9641526635,
+          "minimum": 0.900855798848,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.25,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.138974942201,
+          "field": 3.69645661341,
+          "voltage": 18.0184922151,
+          "minimum": 0.945059663382,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.141855713113,
+          "field": 7.54787122949,
+          "voltage": 37.5647538279,
+          "minimum": 0.945700659218,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.25,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0986947042759,
+          "field": 4.36993274691,
+          "voltage": 21.6094452556,
+          "minimum": 1.29693197526,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0998431763622,
+          "field": 9.03288317368,
+          "voltage": 45.1125450575,
+          "minimum": 1.29509247165,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.6,
+        "G": 0.25,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.082663046999,
+          "field": 4.72602613829,
+          "voltage": 23.4806706664,
+          "minimum": 1.30857757229,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0834070542321,
+          "field": 9.80367677504,
+          "voltage": 49.0168187211,
+          "minimum": 1.3060501612,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.6,
+        "G": 0.25,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.064206064783,
+          "field": 5.18512401673,
+          "voltage": 25.8815823467,
+          "minimum": 1.25145143589,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0646185348365,
+          "field": 10.7892171635,
+          "voltage": 54.0032556843,
+          "minimum": 1.24674718142,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.25,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0524925609131,
+          "field": 5.46787535907,
+          "voltage": 27.3621830749,
+          "minimum": 1.1513431418,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0527547282774,
+          "field": 11.3926101478,
+          "voltage": 57.0571385076,
+          "minimum": 1.14393488242,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.25,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0426351961574,
+          "field": 5.6637475443,
+          "voltage": 28.3971856755,
+          "minimum": 1.06508318721,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0428012611052,
+          "field": 11.8080577892,
+          "voltage": 59.1643795635,
+          "minimum": 1.05391913824,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.25,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0344546469698,
+          "field": 5.83300176638,
+          "voltage": 29.2897334043,
+          "minimum": 1.0621978784,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0345596175965,
+          "field": 12.161031517,
+          "voltage": 60.9541883525,
+          "minimum": 1.05053905741,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.5,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0900553213937,
+          "field": 3.94848484273,
+          "voltage": 19.541946026,
+          "minimum": 1.0410277148,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0917069758986,
+          "field": 8.10790299789,
+          "voltage": 40.498437809,
+          "minimum": 1.0340005356,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.6,
+        "G": 0.5,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0759306731621,
+          "field": 4.40801701587,
+          "voltage": 21.9218196051,
+          "minimum": 1.30706157628,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0768643730392,
+          "field": 9.11470673458,
+          "voltage": 45.5812754359,
+          "minimum": 1.30556608378,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.6,
+        "G": 0.5,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0674258413133,
+          "field": 4.71476791324,
+          "voltage": 23.5055797576,
+          "minimum": 1.40883320576,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0680820000788,
+          "field": 9.77716860613,
+          "voltage": 48.923220434,
+          "minimum": 1.40220194034,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.6,
+        "G": 0.5,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.055556528277,
+          "field": 5.16621181522,
+          "voltage": 25.8329815137,
+          "minimum": 1.38430302376,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0559435617063,
+          "field": 10.7438985844,
+          "voltage": 53.7984066091,
+          "minimum": 1.3766474303,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.5,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0469437254998,
+          "field": 5.4896967432,
+          "voltage": 27.5012915738,
+          "minimum": 1.33432040714,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0471961093973,
+          "field": 11.4318350107,
+          "voltage": 57.2679376726,
+          "minimum": 1.32464586878,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.5,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0391019073528,
+          "field": 5.76890825669,
+          "voltage": 28.9434554411,
+          "minimum": 1.31304473769,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0392642220803,
+          "field": 12.0214031517,
+          "voltage": 60.2424775565,
+          "minimum": 1.30141337933,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.5,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0322145742867,
+          "field": 6.06816742785,
+          "voltage": 30.4810484318,
+          "minimum": 1.31196818064,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.032318105026,
+          "field": 12.6461565203,
+          "voltage": 63.3907943859,
+          "minimum": 1.30012755837,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 1.0,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0486896180997,
+          "field": 5.17837364978,
+          "voltage": 25.9306952352,
+          "minimum": 1.46313109694,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0492336218016,
+          "field": 10.721966416,
+          "voltage": 53.70571137,
+          "minimum": 1.45229961331,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 1.0,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0467453536961,
+          "field": 5.31494079979,
+          "voltage": 26.6259664421,
+          "minimum": 1.56404185124,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0472100511008,
+          "field": 11.0183387856,
+          "voltage": 55.1959593384,
+          "minimum": 1.55538734708,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 1.0,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0448265196343,
+          "field": 5.45001981259,
+          "voltage": 27.3136389907,
+          "minimum": 1.6699979494,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0452251295502,
+          "field": 11.3098043395,
+          "voltage": 56.6615213378,
+          "minimum": 1.6631768389,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 1.0,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0408639229829,
+          "field": 5.72903375553,
+          "voltage": 28.7340641501,
+          "minimum": 1.81325178516,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0411549387898,
+          "field": 11.9076267468,
+          "voltage": 59.6675199902,
+          "minimum": 1.80158779725,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 1.0,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0368972300049,
+          "field": 6.01021430631,
+          "voltage": 30.1653759843,
+          "minimum": 1.81269163571,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0371088553871,
+          "field": 12.5052672406,
+          "voltage": 62.6725451086,
+          "minimum": 1.8009562296,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 1.0,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0324453173592,
+          "field": 6.34872644657,
+          "voltage": 31.8867939601,
+          "minimum": 1.81177943523,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0325913027242,
+          "field": 13.2188212304,
+          "voltage": 66.2595963582,
+          "minimum": 1.80006954396,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 1.0,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0278919171071,
+          "field": 6.8219532582,
+          "voltage": 34.2843334667,
+          "minimum": 1.81064421416,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0279891015764,
+          "field": 14.2077450487,
+          "voltage": 71.2266831996,
+          "minimum": 1.79894196729,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 2.0,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0247745385796,
+          "field": 8.04489654245,
+          "voltage": 40.4339548275,
+          "minimum": 2.44095088772,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0249179701966,
+          "field": 16.7384609941,
+          "voltage": 83.9154396192,
+          "minimum": 2.429391167,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 2.0,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0246270336848,
+          "field": 8.07255616684,
+          "voltage": 40.5734539685,
+          "minimum": 2.46352249606,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0247670766744,
+          "field": 16.7968009223,
+          "voltage": 84.2081554321,
+          "minimum": 2.45228717525,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 2.0,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0244497558065,
+          "field": 8.10661260192,
+          "voltage": 40.74519171,
+          "minimum": 2.49081690096,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.024585845108,
+          "field": 16.8685680628,
+          "voltage": 84.568229926,
+          "minimum": 2.47995997414,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 2.0,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0239594333119,
+          "field": 8.20599221642,
+          "voltage": 41.246192918,
+          "minimum": 2.56725674749,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0240852205779,
+          "field": 17.077628301,
+          "voltage": 85.6170697463,
+          "minimum": 2.55738498364,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 2.0,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0232530353534,
+          "field": 8.36536036491,
+          "voltage": 42.0491863294,
+          "minimum": 2.67981841878,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0233654507341,
+          "field": 17.4119840688,
+          "voltage": 87.2943006342,
+          "minimum": 2.67122224626,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 2.0,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0221256573714,
+          "field": 8.67403926388,
+          "voltage": 43.6032101416,
+          "minimum": 2.80863384785,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.022219760327,
+          "field": 18.0575561595,
+          "voltage": 90.5320623111,
+          "minimum": 2.79694337577,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 2.0,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0205235701077,
+          "field": 9.29502927836,
+          "voltage": 46.7259836252,
+          "minimum": 2.80819640539,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0205967122618,
+          "field": 19.3525781729,
+          "voltage": 97.0253036463,
+          "minimum": 2.79646777184,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 0.1,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.179200246112,
+          "field": 3.13334095209,
+          "voltage": 14.8051648986,
+          "minimum": 0.975496122,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.184479554209,
+          "field": 6.30238011067,
+          "voltage": 31.1274611786,
+          "minimum": 0.986093514432,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 0.1,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.113338917939,
+          "field": 3.65036401167,
+          "voltage": 17.8316973127,
+          "minimum": 1.29221434756,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.115222754772,
+          "field": 7.50745628173,
+          "voltage": 37.3841247968,
+          "minimum": 1.29436468106,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 0.1,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0919781027904,
+          "field": 3.91603654164,
+          "voltage": 19.3063800828,
+          "minimum": 1.29211207168,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0931749694062,
+          "field": 8.1011359206,
+          "voltage": 40.4293016264,
+          "minimum": 1.2920424056,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.1,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0692963499642,
+          "field": 4.24418509525,
+          "voltage": 21.1037247205,
+          "minimum": 1.20486370264,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0699505007465,
+          "field": 8.82322728822,
+          "voltage": 44.1219522208,
+          "minimum": 1.2002757617,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.1,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0557073085278,
+          "field": 4.42787594939,
+          "voltage": 22.1159407871,
+          "minimum": 1.06972177103,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0561206393178,
+          "field": 9.22407180891,
+          "voltage": 46.174875785,
+          "minimum": 1.06029446502,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.1,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0446632508618,
+          "field": 4.52829159889,
+          "voltage": 22.6934698241,
+          "minimum": 0.936093544241,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0449241322994,
+          "field": 9.44218720209,
+          "voltage": 47.3037312308,
+          "minimum": 0.920330155311,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.1,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.035733287805,
+          "field": 4.59055115869,
+          "voltage": 23.0654742872,
+          "minimum": 0.920932487009,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0358978330587,
+          "field": 9.57170378737,
+          "voltage": 47.9816670641,
+          "minimum": 0.902770424251,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.136902991878,
+          "field": 3.00137224366,
+          "voltage": 14.420344364,
+          "minimum": 0.944905373069,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.141368340827,
+          "field": 6.06070454114,
+          "voltage": 30.0516066629,
+          "minimum": 0.945557540978,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.097860267181,
+          "field": 3.51869528206,
+          "voltage": 17.2740977097,
+          "minimum": 1.29838804684,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.099649788247,
+          "field": 7.23766423215,
+          "voltage": 36.0817959286,
+          "minimum": 1.29536077462,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0821214574048,
+          "field": 3.79592749271,
+          "voltage": 18.769599492,
+          "minimum": 1.31048999472,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.083281882196,
+          "field": 7.85045918528,
+          "voltage": 39.2047720165,
+          "minimum": 1.30643442227,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0639053947302,
+          "field": 4.15552274795,
+          "voltage": 20.6949930743,
+          "minimum": 1.25490416245,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0645491854228,
+          "field": 8.63506009531,
+          "voltage": 43.1963446368,
+          "minimum": 1.24749604259,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0523013432649,
+          "field": 4.37794693785,
+          "voltage": 21.8882565722,
+          "minimum": 1.15674181512,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0527106613867,
+          "field": 9.11589231297,
+          "voltage": 45.6437167494,
+          "minimum": 1.14513688627,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0425140304469,
+          "field": 4.53271720942,
+          "voltage": 22.730038284,
+          "minimum": 1.07320284956,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0427733523134,
+          "field": 9.44727734174,
+          "voltage": 47.3361313387,
+          "minimum": 1.05575145633,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0343780410188,
+          "field": 4.66812264787,
+          "voltage": 23.4636438842,
+          "minimum": 1.07067888962,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0345419780394,
+          "field": 9.72962412069,
+          "voltage": 48.7773491401,
+          "minimum": 1.05246060189,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0888786651523,
+          "field": 3.19383475692,
+          "voltage": 15.7043682311,
+          "minimum": 1.04630037499,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0914262102478,
+          "field": 6.50391744899,
+          "voltage": 32.431246462,
+          "minimum": 1.03516459107,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0752565605164,
+          "field": 3.54853906381,
+          "voltage": 17.5744711968,
+          "minimum": 1.30832074313,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0767066692132,
+          "field": 7.30272096025,
+          "voltage": 36.4810925163,
+          "minimum": 1.30579812257,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0669501504235,
+          "field": 3.78777379687,
+          "voltage": 18.8299719136,
+          "minimum": 1.41372445918,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.067971390651,
+          "field": 7.82959913486,
+          "voltage": 39.1492313193,
+          "minimum": 1.40327784406,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0552749916247,
+          "field": 4.14202734429,
+          "voltage": 20.6849730455,
+          "minimum": 1.38990421312,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0558784235974,
+          "field": 8.59955581714,
+          "voltage": 43.0462104297,
+          "minimum": 1.37789323782,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0467598704375,
+          "field": 4.39715558199,
+          "voltage": 22.02165567,
+          "minimum": 1.34136861176,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.047153661941,
+          "field": 9.14809225028,
+          "voltage": 45.8228794811,
+          "minimum": 1.32622894659,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0389835633802,
+          "field": 4.61851903195,
+          "voltage": 23.1840358684,
+          "minimum": 1.32150693444,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0392369341185,
+          "field": 9.61874427539,
+          "voltage": 48.2066845126,
+          "minimum": 1.30332625711,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0321390512368,
+          "field": 4.85775910071,
+          "voltage": 24.4298545113,
+          "minimum": 1.32042812173,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0323007038907,
+          "field": 10.1184372388,
+          "voltage": 50.7328692858,
+          "minimum": 1.30208102778,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 1.0,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0482996872859,
+          "field": 4.16465541146,
+          "voltage": 20.8451071996,
+          "minimum": 1.47105620239,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0491414100918,
+          "field": 8.58841795443,
+          "voltage": 43.0119882098,
+          "minimum": 1.454116911,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 1.0,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0464110099349,
+          "field": 4.27080745532,
+          "voltage": 21.3902077023,
+          "minimum": 1.57041237465,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.047131426727,
+          "field": 8.82393388091,
+          "voltage": 44.1985973676,
+          "minimum": 1.55683491557,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 1.0,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0445388978178,
+          "field": 4.37623364327,
+          "voltage": 21.9315567324,
+          "minimum": 1.67504838151,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0451577808449,
+          "field": 9.05577547501,
+          "voltage": 45.366678219,
+          "minimum": 1.66431425623,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 1.0,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0406530616187,
+          "field": 4.59510582532,
+          "voltage": 23.0554303086,
+          "minimum": 1.82169499647,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0411058675118,
+          "field": 9.53186558817,
+          "voltage": 47.76534643,
+          "minimum": 1.80352268793,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 1.0,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0367434888003,
+          "field": 4.81697221555,
+          "voltage": 24.194481278,
+          "minimum": 1.8210937555,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0370732159353,
+          "field": 10.0084506695,
+          "voltage": 50.1664329759,
+          "minimum": 1.80289295119,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 1.0,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0323390632506,
+          "field": 5.08570191781,
+          "voltage": 25.5719112741,
+          "minimum": 1.82029925144,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0325667396058,
+          "field": 10.578258822,
+          "voltage": 53.0361767077,
+          "minimum": 1.80200120656,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 1.0,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0278210970941,
+          "field": 5.46375477304,
+          "voltage": 27.4984763674,
+          "minimum": 1.81916049456,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0279727589607,
+          "field": 11.3691146216,
+          "voltage": 57.013865696,
+          "minimum": 1.80087583184,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 2.0,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0246708593556,
+          "field": 6.44758467977,
+          "voltage": 32.4545597261,
+          "minimum": 2.44938908212,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0248937562943,
+          "field": 13.3963802858,
+          "voltage": 67.1823320678,
+          "minimum": 2.43133221741,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 2.0,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0245257689243,
+          "field": 6.46953677693,
+          "voltage": 32.5656440871,
+          "minimum": 2.47172747768,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0247434387991,
+          "field": 13.4429616449,
+          "voltage": 67.4162322006,
+          "minimum": 2.45417328859,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 2.0,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0243513108713,
+          "field": 6.49658314802,
+          "voltage": 32.7024782788,
+          "minimum": 2.49874958999,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0245628789973,
+          "field": 13.5002727554,
+          "voltage": 67.7039958541,
+          "minimum": 2.48178203471,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 2.0,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0238683494468,
+          "field": 6.57560430361,
+          "voltage": 33.1020867694,
+          "minimum": 2.57447921416,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0240640033173,
+          "field": 13.6672712933,
+          "voltage": 68.5424214751,
+          "minimum": 2.55904041762,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 2.0,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.023171533903,
+          "field": 6.70256799442,
+          "voltage": 33.7436106269,
+          "minimum": 2.68611860071,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0233465002702,
+          "field": 13.9344788415,
+          "voltage": 69.8836934157,
+          "minimum": 2.67266220805,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 2.0,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0220573262103,
+          "field": 6.94903658846,
+          "voltage": 34.9873765148,
+          "minimum": 2.81713085673,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0222039087905,
+          "field": 14.4506788277,
+          "voltage": 72.4740246921,
+          "minimum": 2.79888114413,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 2.0,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.02047037463,
+          "field": 7.44588798648,
+          "voltage": 37.4902556206,
+          "minimum": 2.81657498014,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0205844009832,
+          "field": 15.4866858706,
+          "voltage": 77.6706294521,
+          "minimum": 2.79842478015,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.9,
+        "G": 0.1,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.176201225406,
+          "field": 2.66182201032,
+          "voltage": 12.2842484573,
+          "minimum": 0.969965151613,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.183783928073,
+          "field": 5.27845635868,
+          "voltage": 25.9095056744,
+          "minimum": 0.984634834534,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.9,
+        "G": 0.1,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.112265338145,
+          "field": 3.06563484204,
+          "voltage": 14.8151282902,
+          "minimum": 1.29122231294,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.114974876013,
+          "field": 6.26827014944,
+          "voltage": 31.1296378651,
+          "minimum": 1.29403124144,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.9,
+        "G": 0.1,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0912955556554,
+          "field": 3.27837139838,
+          "voltage": 16.0498461401,
+          "minimum": 1.29232124779,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0930175330442,
+          "field": 6.75855393036,
+          "voltage": 33.6705029678,
+          "minimum": 1.2920061112,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.1,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0689230924881,
+          "field": 3.54350138733,
+          "voltage": 17.5591987996,
+          "minimum": 1.20758655077,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0698644763575,
+          "field": 7.35607079435,
+          "voltage": 36.7536082911,
+          "minimum": 1.20083781897,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.1,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0554714013986,
+          "field": 3.6926313697,
+          "voltage": 18.4152944905,
+          "minimum": 1.0751709661,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0560662908813,
+          "field": 7.6881146052,
+          "voltage": 38.4705753231,
+          "minimum": 1.06149507981,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.1,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0445143284921,
+          "field": 3.77437422821,
+          "voltage": 18.9133266421,
+          "minimum": 0.945133163933,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0448898321054,
+          "field": 7.86888693136,
+          "voltage": 39.4194400153,
+          "minimum": 0.922365991001,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.1,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0356393479892,
+          "field": 3.82634804492,
+          "voltage": 19.2452994227,
+          "minimum": 0.931328349227,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0358762001309,
+          "field": 7.97682509563,
+          "voltage": 39.9950052435,
+          "minimum": 0.905126648714,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.134408488454,
+          "field": 2.54468277354,
+          "voltage": 12.0254254794,
+          "minimum": 0.945072691685,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.140774525731,
+          "field": 5.0731821284,
+          "voltage": 25.0427012379,
+          "minimum": 0.945401941123,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0968455784541,
+          "field": 2.95489461039,
+          "voltage": 14.3824970483,
+          "minimum": 1.30036696056,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0994136707582,
+          "field": 6.04284874184,
+          "voltage": 30.0594806895,
+          "minimum": 1.29570740761,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0814616401176,
+          "field": 3.17835571219,
+          "voltage": 15.6266976414,
+          "minimum": 1.31298600879,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0831289940086,
+          "field": 6.54963208052,
+          "voltage": 32.661469597,
+          "minimum": 1.30692213608,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0635385830079,
+          "field": 3.47036735234,
+          "voltage": 17.235420599,
+          "minimum": 1.25924244833,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0644644561171,
+          "field": 7.19959665108,
+          "voltage": 35.9902373534,
+          "minimum": 1.24842938006,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0520679276485,
+          "field": 3.65195055625,
+          "voltage": 18.2384839609,
+          "minimum": 1.16343606612,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0526568151822,
+          "field": 7.59839395268,
+          "voltage": 38.0340790217,
+          "minimum": 1.14662429042,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0423660746138,
+          "field": 3.77900969363,
+          "voltage": 18.9538194814,
+          "minimum": 1.08320513098,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0427392475376,
+          "field": 7.87357505474,
+          "voltage": 39.4512044881,
+          "minimum": 1.05800933293,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0342844775313,
+          "field": 3.89187763269,
+          "voltage": 19.5849546165,
+          "minimum": 1.08110759547,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0345204213992,
+          "field": 8.10884641358,
+          "voltage": 40.6618025383,
+          "minimum": 1.05482488519,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0874736778847,
+          "field": 2.69626019213,
+          "voltage": 13.1597431462,
+          "minimum": 1.05289943509,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0910848712073,
+          "field": 5.43770657793,
+          "voltage": 27.0589007193,
+          "minimum": 1.03659633137,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0744416344623,
+          "field": 2.97924217607,
+          "voltage": 14.6838850474,
+          "minimum": 1.31004963446,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0765143846713,
+          "field": 6.09668365996,
+          "voltage": 30.4170483467,
+          "minimum": 1.30609215187,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0663728395774,
+          "field": 3.172493135,
+          "voltage": 15.7181540615,
+          "minimum": 1.41983791977,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0678364085646,
+          "field": 6.53262346559,
+          "voltage": 32.6349541237,
+          "minimum": 1.40460982162,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0549322020608,
+          "field": 3.46081663355,
+          "voltage": 17.2565187693,
+          "minimum": 1.39685869267,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0557988753492,
+          "field": 7.17078790564,
+          "voltage": 35.8791841108,
+          "minimum": 1.37943343146,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0465357035395,
+          "field": 3.66975908474,
+          "voltage": 18.3722167062,
+          "minimum": 1.35007280408,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0471018082533,
+          "field": 7.62607157035,
+          "voltage": 38.1941400687,
+          "minimum": 1.32818191788,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0388391517396,
+          "field": 3.85222480406,
+          "voltage": 19.3494624983,
+          "minimum": 1.33192365856,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0392035931615,
+          "field": 8.01727554379,
+          "voltage": 40.1849127182,
+          "minimum": 1.30568171441,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0320468473607,
+          "field": 4.05144504284,
+          "voltage": 20.4035132307,
+          "minimum": 1.33065999157,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0322794405545,
+          "field": 8.43358866761,
+          "voltage": 42.297763955,
+          "minimum": 1.3044837421,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0478313291218,
+          "field": 3.49251654948,
+          "voltage": 17.4725308204,
+          "minimum": 1.48075975759,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0490291609214,
+          "field": 7.16800634593,
+          "voltage": 35.8912782693,
+          "minimum": 1.45633922571,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0460080396151,
+          "field": 3.57793465459,
+          "voltage": 17.9157326611,
+          "minimum": 1.57825561242,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0470356376845,
+          "field": 7.3626742824,
+          "voltage": 36.8744621781,
+          "minimum": 1.55860754171,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0441913203569,
+          "field": 3.66318611702,
+          "voltage": 18.3580459689,
+          "minimum": 1.68129997525,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0450756773342,
+          "field": 7.55453185123,
+          "voltage": 37.8434339556,
+          "minimum": 1.66570897978,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0403972583232,
+          "field": 3.84126631297,
+          "voltage": 19.2819794667,
+          "minimum": 1.83206662739,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0410459916209,
+          "field": 7.94908297235,
+          "voltage": 39.8361010901,
+          "minimum": 1.80589722885,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0365565189543,
+          "field": 4.02307851629,
+          "voltage": 20.2250115147,
+          "minimum": 1.83142703493,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0370297046823,
+          "field": 8.34469451412,
+          "voltage": 41.8340304239,
+          "minimum": 1.80527651802,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0322096151685,
+          "field": 4.24493926722,
+          "voltage": 21.3730400022,
+          "minimum": 1.83068724296,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0325367391022,
+          "field": 8.81849329579,
+          "voltage": 44.2256025556,
+          "minimum": 1.80437717922,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.0277347194759,
+          "field": 4.55946884533,
+          "voltage": 22.9870439864,
+          "minimum": 1.82962263983,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0279527935445,
+          "field": 9.47726559453,
+          "voltage": 47.5444585589,
+          "minimum": 1.80325301416,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 2.0,
+        "B": 10.0,
+        "mmff": {
+          "mount": -0.0245453504919,
+          "field": 5.38479111629,
+          "voltage": 27.1535688309,
+          "minimum": 2.45970080429,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0248642266425,
+          "field": 11.1694026264,
+          "voltage": 56.0359435321,
+          "minimum": 2.4337049333,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.9,
+        "G": 2.0,
+        "B": 50.0,
+        "mmff": {
+          "mount": -0.0244031439427,
+          "field": 5.40291292507,
+          "voltage": 27.2456329707,
+          "minimum": 2.48175839299,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0247146094471,
+          "field": 11.2081297544,
+          "voltage": 56.2305874828,
+          "minimum": 2.45647909826,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.9,
+        "G": 2.0,
+        "B": 100.0,
+        "mmff": {
+          "mount": -0.0242320569583,
+          "field": 5.42525732101,
+          "voltage": 27.3591149653,
+          "minimum": 2.50845235584,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0245348665113,
+          "field": 11.2557863787,
+          "voltage": 56.4700945917,
+          "minimum": 2.4840098207,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.9,
+        "G": 2.0,
+        "B": 250.0,
+        "mmff": {
+          "mount": -0.0237579105086,
+          "field": 5.49063701649,
+          "voltage": 27.6909510475,
+          "minimum": 2.58332464629,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0240381182879,
+          "field": 11.3947025286,
+          "voltage": 57.1681386209,
+          "minimum": 2.56106515645,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.9,
+        "G": 2.0,
+        "B": 500.0,
+        "mmff": {
+          "mount": -0.0230726009138,
+          "field": 5.59592330237,
+          "voltage": 28.2247062857,
+          "minimum": 2.69384777192,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0233233745246,
+          "field": 11.6171001866,
+          "voltage": 58.2853617928,
+          "minimum": 2.67442422258,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.9,
+        "G": 2.0,
+        "B": 1000.0,
+        "mmff": {
+          "mount": -0.0219742602654,
+          "field": 5.80085968363,
+          "voltage": 29.2617542133,
+          "minimum": 2.82754538948,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0221845582082,
+          "field": 12.0470155328,
+          "voltage": 60.4441242505,
+          "minimum": 2.80126038274,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.9,
+        "G": 2.0,
+        "B": 2000.0,
+        "mmff": {
+          "mount": -0.020405611942,
+          "field": 6.21499433222,
+          "voltage": 31.3521969338,
+          "minimum": 2.82684844189,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0205693669538,
+          "field": 12.9103628067,
+          "voltage": 64.776724491,
+          "minimum": 2.80082761258,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      }
+    ],
+    "waived": [
+      {
+        "v": 0.25,
+        "G": 0.1,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.491606689071,
+          "field": 7.95052388799,
+          "voltage": 38.9324268525,
+          "minimum": 0.518035603804,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.498065078905,
+          "field": 16.4105860055,
+          "voltage": 81.7782811864,
+          "minimum": 0.517691921649,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.25,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.198069104094,
+          "field": 7.28519899808,
+          "voltage": 36.1688929984,
+          "minimum": 0.670970720879,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.199553263792,
+          "field": 15.0734214555,
+          "voltage": 75.3559635815,
+          "minimum": 0.669344967725,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 0.5,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0994864988233,
+          "field": 8.78579459861,
+          "voltage": 43.9058038261,
+          "minimum": 0.921974848758,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0998814936015,
+          "field": 18.2590992224,
+          "voltage": 91.4218271517,
+          "minimum": 0.920049716375,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 1.0,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0498693897333,
+          "field": 12.2290896975,
+          "voltage": 61.2741491431,
+          "minimum": 1.42243830112,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0499699121342,
+          "field": 25.47402394,
+          "voltage": 127.624201587,
+          "minimum": 1.42043311306,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.25,
+        "G": 2.0,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0249671830144,
+          "field": 19.2400210006,
+          "voltage": 96.4687573285,
+          "minimum": 2.42271317854,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.024992447594,
+          "field": 40.1138406017,
+          "voltage": 201.00118076,
+          "minimum": 2.42068690137,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.1,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.478653626789,
+          "field": 5.07824724003,
+          "voltage": 24.029178673,
+          "minimum": 0.518884121922,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.495053031242,
+          "field": 10.3132986731,
+          "voltage": 50.9685576126,
+          "minimum": 0.517845195266,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.25,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.195120761203,
+          "field": 4.62855871818,
+          "voltage": 22.6626978543,
+          "minimum": 0.67429532238,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.198859767182,
+          "field": 9.45868227463,
+          "voltage": 47.1272149166,
+          "minimum": 0.670100048378,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 0.5,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.098695796981,
+          "field": 5.53277345399,
+          "voltage": 27.5337166112,
+          "minimum": 0.925876029998,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0996971732287,
+          "field": 11.4326316212,
+          "voltage": 57.1841942565,
+          "minimum": 0.920945191966,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 1.0,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0496670623223,
+          "field": 7.66463788108,
+          "voltage": 38.3958585169,
+          "minimum": 1.42649492816,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0499230496048,
+          "field": 15.9317562499,
+          "voltage": 79.81210255,
+          "minimum": 1.4213651717,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.4,
+        "G": 2.0,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0249161802439,
+          "field": 12.0352007902,
+          "voltage": 60.394938577,
+          "minimum": 2.42680456417,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.0249806756856,
+          "field": 25.0754490061,
+          "voltage": 125.669447206,
+          "minimum": 2.42162578353,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.1,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.466874047493,
+          "field": 4.13904458331,
+          "voltage": 19.0077162199,
+          "minimum": 0.519852944924,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.492279909763,
+          "field": 8.29038181428,
+          "voltage": 40.6617401531,
+          "minimum": 0.51799630954,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.25,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.192466174742,
+          "field": 3.75665619294,
+          "voltage": 18.1707762818,
+          "minimum": 0.677402317057,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.198223269876,
+          "field": 7.59412542647,
+          "voltage": 37.7206880478,
+          "minimum": 0.670799334311,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 0.5,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0979767894956,
+          "field": 4.45630955449,
+          "voltage": 22.0930509847,
+          "minimum": 0.929482320242,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0995276185773,
+          "field": 9.16102439564,
+          "voltage": 45.7789876653,
+          "minimum": 0.921772320859,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.5,
+        "G": 1.0,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0494817909035,
+          "field": 6.14736887522,
+          "voltage": 30.7879585102,
+          "minimum": 1.4302399789,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0498798711139,
+          "field": 12.753049924,
+          "voltage": 63.8832854778,
+          "minimum": 1.42222613928,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.5,
+        "G": 2.0,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0248692987892,
+          "field": 9.63594238562,
+          "voltage": 48.3896837055,
+          "minimum": 2.43058270021,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0249698196401,
+          "field": 20.0639564134,
+          "voltage": 100.568957208,
+          "minimum": 2.4224941857,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.1,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.452746010089,
+          "field": 3.52359844284,
+          "voltage": 15.6351449981,
+          "minimum": 0.521280989384,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.488900455663,
+          "field": 6.94830560033,
+          "voltage": 33.7689320199,
+          "minimum": 0.51819357277,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.25,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.189306237203,
+          "field": 3.18376796038,
+          "voltage": 15.1841634529,
+          "minimum": 0.681246839924,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.197450052228,
+          "field": 6.35579770993,
+          "voltage": 31.4524360004,
+          "minimum": 0.671656850647,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 0.5,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.097111800506,
+          "field": 3.7437036533,
+          "voltage": 18.4773921134,
+          "minimum": 0.933896515644,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0993211443869,
+          "field": 7.64924563617,
+          "voltage": 38.1807621639,
+          "minimum": 0.922783716555,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.6,
+        "G": 1.0,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0492572533,
+          "field": 5.13860650375,
+          "voltage": 25.7282305434,
+          "minimum": 1.43481736146,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.049827199788,
+          "field": 10.6352899309,
+          "voltage": 53.2698718602,
+          "minimum": 1.42327863276,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.6,
+        "G": 2.0,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0248122515761,
+          "field": 8.03791858048,
+          "voltage": 40.3987593482,
+          "minimum": 2.4352001806,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.024956564435,
+          "field": 16.7237351367,
+          "voltage": 83.8415525367,
+          "minimum": 2.42355608689,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 0.1,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.427645159366,
+          "field": 2.92117103976,
+          "voltage": 12.2436418088,
+          "minimum": 0.524606527672,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.482709665865,
+          "field": 5.61584706041,
+          "voltage": 26.846736998,
+          "minimum": 0.518593101732,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.183722334947,
+          "field": 2.6220594276,
+          "voltage": 12.2111558165,
+          "minimum": 0.688450086558,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.196040080758,
+          "field": 5.12441468566,
+          "voltage": 25.1888391761,
+          "minimum": 0.673243422254,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0955578458589,
+          "field": 3.03819714152,
+          "voltage": 14.8791799745,
+          "minimum": 0.942040770733,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0989432087503,
+          "field": 6.14138220421,
+          "voltage": 30.5905962371,
+          "minimum": 0.924646794339,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 1.0,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0488492603513,
+          "field": 4.1338397868,
+          "voltage": 20.6868575444,
+          "minimum": 1.4432442534,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0497305289199,
+          "field": 8.51959020892,
+          "voltage": 42.6652052186,
+          "minimum": 1.42521642042,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.75,
+        "G": 2.0,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0247079448102,
+          "field": 6.44204872142,
+          "voltage": 32.4265427588,
+          "minimum": 2.44369899666,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0249322006903,
+          "field": 13.3846235351,
+          "voltage": 67.1232959842,
+          "minimum": 2.42551142957,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.9,
+        "G": 0.1,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.398820161823,
+          "field": 2.5286524208,
+          "voltage": 9.98670979947,
+          "minimum": 0.529847428153,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.475201551842,
+          "field": 4.73673107757,
+          "voltage": 22.2058926776,
+          "minimum": 0.519145977404,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.177284891014,
+          "field": 2.25697189564,
+          "voltage": 10.2445269214,
+          "minimum": 0.69745364309,
+          "allowed": false
+        },
+        "alternate": {
+          "mount": -0.194340146858,
+          "field": 4.31021894246,
+          "voltage": 21.0181834879,
+          "minimum": 0.675196232961,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0937233103026,
+          "field": 2.57434189109,
+          "voltage": 12.4980705916,
+          "minimum": 0.952025133909,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0984850549202,
+          "field": 5.13999280116,
+          "voltage": 25.5386590315,
+          "minimum": 0.926925898809,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0483597841268,
+          "field": 3.46781051036,
+          "voltage": 17.3443319499,
+          "minimum": 1.45354477476,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.049612885782,
+          "field": 7.11116710178,
+          "voltage": 35.6042014178,
+          "minimum": 1.42758507513,
+          "allowed": true
+        },
+        "rest": 0.0,
+        "passes": true
+      },
+      {
+        "v": 0.9,
+        "G": 2.0,
+        "B": 0.0,
+        "mmff": {
+          "mount": -0.0245816867928,
+          "field": 5.38022317078,
+          "voltage": 27.1303583846,
+          "minimum": 2.45408367454,
+          "allowed": true
+        },
+        "alternate": {
+          "mount": -0.0249024888919,
+          "field": 11.1596293006,
+          "voltage": 55.9868205021,
+          "minimum": 2.42790154951,
+          "allowed": false
+        },
+        "rest": 0.0,
+        "passes": false
+      }
+    ]
+  },
+  "Q132": {
+    "score": {
+      "free": true,
+      "affine": true,
+      "slope": true,
+      "cost": true,
+      "available": true
+    },
+    "grid": [
+      {
+        "v": 0.25,
+        "G": 0.1,
+        "rigid": {
+          "mmff": {
+            "e": 5.90537596178,
+            "M": 0.102632087412,
+            "voltage": 29.6405064366,
+            "field": 5.89539513622,
+            "available": 0.0444164013046,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 2.83202000914,
+            "M": 0.100605130282,
+            "voltage": 61.6583393391,
+            "field": 12.2973945073,
+            "available": 0.0137669784715,
+            "allowed": false
+          },
+          "passes": false
+        },
+        "affine": {
+          "mmff": {
+            "e": 5.72856915952,
+            "M": 2.43546617122,
+            "voltage": 115.073207817,
+            "field": 22.9414161804,
+            "available": -0.0541849657543,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 2.74177724371,
+            "M": 2.43355651324,
+            "voltage": 240.285199027,
+            "field": 47.9493991025,
+            "available": -0.0839736171737,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.25,
+        "G": 0.25,
+        "rigid": {
+          "mmff": {
+            "e": 5.90537596178,
+            "M": 0.252632087412,
+            "voltage": 34.9122537787,
+            "field": 6.94721020923,
+            "available": 0.0381900712984,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 2.83202000914,
+            "M": 0.250605130282,
+            "voltage": 72.6510759477,
+            "field": 14.4914094296,
+            "available": 0.00754064846535,
+            "allowed": false
+          },
+          "passes": false
+        },
+        "affine": {
+          "mmff": {
+            "e": 5.72856915952,
+            "M": 2.58546617122,
+            "voltage": 120.507662593,
+            "field": 24.0256945185,
+            "available": -0.0604112957604,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 2.74177724371,
+            "M": 2.58355651324,
+            "voltage": 251.639750205,
+            "field": 50.2156277592,
+            "available": -0.0901999471799,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.25,
+        "G": 0.5,
+        "rigid": {
+          "mmff": {
+            "e": 5.90537596178,
+            "M": 0.502632087412,
+            "voltage": 43.6984993489,
+            "field": 8.70023533092,
+            "available": 0.0278128546215,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 2.83202000914,
+            "M": 0.500605130282,
+            "voltage": 90.9723036287,
+            "field": 18.1481009667,
+            "available": -0.00283656821159,
+            "allowed": false
+          },
+          "passes": false
+        },
+        "affine": {
+          "mmff": {
+            "e": 5.72856915952,
+            "M": 2.83546617122,
+            "voltage": 129.565087221,
+            "field": 25.8328250822,
+            "available": -0.0707885124374,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 2.74177724371,
+            "M": 2.83355651324,
+            "voltage": 270.564002167,
+            "field": 53.9926755205,
+            "available": -0.100577163857,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.25,
+        "G": 1.0,
+        "rigid": {
+          "mmff": {
+            "e": 5.90537596178,
+            "M": 1.00263208741,
+            "voltage": 61.2709904893,
+            "field": 12.2062855743,
+            "available": 0.00705842126763,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 2.83202000914,
+            "M": 1.00060513028,
+            "voltage": 127.614758991,
+            "field": 25.4614840409,
+            "available": -0.0235910015655,
+            "allowed": false
+          },
+          "passes": false
+        },
+        "affine": {
+          "mmff": {
+            "e": 5.72856915952,
+            "M": 3.33546617122,
+            "voltage": 147.679936475,
+            "field": 29.4470862094,
+            "available": -0.0915429457912,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 2.74177724371,
+            "M": 3.33355651324,
+            "voltage": 308.412506092,
+            "field": 61.5467710432,
+            "available": -0.121331597211,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.25,
+        "G": 2.0,
+        "rigid": {
+          "mmff": {
+            "e": 5.90537596178,
+            "M": 2.00263208741,
+            "voltage": 96.4159727702,
+            "field": 19.218386061,
+            "available": -0.0344504454401,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 2.83202000914,
+            "M": 2.00060513028,
+            "voltage": 200.899669715,
+            "field": 40.0882501893,
+            "available": -0.0650998682732,
+            "allowed": false
+          },
+          "passes": false
+        },
+        "affine": {
+          "mmff": {
+            "e": 5.72856915952,
+            "M": 4.33546617122,
+            "voltage": 183.909634984,
+            "field": 36.6756084639,
+            "available": -0.133051812499,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 2.74177724371,
+            "M": 4.33355651324,
+            "voltage": 384.109513941,
+            "field": 76.6549620884,
+            "available": -0.162840463918,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.4,
+        "G": 0.1,
+        "rigid": {
+          "mmff": {
+            "e": 9.44628591276,
+            "M": 0.106736492416,
+            "voltage": 18.6200356236,
+            "field": 3.68462196014,
+            "available": 0.0796551316141,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 4.53105349318,
+            "M": 0.10154907249,
+            "voltage": 38.5812175598,
+            "field": 7.68587156706,
+            "available": 0.0307181313406,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 9.16346435893,
+            "M": 3.83912208406,
+            "voltage": 103.729945696,
+            "field": 20.6624096069,
+            "available": -0.0781001799498,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 4.3866707571,
+            "M": 3.83423485638,
+            "voltage": 216.453751945,
+            "field": 43.1860926488,
+            "available": -0.125665252685,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.4,
+        "G": 0.25,
+        "rigid": {
+          "mmff": {
+            "e": 9.44628591276,
+            "M": 0.256736492416,
+            "voltage": 21.9156853973,
+            "field": 4.34200638077,
+            "available": 0.073428801608,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 4.53105349318,
+            "M": 0.25154907249,
+            "voltage": 45.4519486332,
+            "field": 9.05713089347,
+            "available": 0.0244918013344,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 9.16346435893,
+            "M": 3.98912208406,
+            "voltage": 107.127312544,
+            "field": 21.3400835683,
+            "available": -0.084326509956,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 4.3866707571,
+            "M": 3.98423485638,
+            "voltage": 223.550626033,
+            "field": 44.6024855593,
+            "available": -0.131891582692,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.4,
+        "G": 0.5,
+        "rigid": {
+          "mmff": {
+            "e": 9.44628591276,
+            "M": 0.506736492416,
+            "voltage": 27.4084350202,
+            "field": 5.43764708182,
+            "available": 0.063051584931,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 4.53105349318,
+            "M": 0.50154907249,
+            "voltage": 56.9031670888,
+            "field": 11.3425631042,
+            "available": 0.0141145846575,
+            "allowed": false
+          },
+          "passes": false
+        },
+        "affine": {
+          "mmff": {
+            "e": 9.16346435893,
+            "M": 4.23912208406,
+            "voltage": 112.789590625,
+            "field": 22.4695401706,
+            "available": -0.0947037266329,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 4.3866707571,
+            "M": 4.23423485638,
+            "voltage": 235.378749514,
+            "field": 46.9631404101,
+            "available": -0.142268799369,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.4,
+        "G": 1.0,
+        "rigid": {
+          "mmff": {
+            "e": 9.44628591276,
+            "M": 1.00673649242,
+            "voltage": 38.3939342659,
+            "field": 7.62892848393,
+            "available": 0.0422971515772,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 4.53105349318,
+            "M": 1.00154907249,
+            "voltage": 79.8056040001,
+            "field": 15.9134275256,
+            "available": -0.00663984869637,
+            "allowed": false
+          },
+          "passes": false
+        },
+        "affine": {
+          "mmff": {
+            "e": 9.16346435893,
+            "M": 4.73912208406,
+            "voltage": 124.114146787,
+            "field": 24.7284533751,
+            "available": -0.115458159987,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 4.3866707571,
+            "M": 4.73423485638,
+            "voltage": 259.034996476,
+            "field": 51.6844501118,
+            "available": -0.163023232722,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.4,
+        "G": 2.0,
+        "rigid": {
+          "mmff": {
+            "e": 9.44628591276,
+            "M": 2.00673649242,
+            "voltage": 60.3649327573,
+            "field": 12.0114912881,
+            "available": 0.000788284869428,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 4.53105349318,
+            "M": 2.00154907249,
+            "voltage": 125.610477823,
+            "field": 25.0551563683,
+            "available": -0.0481487154041,
+            "allowed": false
+          },
+          "passes": false
+        },
+        "affine": {
+          "mmff": {
+            "e": 9.16346435893,
+            "M": 5.73912208406,
+            "voltage": 146.76325911,
+            "field": 29.2462797841,
+            "available": -0.156967026695,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 4.3866707571,
+            "M": 5.73423485638,
+            "voltage": 306.347490399,
+            "field": 61.127069515,
+            "available": -0.20453209943,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.5,
+        "G": 0.1,
+        "rigid": {
+          "mmff": {
+            "e": 11.8059284906,
+            "M": 0.110524049938,
+            "voltage": 14.9650462858,
+            "field": 2.94769756811,
+            "available": 0.103094340172,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 5.66366810837,
+            "M": 0.102420362194,
+            "voltage": 30.8977130171,
+            "field": 6.14869725365,
+            "available": 0.0420081112443,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 11.4524592995,
+            "M": 4.77588197148,
+            "voltage": 99.9737119257,
+            "field": 19.9027407491,
+            "available": -0.0940940718475,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 5.48319442847,
+            "M": 4.76824723668,
+            "voltage": 208.520842334,
+            "field": 41.5983238309,
+            "available": -0.153469811369,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.5,
+        "G": 0.25,
+        "rigid": {
+          "mmff": {
+            "e": 11.8059284906,
+            "M": 0.260524049938,
+            "voltage": 17.60199687,
+            "field": 3.47360510462,
+            "available": 0.0968680101661,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 5.66366810837,
+            "M": 0.252420362194,
+            "voltage": 36.3944422454,
+            "field": 7.24570471478,
+            "available": 0.0357817812381,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 11.4524592995,
+            "M": 4.92588197148,
+            "voltage": 102.692049465,
+            "field": 20.4448799182,
+            "available": -0.100320401854,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 5.48319442847,
+            "M": 4.91824723668,
+            "voltage": 214.198490727,
+            "field": 42.7314381593,
+            "available": -0.159696141375,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.5,
+        "G": 0.5,
+        "rigid": {
+          "mmff": {
+            "e": 11.8059284906,
+            "M": 0.510524049938,
+            "voltage": 21.9969145104,
+            "field": 4.35011766546,
+            "available": 0.0864907934892,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 5.66366810837,
+            "M": 0.502420362194,
+            "voltage": 45.5556576259,
+            "field": 9.07405048333,
+            "available": 0.0254045645612,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 11.4524592995,
+            "M": 5.17588197148,
+            "voltage": 107.22261203,
+            "field": 21.3484452,
+            "available": -0.110697618531,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 5.48319442847,
+            "M": 5.16824723668,
+            "voltage": 223.661238047,
+            "field": 44.61996204,
+            "available": -0.170073358052,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.5,
+        "G": 1.0,
+        "rigid": {
+          "mmff": {
+            "e": 11.8059284906,
+            "M": 1.01052404994,
+            "voltage": 30.7867497912,
+            "field": 6.10314278714,
+            "available": 0.0657363601353,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 5.66366810837,
+            "M": 1.00242036219,
+            "voltage": 63.878088387,
+            "field": 12.7307420204,
+            "available": 0.00465013120733,
+            "allowed": false
+          },
+          "passes": false
+        },
+        "affine": {
+          "mmff": {
+            "e": 11.4524592995,
+            "M": 5.67588197148,
+            "voltage": 116.283737161,
+            "field": 23.1555757636,
+            "available": -0.131452051884,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 5.48319442847,
+            "M": 5.66824723668,
+            "voltage": 242.586732687,
+            "field": 48.3970098013,
+            "available": -0.190827791406,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.5,
+        "G": 2.0,
+        "rigid": {
+          "mmff": {
+            "e": 11.8059284906,
+            "M": 2.01052404994,
+            "voltage": 48.3664203528,
+            "field": 9.60919303051,
+            "available": 0.0242274934276,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 5.66366810837,
+            "M": 2.00242036219,
+            "voltage": 100.522949909,
+            "field": 20.0441250947,
+            "available": -0.0368587355004,
+            "allowed": false
+          },
+          "passes": false
+        },
+        "affine": {
+          "mmff": {
+            "e": 11.4524592995,
+            "M": 6.67588197148,
+            "voltage": 134.405987423,
+            "field": 26.7698368909,
+            "available": -0.172960918592,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 5.48319442847,
+            "M": 6.66824723668,
+            "voltage": 280.437721969,
+            "field": 55.9511053239,
+            "available": -0.232336658114,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.6,
+        "G": 0.1,
+        "rigid": {
+          "mmff": {
+            "e": 14.1648002644,
+            "M": 0.115152156694,
+            "voltage": 12.5407206826,
+            "field": 2.45641464009,
+            "available": 0.126490950444,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 6.79622322969,
+            "M": 0.103485230022,
+            "voltage": 25.7812895778,
+            "field": 5.12391437804,
+            "available": 0.0532894610008,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 13.740706514,
+            "M": 5.71343282955,
+            "voltage": 97.4861251484,
+            "field": 19.3962948439,
+            "available": -0.110128273302,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 6.57966050175,
+            "M": 5.70244105486,
+            "voltage": 203.23950665,
+            "field": 40.5398112857,
+            "available": -0.181282477314,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.6,
+        "G": 0.25,
+        "rigid": {
+          "mmff": {
+            "e": 14.1648002644,
+            "M": 0.265152156694,
+            "voltage": 14.7385384738,
+            "field": 2.89467092051,
+            "available": 0.120264620438,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 6.79622322969,
+            "M": 0.253485230022,
+            "voltage": 30.362017576,
+            "field": 6.03808726232,
+            "available": 0.0470631309947,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 13.740706514,
+            "M": 5.86343282955,
+            "voltage": 99.7517764815,
+            "field": 19.8480774848,
+            "available": -0.116354603309,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 6.57966050175,
+            "M": 5.85244105486,
+            "voltage": 207.971004578,
+            "field": 41.484073226,
+            "available": -0.18750880732,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.6,
+        "G": 0.5,
+        "rigid": {
+          "mmff": {
+            "e": 14.1648002644,
+            "M": 0.515152156694,
+            "voltage": 18.4015681259,
+            "field": 3.62509805455,
+            "available": 0.109887403761,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 6.79622322969,
+            "M": 0.503485230022,
+            "voltage": 37.9965642398,
+            "field": 7.56170873611,
+            "available": 0.0366859143177,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 13.740706514,
+            "M": 6.11343282955,
+            "voltage": 103.527862037,
+            "field": 20.601048553,
+            "available": -0.126731819986,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 6.57966050175,
+            "M": 6.10244105486,
+            "voltage": 215.856834457,
+            "field": 43.0578431266,
+            "available": -0.197886023997,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.6,
+        "G": 1.0,
+        "rigid": {
+          "mmff": {
+            "e": 14.1648002644,
+            "M": 1.01515215669,
+            "voltage": 25.7276274301,
+            "field": 5.08595232262,
+            "available": 0.0891329704072,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 6.79622322969,
+            "M": 1.00348523002,
+            "voltage": 53.2656575674,
+            "field": 10.6089516837,
+            "available": 0.0159314809639,
+            "allowed": false
+          },
+          "passes": false
+        },
+        "affine": {
+          "mmff": {
+            "e": 13.740706514,
+            "M": 6.61343282955,
+            "voltage": 111.080033147,
+            "field": 22.1069906893,
+            "available": -0.147486253339,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 6.57966050175,
+            "M": 6.60244105486,
+            "voltage": 231.628494217,
+            "field": 46.2053829277,
+            "available": -0.218640457351,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.6,
+        "G": 2.0,
+        "rigid": {
+          "mmff": {
+            "e": 14.1648002644,
+            "M": 2.01515215669,
+            "voltage": 40.3797460385,
+            "field": 8.00766085876,
+            "available": 0.0476241036995,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 6.79622322969,
+            "M": 2.00348523002,
+            "voltage": 83.8038442226,
+            "field": 16.7034375789,
+            "available": -0.0255773857439,
+            "allowed": false
+          },
+          "passes": false
+        },
+        "affine": {
+          "mmff": {
+            "e": 13.740706514,
+            "M": 7.61343282955,
+            "voltage": 126.184375367,
+            "field": 25.118874962,
+            "available": -0.188995120047,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 6.57966050175,
+            "M": 7.60244105486,
+            "voltage": 263.171813737,
+            "field": 52.5004625298,
+            "available": -0.260149324059,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.1,
+        "rigid": {
+          "mmff": {
+            "e": 17.7016634936,
+            "M": 0.123669445915,
+            "voltage": 10.1348960125,
+            "field": 1.96513171207,
+            "available": 0.161506039713,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 8.49494437094,
+            "M": 0.10544545738,
+            "voltage": 20.6737355222,
+            "field": 4.09913150243,
+            "available": 0.0701953055971,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 17.1716761504,
+            "M": 7.12124133905,
+            "voltage": 95.023391975,
+            "field": 18.8898489387,
+            "available": -0.134255112709,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 8.2242516252,
+            "M": 7.1040719469,
+            "voltage": 197.969077048,
+            "field": 39.4812987404,
+            "available": -0.223016675951,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "rigid": {
+          "mmff": {
+            "e": 17.7016634936,
+            "M": 0.273669445915,
+            "voltage": 11.8935810107,
+            "field": 2.31573673641,
+            "available": 0.155279709707,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 8.49494437094,
+            "M": 0.25544545738,
+            "voltage": 24.3384622904,
+            "field": 4.83046980985,
+            "available": 0.0639689755909,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 17.1716761504,
+            "M": 7.27124133905,
+            "voltage": 96.8363571019,
+            "field": 19.2512750514,
+            "available": -0.140481442716,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 8.2242516252,
+            "M": 7.2540719469,
+            "voltage": 201.754424512,
+            "field": 40.2367082927,
+            "available": -0.229243005957,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "rigid": {
+          "mmff": {
+            "e": 17.7016634936,
+            "M": 0.523669445915,
+            "voltage": 14.8247226745,
+            "field": 2.90007844364,
+            "available": 0.14490249303,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 8.49494437094,
+            "M": 0.50544545738,
+            "voltage": 30.4463402375,
+            "field": 6.04936698889,
+            "available": 0.053591758914,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 17.1716761504,
+            "M": 7.52124133905,
+            "voltage": 99.8579656467,
+            "field": 19.853651906,
+            "available": -0.150858659393,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 8.2242516252,
+            "M": 7.5040719469,
+            "voltage": 208.063336952,
+            "field": 41.4957242131,
+            "available": -0.239620222634,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 1.0,
+        "rigid": {
+          "mmff": {
+            "e": 17.7016634936,
+            "M": 1.02366944592,
+            "voltage": 20.6870060021,
+            "field": 4.06876185809,
+            "available": 0.124148059676,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 8.49494437094,
+            "M": 1.00544545738,
+            "voltage": 42.6620961316,
+            "field": 8.48716134696,
+            "available": 0.0328373255601,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 17.1716761504,
+            "M": 8.02124133905,
+            "voltage": 105.901182736,
+            "field": 21.058405615,
+            "available": -0.171613092746,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 8.2242516252,
+            "M": 8.0040719469,
+            "voltage": 220.681161831,
+            "field": 44.013756054,
+            "available": -0.260374655988,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 2.0,
+        "rigid": {
+          "mmff": {
+            "e": 17.7016634936,
+            "M": 2.02366944592,
+            "voltage": 32.4115726573,
+            "field": 6.40612868701,
+            "available": 0.0826391929685,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 8.49494437094,
+            "M": 2.00544545738,
+            "voltage": 67.0936079198,
+            "field": 13.3627500631,
+            "available": -0.00867154114759,
+            "allowed": false
+          },
+          "passes": false
+        },
+        "affine": {
+          "mmff": {
+            "e": 17.1716761504,
+            "M": 9.02124133905,
+            "voltage": 117.987616916,
+            "field": 23.4679130332,
+            "available": -0.213121959454,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 8.2242516252,
+            "M": 9.0040719469,
+            "voltage": 245.916811589,
+            "field": 49.0498197358,
+            "available": -0.301883522695,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.1,
+        "rigid": {
+          "mmff": {
+            "e": 21.2367945369,
+            "M": 0.134075655763,
+            "voltage": 8.54951383213,
+            "field": 1.63760976006,
+            "available": 0.196425400168,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 10.1935316773,
+            "M": 0.10784114973,
+            "voltage": 17.2775688689,
+            "field": 3.41594291869,
+            "available": 0.0870817361868,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 20.6009654624,
+            "M": 8.53082735394,
+            "voltage": 93.4064234633,
+            "field": 18.5522183352,
+            "available": -0.158472537595,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 9.86871317848,
+            "M": 8.50611099377,
+            "voltage": 194.466363397,
+            "field": 38.7756237103,
+            "available": -0.264769112334,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "rigid": {
+          "mmff": {
+            "e": 21.2367945369,
+            "M": 0.284075655763,
+            "voltage": 10.0154436351,
+            "field": 1.92978061368,
+            "available": 0.190199070162,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 10.1935316773,
+            "M": 0.25784114973,
+            "voltage": 20.3316281504,
+            "field": 4.02539150821,
+            "available": 0.0808554061806,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 20.6009654624,
+            "M": 8.68082735394,
+            "voltage": 94.9175977861,
+            "field": 18.8534067625,
+            "available": -0.164698867601,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 9.86871317848,
+            "M": 8.65611099377,
+            "voltage": 197.620943885,
+            "field": 39.4051316705,
+            "available": -0.27099544234,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "rigid": {
+          "mmff": {
+            "e": 21.2367945369,
+            "M": 0.534075655763,
+            "voltage": 12.4586599733,
+            "field": 2.41673203637,
+            "available": 0.179821853485,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 10.1935316773,
+            "M": 0.50784114973,
+            "voltage": 25.421726953,
+            "field": 5.04113915741,
+            "available": 0.0704781895037,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 20.6009654624,
+            "M": 8.93082735394,
+            "voltage": 97.4362216574,
+            "field": 19.3553874746,
+            "available": -0.175076084278,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 9.86871317848,
+            "M": 8.90611099377,
+            "voltage": 202.878578031,
+            "field": 40.4543116042,
+            "available": -0.281372659017,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "rigid": {
+          "mmff": {
+            "e": 21.2367945369,
+            "M": 1.03407565576,
+            "voltage": 17.3450926499,
+            "field": 3.39063488175,
+            "available": 0.159067420131,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 10.1935316773,
+            "M": 1.00784114973,
+            "voltage": 35.6019245581,
+            "field": 7.0726344558,
+            "available": 0.0497237561498,
+            "allowed": true
+          },
+          "passes": true
+        },
+        "affine": {
+          "mmff": {
+            "e": 20.6009654624,
+            "M": 9.43082735394,
+            "voltage": 102.4734694,
+            "field": 20.3593488988,
+            "available": -0.195830517632,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 9.86871317848,
+            "M": 9.40611099377,
+            "voltage": 213.393846323,
+            "field": 42.5526714716,
+            "available": -0.302127092371,
+            "allowed": false
+          },
+          "passes": false
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 2.0,
+        "rigid": {
+          "mmff": {
+            "e": 21.2367945369,
+            "M": 2.03407565576,
+            "voltage": 27.1179580029,
+            "field": 5.3384405725,
+            "available": 0.117558553423,
+            "allowed": true
+          },
+          "alternate": {
+            "e": 10.1935316773,
+            "M": 2.00784114973,
+            "voltage": 55.9623197683,
+            "field": 11.1356250526,
+            "available": 0.00821488944206,
+            "allowed": false
+          },
+          "passes": false
+        },
+        "affine": {
+          "mmff": {
+            "e": 20.6009654624,
+            "M": 10.4308273539,
+            "voltage": 112.547964885,
+            "field": 22.3672717473,
+            "available": -0.237339384339,
+            "allowed": false
+          },
+          "alternate": {
+            "e": 9.86871317848,
+            "M": 10.4061109938,
+            "voltage": 234.424382907,
+            "field": 46.7493912064,
+            "available": -0.343635959078,
+            "allowed": false
+          },
+          "passes": false
+        }
+      }
+    ]
+  },
+  "Q133": {
+    "score": {
+      "five": true,
+      "twenty": false,
+      "transfer": true,
+      "across": true,
+      "two": true
+    },
+    "effects": [
+      {
+        "v": 0.5,
+        "G": 0.5,
+        "B": 10.0,
+        "five": false,
+        "twenty": false,
+        "drift": false,
+        "across": {
+          "mmff": 871.301737349,
+          "alternate": 425.768812623
+        },
+        "two": {
+          "mmff": 22.078426425,
+          "alternate": 13.9944615455
+        }
+      },
+      {
+        "v": 0.6,
+        "G": 0.25,
+        "B": 50.0,
+        "five": false,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1040.8637027,
+          "alternate": 510.545041451
+        },
+        "two": {
+          "mmff": 25.0402068859,
+          "alternate": 16.5887401796
+        }
+      },
+      {
+        "v": 0.6,
+        "G": 0.25,
+        "B": 100.0,
+        "five": false,
+        "twenty": false,
+        "drift": false,
+        "across": {
+          "mmff": 1040.8637027,
+          "alternate": 510.545041451
+        },
+        "two": {
+          "mmff": 25.0402068859,
+          "alternate": 16.5887401796
+        }
+      },
+      {
+        "v": 0.6,
+        "G": 0.5,
+        "B": 10.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1040.8637027,
+          "alternate": 510.545041451
+        },
+        "two": {
+          "mmff": 25.0402068859,
+          "alternate": 16.5887401796
+        }
+      },
+      {
+        "v": 0.6,
+        "G": 0.5,
+        "B": 50.0,
+        "five": false,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1040.8637027,
+          "alternate": 510.545041451
+        },
+        "two": {
+          "mmff": 25.0402068859,
+          "alternate": 16.5887401796
+        }
+      },
+      {
+        "v": 0.6,
+        "G": 0.5,
+        "B": 100.0,
+        "five": false,
+        "twenty": false,
+        "drift": false,
+        "across": {
+          "mmff": 1040.8637027,
+          "alternate": 510.545041451
+        },
+        "two": {
+          "mmff": 25.0402068859,
+          "alternate": 16.5887401796
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.1,
+        "B": 100.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.1,
+        "B": 250.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.1,
+        "B": 500.0,
+        "five": false,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.1,
+        "B": 1000.0,
+        "five": false,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.1,
+        "B": 2000.0,
+        "five": false,
+        "twenty": false,
+        "drift": false,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "B": 50.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "B": 100.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "B": 250.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "B": 500.0,
+        "five": false,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "B": 1000.0,
+        "five": false,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.25,
+        "B": 2000.0,
+        "five": false,
+        "twenty": false,
+        "drift": false,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "B": 10.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "B": 50.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "B": 100.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "B": 250.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "B": 500.0,
+        "five": false,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 0.5,
+        "B": 1000.0,
+        "five": false,
+        "twenty": false,
+        "drift": false,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 1.0,
+        "B": 10.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 1.0,
+        "B": 50.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 1.0,
+        "B": 100.0,
+        "five": false,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.75,
+        "G": 1.0,
+        "B": 250.0,
+        "five": false,
+        "twenty": false,
+        "drift": false,
+        "across": {
+          "mmff": 1292.36846575,
+          "alternate": 637.474732354
+        },
+        "two": {
+          "mmff": 28.9197365706,
+          "alternate": 20.3637510323
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.1,
+        "B": 100.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.1,
+        "B": 250.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.1,
+        "B": 500.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.1,
+        "B": 1000.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.1,
+        "B": 2000.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "B": 50.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "B": 100.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "B": 250.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "B": 500.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "B": 1000.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.25,
+        "B": 2000.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 10.0,
+        "five": true,
+        "twenty": true,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 50.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 100.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 250.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 500.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 1000.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 0.5,
+        "B": 2000.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 10.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 50.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 100.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 250.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 500.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 1000.0,
+        "five": true,
+        "twenty": false,
+        "drift": true,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      },
+      {
+        "v": 0.9,
+        "G": 1.0,
+        "B": 2000.0,
+        "five": false,
+        "twenty": false,
+        "drift": false,
+        "across": {
+          "mmff": 1540.52781075,
+          "alternate": 764.123670883
+        },
+        "two": {
+          "mmff": 32.2508641262,
+          "alternate": 24.0056412675
+        }
+      }
+    ]
+  }
+}

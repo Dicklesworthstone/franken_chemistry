@@ -1,0 +1,361 @@
+{
+  "schema": "quiet.cancellation.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "NULL_FORECAST.md": "8121561dd2204cfaafaea531b8899c5a02092e5bc84e973207186ebb68487584",
+    "reciprocal.json": "06dd94a8e72842ce6d44861abbeb1488c8f9280c022e72fe08ba73db4e58ef01",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "synthetic_film.json": "f4066729ac6f9696322bf18cbe2b86be490b3f4979ecd40e7d9e7bd8f5acaa1d"
+  },
+  "Q54": {
+    "score": {
+      "zero": true,
+      "patches": true,
+      "alternative": true,
+      "leakage": true,
+      "intervals": true,
+      "resistive": true
+    },
+    "cases": [
+      {
+        "hz": 1.0,
+        "aligned": {
+          "field_V_m": -42534.5722296,
+          "terminal_V": -0.212672861148,
+          "short_J_m3": 0.0500834013157,
+          "minimum_J_m3": 0.0,
+          "remainder": 0.0
+        },
+        "reverse10": {
+          "field_V_m": -34027.6577837,
+          "terminal_V": -0.170138288918,
+          "short_J_m3": 0.0500834013157,
+          "minimum_J_m3": 0.0180300244737,
+          "remainder": 0.36
+        },
+        "reverse50": {
+          "field_V_m": -0.0,
+          "terminal_V": -0.0,
+          "short_J_m3": 0.0500834013157,
+          "minimum_J_m3": 0.0500834013157,
+          "remainder": 1.0
+        },
+        "conducting": {
+          "field_V_m": -2819.49907059,
+          "terminal_V": -0.014097495353,
+          "short_J_m3": 0.0803557431074,
+          "minimum_J_m3": 0.0762166911942,
+          "remainder": 0.948490901171
+        },
+        "shunt": {
+          "field_V_m": -779.744449909,
+          "terminal_V": -0.00389872224954,
+          "short_J_m3": 0.0500834013157,
+          "minimum_J_m3": 0.0491652716118,
+          "remainder": 0.981667984206
+        }
+      },
+      {
+        "hz": 10.0,
+        "aligned": {
+          "field_V_m": -42534.5722296,
+          "terminal_V": -0.212672861148,
+          "short_J_m3": 0.476788413732,
+          "minimum_J_m3": -1.743934249e-16,
+          "remainder": 0.0
+        },
+        "reverse10": {
+          "field_V_m": -34027.6577837,
+          "terminal_V": -0.170138288918,
+          "short_J_m3": 0.476788413732,
+          "minimum_J_m3": 0.171643828943,
+          "remainder": 0.36
+        },
+        "reverse50": {
+          "field_V_m": -0.0,
+          "terminal_V": -0.0,
+          "short_J_m3": 0.476788413732,
+          "minimum_J_m3": 0.476788413732,
+          "remainder": 1.0
+        },
+        "conducting": {
+          "field_V_m": -35933.1122518,
+          "terminal_V": -0.179665561259,
+          "short_J_m3": 0.480298338262,
+          "minimum_J_m3": 0.0764818732711,
+          "remainder": 0.159238263342
+        },
+        "shunt": {
+          "field_V_m": -27222.1262269,
+          "terminal_V": -0.136110631135,
+          "short_J_m3": 0.476788413732,
+          "minimum_J_m3": 0.171643828943,
+          "remainder": 0.36
+        }
+      },
+      {
+        "hz": 100.0,
+        "aligned": {
+          "field_V_m": -42534.5722296,
+          "terminal_V": -0.212672861148,
+          "short_J_m3": 0.821891482941,
+          "minimum_J_m3": 0.0,
+          "remainder": 0.0
+        },
+        "reverse10": {
+          "field_V_m": -34027.6577837,
+          "terminal_V": -0.170138288918,
+          "short_J_m3": 0.821891482941,
+          "minimum_J_m3": 0.295880933859,
+          "remainder": 0.36
+        },
+        "reverse50": {
+          "field_V_m": -0.0,
+          "terminal_V": -0.0,
+          "short_J_m3": 0.821891482941,
+          "minimum_J_m3": 0.821891482941,
+          "remainder": 1.0
+        },
+        "conducting": {
+          "field_V_m": -42075.2235093,
+          "terminal_V": -0.210376117546,
+          "short_J_m3": 0.821847822084,
+          "minimum_J_m3": 0.00891476904093,
+          "remainder": 0.0108472259722
+        },
+        "shunt": {
+          "field_V_m": -41190.4754368,
+          "terminal_V": -0.205952377184,
+          "short_J_m3": 0.821891482941,
+          "minimum_J_m3": 0.0259718541492,
+          "remainder": 0.0316001013373
+        }
+      },
+      {
+        "hz": 1000.0,
+        "aligned": {
+          "field_V_m": -42534.5722296,
+          "terminal_V": -0.212672861148,
+          "short_J_m3": 0.098122325992,
+          "minimum_J_m3": 0.0,
+          "remainder": 2.22044604925e-16
+        },
+        "reverse10": {
+          "field_V_m": -34027.6577837,
+          "terminal_V": -0.170138288918,
+          "short_J_m3": 0.098122325992,
+          "minimum_J_m3": 0.0353240373571,
+          "remainder": 0.36
+        },
+        "reverse50": {
+          "field_V_m": -0.0,
+          "terminal_V": -0.0,
+          "short_J_m3": 0.098122325992,
+          "minimum_J_m3": 0.098122325992,
+          "remainder": 1.0
+        },
+        "conducting": {
+          "field_V_m": -42147.5042294,
+          "terminal_V": -0.210737521147,
+          "short_J_m3": 0.0981222482,
+          "minimum_J_m3": 0.000892967279789,
+          "remainder": 0.00910055870275
+        },
+        "shunt": {
+          "field_V_m": -41402.9241257,
+          "terminal_V": -0.207014620628,
+          "short_J_m3": 0.098122325992,
+          "minimum_J_m3": 0.00261058095431,
+          "remainder": 0.0266053716921
+        }
+      }
+    ],
+    "shunt_S": 5.92958190616e-08,
+    "relative_errors": [
+      [
+        8.66843241619e-19,
+        0.0,
+        1.24063845052e-16
+      ],
+      [
+        2.17838649776e-16,
+        1.10360655932e-16,
+        2.56135490167e-16
+      ],
+      [
+        1.07739677569e-17,
+        6.44681813604e-17,
+        3.12327988877e-16
+      ],
+      [
+        1.29775573971e-18,
+        1.4779349839e-16,
+        2.00204283675e-16
+      ]
+    ],
+    "boxes": [
+      {
+        "relative": 0.02,
+        "aligned": {
+          "status": "Estimated",
+          "admitted": false,
+          "grants": [],
+          "schema": "quiet.film-loss.result.v1",
+          "source": "synthetic",
+          "frequency_Hz": 10.0,
+          "model": "linear reciprocal aggregate",
+          "overlap_C_m2": [
+            [
+              0.0154885877184,
+              0.0161207749723
+            ],
+            [
+              -0.00363943462714,
+              -0.00349671170058
+            ]
+          ],
+          "raw_residual": [
+            -0.0832986255727,
+            0.076893502499
+          ],
+          "passive_residual": [
+            0.0,
+            0.076893502499
+          ],
+          "intersects_nonpassive": true,
+          "extra_loss_required": false,
+          "next": "Check frequency dependence, independent background losses and local polarization signs."
+        },
+        "reverse10": {
+          "status": "Estimated",
+          "admitted": false,
+          "grants": [],
+          "schema": "quiet.film-loss.result.v1",
+          "source": "synthetic",
+          "frequency_Hz": 10.0,
+          "model": "linear reciprocal aggregate",
+          "overlap_C_m2": [
+            [
+              0.0123908701747,
+              0.0128966199778
+            ],
+            [
+              -0.00291154770171,
+              -0.00279736936047
+            ]
+          ],
+          "raw_residual": [
+            0.306688879633,
+            0.409211841599
+          ],
+          "passive_residual": [
+            0.306688879633,
+            0.409211841599
+          ],
+          "intersects_nonpassive": false,
+          "extra_loss_required": true,
+          "next": "Check frequency dependence, independent background losses and local polarization signs."
+        },
+        "separate": true
+      },
+      {
+        "relative": 0.1,
+        "aligned": {
+          "status": "Estimated",
+          "admitted": false,
+          "grants": [],
+          "schema": "quiet.film-loss.result.v1",
+          "source": "synthetic",
+          "frequency_Hz": 10.0,
+          "model": "linear reciprocal aggregate",
+          "overlap_C_m2": [
+            [
+              0.0142242132108,
+              0.0173851494799
+            ],
+            [
+              -0.00392488048025,
+              -0.00321126584747
+            ]
+          ],
+          "raw_residual": [
+            -0.493827160494,
+            0.330578512397
+          ],
+          "passive_residual": [
+            0.0,
+            0.330578512397
+          ],
+          "intersects_nonpassive": true,
+          "extra_loss_required": false,
+          "next": "Check frequency dependence, independent background losses and local polarization signs."
+        },
+        "reverse10": {
+          "status": "Estimated",
+          "admitted": false,
+          "grants": [],
+          "schema": "quiet.film-loss.result.v1",
+          "source": "synthetic",
+          "frequency_Hz": 10.0,
+          "model": "linear reciprocal aggregate",
+          "overlap_C_m2": [
+            [
+              0.0113793705686,
+              0.0139081195839
+            ],
+            [
+              -0.0031399043842,
+              -0.00256901267798
+            ]
+          ],
+          "raw_residual": [
+            0.043950617284,
+            0.571570247934
+          ],
+          "passive_residual": [
+            0.043950617284,
+            0.571570247934
+          ],
+          "intersects_nonpassive": false,
+          "extra_loss_required": true,
+          "next": "Check frequency dependence, independent background losses and local polarization signs."
+        },
+        "separate": false
+      }
+    ],
+    "example": {
+      "status": "Estimated",
+      "admitted": false,
+      "grants": [],
+      "schema": "quiet.film-loss.result.v1",
+      "source": "synthetic",
+      "frequency_Hz": 10.0,
+      "model": "linear reciprocal aggregate",
+      "overlap_C_m2": [
+        [
+          0.0123908701747,
+          0.0128966199778
+        ],
+        [
+          -0.00291154770171,
+          -0.00279736936047
+        ]
+      ],
+      "raw_residual": [
+        0.306688879633,
+        0.409211841599
+      ],
+      "passive_residual": [
+        0.306688879633,
+        0.409211841599
+      ],
+      "intersects_nonpassive": false,
+      "extra_loss_required": true,
+      "next": "Check frequency dependence, independent background losses and local polarization signs.",
+      "input_sha256": "f4066729ac6f9696322bf18cbe2b86be490b3f4979ecd40e7d9e7bd8f5acaa1d"
+    }
+  }
+}

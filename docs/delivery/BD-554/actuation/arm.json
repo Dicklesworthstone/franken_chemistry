@@ -1,0 +1,50 @@
+{
+  "schema": "quiet.arm.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "version": "frankensim 0.0.1 (0ebab228a50992d1843b6c724f3b53903aa1d826 dirty, provenance=git, target=aarch64-apple-darwin, profile=debug, features=cooling-design,thermal-verification, build_hash=1c0c4350e0281ed6c113b98c2dcf63d77b1f2c0ed4987b6a4b89699c9038d4f9)",
+  "binary_sha256": "0f283df948dcda00310d1124f75da0e3d9fd6ed264e36934fc562223a1c17e06",
+  "runs": [
+    {
+      "scene_sha256": "6ade671ee078f64ded3d30dbaf4e75a863d8f874908771b0f845ad5c75eaae41",
+      "rate_per_ms": 8,
+      "samples": 4001,
+      "cases": [
+        {
+          "name": "staged",
+          "peak_deg": 0.19707973157322425,
+          "peak_ms": 143.25,
+          "max_error_deg": 1.1855841655916688e-06
+        },
+        {
+          "name": "complete",
+          "peak_deg": 0.20255874867161194,
+          "peak_ms": 141.875,
+          "max_error_deg": 2.1699797850271985e-06
+        }
+      ],
+      "raw_sha256": "044dac2cb8fc363ea273881616468c1134c533cc355c384f8aedd539af219a16"
+    },
+    {
+      "scene_sha256": "2c3d366ff28c234a7937c8c7302d8bb0935e6843e5dc1a6eb2e8cf1f0217e8a7",
+      "rate_per_ms": 16,
+      "samples": 8001,
+      "cases": [
+        {
+          "name": "staged",
+          "peak_deg": 0.1970799837404469,
+          "peak_ms": 143.1875,
+          "max_error_deg": 2.956882662330518e-07
+        },
+        {
+          "name": "complete",
+          "peak_deg": 0.20255923850796653,
+          "peak_ms": 141.875,
+          "max_error_deg": 5.417577792765638e-07
+        }
+      ],
+      "raw_sha256": "e34cbb5c2ac7bc79bc3cd746b3fa19c31e2e3de78ddb7f1c2f399debfe21236c"
+    }
+  ]
+}

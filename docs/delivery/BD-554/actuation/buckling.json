@@ -1,0 +1,248 @@
+{
+  "schema": "quiet.buckling.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "ANNULUS_FORECAST.md": "65f25c4b80d8b52426a49cb0d9f81433a7167224d8dffbc4fb1be0a1f58d5742",
+    "debit.json": "655d5916b0df427b31fe6b5532b9115390939b57b8c5e7992655335d74e9687b",
+    "frame_test.json": "9e1b6fdb61e7e15bb005eb0aad1c53431e164e83261dd8390770252f58314f2c",
+    "BUCKLE_FORECAST.md": "e5e01d1a47c4598d06d926247d24306d36f07d64f1cfc414024316487aedd832"
+  },
+  "Q212": {
+    "score": {
+      "negative": true,
+      "main": true,
+      "thick": true,
+      "local": true,
+      "change": false
+    },
+    "rows": [
+      {
+        "code": "mix41",
+        "stretch": 1.1,
+        "nominal": 0.00492894681263,
+        "variable": 0.00530309883039,
+        "geometric": -0.671862448595,
+        "check": 1.64997904228e-10,
+        "ratio": 136.309535106,
+        "deformed": 126.692424577,
+        "critical_um": 777.566152515
+      },
+      {
+        "code": "exo62",
+        "stretch": 1.07,
+        "nominal": 0.00485848910695,
+        "variable": 0.00510871180967,
+        "geometric": -0.453512125739,
+        "check": 1.19831422563e-10,
+        "ratio": 93.3442713889,
+        "deformed": 88.7723055509,
+        "critical_um": 655.048609258
+      },
+      {
+        "code": "exo62p",
+        "stretch": 1.121,
+        "nominal": 0.00501530333928,
+        "variable": 0.00548620436462,
+        "geometric": -0.834286359143,
+        "check": 4.88068807591e-10,
+        "ratio": 166.348135437,
+        "deformed": 152.069865374,
+        "critical_um": 851.241727105
+      },
+      {
+        "code": "exo50",
+        "stretch": 1.07,
+        "nominal": 0.00419491286742,
+        "variable": 0.00441095995783,
+        "geometric": -0.453512125739,
+        "check": 1.19831422563e-10,
+        "ratio": 108.1100228,
+        "deformed": 102.814836243,
+        "critical_um": 655.048609258
+      },
+      {
+        "code": "exo50p",
+        "stretch": 1.044,
+        "nominal": 0.0130205843905,
+        "variable": 0.0134309020105,
+        "geometric": -0.276388707062,
+        "check": 2.40685582575e-10,
+        "ratio": 21.2270585384,
+        "deformed": 20.578566268,
+        "critical_um": 522.465915537
+      },
+      {
+        "code": "modified50p",
+        "stretch": 1.054,
+        "nominal": 0.00105401852993,
+        "variable": 0.00109520632919,
+        "geometric": -0.343238425166,
+        "check": 4.31400581924e-10,
+        "ratio": 325.647429735,
+        "deformed": 313.400695391,
+        "critical_um": 577.462525233
+      }
+    ]
+  },
+  "Q213": {
+    "score": {
+      "early": true,
+      "single": true,
+      "few": true,
+      "tension": true,
+      "foundation": true
+    },
+    "thresholds": [
+      {
+        "modes": 1,
+        "strain": 0.000688124193698
+      },
+      {
+        "modes": 4,
+        "strain": 0.000605615958156
+      },
+      {
+        "modes": 8,
+        "strain": 0.000605466923279
+      },
+      {
+        "modes": 16,
+        "strain": 0.000605466920862
+      },
+      {
+        "modes": 24,
+        "strain": 0.000605466920862
+      }
+    ],
+    "supports": [
+      {
+        "modes": 1,
+        "ratio": 166.348135437,
+        "tension_N_m": 0.0984440351319,
+        "foundation_N_m3": 18384.6444708
+      },
+      {
+        "modes": 4,
+        "ratio": 186.45800788,
+        "tension_N_m": 0.139301020091,
+        "foundation_N_m3": 264069.830102
+      },
+      {
+        "modes": 8,
+        "ratio": 186.477580529,
+        "tension_N_m": 0.159238680847,
+        "foundation_N_m3": 1226689.73686
+      },
+      {
+        "modes": 16,
+        "ratio": 186.477581005,
+        "tension_N_m": 0.160737280337,
+        "foundation_N_m3": 3938819.61872
+      },
+      {
+        "modes": 24,
+        "ratio": 186.477581005,
+        "tension_N_m": 0.160751809303,
+        "foundation_N_m3": 6331902.01854
+      },
+      {
+        "modes": 32,
+        "ratio": 186.477581005,
+        "tension_N_m": 0.160751825481,
+        "foundation_N_m3": 6734369.12761
+      },
+      {
+        "modes": 48,
+        "ratio": 186.477581005,
+        "tension_N_m": 0.160751825482,
+        "foundation_N_m3": 6753626.40488
+      }
+    ]
+  },
+  "Q214": {
+    "score": {
+      "large": true,
+      "finite": true,
+      "signs": true,
+      "moves": true,
+      "worse": true
+    },
+    "rows": [
+      {
+        "code": "mix41",
+        "pre": 1.05116135047,
+        "act": 1.15627748552,
+        "ratio": 0.884036414116,
+        "slope_kPa": 48.6220027764,
+        "G_kPa": 19.4283655645,
+        "inner": -6.02395910931e-12,
+        "h": 0.929970056736,
+        "radial": -5.20978673785e-12,
+        "hoop": 0.227779052699
+      },
+      {
+        "code": "exo62",
+        "pre": 1.03521471763,
+        "act": 1.10767974786,
+        "ratio": 2.00568608489,
+        "slope_kPa": 60.1705825466,
+        "G_kPa": 24.0429436714,
+        "inner": -8.16968714901e-12,
+        "h": 0.950151574356,
+        "radial": -7.37549563833e-12,
+        "hoop": 0.162896812897
+      },
+      {
+        "code": "exo62p",
+        "pre": 1.06267628717,
+        "act": 1.19126011792,
+        "ratio": 1.76503476954,
+        "slope_kPa": 33.5356606213,
+        "G_kPa": 13.4001694047,
+        "inner": -5.14488451842e-12,
+        "h": 0.916213525765,
+        "radial": -4.31885903088e-12,
+        "hoop": 0.271665196113
+      },
+      {
+        "code": "exo50",
+        "pre": 1.03521471763,
+        "act": 1.10767974786,
+        "ratio": 2.88892603369,
+        "slope_kPa": 78.0010029097,
+        "G_kPa": 31.1676177943,
+        "inner": -8.16968714901e-12,
+        "h": 0.950151574356,
+        "radial": -7.37549563833e-12,
+        "hoop": 0.162896812897
+      },
+      {
+        "code": "exo50p",
+        "pre": 1.02183096778,
+        "act": 1.06679153037,
+        "ratio": 5.42500064141,
+        "slope_kPa": 59.6750070555,
+        "G_kPa": 23.8449217625,
+        "inner": -8.51951842407e-12,
+        "h": 0.968189170232,
+        "radial": -7.98611367034e-12,
+        "hoop": 0.104395765413
+      },
+      {
+        "code": "modified50p",
+        "pre": 1.02693319953,
+        "act": 1.08238759231,
+        "ratio": 1.85829742696,
+        "slope_kPa": 236.003773224,
+        "G_kPa": 94.3023182711,
+        "inner": -8.34154967322e-12,
+        "h": 0.961188569265,
+        "radial": -7.70661982131e-12,
+        "hoop": 0.127158882577
+      }
+    ]
+  }
+}

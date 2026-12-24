@@ -1,0 +1,933 @@
+{
+  "schema": "quiet.domains.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "DOMAIN_FORECAST.md": "ec61f413aab0098ccddad6f5f81941cfdb3266c5e776523fcc0dc80c940cf901",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae",
+    "dipoles.json": "2e586659b406f302348779a630d948ce1245a10d592f72a932a912f3a944aa9f",
+    "reciprocal.json": "06dd94a8e72842ce6d44861abbeb1488c8f9280c022e72fe08ba73db4e58ef01",
+    "support.json": "0e9ff2d76784218794db16987216d0a0de6346ab8d8ee2993d0f81945d0e374c"
+  },
+  "Q65": {
+    "score": {
+      "clamped": true,
+      "free": true,
+      "flexible": true,
+      "sparse": true,
+      "cancel": true,
+      "perfect": true
+    },
+    "cases": [
+      {
+        "f": 0.32,
+        "p": 0.5,
+        "transverse": true,
+        "boundary": "clamped",
+        "minimum": 1,
+        "unrounded": 0.852651197581,
+        "target_relative": 11.4063639786,
+        "independent_ceiling_relative": 13.3775264856,
+        "variance_limit": 0.375,
+        "occupied_nm3": 1.19154646581
+      },
+      {
+        "f": 0.32,
+        "p": 0.5,
+        "transverse": true,
+        "boundary": "free",
+        "minimum": 2,
+        "unrounded": 1.15155811141,
+        "target_relative": 15.4049991351,
+        "independent_ceiling_relative": 13.3775264856,
+        "variance_limit": 0.375,
+        "occupied_nm3": 2.38309293163
+      },
+      {
+        "f": 0.32,
+        "p": 0.5,
+        "transverse": false,
+        "boundary": "clamped",
+        "minimum": 1,
+        "unrounded": 0.42632559879,
+        "target_relative": 11.4063639786,
+        "independent_ceiling_relative": 26.7550529712,
+        "variance_limit": 0.75,
+        "occupied_nm3": 1.19154646581
+      },
+      {
+        "f": 0.32,
+        "p": 0.5,
+        "transverse": false,
+        "boundary": "free",
+        "minimum": 1,
+        "unrounded": 0.575779055706,
+        "target_relative": 15.4049991351,
+        "independent_ceiling_relative": 26.7550529712,
+        "variance_limit": 0.75,
+        "occupied_nm3": 1.19154646581
+      },
+      {
+        "f": 0.32,
+        "p": 0.8,
+        "transverse": true,
+        "boundary": "clamped",
+        "minimum": 5,
+        "unrounded": 4.54747305376,
+        "target_relative": 29.2002917852,
+        "independent_ceiling_relative": 6.42121271308,
+        "variance_limit": 0.18,
+        "occupied_nm3": 5.95773232907
+      },
+      {
+        "f": 0.32,
+        "p": 0.8,
+        "transverse": true,
+        "boundary": "free",
+        "minimum": 7,
+        "unrounded": 6.14164326087,
+        "target_relative": 39.4367977859,
+        "independent_ceiling_relative": 6.42121271308,
+        "variance_limit": 0.18,
+        "occupied_nm3": 8.3408252607
+      },
+      {
+        "f": 0.32,
+        "p": 0.8,
+        "transverse": false,
+        "boundary": "clamped",
+        "minimum": 3,
+        "unrounded": 2.27373652688,
+        "target_relative": 29.2002917852,
+        "independent_ceiling_relative": 12.8424254262,
+        "variance_limit": 0.36,
+        "occupied_nm3": 3.57463939744
+      },
+      {
+        "f": 0.32,
+        "p": 0.8,
+        "transverse": false,
+        "boundary": "free",
+        "minimum": 4,
+        "unrounded": 3.07082163043,
+        "target_relative": 39.4367977859,
+        "independent_ceiling_relative": 12.8424254262,
+        "variance_limit": 0.36,
+        "occupied_nm3": 4.76618586326
+      },
+      {
+        "f": 0.32,
+        "p": 0.9,
+        "transverse": true,
+        "boundary": "clamped",
+        "minimum": 11,
+        "unrounded": 10.9049600533,
+        "target_relative": 36.9566192907,
+        "independent_ceiling_relative": 3.38897337635,
+        "variance_limit": 0.095,
+        "occupied_nm3": 13.107011124
+      },
+      {
+        "f": 0.32,
+        "p": 0.9,
+        "transverse": true,
+        "boundary": "free",
+        "minimum": 15,
+        "unrounded": 14.7278221617,
+        "target_relative": 49.9121971977,
+        "independent_ceiling_relative": 3.38897337635,
+        "variance_limit": 0.095,
+        "occupied_nm3": 17.8731969872
+      },
+      {
+        "f": 0.32,
+        "p": 0.9,
+        "transverse": false,
+        "boundary": "clamped",
+        "minimum": 6,
+        "unrounded": 5.45248002664,
+        "target_relative": 36.9566192907,
+        "independent_ceiling_relative": 6.77794675269,
+        "variance_limit": 0.19,
+        "occupied_nm3": 7.14927879489
+      },
+      {
+        "f": 0.32,
+        "p": 0.9,
+        "transverse": false,
+        "boundary": "free",
+        "minimum": 8,
+        "unrounded": 7.36391108087,
+        "target_relative": 49.9121971977,
+        "independent_ceiling_relative": 6.77794675269,
+        "variance_limit": 0.19,
+        "occupied_nm3": 9.53237172652
+      },
+      {
+        "f": 0.32,
+        "p": 0.95,
+        "transverse": true,
+        "boundary": "clamped",
+        "minimum": 24,
+        "unrounded": 23.6774678713,
+        "target_relative": 41.1769739627,
+        "independent_ceiling_relative": 1.73907844312,
+        "variance_limit": 0.04875,
+        "occupied_nm3": 28.5971151795
+      },
+      {
+        "f": 0.32,
+        "p": 0.95,
+        "transverse": true,
+        "boundary": "free",
+        "minimum": 32,
+        "unrounded": 31.97788294,
+        "target_relative": 55.6120468777,
+        "independent_ceiling_relative": 1.73907844312,
+        "variance_limit": 0.04875,
+        "occupied_nm3": 38.1294869061
+      },
+      {
+        "f": 0.32,
+        "p": 0.95,
+        "transverse": false,
+        "boundary": "clamped",
+        "minimum": 12,
+        "unrounded": 11.8387339356,
+        "target_relative": 41.1769739627,
+        "independent_ceiling_relative": 3.47815688625,
+        "variance_limit": 0.0975,
+        "occupied_nm3": 14.2985575898
+      },
+      {
+        "f": 0.32,
+        "p": 0.95,
+        "transverse": false,
+        "boundary": "free",
+        "minimum": 16,
+        "unrounded": 15.98894147,
+        "target_relative": 55.6120468777,
+        "independent_ceiling_relative": 3.47815688625,
+        "variance_limit": 0.0975,
+        "occupied_nm3": 19.064743453
+      },
+      {
+        "f": 0.32,
+        "p": 0.99,
+        "transverse": true,
+        "boundary": "clamped",
+        "minimum": 126,
+        "unrounded": 125.982427952,
+        "target_relative": 44.7175093417,
+        "independent_ceiling_relative": 0.354950369417,
+        "variance_limit": 0.00995,
+        "occupied_nm3": 150.134854693
+      },
+      {
+        "f": 0.32,
+        "p": 0.99,
+        "transverse": true,
+        "boundary": "free",
+        "minimum": 171,
+        "unrounded": 170.147051004,
+        "target_relative": 60.3937586092,
+        "independent_ceiling_relative": 0.354950369417,
+        "variance_limit": 0.00995,
+        "occupied_nm3": 203.754445654
+      },
+      {
+        "f": 0.32,
+        "p": 0.99,
+        "transverse": false,
+        "boundary": "clamped",
+        "minimum": 63,
+        "unrounded": 62.9912139761,
+        "target_relative": 44.7175093417,
+        "independent_ceiling_relative": 0.709900738835,
+        "variance_limit": 0.0199,
+        "occupied_nm3": 75.0674273463
+      },
+      {
+        "f": 0.32,
+        "p": 0.99,
+        "transverse": false,
+        "boundary": "free",
+        "minimum": 86,
+        "unrounded": 85.0735255021,
+        "target_relative": 60.3937586092,
+        "independent_ceiling_relative": 0.709900738835,
+        "variance_limit": 0.0199,
+        "occupied_nm3": 102.47299606
+      },
+      {
+        "f": 0.32,
+        "p": 1.0,
+        "transverse": true,
+        "boundary": "clamped",
+        "minimum": null,
+        "reason": "No finite independent group can have that derivative."
+      },
+      {
+        "f": 0.32,
+        "p": 1.0,
+        "transverse": true,
+        "boundary": "free",
+        "minimum": null,
+        "reason": "No finite independent group can have that derivative."
+      },
+      {
+        "f": 0.32,
+        "p": 1.0,
+        "transverse": false,
+        "boundary": "clamped",
+        "minimum": null,
+        "reason": "No finite independent group can have that derivative."
+      },
+      {
+        "f": 0.32,
+        "p": 1.0,
+        "transverse": false,
+        "boundary": "free",
+        "minimum": null,
+        "reason": "No finite independent group can have that derivative."
+      },
+      {
+        "f": 0.03,
+        "p": 0.5,
+        "transverse": true,
+        "boundary": "clamped",
+        "minimum": 2,
+        "unrounded": 1.5903951751,
+        "target_relative": 30.3489514265,
+        "independent_ceiling_relative": 19.082648075,
+        "variance_limit": 0.375,
+        "occupied_nm3": 1.67062184898
+      },
+      {
+        "f": 0.03,
+        "p": 0.5,
+        "transverse": true,
+        "boundary": "free",
+        "minimum": 2,
+        "unrounded": 1.64266377657,
+        "target_relative": 31.3463747539,
+        "independent_ceiling_relative": 19.082648075,
+        "variance_limit": 0.375,
+        "occupied_nm3": 1.67062184898
+      },
+      {
+        "f": 0.03,
+        "p": 0.5,
+        "transverse": false,
+        "boundary": "clamped",
+        "minimum": 1,
+        "unrounded": 0.795197587548,
+        "target_relative": 30.3489514265,
+        "independent_ceiling_relative": 38.16529615,
+        "variance_limit": 0.75,
+        "occupied_nm3": 0.835310924489
+      },
+      {
+        "f": 0.03,
+        "p": 0.5,
+        "transverse": false,
+        "boundary": "free",
+        "minimum": 1,
+        "unrounded": 0.821331888287,
+        "target_relative": 31.3463747539,
+        "independent_ceiling_relative": 38.16529615,
+        "variance_limit": 0.75,
+        "occupied_nm3": 0.835310924489
+      },
+      {
+        "f": 0.03,
+        "p": 0.8,
+        "transverse": true,
+        "boundary": "clamped",
+        "minimum": 9,
+        "unrounded": 8.48210760051,
+        "target_relative": 77.693315652,
+        "independent_ceiling_relative": 9.15967107601,
+        "variance_limit": 0.18,
+        "occupied_nm3": 7.5177983204
+      },
+      {
+        "f": 0.03,
+        "p": 0.8,
+        "transverse": true,
+        "boundary": "free",
+        "minimum": 9,
+        "unrounded": 8.76087347506,
+        "target_relative": 80.24671937,
+        "independent_ceiling_relative": 9.15967107601,
+        "variance_limit": 0.18,
+        "occupied_nm3": 7.5177983204
+      },
+      {
+        "f": 0.03,
+        "p": 0.8,
+        "transverse": false,
+        "boundary": "clamped",
+        "minimum": 5,
+        "unrounded": 4.24105380025,
+        "target_relative": 77.693315652,
+        "independent_ceiling_relative": 18.319342152,
+        "variance_limit": 0.36,
+        "occupied_nm3": 4.17655462244
+      },
+      {
+        "f": 0.03,
+        "p": 0.8,
+        "transverse": false,
+        "boundary": "free",
+        "minimum": 5,
+        "unrounded": 4.38043673753,
+        "target_relative": 80.24671937,
+        "independent_ceiling_relative": 18.319342152,
+        "variance_limit": 0.36,
+        "occupied_nm3": 4.17655462244
+      },
+      {
+        "f": 0.03,
+        "p": 0.9,
+        "transverse": true,
+        "boundary": "clamped",
+        "minimum": 21,
+        "unrounded": 20.3403172394,
+        "target_relative": 98.330602622,
+        "independent_ceiling_relative": 4.83427084567,
+        "variance_limit": 0.095,
+        "occupied_nm3": 17.5415294143
+      },
+      {
+        "f": 0.03,
+        "p": 0.9,
+        "transverse": true,
+        "boundary": "free",
+        "minimum": 22,
+        "unrounded": 21.0088051425,
+        "target_relative": 101.562254203,
+        "independent_ceiling_relative": 4.83427084567,
+        "variance_limit": 0.095,
+        "occupied_nm3": 18.3768403387
+      },
+      {
+        "f": 0.03,
+        "p": 0.9,
+        "transverse": false,
+        "boundary": "clamped",
+        "minimum": 11,
+        "unrounded": 10.1701586197,
+        "target_relative": 98.330602622,
+        "independent_ceiling_relative": 9.66854169134,
+        "variance_limit": 0.19,
+        "occupied_nm3": 9.18842016937
+      },
+      {
+        "f": 0.03,
+        "p": 0.9,
+        "transverse": false,
+        "boundary": "free",
+        "minimum": 11,
+        "unrounded": 10.5044025712,
+        "target_relative": 101.562254203,
+        "independent_ceiling_relative": 9.66854169134,
+        "variance_limit": 0.19,
+        "occupied_nm3": 9.18842016937
+      },
+      {
+        "f": 0.03,
+        "p": 0.95,
+        "transverse": true,
+        "boundary": "clamped",
+        "minimum": 45,
+        "unrounded": 44.1640506315,
+        "target_relative": 109.55971465,
+        "independent_ceiling_relative": 2.48074424975,
+        "variance_limit": 0.04875,
+        "occupied_nm3": 37.588991602
+      },
+      {
+        "f": 0.03,
+        "p": 0.95,
+        "transverse": true,
+        "boundary": "free",
+        "minimum": 46,
+        "unrounded": 45.6155094879,
+        "target_relative": 113.160412862,
+        "independent_ceiling_relative": 2.48074424975,
+        "variance_limit": 0.04875,
+        "occupied_nm3": 38.4243025265
+      },
+      {
+        "f": 0.03,
+        "p": 0.95,
+        "transverse": false,
+        "boundary": "clamped",
+        "minimum": 23,
+        "unrounded": 22.0820253157,
+        "target_relative": 109.55971465,
+        "independent_ceiling_relative": 4.9614884995,
+        "variance_limit": 0.0975,
+        "occupied_nm3": 19.2121512632
+      },
+      {
+        "f": 0.03,
+        "p": 0.95,
+        "transverse": false,
+        "boundary": "free",
+        "minimum": 23,
+        "unrounded": 22.807754744,
+        "target_relative": 113.160412862,
+        "independent_ceiling_relative": 4.9614884995,
+        "variance_limit": 0.0975,
+        "occupied_nm3": 19.2121512632
+      },
+      {
+        "f": 0.03,
+        "p": 0.99,
+        "transverse": true,
+        "boundary": "clamped",
+        "minimum": 235,
+        "unrounded": 234.986881072,
+        "target_relative": 118.980029173,
+        "independent_ceiling_relative": 0.506326262257,
+        "variance_limit": 0.00995,
+        "occupied_nm3": 196.298067255
+      },
+      {
+        "f": 0.03,
+        "p": 0.99,
+        "transverse": true,
+        "boundary": "free",
+        "minimum": 243,
+        "unrounded": 242.709763933,
+        "target_relative": 122.890327585,
+        "independent_ceiling_relative": 0.506326262257,
+        "variance_limit": 0.00995,
+        "occupied_nm3": 202.980554651
+      },
+      {
+        "f": 0.03,
+        "p": 0.99,
+        "transverse": false,
+        "boundary": "clamped",
+        "minimum": 118,
+        "unrounded": 117.493440536,
+        "target_relative": 118.980029173,
+        "independent_ceiling_relative": 1.01265252451,
+        "variance_limit": 0.0199,
+        "occupied_nm3": 98.5666890896
+      },
+      {
+        "f": 0.03,
+        "p": 0.99,
+        "transverse": false,
+        "boundary": "free",
+        "minimum": 122,
+        "unrounded": 121.354881966,
+        "target_relative": 122.890327585,
+        "independent_ceiling_relative": 1.01265252451,
+        "variance_limit": 0.0199,
+        "occupied_nm3": 101.907932788
+      },
+      {
+        "f": 0.03,
+        "p": 1.0,
+        "transverse": true,
+        "boundary": "clamped",
+        "minimum": null,
+        "reason": "No finite independent group can have that derivative."
+      },
+      {
+        "f": 0.03,
+        "p": 1.0,
+        "transverse": true,
+        "boundary": "free",
+        "minimum": null,
+        "reason": "No finite independent group can have that derivative."
+      },
+      {
+        "f": 0.03,
+        "p": 1.0,
+        "transverse": false,
+        "boundary": "clamped",
+        "minimum": null,
+        "reason": "No finite independent group can have that derivative."
+      },
+      {
+        "f": 0.03,
+        "p": 1.0,
+        "transverse": false,
+        "boundary": "free",
+        "minimum": null,
+        "reason": "No finite independent group can have that derivative."
+      }
+    ],
+    "examples": [
+      {
+        "sizes": [
+          11,
+          11
+        ],
+        "p": 0.9,
+        "azimuths": 4,
+        "derivative": 1.045,
+        "maximum": 1.045
+      },
+      {
+        "sizes": [
+          1,
+          3,
+          7,
+          11
+        ],
+        "p": 0.9,
+        "azimuths": 4,
+        "derivative": 0.777272727273,
+        "maximum": 1.045
+      },
+      {
+        "sizes": [
+          11,
+          11
+        ],
+        "p": 0.9,
+        "azimuths": 2,
+        "derivative": 2.09,
+        "maximum": 2.09
+      },
+      {
+        "sizes": [
+          1,
+          3,
+          7,
+          11
+        ],
+        "p": 0.9,
+        "azimuths": 2,
+        "derivative": 1.55454545455,
+        "maximum": 2.09
+      }
+    ]
+  },
+  "Q66": {
+    "score": {
+      "single": true,
+      "alignment": true,
+      "lag": true,
+      "convergence": true,
+      "headless": true,
+      "sector": false
+    },
+    "first_within_5pct": 64,
+    "cases": {
+      "polar": [
+        {
+          "N": 1,
+          "order": 0.193741559265,
+          "M_MPa": 3.66710884507,
+          "e_mC_m2": 0.500329245633,
+          "relative": 15.9034542262,
+          "active_relative": 16.0738743091,
+          "active_e_mC_m2": 0.505690731904,
+          "finite_error": 5.21585162214e-11,
+          "quadrature_error": 1.45661260831e-13
+        },
+        {
+          "N": 2,
+          "order": 0.371953856123,
+          "M_MPa": 3.55654582963,
+          "e_mC_m2": 1.82431313049,
+          "relative": 25.2420323398,
+          "active_relative": 25.6740762484,
+          "active_e_mC_m2": 1.85553816677,
+          "finite_error": 1.50111034714e-11,
+          "quadrature_error": 3.37507799486e-13
+        },
+        {
+          "N": 4,
+          "order": 0.624741317667,
+          "M_MPa": 3.28927827446,
+          "e_mC_m2": 5.3235476174,
+          "relative": 36.6591125879,
+          "active_relative": 37.5774840673,
+          "active_e_mC_m2": 5.45691130125,
+          "finite_error": 5.81717833625e-11,
+          "quadrature_error": 9.23705556488e-13
+        },
+        {
+          "N": 8,
+          "order": 0.823040497374,
+          "M_MPa": 2.88011705362,
+          "e_mC_m2": 10.1059613956,
+          "relative": 43.4322759535,
+          "active_relative": 44.7273496828,
+          "active_e_mC_m2": 10.4073033084,
+          "finite_error": 1.47340473156e-11,
+          "quadrature_error": 2.22399876293e-12
+        },
+        {
+          "N": 16,
+          "order": 0.916335823667,
+          "M_MPa": 2.53487889109,
+          "e_mC_m2": 13.316987235,
+          "relative": 45.6066686051,
+          "active_relative": 47.0367963266,
+          "active_e_mC_m2": 13.7345795125,
+          "finite_error": 1.39029412982e-11,
+          "quadrature_error": 4.46220838057e-12
+        },
+        {
+          "N": 32,
+          "order": 0.959155995046,
+          "M_MPa": 2.32670096276,
+          "e_mC_m2": 14.9654969506,
+          "relative": 46.4130138995,
+          "active_relative": 47.8949808405,
+          "active_e_mC_m2": 15.4433450771,
+          "finite_error": 5.36723443467e-12,
+          "quadrature_error": 8.66151594892e-12
+        },
+        {
+          "N": 64,
+          "order": 0.979803071136,
+          "M_MPa": 2.21476369664,
+          "e_mC_m2": 15.788959802,
+          "relative": 46.7689622264,
+          "active_relative": 48.2741157573,
+          "active_e_mC_m2": 16.2970918508,
+          "finite_error": 3.2206876055e-12,
+          "quadrature_error": 1.8260948309e-11
+        },
+        {
+          "N": 128,
+          "order": 0.989955477901,
+          "M_MPa": 2.15696287616,
+          "e_mC_m2": 16.1999171546,
+          "relative": 46.9368950985,
+          "active_relative": 48.4530523212,
+          "active_e_mC_m2": 16.7232074436,
+          "finite_error": 3.99194566292e-12,
+          "quadrature_error": 4.17443857259e-11
+        },
+        {
+          "N": 256,
+          "order": 0.994990954428,
+          "M_MPa": 2.12761937944,
+          "e_mC_m2": 16.4051530378,
+          "relative": 47.018526129,
+          "active_relative": 48.5400471112,
+          "active_e_mC_m2": 16.9360243053,
+          "finite_error": 3.22554483123e-12,
+          "quadrature_error": 9.23563447941e-11
+        }
+      ],
+      "headless": [
+        {
+          "N": 1,
+          "order": 5.76660030491e-18,
+          "M_MPa": 3.64961377678,
+          "e_mC_m2": 1.31033810835e-19,
+          "relative": 15.6610834705,
+          "active_relative": 15.8263217006,
+          "active_e_mC_m2": 1.32416332997e-19,
+          "finite_error": 6.19065909646e-11,
+          "quadrature_error": 1.58095758707e-13
+        },
+        {
+          "N": 2,
+          "order": -2.08708918203e-18,
+          "M_MPa": 3.55472838699,
+          "e_mC_m2": 3.15014909254e-18,
+          "relative": 25.1933141063,
+          "active_relative": 25.6236776798,
+          "active_e_mC_m2": 3.20396136253e-18,
+          "finite_error": 3.76929664732e-11,
+          "quadrature_error": 3.48165940522e-13
+        },
+        {
+          "N": 4,
+          "order": 1.36473948462e-17,
+          "M_MPa": 3.35639975483,
+          "e_mC_m2": -1.27745495484e-17,
+          "relative": 39.8083972557,
+          "active_relative": 40.8936716053,
+          "active_e_mC_m2": -1.31228150378e-17,
+          "finite_error": 3.27908811215e-11,
+          "quadrature_error": 8.881784197e-13
+        },
+        {
+          "N": 8,
+          "order": -3.85162821775e-17,
+          "M_MPa": 2.98137824628,
+          "e_mC_m2": -9.46946056516e-17,
+          "relative": 53.680979247,
+          "active_relative": 55.6733802951,
+          "active_e_mC_m2": -9.82092515132e-17,
+          "finite_error": 2.66795474602e-11,
+          "quadrature_error": 2.38742359215e-12
+        },
+        {
+          "N": 16,
+          "order": 1.51788304148e-17,
+          "M_MPa": 2.53373836982,
+          "e_mC_m2": -5.90226639226e-17,
+          "relative": 53.7722903037,
+          "active_relative": 55.7716014669,
+          "active_e_mC_m2": -6.12171895824e-17,
+          "finite_error": 1.48230826987e-11,
+          "quadrature_error": 4.98801000504e-12
+        },
+        {
+          "N": 32,
+          "order": -1.62630325873e-18,
+          "M_MPa": 2.28633484135,
+          "e_mC_m2": -5.94570172063e-18,
+          "relative": 49.5292284045,
+          "active_relative": 51.2205030681,
+          "active_e_mC_m2": -6.14872960945e-18,
+          "finite_error": 5.04396524548e-12,
+          "quadrature_error": 9.02389274415e-12
+        },
+        {
+          "N": 64,
+          "order": -1.90819582357e-17,
+          "M_MPa": 2.17845450786,
+          "e_mC_m2": 2.57210057819e-17,
+          "relative": 48.1504629064,
+          "active_relative": 49.747368797,
+          "active_e_mC_m2": 2.65740406889e-17,
+          "finite_error": 5.25079979496e-12,
+          "quadrature_error": 1.85096382666e-11
+        },
+        {
+          "N": 128,
+          "order": 1.12757025938e-17,
+          "M_MPa": 2.12690766482,
+          "e_mC_m2": 7.84667464437e-18,
+          "relative": 47.5966842757,
+          "active_relative": 49.1564744039,
+          "active_e_mC_m2": 8.10381788525e-18,
+          "finite_error": 2.33992932717e-12,
+          "quadrature_error": 4.19291268372e-11
+        },
+        {
+          "N": 256,
+          "order": 0.0,
+          "M_MPa": 2.1015885854,
+          "e_mC_m2": 7.0566218681e-17,
+          "relative": 47.3415802007,
+          "active_relative": 48.8844241241,
+          "active_e_mC_m2": 7.28659446562e-17,
+          "finite_error": 8.68201484341e-13,
+          "quadrature_error": 9.33866317609e-11
+        }
+      ],
+      "sector": [
+        {
+          "N": 1,
+          "order": 0.533345982762,
+          "M_MPa": 3.64982197013,
+          "e_mC_m2": 1.65414785206,
+          "relative": 15.6610834705,
+          "active_relative": 15.8263217006,
+          "active_e_mC_m2": 1.67160056943,
+          "finite_error": 8.36280046948e-11,
+          "quadrature_error": 4.61852778244e-14
+        },
+        {
+          "N": 2,
+          "order": 0.567857334862,
+          "M_MPa": 3.55554232271,
+          "e_mC_m2": 3.26014539307,
+          "relative": 25.1933141063,
+          "active_relative": 25.6236776798,
+          "active_e_mC_m2": 3.31583666957,
+          "finite_error": 4.85540427309e-11,
+          "quadrature_error": 1.31450406116e-13
+        },
+        {
+          "N": 4,
+          "order": 0.637742838603,
+          "M_MPa": 3.35940963122,
+          "e_mC_m2": 6.23811846559,
+          "relative": 39.8083972557,
+          "active_relative": 40.8936716053,
+          "active_e_mC_m2": 6.40818484423,
+          "finite_error": 2.59439171535e-11,
+          "quadrature_error": 3.48165940522e-13
+        },
+        {
+          "N": 8,
+          "order": 0.762157498227,
+          "M_MPa": 2.99047920844,
+          "e_mC_m2": 10.7956816191,
+          "relative": 53.680979247,
+          "active_relative": 55.6733802951,
+          "active_e_mC_m2": 11.196369678,
+          "finite_error": 2.11112377579e-11,
+          "quadrature_error": 1.14397380457e-12
+        },
+        {
+          "N": 16,
+          "order": 0.894907278461,
+          "M_MPa": 2.55042630794,
+          "e_mC_m2": 14.6182048832,
+          "relative": 53.7722903037,
+          "active_relative": 55.7716014669,
+          "active_e_mC_m2": 15.1617253478,
+          "finite_error": 7.20361270634e-12,
+          "quadrature_error": 2.65742983174e-12
+        },
+        {
+          "N": 32,
+          "order": 0.955850332734,
+          "M_MPa": 2.30589525447,
+          "e_mC_m2": 15.8495839794,
+          "relative": 49.5292284045,
+          "active_relative": 51.2205030681,
+          "active_e_mC_m2": 16.390799756,
+          "finite_error": 1.99423810798e-12,
+          "quadrature_error": 4.81747974845e-12
+        },
+        {
+          "N": 64,
+          "order": 0.979122675381,
+          "M_MPa": 2.19900040782,
+          "e_mC_m2": 16.251661003,
+          "relative": 48.1504629064,
+          "active_relative": 49.747368797,
+          "active_e_mC_m2": 16.7906459187,
+          "finite_error": 4.22717416626e-12,
+          "quadrature_error": 9.00968188944e-12
+        },
+        {
+          "N": 128,
+          "order": 0.989797519981,
+          "M_MPa": 2.14791201723,
+          "e_mC_m2": 16.4351105229,
+          "relative": 47.5966842757,
+          "active_relative": 49.1564744039,
+          "active_e_mC_m2": 16.9737052494,
+          "finite_error": 7.20951076616e-12,
+          "quadrature_error": 1.87867499335e-11
+        },
+        {
+          "N": 256,
+          "order": 0.994952781354,
+          "M_MPa": 2.12281603353,
+          "e_mC_m2": 16.5236128947,
+          "relative": 47.3415802007,
+          "active_relative": 48.8844241242,
+          "active_e_mC_m2": 17.0621110953,
+          "finite_error": 2.86992651866e-12,
+          "quadrature_error": 4.26823021371e-11
+        }
+      ]
+    }
+  }
+}

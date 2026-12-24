@@ -1,0 +1,315 @@
+{
+  "schema": "quiet.cell.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "CELL_FORECAST.md": "7022c875bda2cfd2748245eea5f2e74b1ed9aab198bd789d6baf6766da4ca2cf",
+    "width.json": "ce23340e5b7cf86e6100d8d5fa97cafec8e79788e98f8ad65410e816ebed6dfa",
+    "mesogens.json": "2d9ca2ca70c15eb4b3635e5c0dd04848add8d7f8548d1fde9555bbcf59a2ef07",
+    "mesogen_identities.json": "792acc3ab3ca9c1d414086d4b631536e224e5c40f66bc4b817986b4d3e76f634",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb"
+  },
+  "Q82": {
+    "score": {
+      "first": false,
+      "second": true,
+      "both": true,
+      "gain": false,
+      "dilution": true,
+      "gap": false
+    },
+    "cases": [
+      {
+        "seed": 8191,
+        "low": 0.797477454893,
+        "high": 0.798973818973,
+        "d_A": 7.28029995085,
+        "period_A": 22.4808349609,
+        "alpha_rad": 0.913293811587,
+        "beta_rad": 4.05469471758,
+        "shift_A": 11.2376732379,
+        "subdivisions": 17781,
+        "contact": {
+          "pair": "AB",
+          "image": [
+            1,
+            0,
+            0
+          ],
+          "atoms": [
+            46,
+            59
+          ],
+          "elements": [
+            "H",
+            "H"
+          ],
+          "distance_A": 1.91394589174,
+          "sum_A": 2.4
+        }
+      },
+      {
+        "seed": 65537,
+        "low": 0.828181227294,
+        "high": 0.82968065334,
+        "d_A": 5.60231437713,
+        "period_A": 37.9643554688,
+        "alpha_rad": 0.589815612942,
+        "beta_rad": 5.31447643963,
+        "shift_A": 18.7272900939,
+        "subdivisions": 22135,
+        "contact": {
+          "pair": "BB",
+          "image": [
+            1,
+            -1,
+            0
+          ],
+          "atoms": [
+            18,
+            3
+          ],
+          "elements": [
+            "O",
+            "O"
+          ],
+          "distance_A": 2.51767093097,
+          "sum_A": 3.04
+        }
+      }
+    ],
+    "contrasts": {
+      "first": [
+        -0.00252254510654,
+        -0.00102618102744
+      ],
+      "second": [
+        0.0281812272944,
+        0.0296806533397
+      ],
+      "both": [
+        0.17031934666,
+        0.171818772706
+      ],
+      "gain": [
+        -0.0480043789986,
+        -0.0345870793983
+      ],
+      "dilution": [
+        0.169520044957,
+        0.182705470027
+      ],
+      "gap": [
+        -0.0207925916782,
+        -0.0177968015538
+      ]
+    },
+    "unresolved": []
+  },
+  "Q83": {
+    "score": {
+      "loss": true,
+      "clash": true,
+      "free": true,
+      "intact": true,
+      "better": true,
+      "improve": true
+    },
+    "cases": [
+      {
+        "seed": 8191,
+        "parallel": {
+          "d_A": 8.0,
+          "fixed_A": null,
+          "low": 1.11849386393,
+          "high": 1.13018292492,
+          "alpha_rad": 0.892776818549,
+          "beta_rad": 2.32551487443,
+          "shift_A": 9.66450719614,
+          "subdivisions": 2517,
+          "contact": {
+            "pair": "AB",
+            "image": [
+              0,
+              1,
+              0
+            ],
+            "atoms": [
+              44,
+              60
+            ],
+            "elements": [
+              "H",
+              "H"
+            ],
+            "distance_A": 2.68438527343,
+            "sum_A": 2.4
+          },
+          "period_A": 33.0985129393
+        },
+        "fixed": {
+          "low": 0.168000881037,
+          "high": 0.168000881037,
+          "contact": {
+            "pair": "AB",
+            "image": [
+              1,
+              0,
+              0
+            ],
+            "atoms": [
+              42,
+              42
+            ],
+            "elements": [
+              "H",
+              "H"
+            ],
+            "distance_A": 0.403202114489,
+            "sum_A": 2.4
+          }
+        },
+        "opposite": {
+          "low": 1.60691445496,
+          "high": 1.62072346034,
+          "d_A": 8.0,
+          "period_A": 33.0985129393,
+          "alpha_rad": 0.450990351638,
+          "beta_rad": 5.83526291712,
+          "shift_A": 23.4986512762,
+          "subdivisions": 460,
+          "contact": {
+            "pair": "AB",
+            "image": [
+              -1,
+              0,
+              0
+            ],
+            "atoms": [
+              11,
+              48
+            ],
+            "elements": [
+              "C",
+              "H"
+            ],
+            "distance_A": 4.66005191939,
+            "sum_A": 2.9
+          }
+        }
+      },
+      {
+        "seed": 65537,
+        "parallel": {
+          "d_A": 8.0,
+          "fixed_A": null,
+          "low": 1.27556065002,
+          "high": 1.28739583732,
+          "alpha_rad": 0.71790300873,
+          "beta_rad": 2.22120418086,
+          "shift_A": 16.4846109366,
+          "subdivisions": 582,
+          "contact": {
+            "pair": "AB",
+            "image": [
+              0,
+              -1,
+              0
+            ],
+            "atoms": [
+              49,
+              31
+            ],
+            "elements": [
+              "H",
+              "C"
+            ],
+            "distance_A": 3.69912588506,
+            "sum_A": 2.9
+          },
+          "period_A": 33.0985129393
+        },
+        "fixed": {
+          "low": 0.496393359012,
+          "high": 0.496393359012,
+          "contact": {
+            "pair": "AB",
+            "image": [
+              -1,
+              0,
+              0
+            ],
+            "atoms": [
+              45,
+              46
+            ],
+            "elements": [
+              "H",
+              "H"
+            ],
+            "distance_A": 1.19134406163,
+            "sum_A": 2.4
+          }
+        },
+        "opposite": {
+          "low": 1.59701751831,
+          "high": 1.60975514285,
+          "d_A": 8.0,
+          "period_A": 33.0985129393,
+          "alpha_rad": 1.44500990219,
+          "beta_rad": 2.12916533359,
+          "shift_A": 22.2057406145,
+          "subdivisions": 1874,
+          "contact": {
+            "pair": "AB",
+            "image": [
+              0,
+              1,
+              0
+            ],
+            "atoms": [
+              11,
+              51
+            ],
+            "elements": [
+              "C",
+              "H"
+            ],
+            "distance_A": 4.63135080309,
+            "sum_A": 2.9
+          }
+        }
+      }
+    ],
+    "contrasts": {
+      "loss": [
+        0.750492982893,
+        0.762182043883
+      ],
+      "clash": [
+        0.631999118963,
+        0.631999118963
+      ],
+      "free": [
+        0.797017518308,
+        0.809755142854
+      ],
+      "intact": [
+        0.606914454962,
+        0.620723460342
+      ],
+      "better": [
+        0.426731530042,
+        0.452229596412
+      ],
+      "improve": [
+        1.18891357393,
+        1.2027225793
+      ]
+    },
+    "unresolved": []
+  }
+}

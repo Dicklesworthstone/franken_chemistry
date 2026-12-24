@@ -1,0 +1,208 @@
+{
+  "schema": "quiet.clear-cells.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "ENSEMBLE_FORECAST.md": "585203f0b6bbf8bde4df86ebcd371304c8c420aba824171ef4a60b16b6110a80",
+    "cell.json": "d8149d3c2bdcf87f7d64fb1f821d29cad76e166ebe2600f2bb81e75ff70fc65f",
+    "width.json": "ce23340e5b7cf86e6100d8d5fa97cafec8e79788e98f8ad65410e816ebed6dfa",
+    "mesogens.json": "2d9ca2ca70c15eb4b3635e5c0dd04848add8d7f8548d1fde9555bbcf59a2ef07",
+    "mesogen_identities.json": "792acc3ab3ca9c1d414086d4b631536e224e5c40f66bc4b817986b4d3e76f634",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb"
+  },
+  "Q85": {
+    "score": {
+      "small": false,
+      "geometry": false,
+      "opposite": true,
+      "sensitive": false,
+      "robust": true,
+      "resolution": false
+    },
+    "cases": [
+      {
+        "seed": 8191,
+        "opposite": false,
+        "table": [
+          {
+            "n": 16,
+            "scale": 1.0,
+            "fraction": 0.0115307407898,
+            "arcs": 250,
+            "possible_pairs": 1024
+          },
+          {
+            "n": 32,
+            "scale": 1.0,
+            "fraction": 0.0110672016968,
+            "arcs": 896,
+            "possible_pairs": 4096
+          },
+          {
+            "n": 64,
+            "scale": 1.0,
+            "fraction": 0.0111876329909,
+            "arcs": 3654,
+            "possible_pairs": 16384
+          },
+          {
+            "n": 64,
+            "scale": 0.9,
+            "fraction": 0.0292649028067,
+            "arcs": 8126,
+            "possible_pairs": 16384
+          },
+          {
+            "n": 64,
+            "scale": 1.05,
+            "fraction": 0.00166905872308,
+            "arcs": 848,
+            "possible_pairs": 12544
+          }
+        ],
+        "fine": 0.0111876329909,
+        "grid_change": 0.0107646804477,
+        "loose": 0.0292649028067,
+        "tight": 0.00166905872308
+      },
+      {
+        "seed": 8191,
+        "opposite": true,
+        "table": [
+          {
+            "n": 16,
+            "scale": 1.0,
+            "fraction": 0.121712237561,
+            "arcs": 1056,
+            "possible_pairs": 1024
+          },
+          {
+            "n": 32,
+            "scale": 1.0,
+            "fraction": 0.121241098332,
+            "arcs": 4232,
+            "possible_pairs": 4096
+          },
+          {
+            "n": 64,
+            "scale": 1.0,
+            "fraction": 0.121205034134,
+            "arcs": 16891,
+            "possible_pairs": 16384
+          },
+          {
+            "n": 64,
+            "scale": 0.9,
+            "fraction": 0.151048545543,
+            "arcs": 17851,
+            "possible_pairs": 16384
+          },
+          {
+            "n": 64,
+            "scale": 1.05,
+            "fraction": 0.0738054319081,
+            "arcs": 12878,
+            "possible_pairs": 12544
+          }
+        ],
+        "fine": 0.121205034134,
+        "grid_change": 0.000297547028303,
+        "loose": 0.151048545543,
+        "tight": 0.0738054319081
+      },
+      {
+        "seed": 65537,
+        "opposite": false,
+        "table": [
+          {
+            "n": 16,
+            "scale": 1.0,
+            "fraction": 0.0120246880386,
+            "arcs": 262,
+            "possible_pairs": 1024
+          },
+          {
+            "n": 32,
+            "scale": 1.0,
+            "fraction": 0.0117806064659,
+            "arcs": 1060,
+            "possible_pairs": 4096
+          },
+          {
+            "n": 64,
+            "scale": 1.0,
+            "fraction": 0.011889661164,
+            "arcs": 4110,
+            "possible_pairs": 16384
+          },
+          {
+            "n": 64,
+            "scale": 0.9,
+            "fraction": 0.0428154265658,
+            "arcs": 11657,
+            "possible_pairs": 16384
+          },
+          {
+            "n": 64,
+            "scale": 1.05,
+            "fraction": 0.00527373768664,
+            "arcs": 1989,
+            "possible_pairs": 16384
+          }
+        ],
+        "fine": 0.011889661164,
+        "grid_change": 0.00917222926924,
+        "loose": 0.0428154265658,
+        "tight": 0.00527373768664
+      },
+      {
+        "seed": 65537,
+        "opposite": true,
+        "table": [
+          {
+            "n": 16,
+            "scale": 1.0,
+            "fraction": 0.147584906544,
+            "arcs": 1056,
+            "possible_pairs": 1024
+          },
+          {
+            "n": 32,
+            "scale": 1.0,
+            "fraction": 0.147207758952,
+            "arcs": 4220,
+            "possible_pairs": 4096
+          },
+          {
+            "n": 64,
+            "scale": 1.0,
+            "fraction": 0.147204913616,
+            "arcs": 16896,
+            "possible_pairs": 16384
+          },
+          {
+            "n": 64,
+            "scale": 0.9,
+            "fraction": 0.194294400027,
+            "arcs": 18955,
+            "possible_pairs": 16384
+          },
+          {
+            "n": 64,
+            "scale": 1.05,
+            "fraction": 0.126729770854,
+            "arcs": 16806,
+            "possible_pairs": 16384
+          }
+        ],
+        "fine": 0.147204913616,
+        "grid_change": 1.93290840846e-05,
+        "loose": 0.194294400027,
+        "tight": 0.126729770854
+      }
+    ]
+  }
+}

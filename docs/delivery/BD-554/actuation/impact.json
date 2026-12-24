@@ -1,0 +1,1642 @@
+{
+  "schema": "quiet.impact.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "IMPACT_FORECAST.md": "015ac04314b14273e963066da0b88e2c791945330a9ea3744ec08957a84940c0",
+    "clearance.json": "441eaa293e0bb153b990be60b615fd20f2067c9dc590c82257754a26fe68769d",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb"
+  },
+  "Q39": {
+    "score": {
+      "one": false,
+      "common": true,
+      "amplitude": true,
+      "heat": true,
+      "force": false
+    },
+    "common_s_m": [
+      80.0
+    ],
+    "cases": [
+      {
+        "law": "bare",
+        "alpha_s_m": 0.0,
+        "settings": {},
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60765236505,
+            "entries_ms": [
+              15.424153909,
+              17.5615719953
+            ],
+            "departures_ms": [
+              16.87736146,
+              94.7216857734
+            ],
+            "starts_ms": [
+              15.424153909,
+              17.5615719953
+            ],
+            "ends_ms": [
+              16.87736146,
+              94.7216857734
+            ],
+            "min_gap_um": -104.696372106,
+            "max_gap_um": 218.49644554,
+            "clear_ms": [
+              0.6842105353,
+              20.7024040859
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60765063384,
+            "entries_ms": [
+              15.4240898593,
+              17.5607394734
+            ],
+            "departures_ms": [
+              16.8778062583,
+              94.7216385408
+            ],
+            "starts_ms": [
+              15.4240898593,
+              17.5607394734
+            ],
+            "ends_ms": [
+              16.8778062583,
+              94.7216385408
+            ],
+            "min_gap_um": -104.695054665,
+            "max_gap_um": 218.447008101,
+            "clear_ms": [
+              0.682933215037,
+              20.7024538548
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60765063248,
+            "entries_ms": [
+              15.4240923956,
+              17.5607390507
+            ],
+            "departures_ms": [
+              16.8778106626,
+              94.7216385452
+            ],
+            "starts_ms": [
+              15.4240923956,
+              17.5607390507
+            ],
+            "ends_ms": [
+              16.8778106626,
+              94.7216385452
+            ],
+            "min_gap_um": -104.695051483,
+            "max_gap_um": 218.446756108,
+            "clear_ms": [
+              0.682928388081,
+              20.7024538482
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false,
+        "peak_mm": 1.60765063248,
+        "peak_N": 1.35503097672,
+        "compression_uJ": 0.0,
+        "opening_uJ": 0.0,
+        "gross_mJ": 404.128191249,
+        "returned_mJ": 160.685331596,
+        "angular_mJ": 243.063332814,
+        "load_mJ": 0.0164289582406,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 3.84359861647e-13
+      },
+      {
+        "law": "A",
+        "alpha_s_m": 0.0,
+        "settings": {},
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60878183644,
+            "entries_ms": [
+              16.4178416456,
+              18.3500052728
+            ],
+            "departures_ms": [
+              17.7820719917,
+              94.7010184405
+            ],
+            "starts_ms": [
+              16.0752482621
+            ],
+            "ends_ms": [
+              98.6293047659
+            ],
+            "min_gap_um": -105.372690229,
+            "max_gap_um": 274.270688442,
+            "clear_ms": [
+              17.4464615209
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60878193898,
+            "entries_ms": [
+              16.4184456096,
+              18.3505316202
+            ],
+            "departures_ms": [
+              17.7828018278,
+              94.7009341785
+            ],
+            "starts_ms": [
+              16.0757662868
+            ],
+            "ends_ms": [
+              98.6293072459
+            ],
+            "min_gap_um": -105.372566609,
+            "max_gap_um": 274.322093845,
+            "clear_ms": [
+              17.4464599547
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60878193909,
+            "entries_ms": [
+              16.4184467025,
+              18.3505325425
+            ],
+            "departures_ms": [
+              17.7828031768,
+              94.7009340285
+            ],
+            "starts_ms": [
+              16.0757672006
+            ],
+            "ends_ms": [
+              98.6293072504
+            ],
+            "min_gap_um": -105.372566276,
+            "max_gap_um": 274.322175528,
+            "clear_ms": [
+              17.446459952
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false,
+        "peak_mm": 1.60878193909,
+        "peak_N": 1.3682054846,
+        "compression_uJ": 0.0,
+        "opening_uJ": 0.532100970925,
+        "gross_mJ": 404.114801577,
+        "returned_mJ": 160.67352368,
+        "angular_mJ": 243.056560416,
+        "load_mJ": 0.0207408200875,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 2.65293859455e-14
+      },
+      {
+        "law": "B",
+        "alpha_s_m": 0.0,
+        "settings": {},
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60714743959,
+            "entries_ms": [
+              15.6788622994
+            ],
+            "departures_ms": [
+              94.7130335183
+            ],
+            "starts_ms": [
+              13.2309476568
+            ],
+            "ends_ms": [
+              99.2279072792
+            ],
+            "min_gap_um": -103.871096514,
+            "max_gap_um": 291.055044986,
+            "clear_ms": [
+              14.0030214012
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60714714125,
+            "entries_ms": [
+              15.6786795992
+            ],
+            "departures_ms": [
+              94.7130269451
+            ],
+            "starts_ms": [
+              13.2309286804
+            ],
+            "ends_ms": [
+              99.2279073007
+            ],
+            "min_gap_um": -103.870840612,
+            "max_gap_um": 291.057882442,
+            "clear_ms": [
+              14.003021357
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60714714099,
+            "entries_ms": [
+              15.6786794368
+            ],
+            "departures_ms": [
+              94.7130269392
+            ],
+            "starts_ms": [
+              13.2309286577
+            ],
+            "ends_ms": [
+              99.2279073008
+            ],
+            "min_gap_um": -103.870840387,
+            "max_gap_um": 291.057883668,
+            "clear_ms": [
+              14.0030213569
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true,
+        "peak_mm": 1.60714714099,
+        "peak_N": 1.33906130199,
+        "compression_uJ": 0.0,
+        "opening_uJ": 0.820871419426,
+        "gross_mJ": 404.110230965,
+        "returned_mJ": 160.673583313,
+        "angular_mJ": 243.053179809,
+        "load_mJ": 0.0198440243468,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 3.09507361468e-14
+      },
+      {
+        "law": "bare",
+        "alpha_s_m": 5.0,
+        "settings": {},
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60696145781,
+            "entries_ms": [
+              15.425129079,
+              17.4629856216
+            ],
+            "departures_ms": [
+              16.893667158,
+              94.7024122199
+            ],
+            "starts_ms": [
+              15.425129079,
+              17.4629856216
+            ],
+            "ends_ms": [
+              16.893667158,
+              94.7024122199
+            ],
+            "min_gap_um": -103.344975119,
+            "max_gap_um": 218.502897886,
+            "clear_ms": [
+              0.569318463563,
+              20.7227148677
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60696145784,
+            "entries_ms": [
+              15.4251270876,
+              17.4629854138
+            ],
+            "departures_ms": [
+              16.8936640222,
+              94.7024121692
+            ],
+            "starts_ms": [
+              15.4251270876,
+              17.4629854138
+            ],
+            "ends_ms": [
+              16.8936640222,
+              94.7024121692
+            ],
+            "min_gap_um": -103.344975118,
+            "max_gap_um": 218.50293934,
+            "clear_ms": [
+              0.569321391587,
+              20.7227149187
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60696145784,
+            "entries_ms": [
+              15.4251270879,
+              17.4629852272
+            ],
+            "departures_ms": [
+              16.8936640508,
+              94.7024122063
+            ],
+            "starts_ms": [
+              15.4251270879,
+              17.4629852272
+            ],
+            "ends_ms": [
+              16.8936640508,
+              94.7024122063
+            ],
+            "min_gap_um": -103.344975117,
+            "max_gap_um": 218.502937025,
+            "clear_ms": [
+              0.569321176468,
+              20.722714881
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false,
+        "peak_mm": 1.60696145784,
+        "peak_N": 1.3290784888,
+        "compression_uJ": 1.46008809902,
+        "opening_uJ": 0.0,
+        "gross_mJ": 404.128833561,
+        "returned_mJ": 160.685647357,
+        "angular_mJ": 243.063083984,
+        "load_mJ": 0.0157470734301,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 3.66155222868e-13
+      },
+      {
+        "law": "A",
+        "alpha_s_m": 5.0,
+        "settings": {},
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60702851269,
+            "entries_ms": [
+              16.4181068628,
+              18.2665622541
+            ],
+            "departures_ms": [
+              17.8154714721,
+              94.7023861315
+            ],
+            "starts_ms": [
+              16.0754745285
+            ],
+            "ends_ms": [
+              98.6284809883
+            ],
+            "min_gap_um": -103.34227544,
+            "max_gap_um": 274.293086473,
+            "clear_ms": [
+              17.4469956608
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60702851194,
+            "entries_ms": [
+              16.4181089436,
+              18.2665644228
+            ],
+            "departures_ms": [
+              17.8154734425,
+              94.7023861317
+            ],
+            "starts_ms": [
+              16.0754766491
+            ],
+            "ends_ms": [
+              98.6284809882
+            ],
+            "min_gap_um": -103.342275469,
+            "max_gap_um": 274.293444517,
+            "clear_ms": [
+              17.4469956608
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60702851194,
+            "entries_ms": [
+              16.4181089432,
+              18.2665644184
+            ],
+            "departures_ms": [
+              17.8154734496,
+              94.7023861317
+            ],
+            "starts_ms": [
+              16.075476649
+            ],
+            "ends_ms": [
+              98.6284809881
+            ],
+            "min_gap_um": -103.342275469,
+            "max_gap_um": 274.293444505,
+            "clear_ms": [
+              17.4469956609
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false,
+        "peak_mm": 1.60702851194,
+        "peak_N": 1.32902138356,
+        "compression_uJ": 2.44124264236,
+        "opening_uJ": 0.459529321297,
+        "gross_mJ": 404.114830336,
+        "returned_mJ": 160.673273318,
+        "angular_mJ": 243.056336722,
+        "load_mJ": 0.0192931725083,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 2.69159203253e-14
+      },
+      {
+        "law": "B",
+        "alpha_s_m": 5.0,
+        "settings": {},
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60700156628,
+            "entries_ms": [
+              15.6784897992
+            ],
+            "departures_ms": [
+              94.7023983351
+            ],
+            "starts_ms": [
+              13.2308928183
+            ],
+            "ends_ms": [
+              99.2279622552
+            ],
+            "min_gap_um": -103.343343214,
+            "max_gap_um": 291.060417606,
+            "clear_ms": [
+              14.002933566
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60700156603,
+            "entries_ms": [
+              15.6784957228
+            ],
+            "departures_ms": [
+              94.702398335
+            ],
+            "starts_ms": [
+              13.2308958211
+            ],
+            "ends_ms": [
+              99.2279622552
+            ],
+            "min_gap_um": -103.343343225,
+            "max_gap_um": 291.06038223,
+            "clear_ms": [
+              14.0029335659
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60700156603,
+            "entries_ms": [
+              15.678495724
+            ],
+            "departures_ms": [
+              94.702398335
+            ],
+            "starts_ms": [
+              13.2308958211
+            ],
+            "ends_ms": [
+              99.2279622552
+            ],
+            "min_gap_um": -103.343343225,
+            "max_gap_um": 291.060382231,
+            "clear_ms": [
+              14.0029335657
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true,
+        "peak_mm": 1.60700156603,
+        "peak_N": 1.32904401209,
+        "compression_uJ": 0.806796657977,
+        "opening_uJ": 0.820819524855,
+        "gross_mJ": 404.110182737,
+        "returned_mJ": 160.67311289,
+        "angular_mJ": 243.052937692,
+        "load_mJ": 0.0197365819286,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 3.58320343442e-14
+      },
+      {
+        "law": "bare",
+        "alpha_s_m": 20.0,
+        "settings": {},
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60717865293,
+            "entries_ms": [
+              15.4250817253,
+              17.1743510006
+            ],
+            "departures_ms": [
+              17.0063895064,
+              94.7033467896
+            ],
+            "starts_ms": [
+              15.4250817253,
+              17.1743510006
+            ],
+            "ends_ms": [
+              17.0063895064,
+              94.7033467896
+            ],
+            "min_gap_um": -103.223126402,
+            "max_gap_um": 218.504254958,
+            "clear_ms": [
+              0.167961494268,
+              20.7217329438
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60717865295,
+            "entries_ms": [
+              15.4250797334,
+              17.1743530687
+            ],
+            "departures_ms": [
+              17.0063839835,
+              94.7033467641
+            ],
+            "starts_ms": [
+              15.4250797334,
+              17.1743530687
+            ],
+            "ends_ms": [
+              17.0063839835,
+              94.7033467641
+            ],
+            "min_gap_um": -103.223126401,
+            "max_gap_um": 218.504288256,
+            "clear_ms": [
+              0.167969085152,
+              20.7217329699
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60717865295,
+            "entries_ms": [
+              15.4250797339,
+              17.174353435
+            ],
+            "departures_ms": [
+              17.0063836394,
+              94.7033467889
+            ],
+            "starts_ms": [
+              15.4250797339,
+              17.174353435
+            ],
+            "ends_ms": [
+              17.0063836394,
+              94.7033467889
+            ],
+            "min_gap_um": -103.223126401,
+            "max_gap_um": 218.504298496,
+            "clear_ms": [
+              0.167969795604,
+              20.7217329446
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false,
+        "peak_mm": 1.60717865295,
+        "peak_N": 1.32925098386,
+        "compression_uJ": 3.47498561464,
+        "opening_uJ": 0.0,
+        "gross_mJ": 404.129243647,
+        "returned_mJ": 160.685009721,
+        "angular_mJ": 243.062288279,
+        "load_mJ": 0.0156332454223,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 1.69878037825e-13
+      },
+      {
+        "law": "A",
+        "alpha_s_m": 20.0,
+        "settings": {},
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60723920926,
+            "entries_ms": [
+              16.4180952436
+            ],
+            "departures_ms": [
+              94.7033050268
+            ],
+            "starts_ms": [
+              16.0754647853
+            ],
+            "ends_ms": [
+              98.628455923
+            ],
+            "min_gap_um": -103.221864746,
+            "max_gap_um": 274.292198361,
+            "clear_ms": [
+              17.4470111061
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60723920857,
+            "entries_ms": [
+              16.4180974901
+            ],
+            "departures_ms": [
+              94.7033050274
+            ],
+            "starts_ms": [
+              16.0754670291
+            ],
+            "ends_ms": [
+              98.6284559228
+            ],
+            "min_gap_um": -103.221864759,
+            "max_gap_um": 274.292562852,
+            "clear_ms": [
+              17.4470111064
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60723920857,
+            "entries_ms": [
+              16.4180974896
+            ],
+            "departures_ms": [
+              94.7033050272
+            ],
+            "starts_ms": [
+              16.0754670291
+            ],
+            "ends_ms": [
+              98.6284559229
+            ],
+            "min_gap_um": -103.221864758,
+            "max_gap_um": 274.292562851,
+            "clear_ms": [
+              17.4470111063
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true,
+        "peak_mm": 1.60723920857,
+        "peak_N": 1.32919918616,
+        "compression_uJ": 4.65657288312,
+        "opening_uJ": 0.422768415089,
+        "gross_mJ": 404.11522791,
+        "returned_mJ": 160.672631916,
+        "angular_mJ": 243.055547063,
+        "load_mJ": 0.0190435602083,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 4.60254796125e-12
+      },
+      {
+        "law": "B",
+        "alpha_s_m": 20.0,
+        "settings": {},
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60721427696,
+            "entries_ms": [
+              15.678511241
+            ],
+            "departures_ms": [
+              94.703318041
+            ],
+            "starts_ms": [
+              13.2308972196
+            ],
+            "ends_ms": [
+              99.2279568782
+            ],
+            "min_gap_um": -103.222282139,
+            "max_gap_um": 291.060151647,
+            "clear_ms": [
+              14.0029433543
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60721427674,
+            "entries_ms": [
+              15.6785173135
+            ],
+            "departures_ms": [
+              94.7033180414
+            ],
+            "starts_ms": [
+              13.2309002325
+            ],
+            "ends_ms": [
+              99.2279568781
+            ],
+            "min_gap_um": -103.222282146,
+            "max_gap_um": 291.060111149,
+            "clear_ms": [
+              14.002943354
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60721427674,
+            "entries_ms": [
+              15.6785173148
+            ],
+            "departures_ms": [
+              94.7033180414
+            ],
+            "starts_ms": [
+              13.2309002321
+            ],
+            "ends_ms": [
+              99.2279568783
+            ],
+            "min_gap_um": -103.222282146,
+            "max_gap_um": 291.060111151,
+            "clear_ms": [
+              14.0029433534
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true,
+        "peak_mm": 1.60721427674,
+        "peak_N": 1.32922024374,
+        "compression_uJ": 2.76983083966,
+        "opening_uJ": 0.82082398015,
+        "gross_mJ": 404.110789959,
+        "returned_mJ": 160.672556364,
+        "angular_mJ": 243.052165619,
+        "load_mJ": 0.0197280341103,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 1.04793109513e-13
+      },
+      {
+        "law": "bare",
+        "alpha_s_m": 80.0,
+        "settings": {},
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60989931594,
+            "entries_ms": [
+              15.4253364251
+            ],
+            "departures_ms": [
+              94.6983574155
+            ],
+            "starts_ms": [
+              15.4253364251
+            ],
+            "ends_ms": [
+              94.6983574155
+            ],
+            "min_gap_um": -101.681793605,
+            "max_gap_um": 218.48150612,
+            "clear_ms": [
+              20.7269771305
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60989931596,
+            "entries_ms": [
+              15.425334546
+            ],
+            "departures_ms": [
+              94.6983573734
+            ],
+            "starts_ms": [
+              15.425334546
+            ],
+            "ends_ms": [
+              94.6983573734
+            ],
+            "min_gap_um": -101.681793605,
+            "max_gap_um": 218.481521542,
+            "clear_ms": [
+              20.7269771747
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60989931596,
+            "entries_ms": [
+              15.4253345481
+            ],
+            "departures_ms": [
+              94.6983573727
+            ],
+            "starts_ms": [
+              15.4253345481
+            ],
+            "ends_ms": [
+              94.6983573727
+            ],
+            "min_gap_um": -101.681793606,
+            "max_gap_um": 218.481510928,
+            "clear_ms": [
+              20.7269771754
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true,
+        "peak_mm": 1.60989931596,
+        "peak_N": 1.33147949872,
+        "compression_uJ": 10.0576973435,
+        "opening_uJ": 0.0,
+        "gross_mJ": 404.129188641,
+        "returned_mJ": 160.681805275,
+        "angular_mJ": 243.058960426,
+        "load_mJ": 0.0156165310193,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 1.44353552075e-13
+      },
+      {
+        "law": "A",
+        "alpha_s_m": 80.0,
+        "settings": {},
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60995472629,
+            "entries_ms": [
+              16.4181355694
+            ],
+            "departures_ms": [
+              94.6983156697
+            ],
+            "starts_ms": [
+              16.0754975836
+            ],
+            "ends_ms": [
+              98.6285417573
+            ],
+            "min_gap_um": -101.681918026,
+            "max_gap_um": 274.294972365,
+            "clear_ms": [
+              17.4469582034
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60995472561,
+            "entries_ms": [
+              16.4181379767
+            ],
+            "departures_ms": [
+              94.6983156715
+            ],
+            "starts_ms": [
+              16.0754999607
+            ],
+            "ends_ms": [
+              98.6285417576
+            ],
+            "min_gap_um": -101.681918025,
+            "max_gap_um": 274.295348445,
+            "clear_ms": [
+              17.4469582032
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60995472561,
+            "entries_ms": [
+              16.4181379751
+            ],
+            "departures_ms": [
+              94.6983156692
+            ],
+            "starts_ms": [
+              16.0754999608
+            ],
+            "ends_ms": [
+              98.6285417574
+            ],
+            "min_gap_um": -101.681918024,
+            "max_gap_um": 274.295348452,
+            "clear_ms": [
+              17.4469582031
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true,
+        "peak_mm": 1.60995472561,
+        "peak_N": 1.33143157427,
+        "compression_uJ": 11.2792493824,
+        "opening_uJ": 0.422744496381,
+        "gross_mJ": 404.115367074,
+        "returned_mJ": 160.66966453,
+        "angular_mJ": 243.052207266,
+        "load_mJ": 0.0189756866795,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 5.05232564363e-13
+      },
+      {
+        "law": "B",
+        "alpha_s_m": 80.0,
+        "settings": {},
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60993146152,
+            "entries_ms": [
+              15.6784534277
+            ],
+            "departures_ms": [
+              94.6983295822
+            ],
+            "starts_ms": [
+              13.2308824103
+            ],
+            "ends_ms": [
+              99.2279668074
+            ],
+            "min_gap_um": -101.681892713,
+            "max_gap_um": 291.060894618,
+            "clear_ms": [
+              14.0029189899
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60993146138,
+            "entries_ms": [
+              15.6784613579
+            ],
+            "departures_ms": [
+              94.6983295826
+            ],
+            "starts_ms": [
+              13.2308857974
+            ],
+            "ends_ms": [
+              99.2279668072
+            ],
+            "min_gap_um": -101.681892712,
+            "max_gap_um": 291.060834856,
+            "clear_ms": [
+              14.0029189903
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60993146138,
+            "entries_ms": [
+              15.6784613527
+            ],
+            "departures_ms": [
+              94.6983295818
+            ],
+            "starts_ms": [
+              13.2308857976
+            ],
+            "ends_ms": [
+              99.2279668074
+            ],
+            "min_gap_um": -101.681892713,
+            "max_gap_um": 291.060834846,
+            "clear_ms": [
+              14.0029189902
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true,
+        "peak_mm": 1.60993146138,
+        "peak_N": 1.33145140826,
+        "compression_uJ": 9.31567757906,
+        "opening_uJ": 0.820801052465,
+        "gross_mJ": 404.110960007,
+        "returned_mJ": 160.66952371,
+        "angular_mJ": 243.048847267,
+        "load_mJ": 0.0197685105863,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 1.3127595968e-13
+      }
+    ],
+    "fine": [
+      {
+        "law": "bare",
+        "alpha_s_m": 20.0,
+        "settings": {
+          "fine": true
+        },
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60717878928,
+            "entries_ms": [
+              15.4250817254,
+              17.1743507704
+            ],
+            "departures_ms": [
+              17.0063897069,
+              94.7033467892
+            ],
+            "starts_ms": [
+              15.4250817254,
+              17.1743507704
+            ],
+            "ends_ms": [
+              17.0063897069,
+              94.7033467892
+            ],
+            "min_gap_um": -103.223126402,
+            "max_gap_um": 218.504254962,
+            "clear_ms": [
+              0.167961063496,
+              20.7217329442
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.6071787893,
+            "entries_ms": [
+              15.4250797334,
+              17.1743530708
+            ],
+            "departures_ms": [
+              17.0063839647,
+              94.7033467891
+            ],
+            "starts_ms": [
+              15.4250797334,
+              17.1743530708
+            ],
+            "ends_ms": [
+              17.0063839647,
+              94.7033467891
+            ],
+            "min_gap_um": -103.223126401,
+            "max_gap_um": 218.504288449,
+            "clear_ms": [
+              0.167969106038,
+              20.7217329443
+            ],
+            "clean": false
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.6071787893,
+            "entries_ms": [
+              15.4250797334,
+              17.174353069
+            ],
+            "departures_ms": [
+              17.0063839688,
+              94.7033467891
+            ],
+            "starts_ms": [
+              15.4250797334,
+              17.174353069
+            ],
+            "ends_ms": [
+              17.0063839688,
+              94.7033467891
+            ],
+            "min_gap_um": -103.223126401,
+            "max_gap_um": 218.504288422,
+            "clear_ms": [
+              0.16796910015,
+              20.7217329443
+            ],
+            "clean": false
+          }
+        ],
+        "cleared": false,
+        "peak_mm": 1.6071787893,
+        "peak_N": 1.32925103984,
+        "compression_uJ": 3.47498533499,
+        "opening_uJ": 0.0,
+        "gross_mJ": 404.129232174,
+        "returned_mJ": 160.684998248,
+        "angular_mJ": 243.062288279,
+        "load_mJ": 0.0156332454523,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 6.0938417432e-15
+      },
+      {
+        "law": "A",
+        "alpha_s_m": 20.0,
+        "settings": {
+          "fine": true
+        },
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60723920927,
+            "entries_ms": [
+              16.4180952438
+            ],
+            "departures_ms": [
+              94.7033050269
+            ],
+            "starts_ms": [
+              16.0754647854
+            ],
+            "ends_ms": [
+              98.6284559231
+            ],
+            "min_gap_um": -103.221864746,
+            "max_gap_um": 274.295520689,
+            "clear_ms": [
+              17.4470111061
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60723920857,
+            "entries_ms": [
+              16.4180974897
+            ],
+            "departures_ms": [
+              94.7033050273
+            ],
+            "starts_ms": [
+              16.0754670292
+            ],
+            "ends_ms": [
+              98.628455923
+            ],
+            "min_gap_um": -103.221864758,
+            "max_gap_um": 274.295885146,
+            "clear_ms": [
+              17.4470111062
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60723920857,
+            "entries_ms": [
+              16.4180974898
+            ],
+            "departures_ms": [
+              94.7033050274
+            ],
+            "starts_ms": [
+              16.0754670292
+            ],
+            "ends_ms": [
+              98.628455923
+            ],
+            "min_gap_um": -103.221864758,
+            "max_gap_um": 274.295885144,
+            "clear_ms": [
+              17.4470111062
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true,
+        "peak_mm": 1.60723920857,
+        "peak_N": 1.32919918615,
+        "compression_uJ": 4.65657293843,
+        "opening_uJ": 0.422768415407,
+        "gross_mJ": 404.115275749,
+        "returned_mJ": 160.672679756,
+        "angular_mJ": 243.055547063,
+        "load_mJ": 0.0190435602125,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 5.77805896662e-15
+      },
+      {
+        "law": "B",
+        "alpha_s_m": 20.0,
+        "settings": {
+          "fine": true
+        },
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60721427696,
+            "entries_ms": [
+              15.6785112383
+            ],
+            "departures_ms": [
+              94.7033180412
+            ],
+            "starts_ms": [
+              13.2308972195
+            ],
+            "ends_ms": [
+              99.2279568782
+            ],
+            "min_gap_um": -103.222282139,
+            "max_gap_um": 291.060151645,
+            "clear_ms": [
+              14.0029433537
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60721427674,
+            "entries_ms": [
+              15.6785173133
+            ],
+            "departures_ms": [
+              94.7033180413
+            ],
+            "starts_ms": [
+              13.2309002319
+            ],
+            "ends_ms": [
+              99.2279568781
+            ],
+            "min_gap_um": -103.222282146,
+            "max_gap_um": 291.060111154,
+            "clear_ms": [
+              14.0029433539
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60721427674,
+            "entries_ms": [
+              15.6785173164
+            ],
+            "departures_ms": [
+              94.7033180415
+            ],
+            "starts_ms": [
+              13.2309002321
+            ],
+            "ends_ms": [
+              99.2279568781
+            ],
+            "min_gap_um": -103.222282146,
+            "max_gap_um": 291.060111151,
+            "clear_ms": [
+              14.0029433538
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true,
+        "peak_mm": 1.60721427674,
+        "peak_N": 1.32922024369,
+        "compression_uJ": 2.76983083244,
+        "opening_uJ": 0.82082398701,
+        "gross_mJ": 404.110816561,
+        "returned_mJ": 160.672582966,
+        "angular_mJ": 243.052165619,
+        "load_mJ": 0.0197280341077,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 1.13919159377e-14
+      },
+      {
+        "law": "bare",
+        "alpha_s_m": 80.0,
+        "settings": {
+          "fine": true
+        },
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60989931594,
+            "entries_ms": [
+              15.4253364254
+            ],
+            "departures_ms": [
+              94.6983573697
+            ],
+            "starts_ms": [
+              15.4253364254
+            ],
+            "ends_ms": [
+              94.6983573697
+            ],
+            "min_gap_um": -101.681798377,
+            "max_gap_um": 218.481505412,
+            "clear_ms": [
+              20.7269771785
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60989931596,
+            "entries_ms": [
+              15.4253345483
+            ],
+            "departures_ms": [
+              94.69835737
+            ],
+            "starts_ms": [
+              15.4253345483
+            ],
+            "ends_ms": [
+              94.69835737
+            ],
+            "min_gap_um": -101.681798377,
+            "max_gap_um": 218.481510898,
+            "clear_ms": [
+              20.7269771783
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60989931596,
+            "entries_ms": [
+              15.4253345483
+            ],
+            "departures_ms": [
+              94.69835737
+            ],
+            "starts_ms": [
+              15.4253345483
+            ],
+            "ends_ms": [
+              94.69835737
+            ],
+            "min_gap_um": -101.681798377,
+            "max_gap_um": 218.481510854,
+            "clear_ms": [
+              20.7269771783
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true,
+        "peak_mm": 1.60989931596,
+        "peak_N": 1.33147952961,
+        "compression_uJ": 10.0576973392,
+        "opening_uJ": 0.0,
+        "gross_mJ": 404.129334569,
+        "returned_mJ": 160.681951203,
+        "angular_mJ": 243.058960426,
+        "load_mJ": 0.0156165310187,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 3.04064499274e-15
+      },
+      {
+        "law": "A",
+        "alpha_s_m": 80.0,
+        "settings": {
+          "fine": true
+        },
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60995481864,
+            "entries_ms": [
+              16.4181355699
+            ],
+            "departures_ms": [
+              94.6983156681
+            ],
+            "starts_ms": [
+              16.0754975842
+            ],
+            "ends_ms": [
+              98.6285417577
+            ],
+            "min_gap_um": -101.681925162,
+            "max_gap_um": 274.298233141,
+            "clear_ms": [
+              17.4469582031
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60995481796,
+            "entries_ms": [
+              16.4181379758
+            ],
+            "departures_ms": [
+              94.6983156685
+            ],
+            "starts_ms": [
+              16.0754999608
+            ],
+            "ends_ms": [
+              98.6285417576
+            ],
+            "min_gap_um": -101.681925161,
+            "max_gap_um": 274.298608919,
+            "clear_ms": [
+              17.4469582032
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60995481796,
+            "entries_ms": [
+              16.4181379758
+            ],
+            "departures_ms": [
+              94.6983156684
+            ],
+            "starts_ms": [
+              16.0754999608
+            ],
+            "ends_ms": [
+              98.6285417576
+            ],
+            "min_gap_um": -101.681925161,
+            "max_gap_um": 274.298608915,
+            "clear_ms": [
+              17.4469582032
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true,
+        "peak_mm": 1.60995481796,
+        "peak_N": 1.33143157542,
+        "compression_uJ": 11.2792488929,
+        "opening_uJ": 0.422744496913,
+        "gross_mJ": 404.115371102,
+        "returned_mJ": 160.669668558,
+        "angular_mJ": 243.052207266,
+        "load_mJ": 0.0189756866686,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 2.04262445344e-12
+      },
+      {
+        "law": "B",
+        "alpha_s_m": 80.0,
+        "settings": {
+          "fine": true
+        },
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.60993147123,
+            "entries_ms": [
+              15.6784534256
+            ],
+            "departures_ms": [
+              94.6983295788
+            ],
+            "starts_ms": [
+              13.2308824103
+            ],
+            "ends_ms": [
+              99.2279668076
+            ],
+            "min_gap_um": -101.681899871,
+            "max_gap_um": 291.060894616,
+            "clear_ms": [
+              14.0029189897
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 1.60993147108,
+            "entries_ms": [
+              15.678461355
+            ],
+            "departures_ms": [
+              94.6983295791
+            ],
+            "starts_ms": [
+              13.2308857973
+            ],
+            "ends_ms": [
+              99.2279668075
+            ],
+            "min_gap_um": -101.68189987,
+            "max_gap_um": 291.060834859,
+            "clear_ms": [
+              14.0029189898
+            ],
+            "clean": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.60993147108,
+            "entries_ms": [
+              15.6784613533
+            ],
+            "departures_ms": [
+              94.6983295789
+            ],
+            "starts_ms": [
+              13.2308857973
+            ],
+            "ends_ms": [
+              99.2279668075
+            ],
+            "min_gap_um": -101.68189987,
+            "max_gap_um": 291.060834858,
+            "clear_ms": [
+              14.0029189898
+            ],
+            "clean": true
+          }
+        ],
+        "cleared": true,
+        "peak_mm": 1.60993147108,
+        "peak_N": 1.33145140937,
+        "compression_uJ": 9.31567758896,
+        "opening_uJ": 0.820801053141,
+        "gross_mJ": 404.110936317,
+        "returned_mJ": 160.66950002,
+        "angular_mJ": 243.048847267,
+        "load_mJ": 0.0197685105863,
+        "field_MVm": 10.0,
+        "interlayer_MVm": null,
+        "max_error_J": 5.55553324698e-15
+      }
+    ]
+  }
+}

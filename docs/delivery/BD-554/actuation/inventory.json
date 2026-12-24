@@ -1,0 +1,913 @@
+{
+  "schema": "quiet.inventory.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "MESOGEN_FORECAST.md": "aa81089af5e08612030f48a7876dd9cc9d02675c6a4ffd22702855bca97613b6",
+    "mesogen_identities.json": "792acc3ab3ca9c1d414086d4b631536e224e5c40f66bc4b817986b4d3e76f634",
+    "mesogens.json": "2d9ca2ca70c15eb4b3635e5c0dd04848add8d7f8548d1fde9555bbcf59a2ef07",
+    "comparison.json": "b3635fc344c3d4c916646a79bae44d94d6cd93dfb61129f020ce65dc820de45c"
+  },
+  "Q30": {
+    "score": {
+      "large": true,
+      "nitrile": false,
+      "starts": true,
+      "ether": true,
+      "parity": true
+    },
+    "samples": [
+      {
+        "name": "RFM-4",
+        "starts": [
+          {
+            "seed": 8191,
+            "accepted": 24,
+            "lowest": {
+              "index": 12,
+              "code": 0,
+              "E_kcal_mol": 71.566740602,
+              "length_A": 15.2837657741,
+              "norm_D": [
+                15.6001091051,
+                7.28250673944
+              ],
+              "signed_D": [
+                13.9023070539,
+                6.91135736845
+              ],
+              "end_to_end_A": 24.3976673518
+            }
+          },
+          {
+            "seed": 65537,
+            "accepted": 24,
+            "lowest": {
+              "index": 12,
+              "code": 0,
+              "E_kcal_mol": 71.4085418801,
+              "length_A": 15.2522643888,
+              "norm_D": [
+                14.9648741586,
+                7.30390336032
+              ],
+              "signed_D": [
+                14.7597454267,
+                7.28526684321
+              ],
+              "end_to_end_A": 23.4931545816
+            }
+          }
+        ],
+        "seed": 65537,
+        "primary_D": 14.7597454267,
+        "alternate_D": 7.28526684321,
+        "norm_D": 14.9648741586,
+        "range_D": [
+          9.32941940768,
+          15.2884452192
+        ],
+        "max_change_D": 5.43032601903
+      },
+      {
+        "name": "RFM-5",
+        "starts": [
+          {
+            "seed": 8191,
+            "accepted": 24,
+            "lowest": {
+              "index": 7,
+              "code": 0,
+              "E_kcal_mol": 72.5578440939,
+              "length_A": 15.274607874,
+              "norm_D": [
+                12.0251499007,
+                5.9796289596
+              ],
+              "signed_D": [
+                10.9938525177,
+                5.72963652
+              ],
+              "end_to_end_A": 12.9753052492
+            }
+          },
+          {
+            "seed": 65537,
+            "accepted": 24,
+            "lowest": {
+              "index": 2,
+              "code": 0,
+              "E_kcal_mol": 73.6446185469,
+              "length_A": 15.2845877012,
+              "norm_D": [
+                14.2389070644,
+                6.88855520872
+              ],
+              "signed_D": [
+                13.1787890214,
+                6.4641873505
+              ],
+              "end_to_end_A": 11.4798014382
+            }
+          }
+        ],
+        "seed": 8191,
+        "primary_D": 10.9938525177,
+        "alternate_D": 5.72963652,
+        "norm_D": 12.0251499007,
+        "range_D": [
+          9.82536179712,
+          16.2264584465
+        ],
+        "max_change_D": 5.23260592879
+      },
+      {
+        "name": "RFM-6",
+        "starts": [
+          {
+            "seed": 8191,
+            "accepted": 24,
+            "lowest": {
+              "index": 10,
+              "code": 0,
+              "E_kcal_mol": 73.4363082792,
+              "length_A": 15.2728375225,
+              "norm_D": [
+                12.3523182474,
+                5.61153520402
+              ],
+              "signed_D": [
+                11.7221324709,
+                5.44585106532
+              ],
+              "end_to_end_A": 27.6067252756
+            }
+          },
+          {
+            "seed": 65537,
+            "accepted": 24,
+            "lowest": {
+              "index": 19,
+              "code": 0,
+              "E_kcal_mol": 72.9415739134,
+              "length_A": 15.2786836123,
+              "norm_D": [
+                14.0280928172,
+                7.21996165741
+              ],
+              "signed_D": [
+                13.1038664637,
+                6.96246853508
+              ],
+              "end_to_end_A": 13.9441313754
+            }
+          }
+        ],
+        "seed": 65537,
+        "primary_D": 13.1038664637,
+        "alternate_D": 6.96246853508,
+        "norm_D": 14.0280928172,
+        "range_D": [
+          9.40697159117,
+          15.1246553168
+        ],
+        "max_change_D": 3.6968948725
+      },
+      {
+        "name": "aryl-ether",
+        "starts": [
+          {
+            "seed": 8191,
+            "accepted": 24,
+            "lowest": {
+              "index": 20,
+              "code": 0,
+              "E_kcal_mol": 62.496416821,
+              "length_A": 15.2641489823,
+              "norm_D": [
+                13.4724701905,
+                5.71890324657
+              ],
+              "signed_D": [
+                12.4557749387,
+                5.20991399142
+              ],
+              "end_to_end_A": 23.9776241155
+            }
+          },
+          {
+            "seed": 65537,
+            "accepted": 24,
+            "lowest": {
+              "index": 8,
+              "code": 0,
+              "E_kcal_mol": 62.6962463436,
+              "length_A": 15.2424261136,
+              "norm_D": [
+                14.4342944344,
+                5.889038415
+              ],
+              "signed_D": [
+                14.1380030672,
+                5.80641791693
+              ],
+              "end_to_end_A": 21.881669394
+            }
+          }
+        ],
+        "seed": 8191,
+        "primary_D": 12.4557749387,
+        "alternate_D": 5.20991399142,
+        "norm_D": 13.4724701905,
+        "range_D": [
+          9.88135383289,
+          14.157440386
+        ],
+        "max_change_D": 2.57442110584
+      },
+      {
+        "name": "no-CN",
+        "starts": [
+          {
+            "seed": 8191,
+            "accepted": 24,
+            "lowest": {
+              "index": 8,
+              "code": 0,
+              "E_kcal_mol": 72.0041804552,
+              "length_A": 15.2467967463,
+              "norm_D": [
+                9.59738751033,
+                3.74661908924
+              ],
+              "signed_D": [
+                5.76164671038,
+                2.85278630948
+              ],
+              "end_to_end_A": 25.7237560981
+            }
+          },
+          {
+            "seed": 65537,
+            "accepted": 24,
+            "lowest": {
+              "index": 6,
+              "code": 0,
+              "E_kcal_mol": 71.4780291422,
+              "length_A": 15.2690302194,
+              "norm_D": [
+                10.400466575,
+                5.07684781996
+              ],
+              "signed_D": [
+                9.58399513143,
+                5.02279303469
+              ],
+              "end_to_end_A": 25.1188303542
+            }
+          }
+        ],
+        "seed": 65537,
+        "primary_D": 9.58399513143,
+        "alternate_D": 5.02279303469,
+        "norm_D": 10.400466575,
+        "range_D": [
+          5.32019608996,
+          11.2063204591
+        ],
+        "max_change_D": 4.26379904147
+      }
+    ],
+    "parity_D": [
+      -1.81836724474,
+      -0.753016923802
+    ]
+  },
+  "Q31": {
+    "score": {
+      "dilute": true,
+      "dense": true,
+      "soft": true,
+      "need": true,
+      "simultaneous": true
+    },
+    "nominal": {
+      "masses_kg_mol": [
+        0.5855339,
+        0.2262843
+      ],
+      "density": 1200.0,
+      "crosslinker_fraction": 0.03,
+      "order": 1.0,
+      "dipole_D": 11.8,
+      "P_C_m2": 0.0471208394935,
+      "required_order": 1.06110163863,
+      "Y_MPa": 1.18314597697,
+      "target_Y_MPa": 10.7422942513,
+      "min_crosslinker": 0.27238298047,
+      "max_crosslinker": -0.0292685894673,
+      "simultaneous": false,
+      "min_density": 1561.98188392,
+      "mesogen_kg_m3": 1235.12230736,
+      "junction_kg_m3": 326.859576564,
+      "balanced_fraction": 0.209259518262
+    },
+    "favorable": {
+      "masses_kg_mol": [
+        0.5854615,
+        0.2262524
+      ],
+      "density": 1400.0,
+      "crosslinker_fraction": 0.03,
+      "order": 1.0,
+      "dipole_D": 11.8,
+      "P_C_m2": 0.0549811110379,
+      "required_order": 0.909403230603,
+      "Y_MPa": 1.38053159096,
+      "target_Y_MPa": 10.7422942513,
+      "min_crosslinker": 0.233438212968,
+      "max_crosslinker": 0.117878866315,
+      "simultaneous": false,
+      "min_density": 1561.78308531,
+      "mesogen_kg_m3": 1234.96958716,
+      "junction_kg_m3": 326.813498155,
+      "balanced_fraction": 0.209256651086
+    },
+    "mass_endpoints": [
+      {
+        "masses_kg_mol": [
+          0.5854615,
+          0.2262524
+        ],
+        "density": 1200.0,
+        "crosslinker_fraction": 0.03,
+        "order": 1.0,
+        "dipole_D": 11.8,
+        "P_C_m2": 0.0471266666039,
+        "required_order": 1.0609704357,
+        "Y_MPa": 1.18331279225,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.272344581796,
+        "max_crosslinker": -0.0291413226329,
+        "simultaneous": false,
+        "min_density": 1561.78308531,
+        "mesogen_kg_m3": 1234.96958716,
+        "junction_kg_m3": 326.813498155,
+        "balanced_fraction": 0.209256651086
+      },
+      {
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1200.0,
+        "crosslinker_fraction": 0.03,
+        "order": 1.0,
+        "dipole_D": 11.8,
+        "P_C_m2": 0.0471208394935,
+        "required_order": 1.06110163863,
+        "Y_MPa": 1.18314597697,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.27238298047,
+        "max_crosslinker": -0.0292685894673,
+        "simultaneous": false,
+        "min_density": 1561.98188392,
+        "mesogen_kg_m3": 1235.12230736,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.209259518262
+      }
+    ],
+    "cases": [
+      {
+        "tag": "reported_scale",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1000.0,
+        "crosslinker_fraction": 0.03,
+        "order": 1.0,
+        "dipole_D": 11.8,
+        "P_C_m2": 0.0392673662446,
+        "required_order": 1.27332196635,
+        "Y_MPa": 0.98595498081,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.326859576564,
+        "max_crosslinker": -0.235122307361,
+        "simultaneous": false,
+        "min_density": 1561.98188392,
+        "mesogen_kg_m3": 1235.12230736,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.209259518262
+      },
+      {
+        "tag": "reported_scale",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1000.0,
+        "crosslinker_fraction": 0.03,
+        "order": 0.8,
+        "dipole_D": 11.8,
+        "P_C_m2": 0.0314138929957,
+        "required_order": 1.27332196635,
+        "Y_MPa": 0.98595498081,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.326859576564,
+        "max_crosslinker": -0.543902884201,
+        "simultaneous": false,
+        "min_density": 1870.76246077,
+        "mesogen_kg_m3": 1543.9028842,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.174719978308
+      },
+      {
+        "tag": "reported_scale",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1000.0,
+        "crosslinker_fraction": 0.1,
+        "order": 1.0,
+        "dipole_D": 11.8,
+        "P_C_m2": 0.0364336387836,
+        "required_order": 1.37235811929,
+        "Y_MPa": 3.2865166027,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.326859576564,
+        "max_crosslinker": -0.235122307361,
+        "simultaneous": false,
+        "min_density": 1561.98188392,
+        "mesogen_kg_m3": 1235.12230736,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.209259518262
+      },
+      {
+        "tag": "reported_scale",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1000.0,
+        "crosslinker_fraction": 0.1,
+        "order": 0.8,
+        "dipole_D": 11.8,
+        "P_C_m2": 0.0291469110269,
+        "required_order": 1.37235811929,
+        "Y_MPa": 3.2865166027,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.326859576564,
+        "max_crosslinker": -0.543902884201,
+        "simultaneous": false,
+        "min_density": 1870.76246077,
+        "mesogen_kg_m3": 1543.9028842,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.174719978308
+      },
+      {
+        "tag": "reported_scale",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1200.0,
+        "crosslinker_fraction": 0.03,
+        "order": 1.0,
+        "dipole_D": 11.8,
+        "P_C_m2": 0.0471208394935,
+        "required_order": 1.06110163863,
+        "Y_MPa": 1.18314597697,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.27238298047,
+        "max_crosslinker": -0.0292685894673,
+        "simultaneous": false,
+        "min_density": 1561.98188392,
+        "mesogen_kg_m3": 1235.12230736,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.209259518262
+      },
+      {
+        "tag": "reported_scale",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1200.0,
+        "crosslinker_fraction": 0.03,
+        "order": 0.8,
+        "dipole_D": 11.8,
+        "P_C_m2": 0.0376966715948,
+        "required_order": 1.06110163863,
+        "Y_MPa": 1.18314597697,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.27238298047,
+        "max_crosslinker": -0.286585736834,
+        "simultaneous": false,
+        "min_density": 1870.76246077,
+        "mesogen_kg_m3": 1543.9028842,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.174719978308
+      },
+      {
+        "tag": "reported_scale",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1200.0,
+        "crosslinker_fraction": 0.1,
+        "order": 1.0,
+        "dipole_D": 11.8,
+        "P_C_m2": 0.0437203665404,
+        "required_order": 1.14363176607,
+        "Y_MPa": 3.94381992324,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.27238298047,
+        "max_crosslinker": -0.0292685894673,
+        "simultaneous": false,
+        "min_density": 1561.98188392,
+        "mesogen_kg_m3": 1235.12230736,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.209259518262
+      },
+      {
+        "tag": "reported_scale",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1200.0,
+        "crosslinker_fraction": 0.1,
+        "order": 0.8,
+        "dipole_D": 11.8,
+        "P_C_m2": 0.0349762932323,
+        "required_order": 1.14363176607,
+        "Y_MPa": 3.94381992324,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.27238298047,
+        "max_crosslinker": -0.286585736834,
+        "simultaneous": false,
+        "min_density": 1870.76246077,
+        "mesogen_kg_m3": 1543.9028842,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.174719978308
+      },
+      {
+        "tag": "reported_scale",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1400.0,
+        "crosslinker_fraction": 0.03,
+        "order": 1.0,
+        "dipole_D": 11.8,
+        "P_C_m2": 0.0549743127424,
+        "required_order": 0.909515690251,
+        "Y_MPa": 1.38033697313,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.233471126117,
+        "max_crosslinker": 0.117769780457,
+        "simultaneous": false,
+        "min_density": 1561.98188392,
+        "mesogen_kg_m3": 1235.12230736,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.209259518262
+      },
+      {
+        "tag": "reported_scale",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1400.0,
+        "crosslinker_fraction": 0.03,
+        "order": 0.8,
+        "dipole_D": 11.8,
+        "P_C_m2": 0.0439794501939,
+        "required_order": 0.909515690251,
+        "Y_MPa": 1.38033697313,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.233471126117,
+        "max_crosslinker": -0.102787774429,
+        "simultaneous": false,
+        "min_density": 1870.76246077,
+        "mesogen_kg_m3": 1543.9028842,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.174719978308
+      },
+      {
+        "tag": "reported_scale",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1400.0,
+        "crosslinker_fraction": 0.1,
+        "order": 1.0,
+        "dipole_D": 11.8,
+        "P_C_m2": 0.0510070942971,
+        "required_order": 0.980255799493,
+        "Y_MPa": 4.60112324378,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.233471126117,
+        "max_crosslinker": 0.117769780457,
+        "simultaneous": false,
+        "min_density": 1561.98188392,
+        "mesogen_kg_m3": 1235.12230736,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.209259518262
+      },
+      {
+        "tag": "reported_scale",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1400.0,
+        "crosslinker_fraction": 0.1,
+        "order": 0.8,
+        "dipole_D": 11.8,
+        "P_C_m2": 0.0408056754377,
+        "required_order": 0.980255799493,
+        "Y_MPa": 4.60112324378,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.233471126117,
+        "max_crosslinker": -0.102787774429,
+        "simultaneous": false,
+        "min_density": 1870.76246077,
+        "mesogen_kg_m3": 1543.9028842,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.174719978308
+      },
+      {
+        "tag": "mmff",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1000.0,
+        "crosslinker_fraction": 0.03,
+        "order": 1.0,
+        "dipole_D": 10.9938525177,
+        "P_C_m2": 0.0365847146822,
+        "required_order": 1.36669099197,
+        "Y_MPa": 0.98595498081,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.326859576564,
+        "max_crosslinker": -0.325690262211,
+        "simultaneous": false,
+        "min_density": 1652.54983878,
+        "mesogen_kg_m3": 1325.69026221,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.19779105531
+      },
+      {
+        "tag": "mmff",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1000.0,
+        "crosslinker_fraction": 0.03,
+        "order": 0.8,
+        "dipole_D": 10.9938525177,
+        "P_C_m2": 0.0292677717458,
+        "required_order": 1.36669099197,
+        "Y_MPa": 0.98595498081,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.326859576564,
+        "max_crosslinker": -0.657112827764,
+        "simultaneous": false,
+        "min_density": 1983.97240433,
+        "mesogen_kg_m3": 1657.11282776,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.164750061972
+      },
+      {
+        "tag": "mmff",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1000.0,
+        "crosslinker_fraction": 0.1,
+        "order": 1.0,
+        "dipole_D": 10.9938525177,
+        "P_C_m2": 0.033944580633,
+        "required_order": 1.47298918023,
+        "Y_MPa": 3.2865166027,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.326859576564,
+        "max_crosslinker": -0.325690262211,
+        "simultaneous": false,
+        "min_density": 1652.54983878,
+        "mesogen_kg_m3": 1325.69026221,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.19779105531
+      },
+      {
+        "tag": "mmff",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1000.0,
+        "crosslinker_fraction": 0.1,
+        "order": 0.8,
+        "dipole_D": 10.9938525177,
+        "P_C_m2": 0.0271556645064,
+        "required_order": 1.47298918023,
+        "Y_MPa": 3.2865166027,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.326859576564,
+        "max_crosslinker": -0.657112827764,
+        "simultaneous": false,
+        "min_density": 1983.97240433,
+        "mesogen_kg_m3": 1657.11282776,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.164750061972
+      },
+      {
+        "tag": "mmff",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1200.0,
+        "crosslinker_fraction": 0.03,
+        "order": 1.0,
+        "dipole_D": 10.9938525177,
+        "P_C_m2": 0.0439016576187,
+        "required_order": 1.13890915997,
+        "Y_MPa": 1.18314597697,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.27238298047,
+        "max_crosslinker": -0.104741885176,
+        "simultaneous": false,
+        "min_density": 1652.54983878,
+        "mesogen_kg_m3": 1325.69026221,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.19779105531
+      },
+      {
+        "tag": "mmff",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1200.0,
+        "crosslinker_fraction": 0.03,
+        "order": 0.8,
+        "dipole_D": 10.9938525177,
+        "P_C_m2": 0.0351213260949,
+        "required_order": 1.13890915997,
+        "Y_MPa": 1.18314597697,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.27238298047,
+        "max_crosslinker": -0.38092735647,
+        "simultaneous": false,
+        "min_density": 1983.97240433,
+        "mesogen_kg_m3": 1657.11282776,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.164750061972
+      },
+      {
+        "tag": "mmff",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1200.0,
+        "crosslinker_fraction": 0.1,
+        "order": 1.0,
+        "dipole_D": 10.9938525177,
+        "P_C_m2": 0.0407334967596,
+        "required_order": 1.22749098353,
+        "Y_MPa": 3.94381992324,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.27238298047,
+        "max_crosslinker": -0.104741885176,
+        "simultaneous": false,
+        "min_density": 1652.54983878,
+        "mesogen_kg_m3": 1325.69026221,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.19779105531
+      },
+      {
+        "tag": "mmff",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1200.0,
+        "crosslinker_fraction": 0.1,
+        "order": 0.8,
+        "dipole_D": 10.9938525177,
+        "P_C_m2": 0.0325867974077,
+        "required_order": 1.22749098353,
+        "Y_MPa": 3.94381992324,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.27238298047,
+        "max_crosslinker": -0.38092735647,
+        "simultaneous": false,
+        "min_density": 1983.97240433,
+        "mesogen_kg_m3": 1657.11282776,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.164750061972
+      },
+      {
+        "tag": "mmff",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1400.0,
+        "crosslinker_fraction": 0.03,
+        "order": 1.0,
+        "dipole_D": 10.9938525177,
+        "P_C_m2": 0.0512186005551,
+        "required_order": 0.976207851407,
+        "Y_MPa": 1.38033697313,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.233471126117,
+        "max_crosslinker": 0.0530783841351,
+        "simultaneous": false,
+        "min_density": 1652.54983878,
+        "mesogen_kg_m3": 1325.69026221,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.19779105531
+      },
+      {
+        "tag": "mmff",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1400.0,
+        "crosslinker_fraction": 0.03,
+        "order": 0.8,
+        "dipole_D": 10.9938525177,
+        "P_C_m2": 0.0409748804441,
+        "required_order": 0.976207851407,
+        "Y_MPa": 1.38033697313,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.233471126117,
+        "max_crosslinker": -0.183652019831,
+        "simultaneous": false,
+        "min_density": 1983.97240433,
+        "mesogen_kg_m3": 1657.11282776,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.164750061972
+      },
+      {
+        "tag": "mmff",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1400.0,
+        "crosslinker_fraction": 0.1,
+        "order": 1.0,
+        "dipole_D": 10.9938525177,
+        "P_C_m2": 0.0475224128862,
+        "required_order": 1.05213512874,
+        "Y_MPa": 4.60112324378,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.233471126117,
+        "max_crosslinker": 0.0530783841351,
+        "simultaneous": false,
+        "min_density": 1652.54983878,
+        "mesogen_kg_m3": 1325.69026221,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.19779105531
+      },
+      {
+        "tag": "mmff",
+        "masses_kg_mol": [
+          0.5855339,
+          0.2262843
+        ],
+        "density": 1400.0,
+        "crosslinker_fraction": 0.1,
+        "order": 0.8,
+        "dipole_D": 10.9938525177,
+        "P_C_m2": 0.038017930309,
+        "required_order": 1.05213512874,
+        "Y_MPa": 4.60112324378,
+        "target_Y_MPa": 10.7422942513,
+        "min_crosslinker": 0.233471126117,
+        "max_crosslinker": -0.183652019831,
+        "simultaneous": false,
+        "min_density": 1983.97240433,
+        "mesogen_kg_m3": 1657.11282776,
+        "junction_kg_m3": 326.859576564,
+        "balanced_fraction": 0.164750061972
+      }
+    ]
+  }
+}

@@ -1,0 +1,144 @@
+{
+  "schema": "quiet.junction.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "JUNCTION_FORECAST.md": "01bd6c6d1f7e7edc5d8f2355c70da5d84daa3dcb5f8e6a1279a3dc850cd84e9c",
+    "junctions.json": "fbd0f02591882669006e84c6e53d4b94e3a601a66bcb5fb7f5e0957b3f08ade4",
+    "junction_identities.json": "8be12a770801e86ea8da2799a6bc4e30c2d11ae60f64f793bdeaf5f4bb1a636f",
+    "junction_scan.jsonl": "2445875e9265496413a52a2d6b91df663b7d329166cc3bb1a0fd103a1005dbe8",
+    "dipoles.json": "2e586659b406f302348779a630d948ce1245a10d592f72a932a912f3a944aa9f"
+  },
+  "Q55": {
+    "score": {
+      "converged": true,
+      "projections": true,
+      "uncertainty": false,
+      "quantum": true,
+      "trend": false,
+      "charge": true
+    },
+    "rows": [
+      {
+        "name": "J2",
+        "conformers": {
+          "name": "J2",
+          "starts": [
+            {
+              "seed": 8191,
+              "accepted": 24,
+              "lowest": {
+                "index": 15,
+                "code": 0,
+                "E_kcal_mol": 70.7933111525,
+                "length_A": 15.2745350122,
+                "norm_D": [
+                  11.8686169306,
+                  6.9780294252
+                ],
+                "signed_D": [
+                  10.8927539262,
+                  6.9693834954
+                ],
+                "end_to_end_A": 20.6269830637
+              }
+            },
+            {
+              "seed": 65537,
+              "accepted": 24,
+              "lowest": {
+                "index": 19,
+                "code": 0,
+                "E_kcal_mol": 68.3170598336,
+                "length_A": 15.2666063985,
+                "norm_D": [
+                  10.7220411564,
+                  5.73825293703
+                ],
+                "signed_D": [
+                  10.2892636383,
+                  5.412945964
+                ],
+                "end_to_end_A": 13.7610243229
+              }
+            }
+          ],
+          "seed": 65537,
+          "primary_D": 10.2892636383,
+          "alternate_D": 5.412945964,
+          "norm_D": 10.7220411564,
+          "range_D": [
+            8.54783248888,
+            17.5430037118
+          ],
+          "max_change_D": 7.25374007349
+        },
+        "axial_D": 9.66686537532,
+        "norm_D": 10.000602691,
+        "count": 15,
+        "origin_error_D": 1.7338130931e-11
+      },
+      {
+        "name": "J3",
+        "conformers": {
+          "name": "J3",
+          "starts": [
+            {
+              "seed": 8191,
+              "accepted": 24,
+              "lowest": {
+                "index": 0,
+                "code": 0,
+                "E_kcal_mol": 69.7444878373,
+                "length_A": 15.2778307837,
+                "norm_D": [
+                  13.5250533057,
+                  6.03143831869
+                ],
+                "signed_D": [
+                  11.8657610442,
+                  5.69203619897
+                ],
+                "end_to_end_A": 21.0185180036
+              }
+            },
+            {
+              "seed": 65537,
+              "accepted": 24,
+              "lowest": {
+                "index": 13,
+                "code": 0,
+                "E_kcal_mol": 69.9894314225,
+                "length_A": 15.2683879936,
+                "norm_D": [
+                  12.1325614051,
+                  5.81373380173
+                ],
+                "signed_D": [
+                  11.408525683,
+                  5.48850067678
+                ],
+                "end_to_end_A": 20.7766566371
+              }
+            }
+          ],
+          "seed": 8191,
+          "primary_D": 11.8657610442,
+          "alternate_D": 5.69203619897,
+          "norm_D": 13.5250533057,
+          "range_D": [
+            7.98067053235,
+            16.5677480486
+          ],
+          "max_change_D": 4.7019870044
+        },
+        "axial_D": 10.6241818446,
+        "norm_D": 11.8997291042,
+        "count": 15,
+        "origin_error_D": 5.95266058667e-11
+      }
+    ]
+  }
+}

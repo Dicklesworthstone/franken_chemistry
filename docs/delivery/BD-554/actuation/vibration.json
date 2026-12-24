@@ -1,0 +1,1044 @@
+{
+  "schema": "quiet.vibration.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "AXIAL_FORECAST.md": "64ab05ec117ce1c9d4041025f16246020e82049918207083d892768d7cbe8252",
+    "axial_identities.json": "43ae30d0251f96343184ed1828427806d7c5ff9777e0e7af46925d29befa28ba",
+    "axial_scan.json": "8c71e6e3993de414d26d4942d663fb372be8bae96738a7b58466f894e616817d",
+    "CAGE_FORECAST.md": "2d92f458ff78e9b42be805a826462d1eae01354c9966a0f58d55548f11eb13e0",
+    "tripod_scan.json": "45aef0a873069b1b04ff60584ba17590f9c2d4c700cf29e8c63c01228f179324",
+    "tripod_identities.json": "ffa95e98e2e233ee9458d612f0f5e5c3029ee32e36b04f5eb1b6bf502d21309b",
+    "tripods.json": "4e23b03259497abbe665242297c726a18f5a75d66c14d9a025ca4aadc3a080d6",
+    "grip.json": "2a6fe4baaccdeb125ffbd11f7a558c3ec3b4c57ac16d1eb1b80e5aabc34a1ad1",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae",
+    "balance_roles.json": "04df047876a2018bcce1041890ccd8147952285d2dfba3c316f01f5b2fba65ac",
+    "support_scan.json": "1aa59147c84f6bd3ac482eaae67db88d7f26ebde860efd16b3669bfba75ac072",
+    "pins.json": "3398721dffe59cebb531a6f7512a5c94f6468e756c1d6113b403a9e2cd1e1aab",
+    "junctions.json": "fbd0f02591882669006e84c6e53d4b94e3a601a66bcb5fb7f5e0957b3f08ade4",
+    "junction_identities.json": "8be12a770801e86ea8da2799a6bc4e30c2d11ae60f64f793bdeaf5f4bb1a636f",
+    "face_scan.json": "05ace99febc0094913dbd0cf44661981f798f7cd065493a2a0382b5d76290e16",
+    "isomer_scan.json": "e1dac7b58a5d7d5ae4328fdca1881e3ae4c4ca45ec622a8be086cf5b249b51fe",
+    "cap_scan.json": "2de722560954efee825e9ade31bda46b837b2b7174b9b33576a47c51cd1a6189",
+    "FRAME_FORECAST.md": "e8a2b0b464d1b13fe4ef4243a59c814652789c3dfec5796fbf32e9c357c6c0f2",
+    "solid.json": "dc52d987dd177d1b04ac4c748ae4e68269c61db9a42e56bfff35ddd872326a0d",
+    "frame.json": "151b51848f086222a0abca35788006800ddc37ea1eb6181a2bfeb439d8b2de37",
+    "LATTICE_FORECAST.md": "7a5c128378ad902cde046b0e5a5fb8c92ab58b96dcf4190588cd3f83cfb6e976",
+    "ROOM_FORECAST.md": "3dbfc58ef6a545f060a66075caba9fa3c64116d41373a2bc6aba2c1da54a87c7",
+    "pivot.json": "8061e9efc949882a78227c153c0c8c3e4f56b26d82fdb02895556c23527737e3",
+    "room.json": "98ca466e3b3e4b86cc183eb710fbd8dfd4d898e768ea37054fc9e13ceac06cea",
+    "room_scan.jsonl": "8bb5ec7582ccd7e0c4cdfbff35486bced004803971e671da6cb99951e67439f6",
+    "tripod_moments.json": "a583396c0b99afb5cf3f345a34e9612acd3de965d4a7a1132207edb7e991f76d",
+    "REGISTER_FORECAST.md": "6feffa69f927a6ab27915c548fff6973a54c31dbfd2bee89b5e5c19643ca336f",
+    "axial_charges.jsonl": "0b1b0602de15f763e74e14a7d6596d6bcca1deb6a6888aeca1471692fabed749",
+    "axial_room.jsonl": "12f35430ae74ed5eb7fe5f3450230dba3359a03b4b4ab8077b71a909807971d9",
+    "axial.json": "1a6945d433463ae34763edff3387ea9d1d99f40fb3237174ab115333158bc534",
+    "FILL_FORECAST.md": "b84fa5c57f8769ceb1b10b1d12163099689d546107c62f4bdc88ad9a57a00a46",
+    "fill.json": "e079df80098948935ffb53261b33a9e1d803e76ceae7d3da336a1dc85d3b4346",
+    "SURFACE_FORECAST.md": "ad74e47341256c7e578eebeb1638ee028a5d0553dbf613ea3abe1d47be4afde2",
+    "strips.json": "376b8e9c2053e574f433cebc1c1918c8e71618638b3a1dd1afe05223f53f8fb6",
+    "CRYSTAL_FORECAST.md": "faf0cea9cd40fed844275015e37210a4938547277acd3c07a5953d16693716e1",
+    "crystal_scan.json": "7cb477a81f44e3b2df86340bc2d246cec9b7b4dcd2943d182263881bf5eef86f",
+    "crystal.json": "9dca6deeefab975bb8e87d779c14c0cc4f0da8076232931febefb3b55f585130",
+    "prestress.json": "53a11b49bfa21dd339f4fff4eb00caa08a2c2eb8183de46392dac35a0c16faca",
+    "NEIGHBORHOOD_FORECAST.md": "86fe210edefc216fca51143dfdd0e9d0b30d384f636794081960d802926fb65b",
+    "buffered_scan.json": "0ad83d0905c84a2bc2de2b778c48862b925336b714e7a64869756b48bf9ab239",
+    "neighborhood.json": "9eee16b859414c3397472a19667278571fb7b0f55b36fb4e3f5a3bc3c296a480",
+    "WAVES_FORECAST.md": "e1bf11fcbc6ebb14dce03962eb9eb27d5471b05bcebdea8d80e329fa449d1b7c",
+    "waves.json": "52c56fe9b52c239608098ddc6ba51fab39d4354ee3af88c9038fe7d88fa31e70",
+    "strain_path.json": "4cd5ffb68835727b73067931ad9e8e48353eb2bdcb62d4213c410088342e1c8c",
+    "center.json": "d6c7f9fcf7f0090f5a9c1f9d9b7f9c26c099fde40f95ad9dfcd4436e084212f7",
+    "FREE_CELL_FORECAST.md": "2db3a0dbe260904d53026307952e2ba4fdf719cf117f7ed5bb945c3820725eb2",
+    "free_cell.json": "356dffa6f8228ceef91c59c24dd801650da8bff1acbb0d1fbe09908cc232ad2c",
+    "DOMAINS_CN_FORECAST.md": "54a7bb7608b0d6e3099bb6c32f64e1758f62e3c97cfb86a1392b4fe05b06b767",
+    "inversion.json": "ae041bd87f25daf430a97f8cb81bd04b7d2aa90190448969acd9cfd09fa968ef",
+    "competition.json": "f1621e3728434c29f386de63aee1e692d6a4f0503abe67ba4a83d79754fe86f5",
+    "FAIR_FORECAST.md": "b371984a928743db1185bd603aa327f72d9b152e3ea1a67ae7e6c97ba464cb64",
+    "fair_scan.jsonl": "18b4f763ef9d85fbe999cc5f3704f79c698c701433211014d0b716225b9a5e21",
+    "fair.json": "ccab3b399cddd40e0c80e0e53ec99b7633fe15738dfaf47a30fe392ca4f57d71",
+    "VIBRATION_FORECAST.md": "b2404562b9b0831c65009280bbd82f0b7b338c9026d4f7ba6c916cf1b94234bd"
+  },
+  "Q192": {
+    "score": {
+      "negative": false,
+      "buffered": true,
+      "compensating": true,
+      "low": false,
+      "away": true
+    },
+    "rows": [
+      {
+        "law": "buffered",
+        "name": "mmff",
+        "label": "polar",
+        "seed": 9,
+        "sign": 1,
+        "energy": -19.0753890853,
+        "electric": {
+          "tensor": [
+            [
+              0.0032963175472,
+              -0.00391564100332,
+              -0.00305363782644
+            ],
+            [
+              -0.00391564100332,
+              0.0261382020523,
+              0.00444176549474
+            ],
+            [
+              -0.00305363782644,
+              0.00444176549474,
+              0.0266387235509
+            ]
+          ],
+          "spectrum": [
+            0.00241967931983,
+            0.0219658117059,
+            0.0316877521247
+          ],
+          "max_fixed": 0.0314025043396,
+          "gain": 1.00908359989,
+          "benefit": 1.39890238017e-06
+        },
+        "explicit": {
+          "reference": [
+            -38.1507781706,
+            3.78956125739e-11,
+            8.00259796326
+          ],
+          "expected": 8.00259802143,
+          "error": 5.81679842071e-08
+        },
+        "residual": 1.52789993341e-07,
+        "grids": [
+          {
+            "n": 2,
+            "gamma": 15.6255081357,
+            "minimum": 5.74992902943,
+            "fraction": [
+              0.0,
+              0.0,
+              0.5
+            ],
+            "negative": 0,
+            "log_weight": 11.0247031803
+          },
+          {
+            "n": 4,
+            "gamma": 15.6255081357,
+            "minimum": 2.36254066573,
+            "fraction": [
+              0.0,
+              0.0,
+              0.25
+            ],
+            "negative": 0,
+            "log_weight": 11.2563223679
+          },
+          {
+            "n": 6,
+            "gamma": 15.6255081357,
+            "minimum": 1.12929632855,
+            "fraction": [
+              0.0,
+              0.0,
+              0.166666666667
+            ],
+            "negative": 0,
+            "log_weight": 11.2690571491
+          },
+          {
+            "n": 8,
+            "gamma": 15.6255081357,
+            "minimum": 0.651544219888,
+            "fraction": [
+              0.0,
+              0.0,
+              0.125
+            ],
+            "negative": 0,
+            "log_weight": 11.2701692011
+          }
+        ],
+        "stable": true,
+        "rocking": {
+          "start": 0.963020605144,
+          "corrected": 0.959519978844,
+          "widths": [
+            0.0788948253924,
+            0.0632664377609
+          ],
+          "maximum": 0.0788948253924,
+          "loss": [
+            0.00437308852623,
+            0.00300532197209
+          ]
+        }
+      },
+      {
+        "law": "buffered",
+        "name": "mmff",
+        "label": "compensating",
+        "seed": 1,
+        "sign": -1,
+        "energy": -24.2085003838,
+        "electric": {
+          "tensor": [
+            [
+              4.99908624366e-21,
+              3.19747059777e-12,
+              -6.69056313167e-12
+            ],
+            [
+              3.19747059777e-12,
+              0.0210038124628,
+              0.000875407622791
+            ],
+            [
+              -6.69056313167e-12,
+              0.000875407622791,
+              0.0205619432339
+            ]
+          ],
+          "spectrum": [
+            2.24369745599e-21,
+            0.0198800209328,
+            0.0216857347639
+          ],
+          "max_fixed": 0.0216857347639,
+          "gain": 1.0,
+          "benefit": 8.45800434246e-07
+        },
+        "explicit": {
+          "reference": [
+            -48.4170007677,
+            2.07241631263e-11,
+            25.4267956663
+          ],
+          "expected": 25.4267956211,
+          "error": 4.52543531537e-08
+        },
+        "residual": 1.24244831312e-07,
+        "grids": [
+          {
+            "n": 2,
+            "gamma": 34.7709507107,
+            "minimum": 11.8049536393,
+            "fraction": [
+              0.0,
+              0.5,
+              0.5
+            ],
+            "negative": 0,
+            "log_weight": 12.3379550653
+          },
+          {
+            "n": 4,
+            "gamma": 34.7709507107,
+            "minimum": 6.89749195716,
+            "fraction": [
+              0.0,
+              0.0,
+              0.25
+            ],
+            "negative": 0,
+            "log_weight": 12.4997032211
+          },
+          {
+            "n": 6,
+            "gamma": 34.7709507107,
+            "minimum": 3.03446472708,
+            "fraction": [
+              0.0,
+              0.0,
+              0.166666666667
+            ],
+            "negative": 0,
+            "log_weight": 12.5033636125
+          },
+          {
+            "n": 8,
+            "gamma": 34.7709507107,
+            "minimum": 1.68050396479,
+            "fraction": [
+              0.0,
+              0.0,
+              0.125
+            ],
+            "negative": 0,
+            "log_weight": 12.5027659499
+          }
+        ],
+        "stable": true,
+        "rocking": {
+          "start": 3.87772329685e-10,
+          "corrected": 3.87259177136e-10,
+          "widths": [
+            0.0497178117472,
+            0.0497178117556
+          ],
+          "maximum": 0.0497178117556,
+          "loss": [
+            0.00203778730342,
+            0.00203778730223
+          ]
+        }
+      },
+      {
+        "law": "buffered",
+        "name": "alternate",
+        "label": "polar",
+        "seed": 2,
+        "sign": 1,
+        "energy": -18.5400128595,
+        "electric": {
+          "tensor": [
+            [
+              2.03303136085e-20,
+              6.49446441473e-12,
+              -2.54288849858e-12
+            ],
+            [
+              6.49446441473e-12,
+              0.00867414474967,
+              -0.000445904633264
+            ],
+            [
+              -2.54288849858e-12,
+              -0.000445904633264,
+              0.00570340598267
+            ]
+          ],
+          "spectrum": [
+            1.46087578912e-20,
+            0.00563791974833,
+            0.00873963098402
+          ],
+          "max_fixed": 0.00873963098402,
+          "gain": 1.0,
+          "benefit": 3.88912681276e-07
+        },
+        "explicit": {
+          "reference": [
+            -37.0800257189,
+            -1.53950926081e-11,
+            19.8373076519
+          ],
+          "expected": 19.8373075926,
+          "error": 5.93084372724e-08
+        },
+        "residual": 1.2775369744e-07,
+        "grids": [
+          {
+            "n": 2,
+            "gamma": 9.86787286557,
+            "minimum": 9.22926011921,
+            "fraction": [
+              0.5,
+              0.5,
+              0.0
+            ],
+            "negative": 0,
+            "log_weight": 10.8261081134
+          },
+          {
+            "n": 4,
+            "gamma": 9.86787286557,
+            "minimum": 5.93860211166,
+            "fraction": [
+              0.0,
+              0.0,
+              0.25
+            ],
+            "negative": 0,
+            "log_weight": 11.0081210612
+          },
+          {
+            "n": 6,
+            "gamma": 9.86787286557,
+            "minimum": 2.77020020753,
+            "fraction": [
+              0.0,
+              0.0,
+              0.166666666667
+            ],
+            "negative": 0,
+            "log_weight": 11.0140922907
+          },
+          {
+            "n": 8,
+            "gamma": 9.86787286557,
+            "minimum": 1.57602366726,
+            "fraction": [
+              0.0,
+              0.0,
+              0.125
+            ],
+            "negative": 0,
+            "log_weight": 11.0140083524
+          }
+        ],
+        "stable": true,
+        "rocking": {
+          "start": 1.0,
+          "corrected": 0.995940954734,
+          "widths": [
+            0.0772554420807,
+            0.0772554423021
+          ],
+          "maximum": 0.0772554423021,
+          "loss": [
+            0.0040593669401,
+            0.00405936693426
+          ]
+        }
+      },
+      {
+        "law": "buffered",
+        "name": "alternate",
+        "label": "compensating",
+        "seed": 8,
+        "sign": -1,
+        "energy": -23.8444796132,
+        "electric": {
+          "tensor": [
+            [
+              4.7635274e-21,
+              -7.05656950783e-13,
+              3.43458883293e-12
+            ],
+            [
+              -7.05656950783e-13,
+              0.00495013885174,
+              6.74286617401e-05
+            ],
+            [
+              3.43458883293e-12,
+              6.74286617401e-05,
+              0.00496491993351
+            ]
+          ],
+          "spectrum": [
+            2.27322460829e-21,
+            0.0048896969187,
+            0.00502536186655
+          ],
+          "max_fixed": 0.00502536186655,
+          "gain": 1.0,
+          "benefit": 1.95675396261e-07
+        },
+        "explicit": {
+          "reference": [
+            -47.6889592264,
+            1.48029736617e-11,
+            20.7653539306
+          ],
+          "expected": 20.7653540092,
+          "error": 7.85755958077e-08
+        },
+        "residual": 1.66586685279e-07,
+        "grids": [
+          {
+            "n": 2,
+            "gamma": 35.5528808673,
+            "minimum": 12.041703249,
+            "fraction": [
+              0.0,
+              0.5,
+              0.5
+            ],
+            "negative": 0,
+            "log_weight": 12.3280179769
+          },
+          {
+            "n": 4,
+            "gamma": 35.5528808673,
+            "minimum": 6.67177338236,
+            "fraction": [
+              0.0,
+              0.0,
+              0.25
+            ],
+            "negative": 0,
+            "log_weight": 12.4846617238
+          },
+          {
+            "n": 6,
+            "gamma": 35.5528808673,
+            "minimum": 2.86946050094,
+            "fraction": [
+              0.0,
+              0.0,
+              0.166666666667
+            ],
+            "negative": 0,
+            "log_weight": 12.4879301405
+          },
+          {
+            "n": 8,
+            "gamma": 35.5528808673,
+            "minimum": 1.57320474951,
+            "fraction": [
+              0.0,
+              0.0,
+              0.125
+            ],
+            "negative": 0,
+            "log_weight": 12.4872567565
+          }
+        ],
+        "stable": true,
+        "rocking": {
+          "start": 6.93695383631e-10,
+          "corrected": 6.91790991125e-10,
+          "widths": [
+            0.0487416024819,
+            0.0487416023922
+          ],
+          "maximum": 0.0487416024819,
+          "loss": [
+            0.00199581933258,
+            0.00199581932187
+          ]
+        }
+      },
+      {
+        "law": "lj",
+        "name": "mmff",
+        "label": "polar",
+        "seed": 9,
+        "sign": 1,
+        "energy": -22.3351615609,
+        "electric": {
+          "tensor": [
+            [
+              0.00488398053832,
+              0.00204541982613,
+              -0.00097798763546
+            ],
+            [
+              0.00204541982613,
+              0.00984260970064,
+              0.000695741852814
+            ],
+            [
+              -0.00097798763546,
+              0.000695741852814,
+              0.0136801900533
+            ]
+          ],
+          "spectrum": [
+            0.00401080581644,
+            0.0105460186373,
+            0.0138499558385
+          ],
+          "max_fixed": 0.0137949587981,
+          "gain": 1.00398674916,
+          "benefit": 4.52363999254e-07
+        },
+        "explicit": {
+          "reference": [
+            -44.6703231218,
+            -1.7763568394e-12,
+            10.8368694605
+          ],
+          "expected": 10.8368694111,
+          "error": 4.93387197764e-08
+        },
+        "residual": 1.62896173883e-07,
+        "grids": [
+          {
+            "n": 2,
+            "gamma": 38.7714685712,
+            "minimum": 3.95816216758,
+            "fraction": [
+              0.0,
+              0.5,
+              0.0
+            ],
+            "negative": 0,
+            "log_weight": 13.003243701
+          },
+          {
+            "n": 4,
+            "gamma": 38.7714685712,
+            "minimum": 3.06340300942,
+            "fraction": [
+              0.0,
+              0.25,
+              0.0
+            ],
+            "negative": 0,
+            "log_weight": 13.2082076132
+          },
+          {
+            "n": 6,
+            "gamma": 38.7714685712,
+            "minimum": 1.72005595779,
+            "fraction": [
+              0.0,
+              0.166666666667,
+              0.0
+            ],
+            "negative": 0,
+            "log_weight": 13.217805415
+          },
+          {
+            "n": 8,
+            "gamma": 38.7714685712,
+            "minimum": 1.04516339818,
+            "fraction": [
+              0.0,
+              0.125,
+              0.0
+            ],
+            "negative": 0,
+            "log_weight": 13.2186402927
+          }
+        ],
+        "stable": true,
+        "rocking": {
+          "start": 0.935670053382,
+          "corrected": 0.93424641071,
+          "widths": [
+            0.0526061315835,
+            0.052606131758
+          ],
+          "maximum": 0.052606131758,
+          "loss": [
+            0.00157899763926,
+            0.0015789976271
+          ]
+        }
+      },
+      {
+        "law": "lj",
+        "name": "mmff",
+        "label": "compensating",
+        "seed": 9,
+        "sign": -1,
+        "energy": -25.4773186732,
+        "electric": {
+          "tensor": [
+            [
+              1.29407545748e-20,
+              -7.76453356955e-12,
+              -1.45339716498e-11
+            ],
+            [
+              -7.76453356955e-12,
+              0.0155587004081,
+              0.00985422120906
+            ],
+            [
+              -1.45339716498e-11,
+              0.00985422120906,
+              0.0381925921812
+            ]
+          ],
+          "spectrum": [
+            6.17172622563e-21,
+            0.0118696828189,
+            0.0418816097704
+          ],
+          "max_fixed": 0.0418816097704,
+          "gain": 1.0,
+          "benefit": 1.27218024554e-06
+        },
+        "explicit": {
+          "reference": [
+            -50.9546373464,
+            -2.36847578587e-12,
+            33.6122514272
+          ],
+          "expected": 33.6122514586,
+          "error": 3.14289252401e-08
+        },
+        "residual": 2.09364876933e-07,
+        "grids": [
+          {
+            "n": 2,
+            "gamma": 39.7696910423,
+            "minimum": 14.7307031682,
+            "fraction": [
+              0.0,
+              0.5,
+              0.0
+            ],
+            "negative": 0,
+            "log_weight": 13.471297708
+          },
+          {
+            "n": 4,
+            "gamma": 39.7696910423,
+            "minimum": 7.45139640754,
+            "fraction": [
+              0.0,
+              0.0,
+              0.25
+            ],
+            "negative": 0,
+            "log_weight": 13.7181418025
+          },
+          {
+            "n": 6,
+            "gamma": 39.7696910423,
+            "minimum": 3.58166195745,
+            "fraction": [
+              0.0,
+              0.0,
+              0.166666666667
+            ],
+            "negative": 0,
+            "log_weight": 13.7303852786
+          },
+          {
+            "n": 8,
+            "gamma": 39.7696910423,
+            "minimum": 2.06251978333,
+            "fraction": [
+              0.0,
+              0.0,
+              0.125
+            ],
+            "negative": 0,
+            "log_weight": 13.7317831916
+          }
+        ],
+        "stable": true,
+        "rocking": {
+          "start": 4.36260400988e-10,
+          "corrected": 4.3562584512e-10,
+          "widths": [
+            0.0503333451477,
+            0.0503333454837
+          ],
+          "maximum": 0.0503333454837,
+          "loss": [
+            0.00177473571913,
+            0.00177473573249
+          ]
+        }
+      },
+      {
+        "law": "lj",
+        "name": "alternate",
+        "label": "polar",
+        "seed": 8,
+        "sign": 1,
+        "energy": -20.2877948229,
+        "electric": {
+          "tensor": [
+            [
+              0.00268533122438,
+              0.000270252180428,
+              -0.000707311291061
+            ],
+            [
+              0.000270252180428,
+              0.00308318121437,
+              -0.00091975698027
+            ],
+            [
+              -0.000707311291061,
+              -0.00091975698027,
+              0.0027022035195
+            ]
+          ],
+          "spectrum": [
+            0.00175569966469,
+            0.00257352229404,
+            0.00414149399952
+          ],
+          "max_fixed": 0.00359604462083,
+          "gain": 1.15168037002,
+          "benefit": 1.36172986724e-07
+        },
+        "explicit": {
+          "reference": [
+            -40.5755896457,
+            2.42768768051e-11,
+            10.8822754482
+          ],
+          "expected": 10.8822754735,
+          "error": 2.52943728185e-08
+        },
+        "residual": 5.82090395884e-08,
+        "grids": [
+          {
+            "n": 2,
+            "gamma": 27.3558384632,
+            "minimum": 6.04142536104,
+            "fraction": [
+              0.0,
+              0.5,
+              0.5
+            ],
+            "negative": 0,
+            "log_weight": 12.7382450366
+          },
+          {
+            "n": 4,
+            "gamma": 27.3558384632,
+            "minimum": 3.06718258664,
+            "fraction": [
+              0.0,
+              0.0,
+              0.25
+            ],
+            "negative": 0,
+            "log_weight": 13.0724244357
+          },
+          {
+            "n": 6,
+            "gamma": 27.3558384632,
+            "minimum": 1.40130692529,
+            "fraction": [
+              0.0,
+              0.0,
+              0.166666666667
+            ],
+            "negative": 0,
+            "log_weight": 13.0914567407
+          },
+          {
+            "n": 8,
+            "gamma": 27.3558384632,
+            "minimum": 0.795102366046,
+            "fraction": [
+              0.0,
+              0.0,
+              0.125
+            ],
+            "negative": 0,
+            "log_weight": 13.0937198559
+          }
+        ],
+        "stable": true,
+        "rocking": {
+          "start": 0.849977644573,
+          "corrected": 0.848044597319,
+          "widths": [
+            0.0529849568459,
+            0.0682038024038
+          ],
+          "maximum": 0.0682038024038,
+          "loss": [
+            0.00195541051612,
+            0.0028711023862
+          ]
+        }
+      },
+      {
+        "law": "lj",
+        "name": "alternate",
+        "label": "compensating",
+        "seed": 8,
+        "sign": -1,
+        "energy": -23.0493496997,
+        "electric": {
+          "tensor": [
+            [
+              2.88179436761e-23,
+              2.00236868502e-13,
+              -1.58565773721e-15
+            ],
+            [
+              2.00236868502e-13,
+              0.00505198339833,
+              -0.000979361507437
+            ],
+            [
+              -1.58565773721e-15,
+              -0.000979361507437,
+              0.00701075754549
+            ]
+          ],
+          "spectrum": [
+            2.06782682828e-23,
+            0.00464632606751,
+            0.0074164148763
+          ],
+          "max_fixed": 0.0074164148763,
+          "gain": 1.0,
+          "benefit": 2.2601879654e-07
+        },
+        "explicit": {
+          "reference": [
+            -46.0986993994,
+            -1.53950926081e-11,
+            2.0501349051
+          ],
+          "expected": 2.05013482769,
+          "error": 7.74140556103e-08
+        },
+        "residual": 3.94165126094e-08,
+        "grids": [
+          {
+            "n": 2,
+            "gamma": 51.3747991153,
+            "minimum": 2.05013482769,
+            "fraction": [
+              0.5,
+              0.0,
+              0.0
+            ],
+            "negative": 0,
+            "log_weight": 13.2879467939
+          },
+          {
+            "n": 4,
+            "gamma": 51.3747991153,
+            "minimum": 2.05013482769,
+            "fraction": [
+              0.5,
+              0.0,
+              0.0
+            ],
+            "negative": 0,
+            "log_weight": 13.5314482267
+          },
+          {
+            "n": 6,
+            "gamma": 51.3747991153,
+            "minimum": 2.05013482769,
+            "fraction": [
+              0.5,
+              0.0,
+              0.0
+            ],
+            "negative": 0,
+            "log_weight": 13.5434738934
+          },
+          {
+            "n": 8,
+            "gamma": 51.3747991153,
+            "minimum": 1.42240038754,
+            "fraction": [
+              0.125,
+              0.0,
+              0.0
+            ],
+            "negative": 0,
+            "log_weight": 13.5447479697
+          }
+        ],
+        "stable": true,
+        "rocking": {
+          "start": 4.99461221439e-11,
+          "corrected": 4.97959939114e-11,
+          "widths": [
+            0.0546021979875,
+            0.0546021980144
+          ],
+          "maximum": 0.0546021980144,
+          "loss": [
+            0.00213475084805,
+            0.00213475084988
+          ]
+        }
+      }
+    ]
+  },
+  "Q193": {
+    "score": {
+      "both": true,
+      "favor": true,
+      "large": true,
+      "ordering": true,
+      "close": true
+    },
+    "comparisons": [
+      {
+        "law": "buffered",
+        "model": "mmff",
+        "energy": -5.1331112985,
+        "shifts": [
+          1.31325188493,
+          1.24338085319,
+          1.23430646339,
+          1.23259674886
+        ],
+        "corrected": -3.90051454964,
+        "change": 0.00170971452259,
+        "spreads": [
+          0.0788948253924,
+          0.0497178117556
+        ]
+      },
+      {
+        "law": "buffered",
+        "model": "alternate",
+        "energy": -5.3044667537,
+        "shifts": [
+          1.50190986356,
+          1.47654066254,
+          1.4738378498,
+          1.47324840411
+        ],
+        "corrected": -3.83121834959,
+        "change": 0.000589445691316,
+        "spreads": [
+          0.0772554423021,
+          0.0487416024819
+        ]
+      },
+      {
+        "law": "lj",
+        "model": "mmff",
+        "energy": -3.1421571123,
+        "shifts": [
+          0.468054006999,
+          0.509934189301,
+          0.512579863574,
+          0.513142898872
+        ],
+        "corrected": -2.62901421343,
+        "change": 0.000563035297619,
+        "spreads": [
+          0.052606131758,
+          0.0503333454837
+        ]
+      },
+      {
+        "law": "lj",
+        "model": "alternate",
+        "energy": -2.7615548768,
+        "shifts": [
+          0.549701757274,
+          0.459023791002,
+          0.452017152726,
+          0.451028113783
+        ],
+        "corrected": -2.31052676302,
+        "change": 0.000989038943228,
+        "spreads": [
+          0.0682038024038,
+          0.0546021980144
+        ]
+      }
+    ]
+  },
+  "Q194": {
+    "score": {
+      "large": false,
+      "bounded": true,
+      "loss": true,
+      "zero": true,
+      "greater": true
+    }
+  },
+  "Q195": {
+    "score": {
+      "nonzero": true,
+      "small": true,
+      "gain": true,
+      "benefit": true,
+      "larger": true
+    }
+  }
+}

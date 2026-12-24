@@ -1,0 +1,4172 @@
+{
+  "schema": "quiet.leakage.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "LEAKAGE_FORECAST.md": "2bbdad7b5db3888a4e923c248feeb71fe71fd9157a619f694d627136f3f761ec",
+    "stack.json": "bd60b7f509871c0c263dd94dff305f1bb1237b25f96e5baa9a9639b0c6e147af",
+    "cadence.json": "ef9e256bcfa9ffe5b7fd9ed24960efb1b21fc976b5ace9160cb75a66e1542c6b",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb"
+  },
+  "Q50": {
+    "score": {
+      "heat": true,
+      "motion": true,
+      "power": true,
+      "drift": true,
+      "thickness": true,
+      "stored": true
+    },
+    "frozen_W": 0.0306337658326,
+    "cases": {
+      "zero": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.67807328804,
+            "entries_ms": [
+              11.6809125697
+            ],
+            "departures_ms": [
+              68.0960875874
+            ],
+            "starts_ms": [
+              11.3349674021
+            ],
+            "ends_ms": [
+              69.2584773306
+            ],
+            "min_gap_um": -102.839413096,
+            "max_gap_um": 264.250791157,
+            "clear_ms": [
+              44.9384770615
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.49451311954,
+            "peak_N": 1.38402075525,
+            "gross_mJ": 47.3650586403,
+            "returned_mJ": 15.7614748437,
+            "heat_mJ": 31.0145584863,
+            "peak_A": 0.0506939510066,
+            "variation_mC": 2.32081562885,
+            "span_mC": 1.16042695583,
+            "load_mJ": 0.0241062995216,
+            "balance_J": -1.2092936922e-15,
+            "compression_uJ": 14.411677358,
+            "viscous_mJ": 0.576413726226,
+            "opening_mJ": 9.46844174884e-05,
+            "stored_mJ": -0.00189477776858,
+            "R_um": 9.28834235596,
+            "end_m_s": 0.00499644718759,
+            "end_gap_um": 257.520151003,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.822956369749,
+            "entries_ms": [
+              14.6713076424
+            ],
+            "departures_ms": [
+              64.9884921457
+            ],
+            "starts_ms": [
+              14.1969543921
+            ],
+            "ends_ms": [
+              66.3393913697
+            ],
+            "min_gap_um": -64.8898598608,
+            "max_gap_um": 260.54264798,
+            "clear_ms": [
+              44.9955753582
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -2.90472125291,
+            "peak_N": 0.678200001371,
+            "gross_mJ": 20.2674541953,
+            "returned_mJ": 10.4222932771,
+            "heat_mJ": 9.66081904989,
+            "peak_A": 0.0281495959727,
+            "variation_mC": 1.2960838749,
+            "span_mC": 0.648059694231,
+            "load_mJ": 0.00682241880283,
+            "balance_J": -1.55857196317e-15,
+            "compression_uJ": 3.73439667745,
+            "viscous_mJ": 0.178618758103,
+            "opening_mJ": 9.39317860375e-05,
+            "stored_mJ": 0.00189478170705,
+            "R_um": 6.34085663521,
+            "end_m_s": -0.00513263036562,
+            "end_gap_um": 247.07112895,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.67807328823,
+            "entries_ms": [
+              11.6809122492
+            ],
+            "departures_ms": [
+              68.0960875761
+            ],
+            "starts_ms": [
+              11.3349667279
+            ],
+            "ends_ms": [
+              69.2584780526
+            ],
+            "min_gap_um": -102.839413094,
+            "max_gap_um": 264.250800388,
+            "clear_ms": [
+              44.9384763889
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.49451579928,
+            "peak_N": 1.38402074176,
+            "gross_mJ": 47.3650576708,
+            "returned_mJ": 15.7614738834,
+            "heat_mJ": 31.0145584836,
+            "peak_A": 0.0506939510069,
+            "variation_mC": 2.32081562892,
+            "span_mC": 1.1604269559,
+            "load_mJ": 0.0241063004884,
+            "balance_J": -4.03505659061e-15,
+            "compression_uJ": 14.4116741626,
+            "viscous_mJ": 0.576413726752,
+            "opening_mJ": 9.4684658787e-05,
+            "stored_mJ": -0.0018947817351,
+            "R_um": 9.28834711339,
+            "end_m_s": 0.00499645118821,
+            "end_gap_um": 257.520153714,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.822956369755,
+            "entries_ms": [
+              14.6713076982
+            ],
+            "departures_ms": [
+              64.9884921447
+            ],
+            "starts_ms": [
+              14.1969544415
+            ],
+            "ends_ms": [
+              66.3393913751
+            ],
+            "min_gap_um": -64.8898598601,
+            "max_gap_um": 260.542648022,
+            "clear_ms": [
+              44.995575353
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -2.90472127614,
+            "peak_N": 0.678200001306,
+            "gross_mJ": 20.2674520906,
+            "returned_mJ": 10.4222911724,
+            "heat_mJ": 9.66081904988,
+            "peak_A": 0.0281495959727,
+            "variation_mC": 1.2960838749,
+            "span_mC": 0.648059694231,
+            "load_mJ": 0.00682241878493,
+            "balance_J": 1.867994327e-14,
+            "compression_uJ": 3.73439665427,
+            "viscous_mJ": 0.17861875812,
+            "opening_mJ": 9.39317845214e-05,
+            "stored_mJ": 0.00189478173533,
+            "R_um": 6.34085665345,
+            "end_m_s": -0.0051326303734,
+            "end_gap_um": 247.071128927,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.822938090506,
+          "trough_mm": -0.0344192973502,
+          "end_um": -2.90483514805,
+          "peak_compression_N": 0.678195735279,
+          "enters_ms": [
+            14.5651465304
+          ],
+          "leaves_ms": [
+            64.9884827016
+          ],
+          "exits_range_ms": [
+            66.3393843097
+          ],
+          "gross_mJ": 20.2673784256,
+          "returned_mJ": 10.4258571609,
+          "stored_mJ": -0.00199026022187,
+          "angular_mJ": 9.66111423444,
+          "viscous_mJ": 0.178617055006,
+          "opening_mJ": 9.39317589977e-05,
+          "to_load_mJ": 0.00685015414035,
+          "load_heat_mJ": 0.00683348370881,
+          "balance_J": 1.23219415967e-14,
+          "compression_uJ": 3.6863036487,
+          "active_mJ": 0.0,
+          "passive_mJ": 0.0,
+          "free_mC_m2": 0.0,
+          "peak_A": 0.0281496521189,
+          "variation_mC": 1.29616031753,
+          "span_mC": 0.648100229057,
+          "electrical_loop_mJ": 9.84151662673,
+          "enters_range_ms": [
+            14.0894956622
+          ],
+          "min_gap_um": -64.889756632,
+          "max_gap_um": 260.542806144,
+          "min_shear_kPa": 49.9424061741,
+          "angle_pp_rad": 0.15549782754,
+          "angle_net_rad": 1.02454496346e-05,
+          "strain_pp": 0.057371085198
+        },
+        "peak_mm": 1.67807328823,
+        "max_field_MVm": 9.72663568841,
+        "interlayer_MVm": 215.441750464,
+        "angular_W": 0.203376887674,
+        "load_W": 0.000154643593994,
+        "source95_W": 0.213789665198,
+        "peak_A": 0.0506939510069,
+        "strict": true,
+        "worst_um": 9.28834711339,
+        "active_W": 0.0,
+        "passive_W": 0.0,
+        "q_history": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "peak_error_J": 1.867994327e-14,
+        "total_charge_error_C_m2": [
+          2.62647976285e-17,
+          2.62647976285e-17
+        ],
+        "active_sigma": 0.0,
+        "passive_sigma": 0.0,
+        "kappa": 3.0,
+        "d_nm": 5.0,
+        "fine": false
+      },
+      "weak": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.66887528744,
+            "entries_ms": [
+              11.8615523123
+            ],
+            "departures_ms": [
+              67.942066251
+            ],
+            "starts_ms": [
+              11.5262195765
+            ],
+            "ends_ms": [
+              69.0865292715
+            ],
+            "min_gap_um": -102.464770806,
+            "max_gap_um": 274.800838888,
+            "clear_ms": [
+              45.4569469539
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 8.38359876101,
+            "peak_N": 1.37639419653,
+            "gross_mJ": 47.7938424754,
+            "returned_mJ": 15.6196588482,
+            "heat_mJ": 30.9790357971,
+            "peak_A": 0.0507005552478,
+            "variation_mC": 2.32549846071,
+            "span_mC": 1.16526757147,
+            "load_mJ": 0.0240364539596,
+            "balance_J": 6.79675499909e-15,
+            "compression_uJ": 14.3992020404,
+            "viscous_mJ": 0.576028246546,
+            "opening_mJ": 9.47678942963e-05,
+            "stored_mJ": 0.00776758397343,
+            "R_um": 9.45258079584,
+            "end_m_s": 0.00397625241685,
+            "end_gap_um": 270.414725591,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.809621116898,
+            "entries_ms": [
+              14.9890528408
+            ],
+            "departures_ms": [
+              64.6184901945
+            ],
+            "starts_ms": [
+              14.5434762254
+            ],
+            "ends_ms": [
+              65.9556377306
+            ],
+            "min_gap_um": -64.1888599921,
+            "max_gap_um": 276.917144333,
+            "clear_ms": [
+              45.7187798897
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -4.647064595,
+            "peak_N": 0.667154959771,
+            "gross_mJ": 20.6127547552,
+            "returned_mJ": 10.3057431568,
+            "heat_mJ": 9.64670750578,
+            "peak_A": 0.028215470002,
+            "variation_mC": 1.30002840173,
+            "span_mC": 0.65508170444,
+            "load_mJ": 0.00675114030268,
+            "balance_J": 1.4933909144e-14,
+            "compression_uJ": 3.75431707211,
+            "viscous_mJ": 0.178571573821,
+            "opening_mJ": 9.39873073653e-05,
+            "stored_mJ": 0.0362521298604,
+            "R_um": 6.35244408146,
+            "end_m_s": -0.00394398255749,
+            "end_gap_um": 263.1334231,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.66189048175,
+            "entries_ms": [
+              11.9993036952
+            ],
+            "departures_ms": [
+              67.8102392838
+            ],
+            "starts_ms": [
+              11.6744176203
+            ],
+            "ends_ms": [
+              68.9451102623
+            ],
+            "min_gap_um": -102.178780243,
+            "max_gap_um": 281.47316603,
+            "clear_ms": [
+              45.7364391056
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 8.99202111003,
+            "peak_N": 1.37060160846,
+            "gross_mJ": 47.773522625,
+            "returned_mJ": 15.6220843704,
+            "heat_mJ": 30.9753872181,
+            "peak_A": 0.0506826026492,
+            "variation_mC": 2.3250940624,
+            "span_mC": 1.16437774757,
+            "load_mJ": 0.0239986173735,
+            "balance_J": -7.62302547475e-16,
+            "compression_uJ": 14.421094181,
+            "viscous_mJ": 0.57618793746,
+            "opening_mJ": 9.48144353077e-05,
+            "stored_mJ": 0.00103410994415,
+            "R_um": 9.59227908063,
+            "end_m_s": 0.0030414445197,
+            "end_gap_um": 277.226641733,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.804688301952,
+            "entries_ms": [
+              15.1146673031
+            ],
+            "departures_ms": [
+              64.4953035012
+            ],
+            "starts_ms": [
+              14.6815493679
+            ],
+            "ends_ms": [
+              65.8264594582
+            ],
+            "min_gap_um": -63.9281465591,
+            "max_gap_um": 281.412683694,
+            "clear_ms": [
+              45.916186358
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.1240097919,
+            "peak_N": 0.663068016073,
+            "gross_mJ": 20.5905834935,
+            "returned_mJ": 10.313170245,
+            "heat_mJ": 9.64589243004,
+            "peak_A": 0.0282011584805,
+            "variation_mC": 1.29975021001,
+            "span_mC": 0.654465804425,
+            "load_mJ": 0.00672470474709,
+            "balance_J": -4.37144894935e-15,
+            "compression_uJ": 3.77217530611,
+            "viscous_mJ": 0.178639030259,
+            "opening_mJ": 9.4008140469e-05,
+            "stored_mJ": 0.0379973947509,
+            "R_um": 6.35931028815,
+            "end_m_s": -0.0034297136983,
+            "end_gap_um": 266.955013629,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.819804395673,
+          "trough_mm": -0.0347528035188,
+          "end_um": -3.47126198202,
+          "peak_compression_N": 0.675601090634,
+          "enters_ms": [
+            14.6037531547
+          ],
+          "leaves_ms": [
+            64.8789336478
+          ],
+          "exits_range_ms": [
+            66.2241457766
+          ],
+          "gross_mJ": 20.6555812565,
+          "returned_mJ": 10.3090301424,
+          "stored_mJ": -0.0298466636705,
+          "angular_mJ": 9.65011105105,
+          "viscous_mJ": 0.178454970211,
+          "opening_mJ": 9.39567704152e-05,
+          "to_load_mJ": 0.00683336442058,
+          "load_heat_mJ": 0.00681663984869,
+          "balance_J": -2.74227255487e-15,
+          "compression_uJ": 3.66393763383,
+          "active_mJ": 0.302687143357,
+          "passive_mJ": 0.241386718711,
+          "free_mC_m2": 1.16555727744,
+          "peak_A": 0.0282450224501,
+          "variation_mC": 1.30095144869,
+          "span_mC": 0.656353382957,
+          "electrical_loop_mJ": 10.3465464303,
+          "enters_range_ms": [
+            14.1277442688
+          ],
+          "min_gap_um": -64.7260471971,
+          "max_gap_um": 267.595557469,
+          "min_shear_kPa": 49.7653503974,
+          "angle_pp_rad": 0.156206248889,
+          "angle_net_rad": -0.00116048433035,
+          "strain_pp": 0.0576492192512
+        },
+        "peak_mm": 1.66189048175,
+        "max_field_MVm": 9.7840909552,
+        "interlayer_MVm": 240.925407733,
+        "angular_W": 0.203117557378,
+        "load_W": 0.000153777290957,
+        "source95_W": 0.2187576989,
+        "peak_A": 0.0507005552478,
+        "strict": true,
+        "worst_um": 9.59227908063,
+        "active_W": 0.0033799474898,
+        "passive_W": 0.00170460602196,
+        "q_history": [
+          1.16555727744,
+          1.53398407283,
+          2.23263686286,
+          2.27634752993,
+          2.74906390964,
+          2.63562312162
+        ],
+        "peak_error_J": 7.06663460387e-14,
+        "total_charge_error_C_m2": [
+          2.89958855537e-12,
+          5.62979680235e-11
+        ],
+        "active_sigma": 1e-10,
+        "passive_sigma": 1e-10,
+        "kappa": 3.0,
+        "d_nm": 5.0,
+        "fine": false
+      },
+      "active": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.6822965615,
+            "entries_ms": [
+              11.5882263529
+            ],
+            "departures_ms": [
+              68.1752785768
+            ],
+            "starts_ms": [
+              11.2367427018
+            ],
+            "ends_ms": [
+              69.3497599946
+            ],
+            "min_gap_um": -103.01185276,
+            "max_gap_um": 258.486040611,
+            "clear_ms": [
+              44.6386051005
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 6.97139978395,
+            "peak_N": 1.38752436672,
+            "gross_mJ": 50.286069184,
+            "returned_mJ": 15.0659336492,
+            "heat_mJ": 31.0169910421,
+            "peak_A": 0.0511118326664,
+            "variation_mC": 2.36624706059,
+            "span_mC": 1.19834311731,
+            "load_mJ": 0.024129514715,
+            "balance_J": -8.07513778067e-16,
+            "compression_uJ": 14.4123533024,
+            "viscous_mJ": 0.576323070043,
+            "opening_mJ": 9.4630586229e-05,
+            "stored_mJ": 0.016726007117,
+            "R_um": 9.21038477127,
+            "end_m_s": 0.00548121229285,
+            "end_gap_um": 250.333542607,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.830475809668,
+            "entries_ms": [
+              14.4815453471
+            ],
+            "departures_ms": [
+              65.2141256463
+            ],
+            "starts_ms": [
+              13.9883650951
+            ],
+            "ends_ms": [
+              66.5760171498
+            ],
+            "min_gap_um": -65.2836103414,
+            "max_gap_um": 252.417893343,
+            "clear_ms": [
+              44.5210627998
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -1.65979439801,
+            "peak_N": 0.684428088133,
+            "gross_mJ": 22.6601473798,
+            "returned_mJ": 9.8263822901,
+            "heat_mJ": 9.66287727871,
+            "peak_A": 0.0288612789331,
+            "variation_mC": 1.33354995685,
+            "span_mC": 0.698464200606,
+            "load_mJ": 0.00685695579418,
+            "balance_J": -1.06512021425e-15,
+            "compression_uJ": 3.71960124713,
+            "viscous_mJ": 0.17852900591,
+            "opening_mJ": 9.38792985045e-05,
+            "stored_mJ": 0.0505092281328,
+            "R_um": 6.3465384588,
+            "end_m_s": -0.00557815097662,
+            "end_gap_um": 236.971414685,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.68856803772,
+            "entries_ms": [
+              11.4593532378
+            ],
+            "departures_ms": [
+              68.3076589972
+            ],
+            "starts_ms": [
+              11.0970799497
+            ],
+            "ends_ms": [
+              69.5027859827
+            ],
+            "min_gap_um": -103.267648069,
+            "max_gap_um": 251.358314317,
+            "clear_ms": [
+              44.2820861138
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 6.03795031107,
+            "peak_N": 1.39272717047,
+            "gross_mJ": 50.2814981199,
+            "returned_mJ": 15.0676421418,
+            "heat_mJ": 31.0215175288,
+            "peak_A": 0.0511086301009,
+            "variation_mC": 2.36624960939,
+            "span_mC": 1.19799864549,
+            "load_mJ": 0.024165450364,
+            "balance_J": 5.15212872365e-16,
+            "compression_uJ": 14.3960281072,
+            "viscous_mJ": 0.57620656947,
+            "opening_mJ": 9.45409166661e-05,
+            "stored_mJ": 0.0262926915601,
+            "R_um": 9.11801501811,
+            "end_m_s": 0.00622170688172,
+            "end_gap_um": 242.439158033,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.836828292296,
+            "entries_ms": [
+              14.3000131952
+            ],
+            "departures_ms": [
+              65.3921154972
+            ],
+            "starts_ms": [
+              13.7848720965
+            ],
+            "ends_ms": [
+              66.766196997
+            ],
+            "min_gap_um": -65.6153386572,
+            "max_gap_um": 245.296028489,
+            "clear_ms": [
+              44.1860841246
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -0.611486825543,
+            "peak_N": 0.689688953635,
+            "gross_mJ": 22.6464902831,
+            "returned_mJ": 9.83232150022,
+            "heat_mJ": 9.66472471265,
+            "peak_A": 0.0288606252096,
+            "variation_mC": 1.3335356289,
+            "span_mC": 0.698117817595,
+            "load_mJ": 0.00688870626922,
+            "balance_J": 2.53139523232e-14,
+            "compression_uJ": 3.69148565283,
+            "viscous_mJ": 0.178458430059,
+            "opening_mJ": 9.3821830597e-05,
+            "stored_mJ": 0.0705427413339,
+            "R_um": 6.36753674744,
+            "end_m_s": -0.00577161606393,
+            "end_gap_um": 231.122684355,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.824015404541,
+          "trough_mm": -0.0342624274913,
+          "end_um": -2.66748875371,
+          "peak_compression_N": 0.679088423079,
+          "enters_ms": [
+            14.5480156012
+          ],
+          "leaves_ms": [
+            65.0324080169
+          ],
+          "exits_range_ms": [
+            66.3862047099
+          ],
+          "gross_mJ": 22.6753934015,
+          "returned_mJ": 9.81710640152,
+          "stored_mJ": 0.0347990449461,
+          "angular_mJ": 9.66063404903,
+          "viscous_mJ": 0.1785897709,
+          "opening_mJ": 9.39187679481e-05,
+          "to_load_mJ": 0.00685322721862,
+          "load_heat_mJ": 0.00683659183322,
+          "balance_J": -1.83650837593e-14,
+          "compression_uJ": 3.69382593267,
+          "active_mJ": 2.98047639039,
+          "passive_mJ": 0.0,
+          "free_mC_m2": -0.576184448543,
+          "peak_A": 0.0288619605018,
+          "variation_mC": 1.33352021793,
+          "span_mC": 0.698814658559,
+          "electrical_loop_mJ": 12.8582820259,
+          "enters_range_ms": [
+            14.0724703184
+          ],
+          "min_gap_um": -64.9462001167,
+          "max_gap_um": 257.395345144,
+          "min_shear_kPa": 50.0,
+          "angle_pp_rad": 0.155653453466,
+          "angle_net_rad": 0.000582885408759,
+          "strain_pp": 0.0574271667793
+        },
+        "peak_mm": 1.68856803772,
+        "max_field_MVm": 9.88966036367,
+        "interlayer_MVm": 307.114114772,
+        "angular_W": 0.203415276406,
+        "load_W": 0.000155101567856,
+        "source95_W": 0.246428848411,
+        "peak_A": 0.0511118326664,
+        "strict": true,
+        "worst_um": 9.21038477127,
+        "active_W": 0.0325140768464,
+        "passive_W": 0.0,
+        "q_history": [
+          -0.576184448543,
+          -0.854955163453,
+          -1.42496532106,
+          -1.69760758508,
+          -2.2615326442,
+          -2.52813468663
+        ],
+        "peak_error_J": 2.53139523232e-14,
+        "total_charge_error_C_m2": [
+          2.89547127594e-11,
+          2.51534904017e-17
+        ],
+        "active_sigma": 1e-09,
+        "passive_sigma": 0.0,
+        "kappa": 3.0,
+        "d_nm": 5.0,
+        "fine": false
+      },
+      "passive": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.66386240453,
+            "entries_ms": [
+              12.3630755267
+            ],
+            "departures_ms": [
+              68.056582267
+            ],
+            "starts_ms": [
+              12.0532443925
+            ],
+            "ends_ms": [
+              69.2008122574
+            ],
+            "min_gap_um": -102.251279339,
+            "max_gap_um": 290.796990172,
+            "clear_ms": [
+              45.9245500256
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.90361576496,
+            "peak_N": 1.37222877152,
+            "gross_mJ": 48.8412222501,
+            "returned_mJ": 15.4163182834,
+            "heat_mJ": 31.2405333235,
+            "peak_A": 0.0506323304121,
+            "variation_mC": 2.3418850136,
+            "span_mC": 1.17251048912,
+            "load_mJ": 0.0241019593219,
+            "balance_J": 3.46341878787e-14,
+            "compression_uJ": 14.6693956888,
+            "viscous_mJ": 0.581141795858,
+            "opening_mJ": 9.47721244744e-05,
+            "stored_mJ": -0.121308957339,
+            "R_um": 9.50606194633,
+            "end_m_s": 0.00480977673083,
+            "end_gap_um": 290.151558337,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.797455663385,
+            "entries_ms": [
+              15.543355455
+            ],
+            "departures_ms": [
+              64.4701757866
+            ],
+            "starts_ms": [
+              15.1253622831
+            ],
+            "ends_ms": [
+              65.7900982542
+            ],
+            "min_gap_um": -63.5426710383,
+            "max_gap_um": 295.704982911,
+            "clear_ms": [
+              46.2714189744
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.24889199716,
+            "peak_N": 0.657069730922,
+            "gross_mJ": 20.8021536466,
+            "returned_mJ": 10.2845329279,
+            "heat_mJ": 9.69575331553,
+            "peak_A": 0.0281058888373,
+            "variation_mC": 1.304681508,
+            "span_mC": 0.65404470032,
+            "load_mJ": 0.00669532410717,
+            "balance_J": 3.42727148744e-15,
+            "compression_uJ": 3.80108244832,
+            "viscous_mJ": 0.179717658205,
+            "opening_mJ": 9.40480386924e-05,
+            "stored_mJ": 0.146652405908,
+            "R_um": 6.39873046412,
+            "end_m_s": -0.00333253626636,
+            "end_gap_um": 283.879224837,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.66361273075,
+            "entries_ms": [
+              12.3703049076
+            ],
+            "departures_ms": [
+              68.0546812961
+            ],
+            "starts_ms": [
+              12.0615172286
+            ],
+            "ends_ms": [
+              69.1988464794
+            ],
+            "min_gap_um": -102.240907596,
+            "max_gap_um": 291.745419874,
+            "clear_ms": [
+              45.9268493201
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.91434592102,
+            "peak_N": 1.37202177054,
+            "gross_mJ": 48.8434290893,
+            "returned_mJ": 15.4239199726,
+            "heat_mJ": 31.2466918305,
+            "peak_A": 0.0506414283935,
+            "variation_mC": 2.34218774575,
+            "span_mC": 1.17295879399,
+            "load_mJ": 0.0241042295347,
+            "balance_J": 5.89155460529e-16,
+            "compression_uJ": 14.6778750185,
+            "viscous_mJ": 0.581267254884,
+            "opening_mJ": 9.47725473887e-05,
+            "stored_mJ": -0.146047816451,
+            "R_um": 9.50754068052,
+            "end_m_s": 0.00479755376913,
+            "end_gap_um": 290.193856182,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.797448769201,
+            "entries_ms": [
+              15.5436240646
+            ],
+            "departures_ms": [
+              64.4701016132
+            ],
+            "starts_ms": [
+              15.1256957994
+            ],
+            "ends_ms": [
+              65.7900187136
+            ],
+            "min_gap_um": -63.5423010266,
+            "max_gap_um": 295.705904065,
+            "clear_ms": [
+              46.2715045671
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.24914743884,
+            "peak_N": 0.657064003585,
+            "gross_mJ": 20.8020355889,
+            "returned_mJ": 10.2848552045,
+            "heat_mJ": 9.69584772848,
+            "peak_A": 0.0281058044383,
+            "variation_mC": 1.30468932704,
+            "span_mC": 0.65404097345,
+            "load_mJ": 0.00669533485828,
+            "balance_J": -7.79844938625e-15,
+            "compression_uJ": 3.80130270911,
+            "viscous_mJ": 0.179719610411,
+            "opening_mJ": 9.40480565244e-05,
+            "stored_mJ": 0.146067019657,
+            "R_um": 6.39871787133,
+            "end_m_s": -0.00333218256318,
+            "end_gap_um": 283.879823846,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.806679467242,
+          "trough_mm": -0.0357129761952,
+          "end_um": -4.88575232362,
+          "peak_compression_N": 0.664729720851,
+          "enters_ms": [
+            14.9063207891
+          ],
+          "leaves_ms": [
+            64.5714332
+          ],
+          "exits_range_ms": [
+            65.8964187375
+          ],
+          "gross_mJ": 20.9186614439,
+          "returned_mJ": 10.0332488947,
+          "stored_mJ": 0.293746112435,
+          "angular_mJ": 9.58768563703,
+          "viscous_mJ": 0.17744813493,
+          "opening_mJ": 9.40337604429e-05,
+          "to_load_mJ": 0.00674834880471,
+          "load_heat_mJ": 0.00673127205402,
+          "balance_J": -4.98212582301e-15,
+          "compression_uJ": 3.57817860674,
+          "active_mJ": 0.0,
+          "passive_mJ": 0.822860452479,
+          "free_mC_m2": 4.86377798721,
+          "peak_A": 0.028218628047,
+          "variation_mC": 1.29737075088,
+          "span_mC": 0.659030301468,
+          "electrical_loop_mJ": 10.8854077421,
+          "enters_range_ms": [
+            14.4299681043
+          ],
+          "min_gap_um": -64.0364146947,
+          "max_gap_um": 294.484989847,
+          "min_shear_kPa": 49.0570788694,
+          "angle_pp_rad": 0.158131828361,
+          "angle_net_rad": -0.00498167964031,
+          "strain_pp": 0.0584118399532
+        },
+        "peak_mm": 1.66361273075,
+        "max_field_MVm": 9.93076290175,
+        "interlayer_MVm": 215.441750464,
+        "angular_W": 0.204697065495,
+        "load_W": 0.000153992119555,
+        "source95_W": 0.226124238765,
+        "peak_A": 0.0506414283935,
+        "strict": true,
+        "worst_um": 9.50754068052,
+        "active_W": 0.0,
+        "passive_W": 0.0110396293021,
+        "q_history": [
+          4.86377798721,
+          4.271760879,
+          4.98042922688,
+          4.27495477624,
+          4.98051660017,
+          4.27495716846
+        ],
+        "peak_error_J": 3.46341878787e-14,
+        "total_charge_error_C_m2": [
+          4.16333634234e-17,
+          7.8706222529e-10
+        ],
+        "active_sigma": 0.0,
+        "passive_sigma": 1e-09,
+        "kappa": 3.0,
+        "d_nm": 5.0,
+        "fine": false
+      },
+      "equal": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.66400917833,
+            "entries_ms": [
+              12.3339317628
+            ],
+            "departures_ms": [
+              68.0567969188
+            ],
+            "starts_ms": [
+              12.0228769129
+            ],
+            "ends_ms": [
+              69.2017178747
+            ],
+            "min_gap_um": -102.258367258,
+            "max_gap_um": 289.481000892,
+            "clear_ms": [
+              45.8845131961
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.89264419131,
+            "peak_N": 1.37235210993,
+            "gross_mJ": 51.8266739033,
+            "returned_mJ": 14.7022076349,
+            "heat_mJ": 31.2132919145,
+            "peak_A": 0.0510418031557,
+            "variation_mC": 2.38720664238,
+            "span_mC": 1.2088894581,
+            "load_mJ": 0.0240887601379,
+            "balance_J": -8.22493115282e-14,
+            "compression_uJ": 14.6522558375,
+            "viscous_mJ": 0.580614990018,
+            "opening_mJ": 9.47686844888e-05,
+            "stored_mJ": -0.110830942931,
+            "R_um": 9.49432530116,
+            "end_m_s": 0.00480549132693,
+            "end_gap_um": 288.658137794,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.798333876727,
+            "entries_ms": [
+              15.5060775675
+            ],
+            "departures_ms": [
+              64.4901323777
+            ],
+            "starts_ms": [
+              15.0862310707
+            ],
+            "ends_ms": [
+              65.8124657169
+            ],
+            "min_gap_um": -63.5896825975,
+            "max_gap_um": 293.946243863,
+            "clear_ms": [
+              46.2184180855
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.17156705106,
+            "peak_N": 0.657798829653,
+            "gross_mJ": 23.3652828152,
+            "returned_mJ": 9.65581487292,
+            "heat_mJ": 9.68885205883,
+            "peak_A": 0.0288586856871,
+            "variation_mC": 1.34394711273,
+            "span_mC": 0.707969801169,
+            "load_mJ": 0.00669743074292,
+            "balance_J": -2.32279473433e-15,
+            "compression_uJ": 3.797742042,
+            "viscous_mJ": 0.179568795118,
+            "opening_mJ": 9.40389506512e-05,
+            "stored_mJ": 0.133761113128,
+            "R_um": 6.39341130227,
+            "end_m_s": -0.00342308877178,
+            "end_gap_um": 282.15771873,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.66377311397,
+            "entries_ms": [
+              12.3408780227
+            ],
+            "departures_ms": [
+              68.0550079104
+            ],
+            "starts_ms": [
+              12.0308838024
+            ],
+            "ends_ms": [
+              69.1998626965
+            ],
+            "min_gap_um": -102.248565718,
+            "max_gap_um": 289.82504144,
+            "clear_ms": [
+              45.8866887191
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.90277380249,
+            "peak_N": 1.37215652124,
+            "gross_mJ": 51.827719177,
+            "returned_mJ": 14.7081334878,
+            "heat_mJ": 31.2191346564,
+            "peak_A": 0.0510499922424,
+            "variation_mC": 2.3874424553,
+            "span_mC": 1.208767234,
+            "load_mJ": 0.024090918972,
+            "balance_J": -2.45810316546e-15,
+            "compression_uJ": 14.661058392,
+            "viscous_mJ": 0.580734012427,
+            "opening_mJ": 9.47691851376e-05,
+            "stored_mJ": -0.133217880267,
+            "R_um": 9.49572281155,
+            "end_m_s": 0.00479396240006,
+            "end_gap_um": 288.697976707,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.798327408085,
+            "entries_ms": [
+              15.5063342089
+            ],
+            "departures_ms": [
+              64.4900623049
+            ],
+            "starts_ms": [
+              15.0865514155
+            ],
+            "ends_ms": [
+              65.8123910121
+            ],
+            "min_gap_um": -63.5893355146,
+            "max_gap_um": 293.947104414,
+            "clear_ms": [
+              46.2184985651
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.1718125397,
+            "peak_N": 0.657793461674,
+            "gross_mJ": 23.3651418531,
+            "returned_mJ": 9.65606942297,
+            "heat_mJ": 9.68894103565,
+            "peak_A": 0.0288586104736,
+            "variation_mC": 1.34395277068,
+            "span_mC": 0.707966461118,
+            "load_mJ": 0.00669744073611,
+            "balance_J": 2.80591522239e-15,
+            "compression_uJ": 3.79795936379,
+            "viscous_mJ": 0.179570634255,
+            "opening_mJ": 9.40389786654e-05,
+            "stored_mJ": 0.133235007296,
+            "R_um": 6.39339864682,
+            "end_m_s": -0.00342276160165,
+            "end_gap_um": 282.15827171,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.807113519589,
+          "trough_mm": -0.0356571258875,
+          "end_um": -4.81894176285,
+          "peak_compression_N": 0.665090351187,
+          "enters_ms": [
+            14.8918656377
+          ],
+          "leaves_ms": [
+            64.586958233
+          ],
+          "exits_range_ms": [
+            65.9136137006
+          ],
+          "gross_mJ": 23.4653753809,
+          "returned_mJ": 9.43095077591,
+          "stored_mJ": 0.257665624921,
+          "angular_mJ": 9.585531296,
+          "viscous_mJ": 0.17739930354,
+          "opening_mJ": 9.40275136625e-05,
+          "to_load_mJ": 0.00674897166265,
+          "load_heat_mJ": 0.00673192523441,
+          "balance_J": 1.64798730218e-16,
+          "compression_uJ": 3.58062472438,
+          "active_mJ": 3.13610929554,
+          "passive_mJ": 0.874044432798,
+          "free_mC_m2": 4.64033793707,
+          "peak_A": 0.0289606044526,
+          "variation_mC": 1.33725548778,
+          "span_mC": 0.712500872402,
+          "electrical_loop_mJ": 14.0344194639,
+          "enters_range_ms": [
+            14.4154754207
+          ],
+          "min_gap_um": -64.0595574314,
+          "max_gap_um": 292.787683196,
+          "min_shear_kPa": 49.1006234022,
+          "angle_pp_rad": 0.157965753815,
+          "angle_net_rad": -0.00475261393118,
+          "strain_pp": 0.0583476589942
+        },
+        "peak_mm": 1.66377311397,
+        "max_field_MVm": 9.91408892343,
+        "interlayer_MVm": 215.441750464,
+        "angular_W": 0.204525549164,
+        "load_W": 0.000153936376472,
+        "source95_W": 0.260246759002,
+        "peak_A": 0.0510499922424,
+        "strict": true,
+        "worst_um": 9.49572281155,
+        "active_W": 0.0344216801905,
+        "passive_W": 0.0112574455698,
+        "q_history": [
+          4.64033793707,
+          4.07499169602,
+          4.75082429671,
+          4.07799531406,
+          4.75090588115,
+          4.07799753196
+        ],
+        "peak_error_J": 8.22493115282e-14,
+        "total_charge_error_C_m2": [
+          2.96474216704e-11,
+          7.77661255703e-10
+        ],
+        "active_sigma": 1e-09,
+        "passive_sigma": 1e-09,
+        "kappa": 3.0,
+        "d_nm": 5.0,
+        "fine": false
+      },
+      "fast": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.6992909382,
+            "entries_ms": [
+              12.4244559566
+            ],
+            "departures_ms": [
+              67.7501151375
+            ],
+            "starts_ms": [
+              12.1230822294
+            ],
+            "ends_ms": [
+              68.8509092059
+            ],
+            "min_gap_um": -103.619975234,
+            "max_gap_um": 312.576494771,
+            "clear_ms": [
+              46.4097428579
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 9.71208126131,
+            "peak_N": 1.40143429209,
+            "gross_mJ": 50.0648851669,
+            "returned_mJ": 15.7414477353,
+            "heat_mJ": 32.9390624842,
+            "peak_A": 0.0521705590839,
+            "variation_mC": 2.39913454467,
+            "span_mC": 1.19960228658,
+            "load_mJ": 0.0254277253283,
+            "balance_J": -1.23491711648e-14,
+            "compression_uJ": 15.3795289271,
+            "viscous_mJ": 0.612834545368,
+            "opening_mJ": 9.49645920416e-05,
+            "stored_mJ": -0.00347577114848,
+            "R_um": 10.1712423751,
+            "end_m_s": 0.00275147053248,
+            "end_gap_um": 308.237783849,
+            "outside": true,
+            "strict": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.81527840905,
+            "entries_ms": [
+              15.658402305
+            ],
+            "departures_ms": [
+              64.3390077743
+            ],
+            "starts_ms": [
+              15.2606520638
+            ],
+            "ends_ms": [
+              65.6212376714
+            ],
+            "min_gap_um": -64.451608333,
+            "max_gap_um": 308.696900005,
+            "clear_ms": [
+              46.5018426197
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.88358977889,
+            "peak_N": 0.671729256502,
+            "gross_mJ": 21.2854028821,
+            "returned_mJ": 10.5972268381,
+            "heat_mJ": 10.2540945856,
+            "peak_A": 0.0289445254738,
+            "variation_mC": 1.33924069862,
+            "span_mC": 0.669651833421,
+            "load_mJ": 0.00706545855458,
+            "balance_J": -1.2378688569e-14,
+            "compression_uJ": 4.0391966781,
+            "viscous_mJ": 0.19031085502,
+            "opening_mJ": 9.42006080261e-05,
+            "stored_mJ": 0.00347577967787,
+            "R_um": 6.60538767503,
+            "end_m_s": -0.00273406648781,
+            "end_gap_um": 292.590468568,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.69929093844,
+            "entries_ms": [
+              12.4244544289
+            ],
+            "departures_ms": [
+              67.7501151311
+            ],
+            "starts_ms": [
+              12.1230802911
+            ],
+            "ends_ms": [
+              68.8509090584
+            ],
+            "min_gap_um": -103.619975236,
+            "max_gap_um": 312.576492773,
+            "clear_ms": [
+              46.4097429974
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 9.71208038213,
+            "peak_N": 1.40143431067,
+            "gross_mJ": 50.0648859113,
+            "returned_mJ": 15.7414484965,
+            "heat_mJ": 32.9390624829,
+            "peak_A": 0.0521705590837,
+            "variation_mC": 2.39913454482,
+            "span_mC": 1.19960228675,
+            "load_mJ": 0.0254277258878,
+            "balance_J": 5.96061828367e-15,
+            "compression_uJ": 15.3795226838,
+            "viscous_mJ": 0.612834544602,
+            "opening_mJ": 9.49645486656e-05,
+            "stored_mJ": -0.00347577967792,
+            "R_um": 10.1712413609,
+            "end_m_s": 0.00275146999722,
+            "end_gap_um": 308.237782962,
+            "outside": true,
+            "strict": false
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.815278409047,
+            "entries_ms": [
+              15.6584023003
+            ],
+            "departures_ms": [
+              64.3390077751
+            ],
+            "starts_ms": [
+              15.2606520559
+            ],
+            "ends_ms": [
+              65.6212376854
+            ],
+            "min_gap_um": -64.451608333,
+            "max_gap_um": 308.696898987,
+            "clear_ms": [
+              46.5018426058
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.88358983912,
+            "peak_N": 0.671729262514,
+            "gross_mJ": 21.285401232,
+            "returned_mJ": 10.5972251879,
+            "heat_mJ": 10.2540945856,
+            "peak_A": 0.0289445254738,
+            "variation_mC": 1.33924069862,
+            "span_mC": 0.669651833421,
+            "load_mJ": 0.00706545856576,
+            "balance_J": -4.48884093958e-15,
+            "compression_uJ": 4.03919664753,
+            "viscous_mJ": 0.190310855023,
+            "opening_mJ": 9.42006061466e-05,
+            "stored_mJ": 0.00347577967849,
+            "R_um": 6.60538772986,
+            "end_m_s": -0.00273406649017,
+            "end_gap_um": 292.590468507,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.815295311028,
+          "trough_mm": -0.0370373686838,
+          "end_um": -5.88369865158,
+          "peak_compression_N": 0.671749148599,
+          "enters_ms": [
+            15.5514269101
+          ],
+          "leaves_ms": [
+            64.3389835371
+          ],
+          "exits_range_ms": [
+            65.6212634968
+          ],
+          "gross_mJ": 21.4452215856,
+          "returned_mJ": 9.64169611363,
+          "stored_mJ": 0.548405484374,
+          "angular_mJ": 10.0964667478,
+          "viscous_mJ": 0.187485615097,
+          "opening_mJ": 9.42004439905e-05,
+          "to_load_mJ": 0.00705634345207,
+          "load_heat_mJ": 0.007038252202,
+          "balance_J": -2.22586706011e-15,
+          "compression_uJ": 3.78587658985,
+          "active_mJ": 0.0,
+          "passive_mJ": 0.967287547728,
+          "free_mC_m2": 5.94117878218,
+          "peak_A": 0.0289446280291,
+          "variation_mC": 1.31945690061,
+          "span_mC": 0.66966714635,
+          "electrical_loop_mJ": 11.8035201893,
+          "enters_range_ms": [
+            15.1009641606
+          ],
+          "min_gap_um": -64.4531570042,
+          "max_gap_um": 308.682528174,
+          "min_shear_kPa": 48.7940855873,
+          "angle_pp_rad": 0.160699307367,
+          "angle_net_rad": -0.00634295107707,
+          "strain_pp": 0.0593940146022
+        },
+        "peak_mm": 1.69929093844,
+        "max_field_MVm": 9.99992922155,
+        "interlayer_MVm": 215.441750464,
+        "angular_W": 0.215965785346,
+        "load_W": 0.000162465920841,
+        "source95_W": 0.231642735869,
+        "peak_A": 0.0521705590839,
+        "strict": false,
+        "worst_um": 10.1712423751,
+        "active_W": 0.0,
+        "passive_W": 0.00497851553102,
+        "q_history": [
+          5.94117878218,
+          5.93987671899,
+          5.94117878328,
+          5.93987671899,
+          5.94117878328,
+          5.93987671899
+        ],
+        "peak_error_J": 1.2378688569e-14,
+        "total_charge_error_C_m2": [
+          3.67002435386e-17,
+          2.82390456192e-08
+        ],
+        "active_sigma": 0.0,
+        "passive_sigma": 1e-08,
+        "kappa": 3.0,
+        "d_nm": 5.0,
+        "fine": false
+      },
+      "thick": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.6717771334,
+            "entries_ms": [
+              11.7917870789
+            ],
+            "departures_ms": [
+              67.9897910119
+            ],
+            "starts_ms": [
+              11.452563955
+            ],
+            "ends_ms": [
+              69.1395066423
+            ],
+            "min_gap_um": -102.583598562,
+            "max_gap_um": 271.108823275,
+            "clear_ms": [
+              45.2792067795
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 8.12132041753,
+            "peak_N": 1.3788012072,
+            "gross_mJ": 50.4527699687,
+            "returned_mJ": 14.9984990516,
+            "heat_mJ": 30.9781060926,
+            "peak_A": 0.0510910241709,
+            "variation_mC": 2.36700616024,
+            "span_mC": 1.20042027079,
+            "load_mJ": 0.024051848031,
+            "balance_J": -2.48065457065e-16,
+            "compression_uJ": 14.3949583176,
+            "viscous_mJ": 0.575916548102,
+            "opening_mJ": 9.47430699353e-05,
+            "stored_mJ": -0.000801032962506,
+            "R_um": 9.39420547234,
+            "end_m_s": 0.00429975796058,
+            "end_gap_um": 265.791810291,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.814265529595,
+            "entries_ms": [
+              14.8737304385
+            ],
+            "departures_ms": [
+              64.748135137
+            ],
+            "starts_ms": [
+              14.4187134217
+            ],
+            "ends_ms": [
+              66.0910395227
+            ],
+            "min_gap_um": -64.4337158036,
+            "max_gap_um": 270.800570023,
+            "clear_ms": [
+              45.4579033512
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -4.08217405242,
+            "peak_N": 0.671002707664,
+            "gross_mJ": 22.842180949,
+            "returned_mJ": 9.7618589618,
+            "heat_mJ": 9.64768601322,
+            "peak_A": 0.0288801545864,
+            "variation_mC": 1.33489750325,
+            "span_mC": 0.702134491167,
+            "load_mJ": 0.00677470387754,
+            "balance_J": 8.59121801478e-16,
+            "compression_uJ": 3.74781388606,
+            "viscous_mJ": 0.178511649204,
+            "opening_mJ": 9.39660421507e-05,
+            "stored_mJ": 0.0095269035272,
+            "R_um": 6.34236338292,
+            "end_m_s": -0.00442016653066,
+            "end_gap_um": 256.955662422,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.66739883477,
+            "entries_ms": [
+              11.8809422181
+            ],
+            "departures_ms": [
+              67.9076382437
+            ],
+            "starts_ms": [
+              11.5489428738
+            ],
+            "ends_ms": [
+              69.0499245215
+            ],
+            "min_gap_um": -102.404466656,
+            "max_gap_um": 275.288143171,
+            "clear_ms": [
+              45.4592194222
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 8.5457427468,
+            "peak_N": 1.37517017638,
+            "gross_mJ": 50.4443774633,
+            "returned_mJ": 14.9987324651,
+            "heat_mJ": 30.97588762,
+            "peak_A": 0.0510837300948,
+            "variation_mC": 2.36680671918,
+            "span_mC": 1.20010358435,
+            "load_mJ": 0.0240278442463,
+            "balance_J": -5.07927033766e-15,
+            "compression_uJ": 14.4130324976,
+            "viscous_mJ": 0.576017674952,
+            "opening_mJ": 9.47783418087e-05,
+            "stored_mJ": -0.000347256556139,
+            "R_um": 9.47794216598,
+            "end_m_s": 0.00373262217821,
+            "end_gap_um": 270.096456408,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.811190454673,
+            "entries_ms": [
+              14.9551678194
+            ],
+            "departures_ms": [
+              64.6698249086
+            ],
+            "starts_ms": [
+              14.5091439437
+            ],
+            "ends_ms": [
+              66.0101556321
+            ],
+            "min_gap_um": -64.2715902657,
+            "max_gap_um": 273.669616616,
+            "clear_ms": [
+              45.5832858611
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -4.42597469276,
+            "peak_N": 0.668455252674,
+            "gross_mJ": 22.8341672455,
+            "returned_mJ": 9.76371130903,
+            "heat_mJ": 9.64719890283,
+            "peak_A": 0.0288740641944,
+            "variation_mC": 1.33475876857,
+            "span_mC": 0.701916944979,
+            "load_mJ": 0.0067586141892,
+            "balance_J": -2.37331855557e-14,
+            "compression_uJ": 3.7622971532,
+            "viscous_mJ": 0.178554257539,
+            "opening_mJ": 9.39753770998e-05,
+            "stored_mJ": 0.0113990128782,
+            "R_um": 6.34345664279,
+            "end_m_s": -0.00413808924718,
+            "end_gap_um": 259.283941916,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.82068828747,
+          "trough_mm": -0.034632405736,
+          "end_um": -3.29409458664,
+          "peak_compression_N": 0.676333594166,
+          "enters_ms": [
+            14.5885801935
+          ],
+          "leaves_ms": [
+            64.9135262407
+          ],
+          "exits_range_ms": [
+            66.2608633189
+          ],
+          "gross_mJ": 22.8533310643,
+          "returned_mJ": 9.76646270601,
+          "stored_mJ": -0.0253972598044,
+          "angular_mJ": 9.64983283336,
+          "viscous_mJ": 0.178435068391,
+          "opening_mJ": 9.39476480872e-05,
+          "to_load_mJ": 0.00683618307089,
+          "load_heat_mJ": 0.00681949263558,
+          "balance_J": 4.63518112781e-15,
+          "compression_uJ": 3.6700420585,
+          "active_mJ": 3.01512611206,
+          "passive_mJ": 0.265107614619,
+          "free_mC_m2": 0.711117179217,
+          "peak_A": 0.0288929309628,
+          "variation_mC": 1.33526803868,
+          "span_mC": 0.702589752613,
+          "electrical_loop_mJ": 13.0868633724,
+          "enters_range_ms": [
+            14.1126512086
+          ],
+          "min_gap_um": -64.7724328513,
+          "max_gap_um": 264.77839136,
+          "min_shear_kPa": 49.8334940483,
+          "angle_pp_rad": 0.155880654395,
+          "angle_net_rad": -0.00070717266807,
+          "strain_pp": 0.0575232134844
+        },
+        "peak_mm": 1.66739883477,
+        "max_field_MVm": 9.7248768031,
+        "interlayer_MVm": 21.5441750464,
+        "angular_W": 0.203122196572,
+        "load_W": 0.00015403252586,
+        "source95_W": 0.248817084821,
+        "peak_A": 0.0510910241709,
+        "strict": true,
+        "worst_um": 9.47794216598,
+        "active_W": 0.0335139697971,
+        "passive_W": 0.00207688492522,
+        "q_history": [
+          0.711117179217,
+          0.970460844558,
+          1.38181141547,
+          1.434031851,
+          1.70220278254,
+          1.65547989456
+        ],
+        "peak_error_J": 2.37331855557e-14,
+        "total_charge_error_C_m2": [
+          2.89651655525e-11,
+          5.52580893369e-11
+        ],
+        "active_sigma": 1e-09,
+        "passive_sigma": 1e-09,
+        "kappa": 30.0,
+        "d_nm": 50.0,
+        "fine": false
+      },
+      "thick_fast": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.66400917833,
+            "entries_ms": [
+              12.3339317642
+            ],
+            "departures_ms": [
+              68.056796922
+            ],
+            "starts_ms": [
+              12.0228769149
+            ],
+            "ends_ms": [
+              69.2017182805
+            ],
+            "min_gap_um": -102.25836726,
+            "max_gap_um": 289.481004735,
+            "clear_ms": [
+              45.8845128201
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.89264586542,
+            "peak_N": 1.3723521092,
+            "gross_mJ": 51.8266725629,
+            "returned_mJ": 14.7022062946,
+            "heat_mJ": 31.213291914,
+            "peak_A": 0.0510418031557,
+            "variation_mC": 2.38720664238,
+            "span_mC": 1.2088894581,
+            "load_mJ": 0.0240887606678,
+            "balance_J": 1.01368566319e-14,
+            "compression_uJ": 14.6522557947,
+            "viscous_mJ": 0.580614990477,
+            "opening_mJ": 9.47687583365e-05,
+            "stored_mJ": -0.110830942954,
+            "R_um": 9.49432800847,
+            "end_m_s": 0.00480549348234,
+            "end_gap_um": 288.658139486,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.798333876734,
+            "entries_ms": [
+              15.5060775914
+            ],
+            "departures_ms": [
+              64.4901323758
+            ],
+            "starts_ms": [
+              15.0862311006
+            ],
+            "ends_ms": [
+              65.812465712
+            ],
+            "min_gap_um": -63.589682598,
+            "max_gap_um": 293.946243898,
+            "clear_ms": [
+              46.2184180915
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.17156698273,
+            "peak_N": 0.657798829984,
+            "gross_mJ": 23.3652831803,
+            "returned_mJ": 9.65581523797,
+            "heat_mJ": 9.68885205881,
+            "peak_A": 0.0288586856869,
+            "variation_mC": 1.34394711273,
+            "span_mC": 0.707969801169,
+            "load_mJ": 0.00669743073809,
+            "balance_J": 1.89865484446e-15,
+            "compression_uJ": 3.79774208311,
+            "viscous_mJ": 0.179568795134,
+            "opening_mJ": 9.40389663989e-05,
+            "stored_mJ": 0.133761113149,
+            "R_um": 6.39341132823,
+            "end_m_s": -0.00342308889759,
+            "end_gap_um": 282.157718799,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.66377311397,
+            "entries_ms": [
+              12.3408780239
+            ],
+            "departures_ms": [
+              68.0550079187
+            ],
+            "starts_ms": [
+              12.0308838035
+            ],
+            "ends_ms": [
+              69.1998626967
+            ],
+            "min_gap_um": -102.248565684,
+            "max_gap_um": 289.825041374,
+            "clear_ms": [
+              45.886688719
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.90277379883,
+            "peak_N": 1.37215650881,
+            "gross_mJ": 51.8277178929,
+            "returned_mJ": 14.7081322037,
+            "heat_mJ": 31.2191346564,
+            "peak_A": 0.0510499922424,
+            "variation_mC": 2.3874424553,
+            "span_mC": 1.208767234,
+            "load_mJ": 0.0240909189738,
+            "balance_J": -1.39645239816e-15,
+            "compression_uJ": 14.6610583936,
+            "viscous_mJ": 0.580734012429,
+            "opening_mJ": 9.47691894124e-05,
+            "stored_mJ": -0.133217880269,
+            "R_um": 9.49572281807,
+            "end_m_s": 0.00479396241577,
+            "end_gap_um": 288.697976703,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.798327408085,
+            "entries_ms": [
+              15.506334209
+            ],
+            "departures_ms": [
+              64.4900623058
+            ],
+            "starts_ms": [
+              15.0865514157
+            ],
+            "ends_ms": [
+              65.8123910112
+            ],
+            "min_gap_um": -63.5893355144,
+            "max_gap_um": 293.947104411,
+            "clear_ms": [
+              46.218498566
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.17181253498,
+            "peak_N": 0.657793461158,
+            "gross_mJ": 23.3651429102,
+            "returned_mJ": 9.65607048003,
+            "heat_mJ": 9.68894103565,
+            "peak_A": 0.0288586104737,
+            "variation_mC": 1.34395277068,
+            "span_mC": 0.707966461118,
+            "load_mJ": 0.00669744073739,
+            "balance_J": -1.12696310617e-14,
+            "compression_uJ": 3.79795938698,
+            "viscous_mJ": 0.179570634257,
+            "opening_mJ": 9.40389792293e-05,
+            "stored_mJ": 0.133235007297,
+            "R_um": 6.3933986442,
+            "end_m_s": -0.0034227616035,
+            "end_gap_um": 282.158271715,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.807113519588,
+          "trough_mm": -0.0356571273184,
+          "end_um": -4.81894192769,
+          "peak_compression_N": 0.665090351181,
+          "enters_ms": [
+            14.8918656375
+          ],
+          "leaves_ms": [
+            64.586958231
+          ],
+          "exits_range_ms": [
+            65.9136137562
+          ],
+          "gross_mJ": 23.4653753636,
+          "returned_mJ": 9.43095075852,
+          "stored_mJ": 0.257665624924,
+          "angular_mJ": 9.58553129595,
+          "viscous_mJ": 0.177399303591,
+          "opening_mJ": 9.4027520776e-05,
+          "to_load_mJ": 0.00674897171144,
+          "load_heat_mJ": 0.00673192528182,
+          "balance_J": -7.1991024253e-15,
+          "compression_uJ": 3.58062472642,
+          "active_mJ": 3.13610929554,
+          "passive_mJ": 0.874044432797,
+          "free_mC_m2": 4.64033793706,
+          "peak_A": 0.0289606044526,
+          "variation_mC": 1.33725548778,
+          "span_mC": 0.712500872402,
+          "electrical_loop_mJ": 14.0344194639,
+          "enters_range_ms": [
+            14.4154754207
+          ],
+          "min_gap_um": -64.0595574314,
+          "max_gap_um": 292.787683503,
+          "min_shear_kPa": 49.1006234021,
+          "angle_pp_rad": 0.157965753815,
+          "angle_net_rad": -0.00475261393119,
+          "strain_pp": 0.0583476589942
+        },
+        "peak_mm": 1.66377311397,
+        "max_field_MVm": 9.91408892343,
+        "interlayer_MVm": 21.5441750464,
+        "angular_W": 0.204525549162,
+        "load_W": 0.000153936377793,
+        "source95_W": 0.260246758852,
+        "peak_A": 0.0510499922424,
+        "strict": true,
+        "worst_um": 9.49572281807,
+        "active_W": 0.0344216801905,
+        "passive_W": 0.0112574455698,
+        "q_history": [
+          4.64033793706,
+          4.07499169598,
+          4.7508242967,
+          4.07799531406,
+          4.75090588115,
+          4.07799753196
+        ],
+        "peak_error_J": 1.12696310617e-14,
+        "total_charge_error_C_m2": [
+          2.96474012874e-11,
+          7.77661308612e-10
+        ],
+        "active_sigma": 1e-09,
+        "passive_sigma": 1e-08,
+        "kappa": 30.0,
+        "d_nm": 50.0,
+        "fine": false
+      }
+    },
+    "fine": {
+      "zero": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.67807364532,
+            "entries_ms": [
+              11.68091257
+            ],
+            "departures_ms": [
+              68.0960875649
+            ],
+            "starts_ms": [
+              11.3349674022
+            ],
+            "ends_ms": [
+              69.2584780896
+            ],
+            "min_gap_um": -102.839413094,
+            "max_gap_um": 264.250800867,
+            "clear_ms": [
+              44.9384763544
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.49451593182,
+            "peak_N": 1.38402094421,
+            "gross_mJ": 47.3650588681,
+            "returned_mJ": 15.7614750716,
+            "heat_mJ": 31.0145584852,
+            "peak_A": 0.0506939692927,
+            "variation_mC": 2.32081604365,
+            "span_mC": 1.16042716323,
+            "load_mJ": 0.0241063004694,
+            "balance_J": 4.5684383197e-16,
+            "compression_uJ": 14.4116773781,
+            "viscous_mJ": 0.576413727032,
+            "opening_mJ": 9.46846701605e-05,
+            "stored_mJ": -0.0018947777998,
+            "R_um": 9.2883473602,
+            "end_m_s": 0.00499645140381,
+            "end_gap_um": 257.520153848,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.822956369757,
+            "entries_ms": [
+              14.6713077012
+            ],
+            "departures_ms": [
+              64.9884921509
+            ],
+            "starts_ms": [
+              14.196954444
+            ],
+            "ends_ms": [
+              66.3393913918
+            ],
+            "min_gap_um": -64.8898641192,
+            "max_gap_um": 260.542648191,
+            "clear_ms": [
+              44.9955753371
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -2.90472130262,
+            "peak_N": 0.678200031338,
+            "gross_mJ": 20.2674525506,
+            "returned_mJ": 10.4222916323,
+            "heat_mJ": 9.66081904987,
+            "peak_A": 0.0281495998706,
+            "variation_mC": 1.29608403476,
+            "span_mC": 0.64805977416,
+            "load_mJ": 0.00682241879932,
+            "balance_J": -1.69422386615e-15,
+            "compression_uJ": 3.73439670101,
+            "viscous_mJ": 0.178618758138,
+            "opening_mJ": 9.39317869373e-05,
+            "stored_mJ": 0.00189478173828,
+            "R_um": 6.34085672937,
+            "end_m_s": -0.00513263043875,
+            "end_gap_um": 247.0711289,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.67807364551,
+            "entries_ms": [
+              11.6809122501
+            ],
+            "departures_ms": [
+              68.0960875649
+            ],
+            "starts_ms": [
+              11.3349667289
+            ],
+            "ends_ms": [
+              69.2584780904
+            ],
+            "min_gap_um": -102.839413094,
+            "max_gap_um": 264.250800873,
+            "clear_ms": [
+              44.9384763537
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.49451593824,
+            "peak_N": 1.3840209443,
+            "gross_mJ": 47.3650590737,
+            "returned_mJ": 15.7614752862,
+            "heat_mJ": 31.0145584835,
+            "peak_A": 0.0506939692923,
+            "variation_mC": 2.32081604372,
+            "span_mC": 1.1604271633,
+            "load_mJ": 0.0241063005351,
+            "balance_J": 1.03927554496e-16,
+            "compression_uJ": 14.41167417,
+            "viscous_mJ": 0.576413726793,
+            "opening_mJ": 9.4684669494e-05,
+            "stored_mJ": -0.00189478173812,
+            "R_um": 9.28834736323,
+            "end_m_s": 0.00499645140051,
+            "end_gap_um": 257.520153854,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.822956369757,
+            "entries_ms": [
+              14.6713077013
+            ],
+            "departures_ms": [
+              64.9884921506
+            ],
+            "starts_ms": [
+              14.1969544441
+            ],
+            "ends_ms": [
+              66.3393913932
+            ],
+            "min_gap_um": -64.8898641192,
+            "max_gap_um": 260.542648204,
+            "clear_ms": [
+              44.9955753358
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -2.90472130611,
+            "peak_N": 0.67820003135,
+            "gross_mJ": 20.2674517462,
+            "returned_mJ": 10.422290828,
+            "heat_mJ": 9.66081904986,
+            "peak_A": 0.0281495998706,
+            "variation_mC": 1.29608403476,
+            "span_mC": 0.64805977416,
+            "load_mJ": 0.00682241880021,
+            "balance_J": 1.31152040454e-16,
+            "compression_uJ": 3.73439669909,
+            "viscous_mJ": 0.178618758139,
+            "opening_mJ": 9.39317868475e-05,
+            "stored_mJ": 0.00189478173823,
+            "R_um": 6.34085673511,
+            "end_m_s": -0.005132630443,
+            "end_gap_um": 247.071128897,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.822938090508,
+          "trough_mm": -0.0344193808004,
+          "end_um": -2.90483502325,
+          "peak_compression_N": 0.678195793725,
+          "enters_ms": [
+            14.5651465302
+          ],
+          "leaves_ms": [
+            64.9884827068
+          ],
+          "exits_range_ms": [
+            66.3393843086
+          ],
+          "gross_mJ": 20.2673790023,
+          "returned_mJ": 10.4258577376,
+          "stored_mJ": -0.0019902602203,
+          "angular_mJ": 9.66111423442,
+          "viscous_mJ": 0.178617055014,
+          "opening_mJ": 9.3931776625e-05,
+          "to_load_mJ": 0.00685015414803,
+          "load_heat_mJ": 0.00683348371624,
+          "balance_J": -2.22397944719e-15,
+          "compression_uJ": 3.68630369662,
+          "active_mJ": 0.0,
+          "passive_mJ": 0.0,
+          "free_mC_m2": 0.0,
+          "peak_A": 0.0281496560321,
+          "variation_mC": 1.29616046709,
+          "span_mC": 0.648100303837,
+          "electrical_loop_mJ": 9.8415201052,
+          "enters_range_ms": [
+            14.0894956622
+          ],
+          "min_gap_um": -64.8897606409,
+          "max_gap_um": 260.54280623,
+          "min_shear_kPa": 49.9424055429,
+          "angle_pp_rad": 0.15549782754,
+          "angle_net_rad": 1.02454496279e-05,
+          "strain_pp": 0.0573710886399
+        },
+        "peak_mm": 1.67807364551,
+        "max_field_MVm": 9.72663568841,
+        "interlayer_MVm": 215.441750464,
+        "angular_W": 0.203376887671,
+        "load_W": 0.00015464359651,
+        "source95_W": 0.213789665153,
+        "peak_A": 0.0506939692927,
+        "strict": true,
+        "worst_um": 9.28834736323,
+        "active_W": 0.0,
+        "passive_W": 0.0,
+        "q_history": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        "peak_error_J": 2.22397944719e-15,
+        "total_charge_error_C_m2": [
+          2.77555756156e-17,
+          2.77555756156e-17
+        ],
+        "active_sigma": 0.0,
+        "passive_sigma": 0.0,
+        "kappa": 3.0,
+        "d_nm": 5.0,
+        "fine": true
+      },
+      "weak": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.66887553045,
+            "entries_ms": [
+              11.861552312
+            ],
+            "departures_ms": [
+              67.9420662484
+            ],
+            "starts_ms": [
+              11.5262195763
+            ],
+            "ends_ms": [
+              69.0865292906
+            ],
+            "min_gap_um": -102.464770806,
+            "max_gap_um": 274.800956691,
+            "clear_ms": [
+              45.4569469364
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 8.38359884976,
+            "peak_N": 1.37639423066,
+            "gross_mJ": 47.7938429177,
+            "returned_mJ": 15.6196592905,
+            "heat_mJ": 30.9790357971,
+            "peak_A": 0.0507005652945,
+            "variation_mC": 2.32549888718,
+            "span_mC": 1.1652677847,
+            "load_mJ": 0.0240364539854,
+            "balance_J": 3.71772924945e-16,
+            "compression_uJ": 14.3992020729,
+            "viscous_mJ": 0.57602824657,
+            "opening_mJ": 9.47679008435e-05,
+            "stored_mJ": 0.00776758397314,
+            "R_um": 9.45258092306,
+            "end_m_s": 0.00397625251248,
+            "end_gap_um": 270.414725681,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.809621116898,
+            "entries_ms": [
+              14.989052842
+            ],
+            "departures_ms": [
+              64.6184901953
+            ],
+            "starts_ms": [
+              14.543476227
+            ],
+            "ends_ms": [
+              65.955637733
+            ],
+            "min_gap_um": -64.1888642784,
+            "max_gap_um": 276.917144347,
+            "clear_ms": [
+              45.7187798874
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -4.64706460649,
+            "peak_N": 0.667154959612,
+            "gross_mJ": 20.6127542833,
+            "returned_mJ": 10.3057426849,
+            "heat_mJ": 9.64670750578,
+            "peak_A": 0.0282154738779,
+            "variation_mC": 1.30002842741,
+            "span_mC": 0.65508170444,
+            "load_mJ": 0.00675114030462,
+            "balance_J": 3.31012344271e-15,
+            "compression_uJ": 3.75431708516,
+            "viscous_mJ": 0.178571573824,
+            "opening_mJ": 9.39873060789e-05,
+            "stored_mJ": 0.036252129861,
+            "R_um": 6.35244408954,
+            "end_m_s": -0.00394398255706,
+            "end_gap_um": 263.133423089,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.66189062277,
+            "entries_ms": [
+              11.9993036946
+            ],
+            "departures_ms": [
+              67.8102392897
+            ],
+            "starts_ms": [
+              11.6744176203
+            ],
+            "ends_ms": [
+              68.945110257
+            ],
+            "min_gap_um": -102.178788824,
+            "max_gap_um": 281.473735472,
+            "clear_ms": [
+              45.7364391104
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 8.99202108154,
+            "peak_N": 1.37060183778,
+            "gross_mJ": 47.7735211519,
+            "returned_mJ": 15.6220828973,
+            "heat_mJ": 30.9753872181,
+            "peak_A": 0.0506826060056,
+            "variation_mC": 2.32509428189,
+            "span_mC": 1.16437783566,
+            "load_mJ": 0.023998617363,
+            "balance_J": -1.71238891122e-15,
+            "compression_uJ": 14.421094195,
+            "viscous_mJ": 0.57618793745,
+            "opening_mJ": 9.4814435667e-05,
+            "stored_mJ": 0.00103410994428,
+            "R_um": 9.59227904054,
+            "end_m_s": 0.00304144448471,
+            "end_gap_um": 277.226641705,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.804688311119,
+            "entries_ms": [
+              15.1146673027
+            ],
+            "departures_ms": [
+              64.4953035036
+            ],
+            "starts_ms": [
+              14.6815493674
+            ],
+            "ends_ms": [
+              65.8264594595
+            ],
+            "min_gap_um": -63.928146559,
+            "max_gap_um": 281.412683701,
+            "clear_ms": [
+              45.9161863568
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.12400979785,
+            "peak_N": 0.663068015975,
+            "gross_mJ": 20.5905871214,
+            "returned_mJ": 10.3131738729,
+            "heat_mJ": 9.64589243004,
+            "peak_A": 0.0282011635607,
+            "variation_mC": 1.29975021001,
+            "span_mC": 0.654465804425,
+            "load_mJ": 0.00672470474965,
+            "balance_J": 5.09125077167e-15,
+            "compression_uJ": 3.77217531249,
+            "viscous_mJ": 0.178639030262,
+            "opening_mJ": 9.40081398178e-05,
+            "stored_mJ": 0.0379973947508,
+            "R_um": 6.35931029236,
+            "end_m_s": -0.0034297136974,
+            "end_gap_um": 266.955013623,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.819804395673,
+          "trough_mm": -0.0347528034117,
+          "end_um": -3.47126196331,
+          "peak_compression_N": 0.675601226536,
+          "enters_ms": [
+            14.6037531547
+          ],
+          "leaves_ms": [
+            64.8789336532
+          ],
+          "exits_range_ms": [
+            66.2241457716
+          ],
+          "gross_mJ": 20.6555812431,
+          "returned_mJ": 10.309030129,
+          "stored_mJ": -0.0298466636707,
+          "angular_mJ": 9.65011105105,
+          "viscous_mJ": 0.178454970208,
+          "opening_mJ": 9.39567719891e-05,
+          "to_load_mJ": 0.00683336441765,
+          "load_heat_mJ": 0.00681663984586,
+          "balance_J": 1.6588293239e-17,
+          "compression_uJ": 3.6639376334,
+          "active_mJ": 0.302687143357,
+          "passive_mJ": 0.241386718711,
+          "free_mC_m2": 1.16555727744,
+          "peak_A": 0.0282450237575,
+          "variation_mC": 1.30095169792,
+          "span_mC": 0.656353507569,
+          "electrical_loop_mJ": 10.3465499431,
+          "enters_range_ms": [
+            14.1277442688
+          ],
+          "min_gap_um": -64.7260471968,
+          "max_gap_um": 267.595845012,
+          "min_shear_kPa": 49.7653500354,
+          "angle_pp_rad": 0.156206248889,
+          "angle_net_rad": -0.00116048433035,
+          "strain_pp": 0.0576492281647
+        },
+        "peak_mm": 1.66189062277,
+        "max_field_MVm": 9.78409409679,
+        "interlayer_MVm": 240.925407733,
+        "angular_W": 0.203117557378,
+        "load_W": 0.000153777291007,
+        "source95_W": 0.218757699165,
+        "peak_A": 0.0507005652945,
+        "strict": true,
+        "worst_um": 9.59227904054,
+        "active_W": 0.0033799474898,
+        "passive_W": 0.00170460602196,
+        "q_history": [
+          1.16555727744,
+          1.53398407283,
+          2.23263686286,
+          2.27634752993,
+          2.74906390964,
+          2.63562312162
+        ],
+        "peak_error_J": 5.09125077167e-15,
+        "total_charge_error_C_m2": [
+          7.24951348952e-13,
+          1.40744317242e-11
+        ],
+        "active_sigma": 1e-10,
+        "passive_sigma": 1e-10,
+        "kappa": 3.0,
+        "d_nm": 5.0,
+        "fine": true
+      },
+      "active": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.6822965615,
+            "entries_ms": [
+              11.5882263575
+            ],
+            "departures_ms": [
+              68.1752785608
+            ],
+            "starts_ms": [
+              11.2367427055
+            ],
+            "ends_ms": [
+              69.3497599893
+            ],
+            "min_gap_um": -103.011856079,
+            "max_gap_um": 258.486040575,
+            "clear_ms": [
+              44.6386051054
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 6.97139974801,
+            "peak_N": 1.38752436643,
+            "gross_mJ": 50.2860705567,
+            "returned_mJ": 15.0659350217,
+            "heat_mJ": 31.0169910421,
+            "peak_A": 0.0511118529901,
+            "variation_mC": 2.36624706059,
+            "span_mC": 1.19834311731,
+            "load_mJ": 0.0241295147086,
+            "balance_J": -2.37657116209e-16,
+            "compression_uJ": 14.4123534339,
+            "viscous_mJ": 0.576323070047,
+            "opening_mJ": 9.46305863405e-05,
+            "stored_mJ": 0.016726007107,
+            "R_um": 9.21038475251,
+            "end_m_s": 0.00548121230462,
+            "end_gap_um": 250.33354257,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.830475809668,
+            "entries_ms": [
+              14.4815453469
+            ],
+            "departures_ms": [
+              65.2141256465
+            ],
+            "starts_ms": [
+              13.9883650947
+            ],
+            "ends_ms": [
+              66.5760171586
+            ],
+            "min_gap_um": -65.2836206417,
+            "max_gap_um": 252.417893323,
+            "clear_ms": [
+              44.5210627913
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -1.65979438099,
+            "peak_N": 0.684428125491,
+            "gross_mJ": 22.6601484778,
+            "returned_mJ": 9.82638338817,
+            "heat_mJ": 9.6628772787,
+            "peak_A": 0.0288612904557,
+            "variation_mC": 1.33355012891,
+            "span_mC": 0.698464250117,
+            "load_mJ": 0.00685695580149,
+            "balance_J": 2.40259201423e-16,
+            "compression_uJ": 3.71960124484,
+            "viscous_mJ": 0.178529005917,
+            "opening_mJ": 9.38793023271e-05,
+            "stored_mJ": 0.0505092281341,
+            "R_um": 6.34653850722,
+            "end_m_s": -0.0055781510265,
+            "end_gap_um": 236.971414703,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.68856803772,
+            "entries_ms": [
+              11.4593532383
+            ],
+            "departures_ms": [
+              68.3076589784
+            ],
+            "starts_ms": [
+              11.0970799499
+            ],
+            "ends_ms": [
+              69.502785986
+            ],
+            "min_gap_um": -103.267648069,
+            "max_gap_um": 251.358314374,
+            "clear_ms": [
+              44.2820861104
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 6.03795030399,
+            "peak_N": 1.39272716904,
+            "gross_mJ": 50.2814981242,
+            "returned_mJ": 15.0676421462,
+            "heat_mJ": 31.0215175288,
+            "peak_A": 0.0511086436649,
+            "variation_mC": 2.36624960939,
+            "span_mC": 1.19799864549,
+            "load_mJ": 0.0241654503688,
+            "balance_J": 1.7078352621e-15,
+            "compression_uJ": 14.3960280674,
+            "viscous_mJ": 0.576206569472,
+            "opening_mJ": 9.45409170498e-05,
+            "stored_mJ": 0.0262926915588,
+            "R_um": 9.11801504836,
+            "end_m_s": 0.00622170692418,
+            "end_gap_um": 242.439158026,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.836828387695,
+            "entries_ms": [
+              14.3000131957
+            ],
+            "departures_ms": [
+              65.392115495
+            ],
+            "starts_ms": [
+              13.7848720964
+            ],
+            "ends_ms": [
+              66.7661969726
+            ],
+            "min_gap_um": -65.6153392628,
+            "max_gap_um": 245.296028516,
+            "clear_ms": [
+              44.1860841484
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -0.611486832291,
+            "peak_N": 0.689688953206,
+            "gross_mJ": 22.6464909734,
+            "returned_mJ": 9.83232219053,
+            "heat_mJ": 9.66472471267,
+            "peak_A": 0.0288606348666,
+            "variation_mC": 1.3335356289,
+            "span_mC": 0.698117817595,
+            "load_mJ": 0.00688870625046,
+            "balance_J": 4.43655528981e-16,
+            "compression_uJ": 3.69148568338,
+            "viscous_mJ": 0.17845843004,
+            "opening_mJ": 9.38218277194e-05,
+            "stored_mJ": 0.0705427413324,
+            "R_um": 6.36753663379,
+            "end_m_s": -0.00577161595936,
+            "end_gap_um": 231.122684347,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.824015404541,
+          "trough_mm": -0.0342634646195,
+          "end_um": -2.66748870009,
+          "peak_compression_N": 0.679088536251,
+          "enters_ms": [
+            14.5480156013
+          ],
+          "leaves_ms": [
+            65.0324080216
+          ],
+          "exits_range_ms": [
+            66.386204801
+          ],
+          "gross_mJ": 22.6753933855,
+          "returned_mJ": 9.81710638551,
+          "stored_mJ": 0.0347990449557,
+          "angular_mJ": 9.66063404892,
+          "viscous_mJ": 0.178589770981,
+          "opening_mJ": 9.39187959524e-05,
+          "to_load_mJ": 0.00685322729964,
+          "load_heat_mJ": 0.00683659191165,
+          "balance_J": 5.29090660173e-17,
+          "compression_uJ": 3.69382593052,
+          "active_mJ": 2.98047639039,
+          "passive_mJ": 0.0,
+          "free_mC_m2": -0.576184448543,
+          "peak_A": 0.0288619696881,
+          "variation_mC": 1.33352048582,
+          "span_mC": 0.69881477295,
+          "electrical_loop_mJ": 12.8582857565,
+          "enters_range_ms": [
+            14.0724703184
+          ],
+          "min_gap_um": -64.9462014889,
+          "max_gap_um": 257.395580079,
+          "min_shear_kPa": 50.0,
+          "angle_pp_rad": 0.155653453466,
+          "angle_net_rad": 0.000582885408723,
+          "strain_pp": 0.057427173326
+        },
+        "peak_mm": 1.68856803772,
+        "max_field_MVm": 9.88966118111,
+        "interlayer_MVm": 307.114114772,
+        "angular_W": 0.203415276406,
+        "load_W": 0.000155101567823,
+        "source95_W": 0.246428848807,
+        "peak_A": 0.0511118529901,
+        "strict": true,
+        "worst_um": 9.21038475251,
+        "active_W": 0.0325140768464,
+        "passive_W": 0.0,
+        "q_history": [
+          -0.576184448543,
+          -0.854955163453,
+          -1.42496532106,
+          -1.69760758508,
+          -2.2615326442,
+          -2.52813468663
+        ],
+        "peak_error_J": 1.7078352621e-15,
+        "total_charge_error_C_m2": [
+          7.23866973307e-12,
+          2.32019264912e-17
+        ],
+        "active_sigma": 1e-09,
+        "passive_sigma": 0.0,
+        "kappa": 3.0,
+        "d_nm": 5.0,
+        "fine": true
+      },
+      "passive": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.66386276188,
+            "entries_ms": [
+              12.3630755242
+            ],
+            "departures_ms": [
+              68.0565822723
+            ],
+            "starts_ms": [
+              12.0532443929
+            ],
+            "ends_ms": [
+              69.2008122476
+            ],
+            "min_gap_um": -102.25128843,
+            "max_gap_um": 290.797536538,
+            "clear_ms": [
+              45.9245500346
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.9036157289,
+            "peak_N": 1.37222880001,
+            "gross_mJ": 48.8412230061,
+            "returned_mJ": 15.4163190393,
+            "heat_mJ": 31.2405333236,
+            "peak_A": 0.050632349685,
+            "variation_mC": 2.34188506661,
+            "span_mC": 1.17251051562,
+            "load_mJ": 0.0241019593055,
+            "balance_J": -3.41957365202e-16,
+            "compression_uJ": 14.669395735,
+            "viscous_mJ": 0.581141795844,
+            "opening_mJ": 9.47721227737e-05,
+            "stored_mJ": -0.121308957338,
+            "R_um": 9.50606187389,
+            "end_m_s": 0.00480977666124,
+            "end_gap_um": 290.151558301,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.797455663374,
+            "entries_ms": [
+              15.5433554532
+            ],
+            "departures_ms": [
+              64.4701758688
+            ],
+            "starts_ms": [
+              15.1253622822
+            ],
+            "ends_ms": [
+              65.7900982697
+            ],
+            "min_gap_um": -63.542671038,
+            "max_gap_um": 295.705265687,
+            "clear_ms": [
+              46.2714189584
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.2488920859,
+            "peak_N": 0.657069730778,
+            "gross_mJ": 20.8021533923,
+            "returned_mJ": 10.2845326738,
+            "heat_mJ": 9.6957533155,
+            "peak_A": 0.028105897671,
+            "variation_mC": 1.30468156421,
+            "span_mC": 0.654044700321,
+            "load_mJ": 0.00669532410186,
+            "balance_J": 1.46367293286e-17,
+            "compression_uJ": 3.80108230418,
+            "viscous_mJ": 0.17971765819,
+            "opening_mJ": 9.40480389969e-05,
+            "stored_mJ": 0.146652405907,
+            "R_um": 6.3987304979,
+            "end_m_s": -0.00333253620425,
+            "end_gap_um": 283.879224747,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.66361302499,
+            "entries_ms": [
+              12.3703049067
+            ],
+            "departures_ms": [
+              68.0546813005
+            ],
+            "starts_ms": [
+              12.0615172281
+            ],
+            "ends_ms": [
+              69.1988464695
+            ],
+            "min_gap_um": -102.240918941,
+            "max_gap_um": 291.745419953,
+            "clear_ms": [
+              45.9268493292
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.91434588101,
+            "peak_N": 1.3720218415,
+            "gross_mJ": 48.8434298623,
+            "returned_mJ": 15.4239207456,
+            "heat_mJ": 31.2466918306,
+            "peak_A": 0.0506414473866,
+            "variation_mC": 2.34218783235,
+            "span_mC": 1.17295883729,
+            "load_mJ": 0.0241042295224,
+            "balance_J": -1.64408417436e-15,
+            "compression_uJ": 14.6778750137,
+            "viscous_mJ": 0.581267254873,
+            "opening_mJ": 9.47725470661e-05,
+            "stored_mJ": -0.14604781645,
+            "R_um": 9.50754061283,
+            "end_m_s": 0.00479755371264,
+            "end_gap_um": 290.193856141,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.797448769201,
+            "entries_ms": [
+              15.543624064
+            ],
+            "departures_ms": [
+              64.4701016115
+            ],
+            "starts_ms": [
+              15.1256957987
+            ],
+            "ends_ms": [
+              65.7900187156
+            ],
+            "min_gap_um": -63.5423010265,
+            "max_gap_um": 295.706181719,
+            "clear_ms": [
+              46.2715045651
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.24914745015,
+            "peak_N": 0.657064008927,
+            "gross_mJ": 20.8020354069,
+            "returned_mJ": 10.2848550225,
+            "heat_mJ": 9.69584772848,
+            "peak_A": 0.0281058132579,
+            "variation_mC": 1.30468938025,
+            "span_mC": 0.65404097345,
+            "load_mJ": 0.00669533485925,
+            "balance_J": -1.00548909476e-15,
+            "compression_uJ": 3.80130270749,
+            "viscous_mJ": 0.179719610412,
+            "opening_mJ": 9.40480544575e-05,
+            "stored_mJ": 0.146067019657,
+            "R_um": 6.39871787623,
+            "end_m_s": -0.00333218255621,
+            "end_gap_um": 283.879823835,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.806679517103,
+          "trough_mm": -0.035712976313,
+          "end_um": -4.88575230779,
+          "peak_compression_N": 0.664729760199,
+          "enters_ms": [
+            14.9063207892
+          ],
+          "leaves_ms": [
+            64.5714332068
+          ],
+          "exits_range_ms": [
+            65.8964187391
+          ],
+          "gross_mJ": 20.9186614211,
+          "returned_mJ": 10.033248872,
+          "stored_mJ": 0.293746112436,
+          "angular_mJ": 9.587685637,
+          "viscous_mJ": 0.177448134913,
+          "opening_mJ": 9.40337665315e-05,
+          "to_load_mJ": 0.00674834879695,
+          "load_heat_mJ": 0.00673127204614,
+          "balance_J": -6.93889390391e-17,
+          "compression_uJ": 3.57817843924,
+          "active_mJ": 0.0,
+          "passive_mJ": 0.822860452476,
+          "free_mC_m2": 4.86377798721,
+          "peak_A": 0.028218634124,
+          "variation_mC": 1.29737075088,
+          "span_mC": 0.659030301468,
+          "electrical_loop_mJ": 10.8854113472,
+          "enters_range_ms": [
+            14.4299681043
+          ],
+          "min_gap_um": -64.0364187675,
+          "max_gap_um": 294.484989876,
+          "min_shear_kPa": 49.0570788694,
+          "angle_pp_rad": 0.158131828361,
+          "angle_net_rad": -0.00498167964031,
+          "strain_pp": 0.0584118399526
+        },
+        "peak_mm": 1.66361302499,
+        "max_field_MVm": 9.93076618444,
+        "interlayer_MVm": 215.441750464,
+        "angular_W": 0.204697065495,
+        "load_W": 0.000153992119472,
+        "source95_W": 0.226124238902,
+        "peak_A": 0.0506414473866,
+        "strict": true,
+        "worst_um": 9.50754061283,
+        "active_W": 0.0,
+        "passive_W": 0.0110396293021,
+        "q_history": [
+          4.86377798721,
+          4.271760879,
+          4.98042922688,
+          4.27495477624,
+          4.98051660017,
+          4.2749571685
+        ],
+        "peak_error_J": 1.64408417436e-15,
+        "total_charge_error_C_m2": [
+          3.0045952705e-17,
+          1.96765511003e-10
+        ],
+        "active_sigma": 0.0,
+        "passive_sigma": 1e-09,
+        "kappa": 3.0,
+        "d_nm": 5.0,
+        "fine": true
+      },
+      "equal": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.66400917833,
+            "entries_ms": [
+              12.3339317637
+            ],
+            "departures_ms": [
+              68.0567969195
+            ],
+            "starts_ms": [
+              12.0228769141
+            ],
+            "ends_ms": [
+              69.2017182865
+            ],
+            "min_gap_um": -102.258367258,
+            "max_gap_um": 289.481264965,
+            "clear_ms": [
+              45.8845128138
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.89264591363,
+            "peak_N": 1.37235210717,
+            "gross_mJ": 51.8266751194,
+            "returned_mJ": 14.7022088511,
+            "heat_mJ": 31.213291914,
+            "peak_A": 0.0510418052841,
+            "variation_mC": 2.387207114,
+            "span_mC": 1.20888963582,
+            "load_mJ": 0.0240887606712,
+            "balance_J": -2.4659094211e-15,
+            "compression_uJ": 14.6522557971,
+            "viscous_mJ": 0.580614990481,
+            "opening_mJ": 9.47687524219e-05,
+            "stored_mJ": -0.110830942952,
+            "R_um": 9.49432802121,
+            "end_m_s": 0.00480549343758,
+            "end_gap_um": 288.658139535,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.798333908358,
+            "entries_ms": [
+              15.5060775905
+            ],
+            "departures_ms": [
+              64.4901323738
+            ],
+            "starts_ms": [
+              15.0862311003
+            ],
+            "ends_ms": [
+              65.812465718
+            ],
+            "min_gap_um": -63.5896825981,
+            "max_gap_um": 293.946390541,
+            "clear_ms": [
+              46.218418086
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.17156699142,
+            "peak_N": 0.657798906771,
+            "gross_mJ": 23.3652829316,
+            "returned_mJ": 9.6558149893,
+            "heat_mJ": 9.6888520588,
+            "peak_A": 0.0288586888442,
+            "variation_mC": 1.34394711273,
+            "span_mC": 0.707969801169,
+            "load_mJ": 0.00669743074485,
+            "balance_J": 3.1485231089e-16,
+            "compression_uJ": 3.79774208227,
+            "viscous_mJ": 0.179568795141,
+            "opening_mJ": 9.40389700571e-05,
+            "stored_mJ": 0.133761113148,
+            "R_um": 6.39341136656,
+            "end_m_s": -0.00342308894606,
+            "end_gap_um": 282.157718791,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.66377311397,
+            "entries_ms": [
+              12.3408780244
+            ],
+            "departures_ms": [
+              68.055007921
+            ],
+            "starts_ms": [
+              12.030883804
+            ],
+            "ends_ms": [
+              69.1998627
+            ],
+            "min_gap_um": -102.248565684,
+            "max_gap_um": 289.825144658,
+            "clear_ms": [
+              45.8866887155
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.90277382704,
+            "peak_N": 1.37215650839,
+            "gross_mJ": 51.8277191305,
+            "returned_mJ": 14.7081334413,
+            "heat_mJ": 31.2191346564,
+            "peak_A": 0.0510499943154,
+            "variation_mC": 2.38744290917,
+            "span_mC": 1.20876746094,
+            "load_mJ": 0.0240909189753,
+            "balance_J": -1.06425285251e-15,
+            "compression_uJ": 14.6610583979,
+            "viscous_mJ": 0.580734012432,
+            "opening_mJ": 9.47691868222e-05,
+            "stored_mJ": -0.133217880269,
+            "R_um": 9.49572282199,
+            "end_m_s": 0.00479396238365,
+            "end_gap_um": 288.697976732,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.798327437946,
+            "entries_ms": [
+              15.5063342078
+            ],
+            "departures_ms": [
+              64.4900623023
+            ],
+            "starts_ms": [
+              15.0865514155
+            ],
+            "ends_ms": [
+              65.8123910325
+            ],
+            "min_gap_um": -63.5893355148,
+            "max_gap_um": 293.947246267,
+            "clear_ms": [
+              46.2184985435
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.17181268353,
+            "peak_N": 0.657793536673,
+            "gross_mJ": 23.3651430681,
+            "returned_mJ": 9.656070638,
+            "heat_mJ": 9.68894103567,
+            "peak_A": 0.0288586136168,
+            "variation_mC": 1.34395277068,
+            "span_mC": 0.707966461117,
+            "load_mJ": 0.00669744076633,
+            "balance_J": -2.90835064365e-14,
+            "compression_uJ": 3.79795938293,
+            "viscous_mJ": 0.179570634293,
+            "opening_mJ": 9.40389554973e-05,
+            "stored_mJ": 0.133235007295,
+            "R_um": 6.39339866928,
+            "end_m_s": -0.00342276145623,
+            "end_gap_um": 282.158271565,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.807113683259,
+          "trough_mm": -0.0356573241553,
+          "end_um": -4.81894183939,
+          "peak_compression_N": 0.665090351144,
+          "enters_ms": [
+            14.8918656374
+          ],
+          "leaves_ms": [
+            64.5869582356
+          ],
+          "exits_range_ms": [
+            65.9136137292
+          ],
+          "gross_mJ": 23.46537538,
+          "returned_mJ": 9.43095077493,
+          "stored_mJ": 0.257665624923,
+          "angular_mJ": 9.58553129597,
+          "viscous_mJ": 0.177399303569,
+          "opening_mJ": 9.40275194068e-05,
+          "to_load_mJ": 0.00674897168965,
+          "load_heat_mJ": 0.00673192526066,
+          "balance_J": -6.33174068732e-17,
+          "compression_uJ": 3.58062473644,
+          "active_mJ": 3.13610929554,
+          "passive_mJ": 0.874044432798,
+          "free_mC_m2": 4.64033793706,
+          "peak_A": 0.0289606066256,
+          "variation_mC": 1.33725565891,
+          "span_mC": 0.712500956176,
+          "electrical_loop_mJ": 14.0344233198,
+          "enters_range_ms": [
+            14.4154754207
+          ],
+          "min_gap_um": -64.0595574314,
+          "max_gap_um": 292.7879527,
+          "min_shear_kPa": 49.1006234022,
+          "angle_pp_rad": 0.157965772581,
+          "angle_net_rad": -0.00475261393118,
+          "strain_pp": 0.0583476589942
+        },
+        "peak_mm": 1.66377311397,
+        "max_field_MVm": 9.91409255073,
+        "interlayer_MVm": 215.441750464,
+        "angular_W": 0.204525549162,
+        "load_W": 0.000153936377894,
+        "source95_W": 0.260246759315,
+        "peak_A": 0.0510499943154,
+        "strict": true,
+        "worst_um": 9.49572282199,
+        "active_W": 0.0344216801905,
+        "passive_W": 0.0112574455698,
+        "q_history": [
+          4.64033793706,
+          4.07499169599,
+          4.7508242967,
+          4.07799531406,
+          4.75090588115,
+          4.07799753196
+        ],
+        "peak_error_J": 2.90835064365e-14,
+        "total_charge_error_C_m2": [
+          7.41185389973e-12,
+          1.94415331056e-10
+        ],
+        "active_sigma": 1e-09,
+        "passive_sigma": 1e-09,
+        "kappa": 3.0,
+        "d_nm": 5.0,
+        "fine": true
+      },
+      "fast": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.69929093821,
+            "entries_ms": [
+              12.4244559574
+            ],
+            "departures_ms": [
+              67.7501151507
+            ],
+            "starts_ms": [
+              12.1230822294
+            ],
+            "ends_ms": [
+              68.8509092001
+            ],
+            "min_gap_um": -103.619975234,
+            "max_gap_um": 312.576494725,
+            "clear_ms": [
+              46.4097428638
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 9.71208122872,
+            "peak_N": 1.40143456478,
+            "gross_mJ": 50.0648854916,
+            "returned_mJ": 15.74144806,
+            "heat_mJ": 32.9390624842,
+            "peak_A": 0.0521705783373,
+            "variation_mC": 2.39913498192,
+            "span_mC": 1.1996025052,
+            "load_mJ": 0.025427725322,
+            "balance_J": 3.61256163872e-16,
+            "compression_uJ": 15.3795289319,
+            "viscous_mJ": 0.612834545361,
+            "opening_mJ": 9.49645988047e-05,
+            "stored_mJ": -0.00347577114896,
+            "R_um": 10.17124235,
+            "end_m_s": 0.00275147055118,
+            "end_gap_um": 308.237783817,
+            "outside": true,
+            "strict": false
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.815278474565,
+            "entries_ms": [
+              15.6584023054
+            ],
+            "departures_ms": [
+              64.3390077734
+            ],
+            "starts_ms": [
+              15.2606520639
+            ],
+            "ends_ms": [
+              65.6212376924
+            ],
+            "min_gap_um": -64.4516089653,
+            "max_gap_um": 308.697109526,
+            "clear_ms": [
+              46.5018425991
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.88358986266,
+            "peak_N": 0.671729336463,
+            "gross_mJ": 21.2854022745,
+            "returned_mJ": 10.5972262304,
+            "heat_mJ": 10.2540945856,
+            "peak_A": 0.0289445374416,
+            "variation_mC": 1.33924076709,
+            "span_mC": 0.669651867656,
+            "load_mJ": 0.0070654585714,
+            "balance_J": -5.58946877498e-15,
+            "compression_uJ": 4.0391966717,
+            "viscous_mJ": 0.190310855037,
+            "opening_mJ": 9.42006086947e-05,
+            "stored_mJ": 0.00347577968003,
+            "R_um": 6.60538777124,
+            "end_m_s": -0.00273406653106,
+            "end_gap_um": 292.590468484,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.69929093844,
+            "entries_ms": [
+              12.4244544293
+            ],
+            "departures_ms": [
+              67.7501151526
+            ],
+            "starts_ms": [
+              12.1230802915
+            ],
+            "ends_ms": [
+              68.8509092068
+            ],
+            "min_gap_um": -103.619975235,
+            "max_gap_um": 312.576494818,
+            "clear_ms": [
+              46.4097428576
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 9.71208126829,
+            "peak_N": 1.40143456484,
+            "gross_mJ": 50.0648855296,
+            "returned_mJ": 15.7414481148,
+            "heat_mJ": 32.9390624827,
+            "peak_A": 0.0521705783365,
+            "variation_mC": 2.39913498207,
+            "span_mC": 1.19960250538,
+            "load_mJ": 0.0254277261112,
+            "balance_J": -8.66169115599e-16,
+            "compression_uJ": 15.3795227065,
+            "viscous_mJ": 0.612834544803,
+            "opening_mJ": 9.49646005182e-05,
+            "stored_mJ": -0.00347577967978,
+            "R_um": 10.1712423969,
+            "end_m_s": 0.00275147057915,
+            "end_gap_um": 308.237783857,
+            "outside": true,
+            "strict": false
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.815278474565,
+            "entries_ms": [
+              15.6584023058
+            ],
+            "departures_ms": [
+              64.3390077729
+            ],
+            "starts_ms": [
+              15.2606520643
+            ],
+            "ends_ms": [
+              65.6212376919
+            ],
+            "min_gap_um": -64.4516089655,
+            "max_gap_um": 308.697109573,
+            "clear_ms": [
+              46.5018425998
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.88358985763,
+            "peak_N": 0.671729336459,
+            "gross_mJ": 21.2854021825,
+            "returned_mJ": 10.5972261384,
+            "heat_mJ": 10.2540945856,
+            "peak_A": 0.0289445374416,
+            "variation_mC": 1.33924076709,
+            "span_mC": 0.669651867656,
+            "load_mJ": 0.00706545857207,
+            "balance_J": -2.4093140677e-15,
+            "compression_uJ": 4.03919666847,
+            "viscous_mJ": 0.190310855038,
+            "opening_mJ": 9.42006107898e-05,
+            "stored_mJ": 0.00347577968001,
+            "R_um": 6.60538777529,
+            "end_m_s": -0.00273406654816,
+            "end_gap_um": 292.590468489,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.815295311028,
+          "trough_mm": -0.0370375071818,
+          "end_um": -5.8836986264,
+          "peak_compression_N": 0.671749148566,
+          "enters_ms": [
+            15.5514269101
+          ],
+          "leaves_ms": [
+            64.3389835214
+          ],
+          "exits_range_ms": [
+            65.6212634909
+          ],
+          "gross_mJ": 21.445221575,
+          "returned_mJ": 9.64169610298,
+          "stored_mJ": 0.548405484374,
+          "angular_mJ": 10.0964667478,
+          "viscous_mJ": 0.187485615094,
+          "opening_mJ": 9.42004429939e-05,
+          "to_load_mJ": 0.00705634344849,
+          "load_heat_mJ": 0.00703825219855,
+          "balance_J": -2.76981129005e-15,
+          "compression_uJ": 3.78587660251,
+          "active_mJ": 0.0,
+          "passive_mJ": 0.967287547728,
+          "free_mC_m2": 5.94117878218,
+          "peak_A": 0.0289446400349,
+          "variation_mC": 1.31945691099,
+          "span_mC": 0.669667148644,
+          "electrical_loop_mJ": 11.8035241513,
+          "enters_range_ms": [
+            15.1009641606
+          ],
+          "min_gap_um": -64.4531570039,
+          "max_gap_um": 308.682923178,
+          "min_shear_kPa": 48.7940855211,
+          "angle_pp_rad": 0.160699307367,
+          "angle_net_rad": -0.00634295107707,
+          "strain_pp": 0.0593940149827
+        },
+        "peak_mm": 1.69929093844,
+        "max_field_MVm": 9.99992922155,
+        "interlayer_MVm": 215.441750464,
+        "angular_W": 0.215965785345,
+        "load_W": 0.000162465921442,
+        "source95_W": 0.231642735904,
+        "peak_A": 0.0521705783373,
+        "strict": false,
+        "worst_um": 10.1712423969,
+        "active_W": 0.0,
+        "passive_W": 0.00497851553101,
+        "q_history": [
+          5.94117878218,
+          5.93987671899,
+          5.94117878328,
+          5.93987671899,
+          5.94117878328,
+          5.93987671899
+        ],
+        "peak_error_J": 5.58946877498e-15,
+        "total_charge_error_C_m2": [
+          5.52672057424e-17,
+          7.0597666324e-09
+        ],
+        "active_sigma": 0.0,
+        "passive_sigma": 1e-08,
+        "kappa": 3.0,
+        "d_nm": 5.0,
+        "fine": true
+      },
+      "thick": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.6717771334,
+            "entries_ms": [
+              11.7917870794
+            ],
+            "departures_ms": [
+              67.989791007
+            ],
+            "starts_ms": [
+              11.4525639556
+            ],
+            "ends_ms": [
+              69.1395066347
+            ],
+            "min_gap_um": -102.583608845,
+            "max_gap_um": 271.109377692,
+            "clear_ms": [
+              45.2792067865
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 8.12132038034,
+            "peak_N": 1.37880120623,
+            "gross_mJ": 50.4527762311,
+            "returned_mJ": 14.998505314,
+            "heat_mJ": 30.9781060926,
+            "peak_A": 0.0510910266083,
+            "variation_mC": 2.36700652002,
+            "span_mC": 1.20042038194,
+            "load_mJ": 0.0240518480214,
+            "balance_J": 2.05131051034e-16,
+            "compression_uJ": 14.394958323,
+            "viscous_mJ": 0.575916548094,
+            "opening_mJ": 9.47430702616e-05,
+            "stored_mJ": -0.000801032963408,
+            "R_um": 9.39420542724,
+            "end_m_s": 0.00429975793712,
+            "end_gap_um": 265.791810254,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.814265529595,
+            "entries_ms": [
+              14.8737304379
+            ],
+            "departures_ms": [
+              64.7481340917
+            ],
+            "starts_ms": [
+              14.4187134212
+            ],
+            "ends_ms": [
+              66.0910422778
+            ],
+            "min_gap_um": -64.433719751,
+            "max_gap_um": 270.801010768,
+            "clear_ms": [
+              45.4579007277
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -4.08217990294,
+            "peak_N": 0.671002748883,
+            "gross_mJ": 22.8421825285,
+            "returned_mJ": 9.76186054059,
+            "heat_mJ": 9.64768601069,
+            "peak_A": 0.0288801546983,
+            "variation_mC": 1.33489765129,
+            "span_mC": 0.70213455663,
+            "load_mJ": 0.00677470622736,
+            "balance_J": -1.51469115028e-13,
+            "compression_uJ": 3.74781389303,
+            "viscous_mJ": 0.178511651627,
+            "opening_mJ": 9.39668078636e-05,
+            "stored_mJ": 0.00952690376215,
+            "R_um": 6.34237643696,
+            "end_m_s": -0.0044201775824,
+            "end_gap_um": 256.955656584,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.66739883476,
+            "entries_ms": [
+              11.8809423378
+            ],
+            "departures_ms": [
+              67.9076382413
+            ],
+            "starts_ms": [
+              11.5489430055
+            ],
+            "ends_ms": [
+              69.0499245116
+            ],
+            "min_gap_um": -102.40447135,
+            "max_gap_um": 275.288294948,
+            "clear_ms": [
+              45.4592194319
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 8.5457426841,
+            "peak_N": 1.37517017733,
+            "gross_mJ": 50.4443747644,
+            "returned_mJ": 14.9987297662,
+            "heat_mJ": 30.97588762,
+            "peak_A": 0.0510837319993,
+            "variation_mC": 2.36680688099,
+            "span_mC": 1.200103644,
+            "load_mJ": 0.0240278441769,
+            "balance_J": 5.9808928643e-15,
+            "compression_uJ": 14.4130326761,
+            "viscous_mJ": 0.57601767496,
+            "opening_mJ": 9.47783514106e-05,
+            "stored_mJ": -0.000347256793556,
+            "R_um": 9.47794213366,
+            "end_m_s": 0.0037326222292,
+            "end_gap_um": 270.096456345,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.811190454674,
+            "entries_ms": [
+              14.9551678195
+            ],
+            "departures_ms": [
+              64.6698249155
+            ],
+            "starts_ms": [
+              14.5091439435
+            ],
+            "ends_ms": [
+              66.0101556306
+            ],
+            "min_gap_um": -64.2715973997,
+            "max_gap_um": 273.669974809,
+            "clear_ms": [
+              45.5832858624
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -4.42597469501,
+            "peak_N": 0.668455256313,
+            "gross_mJ": 22.8341723282,
+            "returned_mJ": 9.76371639177,
+            "heat_mJ": 9.64719890283,
+            "peak_A": 0.0288740651436,
+            "variation_mC": 1.33475895177,
+            "span_mC": 0.701917036575,
+            "load_mJ": 0.00675861418725,
+            "balance_J": 3.65592972562e-16,
+            "compression_uJ": 3.76229712851,
+            "viscous_mJ": 0.178554257536,
+            "opening_mJ": 9.39753766498e-05,
+            "stored_mJ": 0.0113990128795,
+            "R_um": 6.34345663189,
+            "end_m_s": -0.00413808923133,
+            "end_gap_um": 259.283941913,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.82068828747,
+          "trough_mm": -0.0346333179687,
+          "end_um": -3.294094623,
+          "peak_compression_N": 0.676333735039,
+          "enters_ms": [
+            14.5885801937
+          ],
+          "leaves_ms": [
+            64.9135262468
+          ],
+          "exits_range_ms": [
+            66.2608633318
+          ],
+          "gross_mJ": 22.8533310967,
+          "returned_mJ": 9.76646273835,
+          "stored_mJ": -0.0253972598035,
+          "angular_mJ": 9.64983283335,
+          "viscous_mJ": 0.178435068401,
+          "opening_mJ": 9.3947648181e-05,
+          "to_load_mJ": 0.00683618308083,
+          "load_heat_mJ": 0.00681949264525,
+          "balance_J": -1.65232411087e-16,
+          "compression_uJ": 3.67004206236,
+          "active_mJ": 3.01512611206,
+          "passive_mJ": 0.265107614618,
+          "free_mC_m2": 0.711117179217,
+          "peak_A": 0.02889293262,
+          "variation_mC": 1.33526813137,
+          "span_mC": 0.702589758689,
+          "electrical_loop_mJ": 13.0868671119,
+          "enters_range_ms": [
+            14.1126512086
+          ],
+          "min_gap_um": -64.7724328512,
+          "max_gap_um": 264.778954262,
+          "min_shear_kPa": 49.8334935806,
+          "angle_pp_rad": 0.155880654395,
+          "angle_net_rad": -0.000707172668073,
+          "strain_pp": 0.0575232224621
+        },
+        "peak_mm": 1.66739883476,
+        "max_field_MVm": 9.72487727514,
+        "interlayer_MVm": 21.5441750464,
+        "angular_W": 0.203122196565,
+        "load_W": 0.000154032531532,
+        "source95_W": 0.248817086101,
+        "peak_A": 0.0510910266083,
+        "strict": true,
+        "worst_um": 9.47794213366,
+        "active_W": 0.0335139697972,
+        "passive_W": 0.00207688492518,
+        "q_history": [
+          0.711117179217,
+          0.970460844558,
+          1.38181141541,
+          1.43403185097,
+          1.70220278251,
+          1.65547989454
+        ],
+        "peak_error_J": 1.51469115028e-13,
+        "total_charge_error_C_m2": [
+          7.2412997907e-12,
+          1.38145528003e-11
+        ],
+        "active_sigma": 1e-09,
+        "passive_sigma": 1e-09,
+        "kappa": 30.0,
+        "d_nm": 50.0,
+        "fine": true
+      },
+      "thick_fast": {
+        "states": [
+          {
+            "cycle": 2,
+            "peak_mm": 1.66400917833,
+            "entries_ms": [
+              12.3339317636
+            ],
+            "departures_ms": [
+              68.0567969205
+            ],
+            "starts_ms": [
+              12.0228769141
+            ],
+            "ends_ms": [
+              69.2017182883
+            ],
+            "min_gap_um": -102.258367258,
+            "max_gap_um": 289.481265015,
+            "clear_ms": [
+              45.8845128127
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.89264590266,
+            "peak_N": 1.37235210721,
+            "gross_mJ": 51.8266750831,
+            "returned_mJ": 14.7022088148,
+            "heat_mJ": 31.2132919139,
+            "peak_A": 0.0510418052841,
+            "variation_mC": 2.387207114,
+            "span_mC": 1.20888963582,
+            "load_mJ": 0.0240887606771,
+            "balance_J": -1.64711994044e-15,
+            "compression_uJ": 14.6522557948,
+            "viscous_mJ": 0.580614990484,
+            "opening_mJ": 9.47687596757e-05,
+            "stored_mJ": -0.110830942953,
+            "R_um": 9.49432805456,
+            "end_m_s": 0.00480549350713,
+            "end_gap_um": 288.658139524,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 3,
+            "peak_mm": 0.798333908358,
+            "entries_ms": [
+              15.5060775912
+            ],
+            "departures_ms": [
+              64.4901323739
+            ],
+            "starts_ms": [
+              15.086231101
+            ],
+            "ends_ms": [
+              65.8124657179
+            ],
+            "min_gap_um": -63.5896825981,
+            "max_gap_um": 293.946390541,
+            "clear_ms": [
+              46.2184180861
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.17156699042,
+            "peak_N": 0.657798906778,
+            "gross_mJ": 23.365282705,
+            "returned_mJ": 9.65581476269,
+            "heat_mJ": 9.6888520588,
+            "peak_A": 0.0288586888442,
+            "variation_mC": 1.34394711273,
+            "span_mC": 0.707969801169,
+            "load_mJ": 0.00669743074447,
+            "balance_J": 2.02051916864e-15,
+            "compression_uJ": 3.79774208026,
+            "viscous_mJ": 0.179568795141,
+            "opening_mJ": 9.40389702281e-05,
+            "stored_mJ": 0.133761113149,
+            "R_um": 6.39341136648,
+            "end_m_s": -0.00342308894719,
+            "end_gap_um": 282.157718792,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 4,
+            "peak_mm": 1.66377311397,
+            "entries_ms": [
+              12.3408780244
+            ],
+            "departures_ms": [
+              68.0550079211
+            ],
+            "starts_ms": [
+              12.030883804
+            ],
+            "ends_ms": [
+              69.1998626994
+            ],
+            "min_gap_um": -102.248565684,
+            "max_gap_um": 289.825144657,
+            "clear_ms": [
+              45.886688716
+            ],
+            "level": "firm",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": 7.9027738255,
+            "peak_N": 1.37215650841,
+            "gross_mJ": 51.8277188816,
+            "returned_mJ": 14.7081331924,
+            "heat_mJ": 31.2191346564,
+            "peak_A": 0.0510499943155,
+            "variation_mC": 2.38744290917,
+            "span_mC": 1.20876746094,
+            "load_mJ": 0.024090918976,
+            "balance_J": 2.44682746287e-15,
+            "compression_uJ": 14.6610583868,
+            "viscous_mJ": 0.580734012433,
+            "opening_mJ": 9.47691863206e-05,
+            "stored_mJ": -0.133217880269,
+            "R_um": 9.49572281656,
+            "end_m_s": 0.00479396237684,
+            "end_gap_um": 288.69797673,
+            "outside": true,
+            "strict": true
+          },
+          {
+            "cycle": 5,
+            "peak_mm": 0.798327437946,
+            "entries_ms": [
+              15.5063342081
+            ],
+            "departures_ms": [
+              64.4900623032
+            ],
+            "starts_ms": [
+              15.0865514154
+            ],
+            "ends_ms": [
+              65.8123910353
+            ],
+            "min_gap_um": -63.5893355147,
+            "max_gap_um": 293.947246386,
+            "clear_ms": [
+              46.2184985429
+            ],
+            "level": "soft",
+            "sequence": true,
+            "stroke": true,
+            "repeat": true,
+            "reset": true,
+            "clean": true,
+            "end_um": -5.17181260806,
+            "peak_N": 0.657793536674,
+            "gross_mJ": 23.3651430518,
+            "returned_mJ": 9.65607062165,
+            "heat_mJ": 9.68894103563,
+            "peak_A": 0.0288586136168,
+            "variation_mC": 1.34395277068,
+            "span_mC": 0.707966461118,
+            "load_mJ": 0.00669744075816,
+            "balance_J": 3.20229953665e-15,
+            "compression_uJ": 3.79795937418,
+            "viscous_mJ": 0.179570634278,
+            "opening_mJ": 9.40389833414e-05,
+            "stored_mJ": 0.133235007298,
+            "R_um": 6.3933987618,
+            "end_m_s": -0.00342276169409,
+            "end_gap_um": 282.158271642,
+            "outside": true,
+            "strict": true
+          }
+        ],
+        "cleared": true,
+        "startup": {
+          "peak_mm": 0.807113683259,
+          "trough_mm": -0.0356573241583,
+          "end_um": -4.81894184224,
+          "peak_compression_N": 0.66509035115,
+          "enters_ms": [
+            14.8918656374
+          ],
+          "leaves_ms": [
+            64.5869582356
+          ],
+          "exits_range_ms": [
+            65.9136137296
+          ],
+          "gross_mJ": 23.4653753711,
+          "returned_mJ": 9.43095076608,
+          "stored_mJ": 0.257665624923,
+          "angular_mJ": 9.58553129598,
+          "viscous_mJ": 0.177399303569,
+          "opening_mJ": 9.4027518989e-05,
+          "to_load_mJ": 0.00674897168969,
+          "load_heat_mJ": 0.0067319252607,
+          "balance_J": 3.58220397789e-16,
+          "compression_uJ": 3.58062473555,
+          "active_mJ": 3.13610929554,
+          "passive_mJ": 0.874044432798,
+          "free_mC_m2": 4.64033793706,
+          "peak_A": 0.0289606066256,
+          "variation_mC": 1.33725565891,
+          "span_mC": 0.712500956176,
+          "electrical_loop_mJ": 14.0344233198,
+          "enters_range_ms": [
+            14.4154754207
+          ],
+          "min_gap_um": -64.0595574314,
+          "max_gap_um": 292.787952701,
+          "min_shear_kPa": 49.1006234022,
+          "angle_pp_rad": 0.157965772581,
+          "angle_net_rad": -0.00475261393118,
+          "strain_pp": 0.0583476589942
+        },
+        "peak_mm": 1.66377311397,
+        "max_field_MVm": 9.91409255073,
+        "interlayer_MVm": 21.5441750464,
+        "angular_W": 0.204525549162,
+        "load_W": 0.000153936377889,
+        "source95_W": 0.260246759249,
+        "peak_A": 0.0510499943155,
+        "strict": true,
+        "worst_um": 9.49572281656,
+        "active_W": 0.0344216801905,
+        "passive_W": 0.0112574455698,
+        "q_history": [
+          4.64033793706,
+          4.07499169598,
+          4.7508242967,
+          4.07799531406,
+          4.75090588115,
+          4.07799753196
+        ],
+        "peak_error_J": 3.20229953665e-15,
+        "total_charge_error_C_m2": [
+          7.41184479243e-12,
+          1.94415416925e-10
+        ],
+        "active_sigma": 1e-09,
+        "passive_sigma": 1e-08,
+        "kappa": 30.0,
+        "d_nm": 50.0,
+        "fine": true
+      }
+    }
+  }
+}

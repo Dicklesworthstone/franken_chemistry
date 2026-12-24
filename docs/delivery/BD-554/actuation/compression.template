@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Will the pad let go? · FrankenChemistry</title>
+<style>
+:root{--ink:#112f36;--fine:#536a6a;--rule:#ced9d1;--paper:#fffefa;--sea:#006d63;--rust:#ad4118;--light:#e1f1e9;--warm:#fae6d9;--sand:#f4f3ec;--gold:#efd586;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--serif:Georgia,'Times New Roman',serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sand);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+main,header,footer{width:min(1176px,94%);margin:auto}
+header,footer,.line,.settings,.key,.legend{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:19px 0;border-bottom:1px solid var(--rule)}
+header b{display:flex;align-items:center;gap:9px;font-size:17px}
+.flag,.over,.cap{font:600 11px/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.flag{color:var(--sea);border:1px solid #91b7a9;padding:5px 10px;border-radius:4px}
+.over,.cap{color:var(--fine)}.cap{text-transform:none;letter-spacing:.025em;font-size:12px}
+h1,h2,h3,p,figure{margin:0}
+h1,h2{font-family:var(--serif);font-weight:normal;line-height:1.08;letter-spacing:-.035em}
+h1{font-size:clamp(38px,4.7vw,67px);margin:7px 0 12px}
+h2{font-size:clamp(27px,3vw,38px);margin:6px 0 12px}
+h3{font-size:17px;line-height:1.4;font-weight:650}
+p{max-width:76ch}
+a{color:var(--sea);text-underline-offset:3px}
+.lede{display:grid;grid-template-columns:1fr auto;align-items:center;gap:30px;padding:28px 0}
+.lede p{max-width:70ch;font-size:17px;color:#37565a}
+#sketch{width:255px;max-width:100%;height:auto}
+#sketch text{font:12px var(--mono);fill:var(--fine)}
+nav{display:flex;gap:28px;border-bottom:1px solid var(--rule);margin:0 0 18px}
+button,select,input{font:inherit;accent-color:var(--sea);color:var(--ink);cursor:pointer}
+button,select{background:var(--paper);border:1px solid #a5b8af;border-radius:6px;padding:7px 12px;min-height:39px}
+button:hover,select:hover{border-color:var(--sea)}
+nav button{padding:10px 0;background:none;border:0;border-radius:0;border-bottom:3px solid transparent;color:var(--fine);font-weight:600}
+button[aria-pressed=true]{color:var(--sea);border-bottom-color:var(--sea)}
+nav span{font:12px var(--mono);margin-right:6px}
+:focus-visible{outline:3px solid #3566be;outline-offset:3px}
+[hidden]{display:none!important}
+section{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(310px,1fr);gap:18px;align-items:start}
+.panel{background:var(--paper);padding:23px;border:1px solid var(--rule);border-radius:12px;min-width:0}
+.stack{display:grid;gap:16px;min-width:0}
+.line{margin:0 0 15px}
+.settings{margin:12px 0}
+.settings label{font-size:14px;font-weight:600}
+.legend{justify-content:flex-start;gap:18px;margin:8px 0 9px;font-size:13px;color:var(--fine)}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:23px;height:3px;background:var(--rust);display:inline-block}
+.legend i.dash{background:repeating-linear-gradient(90deg,var(--sea) 0 7px,transparent 7px 11px)}
+.legend i.square{width:12px;height:12px;border-radius:2px}
+.note,figcaption{font-size:13px;color:var(--fine);line-height:1.5}
+figcaption{margin-top:8px}
+svg.chart{width:100%;height:270px;display:block;overflow:visible}
+.chart text{font:11px var(--mono);fill:var(--fine)}
+input[type=range]{width:100%;margin:0;display:block;height:29px;min-width:0}
+.cursor{display:grid;gap:8px;grid-template-columns:auto 1fr auto;align-items:center;margin-top:8px;font:12px var(--mono)}
+table{border-collapse:collapse;width:100%;text-align:right;margin:13px 0 12px}
+td,th{border-bottom:1px solid #dce3dd;padding:8px 0;font-size:14px;white-space:nowrap}
+th{color:var(--fine);font-weight:550}
+td:first-child,th:first-child{text-align:left;white-space:normal;padding-right:4px}
+td+td,th+th{padding-left:6px}
+.rust{color:var(--rust)}
+.sea{color:var(--sea)}
+b{font-weight:650}
+.metric{font:normal 32px/1.08 var(--serif);letter-spacing:-.02em;display:block}
+.callout{background:var(--light);padding:15px 16px;border-radius:8px;margin:12px 0 0;font-size:14px}
+.callout p{margin-top:5px}
+.callout.warn{background:var(--warm)}
+.picker{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.picker button{flex:1 0 auto;font:13px var(--mono);padding:7px 10px}
+.picker button[aria-pressed=true]{background:var(--ink);color:white;border-color:var(--ink)}
+.readout{margin:22px 0 5px;border-top:1px solid var(--rule);padding-top:15px}
+.readout .line{margin:0 0 3px}
+.readout output{font:600 15px var(--mono);color:var(--sea)}
+#map{touch-action:manipulation;cursor:crosshair}
+#trainPlot{height:240px}
+.links{font-size:13px;margin-top:14px}
+footer{margin:23px auto 30px;padding-top:15px;border-top:1px solid var(--rule);font-size:13px;color:var(--fine)}
+@media(max-width:920px){section{grid-template-columns:1fr}#sketch{width:190px}.stack{grid-template-columns:1fr 1fr}.panel{padding:19px}.lede{gap:14px}}
+@media(max-width:670px){.stack{grid-template-columns:1fr}#sketch{display:none}.lede{padding:21px 0}.lede p{font-size:15px}header b{font-size:15px}.flag{font-size:10px;padding:4px 6px}nav{gap:12px;justify-content:space-between}nav span{display:none}nav button{font-size:14px}main,header,footer{width:94%}.panel{padding:15px}td,th{font-size:13px}.legend{gap:11px}.cap,.over{font-size:10px}svg.chart{height:224px}section,.stack{gap:12px}.chart text{font-size:10px}.picker{gap:5px}.picker button{font-size:12px;padding:7px}.line,.settings{gap:8px}.metric{font-size:28px}header{padding:13px 0}.note,figcaption{font-size:12px}.cursor{font-size:11px}}
+@media(max-width:376px){.panel{padding:12px}nav button{font-size:12px}nav{gap:5px}.flag{font-size:9px}header{gap:4px}td,th{font-size:12px}.legend{font-size:12px}button,select{font-size:14px}.picker button{font-size:11px}h1{font-size:33px}}
+</style>
+</head>
+<body>
+<header><b><svg width="31" height="28" viewBox="0 0 31 28" aria-hidden="true"><path d="M2 17L9 4l13 1 6 11-7 9L9 24Zm7-13 6 12m13 0H2m13 0 6 9" stroke="#006d63" stroke-width="1.8" fill="none"/><circle cx="15" cy="16" r="4" fill="#112f36"/></svg>FrankenChemistry</b><span class="flag">Estimated · Offline</span></header>
+<main>
+<div class="lede">
+<div><div class="over">Quiet muscles &nbsp; / &nbsp; BD-554 &nbsp; / &nbsp; Dry dielectric pad</div>
+<h1>Will the pad let go?</h1>
+<p>Two films can match in stiffness and loss at 10 Hz, push past 1.5 mm and still release differently. Follow the gap after the charge falls to zero.</p></div>
+<svg id="sketch" viewBox="0 0 255 126" role="img" aria-label="Schematic of a layered actuator facing a spring-loaded receiver across a gap, side view.">
+<defs><pattern id="stackPattern" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="7" height="8" fill="#d3e8dd"/><path d="M1 0V8" stroke="#006d63" stroke-width="1.5"/></pattern></defs>
+<g stroke="#112f36" stroke-width="2" fill="none"><path d="M9 18V98M246 18V98M165 58h13l5 -17 8 34 9 -34 9 34 9 -34 6 17h22"/><rect x="10" y="30" width="98" height="56" rx="3" fill="url(#stackPattern)"/><rect x="108" y="25" width="10" height="66" rx="2" fill="#112f36"/><rect x="151" y="25" width="14" height="66" rx="2" fill="#fffefa"/></g>
+<path d="M118 50v-33m33 33v-33M119 22h31m-26-4-5 4 5 4m21-8 5 4-5 4" fill="none" stroke="#ad4118" stroke-width="1.5"/>
+<text x="134" y="12" text-anchor="middle">gap</text><text x="60" y="113" text-anchor="middle">film stack</text><text x="192" y="113" text-anchor="middle">receiver</text>
+</svg></div>
+<nav aria-label="Select experiment">
+<button data-target="pulse" aria-pressed="true"><span>01</span>First pair</button>
+<button data-target="train" aria-pressed="false"><span>02</span>12 commands</button>
+<button data-target="static" aria-pressed="false"><span>03</span>Static sizing</button>
+</nav>
+<noscript>Enable JavaScript to explore the stored calculations. The <a href="PULSE.md">pulse report</a> contains the tables.</noscript>
+<section id="pulse" aria-label="First two pulses">
+<div class="panel">
+<div class="line"><h3 id="chartTitle">Gap near release</h3><select id="which" aria-label="Trace to show">
+<option value="strong">Strong release</option><option value="weak">Weak release</option><option value="travel">Travel, both slots</option></select></div>
+<div class="legend"><span><i></i>One mode</span><span><i class="dash"></i>Two modes</span><span id="shading">Shaded area · contact</span></div>
+<figure><svg class="chart" id="wave" role="img" aria-label="Time histories"></svg>
+<div class="cursor"><label for="time">Inspect</label><input type="range" id="time" min="40" max="70" step=".5" value="52"><output for="time" id="timeVal">52.0 ms</output></div>
+<figcaption id="sample"></figcaption></figure>
+<table aria-label="Comparison of simulated pulses"><thead><tr><th>First pair</th><th class="rust">One mode</th><th class="sea">Two modes</th></tr></thead><tbody id="pulseTable"></tbody></table>
+<p class="note">The curves sample every 0.5 ms. Contact counts and extrema come from localized events in the solver. A negative gap means indentation. The strong slot starts 100 ms after the weak one.</p>
+</div>
+<div class="stack">
+<div class="panel">
+<div class="cap">221 layers · 24.73 cm³ · 100 µm gap</div>
+<h2>Change the loss</h2>
+<p class="note">Choose K, the added modulus of the single relaxing mode. Both models have the same equilibrium law. Only the distribution of relaxation times changes.</p>
+<div class="picker" id="weights" role="group" aria-label="Single-mode modulus in kilopascals"></div>
+<div id="decision" class="callout" aria-live="polite"></div>
+</div>
+<div class="panel">
+<h3>Can a second frequency help?</h3>
+<div class="settings"><label for="hz">Test frequency (Hz)</label><select id="hz"><option>1</option><option>5</option><option selected>10</option><option>20</option><option>100</option></select></div>
+<table aria-label="Small-signal comparison"><thead><tr><th>kPa</th><th class="rust">One</th><th class="sea">Two</th></tr></thead><tbody id="moduli"></tbody></table>
+<p id="separation" class="note" aria-live="polite"></p>
+<p class="links"><a href="PULSE.md">Read the model and work ledger</a></p>
+</div>
+</div>
+</section>
+<section id="train" aria-label="Twelve repeated commands" hidden>
+<div class="panel">
+<div class="line"><h3>Minimum gap after cutoff</h3><span class="cap">6 pairs · 1.2 seconds</span></div>
+<div class="legend"><span><i style="background:var(--ink)"></i>Elastic</span><span><i></i>One mode</span><span><i class="dash"></i>Two modes</span></div>
+<figure><svg id="trainPlot" class="chart" role="img" aria-label="Minimum rest clearance for each slot"></svg>
+<figcaption>W and S mark weak and strong commands. Points at or below zero fail release. The material and both moving masses retain their state across all 12 commands.</figcaption></figure>
+<table aria-label="Repeated pulse comparison"><thead><tr><th>All six pairs</th><th>Elastic</th><th class="rust">One</th><th class="sea">Two</th></tr></thead><tbody id="trainTable"></tbody></table>
+<p class="note">A passing pair has one continuous contact per slot, stays clear from each cutoff through rest, and reaches 1.5 mm on its strong pulse. Each series starts from rest.</p>
+</div>
+<div class="stack">
+<div class="panel">
+<div class="cap">221 layers · 24.73 cm³ · K = 4.5 kPa</div>
+<h2>Move the mounting</h2>
+<p>Increase the starting gap. The pad has farther to travel before it can deliver force.</p>
+<div class="picker" id="gaps" role="group" aria-label="Starting gap in micrometers"></div>
+<div class="callout" id="trainVerdict" aria-live="polite"></div>
+</div>
+<div class="panel">
+<h3>Same geometry, two steady loads</h3>
+<p id="same" class="note"></p>
+<p class="links"><a href="TRAIN.md">Gap limits and forecast results</a></p>
+</div>
+</div>
+</section>
+<section id="static" aria-label="Static geometry survey" hidden>
+<div class="panel">
+<div class="line"><h3>Which pads meet both loads?</h3><span class="cap">4,620 geometries</span></div>
+<div class="legend"><span><i class="square" style="background:#e3e4dd"></i>None</span><span><i class="square" style="background:var(--gold)"></i>Some laws</span><span><i class="square" style="background:var(--sea)"></i>All fitted laws</span></div>
+<figure><svg class="chart" id="map" role="img" aria-label="Static decisions by layer and volume count"></svg>
+<figcaption>Select a point on the map or use the sliders. Each row adds 2.248 cm³ per pad. Layer count changes the installed height at fixed volume.</figcaption></figure>
+<table aria-label="Nominal mechanical resistance"><thead><tr><th>At target</th><th>Touch</th><th>Grip</th></tr></thead><tbody id="loads"></tbody></table>
+<p class="note">The material must resist less than or equal to the ceiling at the target compression. A negative ceiling means the assumed electric stress alone cannot supply the load. One common mechanical law must satisfy both targets.</p>
+</div>
+<div class="stack">
+<div class="panel"><div class="cap">100 µm gap · 66 µm per layer</div>
+<h2>Size one pad</h2>
+<div class="readout"><div class="line"><label for="layers">Layers</label><output id="count" for="layers"></output></div>
+<input type="range" id="layers" min="130" max="360" step="1" value="200">
+<div class="line"><label for="units">Volume units</label><output id="volume" for="units"></output></div>
+<input type="range" id="units" min="1" max="20" step="1" value="11"></div>
+<div class="picker" id="picks" role="group" aria-label="Example geometries"></div>
+<div class="callout" id="staticVerdict" aria-live="polite"></div>
+</div>
+<div class="panel"><h3>What to measure</h3><p class="note" id="probe"></p>
+<p class="links"><a href="COMPRESSION.md">How the force limits work</a></p></div>
+</div>
+</section>
+</main>
+<footer><p>Conditional simulations of a dry, free-area dielectric. No adhesion, leakage or safety assessment. No material was validated.</p>
+<div><a href="workbench.html">Other models</a> &nbsp; · &nbsp; <a href="REPLAY.md">Reproduce</a> &nbsp; · &nbsp; <a href="README.md">Study</a></div></footer>
+<script type="application/json" id="results">@@INPUTS@@</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const d=JSON.parse($("results").textContent);
+const colors=["#ad4118","#006d63"], ink="#112f36", rule="#dce3dd";
+let weight=1, gapIndex=0, current="pulse";
+const fixed=(x,n=2)=>Number(x).toFixed(n).replace("-","−");
+const signed=(x,n=2)=>(x>0?"+":"")+fixed(x,n);
+const row=(name,values)=>"<tr><td>"+name+"</td>"+values.map(x=>"<td>"+x+"</td>").join("")+"</tr>";
+function message(id,title,description,warn=false) {
+  const box=$(id);
+  box.classList.toggle("warn",warn);
+  const strong=document.createElement("b"), detail=document.createElement("p");
+  strong.textContent=title;
+  detail.textContent=description;
+  box.replaceChildren(strong,detail);
+}
+function buttons(id,labels,active,select) {
+  labels.forEach((v,i)=>{
+    const b=document.createElement("button");
+    b.textContent=v;
+    b.setAttribute("aria-pressed",String(active===i));
+    b.addEventListener("click",()=>{press(id,i);select(i);});
+    $(id).appendChild(b);
+  });
+}
+function press(id,index) {
+  Array.from($(id).children).forEach((b,i)=>b.setAttribute("aria-pressed",String(i===index)));
+}
+function svg(root,tag,attrs,text) {
+  const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(const [key,value] of Object.entries(attrs)) el.setAttribute(key,value);
+  if(text!==undefined)el.textContent=text;
+  root.appendChild(el);
+  return el;
+}
+function plot(id,lo,hi,y0,y1,left=45) {
+  const root=$(id),w=root.clientWidth,h=root.clientHeight;
+  const r=w-14,b=h-25,t=24;
+  root.replaceChildren();
+  root.setAttribute("viewBox","0 0 "+w+" "+h);
+  const x=v=>left+(v-lo)/(hi-lo)*(r-left), y=v=>b-(v-y0)/(y1-y0)*(b-t);
+  const text=(px,py,label,anchor="middle")=>svg(root,"text",{x:px,y:py,"text-anchor":anchor},label);
+  const line=(x1,y1,x2,y2,color=rule,dash="")=>svg(root,"line",{x1,y1,x2,y2,stroke:color,"stroke-dasharray":dash});
+  const box=(u,v,width,height,fill)=>svg(root,"rect",{x:u,y:v,width,height,fill});
+  const curve=(pts,color,dash)=>svg(root,"polyline",{points:pts.map(q=>x(q[0])+","+y(q[1])).join(" "),fill:"none",stroke:color,
+    "stroke-width":2.6,"stroke-dasharray":dash?"7 4":"","stroke-linejoin":"round","stroke-linecap":"round"});
+  const dot=(u,v,color,size=4)=>svg(root,"circle",{cx:x(u),cy:y(v),r:size,fill:color,stroke:"#fffefa","stroke-width":1.4});
+  function axes(xTicks,yTicks,shade=false) {
+    if(shade)box(left,y(0),r-left,b-y(0),"#fae6d9");
+    yTicks.forEach(v=>{line(left,y(v),r,y(v),v===0?"#657e7c":rule);text(left-8,y(v)+4,String(v).replace("-","−"),"end");});
+    xTicks.forEach(v=>text(x(v),b+18,v));
+  }
+  return {root,w,h,left,r,b,t,x,y,text,line,box,curve,dot,axes};
+}
+function wave() {
+  if ($("wave").clientWidth < 100) return;
+  const pair=d.pairs[weight], type=$("which").value, travel=type==="travel", strong=type==="strong";
+  const offset=strong?100:0, from=travel?0:40,to=travel?200:70,col=travel?0:1,at=Number($("time").value);
+  const series=pair.map(s=>s.samples_mm_um.slice((from+offset)*2,(to+offset)*2+1).map((v,i)=>[from+i/2,v[col]]));
+  const top=travel?2:[240,120,60,30][weight];
+  const upper=travel?2:Math.max(top,Math.ceil(Math.max(...series.flat().map(v=>v[1]))/30)*30);
+  const lower=travel?-.5:Math.min(-60,Math.floor(Math.min(...series.flat().map(v=>v[1]))/30)*30);
+  const a=plot("wave",from,to,lower,upper);
+  const {w,x,y,t,b,root,left,r}=a;
+  const xt=travel?[0,50,100,150,200]:(w<405?[40,50,60,70]:[40,45,50,55,60,65,70]);
+  let yt=travel?[-.5,0,.5,1,1.5,2]:[];
+  if(!travel)for(let i=lower;i<=upper;i+=upper>150?60:30)yt.push(i);
+  a.axes(xt,yt,!travel);
+  a.text(left,13,travel?"mm":"µm","start");
+  a.text(r,13,travel?"Pair time · ms":"Slot time · ms","end");
+  if(travel){
+    a.line(left,y(1.5),r,y(1.5),ink,"3 3");
+    a.line(x(100),t,x(100),b,ink,"4 3");
+  } else {
+    a.line(x(45),t,x(45),b,ink,"3 3");
+    a.text(x(45),13,"Cutoff");
+  }
+  series.forEach((pts,i)=>a.curve(pts,colors[i],i===1));
+  a.line(x(at),t,x(at),b,"#294e53","2 2");
+  const values=pair.map(s=>s.samples_mm_um[Math.round(2*(at+offset))][col]);
+  values.forEach((v,i)=>a.dot(at,v,colors[i]));
+  const read=values.map(v=>(travel?fixed(v,3):signed(v))+(travel?" mm":" µm"));
+  $("sample").textContent="One mode "+read[0]+"  ·  Two modes "+read[1]+(travel?". The dotted line marks 1.5 mm.":". The command reaches zero at 45 ms.");
+  $("timeVal").textContent=fixed(at,1)+" ms";
+  $("chartTitle").textContent=travel?"Receiver travel":"Gap near release";
+  $("shading").textContent=travel?"Weak then strong":"Shaded area · contact";
+  root.setAttribute("aria-label",$("chartTitle").textContent+" from "+from+" to "+to+" milliseconds. "+$("sample").textContent);
+}
+function moduli() {
+  const i=$("hz").selectedIndex,m=d.frequencies[weight].rows[i];
+  $("moduli").innerHTML=["Storage","Loss"].map((label,j)=>row(label,[m.one_Pa[j],m.two_Pa[j]].map(v=>fixed(v/1000,3)))).join("");
+  $("separation").textContent=m.disjoint?"The largest channel difference is "+fixed(m.difference_Pa,0)+" Pa. The two ±100 Pa intervals separate in that channel.":"Both channels agree exactly at 10 Hz. Try 20 Hz to separate these two spectra.";
+}
+function pulse() {
+  const pair=d.pairs[weight];
+  const line=(name,fn)=>row(name,pair.map(fn));
+  $("pulseTable").innerHTML=line("Strong peak · mm",s=>fixed(s.slots[1].peak_mm,3))+
+    line("Contacts · weak / strong",s=>s.slots.map(t=>t.contacts).join(" / "))+
+    line("Strong rest min. · µm",s=>signed(s.slots[1].clearance_um))+
+    line("Pair cost at 95% · mJ",s=>fixed(s.source95_mJ))+
+    line("Both commands",s=>s.meets?"Pass":"Miss");
+  const ok=pair.filter(v=>v.meets).length;
+  const caption=ok===2?"Both clear the first pair":ok===1?"The release decisions differ":"Both miss the first pair";
+  const reasons=["Both reach 1.5 mm and separate. The one-mode margin is under a micrometer.",
+    "One mode makes four contacts in the strong slot. Two modes make one and clear by 2.73 µm.",
+    "Both reach 1.5 mm. Neither has separated by the strong cutoff.",
+    "Neither reaches 1.5 mm. Both stay in contact through the end of the strong slot."];
+  message("decision",caption,reasons[weight],ok===0);
+  moduli(); wave();
+}
+function train() {
+  if ($("trainPlot").clientWidth < 100) return;
+  const g=d.gaps[gapIndex], results=g.cases, q=d.decisions[gapIndex];
+  const vals=results.flatMap(s=>s.slots.map(r=>r.clearance_um));
+  const lo=Math.min(-25,25*Math.floor(Math.min(...vals)/25)),hi=Math.max(50,25*Math.ceil(Math.max(...vals)/25));
+  const a=plot("trainPlot",1,12,lo,hi), ticks=[];
+  for(let y=lo;y<=hi;y+=25)ticks.push(y);
+  a.axes([],ticks,true);
+  a.text(a.left,13,"Rest gap · µm","start");
+  a.text(a.r,13,"Command","end");
+  for(let j=1;j<=12;j++)a.text(a.x(j),a.b+18,(j%2?"W":"S")+(a.w>440?Math.ceil(j/2):""));
+  results.forEach((s,i)=>{
+    const pts=s.slots.map((v,n)=>[n+1,v.clearance_um]), color=[ink,...colors][i];
+    a.curve(pts,color,i===2);
+    pts.forEach(pt=>a.dot(pt[0],pt[1],color,3.4));
+  });
+  const line=(name,fn)=>row(name,results.map(fn));
+  $("trainTable").innerHTML=line("Pairs passed",s=>s.pairs.filter(Boolean).length+" / 6")+
+    line("First miss",s=>s.meets?"None":s.pairs.indexOf(false)+1)+
+    line("Most contacts per slot",s=>Math.max(...s.slots.map(r=>r.contacts)))+
+    line("Min. gap · µm",s=>signed(s.minimum_um))+
+    line("Min. strong · mm",s=>fixed(Math.min(...s.slots.filter((v,i)=>i%2).map(v=>v.peak_mm)),3))+
+    line("Total cost · mJ",s=>fixed(s.source95_mJ,1));
+  const history=["Two modes clear the first pair but stay engaged past cutoff on the second strong command.",
+    "Two modes clear all six pairs. One mode still strikes again after the strong cutoff.",
+    "The elastic pad bounces during approach. The two-mode pad misses the first two pairs, then clears four.",
+    "Every pad clears after cutoff. All three bounce during approach and touch twice per command."];
+  message("trainVerdict",g.passes?"All three complete six pairs":"At least one train fails",
+    history[gapIndex],!g.passes);
+  $("same").textContent=(q.constant?"The constant split meets both loads. ":"The constant split misses a load. ")+
+    ({all:"Every split that fits the tensile curve and free endpoint meets both.",mixed:"Other allowed allocations give opposite static decisions.",none:"No fitted allocation can meet both."})[q.static_class]+
+    " The three pulse tests share the constant split. They do not cover the entire family.";
+}
+const examples=[[141,8],[200,11],[221,11],[274,15]];
+function verdict(row,u){
+  if(row.robust_units!==null&&row.robust_units<=u)return "all";
+  if(row.possible_units!==null&&row.possible_units<=u)return "mixed";
+  return "none";
+}
+function map() {
+  if ($("map").clientWidth < 100) return;
+  const n=Number($("layers").value), u=Number($("units").value);
+  const r=d.rows[n-130], label=verdict(r,u);
+  const a=plot("map",129.5,360.5,.5,20.5,34);
+  const colors={all:"#006d63",mixed:"#efd586",none:"#e3e4dd"};
+  const ticks=a.w<400?[130,180,240,300,360]:[130,160,200,240,280,320,360];
+  a.text(a.left,13,"Volume units","start");
+  a.text(a.r,13,"Layers","end");
+  for(let j=1;j<=20;j++){
+    let start=130;
+    for(let i=130;i<=360;i++){
+      const decision=verdict(d.rows[i-130],j);
+      if(i===360||decision!==verdict(d.rows[i-129],j)){
+        a.box(a.x(start-.5),a.y(j+.5),a.x(i+.5)-a.x(start-.5)+.2,a.y(j-.5)-a.y(j+.5)+.15,colors[decision]);
+        start=i+1;
+      }
+    }
+  }
+  ticks.forEach(i=>a.text(a.x(i),a.b+18,i));
+  [1,5,10,15,20].forEach(i=>a.text(a.left-7,a.y(i)+4,i,"end"));
+  a.line(a.x(n),a.t,a.x(n),a.b,ink,"3 3");
+  a.line(a.left,a.y(u),a.r,a.y(u),ink,"3 3");
+  a.dot(n,u,ink,5.3);
+  a.root.onclick=event=>{
+    const rect=a.root.getBoundingClientRect(), px=event.clientX-rect.left,py=event.clientY-rect.top;
+    if(px<a.left||px>a.r||py<a.t||py>a.b)return;
+    choose(Math.min(360,130+Math.floor(231*(px-a.left)/(a.r-a.left))),Math.min(20,1+Math.floor(20*(a.b-py)/(a.b-a.t))));
+  };
+  $("count").textContent=n+" · "+fixed(n*d.pitch*1000)+" mm";
+  $("volume").textContent=u+" · "+fixed(u*d.unit)+" cm³";
+  press("picks",examples.findIndex(pair=>pair[0]===n&&pair[1]===u));
+  const cap=r.thickness_ratios.map((c,i)=>d.pressure*c-d.goals[i]*n*d.pitch*1e6/(u*d.unit));
+  const strain=r.thickness_ratios.map(c=>fixed((1-c)*100,3)+"%");
+  const status=cap.map((v,i)=>v<r.resistance_Pa[i][0]?"None":v>=r.resistance_Pa[i][1]?"All":"Some");
+  $("loads").innerHTML=row("Compression",strain)+row("Lowest · kPa",r.resistance_Pa.map(t=>fixed(t[0]/1000,3)))+
+    row("Highest · kPa",r.resistance_Pa.map(t=>fixed(t[1]/1000,3)))+row("Ceiling · kPa",cap.map(t=>fixed(t/1000,3)))+
+    row("Passing laws",status);
+  const title={none:"No common law passes",mixed:"The law changes the decision",all:"All fitted laws pass"}[label];
+  const minimum=r.possible_units===null?"Even unlimited area cannot supply both loads.":
+    "One law needs at least "+fixed(r.possible_units,2)+" units. "+
+    (r.robust_units===null?"Some laws fail at any volume.":"Covering all laws takes "+fixed(r.robust_units,2)+" units.");
+  message("staticVerdict",title,minimum,label==="none");
+  const unknown=cap.flatMap((v,i)=>status[i]==="Some"?[(i===0?"Touch":"Grip")+" needs at most "+fixed(v,1)+" Pa of nominal resistance at "+strain[i]+" compression."]:[]);
+  $("probe").textContent=(unknown.length?unknown.join(" ")+" Use original area and free lateral edges. ":
+    "The fitted resistance interval already decides both static comparisons. ")+"Check the mounted film under load and measure the entire release separately.";
+  a.root.setAttribute("aria-label",n+" layers and "+u+" volume units. "+title+". Use the layer and volume sliders to explore.");
+}
+function choose(n,u){$("layers").value=n;$("units").value=u;map();}
+function draw(){
+  if(current==="pulse")pulse();
+  if(current==="train")train();
+  if(current==="static")map();
+}
+buttons("weights",d.pairs.map(pair=>pair[0].weight_Pa/1000+" kPa"),weight,i=>{weight=i;pulse();});
+buttons("gaps",d.gaps.map(group=>group.gap_um+" µm"),gapIndex,i=>{gapIndex=i;train();});
+buttons("picks",examples.map(p=>p.join(" × ")),1,i=>choose(...examples[i]));
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
+  current=b.dataset.target;
+  document.querySelectorAll("nav button").forEach(other=>other.setAttribute("aria-pressed",String(other===b)));
+  document.querySelectorAll("section").forEach(section=>section.hidden=section.id!==current);
+  draw();
+}));
+$("hz").addEventListener("change",moduli);
+$("time").addEventListener("input",wave);
+$("which").addEventListener("change",()=>{
+  const travel=$("which").value==="travel";
+  $("time").min=travel?0:40;
+  $("time").max=travel?200:70;
+  $("time").value=travel?125:52;
+  wave();
+});
+for(const id of ["layers","units"])$(id).addEventListener("input",map);
+const observer=new ResizeObserver(draw);
+for(const id of ["wave","trainPlot","map"])observer.observe($(id));
+draw();
+</script>
+</body>
+</html>

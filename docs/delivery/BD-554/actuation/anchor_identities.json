@@ -1,0 +1,1442 @@
+{
+  "schema": "quiet.identities.v1",
+  "admitted": false,
+  "grants": [],
+  "wasm_sha256": "08408c2e4f27c1cd12de016581cab570c3f1556c974e740164b303651df44371",
+  "molecules": [
+    {
+      "name": "N1-core",
+      "smiles": "c1cccnc1-c1c(C#N)c(C#N)ccc1",
+      "formula": "H7C13N3",
+      "canonical": "C(c1c(C#N)c(-c2ccccn2)ccc1)#N",
+      "id": "fchem:molecule:9428b8a8470d5410c1d45cc7cd65da3b677d2d0c51bc8133bdf2f3bb676fa81b",
+      "atoms": [
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        }
+      ],
+      "bonds": [
+        {
+          "a": 0,
+          "b": 1,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 3,
+          "b": 4,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 4,
+          "b": 5,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 0,
+          "b": 5,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 5,
+          "b": 6,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 6,
+          "b": 7,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 7,
+          "b": 8,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 8,
+          "b": 9,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 7,
+          "b": 10,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 10,
+          "b": 11,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 11,
+          "b": 12,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 10,
+          "b": 13,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 13,
+          "b": 14,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 14,
+          "b": 15,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 6,
+          "b": 15,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        }
+      ]
+    },
+    {
+      "name": "Ph-45",
+      "smiles": "c1cc(C#C)ccc1-c1c(C#N)c(C#N)cc(C#C)c1",
+      "formula": "H8C18N2",
+      "canonical": "C(c1ccc(-c2c(C#N)c(C#N)cc(C#C)c2)cc1)#C",
+      "id": "fchem:molecule:0380eff6ee456d990a2035132ffd7719ce2dd6062cb081c41d57b31d63b60ffd",
+      "atoms": [
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        }
+      ],
+      "bonds": [
+        {
+          "a": 0,
+          "b": 1,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 3,
+          "b": 4,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 2,
+          "b": 5,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 5,
+          "b": 6,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 6,
+          "b": 7,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 0,
+          "b": 7,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 7,
+          "b": 8,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 8,
+          "b": 9,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 9,
+          "b": 10,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 10,
+          "b": 11,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 9,
+          "b": 12,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 12,
+          "b": 13,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 13,
+          "b": 14,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 12,
+          "b": 15,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 15,
+          "b": 16,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 16,
+          "b": 17,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 17,
+          "b": 18,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 16,
+          "b": 19,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 8,
+          "b": 19,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        }
+      ]
+    },
+    {
+      "name": "N1-45",
+      "smiles": "c1cc(C#C)cnc1-c1c(C#N)c(C#N)cc(C#C)c1",
+      "formula": "H7C17N3",
+      "canonical": "C(c1cnc(-c2c(C#N)c(C#N)cc(C#C)c2)cc1)#C",
+      "id": "fchem:molecule:65021ef7fbbc807d0d353270a1d37484b29b8140b2ea7ee044169a7267247826",
+      "atoms": [
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        }
+      ],
+      "bonds": [
+        {
+          "a": 0,
+          "b": 1,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 3,
+          "b": 4,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 2,
+          "b": 5,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 5,
+          "b": 6,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 6,
+          "b": 7,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 0,
+          "b": 7,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 7,
+          "b": 8,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 8,
+          "b": 9,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 9,
+          "b": 10,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 10,
+          "b": 11,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 9,
+          "b": 12,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 12,
+          "b": 13,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 13,
+          "b": 14,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 12,
+          "b": 15,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 15,
+          "b": 16,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 16,
+          "b": 17,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 17,
+          "b": 18,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 16,
+          "b": 19,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 8,
+          "b": 19,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        }
+      ]
+    },
+    {
+      "name": "N2-45",
+      "smiles": "n1cc(C#C)cnc1-c1c(C#N)c(C#N)cc(C#C)c1",
+      "formula": "H6C16N4",
+      "canonical": "C(c1cnc(-c2c(C#N)c(C#N)cc(C#C)c2)nc1)#C",
+      "id": "fchem:molecule:45b249ef0f57fa7f19bd474d51160ef8adc397479036ff2bf8acbeebb578d167",
+      "atoms": [
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        }
+      ],
+      "bonds": [
+        {
+          "a": 0,
+          "b": 1,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 3,
+          "b": 4,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 2,
+          "b": 5,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 5,
+          "b": 6,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 6,
+          "b": 7,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 0,
+          "b": 7,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 7,
+          "b": 8,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 8,
+          "b": 9,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 9,
+          "b": 10,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 10,
+          "b": 11,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 9,
+          "b": 12,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 12,
+          "b": 13,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 13,
+          "b": 14,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 12,
+          "b": 15,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 15,
+          "b": 16,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 16,
+          "b": 17,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 17,
+          "b": 18,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 16,
+          "b": 19,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 8,
+          "b": 19,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        }
+      ]
+    },
+    {
+      "name": "N2-44",
+      "smiles": "n1cc(C#C)cnc1-c1c(C#N)c(C#N)c(C#C)cc1",
+      "formula": "H6C16N4",
+      "canonical": "C(c1cnc(-c2c(C#N)c(C#N)c(C#C)cc2)nc1)#C",
+      "id": "fchem:molecule:684cd1bd4d52b3f5e5174ac94b966ceb9a40c278eab4e4707384626b4cdf8241",
+      "atoms": [
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "N",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 0,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": false
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        },
+        {
+          "el": "C",
+          "h": 1,
+          "q": 0,
+          "iso": null,
+          "ring": true
+        }
+      ],
+      "bonds": [
+        {
+          "a": 0,
+          "b": 1,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 1,
+          "b": 2,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 2,
+          "b": 3,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 3,
+          "b": 4,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 2,
+          "b": 5,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 5,
+          "b": 6,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 6,
+          "b": 7,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 0,
+          "b": 7,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 7,
+          "b": 8,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 8,
+          "b": 9,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 9,
+          "b": 10,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 10,
+          "b": 11,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 9,
+          "b": 12,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 12,
+          "b": 13,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 13,
+          "b": 14,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 12,
+          "b": 15,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 15,
+          "b": 16,
+          "o": 1,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 16,
+          "b": 17,
+          "o": 3,
+          "aromatic": false,
+          "ring": false
+        },
+        {
+          "a": 15,
+          "b": 18,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 18,
+          "b": 19,
+          "o": 2,
+          "aromatic": true,
+          "ring": true
+        },
+        {
+          "a": 8,
+          "b": 19,
+          "o": 1,
+          "aromatic": true,
+          "ring": true
+        }
+      ]
+    }
+  ]
+}

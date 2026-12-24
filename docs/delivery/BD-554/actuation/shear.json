@@ -1,0 +1,2180 @@
+{
+  "schema": "quiet.shear.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "SHEAR_FORECAST.md": "883aad21807eb1d96f45ad6f442ea80e0bcde2c56c41d27fe3487b355058f418",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb"
+  },
+  "Q36": {
+    "score": {
+      "field": true,
+      "travel": true,
+      "penalty": true,
+      "layers": true,
+      "cancels": true
+    },
+    "shear": [
+      {
+        "mode": "shear",
+        "d_nm": 0.0,
+        "P_C_m2": 0.0330331658305,
+        "elastic_MPa": 4.20674125147,
+        "free": 0.0652924153239,
+        "low": {
+          "strain": -0.0335667791083,
+          "field_MVm": -10.0,
+          "D_C_m2": -0.00590476284016,
+          "theta_deg": -9.80657554174,
+          "curvature_MPa": 1.94276692663
+        },
+        "high": {
+          "strain": 0.0317256362156,
+          "field_MVm": 10.0,
+          "D_C_m2": 0.00558606650589,
+          "theta_deg": 9.24854109245,
+          "curvature_MPa": 1.93922616542
+        },
+        "max_interlayer_MVm": null,
+        "mismatch_change": 0.0,
+        "pad": {
+          "gear": 1.0,
+          "eta": 0.85,
+          "force_N": 1.32718017922,
+          "travel_mm": 1.51327180179,
+          "demand_J_m3_at_5cm3": 472.561021437,
+          "best_length_mm": 49.3098387677,
+          "best_section_mm2": 12.2689167385,
+          "min_cm3": 0.604978306229,
+          "fixed_length_mm": 50.0,
+          "fixed_peak_mm": 2.70496262484
+        },
+        "stack": {
+          "layers": 9862,
+          "layer_area_mm2": 12.268876622,
+          "dielectric_area_m2": 0.120995661246,
+          "metal_nm": 100.0,
+          "total_height_mm": 50.2963,
+          "all_layers_yield_9999": 0.372972975656,
+          "per_layer_for_90pct": 0.999989316573
+        }
+      },
+      {
+        "mode": "shear",
+        "d_nm": 5.0,
+        "P_C_m2": 0.0330331658305,
+        "elastic_MPa": 4.20674125147,
+        "free": 0.062646768604,
+        "low": {
+          "strain": -0.0322135204474,
+          "field_MVm": -9.5739467735,
+          "D_C_m2": -0.00565853292846,
+          "theta_deg": -9.39605112764,
+          "curvature_MPa": 2.02809361835
+        },
+        "high": {
+          "strain": 0.0304332481565,
+          "field_MVm": 9.59701031931,
+          "D_C_m2": 0.00535221947912,
+          "theta_deg": 8.85900445754,
+          "curvature_MPa": 2.02466359913
+        },
+        "max_interlayer_MVm": 213.026613248,
+        "mismatch_change": 0.0,
+        "pad": {
+          "gear": 1.0,
+          "eta": 0.85,
+          "force_N": 1.32718017922,
+          "travel_mm": 1.51327180179,
+          "demand_J_m3_at_5cm3": 472.561021437,
+          "best_length_mm": 51.3867033379,
+          "best_section_mm2": 12.7540721635,
+          "min_cm3": 0.655389722614,
+          "fixed_length_mm": 50.0,
+          "fixed_peak_mm": 2.5964087842
+        },
+        "stack": {
+          "layers": 10278,
+          "layer_area_mm2": 12.7532539913,
+          "dielectric_area_m2": 0.131077944523,
+          "metal_nm": 100.0,
+          "total_height_mm": 52.52068,
+          "all_layers_yield_9999": 0.357774852725,
+          "per_layer_for_90pct": 0.999989748981
+        }
+      },
+      {
+        "mode": "shear",
+        "d_nm": 20.0,
+        "P_C_m2": 0.0330331658305,
+        "elastic_MPa": 4.20674125147,
+        "free": 0.0558519251051,
+        "low": {
+          "strain": -0.0287352153687,
+          "field_MVm": -8.48501735693,
+          "D_C_m2": -0.00503022782058,
+          "theta_deg": -8.34974977347,
+          "curvature_MPa": 2.28022469875
+        },
+        "high": {
+          "strain": 0.0271167097364,
+          "field_MVm": 8.56761167418,
+          "D_C_m2": 0.00475598822162,
+          "theta_deg": 7.8668638722,
+          "curvature_MPa": 2.27710858118
+        },
+        "max_interlayer_MVm": 189.372830384,
+        "mismatch_change": 0.0,
+        "pad": {
+          "gear": 1.0,
+          "eta": 0.85,
+          "force_N": 1.32718017922,
+          "travel_mm": 1.51327180179,
+          "demand_J_m3_at_5cm3": 472.561021437,
+          "best_length_mm": 57.6206245064,
+          "best_section_mm2": 14.2089738353,
+          "min_cm3": 0.818729945987,
+          "fixed_length_mm": 50.0,
+          "fixed_peak_mm": 2.31727246824
+        },
+        "stack": {
+          "layers": 11525,
+          "layer_area_mm2": 14.2078949412,
+          "dielectric_area_m2": 0.163745989197,
+          "metal_nm": 100.0,
+          "total_height_mm": 59.2386,
+          "all_layers_yield_9999": 0.315827964797,
+          "per_layer_for_90pct": 0.999990858132
+        }
+      },
+      {
+        "mode": "shear",
+        "d_nm": 50.0,
+        "P_C_m2": 0.0330331658305,
+        "elastic_MPa": 4.20674125147,
+        "free": 0.0458839342343,
+        "low": {
+          "strain": -0.0236262056666,
+          "field_MVm": -6.89958263484,
+          "D_C_m2": -0.00411775164738,
+          "theta_deg": -6.83301418466,
+          "curvature_MPa": 2.77039031654
+        },
+        "high": {
+          "strain": 0.0222577285677,
+          "field_MVm": 7.07014956662,
+          "D_C_m2": 0.00389121690008,
+          "theta_deg": 6.4302273136,
+          "curvature_MPa": 2.76781685629
+        },
+        "max_interlayer_MVm": 155.020868258,
+        "mismatch_change": 0.0,
+        "pad": {
+          "gear": 1.0,
+          "eta": 0.85,
+          "force_N": 1.32718017922,
+          "travel_mm": 1.51327180179,
+          "demand_J_m3_at_5cm3": 472.561021437,
+          "best_length_mm": 70.102079749,
+          "best_section_mm2": 17.1178655065,
+          "min_cm3": 1.19999797287,
+          "fixed_length_mm": 50.0,
+          "fixed_peak_mm": 1.90682854389
+        },
+        "stack": {
+          "layers": 14021,
+          "layer_area_mm2": 17.1171524552,
+          "dielectric_area_m2": 0.239999594574,
+          "metal_nm": 100.0,
+          "total_height_mm": 72.9093,
+          "all_layers_yield_9999": 0.246062401724,
+          "per_layer_for_90pct": 0.999992485549
+        }
+      }
+    ],
+    "axial": [
+      {
+        "mode": "axial",
+        "d_nm": 0.0,
+        "P_C_m2": 0.0330331658305,
+        "elastic_MPa": 12.6202237544,
+        "free": 0.0235460884552,
+        "low": {
+          "strain": -0.0132722516656,
+          "field_MVm": -10.0,
+          "D_C_m2": 0.0195910062683,
+          "theta_deg": 37.3033007903,
+          "curvature_MPa": 1.72953899923
+        },
+        "high": {
+          "strain": 0.0102738367896,
+          "field_MVm": 10.0,
+          "D_C_m2": 0.0261781670436,
+          "theta_deg": 50.9287040629,
+          "curvature_MPa": 2.21263593286
+        },
+        "max_interlayer_MVm": null,
+        "mismatch_change": 0.0,
+        "pad": {
+          "gear": 1.0,
+          "eta": 0.85,
+          "force_N": 1.32718017922,
+          "travel_mm": 1.51327180179,
+          "demand_J_m3_at_5cm3": 472.561021437,
+          "best_length_mm": 131.212951249,
+          "best_section_mm2": 11.0855043887,
+          "min_cm3": 1.45456174692,
+          "fixed_length_mm": 50.0,
+          "fixed_peak_mm": 1.09678006219
+        },
+        "stack": null
+      },
+      {
+        "mode": "axial",
+        "d_nm": 5.0,
+        "P_C_m2": 0.0330331658305,
+        "elastic_MPa": 12.6202237544,
+        "free": 0.0237765041415,
+        "low": {
+          "strain": -0.0153598035459,
+          "field_MVm": -11.4278118127,
+          "D_C_m2": 0.0189631709261,
+          "theta_deg": 36.0548331559,
+          "curvature_MPa": 1.73402716501
+        },
+        "high": {
+          "strain": 0.00841670059561,
+          "field_MVm": 8.06717193617,
+          "D_C_m2": 0.0256704340305,
+          "theta_deg": 49.8454845493,
+          "curvature_MPa": 2.2091023914
+        },
+        "max_interlayer_MVm": 966.414031916,
+        "mismatch_change": 0.0,
+        "pad": {
+          "gear": 1.0,
+          "eta": 0.85,
+          "force_N": 1.32718017922,
+          "travel_mm": 1.51327180179,
+          "demand_J_m3_at_5cm3": 472.561021437,
+          "best_length_mm": 129.945826852,
+          "best_section_mm2": 10.9866479017,
+          "min_cm3": 1.42766904591,
+          "fixed_length_mm": 50.0,
+          "fixed_peak_mm": 1.10745751455
+        },
+        "stack": null
+      },
+      {
+        "mode": "axial",
+        "d_nm": 20.0,
+        "P_C_m2": 0.0330331658305,
+        "elastic_MPa": 12.6202237544,
+        "free": 0.0239720973819,
+        "low": {
+          "strain": -0.021121461241,
+          "field_MVm": -15.1666235327,
+          "D_C_m2": 0.0171548456689,
+          "theta_deg": 32.5059750624,
+          "curvature_MPa": 1.76449592469
+        },
+        "high": {
+          "strain": 0.00285063614094,
+          "field_MVm": 2.72636273422,
+          "D_C_m2": 0.0241508064125,
+          "theta_deg": 46.6341803185,
+          "curvature_MPa": 2.21594903959
+        },
+        "max_interlayer_MVm": 909.204658222,
+        "mismatch_change": 0.0,
+        "pad": {
+          "gear": 1.0,
+          "eta": 0.85,
+          "force_N": 1.32718017922,
+          "travel_mm": 1.51327180179,
+          "demand_J_m3_at_5cm3": 472.561021437,
+          "best_length_mm": 128.895945518,
+          "best_section_mm2": 10.9080468275,
+          "min_cm3": 1.40600300958,
+          "fixed_length_mm": 50.0,
+          "fixed_peak_mm": 1.11648870622
+        },
+        "stack": null
+      },
+      {
+        "mode": "axial",
+        "d_nm": 50.0,
+        "P_C_m2": 0.0330331658305,
+        "elastic_MPa": 12.6202237544,
+        "free": 0.0224834896783,
+        "low": {
+          "strain": -0.0301846724947,
+          "field_MVm": -20.5255275449,
+          "D_C_m2": 0.0139792496567,
+          "theta_deg": 26.4325589898,
+          "curvature_MPa": 1.89806938382
+        },
+        "high": {
+          "strain": -0.00770118281644,
+          "field_MVm": -5.97245998814,
+          "D_C_m2": 0.0212134740851,
+          "theta_deg": 40.5699120391,
+          "curvature_MPa": 2.29806304181
+        },
+        "max_interlayer_MVm": 798.622999407,
+        "mismatch_change": 0.0,
+        "pad": {
+          "gear": 1.0,
+          "eta": 0.85,
+          "force_N": 1.32718017922,
+          "travel_mm": 1.51327180179,
+          "demand_J_m3_at_5cm3": 472.561021437,
+          "best_length_mm": 137.434045479,
+          "best_section_mm2": 11.5922033609,
+          "min_cm3": 1.59316340391,
+          "fixed_length_mm": 50.0,
+          "fixed_peak_mm": 1.04734730098
+        },
+        "stack": null
+      }
+    ],
+    "interlayer_ratio": 4.53658825619
+  },
+  "Q37": {
+    "score": {
+      "pad": true,
+      "loss": true,
+      "films": true,
+      "skin": true,
+      "apolar": true
+    },
+    "cases": [
+      {
+        "d_nm": 0.0,
+        "length_mm": 50.0,
+        "P_C_m2": 0.0330331658305,
+        "tau_ms": 5.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.0,
+        "opening_uJ": 0.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_abs_field_MVm": 10.0,
+        "peak_to_peak_angle_deg": 18.3671761364,
+        "cycles": [
+          {
+            "peak_mm": 2.38875327654,
+            "trough_mm": 0.0,
+            "end_um": 21.254914973,
+            "peak_compression_N": 1.98826431977,
+            "enters_ms": [
+              9.79930130774
+            ],
+            "leaves_ms": [],
+            "exits_range_ms": [],
+            "gross_mJ": 390.990909735,
+            "returned_mJ": 171.536629057,
+            "stored_mJ": -23.5505449995,
+            "angular_mJ": 242.32105598,
+            "viscous_mJ": 0.683769697084,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0300592395083,
+            "load_heat_mJ": 0.0296506882063,
+            "balance_J": 8.17846224771e-15,
+            "min_shear_kPa": 50.0,
+            "angle_pp_rad": 0.320567407485,
+            "angle_net_rad": 0.0150715776894,
+            "strain_pp": 0.0630061213761
+          },
+          {
+            "peak_mm": 2.38928598194,
+            "trough_mm": -0.0148165440892,
+            "end_um": 21.3173040839,
+            "peak_compression_N": 1.98829307405,
+            "enters_ms": [
+              8.6480691582,
+              10.856432664
+            ],
+            "leaves_ms": [
+              1.66450870049,
+              10.2865200702
+            ],
+            "exits_range_ms": [
+              1.66450870049,
+              10.2865200702
+            ],
+            "gross_mJ": 402.203556556,
+            "returned_mJ": 160.368804653,
+            "stored_mJ": 8.57666881959e-06,
+            "angular_mJ": 241.153642357,
+            "viscous_mJ": 0.681100970098,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0297036411684,
+            "load_heat_mJ": 0.0296976178651,
+            "balance_J": -4.40204513466e-14,
+            "min_shear_kPa": 50.77788537,
+            "angle_pp_rad": 0.312798753037,
+            "angle_net_rad": -6.65511290521e-09,
+            "strain_pp": 0.0615385451049
+          },
+          {
+            "peak_mm": 2.38928219321,
+            "trough_mm": -0.0146484592784,
+            "end_um": 21.3166917274,
+            "peak_compression_N": 1.98819476058,
+            "enters_ms": [
+              8.6481015719,
+              10.8490100694
+            ],
+            "leaves_ms": [
+              1.6687648948,
+              10.291997049
+            ],
+            "exits_range_ms": [
+              1.6687648948,
+              10.291997049
+            ],
+            "gross_mJ": 402.203665022,
+            "returned_mJ": 160.368931945,
+            "stored_mJ": -8.86168916026e-09,
+            "angular_mJ": 241.153639896,
+            "viscous_mJ": 0.681093188831,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0296920993343,
+            "load_heat_mJ": 0.0296921116429,
+            "balance_J": -2.33060098997e-14,
+            "min_shear_kPa": 50.7792629232,
+            "angle_pp_rad": 0.31279879049,
+            "angle_net_rad": 8.93701779248e-12,
+            "strain_pp": 0.0615385521988
+          },
+          {
+            "peak_mm": 2.38928220079,
+            "trough_mm": -0.0146484642785,
+            "end_um": 21.3166941304,
+            "peak_compression_N": 1.98819490841,
+            "enters_ms": [
+              8.6481171514,
+              10.8490303639
+            ],
+            "leaves_ms": [
+              1.66862373085,
+              10.2920076727
+            ],
+            "exits_range_ms": [
+              1.66862373085,
+              10.2920076727
+            ],
+            "gross_mJ": 402.20370862,
+            "returned_mJ": 160.368975512,
+            "stored_mJ": -6.26443341645e-11,
+            "angular_mJ": 241.153639905,
+            "viscous_mJ": 0.68109320206,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0296921155272,
+            "load_heat_mJ": 0.0296921155392,
+            "balance_J": 7.78487517505e-14,
+            "min_shear_kPa": 50.779262076,
+            "angle_pp_rad": 0.31279879042,
+            "angle_net_rad": 3.72479824762e-14,
+            "strain_pp": 0.0615385521855
+          }
+        ],
+        "min_shear_kPa": 50.0,
+        "stack": {
+          "layers": 10000,
+          "layer_area_mm2": 100.0,
+          "dielectric_area_m2": 1.0,
+          "metal_nm": 100.0,
+          "total_height_mm": 51.0001,
+          "all_layers_yield_9999": 0.367861046433,
+          "per_layer_for_90pct": 0.999989464004
+        },
+        "last_mm": 2.38928220079,
+        "clears": true,
+        "angular_floor_mJ": 195.686166577,
+        "heat_W": 2.41153639905
+      },
+      {
+        "d_nm": 50.0,
+        "length_mm": 50.0,
+        "P_C_m2": 0.0330331658305,
+        "tau_ms": 5.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.0,
+        "opening_uJ": 0.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_abs_field_MVm": 7.28097216804,
+        "peak_to_peak_angle_deg": 12.9810676696,
+        "cycles": [
+          {
+            "peak_mm": 1.66844545004,
+            "trough_mm": -0.0180726868774,
+            "end_um": -10.3717585203,
+            "peak_compression_N": 1.39096780014,
+            "enters_ms": [
+              10.2731418632
+            ],
+            "leaves_ms": [
+              97.6279211123
+            ],
+            "exits_range_ms": [
+              97.6279211123
+            ],
+            "gross_mJ": 255.502610472,
+            "returned_mJ": 140.21424816,
+            "stored_mJ": -8.7189295826,
+            "angular_mJ": 123.653279547,
+            "viscous_mJ": 0.354012347069,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0152294868321,
+            "load_heat_mJ": 0.0151011382376,
+            "balance_J": 6.53286019031e-15,
+            "min_shear_kPa": 50.0,
+            "angle_pp_rad": 0.226562371259,
+            "angle_net_rad": 0.00554562544787,
+            "strain_pp": 0.0449226055923
+          },
+          {
+            "peak_mm": 1.66857012875,
+            "trough_mm": -0.0181509279199,
+            "end_um": -10.4400972815,
+            "peak_compression_N": 1.39583418157,
+            "enters_ms": [
+              10.3961864649,
+              12.4786138604
+            ],
+            "leaves_ms": [
+              12.0491312302,
+              97.627639825
+            ],
+            "exits_range_ms": [
+              12.0491312302,
+              97.627639825
+            ],
+            "gross_mJ": 259.602327614,
+            "returned_mJ": 135.809838843,
+            "stored_mJ": -2.05144571885e-05,
+            "angular_mJ": 123.43847716,
+            "viscous_mJ": 0.354032125089,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0154107623091,
+            "load_heat_mJ": 0.015409615591,
+            "balance_J": -1.29308456304e-14,
+            "min_shear_kPa": 50.3911005395,
+            "angle_pp_rad": 0.223759375343,
+            "angle_net_rad": 1.46249439781e-08,
+            "strain_pp": 0.0443775089176
+          },
+          {
+            "peak_mm": 1.66857030859,
+            "trough_mm": -0.0181513430191,
+            "end_um": -10.4406550807,
+            "peak_compression_N": 1.39585860088,
+            "enters_ms": [
+              10.397385121,
+              12.4808135575
+            ],
+            "leaves_ms": [
+              12.0493592849,
+              97.6275885019
+            ],
+            "exits_range_ms": [
+              12.0493592849,
+              97.6275885019
+            ],
+            "gross_mJ": 259.602219937,
+            "returned_mJ": 135.809706175,
+            "stored_mJ": -1.09572143026e-07,
+            "angular_mJ": 123.438478852,
+            "viscous_mJ": 0.354035025619,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0154116325932,
+            "load_heat_mJ": 0.0154116262166,
+            "balance_J": -5.10504149804e-12,
+            "min_shear_kPa": 50.3910962198,
+            "angle_pp_rad": 0.223759379982,
+            "angle_net_rad": 7.78217074116e-11,
+            "strain_pp": 0.0443775098201
+          },
+          {
+            "peak_mm": 1.66857030424,
+            "trough_mm": -0.0181513433989,
+            "end_um": -10.4406568954,
+            "peak_compression_N": 1.39585861158,
+            "enters_ms": [
+              10.3973952257,
+              12.4808187625
+            ],
+            "leaves_ms": [
+              12.0493725371,
+              97.6275881217
+            ],
+            "exits_range_ms": [
+              12.0493725371,
+              97.6275881217
+            ],
+            "gross_mJ": 259.602369248,
+            "returned_mJ": 135.809855359,
+            "stored_mJ": -8.94145868457e-11,
+            "angular_mJ": 123.438478856,
+            "viscous_mJ": 0.354035033042,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0154116298085,
+            "load_heat_mJ": 0.0154116298008,
+            "balance_J": 2.55841355046e-14,
+            "min_shear_kPa": 50.3910962073,
+            "angle_pp_rad": 0.223759380006,
+            "angle_net_rad": 6.25055562864e-14,
+            "strain_pp": 0.0443775098248
+          }
+        ],
+        "min_shear_kPa": 50.0,
+        "interlayer_MVm": 155.020868258,
+        "stack": {
+          "layers": 10000,
+          "layer_area_mm2": 100.0,
+          "dielectric_area_m2": 1.0,
+          "metal_nm": 100.0,
+          "total_height_mm": 52.0001,
+          "all_layers_yield_9999": 0.367861046433,
+          "per_layer_for_90pct": 0.999989464004
+        },
+        "last_mm": 1.66857030424,
+        "clears": true,
+        "angular_floor_mJ": 100.136520281,
+        "heat_W": 1.23438478856
+      },
+      {
+        "d_nm": 0.0,
+        "length_mm": 50.0,
+        "P_C_m2": 0.0330331658305,
+        "tau_ms": 5.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.5,
+        "opening_uJ": 0.5,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_abs_field_MVm": 10.0,
+        "peak_to_peak_angle_deg": 18.3671751108,
+        "cycles": [
+          {
+            "peak_mm": 2.38916046635,
+            "trough_mm": -0.00747118820252,
+            "end_um": 21.2958924283,
+            "peak_compression_N": 1.99400414505,
+            "enters_ms": [
+              9.64057306406,
+              11.701991807
+            ],
+            "leaves_ms": [
+              11.0734241657
+            ],
+            "exits_range_ms": [],
+            "gross_mJ": 390.990943475,
+            "returned_mJ": 171.536653043,
+            "stored_mJ": -23.5510471879,
+            "angular_mJ": 242.321024171,
+            "viscous_mJ": 0.684258108732,
+            "opening_mJ": 5.53398891756e-05,
+            "to_load_mJ": 0.0304487457946,
+            "load_heat_mJ": 0.0300410824886,
+            "balance_J": 7.90848975254e-15,
+            "min_shear_kPa": 50.0,
+            "angle_pp_rad": 0.320567415866,
+            "angle_net_rad": 0.015071579167,
+            "strain_pp": 0.0630061229779
+          },
+          {
+            "peak_mm": 2.38874666588,
+            "trough_mm": -0.0330836027111,
+            "end_um": 21.2807324412,
+            "peak_compression_N": 1.97835237048,
+            "enters_ms": [
+              8.4477913392
+            ],
+            "leaves_ms": [
+              1.67850177545
+            ],
+            "exits_range_ms": [],
+            "gross_mJ": 402.195898302,
+            "returned_mJ": 160.368285428,
+            "stored_mJ": 5.80606321354e-06,
+            "angular_mJ": 241.147253073,
+            "viscous_mJ": 0.68033995132,
+            "opening_mJ": 1.40434787305e-05,
+            "to_load_mJ": 0.0293704610424,
+            "load_heat_mJ": 0.0293670340569,
+            "balance_J": 9.14781937863e-16,
+            "min_shear_kPa": 50.687714545,
+            "angle_pp_rad": 0.312793191591,
+            "angle_net_rad": -4.29562882487e-09,
+            "strain_pp": 0.0615374916429
+          },
+          {
+            "peak_mm": 2.38874666573,
+            "trough_mm": -0.0330835766532,
+            "end_um": 21.2807323663,
+            "peak_compression_N": 1.97835234393,
+            "enters_ms": [
+              8.44775795239
+            ],
+            "leaves_ms": [
+              1.66629049691
+            ],
+            "exits_range_ms": [],
+            "gross_mJ": 402.195904382,
+            "returned_mJ": 160.368299062,
+            "stored_mJ": 1.59317004034e-11,
+            "angular_mJ": 241.147250988,
+            "viscous_mJ": 0.680340088399,
+            "opening_mJ": 1.42425097524e-05,
+            "to_load_mJ": 0.0293670426875,
+            "load_heat_mJ": 0.0293670426824,
+            "balance_J": -2.43951973905e-17,
+            "min_shear_kPa": 50.6876817245,
+            "angle_pp_rad": 0.312793190072,
+            "angle_net_rad": -1.15463194561e-14,
+            "strain_pp": 0.0615374913552
+          },
+          {
+            "peak_mm": 2.38874666573,
+            "trough_mm": -0.0330835766579,
+            "end_um": 21.2807323663,
+            "peak_compression_N": 1.97835234372,
+            "enters_ms": [
+              8.44775795855
+            ],
+            "leaves_ms": [
+              1.66629046422
+            ],
+            "exits_range_ms": [],
+            "gross_mJ": 402.195958958,
+            "returned_mJ": 160.368353639,
+            "stored_mJ": 2.77555756156e-14,
+            "angular_mJ": 241.147250988,
+            "viscous_mJ": 0.680340088396,
+            "opening_mJ": 1.42425112525e-05,
+            "to_load_mJ": 0.0293670426804,
+            "load_heat_mJ": 0.0293670426804,
+            "balance_J": 2.88215254192e-15,
+            "min_shear_kPa": 50.6876817241,
+            "angle_pp_rad": 0.312793190072,
+            "angle_net_rad": -2.77555756156e-17,
+            "strain_pp": 0.0615374913552
+          }
+        ],
+        "min_shear_kPa": 50.0,
+        "stack": {
+          "layers": 10000,
+          "layer_area_mm2": 100.0,
+          "dielectric_area_m2": 1.0,
+          "metal_nm": 100.0,
+          "total_height_mm": 51.0001,
+          "all_layers_yield_9999": 0.367861046433,
+          "per_layer_for_90pct": 0.999989464004
+        },
+        "last_mm": 2.38874666573,
+        "clears": false,
+        "angular_floor_mJ": 195.679159511,
+        "heat_W": 2.41147250988
+      },
+      {
+        "d_nm": 0.0,
+        "length_mm": 50.0,
+        "P_C_m2": 0.0,
+        "tau_ms": 5.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.0,
+        "opening_uJ": 0.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_abs_field_MVm": 10.0,
+        "peak_to_peak_angle_deg": 0.000582861241156,
+        "cycles": [
+          {
+            "peak_mm": 0.0,
+            "trough_mm": 0.0,
+            "end_um": 0.0,
+            "peak_compression_N": 0.0,
+            "enters_ms": [],
+            "leaves_ms": [],
+            "exits_range_ms": [],
+            "gross_mJ": 13.2818385074,
+            "returned_mJ": 13.2818379644,
+            "stored_mJ": -3.32079991977e-07,
+            "angular_mJ": 8.72059041282e-07,
+            "viscous_mJ": 2.9403032942e-09,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0,
+            "load_heat_mJ": 0.0,
+            "balance_J": 9.64577842065e-18,
+            "min_shear_kPa": 50.0,
+            "angle_pp_rad": 1.01728475577e-05,
+            "angle_net_rad": 1.55198784851e-06,
+            "strain_pp": 2.03446754617e-06
+          },
+          {
+            "peak_mm": 0.0,
+            "trough_mm": 0.0,
+            "end_um": 0.0,
+            "peak_compression_N": 0.0,
+            "enters_ms": [],
+            "leaves_ms": [],
+            "exits_range_ms": [],
+            "gross_mJ": 13.2818374268,
+            "returned_mJ": 13.2818365638,
+            "stored_mJ": 0.0,
+            "angular_mJ": 8.60084572434e-07,
+            "viscous_mJ": 2.90846398705e-09,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0,
+            "load_heat_mJ": 0.0,
+            "balance_J": 2.94763582201e-17,
+            "min_shear_kPa": 50.0001017336,
+            "angle_pp_rad": 9.33513455698e-06,
+            "angle_net_rad": 1.4727802311e-15,
+            "strain_pp": 1.86693335834e-06
+          },
+          {
+            "peak_mm": 0.0,
+            "trough_mm": 0.0,
+            "end_um": 0.0,
+            "peak_compression_N": 0.0,
+            "enters_ms": [],
+            "leaves_ms": [],
+            "exits_range_ms": [],
+            "gross_mJ": 13.2818378539,
+            "returned_mJ": 13.2818369909,
+            "stored_mJ": 0.0,
+            "angular_mJ": 8.60084572403e-07,
+            "viscous_mJ": 2.9084639725e-09,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0,
+            "load_heat_mJ": 0.0,
+            "balance_J": 1.56438844947e-17,
+            "min_shear_kPa": 50.0001017336,
+            "angle_pp_rad": 9.33513455466e-06,
+            "angle_net_rad": 8.67361737988e-19,
+            "strain_pp": 1.86693335787e-06
+          },
+          {
+            "peak_mm": 0.0,
+            "trough_mm": 0.0,
+            "end_um": 0.0,
+            "peak_compression_N": 0.0,
+            "enters_ms": [],
+            "leaves_ms": [],
+            "exits_range_ms": [],
+            "gross_mJ": 13.281838545,
+            "returned_mJ": 13.281837682,
+            "stored_mJ": 0.0,
+            "angular_mJ": 8.60084572403e-07,
+            "viscous_mJ": 2.9084639725e-09,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0,
+            "load_heat_mJ": 0.0,
+            "balance_J": -8.15005893712e-17,
+            "min_shear_kPa": 50.0001017336,
+            "angle_pp_rad": 9.33513455466e-06,
+            "angle_net_rad": 8.67361737988e-19,
+            "strain_pp": 1.86693335787e-06
+          }
+        ],
+        "min_shear_kPa": 50.0,
+        "stack": {
+          "layers": 10000,
+          "layer_area_mm2": 100.0,
+          "dielectric_area_m2": 1.0,
+          "metal_nm": 100.0,
+          "total_height_mm": 51.0001,
+          "all_layers_yield_9999": 0.367861046433,
+          "per_layer_for_90pct": 0.999989464004
+        },
+        "last_mm": 0.0,
+        "clears": false,
+        "angular_floor_mJ": 1.74289474307e-07,
+        "heat_W": 8.60084572403e-09
+      },
+      {
+        "d_nm": 5.0,
+        "length_mm": 50.0,
+        "P_C_m2": 0.0330331658305,
+        "tau_ms": 5.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.0,
+        "opening_uJ": 0.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_abs_field_MVm": 9.64033943351,
+        "peak_to_peak_angle_deg": 17.636594595,
+        "cycles": [
+          {
+            "peak_mm": 2.29244002923,
+            "trough_mm": -3.06775113809e-15,
+            "end_um": 10.3374852199,
+            "peak_compression_N": 1.90755463044,
+            "enters_ms": [
+              9.84015249972
+            ],
+            "leaves_ms": [],
+            "exits_range_ms": [],
+            "gross_mJ": 371.829002855,
+            "returned_mJ": 168.017575622,
+            "stored_mJ": -20.9833358171,
+            "angular_mJ": 224.16092892,
+            "viscous_mJ": 0.633834131118,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0276763304462,
+            "load_heat_mJ": 0.0274441284107,
+            "balance_J": 7.25558935849e-15,
+            "min_shear_kPa": 50.0,
+            "angle_pp_rad": 0.307816483546,
+            "angle_net_rad": 0.0134022133335,
+            "strain_pp": 0.0605833723136
+          },
+          {
+            "peak_mm": 2.29226296434,
+            "trough_mm": -0.0158337020326,
+            "end_um": 10.2735436031,
+            "peak_compression_N": 1.90629663496,
+            "enters_ms": [
+              8.65390696075,
+              10.7142259435
+            ],
+            "leaves_ms": [
+              1.05905754886,
+              10.4042389856
+            ],
+            "exits_range_ms": [
+              1.05905754886,
+              10.4042389856
+            ],
+            "gross_mJ": 381.811569219,
+            "returned_mJ": 157.976527182,
+            "stored_mJ": -8.84198481099e-06,
+            "angular_mJ": 223.203459767,
+            "viscous_mJ": 0.63159111281,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0274052614736,
+            "load_heat_mJ": 0.0274095684643,
+            "balance_J": 1.56918423568e-13,
+            "min_shear_kPa": 50.700133153,
+            "angle_pp_rad": 0.300927655973,
+            "angle_net_rad": 6.73956168651e-09,
+            "strain_pp": 0.0592760345388
+          },
+          {
+            "peak_mm": 2.29226100317,
+            "trough_mm": -0.0157241813339,
+            "end_um": 10.2732607256,
+            "peak_compression_N": 1.90628965356,
+            "enters_ms": [
+              8.65805120972,
+              10.7139582903
+            ],
+            "leaves_ms": [
+              1.0321550636,
+              10.4119388763
+            ],
+            "exits_range_ms": [
+              1.0321550636,
+              10.4119388763
+            ],
+            "gross_mJ": 381.811665162,
+            "returned_mJ": 157.976610068,
+            "stored_mJ": 1.9762969039e-08,
+            "angular_mJ": 223.203465076,
+            "viscous_mJ": 0.631589998346,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0274078502209,
+            "load_heat_mJ": 0.0274078409093,
+            "balance_J": 5.03939338176e-14,
+            "min_shear_kPa": 50.7007621149,
+            "angle_pp_rad": 0.30092765919,
+            "angle_net_rad": -1.35200461937e-11,
+            "strain_pp": 0.0592760351507
+          },
+          {
+            "peak_mm": 2.29226099383,
+            "trough_mm": -0.0157236198201,
+            "end_um": 10.2732615903,
+            "peak_compression_N": 1.90628936881,
+            "enters_ms": [
+              8.65806274198,
+              10.7139144342
+            ],
+            "leaves_ms": [
+              1.03217570648,
+              10.4119969353
+            ],
+            "exits_range_ms": [
+              1.03217570648,
+              10.4119969353
+            ],
+            "gross_mJ": 381.811709087,
+            "returned_mJ": 157.976654033,
+            "stored_mJ": 1.08496545081e-10,
+            "angular_mJ": 223.203465074,
+            "viscous_mJ": 0.631589979179,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0274078229955,
+            "load_heat_mJ": 0.0274078229424,
+            "balance_J": 7.31164261081e-14,
+            "min_shear_kPa": 50.7007669203,
+            "angle_pp_rad": 0.300927659301,
+            "angle_net_rad": -8.34332603006e-14,
+            "strain_pp": 0.0592760351717
+          }
+        ],
+        "min_shear_kPa": 50.0,
+        "interlayer_MVm": 213.026613248,
+        "stack": {
+          "layers": 10000,
+          "layer_area_mm2": 100.0,
+          "dielectric_area_m2": 1.0,
+          "metal_nm": 100.0,
+          "total_height_mm": 51.1001,
+          "all_layers_yield_9999": 0.367861046433,
+          "per_layer_for_90pct": 0.999989464004
+        },
+        "last_mm": 2.29226099383,
+        "clears": true,
+        "angular_floor_mJ": 181.114912265,
+        "heat_W": 2.23203465074
+      },
+      {
+        "d_nm": 20.0,
+        "length_mm": 50.0,
+        "P_C_m2": 0.0330331658305,
+        "tau_ms": 5.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.0,
+        "opening_uJ": 0.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_abs_field_MVm": 8.70020942756,
+        "peak_to_peak_angle_deg": 15.755108261,
+        "cycles": [
+          {
+            "peak_mm": 2.04160927983,
+            "trough_mm": -0.0123667473243,
+            "end_um": -12.3667473243,
+            "peak_compression_N": 1.6999342734,
+            "enters_ms": [
+              9.97384352656
+            ],
+            "leaves_ms": [
+              99.6070347808
+            ],
+            "exits_range_ms": [
+              99.6070347808
+            ],
+            "gross_mJ": 323.551127693,
+            "returned_mJ": 157.941643915,
+            "stored_mJ": -15.2055669784,
+            "angular_mJ": 180.302628722,
+            "viscous_mJ": 0.512422034104,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0222163100276,
+            "load_heat_mJ": 0.0220857760314,
+            "balance_J": 1.15477289189e-14,
+            "min_shear_kPa": 50.0,
+            "angle_pp_rad": 0.274978479082,
+            "angle_net_rad": 0.00967692901916,
+            "strain_pp": 0.0542978682188
+          },
+          {
+            "peak_mm": 2.0412828153,
+            "trough_mm": -0.0174665172275,
+            "end_um": -12.3164438928,
+            "peak_compression_N": 1.69396741815,
+            "enters_ms": [
+              9.70733886034
+            ],
+            "leaves_ms": [
+              99.5982766375
+            ],
+            "exits_range_ms": [
+              99.5982766375
+            ],
+            "gross_mJ": 330.76198853,
+            "returned_mJ": 150.500561205,
+            "stored_mJ": 4.67661931403e-06,
+            "angular_mJ": 179.750373646,
+            "viscous_mJ": 0.511049001184,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0219069519424,
+            "load_heat_mJ": 0.0219075971517,
+            "balance_J": 4.23109897812e-15,
+            "min_shear_kPa": 50.5420829375,
+            "angle_pp_rad": 0.270039521915,
+            "angle_net_rad": -3.51110851504e-09,
+            "strain_pp": 0.0533503504305
+          },
+          {
+            "peak_mm": 2.04128161719,
+            "trough_mm": -0.0174216356621,
+            "end_um": -12.3162426826,
+            "peak_compression_N": 1.69396942115,
+            "enters_ms": [
+              9.70574587986
+            ],
+            "leaves_ms": [
+              99.5982539458
+            ],
+            "exits_range_ms": [
+              99.5982539458
+            ],
+            "gross_mJ": 330.761894361,
+            "returned_mJ": 150.500471368,
+            "stored_mJ": 5.28620203166e-09,
+            "angular_mJ": 179.75037471,
+            "viscous_mJ": 0.511048277745,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0219072783734,
+            "load_heat_mJ": 0.0219072826878,
+            "balance_J": -2.57838455447e-14,
+            "min_shear_kPa": 50.5422772033,
+            "angle_pp_rad": 0.270039519419,
+            "angle_net_rad": -4.38499236921e-12,
+            "strain_pp": 0.053350349951
+          },
+          {
+            "peak_mm": 2.04128161476,
+            "trough_mm": -0.0174213465228,
+            "end_um": -12.3162429762,
+            "peak_compression_N": 1.69396948599,
+            "enters_ms": [
+              9.70574367023
+            ],
+            "leaves_ms": [
+              99.5982539431
+            ],
+            "exits_range_ms": [
+              99.5982539431
+            ],
+            "gross_mJ": 330.761656675,
+            "returned_mJ": 150.500233676,
+            "stored_mJ": -6.74876821094e-11,
+            "angular_mJ": 179.750374723,
+            "viscous_mJ": 0.51104827563,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.021907281626,
+            "load_heat_mJ": 0.0219072816127,
+            "balance_J": 2.14312075031e-14,
+            "min_shear_kPa": 50.5422790939,
+            "angle_pp_rad": 0.270039519423,
+            "angle_net_rad": 4.24660306919e-14,
+            "strain_pp": 0.0533503499517
+          }
+        ],
+        "min_shear_kPa": 50.0,
+        "interlayer_MVm": 189.372830384,
+        "stack": {
+          "layers": 10000,
+          "layer_area_mm2": 100.0,
+          "dielectric_area_m2": 1.0,
+          "metal_nm": 100.0,
+          "total_height_mm": 51.4001,
+          "all_layers_yield_9999": 0.367861046433,
+          "per_layer_for_90pct": 0.999989464004
+        },
+        "last_mm": 2.04128161476,
+        "clears": true,
+        "angular_floor_mJ": 145.8426841,
+        "heat_W": 1.79750374723
+      },
+      {
+        "d_nm": 0.0,
+        "length_mm": 25.0,
+        "P_C_m2": 0.0330331658305,
+        "tau_ms": 5.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.0,
+        "opening_uJ": 0.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_abs_field_MVm": 10.0,
+        "peak_to_peak_angle_deg": 18.475303281,
+        "cycles": [
+          {
+            "peak_mm": 1.25014335135,
+            "trough_mm": -0.0142888922366,
+            "end_um": -13.142147474,
+            "peak_compression_N": 1.04110722634,
+            "enters_ms": [
+              12.2701756508
+            ],
+            "leaves_ms": [
+              98.2500394861
+            ],
+            "exits_range_ms": [
+              98.2500394861
+            ],
+            "gross_mJ": 393.598519361,
+            "returned_mJ": 172.094927127,
+            "stored_mJ": -23.8375400336,
+            "angular_mJ": 245.13598456,
+            "viscous_mJ": 0.205147707879,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.00868684077586,
+            "load_heat_mJ": 0.00860257430744,
+            "balance_J": 4.66618930994e-15,
+            "min_shear_kPa": 50.0,
+            "angle_pp_rad": 0.322454584777,
+            "angle_net_rad": 0.0152611504977,
+            "strain_pp": 0.0633666199751
+          },
+          {
+            "peak_mm": 1.2500027588,
+            "trough_mm": -0.0142065695504,
+            "end_um": -13.0680452466,
+            "peak_compression_N": 1.04325912618,
+            "enters_ms": [
+              11.886196787,
+              13.7966322405
+            ],
+            "leaves_ms": [
+              13.7717705219,
+              98.2416627352
+            ],
+            "exits_range_ms": [
+              13.7717705219,
+              98.2416627352
+            ],
+            "gross_mJ": 404.963575335,
+            "returned_mJ": 160.810487858,
+            "stored_mJ": 1.36513392257e-05,
+            "angular_mJ": 243.948617839,
+            "viscous_mJ": 0.204455986882,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.00872651539517,
+            "load_heat_mJ": 0.00872748302873,
+            "balance_J": -8.91534025424e-15,
+            "min_shear_kPa": 50.5159860135,
+            "angle_pp_rad": 0.314593952851,
+            "angle_net_rad": -1.0510796955e-08,
+            "strain_pp": 0.0618816210477
+          },
+          {
+            "peak_mm": 1.25000223989,
+            "trough_mm": -0.0142067053246,
+            "end_um": -13.0682076564,
+            "peak_compression_N": 1.04324044095,
+            "enters_ms": [
+              11.8865142239
+            ],
+            "leaves_ms": [
+              98.2416517313
+            ],
+            "exits_range_ms": [
+              98.2416517313
+            ],
+            "gross_mJ": 404.963558542,
+            "returned_mJ": 160.81048972,
+            "stored_mJ": -4.434044798e-08,
+            "angular_mJ": 243.948614619,
+            "viscous_mJ": 0.204454247505,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.00872597526349,
+            "load_heat_mJ": 0.00872597365858,
+            "balance_J": 4.07773315982e-14,
+            "min_shear_kPa": 50.5158007001,
+            "angle_pp_rad": 0.314593948409,
+            "angle_net_rad": 3.35760863557e-11,
+            "strain_pp": 0.0618816202064
+          },
+          {
+            "peak_mm": 1.25000223926,
+            "trough_mm": -0.0142067053808,
+            "end_um": -13.0682075573,
+            "peak_compression_N": 1.04324047725,
+            "enters_ms": [
+              11.8865159783
+            ],
+            "leaves_ms": [
+              98.2416518282
+            ],
+            "exits_range_ms": [
+              98.2416518282
+            ],
+            "gross_mJ": 404.963381465,
+            "returned_mJ": 160.810312586,
+            "stored_mJ": 7.28028748398e-11,
+            "angular_mJ": 243.948614628,
+            "viscous_mJ": 0.204454251526,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.00872597632864,
+            "load_heat_mJ": 0.00872597632803,
+            "balance_J": -2.39868888641e-15,
+            "min_shear_kPa": 50.5157996901,
+            "angle_pp_rad": 0.314593948412,
+            "angle_net_rad": -5.40678612992e-14,
+            "strain_pp": 0.061881620207
+          }
+        ],
+        "min_shear_kPa": 50.0,
+        "stack": {
+          "layers": 5000,
+          "layer_area_mm2": 200.0,
+          "dielectric_area_m2": 1.0,
+          "metal_nm": 100.0,
+          "total_height_mm": 25.5001,
+          "all_layers_yield_9999": 0.606515495625,
+          "per_layer_for_90pct": 0.999978928119
+        },
+        "last_mm": 1.25000223926,
+        "clears": true,
+        "angular_floor_mJ": 197.938704755,
+        "heat_W": 2.43948614628
+      },
+      {
+        "d_nm": 0.0,
+        "length_mm": 35.0,
+        "P_C_m2": 0.0330331658305,
+        "tau_ms": 5.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.0,
+        "opening_uJ": 0.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_abs_field_MVm": 10.0,
+        "peak_to_peak_angle_deg": 18.4387085521,
+        "cycles": [
+          {
+            "peak_mm": 1.7435182604,
+            "trough_mm": -0.00631723169146,
+            "end_um": -6.31723169146,
+            "peak_compression_N": 1.45196223958,
+            "enters_ms": [
+              10.8977633572
+            ],
+            "leaves_ms": [
+              99.9522250876
+            ],
+            "exits_range_ms": [
+              99.9522250876
+            ],
+            "gross_mJ": 392.715533501,
+            "returned_mJ": 171.904658954,
+            "stored_mJ": -23.7460492151,
+            "angular_mJ": 244.178229397,
+            "viscous_mJ": 0.378694365114,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0163137583645,
+            "load_heat_mJ": 0.0162112317076,
+            "balance_J": 6.29541991454e-16,
+            "min_shear_kPa": 50.0,
+            "angle_pp_rad": 0.321815889595,
+            "angle_net_rad": 0.0152006644621,
+            "strain_pp": 0.0632446603078
+          },
+          {
+            "peak_mm": 1.74344450831,
+            "trough_mm": -0.0150884582509,
+            "end_um": -6.32873851729,
+            "peak_compression_N": 1.44815335831,
+            "enters_ms": [
+              10.6499970651
+            ],
+            "leaves_ms": [
+              99.954470353
+            ],
+            "exits_range_ms": [
+              99.954470353
+            ],
+            "gross_mJ": 404.033401947,
+            "returned_mJ": 160.659721144,
+            "stored_mJ": 3.57112669991e-06,
+            "angular_mJ": 242.996683717,
+            "viscous_mJ": 0.376993515271,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0160938019037,
+            "load_heat_mJ": 0.0160930198934,
+            "balance_J": 2.21773554382e-16,
+            "min_shear_kPa": 50.6597334026,
+            "angle_pp_rad": 0.313985448941,
+            "angle_net_rad": -2.64227872915e-09,
+            "strain_pp": 0.0617653804178
+          },
+          {
+            "peak_mm": 1.74344353196,
+            "trough_mm": -0.0151446927751,
+            "end_um": -6.32879171856,
+            "peak_compression_N": 1.44814628451,
+            "enters_ms": [
+              10.65095321
+            ],
+            "leaves_ms": [
+              99.9544839553
+            ],
+            "exits_range_ms": [
+              99.9544839553
+            ],
+            "gross_mJ": 404.033346457,
+            "returned_mJ": 160.659672142,
+            "stored_mJ": -2.16856810287e-08,
+            "angular_mJ": 242.996680432,
+            "viscous_mJ": 0.376993905568,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0160933002156,
+            "load_heat_mJ": 0.0160933022434,
+            "balance_J": -4.04710986945e-15,
+            "min_shear_kPa": 50.6596494566,
+            "angle_pp_rad": 0.31398545086,
+            "angle_net_rad": 1.63727642555e-11,
+            "strain_pp": 0.0617653807811
+          },
+          {
+            "peak_mm": 1.74344353346,
+            "trough_mm": -0.0151445552101,
+            "end_um": -6.32879141802,
+            "peak_compression_N": 1.44814633353,
+            "enters_ms": [
+              10.650953729
+            ],
+            "leaves_ms": [
+              99.9544838856
+            ],
+            "exits_range_ms": [
+              99.9544838856
+            ],
+            "gross_mJ": 404.033472502,
+            "returned_mJ": 160.659798152,
+            "stored_mJ": 3.59157148466e-11,
+            "angular_mJ": 242.996680443,
+            "viscous_mJ": 0.376993906316,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.016093302187,
+            "load_heat_mJ": 0.0160933021883,
+            "balance_J": -9.49069382111e-14,
+            "min_shear_kPa": 50.6596490384,
+            "angle_pp_rad": 0.313985450848,
+            "angle_net_rad": -2.772782004e-14,
+            "strain_pp": 0.0617653807788
+          }
+        ],
+        "min_shear_kPa": 50.0,
+        "stack": {
+          "layers": 7000,
+          "layer_area_mm2": 142.857142857,
+          "dielectric_area_m2": 1.0,
+          "metal_nm": 100.0,
+          "total_height_mm": 35.7001,
+          "all_layers_yield_9999": 0.496567922451,
+          "per_layer_for_90pct": 0.999984948611
+        },
+        "last_mm": 1.74344353346,
+        "clears": true,
+        "angular_floor_mJ": 197.173726688,
+        "heat_W": 2.42996680443
+      },
+      {
+        "d_nm": 0.0,
+        "length_mm": 50.0,
+        "P_C_m2": 0.0330331658305,
+        "tau_ms": 1.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.0,
+        "opening_uJ": 0.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_abs_field_MVm": 10.0,
+        "peak_to_peak_angle_deg": 18.7941140846,
+        "cycles": [
+          {
+            "peak_mm": 2.44627684739,
+            "trough_mm": -0.0251607894608,
+            "end_um": 20.7549106639,
+            "peak_compression_N": 2.0392060571,
+            "enters_ms": [
+              7.30235830498
+            ],
+            "leaves_ms": [
+              95.4631914553
+            ],
+            "exits_range_ms": [
+              95.4631914553
+            ],
+            "gross_mJ": 310.654550042,
+            "returned_mJ": 258.185589429,
+            "stored_mJ": -1.07597028872,
+            "angular_mJ": 52.8000648061,
+            "viscous_mJ": 0.74486609545,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0324676772239,
+            "load_heat_mJ": 0.0322817744044,
+            "balance_J": 2.00172994499e-14,
+            "min_shear_kPa": 50.0,
+            "angle_pp_rad": 0.328019170772,
+            "angle_net_rad": 0.000659716780706,
+            "strain_pp": 0.0644271059097
+          },
+          {
+            "peak_mm": 2.44617895786,
+            "trough_mm": -0.0252345748598,
+            "end_um": 20.795583189,
+            "peak_compression_N": 2.04487464944,
+            "enters_ms": [
+              7.73054926262,
+              9.66967520944
+            ],
+            "leaves_ms": [
+              9.35321165286,
+              95.4478820903
+            ],
+            "exits_range_ms": [
+              9.35321165286,
+              95.4478820903
+            ],
+            "gross_mJ": 311.206944768,
+            "returned_mJ": 257.663001011,
+            "stored_mJ": -1.8886514408e-05,
+            "angular_mJ": 52.7986237976,
+            "viscous_mJ": 0.745338845726,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0326998326635,
+            "load_heat_mJ": 0.032698725782,
+            "balance_J": -1.13203608813e-13,
+            "min_shear_kPa": 50.2580903399,
+            "angle_pp_rad": 0.327714581808,
+            "angle_net_rad": 1.27308133757e-08,
+            "strain_pp": 0.0643697161514
+          },
+          {
+            "peak_mm": 2.44617749684,
+            "trough_mm": -0.0252340815526,
+            "end_um": 20.795113944,
+            "peak_compression_N": 2.04487699218,
+            "enters_ms": [
+              7.73236877271,
+              9.67044875437
+            ],
+            "leaves_ms": [
+              9.35580677279,
+              95.4477933125
+            ],
+            "exits_range_ms": [
+              9.35580677279,
+              95.4477933125
+            ],
+            "gross_mJ": 311.207002995,
+            "returned_mJ": 257.663039927,
+            "stored_mJ": -3.46275563778e-07,
+            "angular_mJ": 52.7986243279,
+            "viscous_mJ": 0.745339078052,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0326989523204,
+            "load_heat_mJ": 0.0326989595713,
+            "balance_J": 8.11102270418e-12,
+            "min_shear_kPa": 50.2580912824,
+            "angle_pp_rad": 0.327714614279,
+            "angle_net_rad": 2.08453143635e-10,
+            "strain_pp": 0.0643697222689
+          },
+          {
+            "peak_mm": 2.44617749267,
+            "trough_mm": -0.025234080079,
+            "end_um": 20.7951125558,
+            "peak_compression_N": 2.04487699648,
+            "enters_ms": [
+              7.73236565358,
+              9.67045090058
+            ],
+            "leaves_ms": [
+              9.3558121507,
+              95.4477930606
+            ],
+            "exits_range_ms": [
+              9.3558121507,
+              95.4477930606
+            ],
+            "gross_mJ": 311.207010962,
+            "returned_mJ": 257.663047563,
+            "stored_mJ": -9.98007232411e-10,
+            "angular_mJ": 52.798624328,
+            "viscous_mJ": 0.745339072084,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0326989539194,
+            "load_heat_mJ": 0.0326989539411,
+            "balance_J": -9.414777985e-14,
+            "min_shear_kPa": 50.2580912855,
+            "angle_pp_rad": 0.327714614162,
+            "angle_net_rad": 6.00131055961e-13,
+            "strain_pp": 0.0643697222469
+          }
+        ],
+        "min_shear_kPa": 50.0,
+        "stack": {
+          "layers": 10000,
+          "layer_area_mm2": 100.0,
+          "dielectric_area_m2": 1.0,
+          "metal_nm": 100.0,
+          "total_height_mm": 51.0001,
+          "all_layers_yield_9999": 0.367861046433,
+          "per_layer_for_90pct": 0.999989464004
+        },
+        "last_mm": 2.44617749267,
+        "clears": true,
+        "angular_floor_mJ": 42.958747334,
+        "heat_W": 0.52798624328
+      },
+      {
+        "d_nm": 0.0,
+        "length_mm": 50.0,
+        "P_C_m2": 0.0330331658305,
+        "tau_ms": 20.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.0,
+        "opening_uJ": 0.0,
+        "width_um": 20.0,
+        "fine": false,
+        "peak_abs_field_MVm": 10.0,
+        "peak_to_peak_angle_deg": 15.2616132288,
+        "cycles": [
+          {
+            "peak_mm": 1.93795832043,
+            "trough_mm": 0.0,
+            "end_um": 657.473623145,
+            "peak_compression_N": 1.60956592855,
+            "enters_ms": [
+              14.2106389764
+            ],
+            "leaves_ms": [],
+            "exits_range_ms": [],
+            "gross_mJ": 403.505571464,
+            "returned_mJ": 52.9157523506,
+            "stored_mJ": -114.165241736,
+            "angular_mJ": 464.425554492,
+            "viscous_mJ": 0.329506357237,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.194235486041,
+            "load_heat_mJ": 0.0142473291823,
+            "balance_J": 3.81227167889e-15,
+            "min_shear_kPa": 50.0,
+            "angle_pp_rad": 0.26241024034,
+            "angle_net_rad": 0.0993133904021,
+            "strain_pp": 0.0517162722714
+          },
+          {
+            "peak_mm": 1.96830624779,
+            "trough_mm": 0.357355135724,
+            "end_um": 662.642300086,
+            "peak_compression_N": 1.62906096023,
+            "enters_ms": [],
+            "leaves_ms": [],
+            "exits_range_ms": [],
+            "gross_mJ": 435.390907253,
+            "returned_mJ": 22.3262584672,
+            "stored_mJ": -0.428839269338,
+            "angular_mJ": 413.198083389,
+            "viscous_mJ": 0.295404665867,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.015681364502,
+            "load_heat_mJ": 0.0128365868806,
+            "balance_J": 4.44522890719e-16,
+            "min_shear_kPa": 57.5084704943,
+            "angle_pp_rad": 0.204856909955,
+            "angle_net_rad": 0.000657368084473,
+            "strain_pp": 0.0406811402889
+          },
+          {
+            "peak_mm": 1.9685091652,
+            "trough_mm": 0.359794696526,
+            "end_um": 662.675986126,
+            "peak_compression_N": 1.62920723745,
+            "enters_ms": [],
+            "leaves_ms": [],
+            "exits_range_ms": [],
+            "gross_mJ": 435.726268023,
+            "returned_mJ": 22.2390494401,
+            "stored_mJ": -0.00278427854822,
+            "angular_mJ": 413.194584015,
+            "viscous_mJ": 0.29541884661,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0128562756444,
+            "load_heat_mJ": 0.0128376813437,
+            "balance_J": 1.71293101231e-15,
+            "min_shear_kPa": 57.5516121907,
+            "angle_pp_rad": 0.204561744435,
+            "angle_net_rad": 4.28994086513e-06,
+            "strain_pp": 0.0406235477506
+          },
+          {
+            "peak_mm": 1.96851048789,
+            "trough_mm": 0.359810554484,
+            "end_um": 662.676205631,
+            "peak_compression_N": 1.62920826485,
+            "enters_ms": [],
+            "leaves_ms": [],
+            "exits_range_ms": [],
+            "gross_mJ": 435.72845881,
+            "returned_mJ": 22.2384823274,
+            "stored_mJ": -1.81681789335e-05,
+            "angular_mJ": 413.1945757,
+            "viscous_mJ": 0.295418950304,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0128378097483,
+            "load_heat_mJ": 0.0128376886314,
+            "balance_J": -6.54532851529e-16,
+            "min_shear_kPa": 57.5518932868,
+            "angle_pp_rad": 0.204559820839,
+            "angle_net_rad": 2.79939854353e-08,
+            "strain_pp": 0.0406231723902
+          }
+        ],
+        "min_shear_kPa": 50.0,
+        "stack": {
+          "layers": 10000,
+          "layer_area_mm2": 100.0,
+          "dielectric_area_m2": 1.0,
+          "metal_nm": 100.0,
+          "total_height_mm": 51.0001,
+          "all_layers_yield_9999": 0.367861046433,
+          "per_layer_for_90pct": 0.999989464004
+        },
+        "last_mm": 1.96851048789,
+        "clears": false,
+        "angular_floor_mJ": 334.757716602,
+        "heat_W": 4.131945757
+      }
+    ],
+    "fine": [
+      {
+        "d_nm": 0.0,
+        "length_mm": 50.0,
+        "P_C_m2": 0.0330331658305,
+        "tau_ms": 5.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.0,
+        "opening_uJ": 0.0,
+        "width_um": 20.0,
+        "fine": true,
+        "peak_abs_field_MVm": 10.0,
+        "peak_to_peak_angle_deg": 18.367176829,
+        "cycles": [
+          {
+            "peak_mm": 2.3887532767,
+            "trough_mm": 0.0,
+            "end_um": 21.2549150909,
+            "peak_compression_N": 1.98826492517,
+            "enters_ms": [
+              9.79930130774
+            ],
+            "leaves_ms": [],
+            "exits_range_ms": [],
+            "gross_mJ": 390.990920055,
+            "returned_mJ": 171.536639378,
+            "stored_mJ": -23.5505449995,
+            "angular_mJ": 242.32105598,
+            "viscous_mJ": 0.683769697093,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0300592395026,
+            "load_heat_mJ": 0.0296506882032,
+            "balance_J": -5.05238212378e-17,
+            "min_shear_kPa": 50.0,
+            "angle_pp_rad": 0.320567421248,
+            "angle_net_rad": 0.0150715776894,
+            "strain_pp": 0.0630061240066
+          },
+          {
+            "peak_mm": 2.38928598193,
+            "trough_mm": -0.0148165434544,
+            "end_um": 21.3173039821,
+            "peak_compression_N": 1.98830464432,
+            "enters_ms": [
+              8.64806915626,
+              10.8564326004
+            ],
+            "leaves_ms": [
+              1.66450873788,
+              10.2865201952
+            ],
+            "exits_range_ms": [
+              1.66450873788,
+              10.2865201952
+            ],
+            "gross_mJ": 402.203567084,
+            "returned_mJ": 160.36881518,
+            "stored_mJ": 8.57668519538e-06,
+            "angular_mJ": 241.153642357,
+            "viscous_mJ": 0.681100970038,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.029703641122,
+            "load_heat_mJ": 0.0296976178119,
+            "balance_J": -3.1099471956e-14,
+            "min_shear_kPa": 50.777885375,
+            "angle_pp_rad": 0.312798779171,
+            "angle_net_rad": -6.65512414622e-09,
+            "strain_pp": 0.0615385500759
+          },
+          {
+            "peak_mm": 2.38928219321,
+            "trough_mm": -0.0146484590545,
+            "end_um": 21.3166916271,
+            "peak_compression_N": 1.98821070425,
+            "enters_ms": [
+              8.64810157674,
+              10.8490100265
+            ],
+            "leaves_ms": [
+              1.66876485735,
+              10.2919970863
+            ],
+            "exits_range_ms": [
+              1.66876485735,
+              10.2919970863
+            ],
+            "gross_mJ": 402.203631818,
+            "returned_mJ": 160.368898742,
+            "stored_mJ": -8.86260509425e-09,
+            "angular_mJ": 241.153639896,
+            "viscous_mJ": 0.681093188795,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0296920992975,
+            "load_heat_mJ": 0.0296921116062,
+            "balance_J": -5.42664871372e-15,
+            "min_shear_kPa": 50.7792605973,
+            "angle_pp_rad": 0.312798816563,
+            "angle_net_rad": 8.93762841514e-12,
+            "strain_pp": 0.0615385571582
+          },
+          {
+            "peak_mm": 2.3892822006,
+            "trough_mm": -0.0146484532572,
+            "end_um": 21.3166940046,
+            "peak_compression_N": 1.98821087543,
+            "enters_ms": [
+              8.64811718473,
+              10.8490299576
+            ],
+            "leaves_ms": [
+              1.66862370555,
+              10.2920080376
+            ],
+            "exits_range_ms": [
+              1.66862370555,
+              10.2920080376
+            ],
+            "gross_mJ": 402.203619202,
+            "returned_mJ": 160.368886095,
+            "stored_mJ": -6.35047570086e-11,
+            "angular_mJ": 241.153639905,
+            "viscous_mJ": 0.681093201636,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0296921151765,
+            "load_heat_mJ": 0.0296921151893,
+            "balance_J": 4.63865057476e-15,
+            "min_shear_kPa": 50.7792598827,
+            "angle_pp_rad": 0.312798816496,
+            "angle_net_rad": 3.79973830178e-14,
+            "strain_pp": 0.0615385571454
+          }
+        ],
+        "min_shear_kPa": 50.0,
+        "stack": {
+          "layers": 10000,
+          "layer_area_mm2": 100.0,
+          "dielectric_area_m2": 1.0,
+          "metal_nm": 100.0,
+          "total_height_mm": 51.0001,
+          "all_layers_yield_9999": 0.367861046433,
+          "per_layer_for_90pct": 0.999989464004
+        },
+        "last_mm": 2.3892822006,
+        "clears": true,
+        "angular_floor_mJ": 195.686199202,
+        "heat_W": 2.41153639905
+      },
+      {
+        "d_nm": 50.0,
+        "length_mm": 50.0,
+        "P_C_m2": 0.0330331658305,
+        "tau_ms": 5.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.0,
+        "opening_uJ": 0.0,
+        "width_um": 20.0,
+        "fine": true,
+        "peak_abs_field_MVm": 7.28097269303,
+        "peak_to_peak_angle_deg": 12.9810676696,
+        "cycles": [
+          {
+            "peak_mm": 1.66844545009,
+            "trough_mm": -0.0180728525774,
+            "end_um": -10.3717583654,
+            "peak_compression_N": 1.39096780054,
+            "enters_ms": [
+              10.2731418632
+            ],
+            "leaves_ms": [
+              97.627921127
+            ],
+            "exits_range_ms": [
+              97.627921127
+            ],
+            "gross_mJ": 255.50260409,
+            "returned_mJ": 140.214241778,
+            "stored_mJ": -8.71892958257,
+            "angular_mJ": 123.653279547,
+            "viscous_mJ": 0.354012347075,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0152294868295,
+            "load_heat_mJ": 0.0151011382367,
+            "balance_J": 1.39504293534e-15,
+            "min_shear_kPa": 50.0,
+            "angle_pp_rad": 0.226562371259,
+            "angle_net_rad": 0.00554562544785,
+            "strain_pp": 0.0449226055923
+          },
+          {
+            "peak_mm": 1.66857034938,
+            "trough_mm": -0.0181513640858,
+            "end_um": -10.4400965881,
+            "peak_compression_N": 1.39583715334,
+            "enters_ms": [
+              10.3961864621,
+              12.4786138461
+            ],
+            "leaves_ms": [
+              12.0491312381,
+              97.6276398504
+            ],
+            "exits_range_ms": [
+              12.0491312381,
+              97.6276398504
+            ],
+            "gross_mJ": 259.602316692,
+            "returned_mJ": 135.809827921,
+            "stored_mJ": -2.05142871301e-05,
+            "angular_mJ": 123.43847716,
+            "viscous_mJ": 0.35403212507,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0154107622703,
+            "load_heat_mJ": 0.0154096155608,
+            "balance_J": 1.03758147907e-15,
+            "min_shear_kPa": 50.3911005451,
+            "angle_pp_rad": 0.223759378711,
+            "angle_net_rad": 1.46248241017e-08,
+            "strain_pp": 0.044377509573
+          },
+          {
+            "peak_mm": 1.66857037823,
+            "trough_mm": -0.0181517819008,
+            "end_um": -10.4406534391,
+            "peak_compression_N": 1.39585849861,
+            "enters_ms": [
+              10.3973851582,
+              12.4808065171
+            ],
+            "leaves_ms": [
+              12.0493653393,
+              97.6275885562
+            ],
+            "exits_range_ms": [
+              12.0493653393,
+              97.6275885562
+            ],
+            "gross_mJ": 259.602338408,
+            "returned_mJ": 135.809824648,
+            "stored_mJ": -1.09326492304e-07,
+            "angular_mJ": 123.438478851,
+            "viscous_mJ": 0.354035018069,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.015411626613,
+            "load_heat_mJ": 0.0154116202508,
+            "balance_J": 6.70362203248e-16,
+            "min_shear_kPa": 50.3910962332,
+            "angle_pp_rad": 0.223759383375,
+            "angle_net_rad": 7.76459729845e-11,
+            "strain_pp": 0.0443775104804
+          },
+          {
+            "peak_mm": 1.66857037592,
+            "trough_mm": -0.0181517839874,
+            "end_um": -10.4406568116,
+            "peak_compression_N": 1.3958586121,
+            "enters_ms": [
+              10.3973951966,
+              12.4808187751
+            ],
+            "leaves_ms": [
+              12.0493725324,
+              97.6275881477
+            ],
+            "exits_range_ms": [
+              12.0493725324,
+              97.6275881477
+            ],
+            "gross_mJ": 259.602338333,
+            "returned_mJ": 135.809824445,
+            "stored_mJ": -5.40387179448e-10,
+            "angular_mJ": 123.438478856,
+            "viscous_mJ": 0.354035033028,
+            "opening_mJ": 0.0,
+            "to_load_mJ": 0.0154116298195,
+            "load_heat_mJ": 0.015411629787,
+            "balance_J": 2.85557168189e-15,
+            "min_shear_kPa": 50.3910962078,
+            "angle_pp_rad": 0.223759383399,
+            "angle_net_rad": 3.83276743676e-13,
+            "strain_pp": 0.0443775104851
+          }
+        ],
+        "min_shear_kPa": 50.0,
+        "interlayer_MVm": 155.020868258,
+        "stack": {
+          "layers": 10000,
+          "layer_area_mm2": 100.0,
+          "dielectric_area_m2": 1.0,
+          "metal_nm": 100.0,
+          "total_height_mm": 52.0001,
+          "all_layers_yield_9999": 0.367861046433,
+          "per_layer_for_90pct": 0.999989464004
+        },
+        "last_mm": 1.66857037592,
+        "clears": true,
+        "angular_floor_mJ": 100.136523318,
+        "heat_W": 1.23438478856
+      },
+      {
+        "d_nm": 0.0,
+        "length_mm": 50.0,
+        "P_C_m2": 0.0330331658305,
+        "tau_ms": 5.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.5,
+        "opening_uJ": 0.5,
+        "width_um": 20.0,
+        "fine": true,
+        "peak_abs_field_MVm": 10.0,
+        "peak_to_peak_angle_deg": 18.3671758422,
+        "cycles": [
+          {
+            "peak_mm": 2.38916119225,
+            "trough_mm": -0.00747118819927,
+            "end_um": 21.2958925996,
+            "peak_compression_N": 1.99400414561,
+            "enters_ms": [
+              9.64057306404,
+              11.7019918106
+            ],
+            "leaves_ms": [
+              11.0734241656
+            ],
+            "exits_range_ms": [],
+            "gross_mJ": 390.990928423,
+            "returned_mJ": 171.536637991,
+            "stored_mJ": -23.5510471879,
+            "angular_mJ": 242.321024171,
+            "viscous_mJ": 0.684258108745,
+            "opening_mJ": 5.53398885651e-05,
+            "to_load_mJ": 0.0304487457938,
+            "load_heat_mJ": 0.0300410824845,
+            "balance_J": -1.67845593756e-16,
+            "min_shear_kPa": 50.0,
+            "angle_pp_rad": 0.320567430223,
+            "angle_net_rad": 0.015071579167,
+            "strain_pp": 0.0630061257221
+          },
+          {
+            "peak_mm": 2.38874684636,
+            "trough_mm": -0.0330838069612,
+            "end_um": 21.2807325068,
+            "peak_compression_N": 1.97835406535,
+            "enters_ms": [
+              8.44779134079
+            ],
+            "leaves_ms": [
+              1.67850181757
+            ],
+            "exits_range_ms": [],
+            "gross_mJ": 402.195903367,
+            "returned_mJ": 160.368290493,
+            "stored_mJ": 5.80606163147e-06,
+            "angular_mJ": 241.147253073,
+            "viscous_mJ": 0.680339951322,
+            "opening_mJ": 1.40434792031e-05,
+            "to_load_mJ": 0.0293704610412,
+            "load_heat_mJ": 0.0293670340584,
+            "balance_J": -2.25793638924e-17,
+            "min_shear_kPa": 50.687714545,
+            "angle_pp_rad": 0.312793204357,
+            "angle_net_rad": -4.29562713178e-09,
+            "strain_pp": 0.061537494083
+          },
+          {
+            "peak_mm": 2.38874684616,
+            "trough_mm": -0.0330837810869,
+            "end_um": 21.2807324313,
+            "peak_compression_N": 1.97835403775,
+            "enters_ms": [
+              8.44775795481
+            ],
+            "leaves_ms": [
+              1.66629051459
+            ],
+            "exits_range_ms": [],
+            "gross_mJ": 402.195896804,
+            "returned_mJ": 160.368291485,
+            "stored_mJ": 1.53765888911e-11,
+            "angular_mJ": 241.147250988,
+            "viscous_mJ": 0.680340088398,
+            "opening_mJ": 1.424251146e-05,
+            "to_load_mJ": 0.0293670426869,
+            "load_heat_mJ": 0.0293670426816,
+            "balance_J": 8.80924879526e-16,
+            "min_shear_kPa": 50.6876817242,
+            "angle_pp_rad": 0.312793202838,
+            "angle_net_rad": -1.12132525487e-14,
+            "strain_pp": 0.0615374937953
+          },
+          {
+            "peak_mm": 2.38874684616,
+            "trough_mm": -0.0330837810886,
+            "end_um": 21.2807324314,
+            "peak_compression_N": 1.97835403773,
+            "enters_ms": [
+              8.44775795573
+            ],
+            "leaves_ms": [
+              1.66629048172
+            ],
+            "exits_range_ms": [],
+            "gross_mJ": 402.195893156,
+            "returned_mJ": 160.368287837,
+            "stored_mJ": -1.94289029309e-13,
+            "angular_mJ": 241.147250988,
+            "viscous_mJ": 0.680340088398,
+            "opening_mJ": 1.42425117404e-05,
+            "to_load_mJ": 0.0293670426813,
+            "load_heat_mJ": 0.0293670426813,
+            "balance_J": -9.9884619917e-16,
+            "min_shear_kPa": 50.6876817241,
+            "angle_pp_rad": 0.312793202838,
+            "angle_net_rad": 1.38777878078e-16,
+            "strain_pp": 0.0615374937953
+          }
+        ],
+        "min_shear_kPa": 50.0,
+        "stack": {
+          "layers": 10000,
+          "layer_area_mm2": 100.0,
+          "dielectric_area_m2": 1.0,
+          "metal_nm": 100.0,
+          "total_height_mm": 51.0001,
+          "all_layers_yield_9999": 0.367861046433,
+          "per_layer_for_90pct": 0.999989464004
+        },
+        "last_mm": 2.38874684616,
+        "clears": false,
+        "angular_floor_mJ": 195.679175483,
+        "heat_W": 2.41147250988
+      }
+    ]
+  }
+}

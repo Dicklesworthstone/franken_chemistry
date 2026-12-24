@@ -1,0 +1,2454 @@
+{
+  "schema": "quiet.shoulder.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "SHOULDER_FORECAST.md": "2970dc1cbdf36fe3e41cc8cf2d2bb11faa329d5072e50b140f9733dc3955140f",
+    "dwell.json": "f1c38089505e6d5e1eb4b987ea24e2b0f4d35e539b3a2cdaac079deb4683ad8d",
+    "challenge.json": "b64977ea582eefebc3a15bd2b24a2f93e8dbd3f6a007aa77ac7d2d810f07dfde"
+  },
+  "Q29": {
+    "score": {
+      "peak": true,
+      "no_late": false,
+      "inside": true,
+      "out": false,
+      "change": true
+    },
+    "cases": [
+      {
+        "law": "blank",
+        "profile": "hold",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.0,
+        "loss_uJ": 0.0,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 1.01517348503,
+            "peak_time_ms": 24.95,
+            "entries_ms": [
+              8.545
+            ],
+            "last_compression_ms": 36.42,
+            "last_interaction_ms": 36.42,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -2.87747785803,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.54300230984
+            ],
+            "departures_ms": [
+              36.4238165591
+            ],
+            "exits_ms": [
+              36.4238165591
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": 45.2888087516
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.84670735354,
+            "peak_time_ms": 25.38,
+            "entries_ms": [
+              7.295,
+              50.885
+            ],
+            "last_compression_ms": 51.945,
+            "last_interaction_ms": 51.945,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.0536136315225,
+            "residual_um": -4.07870683369,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              7.29385745478,
+              50.8808896481
+            ],
+            "departures_ms": [
+              37.0160897457,
+              51.9456641775
+            ],
+            "exits_ms": [
+              37.0160897457,
+              51.9456641775
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -12.1565448278
+          }
+        ],
+        "gross_mJ": 27.5577325302,
+        "returned_mJ": 26.5956723852,
+        "heat_mJ": 0.962047147147,
+        "opening_uJ": 0.0,
+        "remaining_nJ": 12.997843889,
+        "residual_J": 2.71394574156e-16,
+        "terminal": [
+          -4.02721537878e-06,
+          -0.000213597885707,
+          -4.07870683369e-06,
+          0.00245429020941
+        ],
+        "passive": {
+          "adhesion_uJ": 0.0,
+          "loss_uJ": 0.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -3.99742542725,
+          "total_nJ": 12.997843889,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      },
+      {
+        "law": "blank",
+        "profile": "shoulder",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.0,
+        "loss_uJ": 0.0,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.96743878394,
+            "peak_time_ms": 24.715,
+            "entries_ms": [
+              8.545
+            ],
+            "last_compression_ms": 38.24,
+            "last_interaction_ms": 38.24,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -0.511849305388,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.54300230984
+            ],
+            "departures_ms": [
+              38.2402703547
+            ],
+            "exits_ms": [
+              38.2402703547
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": 58.6105395708
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.75776460438,
+            "peak_time_ms": 24.155,
+            "entries_ms": [
+              7.285
+            ],
+            "last_compression_ms": 38.31,
+            "last_interaction_ms": 38.31,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": 0.0932371925459,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              7.2837653352
+            ],
+            "departures_ms": [
+              38.314558592
+            ],
+            "exits_ms": [
+              38.314558592
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": 22.2532949925
+          }
+        ],
+        "gross_mJ": 27.5579498147,
+        "returned_mJ": 26.7991361513,
+        "heat_mJ": 0.758810212329,
+        "opening_uJ": 0.0,
+        "remaining_nJ": 3.45100659858,
+        "residual_J": 1.64144973563e-15,
+        "terminal": [
+          -1.98099147614e-06,
+          0.000339689459399,
+          9.32371925459e-08,
+          -0.00211210506862
+        ],
+        "passive": {
+          "adhesion_uJ": 0.0,
+          "loss_uJ": 0.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -4.10371143343,
+          "total_nJ": 3.45100659858,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      },
+      {
+        "law": "blank",
+        "profile": "scaled",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.0,
+        "loss_uJ": 0.0,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.981584644597,
+            "peak_time_ms": 25.055,
+            "entries_ms": [
+              8.625
+            ],
+            "last_compression_ms": 36.4,
+            "last_interaction_ms": 36.4,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -2.52878227227,
+            "actual_peak_uC": 73.7646845935,
+            "hits_ms": [
+              8.62083975696
+            ],
+            "departures_ms": [
+              36.4015514224
+            ],
+            "exits_ms": [
+              36.4015514224
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": 51.3870236888
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.78467853284,
+            "peak_time_ms": 25.47,
+            "entries_ms": [
+              7.365,
+              50.95
+            ],
+            "last_compression_ms": 51.995,
+            "last_interaction_ms": 51.995,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.0501378783096,
+            "residual_um": -4.38842939019,
+            "actual_peak_uC": 98.3529127914,
+            "hits_ms": [
+              7.36415091087,
+              50.9466603564
+            ],
+            "departures_ms": [
+              37.0927813173,
+              51.9957998122
+            ],
+            "exits_ms": [
+              37.0927813173,
+              51.9957998122
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -11.6252947725
+          }
+        ],
+        "gross_mJ": 26.7093899854,
+        "returned_mJ": 25.8084121661,
+        "heat_mJ": 0.900964712406,
+        "opening_uJ": 0.0,
+        "remaining_nJ": 13.1071648035,
+        "residual_J": -1.82922830242e-13,
+        "terminal": [
+          -3.87779257729e-06,
+          -0.000193370356641,
+          -4.38842939019e-06,
+          0.0021357948756
+        ],
+        "passive": {
+          "adhesion_uJ": 0.0,
+          "loss_uJ": 0.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -3.97446815936,
+          "total_nJ": 13.1071648035,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      },
+      {
+        "law": "A",
+        "profile": "hold",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 1.01570517136,
+            "peak_time_ms": 24.885,
+            "entries_ms": [
+              8.485,
+              10.42,
+              46.04
+            ],
+            "last_compression_ms": 47.13,
+            "last_interaction_ms": 47.47,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.145700347956,
+            "residual_um": -1.7645344792,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.48337068438,
+              10.4150743103,
+              46.0399095615
+            ],
+            "departures_ms": [
+              9.93772626266,
+              36.3449193347,
+              47.1311069662
+            ],
+            "exits_ms": [
+              40.8982665716,
+              47.4736511716
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -23.6737504371
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.84837625213,
+            "peak_time_ms": 25.335,
+            "entries_ms": [
+              7.22,
+              9.08,
+              48.95,
+              50.745
+            ],
+            "last_compression_ms": 55.645,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 2,
+            "post_charge_peak_N": 0.0213623097833,
+            "residual_um": -31.921218284,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              7.21587018237,
+              9.07678457994,
+              48.9482371754,
+              50.7428575235
+            ],
+            "departures_ms": [
+              8.66086073205,
+              36.9929515118,
+              49.9219235925,
+              55.6462744727
+            ],
+            "exits_ms": [
+              37.9999214024
+            ],
+            "inside_at_end": true,
+            "min_clearance_um": -6.5825193568
+          }
+        ],
+        "gross_mJ": 27.5582054593,
+        "returned_mJ": 26.588849974,
+        "heat_mJ": 0.966977212358,
+        "opening_uJ": 1.67377807264,
+        "remaining_nJ": 704.494863432,
+        "residual_J": -4.31230222683e-15,
+        "terminal": [
+          6.40871291544e-05,
+          -0.000110261771037,
+          -3.1921218284e-05,
+          -1.1663931666e-05
+        ],
+        "passive": {
+          "adhesion_uJ": 0.5,
+          "loss_uJ": 0.5,
+          "damping_Ns_m": 1.0,
+          "terminal_s": 0.800417371922,
+          "total_nJ": 704.494863432,
+          "saddle_margin_nJ": 122.542056622,
+          "inward_um": 12.6950998076,
+          "outcome": "trapped"
+        }
+      },
+      {
+        "law": "A",
+        "profile": "shoulder",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.969109081266,
+            "peak_time_ms": 24.695,
+            "entries_ms": [
+              8.485,
+              10.42
+            ],
+            "last_compression_ms": 38.165,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -29.0334362163,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.48337068438,
+              10.4150743103
+            ],
+            "departures_ms": [
+              9.93772626266,
+              38.1656015576
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": 1.48282143283
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.77252010896,
+            "peak_time_ms": 24.455,
+            "entries_ms": [
+              5.04,
+              45.915
+            ],
+            "last_compression_ms": 49.025,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.00394456287355,
+            "residual_um": -28.9487577074,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              5.03620213269,
+              45.9142818054
+            ],
+            "departures_ms": [
+              38.5152988188,
+              49.0267447284
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": -2.13448247942
+          }
+        ],
+        "gross_mJ": 27.5607148098,
+        "returned_mJ": 26.7945363479,
+        "heat_mJ": 0.765223232863,
+        "opening_uJ": 0.254768588902,
+        "remaining_nJ": 700.460343309,
+        "residual_J": 7.2963817029e-14,
+        "terminal": [
+          6.70581750342e-05,
+          0.000603185189713,
+          -2.89487577074e-05,
+          0.000442491187386
+        ],
+        "passive": {
+          "adhesion_uJ": 0.5,
+          "loss_uJ": 0.5,
+          "damping_Ns_m": 1.0,
+          "terminal_s": 0.800346637077,
+          "total_nJ": 700.460343309,
+          "saddle_margin_nJ": 126.576576745,
+          "inward_um": 12.6936851107,
+          "outcome": "trapped"
+        }
+      },
+      {
+        "law": "A",
+        "profile": "scaled",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.98229041591,
+            "peak_time_ms": 24.99,
+            "entries_ms": [
+              8.56,
+              10.5,
+              46.26
+            ],
+            "last_compression_ms": 47.375,
+            "last_interaction_ms": 47.745,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.143489079325,
+            "residual_um": -1.20221836736,
+            "actual_peak_uC": 73.7646845935,
+            "hits_ms": [
+              8.55966464259,
+              10.4960675758,
+              46.2592595688
+            ],
+            "departures_ms": [
+              10.0133046206,
+              36.3071420263,
+              47.3765505057
+            ],
+            "exits_ms": [
+              41.3211994005,
+              47.7496267395
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -23.4336121947
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.78658104405,
+            "peak_time_ms": 25.43,
+            "entries_ms": [
+              7.285,
+              9.15,
+              45.49,
+              51.53
+            ],
+            "last_compression_ms": 52.7,
+            "last_interaction_ms": 53.275,
+            "post_charge_contacts": 2,
+            "post_charge_peak_N": 0.115890336504,
+            "residual_um": -1.45260899269,
+            "actual_peak_uC": 98.3529127914,
+            "hits_ms": [
+              7.28396313869,
+              9.14819826766,
+              45.4852138399,
+              51.5261005863
+            ],
+            "departures_ms": [
+              8.73059575892,
+              37.1172426796,
+              45.8715031846,
+              52.7043343474
+            ],
+            "exits_ms": [
+              38.1368868888,
+              47.0844021538,
+              53.2764471554
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -20.3231717973
+          }
+        ],
+        "gross_mJ": 26.7098001903,
+        "returned_mJ": 25.801484909,
+        "heat_mJ": 0.905902425942,
+        "opening_uJ": 2.40494346115,
+        "remaining_nJ": 7.91197091064,
+        "residual_J": 1.15543622076e-14,
+        "terminal": [
+          -6.10417602473e-06,
+          -0.000127571967581,
+          -1.45260899269e-06,
+          0.000824250428581
+        ],
+        "passive": {
+          "adhesion_uJ": 0.5,
+          "loss_uJ": 0.5,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -4.2325783516,
+          "total_nJ": 7.91197091064,
+          "saddle_margin_nJ": 819.124949144,
+          "inward_um": -87.9648146629,
+          "outcome": "excluded"
+        }
+      },
+      {
+        "law": "B",
+        "profile": "hold",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.25,
+        "loss_uJ": 1.0,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 1.01566321511,
+            "peak_time_ms": 24.925,
+            "entries_ms": [
+              8.51,
+              10.39,
+              45.12,
+              47.495,
+              50.495
+            ],
+            "last_compression_ms": 51.86,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 3,
+            "post_charge_peak_N": 0.0375897687936,
+            "residual_um": -27.4311932536,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.5092586593,
+              10.3887092191,
+              45.1191620657,
+              47.4927837777,
+              50.490208202
+            ],
+            "departures_ms": [
+              10.0696137101,
+              36.3613835486,
+              46.9448868576,
+              49.6221799018,
+              51.8612368603
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": -9.59414862867
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.85991058999,
+            "peak_time_ms": 25.395,
+            "entries_ms": [
+              4.855,
+              44.835,
+              50.375
+            ],
+            "last_compression_ms": 51.39,
+            "last_interaction_ms": 51.715,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.254834756832,
+            "residual_um": -4.05820999514,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              4.85039156027,
+              44.8331868936,
+              50.3724589872
+            ],
+            "departures_ms": [
+              36.7925021041,
+              45.8198314021,
+              51.3932310712
+            ],
+            "exits_ms": [
+              39.1400915769,
+              46.0154716539,
+              51.7159148336
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -34.3662738471
+          }
+        ],
+        "gross_mJ": 27.5604788611,
+        "returned_mJ": 26.5808718717,
+        "heat_mJ": 0.975977786257,
+        "opening_uJ": 3.61129708228,
+        "remaining_nJ": 17.9059457779,
+        "residual_J": 5.85546573756e-14,
+        "terminal": [
+          -3.18675456591e-06,
+          0.000626208776476,
+          -4.05820999514e-06,
+          0.00387494235585
+        ],
+        "passive": {
+          "adhesion_uJ": 0.25,
+          "loss_uJ": 1.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -3.95642722854,
+          "total_nJ": 17.9059457779,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      },
+      {
+        "law": "B",
+        "profile": "shoulder",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.25,
+        "loss_uJ": 1.0,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.968257017901,
+            "peak_time_ms": 24.715,
+            "entries_ms": [
+              8.51,
+              10.39
+            ],
+            "last_compression_ms": 38.215,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -27.0722626499,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.5092586593,
+              10.3887092191
+            ],
+            "departures_ms": [
+              10.0696137101,
+              38.2171165214
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": 2.71620104688
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.77114523221,
+            "peak_time_ms": 24.41,
+            "entries_ms": [
+              4.89,
+              45.46,
+              48.41
+            ],
+            "last_compression_ms": 49.66,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 2,
+            "post_charge_peak_N": 0.00457143261432,
+            "residual_um": -26.9821512555,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              4.88830807042,
+              45.4579959345,
+              48.4089038239
+            ],
+            "departures_ms": [
+              38.5219474276,
+              47.7014812641,
+              49.6622246767
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": -2.35502155981
+          }
+        ],
+        "gross_mJ": 27.56015007,
+        "returned_mJ": 26.794580008,
+        "heat_mJ": 0.764231956133,
+        "opening_uJ": 0.447730735159,
+        "remaining_nJ": 890.37516901,
+        "residual_J": 2.52940512841e-15,
+        "terminal": [
+          6.46234420933e-05,
+          0.000425394217547,
+          -2.69821512555e-05,
+          0.000485955864499
+        ],
+        "passive": {
+          "adhesion_uJ": 0.25,
+          "loss_uJ": 1.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": 0.580279667441,
+          "total_nJ": 890.37516901,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      },
+      {
+        "law": "B",
+        "profile": "scaled",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.25,
+        "loss_uJ": 1.0,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.982141413825,
+            "peak_time_ms": 25.03,
+            "entries_ms": [
+              8.59,
+              10.475,
+              45.14,
+              47.525,
+              50.615
+            ],
+            "last_compression_ms": 51.84,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 3,
+            "post_charge_peak_N": 0.0336974721702,
+            "residual_um": -27.4180136312,
+            "actual_peak_uC": 73.7646845935,
+            "hits_ms": [
+              8.58615890767,
+              10.4712908725,
+              45.1360261863,
+              47.5248793165,
+              50.6101827758
+            ],
+            "departures_ms": [
+              10.1459033549,
+              36.3539371148,
+              46.9953848298,
+              49.6852987567,
+              51.8416490599
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": -8.91986376437
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.79789555327,
+            "peak_time_ms": 25.4,
+            "entries_ms": [
+              4.905,
+              44.875,
+              50.455
+            ],
+            "last_compression_ms": 51.47,
+            "last_interaction_ms": 51.815,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.250185400363,
+            "residual_um": -4.50103148474,
+            "actual_peak_uC": 98.3529127914,
+            "hits_ms": [
+              4.90343512091,
+              44.8715476795,
+              50.453271175
+            ],
+            "departures_ms": [
+              36.7906282104,
+              45.8633558567,
+              51.4703277214
+            ],
+            "exits_ms": [
+              39.216617476,
+              46.0633019146,
+              51.819378155
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -33.9469932684
+          }
+        ],
+        "gross_mJ": 26.7117756139,
+        "returned_mJ": 25.7941201597,
+        "heat_mJ": 0.914084103428,
+        "opening_uJ": 3.55473222613,
+        "remaining_nJ": 16.6185305431,
+        "residual_J": 8.23543896843e-14,
+        "terminal": [
+          -3.11045643213e-06,
+          0.000583299010669,
+          -4.50103148474e-06,
+          0.00315203294536
+        ],
+        "passive": {
+          "adhesion_uJ": 0.25,
+          "loss_uJ": 1.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -3.93047124737,
+          "total_nJ": 16.6185305431,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      }
+    ],
+    "sensitivity": [
+      {
+        "law": "blank",
+        "profile": "shoulder",
+        "gap_um": 90.0,
+        "damping_Ns_m": 0.9,
+        "adhesion_uJ": 0.0,
+        "loss_uJ": 0.0,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.977859018111,
+            "peak_time_ms": 24.53,
+            "entries_ms": [
+              8.27
+            ],
+            "last_compression_ms": 37.94,
+            "last_interaction_ms": 37.94,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -0.723665018679,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.26587643722
+            ],
+            "departures_ms": [
+              37.9431738157
+            ],
+            "exits_ms": [
+              37.9431738157
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": 43.4532613077
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.76965469134,
+            "peak_time_ms": 24.03,
+            "entries_ms": [
+              7.05,
+              45.755
+            ],
+            "last_compression_ms": 46.555,
+            "last_interaction_ms": 46.555,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.0062458515142,
+            "residual_um": -0.789662754827,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              7.04823402151,
+              45.7532736592
+            ],
+            "departures_ms": [
+              37.9336245247,
+              46.5595247609
+            ],
+            "exits_ms": [
+              37.9336245247,
+              46.5595247609
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -2.8997091746
+          }
+        ],
+        "gross_mJ": 27.5521292629,
+        "returned_mJ": 26.8470711888,
+        "heat_mJ": 0.705051609468,
+        "opening_uJ": 0.0,
+        "remaining_nJ": 6.46463599631,
+        "residual_J": 1.02196020083e-14,
+        "terminal": [
+          -3.90408576163e-06,
+          0.00059023750343,
+          -7.89662754827e-07,
+          -0.00196403425763
+        ]
+      },
+      {
+        "law": "blank",
+        "profile": "shoulder",
+        "gap_um": 100.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.0,
+        "loss_uJ": 0.0,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.912227523396,
+            "peak_time_ms": 25.265,
+            "entries_ms": [
+              8.92
+            ],
+            "last_compression_ms": 40.715,
+            "last_interaction_ms": 40.715,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": 0.884615864211,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.91525844665
+            ],
+            "departures_ms": [
+              40.7164989175
+            ],
+            "exits_ms": [
+              40.7164989175
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": 93.5892539783
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.65466632069,
+            "peak_time_ms": 24.65,
+            "entries_ms": [
+              7.605
+            ],
+            "last_compression_ms": 41.52,
+            "last_interaction_ms": 41.52,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": 1.12209885748,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              7.60210200813
+            ],
+            "departures_ms": [
+              41.5204528959
+            ],
+            "exits_ms": [
+              41.5204528959
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": 87.1104915821
+          }
+        ],
+        "gross_mJ": 27.7749377032,
+        "returned_mJ": 26.5822261305,
+        "heat_mJ": 1.19271009319,
+        "opening_uJ": 0.0,
+        "remaining_nJ": 1.47942858825,
+        "residual_J": 2.24612658109e-14,
+        "terminal": [
+          -6.45297041905e-08,
+          3.49098734988e-05,
+          1.12209885748e-06,
+          0.00137924560213
+        ],
+        "passive": {
+          "adhesion_uJ": 0.0,
+          "loss_uJ": 0.0,
+          "damping_Ns_m": 2.0,
+          "terminal_s": -4.05933142808,
+          "total_nJ": 1.47942858825,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      },
+      {
+        "law": "blank",
+        "profile": "shoulder",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.0,
+        "loss_uJ": 0.0,
+        "width_um": 10.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.96743878394,
+            "peak_time_ms": 24.715,
+            "entries_ms": [
+              8.545
+            ],
+            "last_compression_ms": 38.24,
+            "last_interaction_ms": 38.24,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -0.511849305388,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.54300230984
+            ],
+            "departures_ms": [
+              38.2402703547
+            ],
+            "exits_ms": [
+              38.2402703547
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": 58.6105395708
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.75776460438,
+            "peak_time_ms": 24.155,
+            "entries_ms": [
+              7.285
+            ],
+            "last_compression_ms": 38.31,
+            "last_interaction_ms": 38.31,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": 0.0932371925459,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              7.2837653352
+            ],
+            "departures_ms": [
+              38.314558592
+            ],
+            "exits_ms": [
+              38.314558592
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": 22.2532949925
+          }
+        ],
+        "gross_mJ": 27.5579498147,
+        "returned_mJ": 26.7991361513,
+        "heat_mJ": 0.758810212329,
+        "opening_uJ": 0.0,
+        "remaining_nJ": 3.45100659858,
+        "residual_J": 1.64144973563e-15,
+        "terminal": [
+          -1.98099147614e-06,
+          0.000339689459399,
+          9.32371925459e-08,
+          -0.00211210506862
+        ],
+        "passive": {
+          "adhesion_uJ": 0.0,
+          "loss_uJ": 0.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -9.20742286687,
+          "total_nJ": 3.45100659858,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      },
+      {
+        "law": "A",
+        "profile": "shoulder",
+        "gap_um": 90.0,
+        "damping_Ns_m": 0.9,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.979520076691,
+            "peak_time_ms": 24.495,
+            "entries_ms": [
+              8.195,
+              10.14
+            ],
+            "last_compression_ms": 37.855,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -26.0706383472,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.19460587451,
+              10.1370956831
+            ],
+            "departures_ms": [
+              9.66031369089,
+              37.8583992511
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": 0.466667865815
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.78730256723,
+            "peak_time_ms": 24.395,
+            "entries_ms": [
+              4.8,
+              44.6
+            ],
+            "last_compression_ms": 49.915,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0212029543599,
+            "residual_um": -25.6768246337,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              4.797054601,
+              44.5986040152
+            ],
+            "departures_ms": [
+              38.243076923,
+              49.9169340186
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": -6.54974298075
+          }
+        ],
+        "gross_mJ": 27.5569003577,
+        "returned_mJ": 26.8426447464,
+        "heat_mJ": 0.713493975446,
+        "opening_uJ": 0.284685206266,
+        "remaining_nJ": 476.950586953,
+        "residual_J": -3.46884227631e-15,
+        "terminal": [
+          6.09006219983e-05,
+          0.00103260494942,
+          -2.56768246337e-05,
+          0.00102321843519
+        ]
+      },
+      {
+        "law": "A",
+        "profile": "shoulder",
+        "gap_um": 100.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.913881739264,
+            "peak_time_ms": 25.24,
+            "entries_ms": [
+              8.845,
+              10.805
+            ],
+            "last_compression_ms": 40.625,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -28.8079860578,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.84289737379,
+              10.8037886225
+            ],
+            "departures_ms": [
+              10.2976034103,
+              40.6289540823
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": 2.7648478778
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.65745180618,
+            "peak_time_ms": 24.9,
+            "entries_ms": [
+              5.245
+            ],
+            "last_compression_ms": 41.2,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -28.7996143237,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              5.24404668724
+            ],
+            "departures_ms": [
+              41.2036554441
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": 1.95238200206
+          }
+        ],
+        "gross_mJ": 27.7629873311,
+        "returned_mJ": 26.5800685536,
+        "heat_mJ": 1.18193506718,
+        "opening_uJ": 0.284989851045,
+        "remaining_nJ": 698.720502594,
+        "residual_J": -5.35429579464e-15,
+        "terminal": [
+          6.72425834373e-05,
+          -3.45637615035e-05,
+          -2.87996143237e-05,
+          -3.15998877049e-05
+        ],
+        "passive": {
+          "adhesion_uJ": 0.5,
+          "loss_uJ": 0.5,
+          "damping_Ns_m": 2.0,
+          "terminal_s": 0.802109888048,
+          "total_nJ": 698.720502594,
+          "saddle_margin_nJ": 128.31641746,
+          "inward_um": 12.7289501302,
+          "outcome": "trapped"
+        }
+      },
+      {
+        "law": "A",
+        "profile": "shoulder",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 10.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.969282554737,
+            "peak_time_ms": 24.64,
+            "entries_ms": [
+              8.515,
+              10.32,
+              38.665
+            ],
+            "last_compression_ms": 39.42,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -29.6763557006,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.51476981167,
+              10.3191881073,
+              38.6612389822
+            ],
+            "departures_ms": [
+              9.9721106902,
+              38.0910201952,
+              39.4240661017
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": 0.3531851932
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.77311392852,
+            "peak_time_ms": 24.465,
+            "entries_ms": [
+              4.93,
+              39.205,
+              45.64,
+              49.62
+            ],
+            "last_compression_ms": 50.29,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 2,
+            "post_charge_peak_N": 0.00661257601358,
+            "residual_um": -29.0606340343,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              4.92638780159,
+              39.2030226473,
+              45.6357261796,
+              49.6179473144
+            ],
+            "departures_ms": [
+              38.5190451313,
+              39.3908818002,
+              49.0721255174,
+              50.2929807964
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": -3.01213054899
+          }
+        ],
+        "gross_mJ": 27.5608937746,
+        "returned_mJ": 26.7943367378,
+        "heat_mJ": 0.765586284523,
+        "opening_uJ": 0.234674993562,
+        "remaining_nJ": 736.077299103,
+        "residual_J": 1.52798708575e-16,
+        "terminal": [
+          7.00535863052e-05,
+          0.00069541911837,
+          -2.90606340343e-05,
+          0.00067862472175
+        ],
+        "passive": {
+          "adhesion_uJ": 0.5,
+          "loss_uJ": 0.5,
+          "damping_Ns_m": 1.0,
+          "terminal_s": 0.911422033949,
+          "total_nJ": 736.077299103,
+          "saddle_margin_nJ": 280.691836253,
+          "inward_um": 8.29349410905,
+          "outcome": "trapped"
+        }
+      },
+      {
+        "law": "B",
+        "profile": "shoulder",
+        "gap_um": 90.0,
+        "damping_Ns_m": 0.9,
+        "adhesion_uJ": 0.25,
+        "loss_uJ": 1.0,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.978745877045,
+            "peak_time_ms": 24.525,
+            "entries_ms": [
+              8.23,
+              10.11
+            ],
+            "last_compression_ms": 37.915,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -24.2365631215,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.22503897283,
+              10.1054539898
+            ],
+            "departures_ms": [
+              9.81303998663,
+              37.9164206353
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": 0.525468827915
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.78603874901,
+            "peak_time_ms": 24.385,
+            "entries_ms": [
+              4.705,
+              44.185
+            ],
+            "last_compression_ms": 49.545,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0177590362123,
+            "residual_um": -23.7747116261,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              4.70171915548,
+              44.1806098556
+            ],
+            "departures_ms": [
+              38.2418510641,
+              49.5461431507
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": -5.81977597905
+          }
+        ],
+        "gross_mJ": 27.5563572391,
+        "returned_mJ": 26.8426783431,
+        "heat_mJ": 0.712508431524,
+        "opening_uJ": 0.490000616822,
+        "remaining_nJ": 680.464167191,
+        "residual_J": -2.45499028126e-13,
+        "terminal": [
+          5.90133330633e-05,
+          0.000758348340683,
+          -2.37747116261e-05,
+          0.000796689997848
+        ]
+      },
+      {
+        "law": "B",
+        "profile": "shoulder",
+        "gap_um": 100.0,
+        "damping_Ns_m": 2.0,
+        "adhesion_uJ": 0.25,
+        "loss_uJ": 1.0,
+        "width_um": 20.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.91302453376,
+            "peak_time_ms": 25.265,
+            "entries_ms": [
+              8.875,
+              10.785
+            ],
+            "last_compression_ms": 40.685,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -27.1469590505,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.87371606285,
+              10.784562878
+            ],
+            "departures_ms": [
+              10.4406865605,
+              40.6858126856
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": 5.75199163698
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.65672093718,
+            "peak_time_ms": 24.855,
+            "entries_ms": [
+              5.075
+            ],
+            "last_compression_ms": 41.235,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -27.359944657,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              5.07457218373
+            ],
+            "departures_ms": [
+              41.2368848401
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": 2.82312746149
+          }
+        ],
+        "gross_mJ": 27.7630912686,
+        "returned_mJ": 26.5801528777,
+        "heat_mJ": 1.18153377209,
+        "opening_uJ": 0.516551888935,
+        "remaining_nJ": 888.066890832,
+        "residual_J": 4.6837916075e-15,
+        "terminal": [
+          6.39633333391e-05,
+          -7.06218185579e-05,
+          -2.7359944657e-05,
+          -9.28237678442e-06
+        ],
+        "passive": {
+          "adhesion_uJ": 0.25,
+          "loss_uJ": 1.0,
+          "damping_Ns_m": 2.0,
+          "terminal_s": 0.566163899801,
+          "total_nJ": 888.066890832,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      },
+      {
+        "law": "B",
+        "profile": "shoulder",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.25,
+        "loss_uJ": 1.0,
+        "width_um": 10.0,
+        "dt_us": 5,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.968316870818,
+            "peak_time_ms": 24.7,
+            "entries_ms": [
+              8.53,
+              10.35
+            ],
+            "last_compression_ms": 38.19,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -29.3085902423,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.52701756167,
+              10.3497118161
+            ],
+            "departures_ms": [
+              10.089529919,
+              38.1933436891
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": 0.729441719186
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.77287924961,
+            "peak_time_ms": 24.46,
+            "entries_ms": [
+              4.965,
+              45.595
+            ],
+            "last_compression_ms": 49.105,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.00553784962772,
+            "residual_um": -28.7770058105,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              4.96273079328,
+              45.5908537824
+            ],
+            "departures_ms": [
+              38.5183610819,
+              49.1059179199
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": -2.67621363101
+          }
+        ],
+        "gross_mJ": 27.5608722074,
+        "returned_mJ": 26.7943673727,
+        "heat_mJ": 0.765290758225,
+        "opening_uJ": 0.240997180319,
+        "remaining_nJ": 973.079264834,
+        "residual_J": -1.92589457701e-16,
+        "terminal": [
+          6.92144293038e-05,
+          0.000612442416368,
+          -2.87770058105e-05,
+          0.000577565072684
+        ],
+        "passive": {
+          "adhesion_uJ": 0.25,
+          "loss_uJ": 1.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": 0.799143511431,
+          "total_nJ": 973.079264834,
+          "saddle_margin_nJ": 54.1355816594,
+          "inward_um": 6.11514086552,
+          "outcome": "trapped"
+        }
+      }
+    ],
+    "coarse": [
+      {
+        "law": "blank",
+        "profile": "hold",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.0,
+        "loss_uJ": 0.0,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 1.01517348509,
+            "peak_time_ms": 24.95,
+            "entries_ms": [
+              8.55
+            ],
+            "last_compression_ms": 36.42,
+            "last_interaction_ms": 36.42,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -2.87747776428,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.54300230984
+            ],
+            "departures_ms": [
+              36.4238165366
+            ],
+            "exits_ms": [
+              36.4238165366
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": 45.2890648339
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.84670735344,
+            "peak_time_ms": 25.38,
+            "entries_ms": [
+              7.3,
+              50.89
+            ],
+            "last_compression_ms": 51.94,
+            "last_interaction_ms": 51.94,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.0536106586447,
+            "residual_um": -4.07871036552,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              7.29385745647,
+              50.880887397
+            ],
+            "departures_ms": [
+              37.016090634,
+              51.9456628939
+            ],
+            "exits_ms": [
+              37.016090634,
+              51.9456628939
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -12.1560954364
+          }
+        ],
+        "gross_mJ": 27.5577325302,
+        "returned_mJ": 26.5956723474,
+        "heat_mJ": 0.96204717001,
+        "opening_uJ": 0.0,
+        "remaining_nJ": 12.9979209602,
+        "residual_J": 1.4945786064e-11,
+        "terminal": [
+          -4.02722361135e-06,
+          -0.000213591687627,
+          -4.07871036552e-06,
+          0.00245431679642
+        ],
+        "passive": {
+          "adhesion_uJ": 0.0,
+          "loss_uJ": 0.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -3.99742566229,
+          "total_nJ": 12.9979209602,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      },
+      {
+        "law": "blank",
+        "profile": "shoulder",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.0,
+        "loss_uJ": 0.0,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.967437832104,
+            "peak_time_ms": 24.71,
+            "entries_ms": [
+              8.55
+            ],
+            "last_compression_ms": 38.24,
+            "last_interaction_ms": 38.24,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -0.511849311552,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.54300230984
+            ],
+            "departures_ms": [
+              38.2402704015
+            ],
+            "exits_ms": [
+              38.2402704015
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": 58.61053848
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.75776456587,
+            "peak_time_ms": 24.16,
+            "entries_ms": [
+              7.29
+            ],
+            "last_compression_ms": 38.31,
+            "last_interaction_ms": 38.31,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": 0.0932373658699,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              7.28376533397
+            ],
+            "departures_ms": [
+              38.3145582301
+            ],
+            "exits_ms": [
+              38.3145582301
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": 22.2532889994
+          }
+        ],
+        "gross_mJ": 27.5579498147,
+        "returned_mJ": 26.7991361511,
+        "heat_mJ": 0.758810212505,
+        "opening_uJ": 0.0,
+        "remaining_nJ": 3.45100724451,
+        "residual_J": 9.89606627805e-14,
+        "terminal": [
+          -1.98099156249e-06,
+          0.000339689479697,
+          9.32373658699e-08,
+          -0.00211210530993
+        ],
+        "passive": {
+          "adhesion_uJ": 0.0,
+          "loss_uJ": 0.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -4.10371144642,
+          "total_nJ": 3.45100724451,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      },
+      {
+        "law": "blank",
+        "profile": "scaled",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.0,
+        "loss_uJ": 0.0,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.981584050242,
+            "peak_time_ms": 25.05,
+            "entries_ms": [
+              8.63
+            ],
+            "last_compression_ms": 36.4,
+            "last_interaction_ms": 36.4,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -2.52878223202,
+            "actual_peak_uC": 73.7646845935,
+            "hits_ms": [
+              8.62083975696
+            ],
+            "departures_ms": [
+              36.4015514462
+            ],
+            "exits_ms": [
+              36.4015514462
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": 51.3870461026
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.78467853271,
+            "peak_time_ms": 25.47,
+            "entries_ms": [
+              7.37,
+              50.95
+            ],
+            "last_compression_ms": 51.99,
+            "last_interaction_ms": 51.99,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.0501305415498,
+            "residual_um": -4.38842938774,
+            "actual_peak_uC": 98.3529127914,
+            "hits_ms": [
+              7.36415091167,
+              50.9466603462
+            ],
+            "departures_ms": [
+              37.0927813116,
+              51.9957998023
+            ],
+            "exits_ms": [
+              37.0927813116,
+              51.9957998023
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -11.6241606456
+          }
+        ],
+        "gross_mJ": 26.7093899854,
+        "returned_mJ": 25.8084121659,
+        "heat_mJ": 0.900964712429,
+        "opening_uJ": 0.0,
+        "remaining_nJ": 13.1071649733,
+        "residual_J": -6.1743318211e-14,
+        "terminal": [
+          -3.87779261799e-06,
+          -0.000193370325313,
+          -4.38842938774e-06,
+          0.00213579495853
+        ],
+        "passive": {
+          "adhesion_uJ": 0.0,
+          "loss_uJ": 0.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -3.97446816151,
+          "total_nJ": 13.1071649733,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      },
+      {
+        "law": "A",
+        "profile": "hold",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 1.01570413231,
+            "peak_time_ms": 24.89,
+            "entries_ms": [
+              8.49,
+              10.42,
+              46.04
+            ],
+            "last_compression_ms": 47.13,
+            "last_interaction_ms": 47.47,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.145700349387,
+            "residual_um": -1.76453450697,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.48337068436,
+              10.4150743455,
+              46.0399095647
+            ],
+            "departures_ms": [
+              9.9377262439,
+              36.3449192486,
+              47.1311069697
+            ],
+            "exits_ms": [
+              40.8982665756,
+              47.4736511747
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -23.673750592
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.84837434195,
+            "peak_time_ms": 25.34,
+            "entries_ms": [
+              7.22,
+              9.08,
+              48.95,
+              50.75
+            ],
+            "last_compression_ms": 55.64,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 2,
+            "post_charge_peak_N": 0.0213623114922,
+            "residual_um": -31.9212181266,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              7.21587018171,
+              9.07678454383,
+              48.948236321,
+              50.7428575616
+            ],
+            "departures_ms": [
+              8.66086073609,
+              36.9929515978,
+              49.9219232203,
+              55.646274048
+            ],
+            "exits_ms": [
+              37.9999215541
+            ],
+            "inside_at_end": true,
+            "min_clearance_um": -6.58251970786
+          }
+        ],
+        "gross_mJ": 27.5582054594,
+        "returned_mJ": 26.5888499735,
+        "heat_mJ": 0.966977211756,
+        "opening_uJ": 1.67377869926,
+        "remaining_nJ": 704.494862833,
+        "residual_J": 5.83339909978e-13,
+        "terminal": [
+          6.40871293132e-05,
+          -0.000110261753611,
+          -3.19212181266e-05,
+          -1.16639195197e-05
+        ],
+        "passive": {
+          "adhesion_uJ": 0.5,
+          "loss_uJ": 0.5,
+          "damping_Ns_m": 1.0,
+          "terminal_s": 0.800417371989,
+          "total_nJ": 704.494862833,
+          "saddle_margin_nJ": 122.542057221,
+          "inward_um": 12.695099809,
+          "outcome": "trapped"
+        }
+      },
+      {
+        "law": "A",
+        "profile": "shoulder",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.969107886982,
+            "peak_time_ms": 24.69,
+            "entries_ms": [
+              8.49,
+              10.42
+            ],
+            "last_compression_ms": 38.16,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -29.0334361191,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.48337068436,
+              10.4150743455
+            ],
+            "departures_ms": [
+              9.9377262439,
+              38.1656016067
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": 1.48282828216
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.77251950425,
+            "peak_time_ms": 24.45,
+            "entries_ms": [
+              5.04,
+              45.92
+            ],
+            "last_compression_ms": 49.02,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.00394456223285,
+            "residual_um": -28.9487577063,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              5.03620217611,
+              45.9142818183
+            ],
+            "departures_ms": [
+              38.5152988811,
+              49.0267450269
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": -2.13448224829
+          }
+        ],
+        "gross_mJ": 27.5607148098,
+        "returned_mJ": 26.7945363479,
+        "heat_mJ": 0.76522323298,
+        "opening_uJ": 0.254768592538,
+        "remaining_nJ": 700.460343295,
+        "residual_J": 3.29627985385e-15,
+        "terminal": [
+          6.70581750353e-05,
+          0.000603185187093,
+          -2.89487577063e-05,
+          0.000442491188128
+        ],
+        "passive": {
+          "adhesion_uJ": 0.5,
+          "loss_uJ": 0.5,
+          "damping_Ns_m": 1.0,
+          "terminal_s": 0.800346637077,
+          "total_nJ": 700.460343295,
+          "saddle_margin_nJ": 126.576576759,
+          "inward_um": 12.6936851107,
+          "outcome": "trapped"
+        }
+      },
+      {
+        "law": "A",
+        "profile": "scaled",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.5,
+        "loss_uJ": 0.5,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.982290415815,
+            "peak_time_ms": 24.99,
+            "entries_ms": [
+              8.56,
+              10.5,
+              46.26
+            ],
+            "last_compression_ms": 47.37,
+            "last_interaction_ms": 47.74,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.143489077497,
+            "residual_um": -1.20221832096,
+            "actual_peak_uC": 73.7646845935,
+            "hits_ms": [
+              8.55966464257,
+              10.4960675615,
+              46.2592595676
+            ],
+            "departures_ms": [
+              10.0133046182,
+              36.3071420491,
+              47.376550505
+            ],
+            "exits_ms": [
+              41.3211993762,
+              47.7496267416
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -23.4336119957
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.78658104382,
+            "peak_time_ms": 25.43,
+            "entries_ms": [
+              7.29,
+              9.15,
+              45.49,
+              51.53
+            ],
+            "last_compression_ms": 52.7,
+            "last_interaction_ms": 53.27,
+            "post_charge_contacts": 2,
+            "post_charge_peak_N": 0.115890368594,
+            "residual_um": -1.45261591265,
+            "actual_peak_uC": 98.3529127914,
+            "hits_ms": [
+              7.28396313992,
+              9.14819826707,
+              45.4852134267,
+              51.526099804
+            ],
+            "departures_ms": [
+              8.73059575859,
+              37.1172426973,
+              45.8715034318,
+              52.7043333841
+            ],
+            "exits_ms": [
+              38.1368869831,
+              47.0844003968,
+              53.2764452082
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -20.3231755488
+          }
+        ],
+        "gross_mJ": 26.7098001903,
+        "returned_mJ": 25.8014849086,
+        "heat_mJ": 0.905902426142,
+        "opening_uJ": 2.40494346666,
+        "remaining_nJ": 7.91197667515,
+        "residual_J": 1.11696203414e-13,
+        "terminal": [
+          -6.1041749538e-06,
+          -0.000127571199748,
+          -1.45261591265e-06,
+          0.000824251198919
+        ],
+        "passive": {
+          "adhesion_uJ": 0.5,
+          "loss_uJ": 0.5,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -4.23257795206,
+          "total_nJ": 7.91197667515,
+          "saddle_margin_nJ": 819.124943379,
+          "inward_um": -87.964806672,
+          "outcome": "excluded"
+        }
+      },
+      {
+        "law": "B",
+        "profile": "hold",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.25,
+        "loss_uJ": 1.0,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 1.01566191888,
+            "peak_time_ms": 24.93,
+            "entries_ms": [
+              8.51,
+              10.39,
+              45.12,
+              47.5,
+              50.5
+            ],
+            "last_compression_ms": 51.86,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 3,
+            "post_charge_peak_N": 0.0375890954055,
+            "residual_um": -27.4311932376,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.50925865984,
+              10.3887091983,
+              45.1191621493,
+              47.4927838839,
+              50.4902082045
+            ],
+            "departures_ms": [
+              10.0696137141,
+              36.3613835481,
+              46.9448868467,
+              49.6221798912,
+              51.8612368458
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": -9.59403404776
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.85991045074,
+            "peak_time_ms": 25.4,
+            "entries_ms": [
+              4.86,
+              44.84,
+              50.38
+            ],
+            "last_compression_ms": 51.39,
+            "last_interaction_ms": 51.71,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.254834757823,
+            "residual_um": -4.05820997079,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              4.85039156253,
+              44.8331868991,
+              50.3724589799
+            ],
+            "departures_ms": [
+              36.7925021257,
+              45.81983141,
+              51.3932310641
+            ],
+            "exits_ms": [
+              39.1400916175,
+              46.015471662,
+              51.7159148185
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -34.3662739362
+          }
+        ],
+        "gross_mJ": 27.5604788611,
+        "returned_mJ": 26.5808718715,
+        "heat_mJ": 0.975977786264,
+        "opening_uJ": 3.61129705004,
+        "remaining_nJ": 17.9059464013,
+        "residual_J": 2.61042856407e-13,
+        "terminal": [
+          -3.18675456751e-06,
+          0.000626208806107,
+          -4.05820997079e-06,
+          0.00387494249429
+        ],
+        "passive": {
+          "adhesion_uJ": 0.25,
+          "loss_uJ": 1.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -3.95642722984,
+          "total_nJ": 17.9059464013,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      },
+      {
+        "law": "B",
+        "profile": "shoulder",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.25,
+        "loss_uJ": 1.0,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.968256339344,
+            "peak_time_ms": 24.72,
+            "entries_ms": [
+              8.51,
+              10.39
+            ],
+            "last_compression_ms": 38.21,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 0,
+            "post_charge_peak_N": 0.0,
+            "residual_um": -27.0722626499,
+            "actual_peak_uC": 75.0,
+            "hits_ms": [
+              8.50925865984,
+              10.3887091983
+            ],
+            "departures_ms": [
+              10.0696137141,
+              38.2171165514
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": 2.71620109857
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.77114523239,
+            "peak_time_ms": 24.41,
+            "entries_ms": [
+              4.89,
+              45.46,
+              48.41
+            ],
+            "last_compression_ms": 49.66,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 2,
+            "post_charge_peak_N": 0.00457123242884,
+            "residual_um": -26.9821512675,
+            "actual_peak_uC": 100.0,
+            "hits_ms": [
+              4.88830807034,
+              45.4579959437,
+              48.4089037966
+            ],
+            "departures_ms": [
+              38.5219473906,
+              47.7014800465,
+              49.6622257502
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": -2.35495280754
+          }
+        ],
+        "gross_mJ": 27.56015007,
+        "returned_mJ": 26.794580008,
+        "heat_mJ": 0.764231956075,
+        "opening_uJ": 0.447730736155,
+        "remaining_nJ": 890.375169023,
+        "residual_J": 3.28029333517e-14,
+        "terminal": [
+          6.46234420846e-05,
+          0.00042539421871,
+          -2.69821512675e-05,
+          0.000485955865849
+        ],
+        "passive": {
+          "adhesion_uJ": 0.25,
+          "loss_uJ": 1.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": 0.580279667605,
+          "total_nJ": 890.375169023,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      },
+      {
+        "law": "B",
+        "profile": "scaled",
+        "gap_um": 100.0,
+        "damping_Ns_m": 1.0,
+        "adhesion_uJ": 0.25,
+        "loss_uJ": 1.0,
+        "width_um": 20.0,
+        "dt_us": 10,
+        "pulses": [
+          {
+            "charge_uC": 75,
+            "peak_mm": 0.982141413915,
+            "peak_time_ms": 25.03,
+            "entries_ms": [
+              8.59,
+              10.48,
+              45.14,
+              47.53,
+              50.62
+            ],
+            "last_compression_ms": 51.84,
+            "last_interaction_ms": 100.0,
+            "post_charge_contacts": 3,
+            "post_charge_peak_N": 0.0336956479298,
+            "residual_um": -27.4180136392,
+            "actual_peak_uC": 73.7646845935,
+            "hits_ms": [
+              8.58615890765,
+              10.4712908804,
+              45.1360261876,
+              47.5248792897,
+              50.6101828275
+            ],
+            "departures_ms": [
+              10.1459033563,
+              36.3539371385,
+              46.9953848287,
+              49.6852987498,
+              51.8416490607
+            ],
+            "exits_ms": [],
+            "inside_at_end": true,
+            "min_clearance_um": -8.91954183869
+          },
+          {
+            "charge_uC": 100,
+            "peak_mm": 1.79789555344,
+            "peak_time_ms": 25.4,
+            "entries_ms": [
+              4.91,
+              44.88,
+              50.46
+            ],
+            "last_compression_ms": 51.47,
+            "last_interaction_ms": 51.81,
+            "post_charge_contacts": 1,
+            "post_charge_peak_N": 0.250185408522,
+            "residual_um": -4.50103148228,
+            "actual_peak_uC": 98.3529127914,
+            "hits_ms": [
+              4.90343512807,
+              44.8715476763,
+              50.4532711566
+            ],
+            "departures_ms": [
+              36.7906282275,
+              45.8633558494,
+              51.4703277011
+            ],
+            "exits_ms": [
+              39.2166174524,
+              46.0633019018,
+              51.8193781135
+            ],
+            "inside_at_end": false,
+            "min_clearance_um": -33.9469940065
+          }
+        ],
+        "gross_mJ": 26.7117756139,
+        "returned_mJ": 25.7941201598,
+        "heat_mJ": 0.91408410379,
+        "opening_uJ": 3.55473213539,
+        "remaining_nJ": 16.6185320173,
+        "residual_J": -3.12059829233e-13,
+        "terminal": [
+          -3.11045638811e-06,
+          0.000583299042002,
+          -4.50103148228e-06,
+          0.00315203337921
+        ],
+        "passive": {
+          "adhesion_uJ": 0.25,
+          "loss_uJ": 1.0,
+          "damping_Ns_m": 1.0,
+          "terminal_s": -3.93047124529,
+          "total_nJ": 16.6185320173,
+          "saddle_margin_nJ": null,
+          "inward_um": null,
+          "outcome": "no_well"
+        }
+      }
+    ]
+  }
+}

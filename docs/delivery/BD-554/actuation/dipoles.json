@@ -1,0 +1,46 @@
+{
+  "schema": "quiet.dipoles.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "DIPOLE_FORECAST.md": "2f8704f31b85a717312fa6227c0929aba57fdb0947572157034dff5e3348d3d4",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae",
+    "dipoles.jsonl": "ebad5f7c17a9aa80d47055202e421fa0810204a3c98f8a7d0e72ae91a3a0bc95"
+  },
+  "Q32": {
+    "score": {
+      "charge": true,
+      "fixed": true,
+      "geometry": true,
+      "scale": true
+    },
+    "rows": [
+      {
+        "name": "RFM-5",
+        "norm_D": 10.9645761762,
+        "axial_D": 9.94563283783,
+        "cycle_count": 15,
+        "origin_error_D": 5.40358868761e-11
+      },
+      {
+        "name": "matched-H",
+        "norm_D": 6.56818820738,
+        "axial_D": 4.87452594907,
+        "cycle_count": 14,
+        "origin_error_D": 6.32827124036e-11
+      },
+      {
+        "name": "no-CN",
+        "norm_D": 8.07609097269,
+        "axial_D": 7.44448423596,
+        "cycle_count": 14,
+        "origin_error_D": 3.96963018012e-11
+      }
+    ],
+    "fixed_decrease_D": 5.07110688876,
+    "separate_decrease_D": 2.50114860187,
+    "geometry_D": 2.56995828689
+  }
+}

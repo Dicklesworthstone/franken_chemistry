@@ -1,0 +1,127 @@
+{
+  "schema": "quiet.pulls.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "executable_sha256": "34995cbd323d3c5078905c0c0e3aac5ee4d17d62dd8095a2af8098784b548a11",
+  "cases": [
+    {
+      "name": "A",
+      "speed": "1/4",
+      "sha256": "dd9eb372fbb72efc3bade500c895a107a0c1b65079608134824485c2677ce240",
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "NoClaim",
+      "inputs_blake3": "b3:548173ffa851b1a166316370336c0c7054ff366642c95d886a9050b9f0932f62",
+      "refusal": null,
+      "exact": {
+        "max_stress_pa": "4500",
+        "work_j_m2": "4797/80000",
+        "with_calibration": null
+      },
+      "samples": 41,
+      "origin": "synthetic-control",
+      "product_verdict": "Indeterminate"
+    },
+    {
+      "name": "A",
+      "speed": "1",
+      "sha256": "a21db61230d92296181b8901dc839b3a19276391baa62973fe59ebd2ae230d16",
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "NoClaim",
+      "inputs_blake3": "b3:dc77ef2a0ea9f8aa2ccc1d2b11bc52636d121c574215bdee01ad5dea46fee726",
+      "refusal": null,
+      "exact": {
+        "max_stress_pa": "5625",
+        "work_j_m2": "4797/64000",
+        "with_calibration": null
+      },
+      "samples": 41,
+      "origin": "synthetic-control",
+      "product_verdict": "Indeterminate"
+    },
+    {
+      "name": "A",
+      "speed": "4",
+      "sha256": "406fb9bd2df06eb489b59b35059ce1bc8f23264cb5005e96f115788619d6590d",
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "NoClaim",
+      "inputs_blake3": "b3:60ada76df93b980651cf098f7840079f7433ebb3744882b3b575bdefb0bb0e55",
+      "refusal": null,
+      "exact": {
+        "max_stress_pa": "6750",
+        "work_j_m2": "14391/160000",
+        "with_calibration": null
+      },
+      "samples": 41,
+      "origin": "synthetic-control",
+      "product_verdict": "Indeterminate"
+    },
+    {
+      "name": "B",
+      "speed": "1/4",
+      "sha256": "f40ccaacf7d0a71825670176a1d1d90ce5e3c5a1a98569c6351967c8be8aa7e2",
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "NoClaim",
+      "inputs_blake3": "b3:bc489496bf9b05f6e871a5e8d7334f9eecb29fdfa7e49fc9d952009489b4808d",
+      "refusal": null,
+      "exact": {
+        "max_stress_pa": "3375",
+        "work_j_m2": "14391/320000",
+        "with_calibration": null
+      },
+      "samples": 41,
+      "origin": "synthetic-control",
+      "product_verdict": "Indeterminate"
+    },
+    {
+      "name": "B",
+      "speed": "1",
+      "sha256": "cf1de2308b7f242803d1d506e4210f5d19fda43e59a91dd9d20871bce442b8ea",
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "NoClaim",
+      "inputs_blake3": "b3:a6c26a53eb385a29fd033d99d4d4cebdcdc88cbacf599653ef170924d29224de",
+      "refusal": null,
+      "exact": {
+        "max_stress_pa": "5625",
+        "work_j_m2": "4797/64000",
+        "with_calibration": null
+      },
+      "samples": 41,
+      "origin": "synthetic-control",
+      "product_verdict": "Indeterminate"
+    },
+    {
+      "name": "B",
+      "speed": "4",
+      "sha256": "61e79364e7d358ce9d501e99a6d8363c2c5403f2167361badab028439ed23716",
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "NoClaim",
+      "inputs_blake3": "b3:0738764e7a9f1cb3bea6c4b89e0d1f76d698c39040c8dc13ffeb6fb30d22e5fb",
+      "refusal": null,
+      "exact": {
+        "max_stress_pa": "7875",
+        "work_j_m2": "33579/320000",
+        "with_calibration": null
+      },
+      "samples": 41,
+      "origin": "synthetic-control",
+      "product_verdict": "Indeterminate"
+    }
+  ],
+  "product_request": {
+    "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+    "claim_class": "Refused",
+    "inputs_blake3": "b3:defdba26f55629f89ee1967c3f8878cdde5d5825a2bfd3d8d359a7f194d032b8",
+    "payload": null,
+    "refusal": {
+      "code": "FCHEM-GYM-THRESHOLD-UNSET",
+      "deciding_experiment": "The owner's limit for tack, with its probe and method (OPEN-OWN-11), then pull-offs from the exposed coating (PROT-TACK-01).",
+      "fix": "Leave out --product to see what the traces show.",
+      "proposed": false,
+      "protocol_ids": [
+        "PROT-TACK-01"
+      ],
+      "what": "no owner limit is set for tack (OPEN-OWN-11), so no coating can be called good enough. A limit in a schedule is only the limit of that schedule"
+    }
+  }
+}

@@ -1,0 +1,363 @@
+{
+  "schema": "quiet.stack.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "STACK_FORECAST.md": "d48cb1cbb118f5c3b1be9a2c50924357acd9f231a25e8c1e75c460e6f442fca9",
+    "cadence.json": "ef9e256bcfa9ffe5b7fd9ed24960efb1b21fc976b5ace9160cb75a66e1542c6b",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "microstack.json": "ea4e680245aca5ba472a95c9c50797acffa6183cb63edc6ad9d5241dabafb641"
+  },
+  "Q48": {
+    "score": {
+      "field": true,
+      "pressure": true,
+      "perturbation": false,
+      "active": true,
+      "distance": true,
+      "rejection": true
+    },
+    "cases": [
+      {
+        "n": 10001,
+        "passive_nm": 5.0,
+        "kappa": 3.0,
+        "ratio": 0.000666666666667,
+        "peak_pressure_kPa": 616.380933942,
+        "pressure_over_shear": 4.28393151105,
+        "max_passive_V": 1.07714608708,
+        "max_error_V": 2.13162820728e-14,
+        "input_mJ": 41.4487251308,
+        "active": {
+          "peak_MVm": 9.72663568841,
+          "rms_MVm": 7.42077959771,
+          "volume_mm3": 600.0,
+          "test_S_m": 1e-09,
+          "test_power_W": 0.0330407819026,
+          "sigma10_S_m": 6.47047836026e-10,
+          "test_relaxation_ms": 26.5625634384,
+          "sigma10_relaxation_ms": 41.0519314948,
+          "fast_at_test": true,
+          "fast_at_10pct": true
+        },
+        "layer": {
+          "peak_MVm": 215.429217416,
+          "rms_MVm": 159.775274038,
+          "volume_mm3": 1.2,
+          "test_S_m": 1e-09,
+          "test_power_W": 0.0306337658326,
+          "sigma10_S_m": 6.97888942141e-10,
+          "test_relaxation_ms": 26.5625634384,
+          "sigma10_relaxation_ms": 38.061304363,
+          "fast_at_test": true,
+          "fast_at_10pct": true
+        },
+        "heating_W": 0.203376887671,
+        "total_height_mm": 20.4401,
+        "mass_g": 0.7548081,
+        "side": {
+          "length_mm": 5.47722557505,
+          "area_each_mm2": 111.955038477,
+          "conductivity_W_mK": 0.27,
+          "rise_K": 4.60643375103,
+          "finite_K": 4.60643375103,
+          "flux_W_m2": 908.297163032,
+          "boundary_for_10K_W_m2K": 168.403820609
+        },
+        "end": {
+          "length_mm": 20.4401,
+          "area_each_mm2": 30.0,
+          "conductivity_W_mK": 0.27,
+          "rise_K": 64.1519123717,
+          "finite_K": 64.1519123717,
+          "flux_W_m2": 3389.61479452,
+          "boundary_for_10K_W_m2K": null
+        }
+      },
+      {
+        "n": 10001,
+        "passive_nm": 20.0,
+        "kappa": 12.0,
+        "ratio": 0.000666666666667,
+        "peak_pressure_kPa": 154.095233485,
+        "pressure_over_shear": 1.07098287776,
+        "max_passive_V": 1.07714608708,
+        "max_error_V": 2.13162820728e-14,
+        "input_mJ": 41.4487251308,
+        "active": {
+          "peak_MVm": 9.72663568841,
+          "rms_MVm": 7.42077959771,
+          "volume_mm3": 600.0,
+          "test_S_m": 1e-09,
+          "test_power_W": 0.0330407819026,
+          "sigma10_S_m": 6.47047836026e-10,
+          "test_relaxation_ms": 26.5625634384,
+          "sigma10_relaxation_ms": 41.0519314948,
+          "fast_at_test": true,
+          "fast_at_10pct": true
+        },
+        "layer": {
+          "peak_MVm": 53.8573043541,
+          "rms_MVm": 39.9438185094,
+          "volume_mm3": 4.8,
+          "test_S_m": 1e-09,
+          "test_power_W": 0.00765844145815,
+          "sigma10_S_m": 2.79155576856e-09,
+          "test_relaxation_ms": 106.250253754,
+          "sigma10_relaxation_ms": 38.061304363,
+          "fast_at_test": false,
+          "fast_at_10pct": true
+        },
+        "heating_W": 0.203376887671,
+        "total_height_mm": 20.5601,
+        "mass_g": 0.7620081,
+        "side": {
+          "length_mm": 5.47722557505,
+          "area_each_mm2": 112.612305546,
+          "conductivity_W_mK": 0.27,
+          "rise_K": 4.57954808169,
+          "finite_K": 4.57954808169,
+          "flux_W_m2": 902.995843508,
+          "boundary_for_10K_W_m2K": 166.590508894
+        },
+        "end": {
+          "length_mm": 20.5601,
+          "area_each_mm2": 30.0,
+          "conductivity_W_mK": 0.27,
+          "rise_K": 64.5285362377,
+          "finite_K": 64.5285362377,
+          "flux_W_m2": 3389.61479452,
+          "boundary_for_10K_W_m2K": null
+        }
+      },
+      {
+        "n": 10001,
+        "passive_nm": 50.0,
+        "kappa": 30.0,
+        "ratio": 0.000666666666667,
+        "peak_pressure_kPa": 61.6380933942,
+        "pressure_over_shear": 0.428393151105,
+        "max_passive_V": 1.07714608708,
+        "max_error_V": 2.13162820728e-14,
+        "input_mJ": 41.4487251308,
+        "active": {
+          "peak_MVm": 9.72663568841,
+          "rms_MVm": 7.42077959771,
+          "volume_mm3": 600.0,
+          "test_S_m": 1e-09,
+          "test_power_W": 0.0330407819026,
+          "sigma10_S_m": 6.47047836026e-10,
+          "test_relaxation_ms": 26.5625634384,
+          "sigma10_relaxation_ms": 41.0519314948,
+          "fast_at_test": true,
+          "fast_at_10pct": true
+        },
+        "layer": {
+          "peak_MVm": 21.5429217416,
+          "rms_MVm": 15.9775274038,
+          "volume_mm3": 12.0,
+          "test_S_m": 1e-09,
+          "test_power_W": 0.00306337658326,
+          "sigma10_S_m": 6.97888942141e-09,
+          "test_relaxation_ms": 265.625634384,
+          "sigma10_relaxation_ms": 38.061304363,
+          "fast_at_test": false,
+          "fast_at_10pct": true
+        },
+        "heating_W": 0.203376887671,
+        "total_height_mm": 20.8001,
+        "mass_g": 0.7764081,
+        "side": {
+          "length_mm": 5.47722557505,
+          "area_each_mm2": 113.926839684,
+          "conductivity_W_mK": 0.27,
+          "rise_K": 4.52670739633,
+          "finite_K": 4.52670739633,
+          "flux_W_m2": 892.57671079,
+          "boundary_for_10K_W_m2K": 163.078566308
+        },
+        "end": {
+          "length_mm": 20.8001,
+          "area_each_mm2": 30.0,
+          "conductivity_W_mK": 0.27,
+          "rise_K": 65.2817839698,
+          "finite_K": 65.2817839698,
+          "flux_W_m2": 3389.61479452,
+          "boundary_for_10K_W_m2K": null
+        }
+      }
+    ],
+    "fine": [
+      {
+        "n": 20001,
+        "passive_nm": 5.0,
+        "kappa": 3.0,
+        "ratio": 0.000666666666667,
+        "peak_pressure_kPa": 616.380933942,
+        "pressure_over_shear": 4.28393151106,
+        "max_passive_V": 1.07714608708,
+        "max_error_V": 2.13162820728e-14,
+        "input_mJ": 41.4487398119,
+        "active": {
+          "peak_MVm": 9.72663568841,
+          "rms_MVm": 7.42077959771,
+          "volume_mm3": 600.0,
+          "test_S_m": 1e-09,
+          "test_power_W": 0.0330407819026,
+          "sigma10_S_m": 6.47047836026e-10,
+          "test_relaxation_ms": 26.5625634384,
+          "sigma10_relaxation_ms": 41.0519314948,
+          "fast_at_test": true,
+          "fast_at_10pct": true
+        },
+        "layer": {
+          "peak_MVm": 215.429217416,
+          "rms_MVm": 159.775274038,
+          "volume_mm3": 1.2,
+          "test_S_m": 1e-09,
+          "test_power_W": 0.0306337658326,
+          "sigma10_S_m": 6.9788894214e-10,
+          "test_relaxation_ms": 26.5625634384,
+          "sigma10_relaxation_ms": 38.061304363,
+          "fast_at_test": true,
+          "fast_at_10pct": true
+        },
+        "heating_W": 0.203376887671,
+        "total_height_mm": 20.4401,
+        "mass_g": 0.7548081,
+        "side": {
+          "length_mm": 5.47722557505,
+          "area_each_mm2": 111.955038477,
+          "conductivity_W_mK": 0.27,
+          "rise_K": 4.60643375103,
+          "finite_K": 4.60643375103,
+          "flux_W_m2": 908.297163032,
+          "boundary_for_10K_W_m2K": 168.403820609
+        },
+        "end": {
+          "length_mm": 20.4401,
+          "area_each_mm2": 30.0,
+          "conductivity_W_mK": 0.27,
+          "rise_K": 64.1519123717,
+          "finite_K": 64.1519123717,
+          "flux_W_m2": 3389.61479452,
+          "boundary_for_10K_W_m2K": null
+        }
+      },
+      {
+        "n": 20001,
+        "passive_nm": 20.0,
+        "kappa": 12.0,
+        "ratio": 0.000666666666667,
+        "peak_pressure_kPa": 154.095233485,
+        "pressure_over_shear": 1.07098287776,
+        "max_passive_V": 1.07714608708,
+        "max_error_V": 2.13162820728e-14,
+        "input_mJ": 41.4487398119,
+        "active": {
+          "peak_MVm": 9.72663568841,
+          "rms_MVm": 7.42077959771,
+          "volume_mm3": 600.0,
+          "test_S_m": 1e-09,
+          "test_power_W": 0.0330407819026,
+          "sigma10_S_m": 6.47047836026e-10,
+          "test_relaxation_ms": 26.5625634384,
+          "sigma10_relaxation_ms": 41.0519314948,
+          "fast_at_test": true,
+          "fast_at_10pct": true
+        },
+        "layer": {
+          "peak_MVm": 53.8573043541,
+          "rms_MVm": 39.9438185094,
+          "volume_mm3": 4.8,
+          "test_S_m": 1e-09,
+          "test_power_W": 0.00765844145815,
+          "sigma10_S_m": 2.79155576856e-09,
+          "test_relaxation_ms": 106.250253754,
+          "sigma10_relaxation_ms": 38.061304363,
+          "fast_at_test": false,
+          "fast_at_10pct": true
+        },
+        "heating_W": 0.203376887671,
+        "total_height_mm": 20.5601,
+        "mass_g": 0.7620081,
+        "side": {
+          "length_mm": 5.47722557505,
+          "area_each_mm2": 112.612305546,
+          "conductivity_W_mK": 0.27,
+          "rise_K": 4.57954808169,
+          "finite_K": 4.57954808169,
+          "flux_W_m2": 902.995843508,
+          "boundary_for_10K_W_m2K": 166.590508894
+        },
+        "end": {
+          "length_mm": 20.5601,
+          "area_each_mm2": 30.0,
+          "conductivity_W_mK": 0.27,
+          "rise_K": 64.5285362377,
+          "finite_K": 64.5285362377,
+          "flux_W_m2": 3389.61479452,
+          "boundary_for_10K_W_m2K": null
+        }
+      },
+      {
+        "n": 20001,
+        "passive_nm": 50.0,
+        "kappa": 30.0,
+        "ratio": 0.000666666666667,
+        "peak_pressure_kPa": 61.6380933942,
+        "pressure_over_shear": 0.428393151106,
+        "max_passive_V": 1.07714608708,
+        "max_error_V": 2.13162820728e-14,
+        "input_mJ": 41.4487398119,
+        "active": {
+          "peak_MVm": 9.72663568841,
+          "rms_MVm": 7.42077959771,
+          "volume_mm3": 600.0,
+          "test_S_m": 1e-09,
+          "test_power_W": 0.0330407819026,
+          "sigma10_S_m": 6.47047836026e-10,
+          "test_relaxation_ms": 26.5625634384,
+          "sigma10_relaxation_ms": 41.0519314948,
+          "fast_at_test": true,
+          "fast_at_10pct": true
+        },
+        "layer": {
+          "peak_MVm": 21.5429217416,
+          "rms_MVm": 15.9775274038,
+          "volume_mm3": 12.0,
+          "test_S_m": 1e-09,
+          "test_power_W": 0.00306337658326,
+          "sigma10_S_m": 6.9788894214e-09,
+          "test_relaxation_ms": 265.625634384,
+          "sigma10_relaxation_ms": 38.061304363,
+          "fast_at_test": false,
+          "fast_at_10pct": true
+        },
+        "heating_W": 0.203376887671,
+        "total_height_mm": 20.8001,
+        "mass_g": 0.7764081,
+        "side": {
+          "length_mm": 5.47722557505,
+          "area_each_mm2": 113.926839684,
+          "conductivity_W_mK": 0.27,
+          "rise_K": 4.52670739633,
+          "finite_K": 4.52670739633,
+          "flux_W_m2": 892.57671079,
+          "boundary_for_10K_W_m2K": 163.078566308
+        },
+        "end": {
+          "length_mm": 20.8001,
+          "area_each_mm2": 30.0,
+          "conductivity_W_mK": 0.27,
+          "rise_K": 65.2817839698,
+          "finite_K": 65.2817839698,
+          "flux_W_m2": 3389.61479452,
+          "boundary_for_10K_W_m2K": null
+        }
+      }
+    ]
+  }
+}

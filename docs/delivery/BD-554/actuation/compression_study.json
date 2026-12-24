@@ -1,0 +1,5268 @@
+{
+  "schema": "quiet.compression.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "COMPRESSION_FORECAST.md": "d8c9af6722aa96b607170449900d3ebc78461b6aa23c45e31d34f544122d3082",
+    "frame_test.json": "9e1b6fdb61e7e15bb005eb0aad1c53431e164e83261dd8390770252f58314f2c",
+    "buckling.json": "10e67a29dc0f094431a438e1f2f8026f9f28ac2d53191861be952aa294fdded8"
+  },
+  "Q215": {
+    "score": {
+      "unstable": true,
+      "onset": true,
+      "critical": true,
+      "touch": true,
+      "early": true
+    },
+    "b": 42.2713853638,
+    "critical": 28.2199217579,
+    "onset": 0.108228086575,
+    "tests": [
+      {
+        "c": 1.0,
+        "analytic": 1.0,
+        "direct": [
+          0.999999999973,
+          0.999999999807,
+          1.00000000021,
+          1.00000000132
+        ]
+      },
+      {
+        "c": 0.855132002345,
+        "analytic": 0.649506783085,
+        "direct": [
+          0.649506783076,
+          0.649506783008,
+          0.649506783231,
+          0.649506785999
+        ]
+      },
+      {
+        "c": 0.814219866734,
+        "analytic": -2.22044604925e-16,
+        "direct": [
+          -6.68557923584e-11,
+          1.82488064212e-09,
+          -3.31454069157e-10,
+          6.47842044262e-10
+        ]
+      },
+      {
+        "c": 0.795772221342,
+        "analytic": -0.497927093012,
+        "direct": [
+          -0.497927094354,
+          -0.497927090723,
+          -0.49792709006,
+          -0.497927098507
+        ]
+      }
+    ],
+    "stronger": -11.0319916615
+  },
+  "Q216": {
+    "score": {
+      "share": true,
+      "same": true,
+      "transverse": true,
+      "axial": true,
+      "stress": true
+    },
+    "constant_share": 0.787403891353,
+    "cuts": [
+      1.0,
+      1.02064950524,
+      1.07131460344,
+      1.08519183515,
+      1.121,
+      1.31724967429,
+      1.57914660288
+    ],
+    "rows": [
+      {
+        "name": "constant",
+        "shares": [
+          0.787403891353,
+          0.787403891353,
+          0.787403891353,
+          0.787403891353,
+          0.787403891353,
+          0.787403891353
+        ],
+        "pressure_Pa": 6138.58677686,
+        "max_tension_error_Pa": 1.75771856448e-06,
+        "max_compression_error_Pa": 1.14462818601e-06,
+        "min_step_Pa": 38.8314837925,
+        "shear_Pa": [
+          5784.05886764,
+          5784.05886885
+        ]
+      },
+      {
+        "name": "low",
+        "shares": [
+          1.0,
+          1.0,
+          0.0,
+          0.0,
+          0.446297595322,
+          1.0
+        ],
+        "pressure_Pa": 6138.58677686,
+        "max_tension_error_Pa": 1.83658812603e-06,
+        "max_compression_error_Pa": 0.00153897355085,
+        "min_step_Pa": 30.6890251268,
+        "shear_Pa": [
+          7835.18075482,
+          7835.45944424
+        ]
+      },
+      {
+        "name": "high",
+        "shares": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          0.657296522669
+        ],
+        "pressure_Pa": 6138.58677686,
+        "max_tension_error_Pa": 1.75771856448e-06,
+        "max_compression_error_Pa": 1.07510641101e-06,
+        "min_step_Pa": 39.0142635039,
+        "shear_Pa": [
+          4999.99999606,
+          4999.99999696
+        ]
+      }
+    ],
+    "tensile_Pa": [
+      15000.0,
+      19000.0,
+      20000.0,
+      21000.0
+    ],
+    "stress_at_two_Pa": 19750.0,
+    "slope_upper_Pa": -4368.39121052
+  },
+  "Q217": {
+    "score": {
+      "touch": true,
+      "grip": true,
+      "width": true,
+      "short": true,
+      "long": true
+    },
+    "focus": {
+      "layers": 200,
+      "thickness_ratios": [
+        0.871296461069,
+        0.959945862848
+      ],
+      "resistance_Pa": [
+        [
+          3641.69749728,
+          5528.71348929
+        ],
+        [
+          641.915160534,
+          900.760744537
+        ]
+      ],
+      "possible_units": 9.14298967984,
+      "robust_units": null,
+      "units": 11,
+      "volume_cm3": 24.7252685501,
+      "ceiling_Pa": [
+        4684.48039981,
+        1528.34989018
+      ],
+      "verdict": "mixed",
+      "cuts": [
+        1.0,
+        1.02064950524,
+        1.07131460344,
+        1.08519183515,
+        1.121,
+        1.31724967429,
+        1.57914660288
+      ],
+      "witnesses": [
+        {
+          "task": "touch",
+          "high": false,
+          "resistance_Pa": 3641.69749728,
+          "shares": [
+            1.0,
+            1.0,
+            0.0,
+            0.0,
+            0.446297595322,
+            1.0
+          ],
+          "target_Pa": [
+            3641.69749728,
+            819.929206898
+          ],
+          "touch_mm": 1.64441920917,
+          "four_N": 37.4244007443,
+          "passes": [
+            true,
+            true
+          ]
+        },
+        {
+          "task": "touch",
+          "high": true,
+          "resistance_Pa": 5528.71348929,
+          "shares": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            0.657296522669
+          ],
+          "target_Pa": [
+            5528.71348929,
+            900.760744537
+          ],
+          "touch_mm": 1.3760890159,
+          "four_N": 36.6012344616,
+          "passes": [
+            false,
+            true
+          ]
+        },
+        {
+          "task": "grip",
+          "high": false,
+          "resistance_Pa": 641.915160534,
+          "shares": [
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            0.680653770388
+          ],
+          "target_Pa": [
+            5372.25003103,
+            641.915160534
+          ],
+          "touch_mm": 1.40272256241,
+          "four_N": 38.2076502303,
+          "passes": [
+            false,
+            true
+          ]
+        },
+        {
+          "task": "grip",
+          "high": true,
+          "resistance_Pa": 900.760744537,
+          "shares": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            0.657296522669
+          ],
+          "target_Pa": [
+            5528.71348929,
+            900.760744537
+          ],
+          "touch_mm": 1.3760890159,
+          "four_N": 36.6012344616,
+          "passes": [
+            false,
+            true
+          ]
+        }
+      ]
+    },
+    "short": {
+      "layers": 141,
+      "thickness_ratios": [
+        0.81744178875,
+        0.943185621062
+      ],
+      "resistance_Pa": [
+        [
+          9024.47180656,
+          11023.0310696
+        ],
+        [
+          937.685057532,
+          1494.63004475
+        ]
+      ],
+      "possible_units": null,
+      "robust_units": null,
+      "units": 8,
+      "volume_cm3": 17.982013491,
+      "ceiling_Pa": [
+        4374.22530682,
+        1559.12424995
+      ],
+      "verdict": "none",
+      "cuts": [
+        1.0,
+        1.02967795403,
+        1.10604190656,
+        1.121,
+        1.12410183673,
+        1.49653310598,
+        1.57914660288
+      ],
+      "witnesses": [
+        {
+          "task": "touch",
+          "high": false,
+          "resistance_Pa": 9024.47180656,
+          "shares": [
+            1.0,
+            1.0,
+            0.0,
+            1.0,
+            0.727504773549,
+            1.0
+          ],
+          "target_Pa": [
+            9024.47180656,
+            1373.57619639
+          ],
+          "touch_mm": 1.0490545753,
+          "four_N": 33.7942759214,
+          "passes": [
+            false,
+            true
+          ]
+        },
+        {
+          "task": "touch",
+          "high": true,
+          "resistance_Pa": 11023.0310696,
+          "shares": [
+            1.0,
+            0.840873071321,
+            1.0,
+            1.0,
+            1.0,
+            0.0
+          ],
+          "target_Pa": [
+            11023.0310696,
+            1429.86125719
+          ],
+          "touch_mm": 0.962952087462,
+          "four_N": 33.4363112953,
+          "passes": [
+            false,
+            true
+          ]
+        },
+        {
+          "task": "grip",
+          "high": false,
+          "resistance_Pa": 937.685057532,
+          "shares": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            0.140724589053
+          ],
+          "target_Pa": [
+            10645.734973,
+            937.685057532
+          ],
+          "touch_mm": 1.01315101108,
+          "four_N": 36.249616155,
+          "passes": [
+            false,
+            true
+          ]
+        },
+        {
+          "task": "grip",
+          "high": true,
+          "resistance_Pa": 1494.63004475,
+          "shares": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            0.995721929421,
+            0.0
+          ],
+          "target_Pa": [
+            11020.1266725,
+            1494.63004475
+          ],
+          "touch_mm": 0.957896351009,
+          "four_N": 33.0675533272,
+          "passes": [
+            false,
+            true
+          ]
+        }
+      ]
+    },
+    "long": {
+      "layers": 274,
+      "thickness_ratios": [
+        0.906055810999,
+        0.970763403539
+      ],
+      "resistance_Pa": [
+        [
+          1661.25935757,
+          3228.49226096
+        ],
+        [
+          459.99601338,
+          590.268329025
+        ]
+      ],
+      "possible_units": 11.9602643792,
+      "robust_units": 12.2504740496,
+      "units": 15,
+      "volume_cm3": 33.7162752956,
+      "ceiling_Pa": [
+        4894.7547925,
+        1574.387284
+      ],
+      "verdict": "all",
+      "cuts": [
+        1.0,
+        1.01494685501,
+        1.05056402503,
+        1.06114127783,
+        1.121,
+        1.21812007306,
+        1.57914660288
+      ],
+      "witnesses": [
+        {
+          "task": "touch",
+          "high": false,
+          "resistance_Pa": 1661.25935757,
+          "shares": [
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.0,
+            0.967407401862
+          ],
+          "target_Pa": [
+            1661.25935757,
+            459.99601338
+          ],
+          "touch_mm": 2.21858634235,
+          "four_N": 40.3421029975,
+          "passes": [
+            true,
+            true
+          ]
+        },
+        {
+          "task": "touch",
+          "high": true,
+          "resistance_Pa": 3228.49226096,
+          "shares": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            0.738803616073
+          ],
+          "target_Pa": [
+            3228.49226096,
+            590.268329025
+          ],
+          "touch_mm": 1.9325067587,
+          "four_N": 39.2097009301,
+          "passes": [
+            true,
+            true
+          ]
+        },
+        {
+          "task": "grip",
+          "high": false,
+          "resistance_Pa": 459.99601338,
+          "shares": [
+            0.0,
+            0.0,
+            0.0,
+            1.0,
+            1.0,
+            0.748083640657
+          ],
+          "target_Pa": [
+            3159.2358591,
+            459.99601338
+          ],
+          "touch_mm": 1.93802031396,
+          "four_N": 40.0664104548,
+          "passes": [
+            true,
+            true
+          ]
+        },
+        {
+          "task": "grip",
+          "high": true,
+          "resistance_Pa": 590.268329025,
+          "shares": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            0.738803616073
+          ],
+          "target_Pa": [
+            3228.49226096,
+            590.268329025
+          ],
+          "touch_mm": 1.9325067587,
+          "four_N": 39.2097009301,
+          "passes": [
+            true,
+            true
+          ]
+        }
+      ]
+    }
+  },
+  "Q218": {
+    "score": {
+      "gap": true,
+      "size": true,
+      "direct": true,
+      "small": true,
+      "medium": true
+    },
+    "possible": {
+      "min_units": 8.58129270414,
+      "whole": 9,
+      "layers": 185,
+      "whole_cm3": 20.2297651774,
+      "nearby": [
+        {
+          "layers": 184,
+          "thickness_ratios": [
+            0.860104848988,
+            0.9564628944
+          ],
+          "resistance_Pa": [
+            [
+              4526.97641661,
+              6450.34998839
+            ],
+            [
+              701.949558187,
+              1013.49401728
+            ]
+          ],
+          "possible_units": 8.92628648854,
+          "robust_units": null
+        },
+        {
+          "layers": 185,
+          "thickness_ratios": [
+            0.860861038994,
+            0.956698230106
+          ],
+          "resistance_Pa": [
+            [
+              4463.85336515,
+              6384.87147005
+            ],
+            [
+              697.870154931,
+              1005.6687433
+            ]
+          ],
+          "possible_units": 8.58129270414,
+          "robust_units": null
+        },
+        {
+          "layers": 186,
+          "thickness_ratios": [
+            0.861609097924,
+            0.956931035321
+          ],
+          "resistance_Pa": [
+            [
+              4401.89612269,
+              6320.56882535
+            ],
+            [
+              693.837918458,
+              997.957688809
+            ]
+          ],
+          "possible_units": 8.61858245654,
+          "robust_units": null
+        }
+      ],
+      "passing_layers": [
+        184,
+        185,
+        186,
+        187,
+        188,
+        189,
+        190,
+        191,
+        192,
+        193,
+        194,
+        195,
+        196
+      ]
+    },
+    "robust": {
+      "min_units": 10.3385248823,
+      "whole": 11,
+      "layers": 221,
+      "whole_cm3": 24.7252685501,
+      "nearby": [
+        {
+          "layers": 220,
+          "thickness_ratios": [
+            0.88299678279,
+            0.963587148044
+          ],
+          "resistance_Pa": [
+            [
+              2820.4525806,
+              4666.45511641
+            ],
+            [
+              579.92327725,
+              789.759175556
+            ]
+          ],
+          "possible_units": 9.89829108759,
+          "robust_units": 10.657934064
+        },
+        {
+          "layers": 221,
+          "thickness_ratios": [
+            0.883526209112,
+            0.96375191208
+          ],
+          "resistance_Pa": [
+            [
+              2785.62098343,
+              4629.70533741
+            ],
+            [
+              577.136603938,
+              784.896973855
+            ]
+          ],
+          "possible_units": 9.93620972196,
+          "robust_units": 10.3385248823
+        },
+        {
+          "layers": 222,
+          "thickness_ratios": [
+            0.884050865828,
+            0.963915191755
+          ],
+          "resistance_Pa": [
+            [
+              2751.29372842,
+              4593.47229544
+            ],
+            [
+              574.376594671,
+              780.092046123
+            ]
+          ],
+          "possible_units": 9.97414123311,
+          "robust_units": 10.3735652075
+        }
+      ],
+      "passing_layers": [
+        220,
+        221,
+        222,
+        223,
+        224,
+        225,
+        226,
+        227,
+        228,
+        229,
+        230,
+        231,
+        232,
+        233,
+        234,
+        235,
+        236,
+        237,
+        238,
+        239
+      ]
+    },
+    "census": {
+      "none": 3057,
+      "mixed": 436,
+      "all": 1127
+    },
+    "observations": [
+      {
+        "name": "target",
+        "high": false,
+        "c": 0.871296461069,
+        "synthetic_Pa": 3641.69749728,
+        "layers": 200,
+        "thickness_ratios": [
+          0.871296461069,
+          0.959945862848
+        ],
+        "resistance_Pa": [
+          [
+            3641.69749728,
+            3741.69749728
+          ],
+          [
+            641.915160534,
+            900.760744537
+          ]
+        ],
+        "possible_units": 9.14298967984,
+        "robust_units": 9.61707743943,
+        "verdict": "all"
+      },
+      {
+        "name": "target",
+        "high": true,
+        "c": 0.871296461069,
+        "synthetic_Pa": 5528.71348929,
+        "layers": 200,
+        "thickness_ratios": [
+          0.871296461069,
+          0.959945862848
+        ],
+        "resistance_Pa": [
+          [
+            5428.71348929,
+            5528.71348929
+          ],
+          [
+            682.014024674,
+            900.760744537
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null,
+        "verdict": "none"
+      },
+      {
+        "name": "10%",
+        "high": false,
+        "c": 0.9,
+        "synthetic_Pa": 2467.2349277,
+        "layers": 200,
+        "thickness_ratios": [
+          0.871296461069,
+          0.959945862848
+        ],
+        "resistance_Pa": [
+          [
+            3641.69749728,
+            4505.81504215
+          ],
+          [
+            641.915160534,
+            900.760744537
+          ]
+        ],
+        "possible_units": 9.14298967984,
+        "robust_units": 9.61707743943,
+        "verdict": "all"
+      },
+      {
+        "name": "10%",
+        "high": true,
+        "c": 0.9,
+        "synthetic_Pa": 3575.56415273,
+        "layers": 200,
+        "thickness_ratios": [
+          0.871296461069,
+          0.959945862848
+        ],
+        "resistance_Pa": [
+          [
+            4210.49686212,
+            5528.71348929
+          ],
+          [
+            736.602281248,
+            900.760744537
+          ]
+        ],
+        "possible_units": 9.31089214623,
+        "robust_units": null,
+        "verdict": "mixed"
+      },
+      {
+        "name": "5%",
+        "high": false,
+        "c": 0.95,
+        "synthetic_Pa": 990.013171685,
+        "layers": 200,
+        "thickness_ratios": [
+          0.871296461069,
+          0.959945862848
+        ],
+        "resistance_Pa": [
+          [
+            3641.69749728,
+            5492.58490847
+          ],
+          [
+            641.915160534,
+            900.760744537
+          ]
+        ],
+        "possible_units": 9.14298967984,
+        "robust_units": null,
+        "verdict": "mixed"
+      },
+      {
+        "name": "5%",
+        "high": true,
+        "c": 0.95,
+        "synthetic_Pa": 1239.30140273,
+        "layers": 200,
+        "thickness_ratios": [
+          0.871296461069,
+          0.959945862848
+        ],
+        "resistance_Pa": [
+          [
+            3779.0642715,
+            5528.71348929
+          ],
+          [
+            794.909542593,
+            900.760744537
+          ]
+        ],
+        "possible_units": 9.41738758909,
+        "robust_units": null,
+        "verdict": "mixed"
+      }
+    ],
+    "error_Pa": 100.0,
+    "rows": [
+      {
+        "layers": 130,
+        "thickness_ratios": [
+          0.801994555491,
+          0.938378250536
+        ],
+        "resistance_Pa": [
+          [
+            11202.9815424,
+            11844.6730505
+          ],
+          [
+            1025.84107668,
+            1685.31875086
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 131,
+        "thickness_ratios": [
+          0.803506047434,
+          0.93884864557
+        ],
+        "resistance_Pa": [
+          [
+            10974.458651,
+            11763.9706228
+          ],
+          [
+            1017.14711406,
+            1666.26091114
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 132,
+        "thickness_ratios": [
+          0.804994637983,
+          0.939311913407
+        ],
+        "resistance_Pa": [
+          [
+            10752.7951943,
+            11684.9154842
+          ],
+          [
+            1008.59940562,
+            1647.57748873
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 133,
+        "thickness_ratios": [
+          0.806460843713,
+          0.93976821481
+        ],
+        "resistance_Pa": [
+          [
+            10537.7098769,
+            11607.4582719
+          ],
+          [
+            1000.19428925,
+            1629.25776034
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 134,
+        "thickness_ratios": [
+          0.807905165775,
+          0.940217705744
+        ],
+        "resistance_Pa": [
+          [
+            10328.9358324,
+            11531.5515548
+          ],
+          [
+            991.928224175,
+            1611.29140241
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 135,
+        "thickness_ratios": [
+          0.809328090473,
+          0.940660537553
+        ],
+        "resistance_Pa": [
+          [
+            10126.2197417,
+            11457.1497407
+          ],
+          [
+            983.797785909,
+            1593.66847292
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 136,
+        "thickness_ratios": [
+          0.810730089807,
+          0.94109685713
+        ],
+        "resistance_Pa": [
+          [
+            9929.32101377,
+            11384.2089892
+          ],
+          [
+            975.799661562,
+            1576.37939406
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 137,
+        "thickness_ratios": [
+          0.812111621999,
+          0.941526807078
+        ],
+        "resistance_Pa": [
+          [
+            9738.01102277,
+            11312.6871289
+          ],
+          [
+            967.930645309,
+            1559.41493592
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 138,
+        "thickness_ratios": [
+          0.813473131984,
+          0.941950525867
+        ],
+        "resistance_Pa": [
+          [
+            9552.07239906,
+            11242.5435796
+          ],
+          [
+            960.187634106,
+            1542.76620103
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 139,
+        "thickness_ratios": [
+          0.814815051898,
+          0.942368147983
+        ],
+        "resistance_Pa": [
+          [
+            9371.29836798,
+            11173.7392787
+          ],
+          [
+            952.567623597,
+            1526.42460967
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 140,
+        "thickness_ratios": [
+          0.816137801527,
+          0.942779804069
+        ],
+        "resistance_Pa": [
+          [
+            9195.49213389,
+            11099.9336076
+          ],
+          [
+            945.067704229,
+            1510.38188597
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 141,
+        "thickness_ratios": [
+          0.81744178875,
+          0.943185621062
+        ],
+        "resistance_Pa": [
+          [
+            9024.47180656,
+            11023.0310696
+          ],
+          [
+            937.685057532,
+            1494.63004475
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 142,
+        "thickness_ratios": [
+          0.818727409956,
+          0.943585722322
+        ],
+        "resistance_Pa": [
+          [
+            8858.0727145,
+            10880.503097
+          ],
+          [
+            930.416952587,
+            1479.16137896
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 143,
+        "thickness_ratios": [
+          0.819995050446,
+          0.94398022776
+        ],
+        "resistance_Pa": [
+          [
+            8696.12410389,
+            10716.4459541
+          ],
+          [
+            923.26074265,
+            1463.96844785
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 144,
+        "thickness_ratios": [
+          0.821245084818,
+          0.944369253956
+        ],
+        "resistance_Pa": [
+          [
+            8538.46241182,
+            10556.6587473
+          ],
+          [
+            916.213861934,
+            1449.04406566
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 145,
+        "thickness_ratios": [
+          0.822477877337,
+          0.944752914274
+        ],
+        "resistance_Pa": [
+          [
+            8384.93162194,
+            10400.9875629
+          ],
+          [
+            909.273822534,
+            1434.38129093
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 146,
+        "thickness_ratios": [
+          0.823693782286,
+          0.94513131897
+        ],
+        "resistance_Pa": [
+          [
+            8235.38284858,
+            10249.2854802
+          ],
+          [
+            902.438211497,
+            1419.97341628
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 147,
+        "thickness_ratios": [
+          0.824893144312,
+          0.945504575304
+        ],
+        "resistance_Pa": [
+          [
+            8089.67394734,
+            10101.4121908
+          ],
+          [
+            895.704688016,
+            1405.81395877
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 148,
+        "thickness_ratios": [
+          0.826076298742,
+          0.945872787633
+        ],
+        "resistance_Pa": [
+          [
+            7947.66915031,
+            9957.23364255
+          ],
+          [
+            889.070980754,
+            1391.89665067
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 149,
+        "thickness_ratios": [
+          0.827243571905,
+          0.946236057515
+        ],
+        "resistance_Pa": [
+          [
+            7809.24533389,
+            9816.62170505
+          ],
+          [
+            882.534885287,
+            1378.21543067
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 150,
+        "thickness_ratios": [
+          0.828395281425,
+          0.946594483798
+        ],
+        "resistance_Pa": [
+          [
+            7674.29790085,
+            9679.45385638
+          ],
+          [
+            876.094261656,
+            1364.76443559
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 151,
+        "thickness_ratios": [
+          0.829531736515,
+          0.946948162713
+        ],
+        "resistance_Pa": [
+          [
+            7542.70808613,
+            9545.61288882
+          ],
+          [
+            869.747032026,
+            1351.53799238
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 152,
+        "thickness_ratios": [
+          0.830653238249,
+          0.947297187958
+        ],
+        "resistance_Pa": [
+          [
+            7414.36091199,
+            9414.98663257
+          ],
+          [
+            863.491178449,
+            1338.53061059
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 153,
+        "thickness_ratios": [
+          0.831760079829,
+          0.947641650782
+        ],
+        "resistance_Pa": [
+          [
+            7289.14634947,
+            9287.46769608
+          ],
+          [
+            857.324740719,
+            1325.73697513
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 154,
+        "thickness_ratios": [
+          0.832852546843,
+          0.947981640063
+        ],
+        "resistance_Pa": [
+          [
+            7166.95906369,
+            9162.95322191
+          ],
+          [
+            851.245814324,
+            1313.15193941
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 155,
+        "thickness_ratios": [
+          0.833930917508,
+          0.948317242385
+        ],
+        "resistance_Pa": [
+          [
+            7047.69817439,
+            9041.34465709
+          ],
+          [
+            845.252548479,
+            1300.77051879
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 156,
+        "thickness_ratios": [
+          0.834995462909,
+          0.948648542113
+        ],
+        "resistance_Pa": [
+          [
+            6931.26703052,
+            8922.54753697
+          ],
+          [
+            839.343144245,
+            1288.58788428
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 157,
+        "thickness_ratios": [
+          0.836046447222,
+          0.948975621463
+        ],
+        "resistance_Pa": [
+          [
+            6817.57299814,
+            8806.47128167
+          ],
+          [
+            833.515852724,
+            1276.59935662
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 158,
+        "thickness_ratios": [
+          0.837084127935,
+          0.949298560568
+        ],
+        "resistance_Pa": [
+          [
+            6706.5272606,
+            8693.02900429
+          ],
+          [
+            827.768973334,
+            1264.80040054
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 159,
+        "thickness_ratios": [
+          0.838108756062,
+          0.949617437545
+        ],
+        "resistance_Pa": [
+          [
+            6598.04463025,
+            8582.13733013
+          ],
+          [
+            822.100852147,
+            1253.18661934
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 160,
+        "thickness_ratios": [
+          0.839120576336,
+          0.949932328561
+        ],
+        "resistance_Pa": [
+          [
+            6492.0433709,
+            8473.71622614
+          ],
+          [
+            816.509880306,
+            1241.75374969
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 161,
+        "thickness_ratios": [
+          0.840119827415,
+          0.950243307886
+        ],
+        "resistance_Pa": [
+          [
+            6388.44503037,
+            8367.68884009
+          ],
+          [
+            810.994492492,
+            1230.49765661
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 162,
+        "thickness_ratios": [
+          0.841106742061,
+          0.950550447961
+        ],
+        "resistance_Pa": [
+          [
+            6287.17428244,
+            8263.98134864
+          ],
+          [
+            805.553165465,
+            1219.41432881
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 163,
+        "thickness_ratios": [
+          0.842081547324,
+          0.950853819446
+        ],
+        "resistance_Pa": [
+          [
+            6188.15877766,
+            8162.52281387
+          ],
+          [
+            800.18441666,
+            1208.49987405
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 164,
+        "thickness_ratios": [
+          0.843044464718,
+          0.951153491279
+        ],
+        "resistance_Pa": [
+          [
+            6091.32900235,
+            8063.24504773
+          ],
+          [
+            794.886802835,
+            1197.75051486
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 165,
+        "thickness_ratios": [
+          0.843995710387,
+          0.951449530725
+        ],
+        "resistance_Pa": [
+          [
+            5996.61814544,
+            7966.08248386
+          ],
+          [
+            789.658918778,
+            1187.16258435
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 166,
+        "thickness_ratios": [
+          0.844935495264,
+          0.951742003432
+        ],
+        "resistance_Pa": [
+          [
+            5903.96197245,
+            7870.97205639
+          ],
+          [
+            784.499396061,
+            1176.73252223
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 167,
+        "thickness_ratios": [
+          0.845864025232,
+          0.952030973471
+        ],
+        "resistance_Pa": [
+          [
+            5813.29870643,
+            7777.85308525
+          ],
+          [
+            779.406901842,
+            1166.45687102
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 168,
+        "thickness_ratios": [
+          0.846781501273,
+          0.952316503391
+        ],
+        "resistance_Pa": [
+          [
+            5724.56891513,
+            7686.66716756
+          ],
+          [
+            774.380137721,
+            1156.33227238
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 169,
+        "thickness_ratios": [
+          0.847688119608,
+          0.952598654258
+        ],
+        "resistance_Pa": [
+          [
+            5637.71540432,
+            7597.35807481
+          ],
+          [
+            769.417838626,
+            1146.35546361
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 170,
+        "thickness_ratios": [
+          0.848584071846,
+          0.952877485704
+        ],
+        "resistance_Pa": [
+          [
+            5552.68311665,
+            7509.87165542
+          ],
+          [
+            764.51877176,
+            1136.52327431
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 171,
+        "thickness_ratios": [
+          0.84946954511,
+          0.953153055963
+        ],
+        "resistance_Pa": [
+          [
+            5469.41903589,
+            7424.15574243
+          ],
+          [
+            759.681735568,
+            1126.83262318
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 172,
+        "thickness_ratios": [
+          0.850344722173,
+          0.953425421917
+        ],
+        "resistance_Pa": [
+          [
+            5387.87209607,
+            7340.16006587
+          ],
+          [
+            754.905558762,
+            1117.2805149
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 173,
+        "thickness_ratios": [
+          0.851209781583,
+          0.953694639131
+        ],
+        "resistance_Pa": [
+          [
+            5307.99309541,
+            7257.83616974
+          ],
+          [
+            750.189099367,
+            1107.87022958
+          ]
+        ],
+        "possible_units": null,
+        "robust_units": null
+      },
+      {
+        "layers": 174,
+        "thickness_ratios": [
+          0.852064897781,
+          0.953960761895
+        ],
+        "resistance_Pa": [
+          [
+            5229.73461458,
+            7177.13733313
+          ],
+          [
+            745.531243813,
+            1098.60885035
+          ]
+        ],
+        "possible_units": 8591.2462127,
+        "robust_units": null
+      },
+      {
+        "layers": 175,
+        "thickness_ratios": [
+          0.852910241222,
+          0.954223843255
+        ],
+        "resistance_Pa": [
+          [
+            5153.0509392,
+            7098.01849539
+          ],
+          [
+            740.930906057,
+            1089.49314436
+          ]
+        ],
+        "possible_units": 77.3667451125,
+        "robust_units": null
+      },
+      {
+        "layers": 176,
+        "thickness_ratios": [
+          0.853745978488,
+          0.954483935055
+        ],
+        "resistance_Pa": [
+          [
+            5077.89798619,
+            7020.43618504
+          ],
+          [
+            736.387026736,
+            1080.51981922
+          ]
+        ],
+        "possible_units": 39.4607490487,
+        "robust_units": null
+      },
+      {
+        "layers": 177,
+        "thickness_ratios": [
+          0.854572272394,
+          0.954741087964
+        ],
+        "resistance_Pa": [
+          [
+            5004.23323385,
+            6944.34845224
+          ],
+          [
+            731.898572352,
+            1071.68567856
+          ]
+        ],
+        "possible_units": 26.7534540947,
+        "robust_units": null
+      },
+      {
+        "layers": 178,
+        "thickness_ratios": [
+          0.8553892821,
+          0.954995351515
+        ],
+        "resistance_Pa": [
+          [
+            4932.01565541,
+            6869.71480456
+          ],
+          [
+            727.46453449,
+            1062.98761862
+          ]
+        ],
+        "possible_units": 20.3880051955,
+        "robust_units": null
+      },
+      {
+        "layers": 179,
+        "thickness_ratios": [
+          0.856197163206,
+          0.955246774132
+        ],
+        "resistance_Pa": [
+          [
+            4861.2056559,
+            6796.49614594
+          ],
+          [
+            723.083929059,
+            1054.422625
+          ]
+        ],
+        "possible_units": 16.5660902079,
+        "robust_units": null
+      },
+      {
+        "layers": 180,
+        "thickness_ratios": [
+          0.856996067854,
+          0.955495403165
+        ],
+        "resistance_Pa": [
+          [
+            4791.76501207,
+            6724.65471865
+          ],
+          [
+            718.755795564,
+            1045.98776949
+          ]
+        ],
+        "possible_units": 14.0178354078,
+        "robust_units": null
+      },
+      {
+        "layers": 181,
+        "thickness_ratios": [
+          0.857786144828,
+          0.955741284915
+        ],
+        "resistance_Pa": [
+          [
+            4723.65681529,
+            6654.15404803
+          ],
+          [
+            714.479196401,
+            1037.68020711
+          ]
+        ],
+        "possible_units": 12.1980830671,
+        "robust_units": null
+      },
+      {
+        "layers": 182,
+        "thickness_ratios": [
+          0.858567539636,
+          0.955984464669
+        ],
+        "resistance_Pa": [
+          [
+            4656.84541718,
+            6584.95888987
+          ],
+          [
+            710.253216182,
+            1029.49717319
+          ]
+        ],
+        "possible_units": 10.8339498691,
+        "robust_units": null
+      },
+      {
+        "layers": 183,
+        "thickness_ratios": [
+          0.859340394611,
+          0.95622498672
+        ],
+        "resistance_Pa": [
+          [
+            4591.29637783,
+            6517.03518037
+          ],
+          [
+            706.076961078,
+            1021.43598064
+          ]
+        ],
+        "possible_units": 9.77371354374,
+        "robust_units": null
+      },
+      {
+        "layers": 184,
+        "thickness_ratios": [
+          0.860104848988,
+          0.9564628944
+        ],
+        "resistance_Pa": [
+          [
+            4526.97641661,
+            6450.34998839
+          ],
+          [
+            701.949558187,
+            1013.49401728
+          ]
+        ],
+        "possible_units": 8.92628648854,
+        "robust_units": null
+      },
+      {
+        "layers": 185,
+        "thickness_ratios": [
+          0.860861038994,
+          0.956698230106
+        ],
+        "resistance_Pa": [
+          [
+            4463.85336515,
+            6384.87147005
+          ],
+          [
+            697.870154931,
+            1005.6687433
+          ]
+        ],
+        "possible_units": 8.58129270414,
+        "robust_units": null
+      },
+      {
+        "layers": 186,
+        "thickness_ratios": [
+          0.861609097924,
+          0.956931035321
+        ],
+        "resistance_Pa": [
+          [
+            4401.89612269,
+            6320.56882535
+          ],
+          [
+            693.837918458,
+            997.957688809
+          ]
+        ],
+        "possible_units": 8.61858245654,
+        "robust_units": null
+      },
+      {
+        "layers": 187,
+        "thickness_ratios": [
+          0.862349156224,
+          0.95716135064
+        ],
+        "resistance_Pa": [
+          [
+            4341.07461337,
+            6257.41225688
+          ],
+          [
+            689.852035086,
+            990.358451501
+          ]
+        ],
+        "possible_units": 8.65589654926,
+        "robust_units": null
+      },
+      {
+        "layers": 188,
+        "thickness_ratios": [
+          0.863081341563,
+          0.957389215796
+        ],
+        "resistance_Pa": [
+          [
+            4281.35974566,
+            6195.37293042
+          ],
+          [
+            685.911709743,
+            982.868694391
+          ]
+        ],
+        "possible_units": 8.69323449562,
+        "robust_units": null
+      },
+      {
+        "layers": 189,
+        "thickness_ratios": [
+          0.863805778909,
+          0.957614669681
+        ],
+        "resistance_Pa": [
+          [
+            4222.72337352,
+            6134.4229373
+          ],
+          [
+            682.016165446,
+            975.486143653
+          ]
+        ],
+        "possible_units": 8.73059582183,
+        "robust_units": null
+      },
+      {
+        "layers": 190,
+        "thickness_ratios": [
+          0.864522590599,
+          0.957837750367
+        ],
+        "resistance_Pa": [
+          [
+            4165.13825947,
+            6074.53525858
+          ],
+          [
+            678.164642788,
+            968.208586538
+          ]
+        ],
+        "possible_units": 8.76798006654,
+        "robust_units": null
+      },
+      {
+        "layers": 191,
+        "thickness_ratios": [
+          0.865231896407,
+          0.958058495129
+        ],
+        "resistance_Pa": [
+          [
+            4108.5780392,
+            6015.68373071
+          ],
+          [
+            674.35639944,
+            961.033869374
+          ]
+        ],
+        "possible_units": 8.80538678047,
+        "robust_units": null
+      },
+      {
+        "layers": 192,
+        "thickness_ratios": [
+          0.865933813614,
+          0.958276940467
+        ],
+        "resistance_Pa": [
+          [
+            4053.01718793,
+            5957.84301286
+          ],
+          [
+            670.590709677,
+            953.959895639
+          ]
+        ],
+        "possible_units": 8.84281552602,
+        "robust_units": null
+      },
+      {
+        "layers": 193,
+        "thickness_ratios": [
+          0.866628457066,
+          0.958493122123
+        ],
+        "resistance_Pa": [
+          [
+            3998.43098819,
+            5900.98855563
+          ],
+          [
+            666.866863914,
+            946.984624117
+          ]
+        ],
+        "possible_units": 8.88026587685,
+        "robust_units": null
+      },
+      {
+        "layers": 194,
+        "thickness_ratios": [
+          0.867315939246,
+          0.958707075101
+        ],
+        "resistance_Pa": [
+          [
+            3944.79549905,
+            5845.09657119
+          ],
+          [
+            663.184168262,
+            940.106067112
+          ]
+        ],
+        "possible_units": 8.91773741759,
+        "robust_units": null
+      },
+      {
+        "layers": 195,
+        "thickness_ratios": [
+          0.867996370327,
+          0.958918833691
+        ],
+        "resistance_Pa": [
+          [
+            3892.08752673,
+            5790.1440047
+          ],
+          [
+            659.541944095,
+            933.322288739
+          ]
+        ],
+        "possible_units": 8.95522974342,
+        "robust_units": null
+      },
+      {
+        "layers": 196,
+        "thickness_ratios": [
+          0.868669858234,
+          0.959128431478
+        ],
+        "resistance_Pa": [
+          [
+            3840.28459651,
+            5736.10850702
+          ],
+          [
+            655.939527631,
+            926.631403275
+          ]
+        ],
+        "possible_units": 8.99274245976,
+        "robust_units": null
+      },
+      {
+        "layers": 197,
+        "thickness_ratios": [
+          0.8693365087,
+          0.959335901369
+        ],
+        "resistance_Pa": [
+          [
+            3789.36492588,
+            5682.96840858
+          ],
+          [
+            652.376269531,
+            920.031573573
+          ]
+        ],
+        "possible_units": 9.03027518197,
+        "robust_units": null
+      },
+      {
+        "layers": 198,
+        "thickness_ratios": [
+          0.869996425322,
+          0.959541275604
+        ],
+        "resistance_Pa": [
+          [
+            3739.3073988,
+            5630.70269441
+          ],
+          [
+            648.851534508,
+            913.521009536
+          ]
+        ],
+        "possible_units": 9.06782753503,
+        "robust_units": null
+      },
+      {
+        "layers": 199,
+        "thickness_ratios": [
+          0.870649709617,
+          0.959744585777
+        ],
+        "resistance_Pa": [
+          [
+            3690.09154118,
+            5579.29098016
+          ],
+          [
+            645.364700945,
+            907.097966644
+          ]
+        ],
+        "possible_units": 9.10539915321,
+        "robust_units": null
+      },
+      {
+        "layers": 200,
+        "thickness_ratios": [
+          0.871296461069,
+          0.959945862848
+        ],
+        "resistance_Pa": [
+          [
+            3641.69749728,
+            5528.71348929
+          ],
+          [
+            641.915160534,
+            900.760744537
+          ]
+        ],
+        "possible_units": 9.14298967984,
+        "robust_units": null
+      },
+      {
+        "layers": 201,
+        "thickness_ratios": [
+          0.871936777183,
+          0.960145137163
+        ],
+        "resistance_Pa": [
+          [
+            3594.10600724,
+            5478.95103107
+          ],
+          [
+            638.50231792,
+            894.507685653
+          ]
+        ],
+        "possible_units": 9.18059876697,
+        "robust_units": null
+      },
+      {
+        "layers": 202,
+        "thickness_ratios": [
+          0.872570753534,
+          0.960342438464
+        ],
+        "resistance_Pa": [
+          [
+            3547.29838549,
+            5429.98497963
+          ],
+          [
+            635.125590355,
+            888.33717391
+          ]
+        ],
+        "possible_units": 9.21822607516,
+        "robust_units": null
+      },
+      {
+        "layers": 203,
+        "thickness_ratios": [
+          0.873198483812,
+          0.96053779591
+        ],
+        "resistance_Pa": [
+          [
+            3501.25650012,
+            5381.7972538
+          ],
+          [
+            631.784407371,
+            882.247633439
+          ]
+        ],
+        "possible_units": 9.25587127317,
+        "robust_units": null
+      },
+      {
+        "layers": 204,
+        "thickness_ratios": [
+          0.873820059872,
+          0.960731238087
+        ],
+        "resistance_Pa": [
+          [
+            3455.96275306,
+            5334.37029784
+          ],
+          [
+            628.478210456,
+            876.237527362
+          ]
+        ],
+        "possible_units": 9.29353403776,
+        "robust_units": 251.286099223
+      },
+      {
+        "layers": 205,
+        "thickness_ratios": [
+          0.874435571775,
+          0.960922793023
+        ],
+        "resistance_Pa": [
+          [
+            3411.40006112,
+            5287.68706296
+          ],
+          [
+            625.206452739,
+            870.305356614
+          ]
+        ],
+        "possible_units": 9.33121405342,
+        "robust_units": 93.458994115
+      },
+      {
+        "layers": 206,
+        "thickness_ratios": [
+          0.875045107834,
+          0.961112488202
+        ],
+        "resistance_Pa": [
+          [
+            3367.55183783,
+            5241.73098961
+          ],
+          [
+            621.968598693,
+            864.449658806
+          ]
+        ],
+        "possible_units": 9.36891101216,
+        "robust_units": 57.9593886457
+      },
+      {
+        "layers": 207,
+        "thickness_ratios": [
+          0.875648754656,
+          0.961300350578
+        ],
+        "resistance_Pa": [
+          [
+            3324.40197599,
+            5196.48599043
+          ],
+          [
+            618.764123842,
+            858.669007129
+          ]
+        ],
+        "possible_units": 9.40662461328,
+        "robust_units": 42.2924469126
+      },
+      {
+        "layers": 208,
+        "thickness_ratios": [
+          0.876246597182,
+          0.961486406585
+        ],
+        "resistance_Pa": [
+          [
+            3281.93483099,
+            5151.93643398
+          ],
+          [
+            615.592514474,
+            852.962009295
+          ]
+        ],
+        "possible_units": 9.44435456313,
+        "robust_units": 33.4687518847
+      },
+      {
+        "layers": 209,
+        "thickness_ratios": [
+          0.876838718726,
+          0.961670682152
+        ],
+        "resistance_Pa": [
+          [
+            3240.13520471,
+            5108.06712908
+          ],
+          [
+            612.453267367,
+            847.327306519
+          ]
+        ],
+        "possible_units": 9.48210057496,
+        "robust_units": 27.8094665502
+      },
+      {
+        "layers": 210,
+        "thickness_ratios": [
+          0.877425201018,
+          0.961853202713
+        ],
+        "resistance_Pa": [
+          [
+            3198.98833018,
+            5064.86330978
+          ],
+          [
+            609.345889526,
+            841.763572529
+          ]
+        ],
+        "possible_units": 9.51986236866,
+        "robust_units": 23.8719599207
+      },
+      {
+        "layers": 211,
+        "thickness_ratios": [
+          0.878006124236,
+          0.962033993221
+        ],
+        "resistance_Pa": [
+          [
+            3158.47985681,
+            5022.31062095
+          ],
+          [
+            606.269897922,
+            836.269512622
+          ]
+        ],
+        "possible_units": 9.55763967061,
+        "robust_units": 20.9748338943
+      },
+      {
+        "layers": 212,
+        "thickness_ratios": [
+          0.878581567046,
+          0.962213078159
+        ],
+        "resistance_Pa": [
+          [
+            3118.5958362,
+            4980.3951044
+          ],
+          [
+            603.224819238,
+            830.843862738
+          ]
+        ],
+        "possible_units": 9.59543221348,
+        "robust_units": 18.7543400655
+      },
+      {
+        "layers": 213,
+        "thickness_ratios": [
+          0.879151606638,
+          0.962390481548
+        ],
+        "resistance_Pa": [
+          [
+            3079.32270851,
+            4939.10318562
+          ],
+          [
+            600.210189633,
+            825.48538858
+          ]
+        ],
+        "possible_units": 9.63323973603,
+        "robust_units": 16.9986003919
+      },
+      {
+        "layers": 214,
+        "thickness_ratios": [
+          0.879716318756,
+          0.962566226961
+        ],
+        "resistance_Pa": [
+          [
+            3040.64728943,
+            4898.42166095
+          ],
+          [
+            597.225554502,
+            820.192884751
+          ]
+        ],
+        "possible_units": 9.67106198298,
+        "robust_units": 15.5758381853
+      },
+      {
+        "layers": 215,
+        "thickness_ratios": [
+          0.880275777739,
+          0.962740337533
+        ],
+        "resistance_Pa": [
+          [
+            3002.55675754,
+            4858.33768533
+          ],
+          [
+            594.270468245,
+            814.965173933
+          ]
+        ],
+        "possible_units": 9.70889870481,
+        "robust_units": 14.3997935207
+      },
+      {
+        "layers": 216,
+        "thickness_ratios": [
+          0.880830056545,
+          0.962912835971
+        ],
+        "resistance_Pa": [
+          [
+            2965.03864234,
+            4818.83876047
+          ],
+          [
+            591.344494051,
+            809.801106082
+          ]
+        ],
+        "possible_units": 9.7467496576,
+        "robust_units": 13.4116330279
+      },
+      {
+        "layers": 217,
+        "thickness_ratios": [
+          0.881379226792,
+          0.963083744561
+        ],
+        "resistance_Pa": [
+          [
+            2928.08081255,
+            4779.91272351
+          ],
+          [
+            588.447203677,
+            804.699557656
+          ]
+        ],
+        "possible_units": 9.78461460287,
+        "robust_units": 12.5698521194
+      },
+      {
+        "layers": 218,
+        "thickness_ratios": [
+          0.881923358779,
+          0.963253085182
+        ],
+        "resistance_Pa": [
+          [
+            2891.671465,
+            4741.5477361
+          ],
+          [
+            585.578177241,
+            799.659430871
+          ]
+        ],
+        "possible_units": 9.82249330748,
+        "robust_units": 11.8443325375
+      },
+      {
+        "layers": 219,
+        "thickness_ratios": [
+          0.882462521524,
+          0.963420879314
+        ],
+        "resistance_Pa": [
+          [
+            2855.79911393,
+            4703.73227388
+          ],
+          [
+            582.73700302,
+            794.679652976
+          ]
+        ],
+        "possible_units": 9.86038554338,
+        "robust_units": 11.2126883217
+      },
+      {
+        "layers": 220,
+        "thickness_ratios": [
+          0.88299678279,
+          0.963587148044
+        ],
+        "resistance_Pa": [
+          [
+            2820.4525806,
+            4666.45511641
+          ],
+          [
+            579.92327725,
+            789.759175556
+          ]
+        ],
+        "possible_units": 9.89829108759,
+        "robust_units": 10.657934064
+      },
+      {
+        "layers": 221,
+        "thickness_ratios": [
+          0.883526209112,
+          0.96375191208
+        ],
+        "resistance_Pa": [
+          [
+            2785.62098343,
+            4629.70533741
+          ],
+          [
+            577.136603938,
+            784.896973855
+          ]
+        ],
+        "possible_units": 9.93620972196,
+        "robust_units": 10.3385248823
+      },
+      {
+        "layers": 222,
+        "thickness_ratios": [
+          0.884050865828,
+          0.963915191755
+        ],
+        "resistance_Pa": [
+          [
+            2751.29372842,
+            4593.47229544
+          ],
+          [
+            574.376594671,
+            780.092046123
+          ]
+        ],
+        "possible_units": 9.97414123311,
+        "robust_units": 10.3735652075
+      },
+      {
+        "layers": 223,
+        "thickness_ratios": [
+          0.884570817102,
+          0.964077007039
+        ],
+        "resistance_Pa": [
+          [
+            2717.46049997,
+            4557.74562483
+          ],
+          [
+            571.642868442,
+            775.343412987
+          ]
+        ],
+        "possible_units": 10.0120854123,
+        "robust_units": 10.4086585278
+      },
+      {
+        "layers": 224,
+        "thickness_ratios": [
+          0.885086125955,
+          0.964237377543
+        ],
+        "resistance_Pa": [
+          [
+            2684.111252,
+            4522.51522708
+          ],
+          [
+            568.935051467,
+            770.650116835
+          ]
+        ],
+        "possible_units": 10.0500420551,
+        "robust_units": 10.4438038141
+      },
+      {
+        "layers": 225,
+        "thickness_ratios": [
+          0.885596854284,
+          0.964396322532
+        ],
+        "resistance_Pa": [
+          [
+            2651.2361995,
+            4487.77126243
+          ],
+          [
+            566.252777022,
+            766.011221226
+          ]
+        ],
+        "possible_units": 10.0880109617,
+        "robust_units": 10.4790000638
+      },
+      {
+        "layers": 226,
+        "thickness_ratios": [
+          0.886103062893,
+          0.964553860928
+        ],
+        "resistance_Pa": [
+          [
+            2618.82581022,
+            4453.50414187
+          ],
+          [
+            563.595685272,
+            761.425810319
+          ]
+        ],
+        "possible_units": 10.1259919365,
+        "robust_units": 10.5142462998
+      },
+      {
+        "layers": 227,
+        "thickness_ratios": [
+          0.886604811515,
+          0.96471001132
+        ],
+        "resistance_Pa": [
+          [
+            2586.87079688,
+            4419.70451933
+          ],
+          [
+            560.963423109,
+            756.892988314
+          ]
+        ],
+        "possible_units": 10.1639847878,
+        "robust_units": 10.54954157
+      },
+      {
+        "layers": 228,
+        "thickness_ratios": [
+          0.887102158832,
+          0.964864791972
+        ],
+        "resistance_Pa": [
+          [
+            2555.36210946,
+            4386.36328426
+          ],
+          [
+            558.355644001,
+            752.411878919
+          ]
+        ],
+        "possible_units": 10.2019893283,
+        "robust_units": 10.584884946
+      },
+      {
+        "layers": 229,
+        "thickness_ratios": [
+          0.887595162506,
+          0.965018220828
+        ],
+        "resistance_Pa": [
+          [
+            2524.29092793,
+            4353.47155436
+          ],
+          [
+            555.772007835,
+            747.981624828
+          ]
+        ],
+        "possible_units": 10.2400053742,
+        "robust_units": 10.620275523
+      },
+      {
+        "layers": 230,
+        "thickness_ratios": [
+          0.88808387919,
+          0.96517031552
+        ],
+        "resistance_Pa": [
+          [
+            2493.64865514,
+            4321.02066868
+          ],
+          [
+            553.212180771,
+            743.601387217
+          ]
+        ],
+        "possible_units": 10.2780327459,
+        "robust_units": 10.6557124186
+      },
+      {
+        "layers": 231,
+        "thickness_ratios": [
+          0.888568364562,
+          0.965321093375
+        ],
+        "resistance_Pa": [
+          [
+            2463.42691,
+            4289.00218091
+          ],
+          [
+            550.675835097,
+            739.270345258
+          ]
+        ],
+        "possible_units": 10.3160712674,
+        "robust_units": 10.6911947722
+      },
+      {
+        "layers": 232,
+        "thickness_ratios": [
+          0.889048673335,
+          0.965470571421
+        ],
+        "resistance_Pa": [
+          [
+            2433.61752093,
+            4257.40785291
+          ],
+          [
+            548.162649089,
+            734.987695644
+          ]
+        ],
+        "possible_units": 10.3541207662,
+        "robust_units": 10.7267217444
+      },
+      {
+        "layers": 233,
+        "thickness_ratios": [
+          0.889524859287,
+          0.965618766393
+        ],
+        "resistance_Pa": [
+          [
+            2404.21251949,
+            4226.22964846
+          ],
+          [
+            545.672306876,
+            730.752652133
+          ]
+        ],
+        "possible_units": 10.3921810736,
+        "robust_units": 10.7622925163
+      },
+      {
+        "layers": 234,
+        "thickness_ratios": [
+          0.889996975273,
+          0.965765694742
+        ],
+        "resistance_Pa": [
+          [
+            2375.20413431,
+            4195.45972728
+          ],
+          [
+            543.204498307,
+            726.5644451
+          ]
+        ],
+        "possible_units": 10.430252024,
+        "robust_units": 10.7979062891
+      },
+      {
+        "layers": 235,
+        "thickness_ratios": [
+          0.89046507325,
+          0.965911372637
+        ],
+        "resistance_Pa": [
+          [
+            2346.58478512,
+            4165.0904392
+          ],
+          [
+            540.75891882,
+            722.422321112
+          ]
+        ],
+        "possible_units": 10.4683334555,
+        "robust_units": 10.8335622831
+      },
+      {
+        "layers": 236,
+        "thickness_ratios": [
+          0.890929204296,
+          0.966055815973
+        ],
+        "resistance_Pa": [
+          [
+            2318.34707712,
+            4135.11431858
+          ],
+          [
+            538.335269322,
+            718.325542507
+          ]
+        ],
+        "possible_units": 10.5064252092,
+        "robust_units": 10.8692597373
+      },
+      {
+        "layers": 237,
+        "thickness_ratios": [
+          0.891389418624,
+          0.966199040378
+        ],
+        "resistance_Pa": [
+          [
+            2290.48379544,
+            4105.52407885
+          ],
+          [
+            535.933256059,
+            714.273386992
+          ]
+        ],
+        "possible_units": 10.5445271295,
+        "robust_units": 10.904997909
+      },
+      {
+        "layers": 238,
+        "thickness_ratios": [
+          0.891845765604,
+          0.966341061217
+        ],
+        "resistance_Pa": [
+          [
+            2262.98789987,
+            4076.31260735
+          ],
+          [
+            533.552590504,
+            710.265147248
+          ]
+        ],
+        "possible_units": 10.5826390641,
+        "robust_units": 10.940776073
+      },
+      {
+        "layers": 239,
+        "thickness_ratios": [
+          0.892298293782,
+          0.966481893597
+        ],
+        "resistance_Pa": [
+          [
+            2235.85251972,
+            4047.47296024
+          ],
+          [
+            531.192989239,
+            706.300130551
+          ]
+        ],
+        "possible_units": 10.6207608634,
+        "robust_units": 10.9765935214
+      },
+      {
+        "layers": 240,
+        "thickness_ratios": [
+          0.892747050891,
+          0.966621552374
+        ],
+        "resistance_Pa": [
+          [
+            2209.07094886,
+            4018.99835763
+          ],
+          [
+            528.854173841,
+            702.377658402
+          ]
+        ],
+        "possible_units": 10.6588923809,
+        "robust_units": 11.0124495627
+      },
+      {
+        "layers": 241,
+        "thickness_ratios": [
+          0.893192083875,
+          0.966760052156
+        ],
+        "resistance_Pa": [
+          [
+            2182.63664097,
+            3990.8821789
+          ],
+          [
+            526.535870775,
+            698.497066173
+          ]
+        ],
+        "possible_units": 10.6970334731,
+        "robust_units": 11.0483435216
+      },
+      {
+        "layers": 242,
+        "thickness_ratios": [
+          0.8936334389,
+          0.966897407313
+        ],
+        "resistance_Pa": [
+          [
+            2156.5432049,
+            3963.11795813
+          ],
+          [
+            524.237811284,
+            694.657702754
+          ]
+        ],
+        "possible_units": 10.7351839991,
+        "robust_units": 11.0842747385
+      },
+      {
+        "layers": 243,
+        "thickness_ratios": [
+          0.894071161374,
+          0.967033631974
+        ],
+        "resistance_Pa": [
+          [
+            2130.78440024,
+            3935.69937969
+          ],
+          [
+            521.959731288,
+            690.858930216
+          ]
+        ],
+        "possible_units": 10.773343821,
+        "robust_units": 11.120242569
+      },
+      {
+        "layers": 244,
+        "thickness_ratios": [
+          0.894505295958,
+          0.96716874004
+        ],
+        "resistance_Pa": [
+          [
+            2105.35413299,
+            3908.62027402
+          ],
+          [
+            519.701371283,
+            687.100123491
+          ]
+        ],
+        "possible_units": 10.8115128034,
+        "robust_units": 11.1562463833
+      },
+      {
+        "layers": 245,
+        "thickness_ratios": [
+          0.894935886587,
+          0.967302745182
+        ],
+        "resistance_Pa": [
+          [
+            2080.24645139,
+            3881.87461349
+          ],
+          [
+            517.462476238,
+            683.380670044
+          ]
+        ],
+        "possible_units": 10.8496908134,
+        "robust_units": 11.1922855661
+      },
+      {
+        "layers": 246,
+        "thickness_ratios": [
+          0.895362976479,
+          0.967435660852
+        ],
+        "resistance_Pa": [
+          [
+            2055.45554189,
+            3855.45650846
+          ],
+          [
+            515.242795503,
+            679.699969574
+          ]
+        ],
+        "possible_units": 10.887877721,
+        "robust_units": 11.2283595161
+      },
+      {
+        "layers": 247,
+        "thickness_ratios": [
+          0.895786608153,
+          0.967567500282
+        ],
+        "resistance_Pa": [
+          [
+            2030.97572531,
+            3829.36020338
+          ],
+          [
+            513.042082716,
+            676.057433708
+          ]
+        ],
+        "possible_units": 10.9260733985,
+        "robust_units": 11.2644676455
+      },
+      {
+        "layers": 248,
+        "thickness_ratios": [
+          0.896206823443,
+          0.967698276491
+        ],
+        "resistance_Pa": [
+          [
+            2006.801453,
+            3803.58007316
+          ],
+          [
+            510.860095707,
+            672.452485715
+          ]
+        ],
+        "possible_units": 10.9642777205,
+        "robust_units": 11.3006093795
+      },
+      {
+        "layers": 249,
+        "thickness_ratios": [
+          0.896623663509,
+          0.967828002288
+        ],
+        "resistance_Pa": [
+          [
+            1982.92730325,
+            3778.11061947
+          ],
+          [
+            508.696596414,
+            668.884560218
+          ]
+        ],
+        "possible_units": 11.0024905642,
+        "robust_units": 11.3367841564
+      },
+      {
+        "layers": 250,
+        "thickness_ratios": [
+          0.897037168855,
+          0.967956690279
+        ],
+        "resistance_Pa": [
+          [
+            1959.34797774,
+            3752.94646735
+          ],
+          [
+            506.551350793,
+            665.353102926
+          ]
+        ],
+        "possible_units": 11.040711809,
+        "robust_units": 11.3729914266
+      },
+      {
+        "layers": 251,
+        "thickness_ratios": [
+          0.897447379338,
+          0.968084352867
+        ],
+        "resistance_Pa": [
+          [
+            1936.05829816,
+            3728.08236178
+          ],
+          [
+            504.424128737,
+            661.857570364
+          ]
+        ],
+        "possible_units": 11.0789413365,
+        "robust_units": 11.409230653
+      },
+      {
+        "layers": 252,
+        "thickness_ratios": [
+          0.897854334182,
+          0.968211002261
+        ],
+        "resistance_Pa": [
+          [
+            1913.0532029,
+            3703.51316447
+          ],
+          [
+            502.314703989,
+            658.397429612
+          ]
+        ],
+        "possible_units": 11.1171790308,
+        "robust_units": 11.4455013099
+      },
+      {
+        "layers": 253,
+        "thickness_ratios": [
+          0.898258071991,
+          0.968336650473
+        ],
+        "resistance_Pa": [
+          [
+            1890.32774383,
+            3679.23385064
+          ],
+          [
+            500.222854066,
+            654.972158059
+          ]
+        ],
+        "possible_units": 11.1554247778,
+        "robust_units": 11.4818028834
+      },
+      {
+        "layers": 254,
+        "thickness_ratios": [
+          0.898658630763,
+          0.968461309329
+        ],
+        "resistance_Pa": [
+          [
+            1867.87708327,
+            3655.23950604
+          ],
+          [
+            498.148360177,
+            651.581243154
+          ]
+        ],
+        "possible_units": 11.1936784657,
+        "robust_units": 11.5181348704
+      },
+      {
+        "layers": 255,
+        "thickness_ratios": [
+          0.899056047897,
+          0.968584990469
+        ],
+        "resistance_Pa": [
+          [
+            1845.69649095,
+            3631.52532393
+          ],
+          [
+            496.091007151,
+            648.22418217
+          ]
+        ],
+        "possible_units": 11.2319399848,
+        "robust_units": 11.5544967789
+      },
+      {
+        "layers": 256,
+        "thickness_ratios": [
+          0.89945036021,
+          0.96870770535
+        ],
+        "resistance_Pa": [
+          [
+            1823.78134113,
+            3608.08660224
+          ],
+          [
+            494.050583357,
+            644.900481972
+          ]
+        ],
+        "possible_units": 11.2702092272,
+        "robust_units": 11.5908881273
+      },
+      {
+        "layers": 257,
+        "thickness_ratios": [
+          0.899841603945,
+          0.968829465252
+        ],
+        "resistance_Pa": [
+          [
+            1807.39047,
+            3584.91874079
+          ],
+          [
+            492.026880638,
+            641.609658796
+          ]
+        ],
+        "possible_units": 11.3084860873,
+        "robust_units": 11.6273084445
+      },
+      {
+        "layers": 258,
+        "thickness_ratios": [
+          0.900229814782,
+          0.968950281278
+        ],
+        "resistance_Pa": [
+          [
+            1792.39059894,
+            3562.01723859
+          ],
+          [
+            490.019694234,
+            638.351238023
+          ]
+        ],
+        "possible_units": 11.3467704611,
+        "robust_units": 11.663757269
+      },
+      {
+        "layers": 259,
+        "thickness_ratios": [
+          0.900615027853,
+          0.969070164362
+        ],
+        "resistance_Pa": [
+          [
+            1777.60598189,
+            3539.37769127
+          ],
+          [
+            488.028822715,
+            635.124753976
+          ]
+        ],
+        "possible_units": 11.3850622466,
+        "robust_units": 11.7002341495
+      },
+      {
+        "layers": 260,
+        "thickness_ratios": [
+          0.900997277745,
+          0.969189125268
+        ],
+        "resistance_Pa": [
+          [
+            1768.0136006,
+            3516.99578851
+          ],
+          [
+            486.054067916,
+            631.929749705
+          ]
+        ],
+        "possible_units": 11.4233613438,
+        "robust_units": 11.7367386438
+      },
+      {
+        "layers": 261,
+        "thickness_ratios": [
+          0.90137659852,
+          0.969307174596
+        ],
+        "resistance_Pa": [
+          [
+            1759.93473605,
+            3494.86731159
+          ],
+          [
+            484.095234869,
+            628.765776791
+          ]
+        ],
+        "possible_units": 11.4616676542,
+        "robust_units": 11.7732703192
+      },
+      {
+        "layers": 262,
+        "thickness_ratios": [
+          0.901753023717,
+          0.969424322785
+        ],
+        "resistance_Pa": [
+          [
+            1751.92946587,
+            3472.98813107
+          ],
+          [
+            482.152131736,
+            625.632395151
+          ]
+        ],
+        "possible_units": 11.4999810812,
+        "robust_units": 11.8098287517
+      },
+      {
+        "layers": 263,
+        "thickness_ratios": [
+          0.902126586364,
+          0.969540580113
+        ],
+        "resistance_Pa": [
+          [
+            1743.99678853,
+            3451.35420444
+          ],
+          [
+            480.224569753,
+            622.529172843
+          ]
+        ],
+        "possible_units": 11.5383015301,
+        "robust_units": 11.8464135265
+      },
+      {
+        "layers": 264,
+        "thickness_ratios": [
+          0.902497318992,
+          0.969655956703
+        ],
+        "resistance_Pa": [
+          [
+            1736.13572062,
+            3429.96157388
+          ],
+          [
+            478.312363162,
+            619.455685888
+          ]
+        ],
+        "possible_units": 11.5766289075,
+        "robust_units": 11.8830242368
+      },
+      {
+        "layers": 265,
+        "thickness_ratios": [
+          0.902865253637,
+          0.969770462527
+        ],
+        "resistance_Pa": [
+          [
+            1728.3452964,
+            3408.80636416
+          ],
+          [
+            476.415329156,
+            616.411518081
+          ]
+        ],
+        "possible_units": 11.614963122,
+        "robust_units": 11.9196604846
+      },
+      {
+        "layers": 266,
+        "thickness_ratios": [
+          0.903230421856,
+          0.969884107405
+        ],
+        "resistance_Pa": [
+          [
+            1720.62456742,
+            3387.88478047
+          ],
+          [
+            474.53328782,
+            613.396260827
+          ]
+        ],
+        "possible_units": 11.6533040835,
+        "robust_units": 11.9563218797
+      },
+      {
+        "layers": 267,
+        "thickness_ratios": [
+          0.903592854733,
+          0.96999690101
+        ],
+        "resistance_Pa": [
+          [
+            1712.97260211,
+            3367.19310641
+          ],
+          [
+            472.66606207,
+            610.409512958
+          ]
+        ],
+        "possible_units": 11.6916517037,
+        "robust_units": 11.9930080399
+      },
+      {
+        "layers": 268,
+        "thickness_ratios": [
+          0.903952582887,
+          0.970108852872
+        ],
+        "resistance_Pa": [
+          [
+            1705.38848544,
+            3346.72770203
+          ],
+          [
+            470.813477602,
+            607.450880577
+          ]
+        ],
+        "possible_units": 11.7300058958,
+        "robust_units": 12.0297185907
+      },
+      {
+        "layers": 269,
+        "thickness_ratios": [
+          0.904309636483,
+          0.970219972378
+        ],
+        "resistance_Pa": [
+          [
+            1697.87131855,
+            3326.48500189
+          ],
+          [
+            468.975362838,
+            604.519976891
+          ]
+        ],
+        "possible_units": 11.7683665744,
+        "robust_units": 12.0664531651
+      },
+      {
+        "layers": 270,
+        "thickness_ratios": [
+          0.904664045236,
+          0.970330268777
+        ],
+        "resistance_Pa": [
+          [
+            1690.42021836,
+            3306.46151322
+          ],
+          [
+            467.151548867,
+            601.616422055
+          ]
+        ],
+        "possible_units": 11.8067336556,
+        "robust_units": 12.1032114035
+      },
+      {
+        "layers": 271,
+        "thickness_ratios": [
+          0.905015838427,
+          0.97043975118
+        ],
+        "resistance_Pa": [
+          [
+            1683.03431729,
+            3286.65381408
+          ],
+          [
+            465.341869402,
+            598.73984302
+          ]
+        ],
+        "possible_units": 11.845107057,
+        "robust_units": 12.1399929534
+      },
+      {
+        "layers": 272,
+        "thickness_ratios": [
+          0.905365044904,
+          0.970548428565
+        ],
+        "resistance_Pa": [
+          [
+            1675.71276285,
+            3267.05855166
+          ],
+          [
+            463.546160721,
+            595.88987338
+          ]
+        ],
+        "possible_units": 11.8834866976,
+        "robust_units": 12.1767974691
+      },
+      {
+        "layers": 273,
+        "thickness_ratios": [
+          0.905711693091,
+          0.970656309779
+        ],
+        "resistance_Pa": [
+          [
+            1668.45471734,
+            3247.67244052
+          ],
+          [
+            461.764261624,
+            593.06615323
+          ]
+        ],
+        "possible_units": 11.9218724978,
+        "robust_units": 12.2136246118
+      },
+      {
+        "layers": 274,
+        "thickness_ratios": [
+          0.906055810999,
+          0.970763403539
+        ],
+        "resistance_Pa": [
+          [
+            1661.25935757,
+            3228.49226096
+          ],
+          [
+            459.99601338,
+            590.268329025
+          ]
+        ],
+        "possible_units": 11.9602643792,
+        "robust_units": 12.2504740496
+      },
+      {
+        "layers": 275,
+        "thickness_ratios": [
+          0.906397426232,
+          0.970869718435
+        ],
+        "resistance_Pa": [
+          [
+            1654.1258745,
+            3209.51485745
+          ],
+          [
+            458.241259683,
+            587.496053438
+          ]
+        ],
+        "possible_units": 11.9986622649,
+        "robust_units": 12.2873454566
+      },
+      {
+        "layers": 276,
+        "thickness_ratios": [
+          0.906736565992,
+          0.970975262934
+        ],
+        "resistance_Pa": [
+          [
+            1647.05347294,
+            3190.737137
+          ],
+          [
+            456.499846606,
+            584.748985227
+          ]
+        ],
+        "possible_units": 12.0370660793,
+        "robust_units": 12.3242385135
+      },
+      {
+        "layers": 277,
+        "thickness_ratios": [
+          0.90707325709,
+          0.971080045378
+        ],
+        "resistance_Pa": [
+          [
+            1640.04137127,
+            3172.15606772
+          ],
+          [
+            454.771622551,
+            582.026789108
+          ]
+        ],
+        "possible_units": 12.0754757478,
+        "robust_units": 12.361152907
+      },
+      {
+        "layers": 278,
+        "thickness_ratios": [
+          0.907407525949,
+          0.971184073992
+        ],
+        "resistance_Pa": [
+          [
+            1633.08880116,
+            3153.76867727
+          ],
+          [
+            453.056438213,
+            579.329135622
+          ]
+        ],
+        "possible_units": 12.1138911973,
+        "robust_units": 12.3980883301
+      },
+      {
+        "layers": 279,
+        "thickness_ratios": [
+          0.907739398616,
+          0.971287356881
+        ],
+        "resistance_Pa": [
+          [
+            1626.19500727,
+            3135.57205151
+          ],
+          [
+            451.354146529,
+            576.655701011
+          ]
+        ],
+        "possible_units": 12.152312356,
+        "robust_units": 12.4350444813
+      },
+      {
+        "layers": 280,
+        "thickness_ratios": [
+          0.908068900764,
+          0.971389902035
+        ],
+        "resistance_Pa": [
+          [
+            1619.359247,
+            3117.56333307
+          ],
+          [
+            449.664602643,
+            574.006167102
+          ]
+        ],
+        "possible_units": 12.1907391529,
+        "robust_units": 12.472021065
+      },
+      {
+        "layers": 281,
+        "thickness_ratios": [
+          0.9083960577,
+          0.97149171733
+        ],
+        "resistance_Pa": [
+          [
+            1612.58079017,
+            3099.73971997
+          ],
+          [
+            447.987663858,
+            571.380221181
+          ]
+        ],
+        "possible_units": 12.2291715185,
+        "robust_units": 12.5090177912
+      },
+      {
+        "layers": 282,
+        "thickness_ratios": [
+          0.908720894375,
+          0.971592810531
+        ],
+        "resistance_Pa": [
+          [
+            1605.85891883,
+            3082.09846438
+          ],
+          [
+            446.323189603,
+            568.777555886
+          ]
+        ],
+        "possible_units": 12.2676093844,
+        "robust_units": 12.5460343754
+      },
+      {
+        "layers": 283,
+        "thickness_ratios": [
+          0.909043435384,
+          0.971693189292
+        ],
+        "resistance_Pa": [
+          [
+            1599.19292697,
+            3064.63687128
+          ],
+          [
+            444.671041387,
+            566.197869085
+          ]
+        ],
+        "possible_units": 12.3060526832,
+        "robust_units": 12.5830705383
+      },
+      {
+        "layers": 284,
+        "thickness_ratios": [
+          0.909363704978,
+          0.971792861161
+        ],
+        "resistance_Pa": [
+          [
+            1592.58212027,
+            3047.35229726
+          ],
+          [
+            443.031082764,
+            563.640863777
+          ]
+        ],
+        "possible_units": 12.3445013486,
+        "robust_units": 12.6201260059
+      },
+      {
+        "layers": 285,
+        "thickness_ratios": [
+          0.909681727066,
+          0.971891833578
+        ],
+        "resistance_Pa": [
+          [
+            1586.02581586,
+            3030.24214927
+          ],
+          [
+            441.403179295,
+            561.106247976
+          ]
+        ],
+        "possible_units": 12.3829553155,
+        "robust_units": 12.6572005092
+      },
+      {
+        "layers": 286,
+        "thickness_ratios": [
+          0.909997525223,
+          0.97199011388
+        ],
+        "resistance_Pa": [
+          [
+            1579.52334211,
+            3013.3038835
+          ],
+          [
+            439.787198513,
+            558.593734612
+          ]
+        ],
+        "possible_units": 12.4214145197,
+        "robust_units": 12.6942937843
+      },
+      {
+        "layers": 287,
+        "thickness_ratios": [
+          0.910311122696,
+          0.972087709302
+        ],
+        "resistance_Pa": [
+          [
+            1573.07403836,
+            2996.53500421
+          ],
+          [
+            438.183009883,
+            556.103041427
+          ]
+        ],
+        "possible_units": 12.4598788982,
+        "robust_units": 12.7314055722
+      },
+      {
+        "layers": 288,
+        "thickness_ratios": [
+          0.910622542409,
+          0.972184626978
+        ],
+        "resistance_Pa": [
+          [
+            1566.67725472,
+            2979.93306262
+          ],
+          [
+            436.590484769,
+            553.633890877
+          ]
+        ],
+        "possible_units": 12.4983483889,
+        "robust_units": 12.7685356183
+      },
+      {
+        "layers": 289,
+        "thickness_ratios": [
+          0.910931806968,
+          0.972280873944
+        ],
+        "resistance_Pa": [
+          [
+            1560.33235187,
+            2963.49565583
+          ],
+          [
+            435.009496401,
+            551.186010034
+          ]
+        ],
+        "possible_units": 12.5368229306,
+        "robust_units": 12.8056836731
+      },
+      {
+        "layers": 290,
+        "thickness_ratios": [
+          0.911238938668,
+          0.972376457137
+        ],
+        "resistance_Pa": [
+          [
+            1554.0387008,
+            2947.22042576
+          ],
+          [
+            433.439919839,
+            548.759130494
+          ]
+        ],
+        "possible_units": 12.5753024633,
+        "robust_units": 12.8428494913
+      },
+      {
+        "layers": 291,
+        "thickness_ratios": [
+          0.911543959498,
+          0.972471383401
+        ],
+        "resistance_Pa": [
+          [
+            1547.79568263,
+            2931.10505818
+          ],
+          [
+            431.881631941,
+            546.352988281
+          ]
+        ],
+        "possible_units": 12.6137869277,
+        "robust_units": 12.880032832
+      },
+      {
+        "layers": 292,
+        "thickness_ratios": [
+          0.911846891143,
+          0.972565659485
+        ],
+        "resistance_Pa": [
+          [
+            1541.60268843,
+            2915.14728164
+          ],
+          [
+            430.33451133,
+            543.967323761
+          ]
+        ],
+        "possible_units": 12.6522762657,
+        "robust_units": 12.917233459
+      },
+      {
+        "layers": 293,
+        "thickness_ratios": [
+          0.912147754996,
+          0.972659292047
+        ],
+        "resistance_Pa": [
+          [
+            1535.45911898,
+            2899.34486655
+          ],
+          [
+            428.798438365,
+            541.601881551
+          ]
+        ],
+        "possible_units": 12.6907704199,
+        "robust_units": 12.95445114
+      },
+      {
+        "layers": 294,
+        "thickness_ratios": [
+          0.912446572156,
+          0.972752287652
+        ],
+        "resistance_Pa": [
+          [
+            1529.36438458,
+            2883.69562423
+          ],
+          [
+            427.273295107,
+            539.256410435
+          ]
+        ],
+        "possible_units": 12.7292693338,
+        "robust_units": 12.9916856469
+      },
+      {
+        "layers": 295,
+        "thickness_ratios": [
+          0.912743363437,
+          0.972844652779
+        ],
+        "resistance_Pa": [
+          [
+            1523.31790489,
+            2868.19740599
+          ],
+          [
+            425.758965291,
+            536.93066328
+          ]
+        ],
+        "possible_units": 12.7677729519,
+        "robust_units": 13.0289367557
+      },
+      {
+        "layers": 296,
+        "thickness_ratios": [
+          0.913038149371,
+          0.972936393816
+        ],
+        "resistance_Pa": [
+          [
+            1517.31910873,
+            2852.84810222
+          ],
+          [
+            424.255334294,
+            534.624396955
+          ]
+        ],
+        "possible_units": 12.8062812196,
+        "robust_units": 13.0662042463
+      },
+      {
+        "layers": 297,
+        "thickness_ratios": [
+          0.913330950215,
+          0.97302751707
+        ],
+        "resistance_Pa": [
+          [
+            1511.36743391,
+            2837.64564156
+          ],
+          [
+            422.762289109,
+            532.337372251
+          ]
+        ],
+        "possible_units": 12.8447940829,
+        "robust_units": 13.1034879025
+      },
+      {
+        "layers": 298,
+        "thickness_ratios": [
+          0.913621785952,
+          0.973118028757
+        ],
+        "resistance_Pa": [
+          [
+            1505.46232701,
+            2822.58799002
+          ],
+          [
+            421.279718315,
+            530.069353802
+          ]
+        ],
+        "possible_units": 12.8833114888,
+        "robust_units": 13.140787512
+      },
+      {
+        "layers": 299,
+        "thickness_ratios": [
+          0.9139106763,
+          0.973207935016
+        ],
+        "resistance_Pa": [
+          [
+            1499.60324328,
+            2807.67315014
+          ],
+          [
+            419.807512049,
+            527.820110011
+          ]
+        ],
+        "possible_units": 12.9218333851,
+        "robust_units": 13.178102866
+      },
+      {
+        "layers": 300,
+        "thickness_ratios": [
+          0.914197640713,
+          0.973297241899
+        ],
+        "resistance_Pa": [
+          [
+            1493.78964641,
+            2792.89916025
+          ],
+          [
+            418.34556198,
+            525.589412972
+          ]
+        ],
+        "possible_units": 12.9603597205,
+        "robust_units": 13.2154337594
+      },
+      {
+        "layers": 301,
+        "thickness_ratios": [
+          0.914482698385,
+          0.973385955381
+        ],
+        "resistance_Pa": [
+          [
+            1488.02100842,
+            2778.26409363
+          ],
+          [
+            416.893761282,
+            523.377038403
+          ]
+        ],
+        "possible_units": 12.9988904442,
+        "robust_units": 13.2527799908
+      },
+      {
+        "layers": 302,
+        "thickness_ratios": [
+          0.914765868258,
+          0.973474081357
+        ],
+        "resistance_Pa": [
+          [
+            1482.29680944,
+            2763.76605776
+          ],
+          [
+            415.452004607,
+            521.182765571
+          ]
+        ],
+        "possible_units": 13.0374255064,
+        "robust_units": 13.2901413619
+      },
+      {
+        "layers": 303,
+        "thickness_ratios": [
+          0.915047169022,
+          0.973561625643
+        ],
+        "resistance_Pa": [
+          [
+            1476.6165376,
+            2749.40319359
+          ],
+          [
+            414.020188059,
+            519.006377225
+          ]
+        ],
+        "possible_units": 13.0759648581,
+        "robust_units": 13.3275176783
+      },
+      {
+        "layers": 304,
+        "thickness_ratios": [
+          0.915326619124,
+          0.973648593979
+        ],
+        "resistance_Pa": [
+          [
+            1470.97968887,
+            2735.17367482
+          ],
+          [
+            412.598209174,
+            516.847659528
+          ]
+        ],
+        "possible_units": 13.1145084508,
+        "robust_units": 13.3649087484
+      },
+      {
+        "layers": 305,
+        "thickness_ratios": [
+          0.915604236767,
+          0.973734992032
+        ],
+        "resistance_Pa": [
+          [
+            1465.38576688,
+            2721.07570717
+          ],
+          [
+            411.185966888,
+            514.706401988
+          ]
+        ],
+        "possible_units": 13.1530562368,
+        "robust_units": 13.4023143842
+      },
+      {
+        "layers": 306,
+        "thickness_ratios": [
+          0.915880039914,
+          0.973820825391
+        ],
+        "resistance_Pa": [
+          [
+            1459.83428282,
+            2707.1075277
+          ],
+          [
+            409.783361519,
+            512.582397398
+          ]
+        ],
+        "possible_units": 13.1916081693,
+        "robust_units": 13.4397344008
+      },
+      {
+        "layers": 307,
+        "thickness_ratios": [
+          0.916154046299,
+          0.973906099576
+        ],
+        "resistance_Pa": [
+          [
+            1454.32475527,
+            2693.26740418
+          ],
+          [
+            408.39029474,
+            510.475441772
+          ]
+        ],
+        "possible_units": 13.230164202,
+        "robust_units": 13.4771686163
+      },
+      {
+        "layers": 308,
+        "thickness_ratios": [
+          0.916426273421,
+          0.973990820031
+        ],
+        "resistance_Pa": [
+          [
+            1448.85671006,
+            2679.55363437
+          ],
+          [
+            407.006669559,
+            508.385334281
+          ]
+        ],
+        "possible_units": 13.2687242894,
+        "robust_units": 13.5146168521
+      },
+      {
+        "layers": 309,
+        "thickness_ratios": [
+          0.916696738556,
+          0.974074992135
+        ],
+        "resistance_Pa": [
+          [
+            1443.42968015,
+            2665.96454543
+          ],
+          [
+            405.632390293,
+            506.311877193
+          ]
+        ],
+        "possible_units": 13.3072883865,
+        "robust_units": 13.5520789323
+      },
+      {
+        "layers": 310,
+        "thickness_ratios": [
+          0.916965458754,
+          0.974158621193
+        ],
+        "resistance_Pa": [
+          [
+            1438.04320547,
+            2652.49849329
+          ],
+          [
+            404.267362549,
+            504.254875819
+          ]
+        ],
+        "possible_units": 13.3458564492,
+        "robust_units": 13.5895546841
+      },
+      {
+        "layers": 311,
+        "thickness_ratios": [
+          0.917232450848,
+          0.974241712443
+        ],
+        "resistance_Pa": [
+          [
+            1432.69683281,
+            2639.15386204
+          ],
+          [
+            402.9114932,
+            502.214138448
+          ]
+        ],
+        "possible_units": 13.3844284338,
+        "robust_units": 13.6270439375
+      },
+      {
+        "layers": 312,
+        "thickness_ratios": [
+          0.917497731455,
+          0.974324271057
+        ],
+        "resistance_Pa": [
+          [
+            1427.39011571,
+            2625.92906334
+          ],
+          [
+            401.564690367,
+            500.189476296
+          ]
+        ],
+        "possible_units": 13.4230042975,
+        "robust_units": 13.6645465254
+      },
+      {
+        "layers": 313,
+        "thickness_ratios": [
+          0.917761316977,
+          0.97440630214
+        ],
+        "resistance_Pa": [
+          [
+            1422.12261429,
+            2612.82253584
+          ],
+          [
+            400.226863395,
+            498.180703452
+          ]
+        ],
+        "possible_units": 13.4615839979,
+        "robust_units": 13.7020622833
+      },
+      {
+        "layers": 314,
+        "thickness_ratios": [
+          0.918023223611,
+          0.974487810731
+        ],
+        "resistance_Pa": [
+          [
+            1416.89389516,
+            2599.83274463
+          ],
+          [
+            398.897922832,
+            496.187636818
+          ]
+        ],
+        "possible_units": 13.5001674933,
+        "robust_units": 13.7395910495
+      },
+      {
+        "layers": 315,
+        "thickness_ratios": [
+          0.918283467345,
+          0.974568801809
+        ],
+        "resistance_Pa": [
+          [
+            1411.7035313,
+            2586.95818067
+          ],
+          [
+            397.577780414,
+            494.210096062
+          ]
+        ],
+        "possible_units": 13.5387547427,
+        "robust_units": 13.7771326648
+      },
+      {
+        "layers": 316,
+        "thickness_ratios": [
+          0.918542063968,
+          0.974649280284
+        ],
+        "resistance_Pa": [
+          [
+            1406.55110194,
+            2574.19736031
+          ],
+          [
+            396.26634904,
+            492.247903567
+          ]
+        ],
+        "possible_units": 13.5773457054,
+        "robust_units": 13.8146869728
+      },
+      {
+        "layers": 317,
+        "thickness_ratios": [
+          0.918799029066,
+          0.974729251008
+        ],
+        "resistance_Pa": [
+          [
+            1401.43619242,
+            2561.54882468
+          ],
+          [
+            394.963542756,
+            490.300884374
+          ]
+        ],
+        "possible_units": 13.6159403417,
+        "robust_units": 13.8522538194
+      },
+      {
+        "layers": 318,
+        "thickness_ratios": [
+          0.919054378031,
+          0.974808718773
+        ],
+        "resistance_Pa": [
+          [
+            1396.35839414,
+            2549.01113927
+          ],
+          [
+            393.669276735,
+            488.368866142
+          ]
+        ],
+        "possible_units": 13.6545386121,
+        "robust_units": 13.8898330532
+      },
+      {
+        "layers": 319,
+        "thickness_ratios": [
+          0.919308126062,
+          0.974887688306
+        ],
+        "resistance_Pa": [
+          [
+            1391.31730438,
+            2536.58289338
+          ],
+          [
+            392.38346726,
+            486.451679093
+          ]
+        ],
+        "possible_units": 13.6931404778,
+        "robust_units": 13.9274245251
+      },
+      {
+        "layers": 320,
+        "thickness_ratios": [
+          0.919560288168,
+          0.97496616428
+        ],
+        "resistance_Pa": [
+          [
+            1386.31252625,
+            2524.26269964
+          ],
+          [
+            391.106031704,
+            484.549155967
+          ]
+        ],
+        "possible_units": 13.7317459006,
+        "robust_units": 13.9650280883
+      },
+      {
+        "layers": 321,
+        "thickness_ratios": [
+          0.919810879171,
+          0.975044151307
+        ],
+        "resistance_Pa": [
+          [
+            1381.34366855,
+            2512.04919356
+          ],
+          [
+            389.836888512,
+            482.661131979
+          ]
+        ],
+        "possible_units": 13.7703548428,
+        "robust_units": 14.0026435986
+      },
+      {
+        "layers": 322,
+        "thickness_ratios": [
+          0.920059913707,
+          0.975121653943
+        ],
+        "resistance_Pa": [
+          [
+            1376.41034568,
+            2499.94103305
+          ],
+          [
+            388.575957187,
+            480.787444767
+          ]
+        ],
+        "possible_units": 13.8089672672,
+        "robust_units": 14.0402709138
+      },
+      {
+        "layers": 323,
+        "thickness_ratios": [
+          0.920307406235,
+          0.975198676686
+        ],
+        "resistance_Pa": [
+          [
+            1371.51217756,
+            2487.93689799
+          ],
+          [
+            387.323158269,
+            478.927934357
+          ]
+        ],
+        "possible_units": 13.8475831371,
+        "robust_units": 14.0779098941
+      },
+      {
+        "layers": 324,
+        "thickness_ratios": [
+          0.92055337103,
+          0.975275223981
+        ],
+        "resistance_Pa": [
+          [
+            1366.64878947,
+            2476.03548974
+          ],
+          [
+            386.078413322,
+            477.082443112
+          ]
+        ],
+        "possible_units": 13.8862024165,
+        "robust_units": 14.1155604019
+      },
+      {
+        "layers": 325,
+        "thickness_ratios": [
+          0.920797822196,
+          0.975351300214
+        ],
+        "resistance_Pa": [
+          [
+            1361.81981205,
+            2464.23553079
+          ],
+          [
+            384.841644912,
+            475.250815694
+          ]
+        ],
+        "possible_units": 13.9248250696,
+        "robust_units": 14.1532223017
+      },
+      {
+        "layers": 326,
+        "thickness_ratios": [
+          0.921040773662,
+          0.975426909723
+        ],
+        "resistance_Pa": [
+          [
+            1357.02488112,
+            2452.53576427
+          ],
+          [
+            383.612776599,
+            473.432899021
+          ]
+        ],
+        "possible_units": 13.9634510614,
+        "robust_units": 14.1908954601
+      },
+      {
+        "layers": 327,
+        "thickness_ratios": [
+          0.921282239186,
+          0.975502056788
+        ],
+        "resistance_Pa": [
+          [
+            1352.26363764,
+            2440.93495356
+          ],
+          [
+            382.391732914,
+            471.628542228
+          ]
+        ],
+        "possible_units": 14.0020803572,
+        "robust_units": 14.2285797459
+      },
+      {
+        "layers": 328,
+        "thickness_ratios": [
+          0.921522232359,
+          0.975576745639
+        ],
+        "resistance_Pa": [
+          [
+            1347.53572757,
+            2429.43188192
+          ],
+          [
+            381.178439347,
+            469.837596627
+          ]
+        ],
+        "possible_units": 14.0407129228,
+        "robust_units": 14.2662750297
+      },
+      {
+        "layers": 329,
+        "thickness_ratios": [
+          0.921760766607,
+          0.975650980455
+        ],
+        "resistance_Pa": [
+          [
+            1342.84080187,
+            2418.02535206
+          ],
+          [
+            379.972822331,
+            468.059915667
+          ]
+        ],
+        "possible_units": 14.0793487245,
+        "robust_units": 14.3039811844
+      },
+      {
+        "layers": 330,
+        "thickness_ratios": [
+          0.921997855193,
+          0.975724765363
+        ],
+        "resistance_Pa": [
+          [
+            1338.1785163,
+            2406.71418577
+          ],
+          [
+            378.774809228,
+            466.295354898
+          ]
+        ],
+        "possible_units": 14.1179877291,
+        "robust_units": 14.3416980845
+      },
+      {
+        "layers": 331,
+        "thickness_ratios": [
+          0.92223351122,
+          0.97579810444
+        ],
+        "resistance_Pa": [
+          [
+            1333.54853143,
+            2395.49722356
+          ],
+          [
+            377.584328314,
+            464.543771933
+          ]
+        ],
+        "possible_units": 14.1566299037,
+        "robust_units": 14.3794256068
+      },
+      {
+        "layers": 332,
+        "thickness_ratios": [
+          0.922467747632,
+          0.975871001716
+        ],
+        "resistance_Pa": [
+          [
+            1328.95051252,
+            2384.3733243
+          ],
+          [
+            376.401308762,
+            462.805026411
+          ]
+        ],
+        "possible_units": 14.195275216,
+        "robust_units": 14.4171636296
+      },
+      {
+        "layers": 333,
+        "thickness_ratios": [
+          0.922700577219,
+          0.97594346117
+        ],
+        "resistance_Pa": [
+          [
+            1324.38412942,
+            2373.34136483
+          ],
+          [
+            375.225680633,
+            461.078979964
+          ]
+        ],
+        "possible_units": 14.2339236342,
+        "robust_units": 14.4549120334
+      },
+      {
+        "layers": 334,
+        "thickness_ratios": [
+          0.922932012616,
+          0.976015486736
+        ],
+        "resistance_Pa": [
+          [
+            1319.84905654,
+            2362.40023964
+          ],
+          [
+            374.057374859,
+            459.365496177
+          ]
+        ],
+        "possible_units": 14.2725751266,
+        "robust_units": 14.4926707002
+      },
+      {
+        "layers": 335,
+        "thickness_ratios": [
+          0.92316206631,
+          0.976087082298
+        ],
+        "resistance_Pa": [
+          [
+            1315.34497272,
+            2351.54886054
+          ],
+          [
+            372.896323229,
+            457.664440561
+          ]
+        ],
+        "possible_units": 14.3112296624,
+        "robust_units": 14.5304395141
+      },
+      {
+        "layers": 336,
+        "thickness_ratios": [
+          0.923390750636,
+          0.976158251695
+        ],
+        "resistance_Pa": [
+          [
+            1310.87156119,
+            2340.78615628
+          ],
+          [
+            371.742458377,
+            455.975680514
+          ]
+        ],
+        "possible_units": 14.3498872108,
+        "robust_units": 14.5682183605
+      },
+      {
+        "layers": 337,
+        "thickness_ratios": [
+          0.923618077786,
+          0.976228998723
+        ],
+        "resistance_Pa": [
+          [
+            1306.42850948,
+            2330.11107228
+          ],
+          [
+            370.595713769,
+            454.299085289
+          ]
+        ],
+        "possible_units": 14.3885477417,
+        "robust_units": 14.6060071271
+      },
+      {
+        "layers": 338,
+        "thickness_ratios": [
+          0.923844059804,
+          0.976299327129
+        ],
+        "resistance_Pa": [
+          [
+            1302.01550936,
+            2319.5225703
+          ],
+          [
+            369.456023691,
+            452.634525967
+          ]
+        ],
+        "possible_units": 14.4272112251,
+        "robust_units": 14.6438057026
+      },
+      {
+        "layers": 339,
+        "thickness_ratios": [
+          0.924068708595,
+          0.976369240619
+        ],
+        "resistance_Pa": [
+          [
+            1297.63225675,
+            2309.0196281
+          ],
+          [
+            368.323323233,
+            450.981875416
+          ]
+        ],
+        "possible_units": 14.4658776317,
+        "robust_units": 14.681613978
+      },
+      {
+        "layers": 340,
+        "thickness_ratios": [
+          0.924292035923,
+          0.976438742852
+        ],
+        "resistance_Pa": [
+          [
+            1293.27845167,
+            2298.60123917
+          ],
+          [
+            367.19754828,
+            449.341008272
+          ]
+        ],
+        "possible_units": 14.5045469325,
+        "robust_units": 14.7194318455
+      },
+      {
+        "layers": 341,
+        "thickness_ratios": [
+          0.924514053413,
+          0.976507837448
+        ],
+        "resistance_Pa": [
+          [
+            1288.95379814,
+            2288.26641241
+          ],
+          [
+            366.078635501,
+            447.711800899
+          ]
+        ],
+        "possible_units": 14.5432190987,
+        "robust_units": 14.7572591989
+      },
+      {
+        "layers": 342,
+        "thickness_ratios": [
+          0.924734772555,
+          0.976576527982
+        ],
+        "resistance_Pa": [
+          [
+            1284.65800416,
+            2278.01417185
+          ],
+          [
+            364.966522331,
+            446.094131364
+          ]
+        ],
+        "possible_units": 14.5818941022,
+        "robust_units": 14.7950959338
+      },
+      {
+        "layers": 343,
+        "thickness_ratios": [
+          0.924954204705,
+          0.976644817987
+        ],
+        "resistance_Pa": [
+          [
+            1280.39078161,
+            2267.84355639
+          ],
+          [
+            363.861146966,
+            444.487879408
+          ]
+        ],
+        "possible_units": 14.6205719149,
+        "robust_units": 14.8329419472
+      },
+      {
+        "layers": 344,
+        "thickness_ratios": [
+          0.925172361087,
+          0.976712710958
+        ],
+        "resistance_Pa": [
+          [
+            1276.15184618,
+            2257.75361949
+          ],
+          [
+            362.762448349,
+            442.892926418
+          ]
+        ],
+        "possible_units": 14.6592525094,
+        "robust_units": 14.8707971375
+      },
+      {
+        "layers": 345,
+        "thickness_ratios": [
+          0.925389252794,
+          0.976780210347
+        ],
+        "resistance_Pa": [
+          [
+            1271.94091734,
+            2247.74342889
+          ],
+          [
+            361.670366157,
+            441.309155397
+          ]
+        ],
+        "possible_units": 14.6979358585,
+        "robust_units": 14.9086614048
+      },
+      {
+        "layers": 346,
+        "thickness_ratios": [
+          0.925604890791,
+          0.976847319566
+        ],
+        "resistance_Pa": [
+          [
+            1267.75771825,
+            2237.81206639
+          ],
+          [
+            360.584840793,
+            439.736450939
+          ]
+        ],
+        "possible_units": 14.7366219354,
+        "robust_units": 14.9465346503
+      },
+      {
+        "layers": 347,
+        "thickness_ratios": [
+          0.925819285919,
+          0.976914041988
+        ],
+        "resistance_Pa": [
+          [
+            1263.60197571,
+            2227.95862756
+          ],
+          [
+            359.505813373,
+            438.174699201
+          ]
+        ],
+        "possible_units": 14.7753107135,
+        "robust_units": 14.984416777
+      },
+      {
+        "layers": 348,
+        "thickness_ratios": [
+          0.92603244889,
+          0.976980380947
+        ],
+        "resistance_Pa": [
+          [
+            1259.47342009,
+            2218.18222149
+          ],
+          [
+            358.433225717,
+            436.623787877
+          ]
+        ],
+        "possible_units": 14.8140021668,
+        "robust_units": 15.0223076892
+      },
+      {
+        "layers": 349,
+        "thickness_ratios": [
+          0.926244390297,
+          0.977046339741
+        ],
+        "resistance_Pa": [
+          [
+            1255.37178529,
+            2208.48197055
+          ],
+          [
+            357.367020336,
+            435.083606174
+          ]
+        ],
+        "possible_units": 14.8526962693,
+        "robust_units": 15.0602072923
+      },
+      {
+        "layers": 350,
+        "thickness_ratios": [
+          0.926455120611,
+          0.977111921628
+        ],
+        "resistance_Pa": [
+          [
+            1251.29680868,
+            2198.85701012
+          ],
+          [
+            356.307140425,
+            433.554044786
+          ]
+        ],
+        "possible_units": 14.8913929958,
+        "robust_units": 15.0981154934
+      },
+      {
+        "layers": 351,
+        "thickness_ratios": [
+          0.926664650182,
+          0.977177129828
+        ],
+        "resistance_Pa": [
+          [
+            1247.24823101,
+            2189.30648841
+          ],
+          [
+            355.25352985,
+            432.034995867
+          ]
+        ],
+        "possible_units": 14.9300923209,
+        "robust_units": 15.1360322008
+      },
+      {
+        "layers": 352,
+        "thickness_ratios": [
+          0.926872989244,
+          0.977241967528
+        ],
+        "resistance_Pa": [
+          [
+            1243.22579641,
+            2179.82956615
+          ],
+          [
+            354.20613314,
+            430.526353011
+          ]
+        ],
+        "possible_units": 14.9687942199,
+        "robust_units": 15.1739573239
+      },
+      {
+        "layers": 353,
+        "thickness_ratios": [
+          0.927080147914,
+          0.977306437874
+        ],
+        "resistance_Pa": [
+          [
+            1239.22925229,
+            2170.42541646
+          ],
+          [
+            353.164895476,
+            429.028011225
+          ]
+        ],
+        "possible_units": 15.0074986683,
+        "robust_units": 15.2118907737
+      },
+      {
+        "layers": 354,
+        "thickness_ratios": [
+          0.927286136197,
+          0.977370543982
+        ],
+        "resistance_Pa": [
+          [
+            1235.25834931,
+            2161.09322451
+          ],
+          [
+            352.129762684,
+            427.539866907
+          ]
+        ],
+        "possible_units": 15.0462056419,
+        "robust_units": 15.2498324623
+      },
+      {
+        "layers": 355,
+        "thickness_ratios": [
+          0.927490963983,
+          0.977434288929
+        ],
+        "resistance_Pa": [
+          [
+            1231.31284132,
+            2151.83218741
+          ],
+          [
+            351.100681221,
+            426.061817825
+          ]
+        ],
+        "possible_units": 15.0849151167,
+        "robust_units": 15.287782303
+      },
+      {
+        "layers": 356,
+        "thickness_ratios": [
+          0.92769464105,
+          0.977497675758
+        ],
+        "resistance_Pa": [
+          [
+            1227.39248532,
+            2142.64151393
+          ],
+          [
+            350.077598169,
+            424.593763092
+          ]
+        ],
+        "possible_units": 15.1236270692,
+        "robust_units": 15.3257402103
+      },
+      {
+        "layers": 357,
+        "thickness_ratios": [
+          0.927897177069,
+          0.977560707478
+        ],
+        "resistance_Pa": [
+          [
+            1223.4970414,
+            2133.52042432
+          ],
+          [
+            349.060461226,
+            423.135603145
+          ]
+        ],
+        "possible_units": 15.1623414761,
+        "robust_units": 15.3637061001
+      },
+      {
+        "layers": 358,
+        "thickness_ratios": [
+          0.928098581603,
+          0.977623387066
+        ],
+        "resistance_Pa": [
+          [
+            1219.62627267,
+            2124.4681501
+          ],
+          [
+            348.049218697,
+            421.687239723
+          ]
+        ],
+        "possible_units": 15.2010583143,
+        "robust_units": 15.4016798891
+      },
+      {
+        "layers": 359,
+        "thickness_ratios": [
+          0.928298864105,
+          0.977685717464
+        ],
+        "resistance_Pa": [
+          [
+            1215.77994527,
+            2115.48393386
+          ],
+          [
+            347.043819482,
+            420.248575849
+          ]
+        ],
+        "possible_units": 15.2397775612,
+        "robust_units": 15.4396614955
+      },
+      {
+        "layers": 360,
+        "thickness_ratios": [
+          0.928498033927,
+          0.977747701582
+        ],
+        "resistance_Pa": [
+          [
+            1211.95782827,
+            2106.56702905
+          ],
+          [
+            346.044213074,
+            418.819515805
+          ]
+        ],
+        "possible_units": 15.2784991943,
+        "robust_units": 15.4776508384
+      }
+    ]
+  }
+}

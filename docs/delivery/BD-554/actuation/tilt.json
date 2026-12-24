@@ -1,0 +1,630 @@
+{
+  "schema": "quiet.tilt.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "SHIFT_FORECAST.md": "95635bcb06ea0cf5f00520c8956f76da3286b5e770a392398518d0a5b6ca2c61",
+    "stagger.json": "22783049f858c65ce7cb2b97ba92bcb6c18a7b1b0d9cf27476c35dc1a5fde665",
+    "mesogens.json": "2d9ca2ca70c15eb4b3635e5c0dd04848add8d7f8548d1fde9555bbcf59a2ef07",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae",
+    "junctions.json": "fbd0f02591882669006e84c6e53d4b94e3a601a66bcb5fb7f5e0957b3f08ade4",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "reciprocal.json": "06dd94a8e72842ce6d44861abbeb1488c8f9280c022e72fe08ba73db4e58ef01"
+  },
+  "Q77": {
+    "score": {
+      "unstaggered": true,
+      "shifted": false,
+      "strong": true,
+      "locked": true,
+      "sign": true,
+      "spread": true
+    },
+    "period_A": 33.0985129393,
+    "scale_MPa": 3.45467433424,
+    "cases": [
+      {
+        "name": "RFM-5",
+        "seed": 8191,
+        "charge": 0,
+        "primary": true,
+        "half": false,
+        "moment_D": 10.9938525231,
+        "sign": {
+          "P_A": 33.0985129393,
+          "half": false,
+          "nearest": -0.451340720789,
+          "checker": -2.15162228204,
+          "minimum": -1.78266873315,
+          "width": 1,
+          "path": 0.865889916707,
+          "margin": -1.3172306375,
+          "tail": 5.37636130537e-32
+        },
+        "A_MPa": -38.7662860661,
+        "B_MPa": 8.1757051243,
+        "C_MPa": 9.65570606951,
+        "axial_C_MPa": 3.53308050373,
+        "lateral_C_MPa": 6.12262556578,
+        "penalty_MPa": 35.6587577563,
+        "change": 1.7763568394e-15,
+        "direct": [
+          {
+            "radius_A": 6.0,
+            "raw_difference": 1.30216649273e-05,
+            "extrapolated_error": 2.99364901202e-08
+          },
+          {
+            "radius_A": 0.0,
+            "raw_difference": 1.30217511862e-05,
+            "extrapolated_error": 2.99135636261e-08
+          }
+        ]
+      },
+      {
+        "name": "RFM-5",
+        "seed": 8191,
+        "charge": 0,
+        "primary": true,
+        "half": true,
+        "moment_D": 10.9938525231,
+        "sign": {
+          "P_A": 33.0985129393,
+          "half": true,
+          "nearest": -0.150723155157,
+          "checker": -0.461296515539,
+          "minimum": -0.937505849901,
+          "width": 1,
+          "path": 0.569532493743,
+          "margin": -0.720255648901,
+          "tail": 5.37636130537e-32
+        },
+        "A_MPa": -15.8266111875,
+        "B_MPa": 11.8616597338,
+        "C_MPa": 38.8642217833,
+        "axial_C_MPa": 3.53308050373,
+        "lateral_C_MPa": 35.3311412796,
+        "penalty_MPa": 35.6587577563,
+        "change": 8.881784197e-16,
+        "direct": [
+          {
+            "radius_A": 6.0,
+            "raw_difference": 1.30229774422e-05,
+            "extrapolated_error": 2.95876736445e-08
+          }
+        ]
+      },
+      {
+        "name": "RFM-5",
+        "seed": 65537,
+        "charge": 0,
+        "primary": false,
+        "half": false,
+        "moment_D": 13.1787890263,
+        "sign": {
+          "P_A": 33.0985129393,
+          "half": false,
+          "nearest": -0.757324823348,
+          "checker": -3.55214244183,
+          "minimum": -2.95578838768,
+          "width": 1,
+          "path": 1.35479426885,
+          "margin": -2.1121190922,
+          "tail": 5.37636130537e-32
+        },
+        "A_MPa": -51.8502238468,
+        "B_MPa": 8.93062138145,
+        "C_MPa": 16.6992492091,
+        "axial_C_MPa": 6.33558184279,
+        "lateral_C_MPa": 10.3636673663,
+        "penalty_MPa": 51.2409776357,
+        "change": 0.0,
+        "direct": [
+          {
+            "radius_A": 6.0,
+            "raw_difference": 1.8712209115e-05,
+            "extrapolated_error": 4.29339687413e-08
+          },
+          {
+            "radius_A": 0.0,
+            "raw_difference": 1.87123330737e-05,
+            "extrapolated_error": 4.29009929803e-08
+          }
+        ]
+      },
+      {
+        "name": "RFM-5",
+        "seed": 65537,
+        "charge": 0,
+        "primary": false,
+        "half": true,
+        "moment_D": 13.1787890263,
+        "sign": {
+          "P_A": 33.0985129393,
+          "half": true,
+          "nearest": -0.325928822101,
+          "checker": -1.17372584392,
+          "minimum": -1.76658008873,
+          "width": 1,
+          "path": 0.912693842212,
+          "margin": -1.23862266431,
+          "tail": 5.37636130537e-32
+        },
+        "A_MPa": -32.6704336305,
+        "B_MPa": 53.4615136751,
+        "C_MPa": 44.3042031244,
+        "axial_C_MPa": 6.33558184279,
+        "lateral_C_MPa": 37.9686212816,
+        "penalty_MPa": 51.2409776357,
+        "change": 0.0,
+        "direct": [
+          {
+            "radius_A": 6.0,
+            "raw_difference": 1.87140952645e-05,
+            "extrapolated_error": 4.24323109982e-08
+          }
+        ]
+      },
+      {
+        "name": "RFM-5",
+        "seed": 8191,
+        "charge": 1,
+        "primary": false,
+        "half": false,
+        "moment_D": 5.72963652263,
+        "sign": {
+          "P_A": 33.0985129393,
+          "half": false,
+          "nearest": -0.288379690345,
+          "checker": -1.25561196974,
+          "minimum": -0.999878087031,
+          "width": 1,
+          "path": 0.324301369057,
+          "margin": -0.612681059402,
+          "tail": 1.98631290555e-32
+        },
+        "A_MPa": -22.095826946,
+        "B_MPa": 10.8352349883,
+        "C_MPa": -5.98541716764,
+        "axial_C_MPa": 1.84219158156,
+        "lateral_C_MPa": -7.8276087492,
+        "penalty_MPa": 9.68546642486,
+        "change": 8.881784197e-16,
+        "direct": [
+          {
+            "radius_A": 6.0,
+            "raw_difference": 3.53705279321e-06,
+            "extrapolated_error": 8.08639155636e-09
+          },
+          {
+            "radius_A": 0.0,
+            "raw_difference": 3.53707622569e-06,
+            "extrapolated_error": 8.08014610776e-09
+          }
+        ]
+      },
+      {
+        "name": "RFM-5",
+        "seed": 8191,
+        "charge": 1,
+        "primary": false,
+        "half": true,
+        "moment_D": 5.72963652263,
+        "sign": {
+          "P_A": 33.0985129393,
+          "half": true,
+          "nearest": -0.258481767979,
+          "checker": -1.12021565302,
+          "minimum": -0.932179928673,
+          "width": 1,
+          "path": 0.310795688087,
+          "margin": -0.569277456066,
+          "tail": 1.98631290555e-32
+        },
+        "A_MPa": -14.0042640815,
+        "B_MPa": 18.1372619824,
+        "C_MPa": 20.1779982958,
+        "axial_C_MPa": 1.84219158156,
+        "lateral_C_MPa": 18.3358067142,
+        "penalty_MPa": 9.68546642486,
+        "change": 8.881784197e-16,
+        "direct": [
+          {
+            "radius_A": 6.0,
+            "raw_difference": 3.53740933967e-06,
+            "extrapolated_error": 7.99161714582e-09
+          }
+        ]
+      },
+      {
+        "name": "RFM-5",
+        "seed": 65537,
+        "charge": 1,
+        "primary": false,
+        "half": false,
+        "moment_D": 6.46418735374,
+        "sign": {
+          "P_A": 33.0985129393,
+          "half": false,
+          "nearest": -0.415845823431,
+          "checker": -1.80930758156,
+          "minimum": -1.44365965808,
+          "width": 1,
+          "path": 0.466896346135,
+          "margin": -0.882742169566,
+          "tail": 1.98631290555e-32
+        },
+        "A_MPa": -30.5784080847,
+        "B_MPa": 15.2620449617,
+        "C_MPa": -9.0917959917,
+        "axial_C_MPa": 2.28807131742,
+        "lateral_C_MPa": -11.3798673091,
+        "penalty_MPa": 12.3280465742,
+        "change": 1.7763568394e-15,
+        "direct": [
+          {
+            "radius_A": 6.0,
+            "raw_difference": 4.50211168279e-06,
+            "extrapolated_error": 1.02899337939e-08
+          },
+          {
+            "radius_A": 0.0,
+            "raw_difference": 4.50214150871e-06,
+            "extrapolated_error": 1.02819919245e-08
+          }
+        ]
+      },
+      {
+        "name": "RFM-5",
+        "seed": 65537,
+        "charge": 1,
+        "primary": false,
+        "half": true,
+        "moment_D": 6.46418735374,
+        "sign": {
+          "P_A": 33.0985129393,
+          "half": true,
+          "nearest": -0.350961838434,
+          "checker": -1.52784392244,
+          "minimum": -1.30292782852,
+          "width": 1,
+          "path": 0.448330346731,
+          "margin": -0.799292185166,
+          "tail": 1.98631290555e-32
+        },
+        "A_MPa": -20.3653985079,
+        "B_MPa": 30.0294259766,
+        "C_MPa": 22.1963897526,
+        "axial_C_MPa": 2.28807131742,
+        "lateral_C_MPa": 19.9083184352,
+        "penalty_MPa": 12.3280465742,
+        "change": 3.5527136788e-15,
+        "direct": [
+          {
+            "radius_A": 6.0,
+            "raw_difference": 4.50256551288e-06,
+            "extrapolated_error": 1.01692494425e-08
+          }
+        ]
+      }
+    ]
+  },
+  "Q78": {
+    "score": {
+      "unstable": true,
+      "stable": false,
+      "loss": false,
+      "sign": true,
+      "open": false,
+      "no_common": true
+    },
+    "cases": [
+      {
+        "name": "RFM-5",
+        "seed": 8191,
+        "charge": 0,
+        "primary": true,
+        "half": false,
+        "margin": -1.3172306375,
+        "P_C_m2": 0.0307764197891,
+        "original": {
+          "A_MPa": 2.80449416764,
+          "B_MPa": 1.40224708382,
+          "C_MPa": 2.70112354191,
+          "minimum_MPa": 1.34960956186,
+          "stable": true,
+          "active_e_mC_m2": 15.9771088698,
+          "rail_e_mC_m2": 15.5358456792,
+          "active_M_MPa": 2.07653898397,
+          "rail_M_MPa": 2.09522828693,
+          "active_pm_V": 7694.10494728,
+          "rail_pm_V": 7414.87014856
+        },
+        "mixed": {
+          "A_MPa": -35.9617918984,
+          "B_MPa": 9.57795220812,
+          "C_MPa": 12.3568296114,
+          "minimum_MPa": -37.7911222133,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        },
+        "added": {
+          "A_MPa": -35.9617918984,
+          "B_MPa": 9.57795220812,
+          "C_MPa": 48.0155873677,
+          "minimum_MPa": -37.0403430129,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        }
+      },
+      {
+        "name": "RFM-5",
+        "seed": 8191,
+        "charge": 0,
+        "primary": true,
+        "half": true,
+        "margin": -0.720255648901,
+        "P_C_m2": 0.0307764197891,
+        "original": {
+          "A_MPa": 2.80449416764,
+          "B_MPa": 1.40224708382,
+          "C_MPa": 2.70112354191,
+          "minimum_MPa": 1.34960956186,
+          "stable": true,
+          "active_e_mC_m2": 15.9771088698,
+          "rail_e_mC_m2": 15.5358456792,
+          "active_M_MPa": 2.07653898397,
+          "rail_M_MPa": 2.09522828693,
+          "active_pm_V": 7694.10494728,
+          "rail_pm_V": 7414.87014856
+        },
+        "mixed": {
+          "A_MPa": -13.0221170199,
+          "B_MPa": 13.2639068176,
+          "C_MPa": 41.5653453252,
+          "minimum_MPa": -16.0743738092,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        },
+        "added": {
+          "A_MPa": -13.0221170199,
+          "B_MPa": 13.2639068176,
+          "C_MPa": 77.2241030815,
+          "minimum_MPa": -14.9311904685,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        }
+      },
+      {
+        "name": "RFM-5",
+        "seed": 65537,
+        "charge": 0,
+        "primary": false,
+        "half": false,
+        "margin": -2.1121190922,
+        "P_C_m2": 0.0368929765551,
+        "original": {
+          "A_MPa": 2.80449416764,
+          "B_MPa": 1.40224708382,
+          "C_MPa": 2.70112354191,
+          "minimum_MPa": 1.34960956186,
+          "stable": true,
+          "active_e_mC_m2": 19.1524260128,
+          "rail_e_mC_m2": 18.4168480466,
+          "active_M_MPa": 2.07653898397,
+          "rail_M_MPa": 2.10309721284,
+          "active_pm_V": 9223.24413877,
+          "rail_pm_V": 8757.01224565
+        },
+        "mixed": {
+          "A_MPa": -49.0457296792,
+          "B_MPa": 10.3328684653,
+          "C_MPa": 19.400372751,
+          "minimum_MPa": -50.5716001987,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        },
+        "added": {
+          "A_MPa": -49.0457296792,
+          "B_MPa": 10.3328684653,
+          "C_MPa": 70.6413503867,
+          "minimum_MPa": -49.9312391563,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        }
+      },
+      {
+        "name": "RFM-5",
+        "seed": 65537,
+        "charge": 0,
+        "primary": false,
+        "half": true,
+        "margin": -1.23862266431,
+        "P_C_m2": 0.0368929765551,
+        "original": {
+          "A_MPa": 2.80449416764,
+          "B_MPa": 1.40224708382,
+          "C_MPa": 2.70112354191,
+          "minimum_MPa": 1.34960956186,
+          "stable": true,
+          "active_e_mC_m2": 19.1524260128,
+          "rail_e_mC_m2": 18.4168480466,
+          "active_M_MPa": 2.07653898397,
+          "rail_M_MPa": 2.10309721284,
+          "active_pm_V": 9223.24413877,
+          "rail_pm_V": 8757.01224565
+        },
+        "mixed": {
+          "A_MPa": -29.8659394629,
+          "B_MPa": 54.863760759,
+          "C_MPa": 47.0053266663,
+          "minimum_MPa": -58.4178435503,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        },
+        "added": {
+          "A_MPa": -29.8659394629,
+          "B_MPa": 54.863760759,
+          "C_MPa": 98.246304302,
+          "minimum_MPa": -50.1497191409,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        }
+      },
+      {
+        "name": "RFM-5",
+        "seed": 8191,
+        "charge": 1,
+        "primary": false,
+        "half": false,
+        "margin": -0.612681059402,
+        "P_C_m2": 0.0160396638475,
+        "original": {
+          "A_MPa": 2.80449416764,
+          "B_MPa": 1.40224708382,
+          "C_MPa": 2.70112354191,
+          "minimum_MPa": 1.34960956186,
+          "stable": true,
+          "active_e_mC_m2": 8.32674681726,
+          "rail_e_mC_m2": 8.25107263801,
+          "active_M_MPa": 2.07653898397,
+          "rail_M_MPa": 2.08171202331,
+          "active_pm_V": 4009.91596187,
+          "rail_pm_V": 3963.59945354
+        },
+        "mixed": {
+          "A_MPa": -19.2913327784,
+          "B_MPa": 12.2374820721,
+          "C_MPa": -3.28429362573,
+          "minimum_MPa": -25.9101349422,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        },
+        "added": {
+          "A_MPa": -19.2913327784,
+          "B_MPa": 12.2374820721,
+          "C_MPa": 6.40117279913,
+          "minimum_MPa": -24.1871818431,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        }
+      },
+      {
+        "name": "RFM-5",
+        "seed": 8191,
+        "charge": 1,
+        "primary": false,
+        "half": true,
+        "margin": -0.569277456066,
+        "P_C_m2": 0.0160396638475,
+        "original": {
+          "A_MPa": 2.80449416764,
+          "B_MPa": 1.40224708382,
+          "C_MPa": 2.70112354191,
+          "minimum_MPa": 1.34960956186,
+          "stable": true,
+          "active_e_mC_m2": 8.32674681726,
+          "rail_e_mC_m2": 8.25107263801,
+          "active_M_MPa": 2.07653898397,
+          "rail_M_MPa": 2.08171202331,
+          "active_pm_V": 4009.91596187,
+          "rail_pm_V": 3963.59945354
+        },
+        "mixed": {
+          "A_MPa": -11.1997699138,
+          "B_MPa": 19.5395090662,
+          "C_MPa": 22.8791218377,
+          "minimum_MPa": -20.0858930829,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        },
+        "added": {
+          "A_MPa": -11.1997699138,
+          "B_MPa": 19.5395090662,
+          "C_MPa": 32.5645882625,
+          "minimum_MPa": -18.653953521,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        }
+      },
+      {
+        "name": "RFM-5",
+        "seed": 65537,
+        "charge": 1,
+        "primary": false,
+        "half": false,
+        "margin": -0.882742169566,
+        "P_C_m2": 0.0180959807471,
+        "original": {
+          "A_MPa": 2.80449416764,
+          "B_MPa": 1.40224708382,
+          "C_MPa": 2.70112354191,
+          "minimum_MPa": 1.34960956186,
+          "stable": true,
+          "active_e_mC_m2": 9.39425236861,
+          "rail_e_mC_m2": 9.29086283027,
+          "active_M_MPa": 2.07653898397,
+          "rail_M_MPa": 2.08311069233,
+          "active_pm_V": 4523.99518677,
+          "rail_pm_V": 4460.09079809
+        },
+        "mixed": {
+          "A_MPa": -27.7739139171,
+          "B_MPa": 16.6642920455,
+          "C_MPa": -6.39067244979,
+          "minimum_MPa": -36.8815200191,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        },
+        "added": {
+          "A_MPa": -27.7739139171,
+          "B_MPa": 16.6642920455,
+          "C_MPa": 5.93737412442,
+          "minimum_MPa": -34.6208301955,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        }
+      },
+      {
+        "name": "RFM-5",
+        "seed": 65537,
+        "charge": 1,
+        "primary": false,
+        "half": true,
+        "margin": -0.799292185166,
+        "P_C_m2": 0.0180959807471,
+        "original": {
+          "A_MPa": 2.80449416764,
+          "B_MPa": 1.40224708382,
+          "C_MPa": 2.70112354191,
+          "minimum_MPa": 1.34960956186,
+          "stable": true,
+          "active_e_mC_m2": 9.39425236861,
+          "rail_e_mC_m2": 9.29086283027,
+          "active_M_MPa": 2.07653898397,
+          "rail_M_MPa": 2.08311069233,
+          "active_pm_V": 4523.99518677,
+          "rail_pm_V": 4460.09079809
+        },
+        "mixed": {
+          "A_MPa": -17.5609043403,
+          "B_MPa": 31.4316730604,
+          "C_MPa": 24.8975132945,
+          "minimum_MPa": -34.2609636201,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        },
+        "added": {
+          "A_MPa": -17.5609043403,
+          "B_MPa": 31.4316730604,
+          "C_MPa": 37.2255598687,
+          "minimum_MPa": -31.861067834,
+          "stable": false,
+          "reason": "No positive definite active reference for this local comparison."
+        }
+      }
+    ]
+  }
+}

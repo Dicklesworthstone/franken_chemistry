@@ -1,0 +1,625 @@
+{
+  "schema": "quiet.support.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "SUPPORT_FORECAST.md": "25ca2b42aa8ec35c4e837d668a24f48e937955d49ea041f0778b9f5dd75d2ccf",
+    "pins.json": "3398721dffe59cebb531a6f7512a5c94f6468e756c1d6113b403a9e2cd1e1aab",
+    "junctions.json": "fbd0f02591882669006e84c6e53d4b94e3a601a66bcb5fb7f5e0957b3f08ade4",
+    "junction_identities.json": "8be12a770801e86ea8da2799a6bc4e30c2d11ae60f64f793bdeaf5f4bb1a636f",
+    "support_scan.json": "1aa59147c84f6bd3ac482eaae67db88d7f26ebde860efd16b3669bfba75ac072",
+    "pinned.json": "bd3b9d59a9cbd9f2dc5898b28209f07dd7c17d11f137c78482311934015b4698",
+    "junction_budget.json": "847b2839bb5a3c6f70a02bc25cec9858d1102212d47aed64e0c8de7a7fe4788d"
+  },
+  "Q63": {
+    "score": {
+      "ranks": true,
+      "loose": true,
+      "thermal": true,
+      "fall": true,
+      "flexible": true,
+      "incompatible": true
+    },
+    "rows": [
+      {
+        "seed": 8191,
+        "free": [
+          [
+            3,
+            3,
+            3
+          ],
+          [
+            1,
+            1,
+            1
+          ],
+          [
+            0
+          ]
+        ],
+        "held": 0.000381393708911,
+        "error": 2.485146877e-05,
+        "cases": [
+          {
+            "scale": 0.1,
+            "soft_kJ_mol": 0.281601676875,
+            "rms_rad": 2.96699545519,
+            "tilt_per_MV_m": 0.0679175140569,
+            "alternate": 0.034497673479,
+            "rigid": {
+              "soft_kJ_mol": 0.282682891583,
+              "rms_rad": 2.96131588884,
+              "tilt_per_MV_m": 0.0674952827815,
+              "alternate": 0.0343136507701
+            }
+          },
+          {
+            "scale": 1.0,
+            "soft_kJ_mol": 2.71984373438,
+            "rms_rad": 0.954690328477,
+            "tilt_per_MV_m": 0.00717175296814,
+            "alternate": 0.00361538253127,
+            "rigid": {
+              "soft_kJ_mol": 2.82682891583,
+              "rms_rad": 0.936450307997,
+              "tilt_per_MV_m": 0.00674952827815,
+              "alternate": 0.00343136507701
+            }
+          },
+          {
+            "scale": 10.0,
+            "soft_kJ_mol": 18.2989815078,
+            "rms_rad": 0.368062049622,
+            "tilt_per_MV_m": 0.00109710875236,
+            "alternate": 0.000527102252604,
+            "rigid": {
+              "soft_kJ_mol": 28.2682891583,
+              "rms_rad": 0.296131588884,
+              "tilt_per_MV_m": 0.000674952827815,
+              "alternate": 0.000343136507701
+            }
+          },
+          {
+            "scale": 100.0,
+            "soft_kJ_mol": 35.6301129893,
+            "rms_rad": 0.263770303825,
+            "tilt_per_MV_m": 0.00048884365437,
+            "alternate": 0.000217831524234,
+            "rigid": {
+              "soft_kJ_mol": 282.682891583,
+              "rms_rad": 0.0936450307997,
+              "tilt_per_MV_m": 6.74952827815e-05,
+              "alternate": 3.43136507701e-05
+            }
+          }
+        ]
+      },
+      {
+        "seed": 65537,
+        "free": [
+          [
+            3,
+            3,
+            3
+          ],
+          [
+            1,
+            1,
+            1
+          ],
+          [
+            0
+          ]
+        ],
+        "held": 0.000400346857698,
+        "error": 3.29852472387e-05,
+        "cases": [
+          {
+            "scale": 0.1,
+            "soft_kJ_mol": 0.357285148189,
+            "rms_rad": 2.63406821371,
+            "tilt_per_MV_m": 0.0515160691544,
+            "alternate": 0.0252921809594,
+            "rigid": {
+              "soft_kJ_mol": 0.360482917488,
+              "rms_rad": 2.62235905169,
+              "tilt_per_MV_m": 0.051077961787,
+              "alternate": 0.0251032305604
+            }
+          },
+          {
+            "scale": 1.0,
+            "soft_kJ_mol": 3.3086715937,
+            "rms_rad": 0.865580906501,
+            "tilt_per_MV_m": 0.00554579719227,
+            "alternate": 0.00269923758499,
+            "rigid": {
+              "soft_kJ_mol": 3.60482917488,
+              "rms_rad": 0.829262744611,
+              "tilt_per_MV_m": 0.0051077961787,
+              "alternate": 0.00251032305604
+            }
+          },
+          {
+            "scale": 10.0,
+            "soft_kJ_mol": 19.0212189561,
+            "rms_rad": 0.361006753877,
+            "tilt_per_MV_m": 0.000947760277463,
+            "alternate": 0.000439603426704,
+            "rigid": {
+              "soft_kJ_mol": 36.0482917488,
+              "rms_rad": 0.262235905169,
+              "tilt_per_MV_m": 0.00051077961787,
+              "alternate": 0.000251032305604
+            }
+          },
+          {
+            "scale": 100.0,
+            "soft_kJ_mol": 36.2826058304,
+            "rms_rad": 0.261387770232,
+            "tilt_per_MV_m": 0.000480698940726,
+            "alternate": 0.000211224268685,
+            "rigid": {
+              "soft_kJ_mol": 360.482917488,
+              "rms_rad": 0.0829262744611,
+              "tilt_per_MV_m": 5.1077961787e-05,
+              "alternate": 2.51032305604e-05
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "Q64": {
+    "score": {
+      "sign": true,
+      "surface": true,
+      "scale": false,
+      "axial": false,
+      "soft": true,
+      "retain": true
+    },
+    "junction_mol_m3": 848.49015155,
+    "rows": [
+      {
+        "seed": 8191,
+        "error_mC_m2": 3.03388584042e-05,
+        "cases": [
+          {
+            "scale": 0.1,
+            "M_MPa": 0.0547723459045,
+            "tilt": -0.312586761168,
+            "mmff": {
+              "e_mC_m2": -5.22377577937,
+              "raw_transpose_mC_m2": 15.0003727285,
+              "axial_only": -6.32180107944,
+              "relative_gap": 0.17368868243,
+              "polarization_mC_m2": 20.2241485078,
+              "range_mC_m2": [
+                -7.39285663883,
+                -3.05469491991
+              ]
+            },
+            "alternate": {
+              "e_mC_m2": -2.78531486386,
+              "raw_transpose_mC_m2": 6.9162369996,
+              "axial_only": -3.0325766753,
+              "relative_gap": 0.081535221665,
+              "polarization_mC_m2": 9.70155186343,
+              "range_mC_m2": [
+                -4.10551058489,
+                -1.46511914283
+              ]
+            },
+            "rigid": {
+              "M_MPa": 0.0547819164116,
+              "tilt": -0.312643232091,
+              "mmff": {
+                "e_mC_m2": -5.22524534562,
+                "raw_transpose_mC_m2": 14.9989031622,
+                "axial_only": -6.32294315577,
+                "relative_gap": 0.17360551615,
+                "polarization_mC_m2": 20.2241485078,
+                "range_mC_m2": [
+                  -7.3949392764,
+                  -3.05555141485
+                ]
+              },
+              "alternate": {
+                "e_mC_m2": -2.78572702902,
+                "raw_transpose_mC_m2": 6.91582483444,
+                "axial_only": -3.03312453088,
+                "relative_gap": 0.0815652306197,
+                "polarization_mC_m2": 9.70155186343,
+                "range_mC_m2": [
+                  -4.10615538759,
+                  -1.46529867045
+                ]
+              }
+            }
+          },
+          {
+            "scale": 1.0,
+            "M_MPa": 0.546864877005,
+            "tilt": -0.312078695568,
+            "mmff": {
+              "e_mC_m2": -5.21058409398,
+              "raw_transpose_mC_m2": 15.0135644139,
+              "axial_only": -6.31152588529,
+              "relative_gap": 0.174433538153,
+              "polarization_mC_m2": 20.2241485078,
+              "range_mC_m2": [
+                -7.37417290474,
+                -3.04699528321
+              ]
+            },
+            "alternate": {
+              "e_mC_m2": -2.78161168796,
+              "raw_transpose_mC_m2": 6.9199401755,
+              "axial_only": -3.02764765053,
+              "relative_gap": 0.0812630764745,
+              "polarization_mC_m2": 9.70155186343,
+              "range_mC_m2": [
+                -4.09971303053,
+                -1.4635103454
+              ]
+            },
+            "rigid": {
+              "M_MPa": 0.547819164116,
+              "tilt": -0.312643232091,
+              "mmff": {
+                "e_mC_m2": -5.22524534562,
+                "raw_transpose_mC_m2": 14.9989031622,
+                "axial_only": -6.32294315577,
+                "relative_gap": 0.17360551615,
+                "polarization_mC_m2": 20.2241485078,
+                "range_mC_m2": [
+                  -7.3949392764,
+                  -3.05555141485
+                ]
+              },
+              "alternate": {
+                "e_mC_m2": -2.78572702902,
+                "raw_transpose_mC_m2": 6.91582483444,
+                "axial_only": -3.03312453088,
+                "relative_gap": 0.0815652306197,
+                "polarization_mC_m2": 9.70155186343,
+                "range_mC_m2": [
+                  -4.10615538759,
+                  -1.46529867045
+                ]
+              }
+            }
+          },
+          {
+            "scale": 10.0,
+            "M_MPa": 5.38538916389,
+            "tilt": -0.307017960816,
+            "mmff": {
+              "e_mC_m2": -5.08192112857,
+              "raw_transpose_mC_m2": 15.1422273793,
+              "axial_only": -6.20917683411,
+              "relative_gap": 0.181546722804,
+              "polarization_mC_m2": 20.2241485078,
+              "range_mC_m2": [
+                -7.19305294575,
+                -2.9707893114
+              ]
+            },
+            "alternate": {
+              "e_mC_m2": -2.74518915074,
+              "raw_transpose_mC_m2": 6.95636271272,
+              "axial_only": -2.97855066986,
+              "relative_gap": 0.078347339021,
+              "polarization_mC_m2": 9.70155186343,
+              "range_mC_m2": [
+                -4.04231670649,
+                -1.44806159499
+              ]
+            },
+            "rigid": {
+              "M_MPa": 5.47819164116,
+              "tilt": -0.312643232091,
+              "mmff": {
+                "e_mC_m2": -5.22524534562,
+                "raw_transpose_mC_m2": 14.9989031622,
+                "axial_only": -6.32294315577,
+                "relative_gap": 0.17360551615,
+                "polarization_mC_m2": 20.2241485078,
+                "range_mC_m2": [
+                  -7.3949392764,
+                  -3.05555141485
+                ]
+              },
+              "alternate": {
+                "e_mC_m2": -2.78572702902,
+                "raw_transpose_mC_m2": 6.91582483444,
+                "axial_only": -3.03312453088,
+                "relative_gap": 0.0815652306197,
+                "polarization_mC_m2": 9.70155186343,
+                "range_mC_m2": [
+                  -4.10615538759,
+                  -1.46529867045
+                ]
+              }
+            }
+          },
+          {
+            "scale": 100.0,
+            "M_MPa": 47.2836470966,
+            "tilt": -0.259772132212,
+            "mmff": {
+              "e_mC_m2": -4.02520331686,
+              "raw_transpose_mC_m2": 16.198945191,
+              "axial_only": -5.25367018005,
+              "relative_gap": 0.233830221748,
+              "polarization_mC_m2": 20.2241485078,
+              "range_mC_m2": [
+                -5.81141866251,
+                -2.2389879712
+              ]
+            },
+            "alternate": {
+              "e_mC_m2": -2.43073126917,
+              "raw_transpose_mC_m2": 7.27082059429,
+              "axial_only": -2.52019281333,
+              "relative_gap": 0.0354978967033,
+              "polarization_mC_m2": 9.70155186343,
+              "range_mC_m2": [
+                -3.53298047174,
+                -1.32848206661
+              ]
+            },
+            "rigid": {
+              "M_MPa": 54.7819164116,
+              "tilt": -0.312643232091,
+              "mmff": {
+                "e_mC_m2": -5.22524534562,
+                "raw_transpose_mC_m2": 14.9989031622,
+                "axial_only": -6.32294315577,
+                "relative_gap": 0.17360551615,
+                "polarization_mC_m2": 20.2241485078,
+                "range_mC_m2": [
+                  -7.3949392764,
+                  -3.05555141485
+                ]
+              },
+              "alternate": {
+                "e_mC_m2": -2.78572702902,
+                "raw_transpose_mC_m2": 6.91582483444,
+                "axial_only": -3.03312453088,
+                "relative_gap": 0.0815652306197,
+                "polarization_mC_m2": 9.70155186343,
+                "range_mC_m2": [
+                  -4.10615538759,
+                  -1.46529867045
+                ]
+              }
+            }
+          }
+        ]
+      },
+      {
+        "seed": 65537,
+        "error_mC_m2": 2.93173067309e-05,
+        "cases": [
+          {
+            "scale": 0.1,
+            "M_MPa": 0.0401325128486,
+            "tilt": -0.125941968976,
+            "mmff": {
+              "e_mC_m2": -2.43493722478,
+              "raw_transpose_mC_m2": 17.0093401925,
+              "axial_only": -2.44885058326,
+              "relative_gap": 0.00568158734192,
+              "polarization_mC_m2": 19.4442774173,
+              "range_mC_m2": [
+                -4.8681018931,
+                -0.00177255645887
+              ]
+            },
+            "alternate": {
+              "e_mC_m2": -1.16803888044,
+              "raw_transpose_mC_m2": 8.18641957042,
+              "axial_only": -1.178118916,
+              "relative_gap": 0.0085560425391,
+              "polarization_mC_m2": 9.35445845079,
+              "range_mC_m2": [
+                -2.33517401655,
+                -0.000903744329467
+              ]
+            },
+            "rigid": {
+              "M_MPa": 0.0401664943476,
+              "tilt": -0.126013660402,
+              "mmff": {
+                "e_mC_m2": -2.43587041006,
+                "raw_transpose_mC_m2": 17.0084070073,
+                "axial_only": -2.45024457123,
+                "relative_gap": 0.00586641894224,
+                "polarization_mC_m2": 19.4442774173,
+                "range_mC_m2": [
+                  -4.86997719075,
+                  -0.00176362937235
+                ]
+              },
+              "alternate": {
+                "e_mC_m2": -1.16856637694,
+                "raw_transpose_mC_m2": 8.18589207392,
+                "axial_only": -1.17878955046,
+                "relative_gap": 0.00867260277271,
+                "polarization_mC_m2": 9.35445845079,
+                "range_mC_m2": [
+                  -2.33623294063,
+                  -0.000899813243354
+                ]
+              }
+            }
+          },
+          {
+            "scale": 1.0,
+            "M_MPa": 0.39829920673,
+            "tilt": -0.125299386321,
+            "mmff": {
+              "e_mC_m2": -2.42653642074,
+              "raw_transpose_mC_m2": 17.0177409966,
+              "axial_only": -2.43635602784,
+              "relative_gap": 0.00403044833646,
+              "polarization_mC_m2": 19.4442774173,
+              "range_mC_m2": [
+                -4.8512355416,
+                -0.00183729988197
+              ]
+            },
+            "alternate": {
+              "e_mC_m2": -1.16331502836,
+              "raw_transpose_mC_m2": 8.19114342249,
+              "axial_only": -1.17210790325,
+              "relative_gap": 0.00750176230227,
+              "polarization_mC_m2": 9.35445845079,
+              "range_mC_m2": [
+                -2.3256950052,
+                -0.000935051530083
+              ]
+            },
+            "rigid": {
+              "M_MPa": 0.401664943476,
+              "tilt": -0.126013660402,
+              "mmff": {
+                "e_mC_m2": -2.43587041006,
+                "raw_transpose_mC_m2": 17.0084070073,
+                "axial_only": -2.45024457123,
+                "relative_gap": 0.00586641894224,
+                "polarization_mC_m2": 19.4442774173,
+                "range_mC_m2": [
+                  -4.86997719075,
+                  -0.00176362937235
+                ]
+              },
+              "alternate": {
+                "e_mC_m2": -1.16856637694,
+                "raw_transpose_mC_m2": 8.18589207392,
+                "axial_only": -1.17878955046,
+                "relative_gap": 0.00867260277271,
+                "polarization_mC_m2": 9.35445845079,
+                "range_mC_m2": [
+                  -2.33623294063,
+                  -0.000899813243354
+                ]
+              }
+            }
+          },
+          {
+            "scale": 10.0,
+            "M_MPa": 3.70924975772,
+            "tilt": -0.119121685065,
+            "mmff": {
+              "e_mC_m2": -2.34262433162,
+              "raw_transpose_mC_m2": 17.1016530857,
+              "axial_only": -2.31623509082,
+              "relative_gap": 0.0113931616481,
+              "polarization_mC_m2": 19.4442774173,
+              "range_mC_m2": [
+                -4.68404910893,
+                -0.00119955431946
+              ]
+            },
+            "alternate": {
+              "e_mC_m2": -1.11826685517,
+              "raw_transpose_mC_m2": 8.23619159569,
+              "axial_only": -1.11431885353,
+              "relative_gap": 0.0035429730291,
+              "polarization_mC_m2": 9.35445845079,
+              "range_mC_m2": [
+                -2.2356201324,
+                -0.000913577945206
+              ]
+            },
+            "rigid": {
+              "M_MPa": 4.01664943476,
+              "tilt": -0.126013660402,
+              "mmff": {
+                "e_mC_m2": -2.43587041006,
+                "raw_transpose_mC_m2": 17.0084070073,
+                "axial_only": -2.45024457123,
+                "relative_gap": 0.00586641894224,
+                "polarization_mC_m2": 19.4442774173,
+                "range_mC_m2": [
+                  -4.86997719075,
+                  -0.00176362937235
+                ]
+              },
+              "alternate": {
+                "e_mC_m2": -1.16856637694,
+                "raw_transpose_mC_m2": 8.18589207392,
+                "axial_only": -1.17878955046,
+                "relative_gap": 0.00867260277271,
+                "polarization_mC_m2": 9.35445845079,
+                "range_mC_m2": [
+                  -2.33623294063,
+                  -0.000899813243354
+                ]
+              }
+            }
+          },
+          {
+            "scale": 100.0,
+            "M_MPa": 23.4140381885,
+            "tilt": -0.0742385234547,
+            "mmff": {
+              "e_mC_m2": -1.61948489102,
+              "raw_transpose_mC_m2": 17.8247925263,
+              "axial_only": -1.44351444511,
+              "relative_gap": 0.121904180809,
+              "polarization_mC_m2": 19.4442774173,
+              "range_mC_m2": [
+                -3.28376404668,
+                0.0447942646327
+              ]
+            },
+            "alternate": {
+              "e_mC_m2": -0.806116868696,
+              "raw_transpose_mC_m2": 8.54834158216,
+              "axial_only": -0.694461183105,
+              "relative_gap": 0.160780311855,
+              "polarization_mC_m2": 9.35445845079,
+              "range_mC_m2": [
+                -1.62058014224,
+                0.00834640485237
+              ]
+            },
+            "rigid": {
+              "M_MPa": 40.1664943476,
+              "tilt": -0.126013660402,
+              "mmff": {
+                "e_mC_m2": -2.43587041006,
+                "raw_transpose_mC_m2": 17.0084070073,
+                "axial_only": -2.45024457123,
+                "relative_gap": 0.00586641894224,
+                "polarization_mC_m2": 19.4442774173,
+                "range_mC_m2": [
+                  -4.86997719075,
+                  -0.00176362937235
+                ]
+              },
+              "alternate": {
+                "e_mC_m2": -1.16856637694,
+                "raw_transpose_mC_m2": 8.18589207392,
+                "axial_only": -1.17878955046,
+                "relative_gap": 0.00867260277271,
+                "polarization_mC_m2": 9.35445845079,
+                "range_mC_m2": [
+                  -2.33623294063,
+                  -0.000899813243353
+                ]
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

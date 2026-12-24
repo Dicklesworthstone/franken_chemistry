@@ -1,0 +1,435 @@
+{
+  "schema": "quiet.host.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "executable_sha256": "34995cbd323d3c5078905c0c0e3aac5ee4d17d62dd8095a2af8098784b548a11",
+  "rows": [
+    {
+      "key": "fragment",
+      "args": [
+        "structure",
+        "inspect",
+        "n1cc(C#C)cnc1-c1c(C#N)c(C#N)cc(C#C)c1"
+      ],
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "NoClaim",
+      "inputs_blake3": "b3:0e131a0c03d797fa7687c1068e38b3f76e430852fb7b30fcfab0a209ca74dcf1",
+      "refusal": null,
+      "values": {
+        "formula": "C16H6N4",
+        "molar_mass": {
+          "lo": "254.2263",
+          "hi": "254.2634",
+          "unit": "g/mol"
+        },
+        "molecule": "fchem:molecule:45b249ef0f57fa7f19bd474d51160ef8adc397479036ff2bf8acbeebb578d167",
+        "charge": 0,
+        "heavy_atoms": 20,
+        "groups": []
+      }
+    },
+    {
+      "key": "tg",
+      "args": [
+        "network",
+        "cure-tg",
+        "--uncured-tg-k",
+        "220",
+        "220",
+        "illustrative",
+        "hypothetical precursor",
+        "DSC midpoint",
+        "synthetic phase",
+        "--fully-cured-tg-k",
+        "270",
+        "270",
+        "illustrative",
+        "hypothetical host",
+        "DSC midpoint",
+        "synthetic phase",
+        "--lambda",
+        "1/2",
+        "1/2",
+        "illustrative",
+        "synthetic family",
+        "--validity",
+        "single-phase-thermoset",
+        "0",
+        "1",
+        "illustrative validity",
+        "--conversion",
+        "17/20",
+        "17/20",
+        "illustrative",
+        "declared conversion"
+      ],
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "Estimated",
+      "inputs_blake3": "b3:886707a27bac0236ee6221d842f3a2d30a4c40c2e03e4670525afb3c08ec0b7a",
+      "refusal": null,
+      "values": {
+        "predicted_tg": {
+          "quantity": {
+            "lo": "5910/23",
+            "hi": "5910/23",
+            "unit": "K"
+          },
+          "origin": "derived calculation",
+          "source": "DiBenedetto model evaluation; source parameters, declared validity and conversion retained in TgPrediction"
+        },
+        "normalized_shift": {
+          "lo": "17/23",
+          "hi": "17/23",
+          "unit": "1"
+        }
+      }
+    },
+    {
+      "key": "tg",
+      "args": [
+        "network",
+        "cure-tg",
+        "--uncured-tg-k",
+        "220",
+        "220",
+        "illustrative",
+        "hypothetical precursor",
+        "DSC midpoint",
+        "synthetic phase",
+        "--fully-cured-tg-k",
+        "270",
+        "270",
+        "illustrative",
+        "hypothetical host",
+        "DSC midpoint",
+        "synthetic phase",
+        "--lambda",
+        "1/2",
+        "1/2",
+        "illustrative",
+        "synthetic family",
+        "--validity",
+        "single-phase-thermoset",
+        "0",
+        "1",
+        "illustrative validity",
+        "--conversion",
+        "19/20",
+        "19/20",
+        "illustrative",
+        "declared conversion"
+      ],
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "Estimated",
+      "inputs_blake3": "b3:2da1ec0427ee1528766ece30f137771086426d0cf75a7f98c2d865da9fb566f6",
+      "refusal": null,
+      "values": {
+        "predicted_tg": {
+          "quantity": {
+            "lo": "5570/21",
+            "hi": "5570/21",
+            "unit": "K"
+          },
+          "origin": "derived calculation",
+          "source": "DiBenedetto model evaluation; source parameters, declared validity and conversion retained in TgPrediction"
+        },
+        "normalized_shift": {
+          "lo": "19/21",
+          "hi": "19/21",
+          "unit": "1"
+        }
+      }
+    },
+    {
+      "key": "tg",
+      "args": [
+        "network",
+        "cure-tg",
+        "--uncured-tg-k",
+        "220",
+        "220",
+        "illustrative",
+        "hypothetical precursor",
+        "DSC midpoint",
+        "synthetic phase",
+        "--fully-cured-tg-k",
+        "270",
+        "270",
+        "illustrative",
+        "hypothetical host",
+        "DSC midpoint",
+        "synthetic phase",
+        "--lambda",
+        "1/2",
+        "1/2",
+        "illustrative",
+        "synthetic family",
+        "--validity",
+        "single-phase-thermoset",
+        "0",
+        "1",
+        "illustrative validity",
+        "--conversion",
+        "1",
+        "1",
+        "illustrative",
+        "declared conversion"
+      ],
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "Estimated",
+      "inputs_blake3": "b3:833b25e21c176b6b5b4dfcce524db96365a1e00830a3f5ec4219d7da034e62fd",
+      "refusal": null,
+      "values": {
+        "predicted_tg": {
+          "quantity": {
+            "lo": "270",
+            "hi": "270",
+            "unit": "K"
+          },
+          "origin": "derived calculation",
+          "source": "DiBenedetto model evaluation; source parameters, declared validity and conversion retained in TgPrediction"
+        },
+        "normalized_shift": {
+          "lo": "1",
+          "hi": "1",
+          "unit": "1"
+        }
+      }
+    },
+    {
+      "key": "tg",
+      "args": [
+        "network",
+        "cure-tg",
+        "--uncured-tg-k",
+        "220",
+        "220",
+        "illustrative",
+        "hypothetical precursor",
+        "DSC midpoint",
+        "synthetic phase",
+        "--fully-cured-tg-k",
+        "320",
+        "320",
+        "illustrative",
+        "hypothetical host",
+        "DSC midpoint",
+        "synthetic phase",
+        "--lambda",
+        "1/2",
+        "1/2",
+        "illustrative",
+        "synthetic family",
+        "--validity",
+        "single-phase-thermoset",
+        "0",
+        "1",
+        "illustrative validity",
+        "--conversion",
+        "17/20",
+        "17/20",
+        "illustrative",
+        "declared conversion"
+      ],
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "Estimated",
+      "inputs_blake3": "b3:d704049e7be1a497baa9d5190a1778509b059a05db58f167c6837ac7c465923a",
+      "refusal": null,
+      "values": {
+        "predicted_tg": {
+          "quantity": {
+            "lo": "6760/23",
+            "hi": "6760/23",
+            "unit": "K"
+          },
+          "origin": "derived calculation",
+          "source": "DiBenedetto model evaluation; source parameters, declared validity and conversion retained in TgPrediction"
+        },
+        "normalized_shift": {
+          "lo": "17/23",
+          "hi": "17/23",
+          "unit": "1"
+        }
+      }
+    },
+    {
+      "key": "tg",
+      "args": [
+        "network",
+        "cure-tg",
+        "--uncured-tg-k",
+        "220",
+        "220",
+        "illustrative",
+        "hypothetical precursor",
+        "DSC midpoint",
+        "synthetic phase",
+        "--fully-cured-tg-k",
+        "320",
+        "320",
+        "illustrative",
+        "hypothetical host",
+        "DSC midpoint",
+        "synthetic phase",
+        "--lambda",
+        "1/2",
+        "1/2",
+        "illustrative",
+        "synthetic family",
+        "--validity",
+        "single-phase-thermoset",
+        "0",
+        "1",
+        "illustrative validity",
+        "--conversion",
+        "19/20",
+        "19/20",
+        "illustrative",
+        "declared conversion"
+      ],
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "Estimated",
+      "inputs_blake3": "b3:d8031d4a12005626dc6f36cd4af36705a730a41dc192c809896ed9f285548c8c",
+      "refusal": null,
+      "values": {
+        "predicted_tg": {
+          "quantity": {
+            "lo": "6520/21",
+            "hi": "6520/21",
+            "unit": "K"
+          },
+          "origin": "derived calculation",
+          "source": "DiBenedetto model evaluation; source parameters, declared validity and conversion retained in TgPrediction"
+        },
+        "normalized_shift": {
+          "lo": "19/21",
+          "hi": "19/21",
+          "unit": "1"
+        }
+      }
+    },
+    {
+      "key": "tg",
+      "args": [
+        "network",
+        "cure-tg",
+        "--uncured-tg-k",
+        "220",
+        "220",
+        "illustrative",
+        "hypothetical precursor",
+        "DSC midpoint",
+        "synthetic phase",
+        "--fully-cured-tg-k",
+        "320",
+        "320",
+        "illustrative",
+        "hypothetical host",
+        "DSC midpoint",
+        "synthetic phase",
+        "--lambda",
+        "1/2",
+        "1/2",
+        "illustrative",
+        "synthetic family",
+        "--validity",
+        "single-phase-thermoset",
+        "0",
+        "1",
+        "illustrative validity",
+        "--conversion",
+        "1",
+        "1",
+        "illustrative",
+        "declared conversion"
+      ],
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "Estimated",
+      "inputs_blake3": "b3:31a00a5ca839d16cd0859e34d68feda2b1a660fd088349f891f7e400e619b366",
+      "refusal": null,
+      "values": {
+        "predicted_tg": {
+          "quantity": {
+            "lo": "320",
+            "hi": "320",
+            "unit": "K"
+          },
+          "origin": "derived calculation",
+          "source": "DiBenedetto model evaluation; source parameters, declared validity and conversion retained in TgPrediction"
+        },
+        "normalized_shift": {
+          "lo": "1",
+          "hi": "1",
+          "unit": "1"
+        }
+      }
+    },
+    {
+      "key": "heat",
+      "args": [
+        "meso",
+        "thermal",
+        "conductivity",
+        "--phase1-k",
+        "0.2",
+        "0.2",
+        "illustrative",
+        "synthetic matrix",
+        "--phase2-k",
+        "0.5",
+        "0.5",
+        "illustrative",
+        "synthetic inclusion",
+        "--phase2-volume-fraction",
+        "0.3",
+        "0.3",
+        "illustrative",
+        "synthetic volume"
+      ],
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "Estimated",
+      "inputs_blake3": "b3:81af30e8eb4786eb5a1105323902a9f9fecca423de1a03ca710f2898c037007b",
+      "refusal": null,
+      "values": {
+        "conductivity": {
+          "wiener_series": {
+            "lo": "10/41",
+            "hi": "10/41",
+            "unit": "W/(m K)"
+          },
+          "hashin_shtrikman_lower": {
+            "lo": "4/15",
+            "hi": "4/15",
+            "unit": "W/(m K)"
+          },
+          "maxwell_phase1_continuous": {
+            "lo": "4/15",
+            "hi": "4/15",
+            "unit": "W/(m K)"
+          },
+          "maxwell_phase2_continuous": {
+            "lo": "13/47",
+            "hi": "13/47",
+            "unit": "W/(m K)"
+          },
+          "hashin_shtrikman_upper": {
+            "lo": "13/47",
+            "hi": "13/47",
+            "unit": "W/(m K)"
+          },
+          "wiener_parallel": {
+            "lo": "29/100",
+            "hi": "29/100",
+            "unit": "W/(m K)"
+          },
+          "hashin_shtrikman_enclosure": {
+            "lo": "4/15",
+            "hi": "13/47",
+            "unit": "W/(m K)"
+          }
+        }
+      }
+    }
+  ]
+}

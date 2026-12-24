@@ -1,0 +1,28 @@
+{
+  "schema": "quiet.cycle.v1",
+  "columns": ["t_s","shortening_m","tension_N","temperature_K","v1_V","i1_A","v2_V","i2_A","contact"],
+  "source": "synthetic",
+  "specimen": "no_specimen",
+  "state": "illustrative",
+  "protocol": "Two ports. Constant force during each moving leg. Both ports finish at their initial states.",
+  "positive_current": "into_device",
+  "uncertainty_source": "Illustrative simultaneous uniform errors with separate integration and residual energy allowances.",
+  "absolute_bounds": {
+    "x_m": 0.000001, "force_N": 0.002, "temperature_K": 0.05,
+    "voltage_V": 0.01, "current_A": 0.000001,
+    "mechanical_quadrature_J": 0.000001, "electrical_quadrature_J": 0.000002,
+    "unresolved_storage_J": 0.00001
+  },
+  "recovery": 0.95,
+  "samples": [
+    [0.00,0,0.2,298.15,10,0,-5,0,0],
+    [0.01,0,1,298.15,10,0.01,-5,0.001,1],
+    [0.02,0.0005,1,298.15,10,0.01,-5,0,1],
+    [0.03,0.001,1,298.15,10,0,-5,0,1],
+    [0.04,0.001,0.2,298.15,4,0,-5,0,0],
+    [0.05,0.0005,0.2,298.15,4,-0.01,-5,-0.001,0],
+    [0.06,0,0.2,298.15,4,-0.01,-5,0,0],
+    [0.07,0,0.2,298.15,4,0,-5,0,0],
+    [0.08,0,0.2,298.15,10,0,-5,0,0]
+  ]
+}

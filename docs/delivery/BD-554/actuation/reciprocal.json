@@ -1,0 +1,1565 @@
+{
+  "schema": "quiet.reciprocal.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "RECIPROCAL_FORECAST.md": "a5b93aec80ac291448874d2675765061d27fe67b87afc72b5bc3831569457f01",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "zero.json": "ea597c7826ac6b4b40f2e6f46af51f0cba91909072530464353be32cdbc24d5f"
+  },
+  "Q53": {
+    "score": {
+      "coupled": true,
+      "overestimate": true,
+      "shunt": true,
+      "dilute": true,
+      "sign": true,
+      "null": true,
+      "current": true
+    },
+    "cases": [
+      {
+        "f": 0.32,
+        "hz": 1.0,
+        "sigma": 0.0,
+        "modulus_MPa": {
+          "real": 2.09834583874,
+          "imag": 0.0159420417725,
+          "magnitude": 2.09840639716
+        },
+        "slope_mC_m2": {
+          "real": 16.6017498683,
+          "imag": -0.374801977235,
+          "magnitude": 16.6059801039
+        },
+        "d_pm_V": {
+          "real": 7910.01367803,
+          "imag": -238.713626927,
+          "magnitude": 7913.61488716
+        },
+        "clamped": {
+          "real": 47.0761923122,
+          "imag": -0.995201619223,
+          "magnitude": 47.0867105336
+        },
+        "free": {
+          "real": 61.8974950643,
+          "imag": -1.77762828978,
+          "magnitude": 61.9230155724
+        },
+        "clamped_nF": {
+          "real": 8.33642896487,
+          "imag": -0.176234040964,
+          "magnitude": 8.33829157103
+        },
+        "direct_nA": 10.43384502,
+        "naive_MPa": 8.73688779267,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.657293891823,
+              "imag": -0.0158657742106,
+              "magnitude": 0.65748534814
+            },
+            "opposite_like": {
+              "real": 0.657293891823,
+              "imag": -0.0158657742106,
+              "magnitude": 0.65748534814
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.653398058187,
+              "imag": -0.0158531254695,
+              "magnitude": 0.653590348789
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.353349096765,
+              "imag": 0.313034328735,
+              "magnitude": 0.472065752996
+            },
+            "opposite_like": {
+              "real": 0.353349096765,
+              "imag": 0.313034328735,
+              "magnitude": 0.472065752996
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.152933917569,
+              "imag": 0.262205290794,
+              "magnitude": 0.303546368226
+            }
+          }
+        },
+        "max_null_Pa": 1.81898940355e-12
+      },
+      {
+        "f": 0.32,
+        "hz": 10.0,
+        "sigma": 0.0,
+        "modulus_MPa": {
+          "real": 2.1322488074,
+          "imag": 0.151766465709,
+          "magnitude": 2.13764310322
+        },
+        "slope_mC_m2": {
+          "real": 15.8046813453,
+          "imag": -3.56807316386,
+          "magnitude": 16.2024411287
+        },
+        "d_pm_V": {
+          "real": 7256.34494266,
+          "imag": -2189.8677929,
+          "magnitude": 7579.58197247
+        },
+        "clamped": {
+          "real": 44.9597576805,
+          "imag": -9.47420879787,
+          "magnitude": 45.9471483668
+        },
+        "free": {
+          "real": 57.0298213957,
+          "imag": -16.3072841281,
+          "magnitude": 59.3154958174
+        },
+        "clamped_nF": {
+          "real": 7.96164277043,
+          "imag": -1.67772848148,
+          "magnitude": 8.13649362204
+        },
+        "direct_nA": 101.802940041,
+        "naive_MPa": 8.3174200677,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.623402707498,
+              "imag": -0.151003974058,
+              "magnitude": 0.641430538638
+            },
+            "opposite_like": {
+              "real": 0.623402707498,
+              "imag": -0.151003974058,
+              "magnitude": 0.641430538638
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.619509923242,
+              "imag": -0.150877552717,
+              "magnitude": 0.637617895694
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.619642566944,
+              "imag": -0.0902439768334,
+              "magnitude": 0.626179595742
+            },
+            "opposite_like": {
+              "real": 0.619642566944,
+              "imag": -0.0902439768334,
+              "magnitude": 0.626179595742
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.602495659337,
+              "imag": -0.0354722519498,
+              "magnitude": 0.603538979833
+            }
+          }
+        },
+        "max_null_Pa": 0.0
+      },
+      {
+        "f": 0.32,
+        "hz": 100.0,
+        "sigma": 0.0,
+        "modulus_MPa": {
+          "real": 2.6886120027,
+          "imag": 0.26161618439,
+          "magnitude": 2.70131033556
+        },
+        "slope_mC_m2": {
+          "real": 2.72442295455,
+          "imag": -6.15067157554,
+          "magnitude": 6.72705294058
+        },
+        "d_pm_V": {
+          "real": 783.300027207,
+          "imag": -2363.89465401,
+          "magnitude": 2490.29252657
+        },
+        "clamped": {
+          "real": 10.228099042,
+          "imag": -16.331712966,
+          "magnitude": 19.2701546028
+        },
+        "free": {
+          "real": 8.82701072721,
+          "imag": -17.6032096078,
+          "magnitude": 19.6923616378
+        },
+        "clamped_nF": {
+          "real": 1.81123019772,
+          "imag": -2.89208107811,
+          "magnitude": 3.4124313607
+        },
+        "direct_nA": 422.673201969,
+        "naive_MPa": 1.43376317813,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.068189912267,
+              "imag": -0.254170858954,
+              "magnitude": 0.263159057751
+            },
+            "opposite_like": {
+              "real": 0.068189912267,
+              "imag": -0.254170858954,
+              "magnitude": 0.263159057751
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.0645891212355,
+              "imag": -0.252970185512,
+              "magnitude": 0.261085559425
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.0699402595586,
+              "imag": -0.248460756405,
+              "magnitude": 0.258117003276
+            },
+            "opposite_like": {
+              "real": 0.0699402595586,
+              "imag": -0.248460756405,
+              "magnitude": 0.258117003276
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.0681055712188,
+              "imag": -0.241977686129,
+              "magnitude": 0.251379333708
+            }
+          }
+        },
+        "max_null_Pa": 0.0
+      },
+      {
+        "f": 0.32,
+        "hz": 1000.0,
+        "sigma": 0.0,
+        "modulus_MPa": {
+          "real": 2.80311069698,
+          "imag": 0.0312333064186,
+          "magnitude": 2.80328469816
+        },
+        "slope_mC_m2": {
+          "real": 0.0325257923746,
+          "imag": -0.734303997463,
+          "magnitude": 0.735024004955
+        },
+        "d_pm_V": {
+          "real": 8.68352469956,
+          "imag": -262.057154376,
+          "magnitude": 262.200983524
+        },
+        "clamped": {
+          "real": 3.08037683857,
+          "imag": -1.94977767372,
+          "magnitude": 3.64559383977
+        },
+        "free": {
+          "real": 3.05867556212,
+          "imag": -1.9514604891,
+          "magnitude": 3.62818056811
+        },
+        "clamped_nF": {
+          "real": 0.545484701258,
+          "imag": -0.345273954326,
+          "magnitude": 0.645575450929
+        },
+        "direct_nA": 461.829202836,
+        "naive_MPa": 0.017117123231,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": -0.012830456144,
+              "imag": -0.00904368339223,
+              "magnitude": 0.0156974142508
+            },
+            "opposite_like": {
+              "real": -0.012830456144,
+              "imag": -0.00904368339223,
+              "magnitude": 0.0156974142508
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": -0.0123490551712,
+              "imag": -0.00808564459455,
+              "magnitude": 0.0147606508031
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": -0.0126658230189,
+              "imag": -0.00911748526634,
+              "magnitude": 0.0156061401483
+            },
+            "opposite_like": {
+              "real": -0.0126658230189,
+              "imag": -0.00911748526634,
+              "magnitude": 0.0156061401483
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": -0.0120674762688,
+              "imag": -0.00823256982549,
+              "magnitude": 0.0146081891222
+            }
+          }
+        },
+        "max_null_Pa": 0.0
+      },
+      {
+        "f": 0.32,
+        "hz": 1.0,
+        "sigma": 1e-09,
+        "modulus_MPa": {
+          "real": 2.09321633426,
+          "imag": 0.0255780274427,
+          "magnitude": 2.0933726036
+        },
+        "slope_mC_m2": {
+          "real": 16.6470479905,
+          "imag": -0.467281992444,
+          "magnitude": 16.6536049929
+        },
+        "d_pm_V": {
+          "real": 7948.94121938,
+          "imag": -320.368333706,
+          "magnitude": 7955.39454574
+        },
+        "clamped": {
+          "real": 47.1211060857,
+          "imag": -18.7179532985,
+          "magnitude": 50.7026667388
+        },
+        "free": {
+          "real": 62.0492628397,
+          "imag": -19.7397956524,
+          "magnitude": 65.1135204958
+        },
+        "clamped_nF": {
+          "real": 8.34438246459,
+          "imag": -3.31464547953,
+          "magnitude": 8.9786186783
+        },
+        "direct_nA": 10.4637686203,
+        "naive_MPa": 8.78707332501,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.583412685951,
+              "imag": 0.193302080159,
+              "magnitude": 0.614602356262
+            },
+            "opposite_like": {
+              "real": 0.583412685951,
+              "imag": 0.193302080159,
+              "magnitude": 0.614602356262
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.580808724837,
+              "imag": 0.191135395736,
+              "magnitude": 0.611450336782
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.253105347113,
+              "imag": 0.302815392441,
+              "magnitude": 0.394663753892
+            },
+            "opposite_like": {
+              "real": 0.253105347113,
+              "imag": 0.302815392441,
+              "magnitude": 0.394663753892
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.119584728419,
+              "imag": 0.235479198425,
+              "magnitude": 0.264104070703
+            }
+          }
+        },
+        "max_null_Pa": 2.3308629868e-10
+      },
+      {
+        "f": 0.32,
+        "hz": 10.0,
+        "sigma": 1e-09,
+        "modulus_MPa": {
+          "real": 2.13270138953,
+          "imag": 0.152883709386,
+          "magnitude": 2.13817413826
+        },
+        "slope_mC_m2": {
+          "real": 15.7968624081,
+          "imag": -3.57716782531,
+          "magnitude": 16.1968204161
+        },
+        "d_pm_V": {
+          "real": 7249.48204993,
+          "imag": -2196.97682724,
+          "magnitude": 7575.07077008
+        },
+        "clamped": {
+          "real": 44.9481663732,
+          "imag": -11.2433505595,
+          "magnitude": 46.333039962
+        },
+        "free": {
+          "real": 56.9944565478,
+          "imag": -18.0918561339,
+          "magnitude": 59.7970177814
+        },
+        "clamped_nF": {
+          "real": 7.95959013819,
+          "imag": -1.99101474998,
+          "magnitude": 8.20482875523
+        },
+        "direct_nA": 101.767624061,
+        "naive_MPa": 8.31165035446,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.622817775571,
+              "imag": -0.12738251553,
+              "magnitude": 0.635710851591
+            },
+            "opposite_like": {
+              "real": 0.622817775571,
+              "imag": -0.12738251553,
+              "magnitude": 0.635710851591
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.618992188088,
+              "imag": -0.12753732183,
+              "magnitude": 0.631994539038
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.614902262851,
+              "imag": -0.0682579208248,
+              "magnitude": 0.618679187151
+            },
+            "opposite_like": {
+              "real": 0.614902262851,
+              "imag": -0.0682579208248,
+              "magnitude": 0.618679187151
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.594652390942,
+              "imag": -0.0161225024816,
+              "magnitude": 0.594870911324
+            }
+          }
+        },
+        "max_null_Pa": 0.0
+      },
+      {
+        "f": 0.32,
+        "hz": 100.0,
+        "sigma": 1e-09,
+        "modulus_MPa": {
+          "real": 2.68862750791,
+          "imag": 0.261602286708,
+          "magnitude": 2.70132442196
+        },
+        "slope_mC_m2": {
+          "real": 2.72471860427,
+          "imag": -6.15004760538,
+          "magnitude": 6.72660218988
+        },
+        "d_pm_V": {
+          "real": 783.44066215,
+          "imag": -2363.65857874,
+          "magnitude": 2490.11267776
+        },
+        "clamped": {
+          "real": 10.2306542919,
+          "imag": -16.5083366195,
+          "magnitude": 19.4214176924
+        },
+        "free": {
+          "real": 8.82996597389,
+          "imag": -17.7798820294,
+          "magnitude": 19.8517632486
+        },
+        "clamped_nF": {
+          "real": 1.81168269096,
+          "imag": -2.92335825811,
+          "magnitude": 3.43921759678
+        },
+        "direct_nA": 422.644880467,
+        "naive_MPa": 1.43357104404,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.0689001205253,
+              "imag": -0.251850775137,
+              "magnitude": 0.261105418453
+            },
+            "opposite_like": {
+              "real": 0.0689001205253,
+              "imag": -0.251850775137,
+              "magnitude": 0.261105418453
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.0653430476427,
+              "imag": -0.250703126324,
+              "magnitude": 0.259078697357
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.0705700388055,
+              "imag": -0.246212029769,
+              "magnitude": 0.25612593383
+            },
+            "opposite_like": {
+              "real": 0.0705700388055,
+              "imag": -0.246212029769,
+              "magnitude": 0.25612593383
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.0687041637199,
+              "imag": -0.239843398501,
+              "magnitude": 0.249489715053
+            }
+          }
+        },
+        "max_null_Pa": 0.0
+      },
+      {
+        "f": 0.32,
+        "hz": 1000.0,
+        "sigma": 1e-09,
+        "modulus_MPa": {
+          "real": 2.80311069919,
+          "imag": 0.0312332816566,
+          "magnitude": 2.8032847001
+        },
+        "slope_mC_m2": {
+          "real": 0.0325336438261,
+          "imag": -0.73430306039,
+          "magnitude": 0.735023416279
+        },
+        "d_pm_V": {
+          "real": 8.68633136526,
+          "imag": -262.056851068,
+          "magnitude": 262.200773347
+        },
+        "clamped": {
+          "real": 3.08041884565,
+          "imag": -1.96768124179,
+          "magnitude": 3.6552359341
+        },
+        "free": {
+          "real": 3.0587176401,
+          "imag": -1.96936452029,
+          "magnitude": 3.63787715785
+        },
+        "clamped_nF": {
+          "real": 0.54549214003,
+          "imag": -0.348444385411,
+          "magnitude": 0.647282909213
+        },
+        "direct_nA": 461.82883296,
+        "naive_MPa": 0.017117095813,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": -0.0127645267036,
+              "imag": -0.00907368790982,
+              "magnitude": 0.0156609372086
+            },
+            "opposite_like": {
+              "real": -0.0127645267036,
+              "imag": -0.00907368790982,
+              "magnitude": 0.0156609372086
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": -0.012292683621,
+              "imag": -0.00811613098531,
+              "magnitude": 0.0147302971042
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": -0.0126000854631,
+              "imag": -0.00914584615399,
+              "magnitude": 0.0155694783326
+            },
+            "opposite_like": {
+              "real": -0.0126000854631,
+              "imag": -0.00914584615399,
+              "magnitude": 0.0155694783326
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": -0.0120111776019,
+              "imag": -0.00826032272857,
+              "magnitude": 0.0145774249771
+            }
+          }
+        },
+        "max_null_Pa": 3.63797880709e-12
+      },
+      {
+        "f": 0.03,
+        "hz": 1.0,
+        "sigma": 0.0,
+        "modulus_MPa": {
+          "real": 0.255186666995,
+          "imag": 0.000217678060525,
+          "magnitude": 0.255186759836
+        },
+        "slope_mC_m2": {
+          "real": 2.76688285336,
+          "imag": -0.077868917076,
+          "magnitude": 2.76797837644
+        },
+        "d_pm_V": {
+          "real": 10842.3157423,
+          "imag": -314.39358601,
+          "magnitude": 10846.8730048
+        },
+        "clamped": {
+          "real": 114.781067719,
+          "imag": -3.14604464125,
+          "magnitude": 114.824174735
+        },
+        "free": {
+          "real": 118.166464173,
+          "imag": -3.33964451105,
+          "magnitude": 118.213647607
+        },
+        "clamped_nF": {
+          "real": 20.3258626187,
+          "imag": -0.557113402421,
+          "magnitude": 20.333496171
+        },
+        "direct_nA": 1.73917210655,
+        "naive_MPa": 0.242746578788,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.0075144164003,
+              "imag": -0.000217501700598,
+              "magnitude": 0.00751756349004
+            },
+            "opposite_like": {
+              "real": 0.0075144164003,
+              "imag": -0.000217501700598,
+              "magnitude": 0.00751756349004
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.0074960211959,
+              "imag": -0.000217471010578,
+              "magnitude": 0.00749917511529
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.0065426634916,
+              "imag": 0.00231115125406,
+              "magnitude": 0.00693886631111
+            },
+            "opposite_like": {
+              "real": 0.0065426634916,
+              "imag": 0.00231115125406,
+              "magnitude": 0.00693886631111
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.00474459054013,
+              "imag": 0.00340439046122,
+              "magnitude": 0.0058396073332
+            }
+          }
+        },
+        "max_null_Pa": 8.52651282912e-14
+      },
+      {
+        "f": 0.03,
+        "hz": 10.0,
+        "sigma": 0.0,
+        "modulus_MPa": {
+          "real": 0.255748645492,
+          "imag": 0.00201862191417,
+          "magnitude": 0.255756611851
+        },
+        "slope_mC_m2": {
+          "real": 2.56584901035,
+          "imag": -0.722111829108,
+          "magnitude": 2.66552558376
+        },
+        "d_pm_V": {
+          "real": 10009.7887017,
+          "imag": -2902.52879544,
+          "magnitude": 10422.1179834
+        },
+        "clamped": {
+          "real": 106.658938013,
+          "imag": -29.1746198054,
+          "magnitude": 110.577065881
+        },
+        "free": {
+          "real": 109.322949276,
+          "imag": -30.8320996077,
+          "magnitude": 113.587523983
+        },
+        "clamped_nF": {
+          "real": 18.8875653817,
+          "imag": -5.16635126248,
+          "magnitude": 19.581402182
+        },
+        "direct_nA": 16.7479911838,
+        "naive_MPa": 0.225109302403,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.00695245188229,
+              "imag": -0.00201685842684,
+              "magnitude": 0.00723908178497
+            },
+            "opposite_like": {
+              "real": 0.00695245188229,
+              "imag": -0.00201685842684,
+              "magnitude": 0.00723908178497
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.00693406048126,
+              "imag": -0.002016551569,
+              "magnitude": 0.00722133470961
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.00694587657726,
+              "imag": -0.00172677981797,
+              "magnitude": 0.00715730186357
+            },
+            "opposite_like": {
+              "real": 0.00694587657726,
+              "imag": -0.00172677981797,
+              "magnitude": 0.00715730186357
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.00690048061567,
+              "imag": -0.00144728582067,
+              "magnitude": 0.00705062188562
+            }
+          }
+        },
+        "max_null_Pa": 2.27373675443e-13
+      },
+      {
+        "f": 0.03,
+        "hz": 100.0,
+        "sigma": 0.0,
+        "modulus_MPa": {
+          "real": 0.262053565163,
+          "imag": 0.00244216227303,
+          "magnitude": 0.262064944568
+        },
+        "slope_mC_m2": {
+          "real": 0.310420669041,
+          "imag": -0.873622867945,
+          "magnitude": 0.927134244414
+        },
+        "d_pm_V": {
+          "real": 1153.40099664,
+          "imag": -3344.5057685,
+          "magnitude": 3537.80337139
+        },
+        "clamped": {
+          "real": 15.5355666687,
+          "imag": -35.2959389366,
+          "magnitude": 38.5636763955
+        },
+        "free": {
+          "real": 15.2460090869,
+          "imag": -35.5269980973,
+          "magnitude": 38.6601653758
+        },
+        "clamped_nF": {
+          "real": 2.75109650127,
+          "imag": -6.25033744747,
+          "magnitude": 6.82900067115
+        },
+        "direct_nA": 58.2535626228,
+        "naive_MPa": 0.0272340967755,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.000648921287701,
+              "imag": -0.00242463862928,
+              "magnitude": 0.00250997436644
+            },
+            "opposite_like": {
+              "real": 0.000648921287701,
+              "imag": -0.00242463862928,
+              "magnitude": 0.00250997436644
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.000630905843606,
+              "imag": -0.00242161195985,
+              "magnitude": 0.00250244813485
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.000653379034881,
+              "imag": -0.00239612955233,
+              "magnitude": 0.00248361450204
+            },
+            "opposite_like": {
+              "real": 0.000653379034881,
+              "imag": -0.00239612955233,
+              "magnitude": 0.00248361450204
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.000640157086705,
+              "imag": -0.00236559577246,
+              "magnitude": 0.00245068244666
+            }
+          }
+        },
+        "max_null_Pa": 9.09494701773e-13
+      },
+      {
+        "f": 0.03,
+        "hz": 1000.0,
+        "sigma": 0.0,
+        "modulus_MPa": {
+          "real": 0.262911567303,
+          "imag": 0.000274703249569,
+          "magnitude": 0.262911710815
+        },
+        "slope_mC_m2": {
+          "real": 0.00349172401279,
+          "imag": -0.0982682614387,
+          "magnitude": 0.0983302768366
+        },
+        "d_pm_V": {
+          "real": 12.8904358143,
+          "imag": -373.782726608,
+          "magnitude": 374.004933184
+        },
+        "clamped": {
+          "real": 3.13508392146,
+          "imag": -3.97021493187,
+          "magnitude": 5.05879015179
+        },
+        "free": {
+          "real": 3.13094057487,
+          "imag": -3.97050540085,
+          "magnitude": 5.05645152469
+        },
+        "clamped_nF": {
+          "real": 0.55517243699,
+          "imag": -0.70306057328,
+          "magnitude": 0.89582956219
+        },
+        "direct_nA": 61.782735067,
+        "naive_MPa": 0.000306338975338,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": -0.000124437217925,
+              "imag": -0.000167244774401,
+              "magnitude": 0.000208459674204
+            },
+            "opposite_like": {
+              "real": -0.000124437217925,
+              "imag": -0.000167244774401,
+              "magnitude": 0.000208459674204
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": -0.000126389227197,
+              "imag": -0.000156576044204,
+              "magnitude": 0.000201222002699
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": -0.000122705707237,
+              "imag": -0.000166846712808,
+              "magnitude": 0.000207109913243
+            },
+            "opposite_like": {
+              "real": -0.000122705707237,
+              "imag": -0.000166846712808,
+              "magnitude": 0.000207109913243
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": -0.000123135150533,
+              "imag": -0.000156075326838,
+              "magnitude": 0.000198800837384
+            }
+          }
+        },
+        "max_null_Pa": 5.68434188608e-14
+      },
+      {
+        "f": 0.03,
+        "hz": 1.0,
+        "sigma": 1e-09,
+        "modulus_MPa": {
+          "real": 0.25505131555,
+          "imag": 0.000492938678909,
+          "magnitude": 0.255051791902
+        },
+        "slope_mC_m2": {
+          "real": 2.80321375954,
+          "imag": -0.153406668306,
+          "magnitude": 2.80740823315
+        },
+        "d_pm_V": {
+          "real": 10989.5798577,
+          "imag": -622.713342764,
+          "magnitude": 11007.208427
+        },
+        "clamped": {
+          "real": 115.882013269,
+          "imag": -23.1096596612,
+          "magnitude": 118.163858134
+        },
+        "free": {
+          "real": 119.350497758,
+          "imag": -23.4972133833,
+          "magnitude": 121.641523963
+        },
+        "clamped_nF": {
+          "real": 20.5208221923,
+          "imag": -4.09234533861,
+          "magnitude": 20.924899852
+        },
+        "direct_nA": 1.76394661618,
+        "naive_MPa": 0.249711687802,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.00748711030624,
+              "imag": 0.000653283252355,
+              "magnitude": 0.00751555718131
+            },
+            "opposite_like": {
+              "real": 0.00748711030624,
+              "imag": 0.000653283252355,
+              "magnitude": 0.00751555718131
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.00746994642399,
+              "imag": 0.000648292922913,
+              "magnitude": 0.00749802529278
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.00603576492103,
+              "imag": 0.00269946712439,
+              "magnitude": 0.00661192717274
+            },
+            "opposite_like": {
+              "real": 0.00603576492103,
+              "imag": 0.00269946712439,
+              "magnitude": 0.00661192717274
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.00433081480353,
+              "imag": 0.00336790551559,
+              "magnitude": 0.00548623226125
+            }
+          }
+        },
+        "max_null_Pa": 0.0
+      },
+      {
+        "f": 0.03,
+        "hz": 10.0,
+        "sigma": 1e-09,
+        "modulus_MPa": {
+          "real": 0.255764047881,
+          "imag": 0.00204735776279,
+          "magnitude": 0.255772242165
+        },
+        "slope_mC_m2": {
+          "real": 2.56095711454,
+          "imag": -0.729597845449,
+          "magnitude": 2.66285830615
+        },
+        "d_pm_V": {
+          "real": 9989.49259775,
+          "imag": -2932.5853922,
+          "magnitude": 10411.0527538
+        },
+        "clamped": {
+          "real": 106.487867167,
+          "imag": -31.1547802575,
+          "magnitude": 110.951729084
+        },
+        "free": {
+          "real": 109.13554696,
+          "imag": -32.8261405238,
+          "magnitude": 113.965447009
+        },
+        "clamped_nF": {
+          "real": 18.8572715136,
+          "imag": -5.51700551332,
+          "magnitude": 19.6477489492
+        },
+        "direct_nA": 16.7312321843,
+        "naive_MPa": 0.224659013279,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.00693723954337,
+              "imag": -0.00192867399657,
+              "magnitude": 0.00720035248215
+            },
+            "opposite_like": {
+              "real": 0.00693723954337,
+              "imag": -0.00192867399657,
+              "magnitude": 0.00720035248215
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.00691900634829,
+              "imag": -0.00192889338141,
+              "magnitude": 0.00718284612981
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.00692256460075,
+              "imag": -0.00164159713663,
+              "magnitude": 0.00711454438531
+            },
+            "opposite_like": {
+              "real": 0.00692256460075,
+              "imag": -0.00164159713663,
+              "magnitude": 0.00711454438531
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.0068700162795,
+              "imag": -0.00136638141797,
+              "magnitude": 0.00700457863544
+            }
+          }
+        },
+        "max_null_Pa": 2.27373675443e-13
+      },
+      {
+        "f": 0.03,
+        "hz": 100.0,
+        "sigma": 1e-09,
+        "modulus_MPa": {
+          "real": 0.262053816556,
+          "imag": 0.00244185697596,
+          "magnitude": 0.262065193105
+        },
+        "slope_mC_m2": {
+          "real": 0.31042455305,
+          "imag": -0.873479680746,
+          "magnitude": 0.927000623416
+        },
+        "d_pm_V": {
+          "real": 1153.4237399,
+          "imag": -3343.95502446,
+          "magnitude": 3537.29013927
+        },
+        "clamped": {
+          "real": 15.5395310258,
+          "imag": -35.467850751,
+          "magnitude": 38.7226737378
+        },
+        "free": {
+          "real": 15.2500831654,
+          "imag": -35.6988756612,
+          "magnitude": 38.8197727972
+        },
+        "clamped_nF": {
+          "real": 2.75179852451,
+          "imag": -6.28078023732,
+          "magnitude": 6.85715651776
+        },
+        "direct_nA": 58.2451669679,
+        "naive_MPa": 0.0272262472435,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.00065049858376,
+              "imag": -0.00241285833772,
+              "magnitude": 0.00249900655569
+            },
+            "opposite_like": {
+              "real": 0.00065049858376,
+              "imag": -0.00241285833772,
+              "magnitude": 0.00249900655569
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.000632624075159,
+              "imag": -0.00240992087336,
+              "magnitude": 0.00249157216157
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": 0.000654819673121,
+              "imag": -0.0023845733965,
+              "magnitude": 0.00247284837538
+            },
+            "opposite_like": {
+              "real": 0.000654819673121,
+              "imag": -0.0023845733965,
+              "magnitude": 0.00247284837538
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": 0.000641602978844,
+              "imag": -0.00235433882399,
+              "magnitude": 0.00244019787734
+            }
+          }
+        },
+        "max_null_Pa": 0.0
+      },
+      {
+        "f": 0.03,
+        "hz": 1000.0,
+        "sigma": 1e-09,
+        "modulus_MPa": {
+          "real": 0.262911567335,
+          "imag": 0.000274702805788,
+          "magnitude": 0.262911710846
+        },
+        "slope_mC_m2": {
+          "real": 0.00349277030837,
+          "imag": -0.0982680644588,
+          "magnitude": 0.0983301171407
+        },
+        "d_pm_V": {
+          "real": 12.8944168706,
+          "imag": -373.781981476,
+          "magnitude": 374.004325727
+        },
+        "clamped": {
+          "real": 3.13516909964,
+          "imag": -3.98811242746,
+          "magnitude": 5.07290114406
+        },
+        "free": {
+          "real": 3.13102577273,
+          "imag": -3.9884029842,
+          "magnitude": 5.07057006203
+        },
+        "clamped_nF": {
+          "real": 0.555187520662,
+          "imag": -0.706229929025,
+          "magnitude": 0.898328389705
+        },
+        "direct_nA": 61.7826347272,
+        "naive_MPa": 0.000306337980303,
+        "networks_MPa": {
+          "open": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": -0.000123741149358,
+              "imag": -0.000167086747145,
+              "magnitude": 0.000207917899941
+            },
+            "opposite_like": {
+              "real": -0.000123741149358,
+              "imag": -0.000167086747145,
+              "magnitude": 0.000207917899941
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": -0.000125730737465,
+              "imag": -0.000156480271182,
+              "magnitude": 0.000200734385725
+            }
+          },
+          "shunt": {
+            "same_like": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "same_cross": {
+              "real": -0.000122020378351,
+              "imag": -0.000166683148824,
+              "magnitude": 0.000206572613951
+            },
+            "opposite_like": {
+              "real": -0.000122020378351,
+              "imag": -0.000166683148824,
+              "magnitude": 0.000206572613951
+            },
+            "opposite_cross": {
+              "real": 0.0,
+              "imag": 0.0,
+              "magnitude": 0.0
+            },
+            "separate": {
+              "real": -0.000122494626428,
+              "imag": -0.000155967630255,
+              "magnitude": 0.000198320032249
+            }
+          }
+        },
+        "max_null_Pa": 0.0
+      }
+    ],
+    "original_MPa": {
+      "separate": 0.58582060472,
+      "shared": 0.636213665019,
+      "separate_shunt": 0.0796302581025,
+      "shared_shunt": 0.22134116924
+    },
+    "static": [
+      {
+        "relative": 4.95186558425e-10,
+        "storage_MPa": 2.09798593036,
+        "slope_mC_m2": 16.6102114174,
+        "clamped_relative": 47.0986600362,
+        "free_relative": 61.9511415071,
+        "zero_stray_delta_MPa": 0.661596256304,
+        "angular_softening_MPa": 0.706508237282
+      },
+      {
+        "relative": 4.97935137567e-10,
+        "storage_MPa": 0.255180540839,
+        "slope_mC_m2": 2.76907433329,
+        "clamped_relative": 114.869607459,
+        "free_relative": 118.263303524,
+        "zero_stray_delta_MPa": 0.00753902808938,
+        "angular_softening_MPa": 0.00774078737647
+      }
+    ],
+    "time_error": [
+      [
+        2.57994142716e-14,
+        2.74295197834e-13
+      ],
+      [
+        2.68814379809e-14,
+        2.86544886626e-13
+      ]
+    ]
+  }
+}

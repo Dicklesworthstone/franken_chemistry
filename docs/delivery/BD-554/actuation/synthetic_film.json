@@ -1,0 +1,46 @@
+{
+  "schema": "quiet.film-loss.v1",
+  "convention": "exp(+iwt); stress=G*shear-e_converse*field; current/(iw)=e_direct*shear+epsilon*field",
+  "source": "synthetic",
+  "frequency_Hz": 10.0,
+  "specimen": "synthetic trace network",
+  "protocol": "Q54 common strain and common voltage",
+  "state": "zero bias, 32% inventory, 10% reversed",
+  "uncertainty_source": "Illustrative simultaneous componentwise sensitivity, no instrument data.",
+  "values": {
+    "G_Pa": [
+      2132248.807395082,
+      151766.4657087518
+    ],
+    "direct_C_m2": [
+      0.012643745076274512,
+      -0.0028544585310887405
+    ],
+    "converse_Pa_m_V": [
+      0.012643745076274512,
+      -0.0028544585310887405
+    ],
+    "clamped_F_m": [
+      3.9808213852153894e-10,
+      -8.388642407405259e-11
+    ]
+  },
+  "absolute_bounds": {
+    "G_Pa": [
+      42644.97614790164,
+      3035.3293141750364
+    ],
+    "direct_C_m2": [
+      0.00025287490152549027,
+      5.7089170621774815e-05
+    ],
+    "converse_Pa_m_V": [
+      0.00025287490152549027,
+      5.7089170621774815e-05
+    ],
+    "clamped_F_m": [
+      7.961642770430779e-12,
+      1.6777284814810519e-12
+    ]
+  }
+}

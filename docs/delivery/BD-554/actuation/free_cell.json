@@ -1,0 +1,1158 @@
+{
+  "schema": "quiet.free-cell.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "AXIAL_FORECAST.md": "64ab05ec117ce1c9d4041025f16246020e82049918207083d892768d7cbe8252",
+    "axial_identities.json": "43ae30d0251f96343184ed1828427806d7c5ff9777e0e7af46925d29befa28ba",
+    "axial_scan.json": "8c71e6e3993de414d26d4942d663fb372be8bae96738a7b58466f894e616817d",
+    "CAGE_FORECAST.md": "2d92f458ff78e9b42be805a826462d1eae01354c9966a0f58d55548f11eb13e0",
+    "tripod_scan.json": "45aef0a873069b1b04ff60584ba17590f9c2d4c700cf29e8c63c01228f179324",
+    "tripod_identities.json": "ffa95e98e2e233ee9458d612f0f5e5c3029ee32e36b04f5eb1b6bf502d21309b",
+    "tripods.json": "4e23b03259497abbe665242297c726a18f5a75d66c14d9a025ca4aadc3a080d6",
+    "grip.json": "2a6fe4baaccdeb125ffbd11f7a558c3ec3b4c57ac16d1eb1b80e5aabc34a1ad1",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae",
+    "balance_roles.json": "04df047876a2018bcce1041890ccd8147952285d2dfba3c316f01f5b2fba65ac",
+    "support_scan.json": "1aa59147c84f6bd3ac482eaae67db88d7f26ebde860efd16b3669bfba75ac072",
+    "pins.json": "3398721dffe59cebb531a6f7512a5c94f6468e756c1d6113b403a9e2cd1e1aab",
+    "junctions.json": "fbd0f02591882669006e84c6e53d4b94e3a601a66bcb5fb7f5e0957b3f08ade4",
+    "junction_identities.json": "8be12a770801e86ea8da2799a6bc4e30c2d11ae60f64f793bdeaf5f4bb1a636f",
+    "face_scan.json": "05ace99febc0094913dbd0cf44661981f798f7cd065493a2a0382b5d76290e16",
+    "isomer_scan.json": "e1dac7b58a5d7d5ae4328fdca1881e3ae4c4ca45ec622a8be086cf5b249b51fe",
+    "cap_scan.json": "2de722560954efee825e9ade31bda46b837b2b7174b9b33576a47c51cd1a6189",
+    "FRAME_FORECAST.md": "e8a2b0b464d1b13fe4ef4243a59c814652789c3dfec5796fbf32e9c357c6c0f2",
+    "solid.json": "dc52d987dd177d1b04ac4c748ae4e68269c61db9a42e56bfff35ddd872326a0d",
+    "frame.json": "151b51848f086222a0abca35788006800ddc37ea1eb6181a2bfeb439d8b2de37",
+    "LATTICE_FORECAST.md": "7a5c128378ad902cde046b0e5a5fb8c92ab58b96dcf4190588cd3f83cfb6e976",
+    "ROOM_FORECAST.md": "3dbfc58ef6a545f060a66075caba9fa3c64116d41373a2bc6aba2c1da54a87c7",
+    "pivot.json": "8061e9efc949882a78227c153c0c8c3e4f56b26d82fdb02895556c23527737e3",
+    "room.json": "98ca466e3b3e4b86cc183eb710fbd8dfd4d898e768ea37054fc9e13ceac06cea",
+    "room_scan.jsonl": "8bb5ec7582ccd7e0c4cdfbff35486bced004803971e671da6cb99951e67439f6",
+    "tripod_moments.json": "a583396c0b99afb5cf3f345a34e9612acd3de965d4a7a1132207edb7e991f76d",
+    "REGISTER_FORECAST.md": "6feffa69f927a6ab27915c548fff6973a54c31dbfd2bee89b5e5c19643ca336f",
+    "axial_charges.jsonl": "0b1b0602de15f763e74e14a7d6596d6bcca1deb6a6888aeca1471692fabed749",
+    "axial_room.jsonl": "12f35430ae74ed5eb7fe5f3450230dba3359a03b4b4ab8077b71a909807971d9",
+    "axial.json": "1a6945d433463ae34763edff3387ea9d1d99f40fb3237174ab115333158bc534",
+    "FILL_FORECAST.md": "b84fa5c57f8769ceb1b10b1d12163099689d546107c62f4bdc88ad9a57a00a46",
+    "fill.json": "e079df80098948935ffb53261b33a9e1d803e76ceae7d3da336a1dc85d3b4346",
+    "SURFACE_FORECAST.md": "ad74e47341256c7e578eebeb1638ee028a5d0553dbf613ea3abe1d47be4afde2",
+    "strips.json": "376b8e9c2053e574f433cebc1c1918c8e71618638b3a1dd1afe05223f53f8fb6",
+    "CRYSTAL_FORECAST.md": "faf0cea9cd40fed844275015e37210a4938547277acd3c07a5953d16693716e1",
+    "crystal_scan.json": "7cb477a81f44e3b2df86340bc2d246cec9b7b4dcd2943d182263881bf5eef86f",
+    "crystal.json": "9dca6deeefab975bb8e87d779c14c0cc4f0da8076232931febefb3b55f585130",
+    "prestress.json": "53a11b49bfa21dd339f4fff4eb00caa08a2c2eb8183de46392dac35a0c16faca",
+    "NEIGHBORHOOD_FORECAST.md": "86fe210edefc216fca51143dfdd0e9d0b30d384f636794081960d802926fb65b",
+    "buffered_scan.json": "0ad83d0905c84a2bc2de2b778c48862b925336b714e7a64869756b48bf9ab239",
+    "neighborhood.json": "9eee16b859414c3397472a19667278571fb7b0f55b36fb4e3f5a3bc3c296a480",
+    "WAVES_FORECAST.md": "e1bf11fcbc6ebb14dce03962eb9eb27d5471b05bcebdea8d80e329fa449d1b7c",
+    "waves.json": "52c56fe9b52c239608098ddc6ba51fab39d4354ee3af88c9038fe7d88fa31e70",
+    "strain_path.json": "4cd5ffb68835727b73067931ad9e8e48353eb2bdcb62d4213c410088342e1c8c",
+    "center.json": "d6c7f9fcf7f0090f5a9c1f9d9b7f9c26c099fde40f95ad9dfcd4436e084212f7",
+    "FREE_CELL_FORECAST.md": "2db3a0dbe260904d53026307952e2ba4fdf719cf117f7ed5bb945c3820725eb2"
+  },
+  "Q180": {
+    "score": {
+      "root": true,
+      "strain": true,
+      "common": true,
+      "tilt": true,
+      "overlap": false
+    }
+  },
+  "Q181": {
+    "score": {
+      "found": false,
+      "volume": false,
+      "low": false,
+      "decrease": true,
+      "repeated": false
+    },
+    "rows": [
+      {
+        "code": "A43",
+        "model": "mmff",
+        "coarse": {
+          "supported": {
+            "q": 0.00823577582031,
+            "curvature": 4377.65873295,
+            "initial": -33.9270562961,
+            "other": -12.1170139798,
+            "force_error": 1.06992766538e-09,
+            "tilt": 0.614101570308,
+            "contact": {
+              "gap_A": 0.00711027039055,
+              "ratio": 1.00258555287,
+              "gap_ratio": 1.00258555287,
+              "image": [
+                1,
+                1,
+                -1
+              ],
+              "pair": [
+                24,
+                17
+              ],
+              "vector": [
+                0.0213197657098,
+                2.75173489304,
+                -0.170755934263
+              ],
+              "radius": 2.75
+            },
+            "energy": -16.8135771224,
+            "other_tilt": 0.613639796664
+          },
+          "free": {
+            "original": -16.4897587178,
+            "final": -18.9057496985,
+            "decrease": 2.41599098074,
+            "initial_volume": 413.942794076,
+            "volume": 414.027605837,
+            "cell": [
+              [
+                8.88411608351,
+                1.37470777193,
+                -1.47881996335
+              ],
+              [
+                3.13304527467,
+                6.41686656112,
+                2.92746904935
+              ],
+              [
+                7.03404563431,
+                2.19268386048,
+                7.32730124507
+              ]
+            ],
+            "residual": 7.28306304154e-14,
+            "torque_error": 2.66290928038e-14,
+            "symmetry": 6.27491804295e-06,
+            "change": 1.76937244305e-05,
+            "curvature": [
+              107.162654592,
+              170.872884107,
+              293.608960036,
+              400.265598482,
+              683.302868961,
+              730.34412402,
+              1067.14993801,
+              1201.97060377,
+              1677.56631356
+            ],
+            "stretches": [
+              1.15992047031,
+              1.01392458017,
+              0.850462380864
+            ],
+            "bfgs": 55,
+            "newton": 1,
+            "status": 0,
+            "density": 935.800572313,
+            "v_limit": 0.731094197119,
+            "contact": {
+              "gap_A": 0.114286540205,
+              "ratio": 1.04155874189,
+              "gap_ratio": 1.04155874189,
+              "image": [
+                0,
+                0,
+                1
+              ],
+              "pair": [
+                18,
+                17
+              ],
+              "vector": [
+                1.08489564721,
+                0.750166452757,
+                2.54251629537
+              ],
+              "radius": 2.75
+            },
+            "stiffness": {
+              "tilt": 12.8041070733,
+              "fixed": 8013.16937851,
+              "rotated": 7437.66840205,
+              "free": 7016.98556586
+            }
+          }
+        },
+        "fine": {
+          "supported": {
+            "q": 0.00823533674755,
+            "curvature": 4377.01070493,
+            "initial": -33.9198111286,
+            "other": -12.1170265766,
+            "force_error": 1.06540952367e-09,
+            "tilt": 0.614098857365,
+            "contact": {
+              "gap_A": 0.00711093442217,
+              "ratio": 1.00258579434,
+              "gap_ratio": 1.00258579434,
+              "image": [
+                1,
+                1,
+                -1
+              ],
+              "pair": [
+                24,
+                17
+              ],
+              "vector": [
+                0.0213225939302,
+                2.75173570599,
+                -0.170753202268
+              ],
+              "radius": 2.75
+            },
+            "energy": -16.9154552056,
+            "other_tilt": 0.613637013323
+          },
+          "free": {
+            "original": -16.5916452406,
+            "final": -19.0086667663,
+            "decrease": 2.41702152573,
+            "initial_volume": 413.942794076,
+            "volume": 413.944181973,
+            "cell": [
+              [
+                8.88342939422,
+                1.37512344994,
+                -1.47848615398
+              ],
+              [
+                3.13263810043,
+                6.4165114824,
+                2.92744887486
+              ],
+              [
+                7.03332126488,
+                2.19267016204,
+                7.32708803097
+              ]
+            ],
+            "residual": 1.86517468137e-13,
+            "torque_error": 1.05702236068e-13,
+            "symmetry": 6.29652711837e-06,
+            "change": 1.77283066023e-05,
+            "curvature": [
+              107.350640068,
+              171.191414721,
+              294.274416788,
+              401.093424362,
+              684.593590376,
+              731.946598217,
+              1069.41246511,
+              1204.59752608,
+              1680.82364703
+            ],
+            "stretches": [
+              1.15985112005,
+              1.0138613132,
+              0.850394922185
+            ],
+            "bfgs": 55,
+            "newton": 1,
+            "status": 0,
+            "density": 935.98916803,
+            "v_limit": 0.731241537523,
+            "contact": {
+              "gap_A": 0.113819385266,
+              "ratio": 1.04138886737,
+              "gap_ratio": 1.04138886737,
+              "image": [
+                0,
+                0,
+                1
+              ],
+              "pair": [
+                18,
+                17
+              ],
+              "vector": [
+                1.08417127778,
+                0.750152754318,
+                2.54230308128
+              ],
+              "radius": 2.75
+            },
+            "stiffness": {
+              "tilt": 12.8053009211,
+              "fixed": 8031.69152763,
+              "rotated": 7455.00435652,
+              "free": 7033.16041747
+            },
+            "waves": {
+              "2": {
+                "minimum": 8.08626198797,
+                "zone": [
+                  0.0,
+                  0.5,
+                  0.0
+                ],
+                "negative": 0
+              },
+              "4": {
+                "minimum": 5.97672853656,
+                "zone": [
+                  0.25,
+                  0.0,
+                  0.0
+                ],
+                "negative": 0
+              },
+              "6": {
+                "minimum": 3.10860933986,
+                "zone": [
+                  0.166666666667,
+                  0.0,
+                  0.0
+                ],
+                "negative": 0
+              }
+            },
+            "stable": true
+          }
+        }
+      },
+      {
+        "code": "A43",
+        "model": "alternate",
+        "coarse": {
+          "supported": {
+            "q": 0.0108550011536,
+            "curvature": 4723.24158616,
+            "initial": -47.3298457909,
+            "other": 11.7124426847,
+            "force_error": 1.08505947686e-09,
+            "tilt": 0.665608086686,
+            "contact": {
+              "gap_A": 0.0155731744848,
+              "ratio": 1.00566297254,
+              "gap_ratio": 1.00566297254,
+              "image": [
+                1,
+                1,
+                -1
+              ],
+              "pair": [
+                24,
+                17
+              ],
+              "vector": [
+                0.00116316679554,
+                2.7597017394,
+                -0.180110910336
+              ],
+              "radius": 2.75
+            },
+            "energy": -16.0534862737,
+            "other_tilt": 0.665789287811
+          },
+          "free": {
+            "original": -15.761259283,
+            "final": -18.4370500916,
+            "decrease": 2.6757908086,
+            "initial_volume": 413.942794076,
+            "volume": 413.852312645,
+            "cell": [
+              [
+                8.82886762336,
+                1.45227160423,
+                -1.47315746419
+              ],
+              [
+                3.08458347364,
+                6.45487684364,
+                2.93692181426
+              ],
+              [
+                6.99922538096,
+                2.27992804392,
+                7.36857982665
+              ]
+            ],
+            "residual": 1.46622297637e-13,
+            "torque_error": 8.75378523973e-14,
+            "symmetry": 6.92019861503e-06,
+            "change": 1.74908573172e-05,
+            "curvature": [
+              109.331513946,
+              182.604716228,
+              300.935612935,
+              427.069392698,
+              688.735022289,
+              742.188396305,
+              1008.20020287,
+              1224.71538496,
+              1637.03616177
+            ],
+            "stretches": [
+              1.16568276067,
+              1.01061924653,
+              0.848666620741
+            ],
+            "bfgs": 51,
+            "newton": 1,
+            "status": 0,
+            "density": 936.196944313,
+            "v_limit": 0.731403862745,
+            "contact": {
+              "gap_A": 0.155635203271,
+              "ratio": 1.05686525198,
+              "gap_ratio": 1.06484800136,
+              "image": [
+                1,
+                1,
+                -1
+              ],
+              "pair": [
+                24,
+                29
+              ],
+              "vector": [
+                1.74503064012,
+                0.0643691723274,
+                -1.86601070921
+              ],
+              "radius": 2.4
+            },
+            "stiffness": {
+              "tilt": 13.1867818604,
+              "fixed": 8840.11097708,
+              "rotated": 8170.42403615,
+              "free": 7636.8669868
+            }
+          }
+        },
+        "fine": {
+          "supported": {
+            "q": 0.0108549178427,
+            "curvature": 4722.64758256,
+            "initial": -47.3225228769,
+            "other": 11.7124091975,
+            "force_error": 1.08544787852e-09,
+            "tilt": 0.665612967169,
+            "contact": {
+              "gap_A": 0.0155739575195,
+              "ratio": 1.00566325728,
+              "gap_ratio": 1.00566325728,
+              "image": [
+                1,
+                1,
+                -1
+              ],
+              "pair": [
+                24,
+                17
+              ],
+              "vector": [
+                0.00116320049901,
+                2.75970254368,
+                -0.180110610157
+              ],
+              "radius": 2.75
+            },
+            "energy": -16.155363535,
+            "other_tilt": 0.665794215454
+          },
+          "free": {
+            "original": -15.8631458058,
+            "final": -18.5400128595,
+            "decrease": 2.67686705366,
+            "initial_volume": 413.942794076,
+            "volume": 413.769400979,
+            "cell": [
+              [
+                8.82827899903,
+                1.45256657968,
+                -1.47285065208
+              ],
+              [
+                3.08423718879,
+                6.45447320662,
+                2.93684595469
+              ],
+              [
+                6.99854087015,
+                2.27979941665,
+                7.36827107897
+              ]
+            ],
+            "residual": 2.10442774318e-13,
+            "torque_error": 7.18478717279e-14,
+            "symmetry": 6.9291493503e-06,
+            "change": 1.75009031409e-05,
+            "curvature": [
+              109.513358495,
+              182.90485477,
+              301.610109222,
+              427.869807824,
+              690.066541253,
+              743.749835368,
+              1010.40327759,
+              1227.45546489,
+              1640.31025943
+            ],
+            "stretches": [
+              1.165601873,
+              1.01056332256,
+              0.848602438372
+            ],
+            "bfgs": 51,
+            "newton": 1,
+            "status": 0,
+            "density": 936.38454071,
+            "v_limit": 0.73155042243,
+            "contact": {
+              "gap_A": 0.155070671914,
+              "ratio": 1.05669552384,
+              "gap_ratio": 1.06461277996,
+              "image": [
+                1,
+                1,
+                -1
+              ],
+              "pair": [
+                24,
+                29
+              ],
+              "vector": [
+                1.74478024175,
+                0.0643891380265,
+                -1.86547100899
+              ],
+              "radius": 2.4
+            },
+            "stiffness": {
+              "tilt": 13.1875604505,
+              "fixed": 8858.95927172,
+              "rotated": 8188.10470219,
+              "free": 7653.11981345
+            },
+            "waves": {
+              "2": {
+                "minimum": 9.39839588205,
+                "zone": [
+                  0.0,
+                  0.5,
+                  0.0
+                ],
+                "negative": 0
+              },
+              "4": {
+                "minimum": 6.17137913614,
+                "zone": [
+                  0.25,
+                  0.0,
+                  0.0
+                ],
+                "negative": 0
+              },
+              "6": {
+                "minimum": 3.27349761914,
+                "zone": [
+                  0.166666666667,
+                  0.0,
+                  0.0
+                ],
+                "negative": 0
+              }
+            },
+            "stable": true
+          }
+        }
+      },
+      {
+        "code": "A42",
+        "model": "mmff",
+        "coarse": {
+          "supported": {
+            "q": 0.0197905177219,
+            "curvature": 6230.782661,
+            "initial": -107.452124504,
+            "other": -11.7967026084,
+            "force_error": -1.63055771367e-09,
+            "tilt": 0.336771127151,
+            "contact": {
+              "gap_A": -0.00898030882556,
+              "ratio": 0.996734433154,
+              "gap_ratio": 0.996734433154,
+              "image": [
+                1,
+                1,
+                -1
+              ],
+              "pair": [
+                24,
+                17
+              ],
+              "vector": [
+                -0.0239988003125,
+                2.73913665699,
+                -0.0987085573885
+              ],
+              "radius": 2.75
+            },
+            "energy": -16.3432959423,
+            "other_tilt": 0.336582080422
+          },
+          "free": {
+            "original": -15.8980823226,
+            "final": -18.9057496985,
+            "decrease": 3.0076673759,
+            "initial_volume": 404.31621747,
+            "volume": 414.027605837,
+            "cell": [
+              [
+                8.88411608352,
+                -1.9680495418,
+                -0.451121871656
+              ],
+              [
+                3.90100035963,
+                5.92245780421,
+                1.4583334311
+              ],
+              [
+                5.75107080886,
+                -1.2948788268,
+                6.56978210766
+              ]
+            ],
+            "residual": 5.6715743213e-13,
+            "torque_error": 2.48659751024e-14,
+            "symmetry": 3.42403249931e-06,
+            "change": 8.07963169791e-06,
+            "curvature": [
+              107.16265453,
+              170.872884227,
+              293.608959731,
+              400.265598737,
+              683.302869138,
+              730.344124254,
+              1067.14993648,
+              1201.97060358,
+              1677.56631273
+            ],
+            "stretches": [
+              1.18407897881,
+              1.01423590945,
+              0.852684726191
+            ],
+            "bfgs": 65,
+            "newton": 1,
+            "status": 0,
+            "density": 935.800572313,
+            "v_limit": 0.731094197119,
+            "contact": {
+              "gap_A": 0.114286540192,
+              "ratio": 1.04155874189,
+              "gap_ratio": 1.04155874189,
+              "image": [
+                1,
+                1,
+                -1
+              ],
+              "pair": [
+                24,
+                17
+              ],
+              "vector": [
+                1.08489564719,
+                1.82680047494,
+                -1.92092135284
+              ],
+              "radius": 2.75
+            },
+            "stiffness": {
+              "tilt": 12.804107073,
+              "fixed": 12525.5073794,
+              "rotated": 12053.2507043,
+              "free": 10988.6067258
+            }
+          }
+        },
+        "fine": {
+          "supported": {
+            "q": 0.0197890475485,
+            "curvature": 6230.01411706,
+            "initial": -107.430066259,
+            "other": -11.7969167089,
+            "force_error": -1.59994532188e-09,
+            "tilt": 0.336744921975,
+            "contact": {
+              "gap_A": -0.00898068531039,
+              "ratio": 0.996734296251,
+              "gap_ratio": 0.996734296251,
+              "image": [
+                1,
+                1,
+                -1
+              ],
+              "pair": [
+                24,
+                17
+              ],
+              "vector": [
+                -0.0239878105245,
+                2.73913670719,
+                -0.0986993807998
+              ],
+              "radius": 2.75
+            },
+            "energy": -16.4474432975,
+            "other_tilt": 0.336555807944
+          },
+          "free": {
+            "original": -16.0022998879,
+            "final": -19.0086667663,
+            "decrease": 3.00636687839,
+            "initial_volume": 404.31621747,
+            "volume": 413.944181973,
+            "cell": [
+              [
+                8.88342939423,
+                -1.96796829341,
+                -0.451648764054
+              ],
+              [
+                3.90068316443,
+                5.92211993687,
+                1.45813430691
+              ],
+              [
+                5.7507912938,
+                -1.29495764614,
+                6.56893762083
+              ]
+            ],
+            "residual": 2.98205904414e-13,
+            "torque_error": 8.18467190656e-14,
+            "symmetry": 3.42222885052e-06,
+            "change": 8.11474922102e-06,
+            "curvature": [
+              107.350640001,
+              171.191414832,
+              294.274416483,
+              401.093424607,
+              684.593590545,
+              731.946598456,
+              1069.41246353,
+              1204.5975259,
+              1680.82364618
+            ],
+            "stretches": [
+              1.18400807943,
+              1.01417280508,
+              0.852617013615
+            ],
+            "bfgs": 64,
+            "newton": 1,
+            "status": 0,
+            "density": 935.98916803,
+            "v_limit": 0.731241537523,
+            "contact": {
+              "gap_A": 0.113819385254,
+              "ratio": 1.04138886736,
+              "gap_ratio": 1.04138886736,
+              "image": [
+                1,
+                1,
+                -1
+              ],
+              "pair": [
+                24,
+                17
+              ],
+              "vector": [
+                1.08417127775,
+                1.82662267534,
+                -1.9208028826
+              ],
+              "radius": 2.75
+            },
+            "stiffness": {
+              "tilt": 12.8053009209,
+              "fixed": 12557.6089304,
+              "rotated": 12082.5269812,
+              "free": 11015.9113085
+            },
+            "waves": {
+              "2": {
+                "minimum": 8.08626198763,
+                "zone": [
+                  0.0,
+                  0.5,
+                  0.5
+                ],
+                "negative": 0
+              },
+              "4": {
+                "minimum": 5.97672853651,
+                "zone": [
+                  0.25,
+                  0.0,
+                  0.25
+                ],
+                "negative": 0
+              },
+              "6": {
+                "minimum": 3.10860933983,
+                "zone": [
+                  0.166666666667,
+                  0.0,
+                  0.166666666667
+                ],
+                "negative": 0
+              }
+            },
+            "stable": true
+          }
+        }
+      },
+      {
+        "code": "A42",
+        "model": "alternate",
+        "coarse": {
+          "supported": {
+            "q": 0.0216035813267,
+            "curvature": 6597.46185803,
+            "initial": -122.972093853,
+            "other": 11.4587693954,
+            "force_error": -1.10971901877e-12,
+            "tilt": 0.372197216289,
+            "contact": {
+              "gap_A": -0.00159406963323,
+              "ratio": 0.999420338315,
+              "gap_ratio": 0.999420338315,
+              "image": [
+                1,
+                1,
+                -1
+              ],
+              "pair": [
+                24,
+                17
+              ],
+              "vector": [
+                -0.0378446213826,
+                2.74619273144,
+                -0.103578108064
+              ],
+              "radius": 2.75
+            },
+            "energy": -15.593597977,
+            "other_tilt": 0.372294505127
+          },
+          "free": {
+            "original": -15.1379716128,
+            "final": -18.4370500916,
+            "decrease": 3.29907847884,
+            "initial_volume": 404.31621747,
+            "volume": 413.852312645,
+            "cell": [
+              [
+                8.82886762337,
+                -2.00192758983,
+                -0.521125370417
+              ],
+              [
+                3.91464190731,
+                5.92540281949,
+                1.39978271384
+              ],
+              [
+                5.74428414973,
+                -1.3179380681,
+                6.53742286162
+              ]
+            ],
+            "residual": 2.19657625422e-13,
+            "torque_error": 3.92594050372e-14,
+            "symmetry": 3.3295551205e-06,
+            "change": 7.79089054959e-06,
+            "curvature": [
+              109.331513901,
+              182.604716313,
+              300.935612596,
+              427.069393055,
+              688.735022485,
+              742.188396434,
+              1008.20020135,
+              1224.71538479,
+              1637.03616086
+            ],
+            "stretches": [
+              1.189972659,
+              1.01094832775,
+              0.850860345016
+            ],
+            "bfgs": 58,
+            "newton": 1,
+            "status": 0,
+            "density": 936.196944313,
+            "v_limit": 0.731403862744,
+            "contact": {
+              "gap_A": 0.155635203251,
+              "ratio": 1.05686525198,
+              "gap_ratio": 1.06484800135,
+              "image": [
+                1,
+                -1,
+                0
+              ],
+              "pair": [
+                21,
+                31
+              ],
+              "vector": [
+                1.74503064016,
+                -1.64819726403,
+                0.877260016105
+              ],
+              "radius": 2.4
+            },
+            "stiffness": {
+              "tilt": 13.1867818602,
+              "fixed": 13262.0189437,
+              "rotated": 12634.3330546,
+              "free": 11979.9698257
+            }
+          }
+        },
+        "fine": {
+          "supported": {
+            "q": 0.0216023559157,
+            "curvature": 6596.71428842,
+            "initial": -122.949902575,
+            "other": 11.4589446974,
+            "force_error": 1.99749423379e-12,
+            "tilt": 0.372176544627,
+            "contact": {
+              "gap_A": -0.00159422492947,
+              "ratio": 0.999420281844,
+              "gap_ratio": 0.999420281844,
+              "image": [
+                1,
+                1,
+                -1
+              ],
+              "pair": [
+                24,
+                17
+              ],
+              "vector": [
+                -0.0378355838233,
+                2.74619299038,
+                -0.103570423505
+              ],
+              "radius": 2.75
+            },
+            "energy": -15.6977415013,
+            "other_tilt": 0.372273913877
+          },
+          "free": {
+            "original": -15.242189178,
+            "final": -18.5400128595,
+            "decrease": 3.29782368141,
+            "initial_volume": 404.31621747,
+            "volume": 413.769401187,
+            "cell": [
+              [
+                8.82827899999,
+                -2.00180937334,
+                -0.521534229164
+              ],
+              [
+                3.91430367965,
+                5.9250636252,
+                1.39966099506
+              ],
+              [
+                5.7440418092,
+                -1.31795597868,
+                6.53662651489
+              ]
+            ],
+            "residual": 4.56787211556e-07,
+            "torque_error": 8.11100133808e-14,
+            "symmetry": 3.33127037067e-06,
+            "change": 7.83699363183e-06,
+            "curvature": [
+              109.513358725,
+              182.904854633,
+              301.610103424,
+              427.869806433,
+              690.066537873,
+              743.749827603,
+              1010.40327143,
+              1227.45545172,
+              1640.31025802
+            ],
+            "stretches": [
+              1.18988994179,
+              1.01089255885,
+              0.850795954318
+            ],
+            "bfgs": 64,
+            "newton": 0,
+            "status": 0,
+            "density": 936.384540239,
+            "v_limit": 0.731550422062,
+            "contact": {
+              "gap_A": 0.155070674323,
+              "ratio": 1.05669552301,
+              "gap_ratio": 1.06461278097,
+              "image": [
+                1,
+                -1,
+                0
+              ],
+              "pair": [
+                21,
+                31
+              ],
+              "vector": [
+                1.74478024442,
+                -1.64773985325,
+                0.876972876135
+              ],
+              "radius": 2.4
+            },
+            "stiffness": {
+              "tilt": 13.1875604605,
+              "fixed": 13294.2705385,
+              "rotated": 12663.4270668,
+              "free": 12007.2905778
+            },
+            "waves": {
+              "2": {
+                "minimum": 9.39839586202,
+                "zone": [
+                  0.0,
+                  0.5,
+                  0.5
+                ],
+                "negative": 0
+              },
+              "4": {
+                "minimum": 6.1713791262,
+                "zone": [
+                  0.25,
+                  0.0,
+                  0.25
+                ],
+                "negative": 0
+              },
+              "6": {
+                "minimum": 3.27349761119,
+                "zone": [
+                  0.166666666667,
+                  0.0,
+                  0.166666666667
+                ],
+                "negative": 0
+              }
+            },
+            "stable": true
+          }
+        }
+      },
+      {
+        "code": "B81",
+        "model": "mmff",
+        "coarse": {
+          "failure": {
+            "code": "FCHEM-RUNG-OUT-OF-DOMAIN",
+            "reason": "nonpositive homogeneous cell curvature",
+            "next": "Check local curvature, extend the permitted cell family and resolve any unstable mode."
+          }
+        },
+        "fine": {
+          "failure": {
+            "code": "FCHEM-RUNG-OUT-OF-DOMAIN",
+            "reason": "nonpositive homogeneous cell curvature",
+            "next": "Check local curvature, extend the permitted cell family and resolve any unstable mode."
+          }
+        }
+      },
+      {
+        "code": "B81",
+        "model": "alternate",
+        "coarse": {
+          "failure": {
+            "code": "FCHEM-RUNG-OUT-OF-DOMAIN",
+            "reason": "nonpositive homogeneous cell curvature",
+            "next": "Check local curvature, extend the permitted cell family and resolve any unstable mode."
+          }
+        },
+        "fine": {
+          "failure": {
+            "code": "FCHEM-RUNG-OUT-OF-DOMAIN",
+            "reason": "nonpositive homogeneous cell curvature",
+            "next": "Check local curvature, extend the permitted cell family and resolve any unstable mode."
+          }
+        }
+      },
+      {
+        "code": "B80",
+        "model": "mmff",
+        "coarse": {
+          "failure": {
+            "code": "FCHEM-RUNG-OUT-OF-DOMAIN",
+            "reason": "nonpositive homogeneous cell curvature",
+            "next": "Check local curvature, extend the permitted cell family and resolve any unstable mode."
+          }
+        },
+        "fine": {
+          "failure": {
+            "code": "FCHEM-RUNG-OUT-OF-DOMAIN",
+            "reason": "nonpositive homogeneous cell curvature",
+            "next": "Check local curvature, extend the permitted cell family and resolve any unstable mode."
+          }
+        }
+      },
+      {
+        "code": "B80",
+        "model": "alternate",
+        "coarse": {
+          "failure": {
+            "code": "FCHEM-RUNG-OUT-OF-DOMAIN",
+            "reason": "nonpositive homogeneous cell curvature",
+            "next": "Check local curvature, extend the permitted cell family and resolve any unstable mode."
+          }
+        },
+        "fine": {
+          "failure": {
+            "code": "FCHEM-RUNG-OUT-OF-DOMAIN",
+            "reason": "nonpositive homogeneous cell curvature",
+            "next": "Check local curvature, extend the permitted cell family and resolve any unstable mode."
+          }
+        }
+      }
+    ]
+  },
+  "Q182": {
+    "score": {
+      "negative": false,
+      "positive": true,
+      "soft": false,
+      "dense": true,
+      "space": false
+    }
+  },
+  "Q183": {
+    "score": {
+      "tilt": true,
+      "stiff": true,
+      "rotation": false,
+      "release": false,
+      "still": true
+    }
+  }
+}

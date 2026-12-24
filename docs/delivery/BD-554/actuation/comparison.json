@@ -1,0 +1,1147 @@
+{
+  "schema": "quiet.compare.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "COMPARISON_FORECAST.md": "5d35751bed6af9f3819a8a8439742fdc7931040a6a2d6bf00a2700bd2192b047",
+    "chord.json": "8753bdf6cf2e3647558b1bee00f1af6eaac607da5ddb5e3dd49314f5ae4d75b1",
+    "film.json": "ab4d1c4ddf00d5924f5552d3d5228600ae6980ed16d9299ccbce21166a463110",
+    "alternatives.json": "8a802de4dcde88c5e10a3d79b5b19d85e7928ab9b8f4c1f86eb55ed60a4d2c71"
+  },
+  "Q27": {
+    "score": {
+      "large": true,
+      "penalty": true,
+      "compact": true,
+      "fixed_miss": false,
+      "interlayer": true,
+      "attenuated": true
+    },
+    "cases": [
+      {
+        "name": "MMFF",
+        "span_A": 11.1269594821,
+        "P_C_m2": null,
+        "d_nm": 0.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -1.00262004198,
+          "field_MVm": -10.0,
+          "D_C_m2": -0.00098939303655
+        },
+        "high": {
+          "strain": -0.997473765533,
+          "field_MVm": 10.0,
+          "D_C_m2": 0.000963687591644
+        },
+        "signed_free": 0.00514627645119,
+        "rated": {
+          "strain": -0.997499863631,
+          "field_MVm": 10.0,
+          "D_C_m2": 0.000956492113395
+        },
+        "rating": {
+          "free": 0.00514627645119,
+          "block_kPa": 54.7346869293,
+          "rated_kPa": 27.9958550259,
+          "rated_strain": 0.00251404465633,
+          "capacity_J_m3": 68.8027245939,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 601.927176584,
+            "best_section_mm2": 57.0529772279,
+            "min_cm3": 34.3417374985,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.237923874656
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 132.944792302,
+            "best_section_mm2": 333.426490293,
+            "min_cm3": 44.3273154999,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.500570591606
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 601.927176584,
+            "best_section_mm2": 69.2786152053,
+            "min_cm3": 41.7006812482,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.235639140903
+          },
+          "elbow_static_L": 161.255948524
+        }
+      },
+      {
+        "name": "MP2",
+        "span_A": 11.1220224952,
+        "P_C_m2": null,
+        "d_nm": 0.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -1.00204790903,
+          "field_MVm": -10.0,
+          "D_C_m2": -0.000868328089733
+        },
+        "high": {
+          "strain": -0.998020680112,
+          "field_MVm": 10.0,
+          "D_C_m2": 0.00084820885337
+        },
+        "signed_free": 0.00402722891398,
+        "rated": {
+          "strain": -0.998035721303,
+          "field_MVm": 10.0,
+          "D_C_m2": 0.000843789705412
+        },
+        "rating": {
+          "free": 0.00402722891398,
+          "block_kPa": 42.945757771,
+          "rated_kPa": 21.9647518951,
+          "rated_strain": 0.00196748932082,
+          "capacity_J_m3": 42.2476612312,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 769.138508544,
+            "best_section_mm2": 72.714441555,
+            "min_cm3": 55.9274771273,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.186220720756
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 169.875963817,
+            "best_section_mm2": 424.954528568,
+            "min_cm3": 72.1895601187,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.392307397875
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 769.138508544,
+            "best_section_mm2": 88.2961076025,
+            "min_cm3": 67.9119365117,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.184436830024
+          },
+          "elbow_static_L": 262.61450438
+        }
+      },
+      {
+        "name": "tilted",
+        "span_A": null,
+        "P_C_m2": 0.05,
+        "d_nm": 0.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -0.0212248510145,
+          "field_MVm": -10.0,
+          "D_C_m2": 0.0264282205276,
+          "theta_deg": 32.4405847042,
+          "curvature_MPa": 1.54501198641
+        },
+        "high": {
+          "strain": 0.0147167709707,
+          "field_MVm": 10.0,
+          "D_C_m2": 0.0407755001234,
+          "theta_deg": 53.558845249,
+          "curvature_MPa": 2.31199773308
+        },
+        "signed_free": 0.0359416219852,
+        "rated": {
+          "strain": 0.0139638826343,
+          "field_MVm": 10.0,
+          "D_C_m2": 0.0405375114798,
+          "theta_deg": 53.1085487522,
+          "curvature_MPa": 2.3081661698
+        },
+        "rating": {
+          "free": 0.0359416219852,
+          "block_kPa": 370.215025956,
+          "rated_kPa": 189.512815511,
+          "rated_strain": 0.0175469886848,
+          "capacity_J_m3": 3248.40502641,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 86.2411111659,
+            "best_section_mm2": 8.4341900638,
+            "min_cm3": 0.727373922887,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 1.65808239263
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 19.0476639996,
+            "best_section_mm2": 49.2907211521,
+            "min_cm3": 0.938873094803,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 3.43303650694
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 86.2411111659,
+            "best_section_mm2": 10.241516506,
+            "min_cm3": 0.883239763505,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 1.64168808011
+          },
+          "elbow_static_L": 3.41547575663
+        }
+      },
+      {
+        "name": "MMFF",
+        "span_A": 11.1269594821,
+        "P_C_m2": null,
+        "d_nm": 5.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -1.00260102902,
+          "field_MVm": -9.92604803626,
+          "D_C_m2": -0.000982176864109
+        },
+        "high": {
+          "strain": -0.997492278677,
+          "field_MVm": 9.92796942547,
+          "D_C_m2": 0.000956658352711
+        },
+        "signed_free": 0.00510875033868,
+        "rated": {
+          "strain": -0.997518051192,
+          "field_MVm": 9.92850336706,
+          "D_C_m2": 0.000949566924096
+        },
+        "rating": {
+          "free": 0.00510875033868,
+          "block_kPa": 54.3384080997,
+          "rated_kPa": 27.7931340838,
+          "rated_strain": 0.00249571541612,
+          "capacity_J_m3": 67.8066043358,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 606.347900092,
+            "best_section_mm2": 57.4690511898,
+            "min_cm3": 34.8462385092,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.236189787833
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 133.921176475,
+            "best_section_mm2": 335.858091369,
+            "min_cm3": 44.9785107247,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.496935200139
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 606.347900092,
+            "best_section_mm2": 69.7838478734,
+            "min_cm3": 42.3132896183,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.233921815687
+          },
+          "elbow_static_L": 163.624896485
+        }
+      },
+      {
+        "name": "MP2",
+        "span_A": 11.1220224952,
+        "P_C_m2": null,
+        "d_nm": 5.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -1.00203483927,
+          "field_MVm": -9.93503969404,
+          "D_C_m2": -0.00086275612403
+        },
+        "high": {
+          "strain": -0.998033446803,
+          "field_MVm": 9.93654485381,
+          "D_C_m2": 0.000842765673131
+        },
+        "signed_free": 0.00400139246805,
+        "rated": {
+          "strain": -0.998048326124,
+          "field_MVm": 9.93687334825,
+          "D_C_m2": 0.000838402845886
+        },
+        "rating": {
+          "free": 0.00400139246805,
+          "block_kPa": 42.6716148342,
+          "rated_kPa": 21.8245302518,
+          "rated_strain": 0.00195486797493,
+          "capacity_J_m3": 41.7086980574,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 774.104349345,
+            "best_section_mm2": 73.1815763127,
+            "min_cm3": 56.6501765156,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.185026431765
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 170.972745453,
+            "best_section_mm2": 427.684536892,
+            "min_cm3": 73.1223994603,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.389797670332
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 774.104349345,
+            "best_section_mm2": 88.8633426654,
+            "min_cm3": 68.7895000546,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.18325403435
+          },
+          "elbow_static_L": 266.008030271
+        }
+      },
+      {
+        "name": "tilted",
+        "span_A": null,
+        "P_C_m2": 0.05,
+        "d_nm": 5.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -0.0258069163268,
+          "field_MVm": -11.8185533146,
+          "D_C_m2": 0.0241527188925,
+          "theta_deg": 29.4632136453,
+          "curvature_MPa": 1.56370494938
+        },
+        "high": {
+          "strain": 0.0108193121052,
+          "field_MVm": 7.03570077056,
+          "D_C_m2": 0.0393696931662,
+          "theta_deg": 51.2484338959,
+          "curvature_MPa": 2.30016195941
+        },
+        "signed_free": 0.036626228432,
+        "rated": {
+          "strain": 0.0100175859742,
+          "field_MVm": 7.05522596203,
+          "D_C_m2": 0.0391103735977,
+          "theta_deg": 50.7787636893,
+          "curvature_MPa": 2.29986861393
+        },
+        "rating": {
+          "free": 0.036626228432,
+          "block_kPa": 376.571546324,
+          "rated_kPa": 192.767799168,
+          "rated_strain": 0.0178797509604,
+          "capacity_J_m3": 3366.7188687,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 84.6360670876,
+            "best_section_mm2": 8.29211991203,
+            "min_cm3": 0.701812417173,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 1.68943330568
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 18.6931655487,
+            "best_section_mm2": 48.4604410444,
+            "min_cm3": 0.905879047008,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 3.49459461518
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 84.6360670876,
+            "best_section_mm2": 10.0690027503,
+            "min_cm3": 0.852200792282,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 1.67269865575
+          },
+          "elbow_static_L": 3.29544849098
+        }
+      },
+      {
+        "name": "MMFF",
+        "span_A": 11.1269594821,
+        "P_C_m2": null,
+        "d_nm": 20.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -1.00254561633,
+          "field_MVm": -9.71052620832,
+          "D_C_m2": -0.000961145744421
+        },
+        "high": {
+          "strain": -0.997546234704,
+          "field_MVm": 9.718047657,
+          "D_C_m2": 0.000936172124705
+        },
+        "signed_free": 0.00499938162733,
+        "rated": {
+          "strain": -0.997571069505,
+          "field_MVm": 9.72009337856,
+          "D_C_m2": 0.000929379673613
+        },
+        "rating": {
+          "free": 0.00499938162733,
+          "block_kPa": 53.1832305879,
+          "rated_kPa": 27.2021914632,
+          "rated_strain": 0.00244229525882,
+          "capacity_J_m3": 64.9445817071,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 619.610506277,
+            "best_section_mm2": 58.7173171177,
+            "min_cm3": 36.3818665865,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.23113577561
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 136.850425216,
+            "best_section_mm2": 343.153151987,
+            "min_cm3": 46.9606547637,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.48633874178
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 619.610506277,
+            "best_section_mm2": 71.2995993573,
+            "min_cm3": 44.1779808551,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.22891664621
+          },
+          "elbow_static_L": 170.835631299
+        }
+      },
+      {
+        "name": "MP2",
+        "span_A": 11.1220224952,
+        "P_C_m2": null,
+        "d_nm": 20.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -1.00199661622,
+          "field_MVm": -9.74506652526,
+          "D_C_m2": -0.000846460824411
+        },
+        "high": {
+          "strain": -0.99807078346,
+          "field_MVm": 9.75097371807,
+          "D_C_m2": 0.000826847051456
+        },
+        "signed_free": 0.00392583275664,
+        "rated": {
+          "strain": -0.998085194173,
+          "field_MVm": 9.75223870643,
+          "D_C_m2": 0.000822646884768
+        },
+        "rating": {
+          "free": 0.00392583275664,
+          "block_kPa": 41.8697722029,
+          "rated_kPa": 21.4143796385,
+          "rated_strain": 0.00191795778595,
+          "capacity_J_m3": 40.1522356419,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 789.001620826,
+            "best_section_mm2": 74.583073129,
+            "min_cm3": 58.8461655849,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.181533656822
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 174.263034943,
+            "best_section_mm2": 435.875102702,
+            "min_cm3": 75.956918253,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.382457350764
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 789.001620826,
+            "best_section_mm2": 90.5651602281,
+            "min_cm3": 71.4560582103,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.179794868469
+          },
+          "elbow_static_L": 276.319573196
+        }
+      },
+      {
+        "name": "tilted",
+        "span_A": null,
+        "P_C_m2": 0.05,
+        "d_nm": 20.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -0.0359052774044,
+          "field_MVm": -15.5003785778,
+          "D_C_m2": 0.0182630193634,
+          "theta_deg": 22.0508541663,
+          "curvature_MPa": 1.72780101463
+        },
+        "high": {
+          "strain": -0.00117109402291,
+          "field_MVm": -0.515255234027,
+          "D_C_m2": 0.0349140167781,
+          "theta_deg": 44.3289511867,
+          "curvature_MPa": 2.36097529712
+        },
+        "signed_free": 0.0347341833815,
+        "rated": {
+          "strain": -0.00194269545653,
+          "field_MVm": -0.433021106056,
+          "D_C_m2": 0.034640973123,
+          "theta_deg": 43.8866372478,
+          "curvature_MPa": 2.37042108183
+        },
+        "rating": {
+          "free": 0.0347341833815,
+          "block_kPa": 356.971713718,
+          "rated_kPa": 182.714358701,
+          "rated_strain": 0.0169537052195,
+          "capacity_J_m3": 3025.82834662,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 89.2590606124,
+            "best_section_mm2": 8.7484537841,
+            "min_cm3": 0.780878766579,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 1.60206221233
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 19.7142241384,
+            "best_section_mm2": 51.1273273097,
+            "min_cm3": 1.00793559018,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 3.31287835145
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 89.2590606124,
+            "best_section_mm2": 10.6231224521,
+            "min_cm3": 0.948209930847,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 1.58618069431
+          },
+          "elbow_static_L": 3.66671448095
+        }
+      },
+      {
+        "name": "MMFF",
+        "span_A": 11.1269594821,
+        "P_C_m2": null,
+        "d_nm": 50.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -1.00244160945,
+          "field_MVm": -9.30603679843,
+          "D_C_m2": -0.000921672078283
+        },
+        "high": {
+          "strain": -0.997647507815,
+          "field_MVm": 9.32407013057,
+          "D_C_m2": 0.000897721501829
+        },
+        "signed_free": 0.00479410163659,
+        "rated": {
+          "strain": -0.997670627597,
+          "field_MVm": 9.32877485509,
+          "D_C_m2": 0.000891473024655
+        },
+        "rating": {
+          "free": 0.00479410163659,
+          "block_kPa": 51.0140704307,
+          "rated_kPa": 26.0925440473,
+          "rated_strain": 0.00234202734621,
+          "capacity_J_m3": 59.7381786685,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 646.137545848,
+            "best_section_mm2": 61.2140262797,
+            "min_cm3": 39.5526807119,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.221649351754
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 142.709326265,
+            "best_section_mm2": 357.744309427,
+            "min_cm3": 51.0534493736,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.466444769296
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 646.137545848,
+            "best_section_mm2": 74.3313176254,
+            "min_cm3": 48.0282551502,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.21952186393
+          },
+          "elbow_static_L": 185.724587905
+        }
+      },
+      {
+        "name": "MP2",
+        "span_A": 11.1220224952,
+        "P_C_m2": null,
+        "d_nm": 50.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -1.00192433945,
+          "field_MVm": -9.38586627238,
+          "D_C_m2": -0.000815648304975
+        },
+        "high": {
+          "strain": -0.99814138384,
+          "field_MVm": 9.40009784327,
+          "D_C_m2": 0.000796746954753
+        },
+        "signed_free": 0.00378295560885,
+        "rated": {
+          "strain": -0.998154928008,
+          "field_MVm": 9.40303503398,
+          "D_C_m2": 0.000792845989018
+        },
+        "rating": {
+          "free": 0.00378295560885,
+          "block_kPa": 40.3531436212,
+          "rated_kPa": 20.6386140875,
+          "rated_strain": 0.00184816318504,
+          "capacity_J_m3": 37.2895999572,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 818.797719833,
+            "best_section_mm2": 77.3862054571,
+            "min_cm3": 63.3636485748,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.174928989267
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 180.8439576,
+            "best_section_mm2": 452.257044879,
+            "min_cm3": 81.7879538483,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.368575288346
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 818.797719833,
+            "best_section_mm2": 93.9689637693,
+            "min_cm3": 76.9415732694,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.173253738189
+          },
+          "elbow_static_L": 297.531982862
+        }
+      },
+      {
+        "name": "tilted",
+        "span_A": null,
+        "P_C_m2": 0.05,
+        "d_nm": 50.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -0.0445848671438,
+          "field_MVm": -18.3602681078,
+          "D_C_m2": 0.0111035075987,
+          "theta_deg": 13.4563423787,
+          "curvature_MPa": 2.40340487101
+        },
+        "high": {
+          "strain": -0.0210931224565,
+          "field_MVm": -9.94617556418,
+          "D_C_m2": 0.0264910776889,
+          "theta_deg": 32.5238861795,
+          "curvature_MPa": 2.82351588009
+        },
+        "signed_free": 0.0234917446874,
+        "rated": {
+          "strain": -0.0214553920735,
+          "field_MVm": -9.82375717656,
+          "D_C_m2": 0.0263284903795,
+          "theta_deg": 32.2945225806,
+          "curvature_MPa": 2.83959220056
+        },
+        "rating": {
+          "free": 0.0234917446874,
+          "block_kPa": 244.797300191,
+          "rated_kPa": 125.25472818,
+          "rated_strain": 0.0114695144279,
+          "capacity_J_m3": 1403.72347172,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 131.938610941,
+            "best_section_mm2": 12.7577601083,
+            "min_cm3": 1.68324114741,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 1.08454432985
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 29.1406534054,
+            "best_section_mm2": 74.5583382953,
+            "min_cm3": 2.17267869474,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 2.25836508116
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 131.938610941,
+            "best_section_mm2": 15.4915658458,
+            "min_cm3": 2.043935679,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 1.07392801709
+          },
+          "elbow_static_L": 7.90387055494
+        }
+      }
+    ],
+    "attenuated": [
+      {
+        "name": "tilted",
+        "span_A": null,
+        "P_C_m2": 0.005,
+        "d_nm": 0.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -0.00194096973093,
+          "field_MVm": -10.0,
+          "D_C_m2": 0.00298784355757,
+          "theta_deg": 43.8876267622,
+          "curvature_MPa": 1.96404651283
+        },
+        "high": {
+          "strain": 0.00160000138742,
+          "field_MVm": 10.0,
+          "D_C_m2": 0.0040857207336,
+          "theta_deg": 45.9168897954,
+          "curvature_MPa": 2.03471397313
+        },
+        "signed_free": 0.00354097111835,
+        "rated": {
+          "strain": 0.00150917580599,
+          "field_MVm": 10.0,
+          "D_C_m2": 0.00408215625643,
+          "theta_deg": 45.8648253919,
+          "curvature_MPa": 2.03469381622
+        },
+        "rating": {
+          "free": 0.00354097111835,
+          "block_kPa": 36.1322737255,
+          "rated_kPa": 18.498198553,
+          "rated_strain": 0.00172814852956,
+          "capacity_J_m3": 31.2210102938,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 875.660729334,
+            "best_section_mm2": 86.426131694,
+            "min_cm3": 75.6799695127,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.163243124575
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 193.403020027,
+            "best_section_mm2": 505.087782627,
+            "min_cm3": 97.6855025391,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.336362899098
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 875.660729334,
+            "best_section_mm2": 104.946017057,
+            "min_cm3": 91.8971058368,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.161614464083
+          },
+          "elbow_static_L": 355.364817186
+        }
+      },
+      {
+        "name": "tilted",
+        "span_A": null,
+        "P_C_m2": 0.005,
+        "d_nm": 5.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -0.00197696492044,
+          "field_MVm": -10.2240739125,
+          "D_C_m2": 0.00297598875733,
+          "theta_deg": 43.8669871902,
+          "curvature_MPa": 1.96396831523
+        },
+        "high": {
+          "strain": 0.00154107256858,
+          "field_MVm": 9.69368300149,
+          "D_C_m2": 0.0040682823526,
+          "theta_deg": 45.8831093987,
+          "curvature_MPa": 2.0348128976
+        },
+        "signed_free": 0.00351803748902,
+        "rated": {
+          "strain": 0.0014508333451,
+          "field_MVm": 9.69394788158,
+          "D_C_m2": 0.00406476440551,
+          "theta_deg": 45.8313829685,
+          "curvature_MPa": 2.0347972317
+        },
+        "rating": {
+          "free": 0.00351803748902,
+          "block_kPa": 35.898224372,
+          "rated_kPa": 18.3783742492,
+          "rated_strain": 0.0017169557007,
+          "capacity_J_m3": 30.8178702173,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 881.369158896,
+            "best_section_mm2": 86.9896191628,
+            "min_cm3": 76.6699674742,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.162185841867
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 194.663813712,
+            "best_section_mm2": 508.380891211,
+            "min_cm3": 98.9633631012,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.334184187416
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 881.369158896,
+            "best_section_mm2": 105.63025184,
+            "min_cm3": 93.0992462187,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.160567727955
+          },
+          "elbow_static_L": 360.013477154
+        }
+      },
+      {
+        "name": "tilted",
+        "span_A": null,
+        "P_C_m2": 0.005,
+        "d_nm": 20.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -0.0020827652218,
+          "field_MVm": -10.8857686077,
+          "D_C_m2": 0.00294103560415,
+          "theta_deg": 43.8063180551,
+          "curvature_MPa": 1.96368822647
+        },
+        "high": {
+          "strain": 0.00136807346122,
+          "field_MVm": 8.79018757883,
+          "D_C_m2": 0.00401696489825,
+          "theta_deg": 45.7839461916,
+          "curvature_MPa": 2.03502958761
+        },
+        "signed_free": 0.00345083868302,
+        "rated": {
+          "strain": 0.00127955077415,
+          "field_MVm": 8.79120657934,
+          "D_C_m2": 0.00401358149001,
+          "theta_deg": 45.7332086349,
+          "curvature_MPa": 2.03502676436
+        },
+        "rating": {
+          "free": 0.00345083868302,
+          "block_kPa": 35.212392279,
+          "rated_kPa": 18.0272531431,
+          "rated_strain": 0.00168415928926,
+          "capacity_J_m3": 29.6516677129,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 898.532467473,
+            "best_section_mm2": 88.6839445647,
+            "min_cm3": 79.685403535,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.159087842437
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 198.454592036,
+            "best_section_mm2": 518.282792911,
+            "min_cm3": 102.855600226,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.327800072219
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 898.532467473,
+            "best_section_mm2": 107.687646971,
+            "min_cm3": 96.7608471496,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.157500630258
+          },
+          "elbow_static_L": 374.172836511
+        }
+      },
+      {
+        "name": "tilted",
+        "span_A": null,
+        "P_C_m2": 0.005,
+        "d_nm": 50.0,
+        "Y_MPa": 10.7422942513,
+        "low": {
+          "strain": -0.00228500976658,
+          "field_MVm": -12.1637635634,
+          "D_C_m2": 0.00287375534589,
+          "theta_deg": 43.6903296961,
+          "curvature_MPa": 1.96294066434
+        },
+        "high": {
+          "strain": 0.00103823208443,
+          "field_MVm": 7.04953836244,
+          "D_C_m2": 0.00391859122102,
+          "theta_deg": 45.5949059221,
+          "curvature_MPa": 2.03513141655
+        },
+        "signed_free": 0.003323241851,
+        "rated": {
+          "strain": 0.000952962350674,
+          "field_MVm": 7.05189907357,
+          "D_C_m2": 0.00391545589405,
+          "theta_deg": 45.5460402693,
+          "curvature_MPa": 2.03515166594
+        },
+        "rating": {
+          "free": 0.003323241851,
+          "block_kPa": 33.9099997143,
+          "rated_kPa": 17.3604808725,
+          "rated_strain": 0.00162188523056,
+          "capacity_J_m3": 27.4990795973,
+          "pad": {
+            "gear": 1.0,
+            "eta": 0.85,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 472.561021437,
+            "best_length_mm": 933.032605068,
+            "best_section_mm2": 92.0900952702,
+            "min_cm3": 85.923061491,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.153205331872
+          },
+          "knuckle": {
+            "gear": 5.84415584416,
+            "eta": 0.85,
+            "force_N": 7.75624780063,
+            "travel_mm": 0.334229144673,
+            "demand_J_m3_at_5cm3": 609.968016065,
+            "best_length_mm": 206.07447332,
+            "best_section_mm2": 538.188868462,
+            "min_cm3": 110.906987615,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.315677217841
+          },
+          "pad70": {
+            "gear": 1.0,
+            "eta": 0.7,
+            "force_N": 1.32718017922,
+            "travel_mm": 1.51327180179,
+            "demand_J_m3_at_5cm3": 573.82409746,
+            "best_length_mm": 933.032605068,
+            "best_section_mm2": 111.823687114,
+            "min_cm3": 104.335146096,
+            "fixed_length_mm": 50.0,
+            "fixed_peak_mm": 0.15167679074
+          },
+          "elbow_static_L": 403.462544124
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "schema": "quiet.phase.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "executable_sha256": "34995cbd323d3c5078905c0c0e3aac5ee4d17d62dd8095a2af8098784b548a11",
+  "cases": [
+    {
+      "chi": "0.01",
+      "arguments": [
+        "meso",
+        "phase-stability",
+        "--segments",
+        "100",
+        "100",
+        "--chi",
+        "0.01",
+        "--feed",
+        "0.1",
+        "0.9",
+        "--source",
+        "Hypothetical precursors before crosslinking. Sensitivity only."
+      ],
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "Estimated",
+      "grants": [],
+      "inputs_blake3": "b3:9bf9928a5b98a3bb3d3f23c91eea7b1cf71108338fd373405ed285caf03278ae",
+      "payload": {
+        "schema": "fchem.phase-stability.v1",
+        "model": "flory-huggins",
+        "parameter_source": "Hypothetical precursors before crosslinking. Sensitivity only.",
+        "colour": "Estimated",
+        "admitted": false,
+        "verdict": "stable",
+        "local_curvature": "convex",
+        "transient_refusal": null,
+        "boxes_checked": 3
+      }
+    },
+    {
+      "chi": "0.03",
+      "arguments": [
+        "meso",
+        "phase-stability",
+        "--segments",
+        "100",
+        "100",
+        "--chi",
+        "0.03",
+        "--feed",
+        "0.1",
+        "0.9",
+        "--source",
+        "Hypothetical precursors before crosslinking. Sensitivity only."
+      ],
+      "git_rev": "b8f701f09179ca856525287306dfad29f470f521",
+      "claim_class": "Estimated",
+      "grants": [],
+      "inputs_blake3": "b3:beac1feccc422f30d46ae66c1f79efecb373184dfa799734743ad3db5246c5d5",
+      "payload": {
+        "schema": "fchem.phase-stability.v1",
+        "model": "flory-huggins",
+        "parameter_source": "Hypothetical precursors before crosslinking. Sensitivity only.",
+        "colour": "Estimated",
+        "admitted": false,
+        "verdict": "splits",
+        "lower_phase": [
+          "3/4",
+          "1/4"
+        ],
+        "tangent_plane_distance": [
+          -0.0007655619595882454,
+          -0.000765561959588103
+        ],
+        "local_curvature": "convex",
+        "transient_refusal": null,
+        "boxes_checked": 3
+      }
+    }
+  ]
+}

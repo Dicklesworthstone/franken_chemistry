@@ -1,0 +1,64 @@
+{
+  "schema": "quiet.selected.v1",
+  "status": "Estimated",
+  "admitted": false,
+  "grants": [],
+  "research": "fc-bd-001-w55pw",
+  "inputs": {
+    "EXCURSION_FORECAST.md": "4d555e1c69a10ba886b15b85518d5460462539dbbc7aeccdb8f68176338cd33a",
+    "isomer_identities.json": "ecc122921f6130fd68af2103ba58148568823b93c5c8e7215211caac41873907",
+    "isomer_scan.json": "e1dac7b58a5d7d5ae4328fdca1881e3ae4c4ca45ec622a8be086cf5b249b51fe",
+    "cap_scan.json": "2de722560954efee825e9ade31bda46b837b2b7174b9b33576a47c51cd1a6189",
+    "projection.json": "5cc98b6a2127740e8a7afe8c1ab5a85f976f0f7b11e71a48f70150f8bbdb9e58",
+    "selected_dipoles.jsonl": "b35fcf2d82762d9c36872d15d1913544165d620df8979888d5371f16ce0299f0",
+    "dipoles.json": "2e586659b406f302348779a630d948ce1245a10d592f72a932a912f3a944aa9f",
+    "junction.json": "177c7be9132de3f52234ca7cc7320203e0c9e6884d9da4c612d4d0980e2e444e",
+    "junctions.json": "fbd0f02591882669006e84c6e53d4b94e3a601a66bcb5fb7f5e0957b3f08ade4",
+    "junction_identities.json": "8be12a770801e86ea8da2799a6bc4e30c2d11ae60f64f793bdeaf5f4bb1a636f",
+    "balance_roles.json": "04df047876a2018bcce1041890ccd8147952285d2dfba3c316f01f5b2fba65ac",
+    "coupled.json": "214141ab63fd525861938af6e849e50d309b71ec45df5223f0e8d7acc2bb87eb",
+    "inventory.json": "3ef4145d7deff4cd1efdef1941dec442d65fd49084d870b73bdf029a77faa1ae"
+  },
+  "Q110": {
+    "score": {
+      "convergence": true,
+      "magnitude": true,
+      "span": true,
+      "charge": true,
+      "rest": false,
+      "lowest": true
+    },
+    "fixed": 0.438450159708,
+    "parent_sites": 1393.59992649,
+    "rows": [
+      {
+        "name": "Near",
+        "seed": 104729,
+        "conformer": 3,
+        "cycles": 15,
+        "error_D": 1.60915725189e-11,
+        "primary_D": 12.2023610971,
+        "alternate_D": 5.5127378106,
+        "axial_D": 10.6279011609,
+        "norm_D": 10.9873402705,
+        "per_mass_vs_J3": 1.06193758698,
+        "balancing": 0.426233856182,
+        "fixed_imbalance": 0.0248845395925
+      },
+      {
+        "name": "Near",
+        "seed": 196613,
+        "conformer": 4,
+        "cycles": 15,
+        "error_D": 2.5428548156e-11,
+        "primary_D": 12.4578296673,
+        "alternate_D": 5.34604945885,
+        "axial_D": 9.52804872473,
+        "norm_D": 9.61724832382,
+        "per_mass_vs_J3": 0.95204056927,
+        "balancing": 0.453140182685,
+        "fixed_imbalance": 0.0297229554432
+      }
+    ]
+  }
+}
