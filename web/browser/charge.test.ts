@@ -43,6 +43,37 @@ test("restoring edited reactions drops the precomputed examples before the next 
   });
 }, 120_000);
 
+test("a pasted hydrate is refused until the reader accepts its plain spelling", async () => {
+  await onSite(async page => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 320, height: 760 });
+    await page.goto("/#try");
+    const box = page.locator("#fig-try");
+    const input = box.locator("#cx-input"), offer = box.locator(".charge-choice");
+    const raw = box.locator("[data-raw]");
+    await input.fill("CuSO₄·5H₂O");
+    await offer.getByText("CuSO4·5H2O", { exact: true }).waitFor();
+    // The refusal and the typed text stay until the click.
+    expect(await input.inputValue()).toBe("CuSO₄·5H₂O");
+    expect(await raw.textContent()).toContain("FCHEM-ID-FORMULA-SYNTAX");
+    expect(await raw.textContent()).not.toContain("fc_admit");
+    expect(await box.locator("[data-say]").textContent()).toContain("plain spelling CuSO4·5H2O");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+    // An edit takes the old offer away.
+    await input.fill("H2O");
+    await raw.filter({ hasText: "fc_admit" }).waitFor({ state: "attached" });
+    expect(await offer.count()).toBe(0);
+
+    await input.fill("CuSO₄·5H₂O");
+    await offer.getByRole("button").click();
+    await raw.filter({ hasText: "fc_admit" }).waitFor({ state: "attached" });
+    expect(await input.inputValue()).toBe("CuSO4·5H2O");
+    expect(await offer.count()).toBe(0);
+    expect(await box.locator("[data-say]").textContent()).toContain("CuSO4·5H2O: molar mass 249.6716–249.7041 g/mol.");
+  });
+}, 120_000);
+
 test("a charge choice edits one term, preserves coefficients and never shows a stale balance", async () => {
   await onSite(async page => {
     await page.emulateMedia({ reducedMotion: "reduce" });

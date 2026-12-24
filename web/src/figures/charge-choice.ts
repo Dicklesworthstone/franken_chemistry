@@ -1,4 +1,4 @@
-/** Let the reader choose one spelling. The ordinary form submission checks the edited equation. */
+/** Let the reader choose one spelling. The ordinary form submission checks the edited text. */
 import type { Detected } from "./console-kind";
 
 /** Locate the term in the original input, skipping earlier species (even ones ending
@@ -23,30 +23,42 @@ export function chargeChoice(out: HTMLElement, terms: Detected, left: HTMLInputE
   if (!range || (field.maxLength >= 0 && field.value.length >= field.maxLength)) return;
 
   const lhs = left.value, rhs = right?.value;
-  const choices = document.createElement("div");
-  choices.className = "charge-choice";
-  choices.setAttribute("role", "group");
-  const prompt = document.createElement("p");
-  prompt.textContent = `Which charge do you mean for ${c.word} on the ${onLeft ? "reactant" : "product"} side?`;
-  choices.setAttribute("aria-label", prompt.textContent);
-  choices.append(prompt);
-  for (const [spelling, label] of [
+  out.replaceChildren(choices(`Which charge do you mean for ${c.word} on the ${onLeft ? "reactant" : "product"} side?`, [
     [c.ion, `Charge ${c.sign}${c.magnitude}`],
     [c.literal, `Charge ${c.sign}1 · keep the count`],
-  ] as const) {
+  ], button => out.contains(button) && left.value === lhs && right?.value === rhs, field, range));
+}
+
+/** Above a refusal: the same chemistry in characters the engine reads. The refusal stays until the reader accepts. */
+export function spellingChoice(out: HTMLElement, spelling: string, field: HTMLInputElement) {
+  const typed = field.value;
+  out.prepend(choices("The engine reads plain digits, a charge with its sign first (SO4-2) and a middle dot before water. Is this what you mean?",
+    [[spelling, "Use this spelling"]], button => out.contains(button) && field.value === typed, field, [0, typed.length]));
+}
+
+function choices(question: string, options: [spelling: string, label: string][], current: (b: HTMLButtonElement) => boolean,
+    field: HTMLInputElement, range: readonly [number, number]) {
+  const group = document.createElement("div");
+  group.className = "charge-choice";
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", question);
+  const prompt = document.createElement("p");
+  prompt.textContent = question;
+  group.append(prompt);
+  for (const [spelling, label] of options) {
     const button = document.createElement("button");
     button.type = "button";
     const formula = document.createElement("code");
     formula.textContent = spelling;
     button.append(formula, label);
     button.addEventListener("click", () => {
-      if (!out.contains(button) || left.value !== lhs || right?.value !== rhs) return;
+      if (!current(button)) return;
       field.setRangeText(spelling, range[0], range[1], "select");
       field.dispatchEvent(new Event("input", { bubbles: true }));
       field.focus({ preventScroll: true });
       field.form!.requestSubmit();
     });
-    choices.append(button);
+    group.append(button);
   }
-  out.replaceChildren(choices);
+  return group;
 }

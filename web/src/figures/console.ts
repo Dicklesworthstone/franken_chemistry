@@ -4,7 +4,7 @@
  * the window or is focused or touched. The answer's timing covers the engine call alone (src/figures/console-view.ts).
  */
 import { detect, hintHtml } from "./console-kind";
-import { chargeChoice } from "./charge-choice";
+import { chargeChoice, spellingChoice } from "./charge-choice";
 
 const root = document.querySelector<HTMLElement>("[data-console]");
 if (root) wire(root);
@@ -30,6 +30,7 @@ function wire(root: HTMLElement) {
         const r = view.ask(e, text);
         card.innerHTML = r.html;
         if (r.kind === "reaction" && r.ms === null) chargeChoice(card, detect(text), input);
+        if (r.offer) spellingChoice(card, r.offer, input);
         card.classList.toggle("refused", r.kind !== "empty" && !r.ok && r.ms !== null);
         raw.innerHTML = r.raw;
         rawBox.hidden = !r.raw;

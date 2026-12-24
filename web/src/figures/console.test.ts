@@ -174,6 +174,40 @@ test("paired subscripts still allow explicit SMILES and ordinary ring labels", (
   expect(ask(e, "C2-NO2").json?.molecule_id).toBe(ask(e, "C1NO1").json?.molecule_id);
 });
 
+test("a pasted formula stays refused and offers the same chemistry in plain characters", () => {
+  const e = rustAtBuild();
+  for (const [typed, plain] of [
+    ["H₂O", "H2O"], ["C₆H₁₂O₆", "C6H12O6"], ["Al₂(SO₄)₃", "Al2(SO4)3"], ["C16H34\u200b", "C16H34"],
+    ["CuSO₄·5H₂O", "CuSO4·5H2O"], ["CuSO₄ · 5 H₂O", "CuSO4·5H2O"], ["CuSO4•5H2O", "CuSO4·5H2O"], ["CuSO4⋅5H2O", "CuSO4·5H2O"],
+    ["CuSO4*5H2O", "CuSO4·5H2O"], ["CuSO4.5H2O", "CuSO4·5H2O"], ["CuSO4 5H2O", "CuSO4·5H2O"], ["LiOH.H2O", "LiOH·H2O"],
+    ["Fe³⁺", "Fe+3"], ["Na⁺", "Na+"], ["NH₄⁺", "NH4+"], ["Ca++", "Ca+2"], ["[Fe(CN)₆]³⁻", "[Fe(CN)6]-3"],
+    ...["SO₄²⁻", "SO₄²−", "SO₄2-", "SO4^2-", "SO4 2-", "SO4--", "SO_4^{2-}"].map(s => [s, "SO4-2"]),
+    ["H2O(l)", "H2O"], ["NaCl(aq)", "NaCl"], ["²H₂O", "[2]H2O"], ["H₂¹⁸O", "H2[18]O"],
+    ["H₂ + O₂ → H₂O", "H2 + O2 → H2O"], ["Cu²⁺+Zn→Cu+Zn²⁺", "Cu+2+Zn→Cu+Zn+2"],
+    ["CH₄(g) + 2O₂(g) → CO₂(g) + 2H₂O(l)", "CH4 + 2O2 → CO2 + 2H2O"],
+  ] as [string, string][]) {
+    const refused = ask(e, typed);
+    expect(refused, typed).toMatchObject({ ok: false, offer: plain });
+    // The answer on the page is still the one for the text that was typed.
+    expect(refused.html, typed).toContain(String(refused.json!.code));
+    expect(refused.say, typed).toEndWith(`You can use the plain spelling ${plain}.`);
+    const accepted = ask(e, plain);
+    expect(accepted.ok, plain).toBe(true);
+    expect(accepted.offer).toBeUndefined();
+    expect(refused.raw).not.toContain(accepted.json!.certificate?.hash ?? '"canonical"');
+  }
+  // The plain text can still be refused, now for the chemistry, or need a choice of charge.
+  expect(ask(e, "H₂ + O₂ → H₂O + H₂O₂").offer).toBe("H2 + O2 → H2O + H2O2");
+  expect(ask(e, "Fe2⁺ + Ce⁴⁺ → Fe³⁺ + Ce³⁺").offer).toBe("Fe2+ + Ce+4 → Fe+3 + Ce+3");
+
+  // Names, fractions, repeat units and unfinished input have no safe spelling. Text the engine reads needs none.
+  for (const text of ["", "TDI", "HDI", "D5", "La₁.₈₅Sr₀.₁₅CuO₄", "Fe1.5O2", "C16H34O0.5", "(CH₂)ₙ", "SO₄42-", "H₂ + O₂ →",
+    "CC(=O)Oc1ccccc1C(=O)O!", "H2 + O2 -> H2O + H2O2", ...PRESETS.map(p => p.input), "[Ca++]", "C2-NO2", "Fe2+"])
+    expect(ask(e, text).offer, text).toBeUndefined();
+  expect(detect("c6h12o6").note).toBe("Element symbols start with a capital letter, as in H2O.");
+  expect(detect("c1ccccc1").note).toBeUndefined();
+});
+
 test("a reaction's species are split as typed, charges kept, and an incomplete one is not sent", () => {
   expect(detect("MnO4- + Fe+2 + H+ -> Mn+2 + Fe+3 + H2O")).toEqual({
     kind: "reaction",

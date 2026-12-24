@@ -85,6 +85,41 @@ function chargeChoices(word: string) {
   return { word, ion: stem + sign + magnitude, literal: word + "1", sign, magnitude };
 }
 
+const SUB = "₀₁₂₃₄₅₆₇₈₉", SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+const ascii = (digits: string, from: string) => [...digits].map(c => from.indexOf(c)).join("");
+/** ²⁻ and 2- both mean -2. A charge of one needs no number. */
+const signFirst = (sign: string, n: string) => (/[⁺+]/.test(sign) ? "+" : "-") + (n === "1" ? "" : n);
+
+/** Chemistry pasted from a page or a paper, in the characters the engine reads: plain digits, the charge sign first,
+ * a middle dot before the water of a hydrate, no state labels. Undefined when that changes nothing.
+ * This is an offer for the reader to accept. It never replaces the text that was typed. */
+export function plainSpelling(input: string): string | undefined {
+  const typed = input.trim();
+  const marked = typed
+    .replace(/[\u00ad\u200b-\u200d\u2060\ufeff]/g, "")
+    .replace(/[\u00a0\u2000-\u200a\u202f]/g, " ")
+    .replace(/\u2212/g, "-")
+    .replace(/\s*\((?:s|l|g|aq)\)(?=$|[\s+=→⇌<-])/g, "")
+    // An isotope label comes before its element, a charge after the group.
+    .replace(/([⁰¹²³⁴-⁹]+)(?=[A-Z])/g, (_, n: string) => `[${ascii(n, SUP)}]`)
+    .replace(/([⁰¹²³⁴-⁹]*)([⁺⁻])/g, (_, n: string, sign: string) => signFirst(sign, ascii(n, SUP)))
+    .replace(/([⁰¹²³⁴-⁹]+)([+-])(?=$|\s)/g, (_, n: string, sign: string) => signFirst(sign, ascii(n, SUP)))
+    // SO₄2- lost only its superscript. The two kinds of digit keep the count and the charge apart.
+    .replace(/([₀-₉])(\d)([+-])(?=$|\s)/g, (_, count: string, n: string, sign: string) => count + signFirst(sign, n));
+  // Joining the two kinds anywhere else would make a new count, such as 44 from SO₄42-.
+  if (/[₀-₉]\d|\d[₀-₉]/.test(marked)) return;
+  const plain = marked
+    .replace(/[₀-₉]+/g, n => ascii(n, SUB))
+    .replace(/_(?:(\d)|\{(\d+)\})/g, "$1$2")
+    .replace(/\^(?:(\d*)([+-])|\{(\d*)([+-])\})(?=$|\s)/g, (_, a: string, s: string, b: string, t: string) => signFirst(s ?? t, a ?? b))
+    .replace(/(?<=[A-Za-z\d)\]])([+-])\1+(?=$|\s)/g, (run, sign: string) => signFirst(sign, String(run.length)))
+    .replace(/(?<=[A-Za-z\d)\]]) (\d)([+-])(?=$|\s)/g, (_, n: string, sign: string) => signFirst(sign, n))
+    .replace(/\s*[·•⋅∙]\s*(?:(\d+)\s+(?=[A-Z(]))?/g, (_, n?: string) => `·${n ?? ""}`)
+    // A full stop, a star or a space can mean other things, so read them as the dot only before water.
+    .replace(/(?<=[A-Za-z\d)\]])(?:\s*[.*]\s*(?=\d*H2O(?:$|\s))|\s+(?=\d+H2O(?:$|\s)))/g, "·");
+  return plain && plain !== typed ? plain : undefined;
+}
+
 export function formulaReading(word: string) {
   const c = chargeChoices(word);
   if (c) return `${word} is read as ${c.literal} (charge ${c.sign}1). For charge ${c.sign}${c.magnitude}, write ${c.ion}.`;
@@ -153,7 +188,9 @@ export function detect(input: string): Detected {
     ? "Add -> and the products to balance this."
     : /^[A-Za-z][a-z' -]{3,}$/.test(text) && /[aeiu]/.test(text)
       ? "Names are not looked up. Paste a SMILES string or pick an example."
-      : undefined;
+      : /^(?=.*h)(?=.*\d)[a-z\d]+$/.test(text)
+        ? "Element symbols start with a capital letter, as in H2O."
+        : undefined;
   const formula = (): Detected => ({ kind: "formula", ...NONE(), note });
   const smiles = (): Detected => ({ kind: "smiles", ...NONE(), note });
   const brackets = [...text.matchAll(/\[([^\[\]]*)\]/g)].map((m) => m[1]!);

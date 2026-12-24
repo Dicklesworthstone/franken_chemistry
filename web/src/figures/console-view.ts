@@ -5,7 +5,7 @@
  */
 import { highlight } from "../highlight";
 import { escape } from "../html";
-import { CHECK_REACTION, detect, formulaReading, OPERATION, type Kind } from "./console-kind";
+import { CHECK_REACTION, detect, formulaReading, OPERATION, plainSpelling, type Kind } from "./console-kind";
 import type { Answer, Engine } from "./engine";
 import { receiptHtml } from "./receipt";
 import { balanceHtml, enclosureText, formulaHtml, hill as plain, hillHtml, hydrogenCount, ivRange, MOLECULES, shortId, verdictOpen } from "./shared";
@@ -44,6 +44,8 @@ export interface Reply {
   calls: number;
   /** The main answer, parsed. */
   json?: Json;
+  /** For a refused input: the same chemistry in characters the engine reads. The reader decides whether to use it. */
+  offer?: string;
 }
 
 const row = (dt: string, dd: string, cls = "") => `<div><dt>${dt}</dt><dd${cls ? ` class="${cls}"` : ""}>${dd}</dd></div>`;
@@ -120,6 +122,16 @@ function formulaCard(text: string, f: Json, m: Answer | undefined) {
  * nothing else: not the detection, not the rendering, and not the ledger's recount of each species.
  */
 export function ask(e: Calls, input: string, clock: () => number = () => performance.now()): Reply {
+  const reply = answer(e, input, clock);
+  const offer = reply.ok || reply.kind === "empty" ? undefined : plainSpelling(input);
+  if (!offer) return reply;
+  // Offer only what the engine can read. It may still refuse the chemistry, and then the reader sees that reason.
+  const next = answer(e, offer, clock);
+  if (!next.ok && !detect(offer).charge && (!next.json || /-SYNTAX$/.test(String(next.json.code)))) return reply;
+  return { ...reply, offer, say: `${reply.say} You can use the plain spelling ${offer}.` };
+}
+
+function answer(e: Calls, input: string, clock: () => number): Reply {
   const text = input.trim();
   const d = detect(text);
   if (d.kind === "empty")

@@ -154,6 +154,13 @@
   text-align: left;
   font-size: 0.86rem;
 }
+/* A single offer above a refusal may be a whole reaction. */
+.charge-choice button:only-of-type {
+  grid-column: 1 / -1;
+}
+.charge-choice + * {
+  margin-top: 1rem;
+}
 .charge-choice button:is(:hover, :focus-visible) {
   border-color: var(--life-2);
   background: rgb(110 231 183 / 0.08);
