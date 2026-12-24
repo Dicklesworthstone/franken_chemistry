@@ -61,10 +61,13 @@ no chains (fail-closed default ratified; unapproved chained campaigns refuse `FC
    time in the session notes. Without that record, the operation did not happen.
 5. **Canonical Branch & No Worktrees (Owner Override):** Always work directly on `main` (never on feature branches),
    keep local `main` and `origin/main` synchronized, and mirror `main` to both local `master` and `origin/master`.
-   **NEVER create or use git worktrees for any reason.** Work only in the shared checkout at
-   `/Users/jemanuel/projects/franken_chemistry` on `main`. This rule covers detached and temporary worktrees,
-   test fixtures, builds, CI, parallel agents and harness isolation modes. Never create a second clone or any
-   other copy of this repository that can commit, including the retired `~/projects/fchem_*` checkouts.
+   **NEVER create or use git worktrees for any reason.** The sole checkout is
+   `/Users/jemanuel/projects/franken_chemistry` on `main`. Verify this with `git worktree list --porcelain`
+   and `git branch --show-current`. The listing must contain one entry, at that path, on `refs/heads/main`.
+   This rule covers temporary, detached and locked worktrees, test fixtures, builds, CI and parallel agents.
+   Never ask another agent or tool to create a worktree. Disable automatic worktree isolation in launchers and
+   test harnesses. Never create a second clone or any other copy of this repository that can commit, including
+   the retired `~/projects/fchem_*` checkouts.
    Inspect other revisions with `git show` and `git diff`. For reproducible tests use a read-only source export
    with separate build output. Test worktree refusal with recorded Git listings, without creating a checkout.
 6. **Commit only when asked** (or when following an explicit owner directive to commit and push to `main`/`master`). End
