@@ -45,6 +45,11 @@ For the staged `fchem` command, build from the repository root.
 cargo build --release --locked --manifest-path annex/Cargo.toml -p fchem-cli
 ```
 
+On a Mac whose `cargo` sends its builds to Linux workers through `rch`, that command gives a program that does not run
+on the Mac. Run `python3 planning/tools/fchem_mac.py` instead. It puts a program for Apple silicon at the same path, but
+only if it gives the recorded answer to every recorded question. [Build on a Mac](annex/README.md#build-on-a-mac) says
+more.
+
 After the build succeeds, run these four examples in the same shell. The first line locates the binary in Cargo’s
 output directory, including when you set `CARGO_TARGET_DIR`.
 
