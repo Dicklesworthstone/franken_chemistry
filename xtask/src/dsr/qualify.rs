@@ -1275,6 +1275,23 @@ fn probe_linux_strace() -> Option<String> {
     })
 }
 
+/// Start `program` so that a read-only file refuses a write. File modes alone protect the export and the Git directory,
+/// and root ignores them. Some workers run their jobs as root, so there the program, and all that it starts, loses that
+/// one privilege. If `setpriv` cannot take it away, the program does not start.
+fn command_bound_by_file_modes(program: &str) -> Command {
+    #[cfg(unix)]
+    if cfg!(target_os = "linux") {
+        use std::os::unix::fs::MetadataExt;
+        // `/proc/self` belongs to the user this process runs as.
+        if !std::fs::metadata("/proc/self").is_ok_and(|me| me.uid() != 0) {
+            let mut command = Command::new("setpriv");
+            command.args(["--bounding-set=-dac_override", "--inh-caps=-dac_override", program]);
+            return command;
+        }
+    }
+    Command::new(program)
+}
+
 /// Execute `program args...` inside `export_dir` with honest read-containment observation:
 /// - On Linux with `strace` available: executes under `strace -f -y` over [`TRACED_CALLS`], canonicalizes all read
 ///   paths, and returns `ContainmentEvidence::OsTracedLinux` when the trace is complete.
@@ -1343,7 +1360,7 @@ fn run_contained(
             }
         }
 
-        let out = Command::new("strace")
+        let out = command_bound_by_file_modes("strace")
             .args([
                 "-f",
                 "-y",
@@ -1387,7 +1404,7 @@ fn run_contained(
         });
     }
 
-    let out = Command::new(program)
+    let out = command_bound_by_file_modes(program)
         .args(args)
         .current_dir(export_dir)
         .env("OUT_DIR", fresh_out_dir)
