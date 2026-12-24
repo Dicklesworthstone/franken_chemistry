@@ -172,10 +172,10 @@ def ended(text: str, pause: float) -> bool:
 
 def refused_before_start(code: int, text: str) -> bool:
     """A missing start marker alone says nothing about a lost worker connection."""
-    return code in (103, 120) and STARTED not in text and any(msg in text for msg in (
+    return code in (103, 120) and STARTED not in text and (any(msg in text for msg in (
         "all workers at capacity", "no admissible workers", "queue full", "queue_timeout",
         "no source or execution grant was issued",
-    ))
+    )) or ("(daemon unavailable)" in text and "Selected worker" not in text))  # a lost daemon, before any worker was chosen
 
 
 def passed_merge(ledger: pathlib.Path, rev: str) -> bool:
@@ -256,6 +256,9 @@ if not to.is_dir() or pathlib.Path.cwd().is_relative_to(to.resolve()):
     sys.exit(print("[RCH-E001] --result-dest overlaps source") or 1)
 if answer == "refuse":
     sys.exit(print("queue full, rchw-00000000-0000-0000-0000-000000000000") or 103)
+if answer in ("down", "dropped"):
+    print("Selected worker w1" if answer == "dropped" else "waiting")
+    sys.exit(print("[RCH] remote required; refusing local fallback (daemon unavailable)") or 103)
 if answer == "unknown":
     sys.exit(print("lost contact with worker") or 103)
 if answer == "failed":
@@ -343,6 +346,8 @@ def self_test() -> int:
             ("a full queue is asked again", "refuse refuse pass", True, 0, 3),
             ("a lane that failed is not sent again", "fail pass", True, 1, 1),
             ("a lost connection cannot prove refusal", "unknown pass", True, 103, 1),
+            ("an unreachable daemon is asked again", "down pass", True, 0, 2),
+            ("but not once a worker was chosen", "dropped pass", True, 103, 1),
             ("a failure with no output is final", "failed pass", True, 7, 1),
             ("a pass without the lane's log is a failure", "lost", True, 1, 1),
             ("an empty log cannot pass", "empty", True, 1, 1),
