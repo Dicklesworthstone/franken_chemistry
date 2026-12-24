@@ -110,8 +110,8 @@ pub enum Error {
     /// root. §29.6 gives `fchem-specimen` no code for it (BD-045.04 default: the crate's typed error); the same chain
     /// shape refuses `FCHEM-DATA-ROLE-DESTINATION` at `fchem-packs`' place step (§32.7 item 4), not here.
     SimulatedRoot { offered: String },
-    /// A designed exposure quantity outside its domain: a non-positive duration or temperature, an ambient RH outside
-    /// [0, 1], a negative strain or irradiance, zero cycles. §29.6 names no code for it.
+    /// A designed exposure quantity outside its domain: a non-positive duration, a temperature below 100 K, an ambient
+    /// RH outside [0, 1], a negative strain or irradiance, zero cycles. §29.6 names no code for it.
     OutOfDomain { field: &'static str, value: String },
 }
 
@@ -133,8 +133,8 @@ impl Error {
                  simulated trace as a run receipt (NL-05)."
             }
             Self::OutOfDomain { .. } => {
-                "State the commanded value inside its domain: duration and temperature > 0, ambient RH in [0, 1], \
-                 strain and irradiance >= 0, cycles >= 1."
+                "State the commanded value inside its domain: duration > 0, temperature at least 100 K (32 °C is \
+                 305.15 K), ambient RH in [0, 1], strain and irradiance >= 0, cycles >= 1."
             }
         }
     }

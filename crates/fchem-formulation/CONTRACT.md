@@ -156,6 +156,8 @@ declared point, not proof of exact physical knowledge.
   bitwise (G-VV-CG3-07 formulation part); `FormulationId` and the index are invariant under slot order.
 - A datasheet nominal is used only when labelled as one; no midpoint is ever taken. Ranges travel with every value.
 - An opaque grade has an identity and no composition: nothing is inferred from a grade name.
+- A route temperature is in kelvin and at least 100 K. A lower setpoint, such as 23 K for 23 °C, is refused and never
+  converted.
 - Explicit stream routes never silently discard speed, pressure, dimensions, interpolation or branch fractions.
   Legacy routes are never silently upgraded; schema-2 decoding rechecks stream existence and conservation.
 
@@ -431,6 +433,10 @@ offset_g = "0"
 binder = "3"
 filler = ["6.9", "7.1"]
 ```
+
+The reader refuses values that belong in another unit. `scale` and the DSC `correction_gain` are multipliers from
+0.5 to 2, so 100% is written `1`. The DSC `sample_mass_mg` is at least 0.01 mg, a core enthalpy is at most
+3000 J/g-core, whether reported or reduced from a trace, and the temperature of a rest is at least 100 K.
 
 Origin accepts `illustrative` or the caller's `batch_record` declaration. The report retains the calibration,
 sources, input document hashes, commanded slot masses, indicated grams, corrected total and fraction projections.

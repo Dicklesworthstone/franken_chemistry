@@ -13,7 +13,7 @@
       "test_file_blake3": "b3:2d6c68dae4f562457e52ed08c0d49dc5f1b88dd4658a597fa860a3edb2af0521"
     }
   ],
-  "note": "BD-561.05 corresponding-author emails stay honestly QUEUED (never auto-sent); BD-561.08 and BD-561 stay open until owner sends.",
+  "note": "BD-561.05: the three author requests are QUEUED and held unsent under the owner's ruling ADR-129 (requests.toml, owner_disposition).",
   "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

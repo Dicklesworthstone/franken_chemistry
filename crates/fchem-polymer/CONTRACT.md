@@ -67,8 +67,8 @@ Module families: [ambiguity, architecture, bigsmiles, microstructure, mwd, netwo
 ## Invariants
 
 - INV-ID-91 / CG0-12: no public API returns a distribution from moments alone (`src/mwd.rs` `compile_fail,E0599`
-  doctest); a moments-only record refuses. Mw ≥ Mn > 0 and Đ ≥ 1 hold for every `Mwd`, in exact or interval
-  arithmetic.
+  doctest); a moments-only record refuses. Mw ≥ Mn ≥ 10 g/mol and Đ ≥ 1 hold for every `Mwd`, in exact or
+  interval arithmetic; a smaller molar mass refuses as a likely kDa entry (fc-bd-001-ni7ah).
 - CG0-01 (PD-14): Mn is never an integer (`src/mwd.rs` `compile_fail,E0308` doctest) and never rounded.
 - INV-ID-09: `PolymerSpecId` and `NetworkModelId` are full 32-byte ids over schema-tagged §30.1 encodings; decoding is
   strict (unsorted sets, point intervals encoded as intervals, unknown tags, a wrong unit and invalid content refuse).

@@ -162,6 +162,8 @@ missing entries from the coverage check. `check_plan_ids.py` reports a small set
   `RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS=1800`) to avoid the multi-slot `RCH-I012`/`cpu_admission_refused`,
   300 s queue-timeout, and `RCH-E330` disk-budget failures documented in `docs/delivery/FW-79/FLEET.md` (FW-79.04).
 - CI is one command run through DSR directly, never GitHub Actions (BD-003, BD-603).
+- Before you commit to `crates/`, `xtask/`, `registries/` or `data/`, run `python3 -I docs/delivery/FW-75/void_check.py`.
+  Exit 3 means that gate receipts are being refreshed: ask the owner named in `docs/delivery/FW-75/WINDOW.toml` first.
 
 ---
 

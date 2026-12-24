@@ -11,7 +11,7 @@ DATA = Path(__file__).resolve().parents[3] / "data"
 # Reviewed bytes from CLOSEOUT_RECEIPT.md, plus the J-A profile at 6ba5132 (matrix rights_source).
 PINS = {
     "chemdb/SEAL": "414a219dff434cf4cf3aca5c6c65f282c1d644753c3d1b652d96dc8b20cc01e2",
-    "chemreg/SEAL": "8bd95b46f35faee18c2e97423d9d02a66ad01eb57bef91435e92407bb817d83a",
+    "chemreg/SEAL": "a416dd58f3021167678fc598523a322b1b03acc5191ce1fecf6efeac5de4bd3d",
     "journeys/j-a-01-touch/anchors_ccby.toml": "e33816f8adbed9f489ddf013ffd50ddbce0d02da411197af6496a1d7e55b7ef4",
     "journeys/j-b-01-network/anchors_ccby.toml": "a33ea1274b9c2f06a01c24c55dbbbf8d4c8e914e7a9e0982c8fa8163aaa0920e",
     "journeys/j-a-01-touch/ingredients.toml": "39774286658c17722bf1e4004c76fd071b9d9276cc6ea337797418dd11237fcd",
