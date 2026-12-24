@@ -1360,6 +1360,8 @@ fn run_contained(
             .env_remove("LD_LIBRARY_PATH")
             .env_remove("LD_PRELOAD")
             .env("CARGO_TARGET_DIR", fresh_out_dir.join("target"))
+            // A build directory set outside would be shared, or lie in the read-only export.
+            .env("CARGO_BUILD_BUILD_DIR", fresh_out_dir.join("target"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("HOME", &home)
@@ -1392,6 +1394,7 @@ fn run_contained(
         .env_remove("LD_LIBRARY_PATH")
         .env_remove("LD_PRELOAD")
         .env("CARGO_TARGET_DIR", fresh_out_dir.join("target"))
+        .env("CARGO_BUILD_BUILD_DIR", fresh_out_dir.join("target"))
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env_remove("PWD")
