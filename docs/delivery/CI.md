@@ -73,8 +73,10 @@ cp .git/index "$tmp/index" && export GIT_INDEX_FILE="$tmp/index" && git add -- $
 candidate=$(git commit-tree "$(git write-tree)" -p HEAD -m "Scratch candidate. Never push.") && unset GIT_INDEX_FILE
 ```
 
-- **The whole lane has not run this way yet.** `--only a,b` splits it. Each split run says PARTIAL, and no set of partial
-  runs is a CI verdict.
+- **Time.** On 2026-12-24 the whole lane took 20 minutes of worker time on one build slot (`FCHEM_LANE_JOBS=1`).
+- **Parts.** `--only a,b` splits it. Each split run says PARTIAL, and no set of partial runs is a CI verdict.
+- **Failed tests.** The lane shows the end of a failed run's output. `lane_job.py run` then runs each failed test target
+  once more and keeps the whole output in `lane-out/failed-tests.txt`. The lane's result stays as it was.
 - **Disk.** A job starts with a 6 GiB allowance. On 2026-12-19 the whole lane passed 6.5 GB and was stopped before any
   check reported. The export's `.rch/config.toml` asks for 16.
 - **Location.** Put the export under the projects folder, where rch expects projects. Elsewhere it also needs

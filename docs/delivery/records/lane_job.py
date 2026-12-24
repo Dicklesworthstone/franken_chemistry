@@ -14,6 +14,8 @@ the packages `web/bun.lock` pins and takes the engine from the site, which the g
 gate also bundles the calculators again and compares the bytes, which differ between Bun versions. So `export` notes the
 version on its PATH, the one that must have built the site, and `run` fetches that version if the worker has another. It
 compiles beside the tests, so no check waits in the build queue. The log and the journey receipts come back in `lane-out/`.
+The lane prints the last 20 lines of a failed test run, which rarely name the test. So `run` then runs each failed test
+target once more and keeps its whole output in `lane-out/failed-tests.txt`. That never changes the lane's result.
 `remote` puts them in `ledger/` under `--dest`. The export and `returned/` stand side by side there, because rch refuses to
 return results to a folder that contains the source. A full queue refuses at once, so it asks again every minute for up
 to 12 hours. Only an explicit refusal before execution permits another submission.
@@ -39,6 +41,7 @@ import time
 REMOTE = "https://github.com/Dicklesworthstone/"
 # The site travels as `site-input`, because `.rchignore` may leave out every path that ends in `web/out`.
 HISTORY, SITE, OUT = "git-input", "site-input", "lane-out"
+AGAIN = "failed-tests.txt"
 BUN = "site-bun-version"
 STARTED = "lane_job: started on the worker"
 # Build slots to reserve, and as many compile jobs and checks at once. The shared queue starts one-slot jobs much sooner.
@@ -154,7 +157,42 @@ def changes(root: pathlib.Path, env: dict[str, str]) -> bytes:
                env=env, capture_output=True).stdout
 
 
+def lane_output(lane: list[str], root: pathlib.Path, env: dict[str, str]) -> tuple[int, list[list[str]]]:
+    """The lane's exit code, and Cargo's arguments for each test target it reports as failed. The output is passed on."""
+    found = []
+    with subprocess.Popen(lane, cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as p:
+        for raw in p.stdout:
+            sys.stdout.buffer.write(raw)
+            sys.stdout.flush()
+            named = re.search(rb"`(-p [\w-]+ (?:--lib|--(?:test|bin) [\w-]+))`", raw)
+            if named and named[1].decode().split() not in found:
+                found.append(named[1].decode().split())
+    return p.returncode, found
+
+
+def test_again(root: pathlib.Path, env: dict[str, str], targets: list[list[str]], until: float) -> None:
+    """Run each failed target once more, for its output alone. The lane has compiled them already."""
+    with (root / OUT / AGAIN).open("xb") as kept:
+        for target in targets:
+            name, left = " ".join(target), until - time.monotonic()
+            if left < 60:
+                print(f"lane_job: no time left to run {name} again", flush=True)
+                continue
+            command = ["cargo", "test", "-j", JOBS, "--locked", *target]
+            kept.write(f"$ {' '.join(command)}\n".encode())
+            try:
+                p = subprocess.run(command, cwd=root, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=min(left, 900))
+                output, end = p.stdout, f"exit {p.returncode}"
+            except subprocess.TimeoutExpired as e:
+                output, end = e.stdout or b"", "out of time"
+            kept.write(output)
+            print(f"lane_job: {name} once more: {end}", flush=True)
+            for line in re.findall(rb"^test .* FAILED$|^.*panicked at .*$", output, re.M):
+                print("   ", line.decode(errors="replace"), flush=True)
+
+
 def run(root: pathlib.Path, base: str, more: list[str]) -> int:
+    began = time.monotonic()
     print(STARTED, flush=True)
     if not re.fullmatch("[0-9a-f]{40}", base):  # loc, journeys and check-stack-lock would refuse it 20 minutes later
         raise SystemExit(f"--base needs a full commit ID, not {base!r}")
@@ -172,7 +210,9 @@ def run(root: pathlib.Path, base: str, more: list[str]) -> int:
         if (root / SITE).exists():
             web_inputs(root)
             env["PATH"] = bun_for_site(root, pathlib.Path(tools))
-        code = subprocess.run([*lane, "--out-root", OUT, *more], cwd=root, env=env, timeout=3540).returncode
+        code, failed = lane_output([*lane, "--out-root", OUT, *more], root, env)
+        if code and failed:  # the caller stops the whole job after 3540 seconds
+            test_again(root, env, failed, began + 3300)
     if changes(root, env) != before:
         print("lane_job: the lane changed the candidate's files", flush=True)
         return code or 1
@@ -309,6 +349,22 @@ sys.exit(answer == "fail")
 '''.replace("STARTED", STARTED)
 
 
+# The self-test's `cargo`: `run` is a lane with two failed targets, and `test` is one of them.
+FAKE_CARGO = '''#!/bin/sh
+if [ "$1" = run ]; then
+    echo 'FAIL  arms:one'
+    echo '      | error: test failed, to rerun pass `-p one --test bad`' >&2
+    echo '      |     `-p one --test bad`'
+    echo '      |     `-p two --lib`'
+    exit 1
+fi
+echo 'test bad::x ... FAILED'
+echo "thread 'x' panicked at a.rs:1:1:"
+echo '  left: 1'
+exit 101
+'''
+
+
 def self_test() -> int:
     failed = 0
 
@@ -376,6 +432,21 @@ def self_test() -> int:
 
         tools = top / "tools"
         tools.mkdir()
+        (tools / "cargo").write_text(FAKE_CARGO)
+        (tools / "cargo").chmod(0o755)
+        fake = {**os.environ, "PATH": f"{tools}:{os.environ['PATH']}"}
+        with contextlib.redirect_stdout(io.TextIOWrapper(io.BytesIO(), write_through=True)) as said:
+            code, found = lane_output([str(tools / "cargo"), "run"], dest, fake)
+            test_again(dest, fake, found, time.monotonic() + 600)
+        said, kept = said.buffer.getvalue().decode(), (dest / OUT / AGAIN).read_text()
+        check("the lane's own exit code and output are passed on", code == 1 and "FAIL  arms:one" in said)
+        check("each failed target is found once", found == [["-p", "one", "--test", "bad"], ["-p", "two", "--lib"]])
+        check("and runs again with its whole output kept", kept.count("thread 'x' panicked at a.rs:1:1:") == 2 and "left: 1" in kept)
+        check("the failing test is named", "test bad::x ... FAILED" in said and "--lib once more: exit 101" in said)
+        (dest / OUT / AGAIN).unlink()
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            test_again(dest, fake, found, time.monotonic())
+        check("without time left nothing starts", (dest / OUT / AGAIN).read_text() == "" and said.getvalue().count("no time left") == 2)
         (tools / "rch").write_text(FAKE_RCH)
         (tools / "rch").chmod(0o755)
         path, os.environ["PATH"] = os.environ["PATH"], f"{tools}:{os.environ['PATH']}"
