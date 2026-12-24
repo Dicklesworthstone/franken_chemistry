@@ -298,8 +298,9 @@ def remote(repo: pathlib.Path, dest: pathlib.Path, rev: str, base: str, site: pa
     job = ["rch", "exec", "--job", "--require-remote", "--result-dir", OUT, "--result-dest", str(back), "--", "env",
            "CARGO_BUILD_BUILD_DIR={workspace-root}/target", "CARGO_PROFILE_DEV_DEBUG=0", "CARGO_PROFILE_TEST_DEBUG=0",
            f"FCHEM_LANE_JOBS={JOBS}", "timeout", "-k", "30", str(JOB_LIMIT), "python3", "-I", "docs/delivery/records/lane_job.py", "run", "--base", base, "--emit-log"]
+    # A job that reaches the queue limit starts again at the back, so it may wait there as long as this function does.
     env = clean_env(RCH_BUILD_SLOTS=JOBS, RCH_REQUIRE_REMOTE="1", RCH_MAX_REMOTE_ATTEMPTS="1",
-                    RCH_SYNC_TIMEOUT_MS="900000", RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS="10800")
+                    RCH_SYNC_TIMEOUT_MS="900000", RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS=str(max(1, int(patience))))
     until = time.monotonic() + patience
     while True:
         try:
@@ -336,7 +337,8 @@ if sys.argv[1] == "jobs":
 answers = (top / "plan").read_text().split()
 (top / "plan").write_text(" ".join(answers[1:]))
 with open(top / "calls", "a") as f:
-    print(json.dumps([os.getcwd(), [*sys.argv[1:], "slots=" + os.environ["RCH_BUILD_SLOTS"]]]), file=f)
+    print(json.dumps([os.getcwd(), [*sys.argv[1:], "slots=" + os.environ["RCH_BUILD_SLOTS"],
+                                    "wait=" + os.environ["RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS"]]]), file=f)
 answer = answers[0]
 to = pathlib.Path(sys.argv[sys.argv.index("--result-dest") + 1])
 if not to.is_dir() or pathlib.Path.cwd().is_relative_to(to.resolve()):
@@ -501,6 +503,7 @@ def self_test() -> int:
                   and (tree / "a.txt").read_text() == "two\n" and all(revs[0] in words for _, words in asked))
             check("  and it reserves the slots it uses",
                   all({f"FCHEM_LANE_JOBS={JOBS}", f"slots={JOBS}"} <= set(words) for _, words in asked))
+            check("  and it keeps its queue place for the 12 hours it waits", all("wait=43200" in words for _, words in asked))
         for folder in ("returned", "ledger"):
             stale = top / f"old {folder}"
             (stale / folder).mkdir(parents=True)

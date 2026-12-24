@@ -159,7 +159,8 @@ missing entries from the coverage check. `check_plan_ids.py` reports a small set
 - Plain `cargo`, which goes through rch. `CARGO_TARGET_DIR` goes on `$BUILD_SSD`. For ad-hoc remote builds/tests,
   prefer `sh planning/tools/rch_cargo.sh <subcmd> ...` (or explicitly set `-j 1`, `RCH_BUILD_SLOTS=1`,
   `CARGO_BUILD_JOBS=1`, `CARGO_PROFILE_DEV_DEBUG=0`, `CARGO_PROFILE_TEST_DEBUG=0`, and
-  `RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS=1800`) to avoid the multi-slot `RCH-I012`/`cpu_admission_refused`,
+  `RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS=82800`, because a build that reaches this limit starts again at the back of
+  the queue) to avoid the multi-slot `RCH-I012`/`cpu_admission_refused`,
   300 s queue-timeout, and `RCH-E330` disk-budget failures documented in `docs/delivery/FW-79/FLEET.md` (FW-79.04).
 - CI is one command run through DSR directly, never GitHub Actions (BD-003, BD-603).
 - Before you commit to `crates/`, `xtask/`, `registries/` or `data/`, run `python3 -I docs/delivery/FW-75/void_check.py`.

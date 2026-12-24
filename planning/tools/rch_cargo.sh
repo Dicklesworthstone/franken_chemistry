@@ -1,7 +1,9 @@
 #!/bin/sh
 # FW-79.04: Repo-standard RCH cargo wrapper enforcing 1-slot admission, zero dev/test DWARF debug
-# bloat, and an 1800s default queue wait (preventing the -j 2 / default-8-slot / 300s-timeout /
-# RCH-E330 failures measured in docs/delivery/FW-79/FLEET.md).
+# bloat, and a 23 h default queue wait (preventing the -j 2 / default-8-slot / 300s-timeout /
+# RCH-E330 failures measured in docs/delivery/FW-79/FLEET.md). rch drops a build that reaches its wait limit, and the next
+# attempt starts at the back of the queue. The former 1800 s lost every place on 2026-12-24, when waits took 3 to 12 hours.
+# rch keeps a build for at most 24 h.
 #
 # Usage:
 #   sh planning/tools/rch_cargo.sh test --locked -p fchem-elements
@@ -32,7 +34,7 @@ export RCH_BUILD_SLOTS="${RCH_BUILD_SLOTS:-1}"
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-1}"
 export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}"
 export CARGO_PROFILE_TEST_DEBUG="${CARGO_PROFILE_TEST_DEBUG:-0}"
-export RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS="${RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS:-1800}"
+export RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS="${RCH_DAEMON_WAIT_RESPONSE_TIMEOUT_SECS:-82800}"
 
 case "$subcmd" in
   test|clippy|check|build|run|doc|rustdoc|bench)
