@@ -17,8 +17,8 @@ const help = `Run the reviewed FrankenChemistry web calculators locally
   formula FORMULA                  Canonical formula and composition
   balance 'H2 + O2 -> H2O'         Balance one equation, or check supplied coefficients
   smiles SMILES                    Parse one molecular structure
-  pu ARGS...                       Use the pu example's arguments. Give a ratio of 1.05 as --index 105
-  recipe FILE                      Check a recipe TOML document
+  pu ARGS...                       Use the pu example's arguments. --index ≥ 10 (1.05 -> 105), --nco ≥ 1 mass %
+  recipe FILE                      Check a recipe TOML document (nco_pct ≥ 1%, density ≤ 25 g/cm³, temps ≥ 100 K)
   weighing-form RECIPE [--pu]      Start a new weighing. Read the blank TOML from .toml
   weighed RECIPE RECORD [FLAGS]    Check the recorded feed against a recipe
                                    Scale and gain 0.5 to 2, scan mass ≥ 0.01 mg, rest ≥ 100 K
@@ -26,7 +26,7 @@ const help = `Run the reviewed FrankenChemistry web calculators locally
                                    Insulated pad. CP ≥ 50 J/(kg·K), K in W/(m·K), R in m²K/W
   index-window RECIPE LOW HIGH STEP_G ERROR_G [RECORD]
                                    Check an index band and the optional recorded batch
-  mwd FILE                         GPC trace, number or weight basis
+  mwd FILE                         GPC trace, number or weight basis, molar mass ≥ 10 g/mol
   history FILE                     Ordered exposure and recovery segments, temperature ≥ 100 K
   admit FORMULA [--submit MODE]    Check a molar mass in g/mol with K-VER
   admit --input FILE               Read the formula, unit and submission fields
@@ -135,6 +135,26 @@ function checkHistory(text: string, answer: Answer): Answer {
   return answer;
 }
 
+/** A successful fc_mwd reply reports moments and slice count, not individual slice masses. */
+function checkMwd(text: string, answer: Answer): Answer {
+  if (answer.status !== 0) return answer;
+  let slice = 0;
+  for (const line of text.split(/\r?\n/).slice(2)) {
+    // Match str::split_whitespace in web/wasm/src/lib.rs, including U+0085.
+    const fields = line.match(/\P{White_Space}+/gu);
+    if (!fields) continue;
+    slice++;
+    const mass = fields[0];
+    if (fields.length !== 2 || !mass) throw Error("Cannot locate the slice molar mass.");
+    // Rust already checked the unsigned decimal. Only the integer part matters at 10 g/mol.
+    if (BigInt(mass.split(".", 1)[0]!) < 10n)
+      return refused(`Slice ${slice} molar mass (${mass} g/mol) is below this calculator’s minimum of 10 g/mol.`,
+        2, "FCHEM-IO-MWD-INVALID", "Check the trace units. Enter molar masses in g/mol: write 2 kDa as 2000.");
+  }
+  if (slice !== answer.json.slices) throw Error("Slice count differs from the engine response.");
+  return answer;
+}
+
 function invoke(op: string, args: string[]): Answer {
   const [first, second, ...flags] = args;
   check(first && args.every(a => a.length > 0 && !/[\x00\x1f]/.test(a)), "Supply nonempty, separate arguments.");
@@ -195,10 +215,14 @@ function invoke(op: string, args: string[]): Answer {
       const text = documentText(first);
       return checkHistory(text, engine.history(text));
     }
-    case "mwd":
+    case "mwd": {
+      check(args.length === 1, "mwd takes one file or -.");
+      const text = documentText(first);
+      return checkMwd(text, engine.mwd(text));
+    }
     case "recipe":
-      check(args.length === 1, `${op} takes one file or -.`);
-      return engine[op](documentText(first));
+      check(args.length === 1, "recipe takes one file or -.");
+      return engine.recipe(documentText(first));
     case "admit":
       if (first === "--input") {
         check(second && args.length === 2, "Give one admission file or -.");

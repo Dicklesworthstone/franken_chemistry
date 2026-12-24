@@ -80,6 +80,9 @@ records in these tools. They do not establish that a calibration or measurement 
 
 | Field | Accepted values | How to enter an example |
 |---|---|---|
+| Recipe `nco_pct` and `pu --nco` | At least 1 mass % | Write a mass fraction of 0.218 as `21.8`. |
+| Recipe `density` | Up to 25 g/cm³ (osmium is 22.59) | Enter 1100 kg/m³ as `1.1`. |
+| Recipe `density_temperature_k` and route temperatures | At least 100 K | Enter 25 °C as `298.15` and 80 °C as `353.15`. |
 | Balance `scale` and scan `correction_gain` | Multipliers from 0.5 through 2 | Enter 100% as `1` and 99% to 101% as `["0.99", "1.01"]` in TOML. |
 | Scan `sample_mass_mg` | At least 0.01 mg | Enter 0.001 g as `1`. |
 | Specimen `temperature_k` during the rest | At least 100 K | Enter 20 °C as `293.15`. |
@@ -385,7 +388,9 @@ printf 'formula H2O\nunit kg/mol\nsubmit honest\n' | bun web/src/calculate.ts ad
 ## Molecular-weight distributions and exposure histories
 
 A GPC trace gives the amount basis (`number` or `weight`), calibration standard and then one
-molar mass in g/mol and amount per line. In this number-basis example the two amounts are equal.
+molar mass in g/mol and amount per line. The terminal calculator requires at least 10 g/mol for
+every slice. Write 2 kDa as `2000`. A slice below 10 g/mol stops the command and identifies the
+slice without converting it. In this number-basis example the two amounts are equal.
 
 ```sh
 printf 'number\npolystyrene\n100 1\n200 1\n' | bun web/src/calculate.ts mwd -

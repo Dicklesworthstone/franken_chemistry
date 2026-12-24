@@ -3,6 +3,7 @@ import { BadInput } from "./batch-input";
 import type { Fraction, Quantity } from "./batch-math";
 import { wrap, type Answer, type Engine } from "./figures/engine";
 import { exactOf } from "./figures/shared";
+import { puUnitProblem, recipeUnitProblem } from "./recipe-units";
 import { weighingUnitProblem } from "./weighing-units";
 
 function outOfDomain(reason: string, action: string): Answer {
@@ -32,6 +33,8 @@ export function editableEngine(instance: WebAssembly.Instance): Engine {
       const problem = indexProblem("target_index", exactOf(target.value));
       if (problem) return problem;
     }
+    const unitProblem = recipeUnitProblem(answer.json);
+    if (unitProblem) return outOfDomain(unitProblem, "Check the units against the original datasheet or process record.");
     checkedRecipe = doc;
     return answer;
   }
@@ -47,7 +50,10 @@ export function editableEngine(instance: WebAssembly.Instance): Engine {
       const input = targets[0];
       if (targets.length !== 1 || input?.origin !== "command" || input.quantity.unit !== "index" ||
           input.quantity.lo !== input.quantity.hi) throw Error("Cannot identify the commanded index in the dose receipt.");
-      return indexProblem("--index", exactOf(input.quantity.lo)) ?? answer;
+      const indexRefusal = indexProblem("--index", exactOf(input.quantity.lo));
+      if (indexRefusal) return indexRefusal;
+      const nco = puUnitProblem(answer.json);
+      return nco ? outOfDomain(nco, "Check the %NCO convention on the isocyanate datasheet.") : answer;
     },
     weighed(request) {
       // The weighing response omits the target. Check the exact recipe once across the related calls.

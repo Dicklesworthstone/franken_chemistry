@@ -204,6 +204,30 @@ test("history checks kelvin on every exposure and recovery before returning an I
   same(run(malformed), bridge.history(malformed), 2);
 });
 
+test("mwd checks molar mass in g/mol on every slice before returning moments (fc-bd-001-pa2ay)", () => {
+  const run = (doc: string) => cli(["mwd", "-"], doc);
+  for (const [value, slice, doc] of [
+    ["0.1", 1, "number\npolystyrene\n0.1 1\n0.2 1\n"],
+    ["1.5", 1, "weight\nPS-narrow\r\n1.5 1\r\n2.5 1\r\n"],
+    ["2", 1, "number\npolystyrene\r\n\r\n2 1\r\n1000 1\r\n"],
+    ["00009.999999999999", 1, "weight\npolystyrene\n\u008500009.999999999999\t1\n500 1\n"],
+  ] as const) {
+    expect(bridge.mwd(doc).status, value).toBe(0);
+    const result = run(doc);
+    expect(result.status, value).toBe(2);
+    expect(result.json.code).toBe("FCHEM-IO-MWD-INVALID");
+    expect(result.json.reason).toContain(`Slice ${slice}`);
+    expect(result.json.reason).toContain(value);
+    expect(result.line).toContain("2000");
+    expect(result.json.mn).toBeUndefined();
+    expect(result.json.mw).toBeUndefined();
+  }
+  const allowed = ["number", "polystyrene", "00010. 1", "200 1"].join("\r\n") + "\r\n";
+  same(run(allowed), bridge.mwd(allowed));
+  const malformed = "number\npolystyrene\n0.1 1\nbad\n";
+  same(run(malformed), bridge.mwd(malformed), 2);
+});
+
 test("bad batch settings are refused before opening a document or consuming a pipe", () => {
   const missing = join(root, "does-not-exist-batch.toml");
   const heat = ["heat-duty", missing, record, "0.05", "25", "1620", "0.039", "0", "12"];
