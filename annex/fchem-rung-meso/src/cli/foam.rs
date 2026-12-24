@@ -6,7 +6,7 @@ mod dsc;
 
 mod joint;
 
-use bound_pu::design::{self, CliOutcome, invalid, missing, string, strings, take};
+use bound_pu::design::{self, CliOutcome, invalid, missing, string, strings, take, whole};
 use bound_pu::pu::{origin, quantity, receipt_json};
 use bound_pu::{InputRoute, set_once, sourced};
 use fchem_elements::{Rational, Result};
@@ -130,9 +130,10 @@ impl<'a> FoamOptions<'a> {
                 "--bound-pu" => break &arguments[cursor..],
                 "--whole-batch-at-foam" => {
                     let fields = take(arguments, &mut cursor, 2, flag)?;
-                    let index = fields[0].parse::<usize>().map_err(|_| {
-                        invalid("--whole-batch-at-foam needs a zero-based operation index")
-                    })?;
+                    let index: usize = whole(
+                        &fields[0],
+                        "the operation of --whole-batch-at-foam (the first is 0)",
+                    )?;
                     if index >= fchem_formulation::route::MAX_OPS
                         || fields[1].trim().is_empty()
                         || fields[1].len() > 512
@@ -305,10 +306,16 @@ pub fn compile_with_composition(arguments: &[String]) -> Result<CompiledFoam> {
             let Some((index, _)) = foaming.next() else {
                 return Err(missing("one Foam operation in the original recipe route"));
             };
-            if foaming.next().is_some() || declaration.operation_index != index {
+            if foaming.next().is_some() {
                 return Err(invalid(
-                    "the whole-batch declaration must select the original route's single Foam operation",
+                    "--whole-batch-at-foam covers a route with one Foam operation, and this route has several",
                 ));
+            }
+            if declaration.operation_index != index {
+                return Err(invalid(format!(
+                    "--whole-batch-at-foam names operation {}, but this route foams in operation {index}, counted from 0",
+                    declaration.operation_index
+                )));
             }
             format!(
                 concat!(

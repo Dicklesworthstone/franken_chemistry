@@ -469,8 +469,17 @@ These print with `"proposed": true`:
   no golden file covers: `meso phase-stability` now refuses a stray word before its first option, which it used to ignore.
   `journey run` is left out because its receipt holds times. A number changed in its last digit, a renamed refusal code
   and a digest of another answer must each fail and name the verb.
+- `tests/foam.rs` works out mass, core share and heat of the `meso foam` example from the recipe's amounts and ranges, and
+  compares its record with the one inside `meso foam-thermal`.
+- `tests/migrate_recipe.rs` compares `migrate recipe` with the closed forms for a three-armed network and for a film that
+  is sealed on one side, with and without broken bonds.
+- `tests/gel_range.rs` compares `network gel-range` with a search through a grid of mixtures, and the README's command,
+  figures and extra line with the answers.
 - `tests/coupled_recharge.rs` compares both forms of `meso coupled-recharge` with an integration of its own, and the README's
   command and figures with the answer.
+- `tests/foam_coupled_recharge.rs` works out the masses of the `meso foam-coupled-recharge` example from the recipe and its
+  night with an integration of its own. The answer also has to be that of `meso foam` and `meso coupled-recharge` run one
+  after the other.
 - `tests/routes.rs` checks that every imported crate has a row in `routes.toml`, and that no annex example file is
   compiled into the command.
 - `tests/compare.rs` checks `compare sol` on random pairs against the same Python file, which solves the textbook

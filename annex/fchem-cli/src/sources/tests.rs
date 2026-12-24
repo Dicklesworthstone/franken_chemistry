@@ -59,7 +59,15 @@ fn commands() -> Vec<Vec<String>> {
     .iter()
     .map(|line| words(line))
     .chain([network])
+    .chain([&["meso", "foam"], &["meso", "foam-coupled-recharge"], &["migrate", "recipe"], &["network", "gel-range"]].map(|path| example(path)))
     .collect()
+}
+
+/// The documented example of a verb.
+fn example(path: &[&str]) -> Vec<String> {
+    let verb = VERBS.iter().find(|verb| verb.path == path).unwrap();
+    let line = verb.path.iter().chain(verb.example);
+    line.map(|word| (*word).to_owned()).collect()
 }
 
 /// The example lots, but the new one is dodecanol and takes its melting point from a screen.
@@ -224,6 +232,7 @@ fn a_command_that_opens_files_gets_private_copies_of_all_of_them() {
         format!("meso foam-thermal --foam --recipe {RECIPE}"),
         format!("meso foam-recharge --foam --recipe {RECIPE}"),
         format!("meso foam-recharge --weighed-article {RECIPE} {WEIGHED}"),
+        format!("meso foam-coupled-recharge --weighed-article {RECIPE} {WEIGHED}"),
     ];
     for line in foams.iter().map(|line| words(line)).chain(commands()) {
         let scratch = Copy(new_folder().unwrap());

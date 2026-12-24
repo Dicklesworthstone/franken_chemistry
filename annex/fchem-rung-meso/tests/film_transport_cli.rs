@@ -79,7 +79,7 @@ fn changed_d_and_unchanged_d_temperature_actions_have_distinct_supported_domains
     args.drain(phase..phase + 18);
     let end = at(&args, "--end-transport");
     args[end] = "--end-conditions".into();
-    refused(&args, "exceeds the constant-D declaration");
+    refused(&args, "is outside the constant-D declaration");
 }
 
 #[test]
@@ -98,7 +98,10 @@ fn unsupported_phase_values_and_missing_sources_refuse_without_a_success_record(
     let mut args = command();
     let index = at(&args, "--change-transport");
     args[index + 1] = "350".into();
-    refused(&args, "exceeds");
+    refused(
+        &args,
+        "350 K is outside the constant-D declaration, which covers 320 to 340 K",
+    );
 }
 
 #[test]

@@ -256,4 +256,11 @@ fn a_receiver_that_warms_up_takes_less_heat() {
     let refused = ask("500", "0.05").unwrap_err();
     let said = refused.reason;
     assert!(said.contains("take up 0.0462 W"), "{said}");
+    // With 100 J/K both could reach 303 K, which is warmer than the end of the domain.
+    let refused = ask("100", "0.05").unwrap_err();
+    let said = refused.reason;
+    assert!(
+        said.contains("the surroundings themselves can get as warm as 303"),
+        "{said}"
+    );
 }

@@ -298,8 +298,9 @@ enough:
 
 An ordinary foam needs the second condition: 100 g with 10 g of core would warm by
 about 13 K if all its heat came at once, but loses it to the room over an hour and
-gets only 2 K warmer. A refusal names both temperatures and both heat flows. The
-solver evaluates no law outside the domain. A declared relaxation ratio above its
+gets only 2 K warmer. A refusal names both temperatures and both heat flows. If a
+finite receiver can itself get warmer than `T_end`, it names that temperature
+instead of the heat flows. The solver evaluates no law outside the domain. A declared relaxation ratio above its
 explicit common-temperature limit also refuses.
 
 ## Verification scope

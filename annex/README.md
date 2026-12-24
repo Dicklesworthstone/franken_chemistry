@@ -191,6 +191,31 @@ Copy the file and enter your own values. If one is missing, the command names th
 from `fchem screen melting`, saved with `--out-receipt`, can stand in for a melting point: add `--screen RESULT.json` and
 say in the record how far the lot may be from the pure crystal.
 
+### How much heat can a foam hold?
+
+Some of a foam recipe leaves as CO₂, and in the capsules only the core melts. This command works out what is left of the
+batch and how much heat a gram of it can take up. It needs the recipe file and a melting scan (DSC) of the core:
+
+```bash
+fchem meso foam --water-reaction exhaust-limiting-reagent --loss-model co2-only \
+  --retained-co2-fraction 0 0 illustrative 'made up: all of it escapes' \
+  --whole-batch-at-foam 3 'everything is in the mixer before the rise' \
+  --core-dsc J/g-core 190 210 'made up' r1 \
+    efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef \
+    T-QUARANTINE melting 10 2 'made up: second heating' molecule CCCCCCCCCCCCCCCCCC \
+  --bound-pu --recipe crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml --batch-g 1000 \
+  --residual-water-g 0 0 illustrative 'made up: dry ingredients' \
+  --exclude surfactant 'no reactive groups' --exclude catalysts 'no reactive groups' \
+  --exclude mpcm 'closed capsules'
+```
+
+One kilogram of ingredients gives 973 to 980 g of foam. Each gram can take up 14.2 to 17.7 J while the core melts. The
+ranges come from the datasheets, the scan and the open question of which groups react first.
+
+The heat is an upper limit: every capsule survives and every core melts completely. It does not say how fast the foam takes
+the heat up. `3` is the step of the recipe's route in which the foam rises, counted from 0. The long number is the BLAKE3
+hash of the scan's file, here a placeholder. Leave out `--core-dsc` for a foam without capsules.
+
 ### How much of its cooling does a foam get back overnight?
 
 The core has to solidify before the foam can cool again. Solidifying gives off heat, the heat warms the foam, and a warmer
@@ -228,6 +253,60 @@ melting: if the surroundings take up too little heat to rule that out, the comma
 surroundings that warm up too, give them a heat capacity with `--bath-capacity-j-k`. `fchem meso coupled-recharge --help`
 lists the options, and the [guide](../docs/implementation/COUPLED_RECHARGE.md) explains the equations.
 
+### From the recipe to the next morning
+
+This command does both steps for a foam from its recipe file: what is left of the batch, and how much of its cooling is back
+after the night. No number has to be carried over by hand. The example casts a 100 g pad from the recipe above and leaves it
+under the same blanket:
+
+```bash
+fchem meso foam-coupled-recharge \
+  --population-binding mpcm fchem:ingredient:54ec90cb7f71cc39dd1fc5869330aa62bf041288c2693ed558b88a853637c3d0 2 \
+    'the whole pad, its core melted during the day' 'made up: it takes up the same heat in this cycle' \
+  --crystallization-dsc J/g-core 190 210 'made up' r1 \
+    cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd \
+    T-QUARANTINE crystallization 10 2 'made up: cooling after the second heating' molecule CCCCCCCCCCCCCCCCCC \
+  --crystallization-transfer 'made up: the scan holds for this night' \
+  --specific-sensible-capacity 1.4 1.6 illustrative 'made up' \
+  --sensible-capacity-assumption 'the same from 285 to 299 K' \
+  --physical-point 2.3 0.85 200 1.5 'one value from each range' \
+  --melting-share capsules 1 \
+  --initial-state fully-remelted --growth instantaneous --initial-temperature-k 295 295 illustrative 'made up' \
+  --temperature-domain 285 299 --melting-onset-k 300 300 illustrative 'made up' \
+  --relaxation-ratio 0.05 0.05 illustrative 'made up' --relaxation-limit 0.1 \
+  --thermal-assumption 'a thin pad has one temperature' \
+  --energy-allocation 'one kind of capsule' \
+  --class capsules 1 0.000005 0.000005 illustrative 'made up' 'intact and completely melted' \
+  --hazard capsules 0.000005 295 295 illustrative 'made up' 1 1 illustrative 'made up' 285 299 0.000001 0.00001 'the rate falls by a factor of e per kelvin' \
+  --volume-rate capsules 1/600 1/600 illustrative 'made up' \
+  --surface-rate capsules 0 0 illustrative 'left out' \
+  --nucleant-rate capsules 0 0 illustrative 'left out' \
+  --stage 'first hour' 3600 3600 illustrative 'made up' 295 295 illustrative room 0.2 0.2 illustrative 'made up: under a blanket' \
+  --stage 'rest of the night' 25200 25200 illustrative 'made up' 295 295 illustrative room 0.2 0.2 illustrative 'made up: under a blanket' \
+  --controls 60 0.000001 0.000001 0.000001 0.000001 1000000 \
+  --foam --water-reaction exhaust-limiting-reagent --loss-model co2-only \
+  --retained-co2-fraction 0 0 illustrative 'made up: all of it escapes' \
+  --whole-batch-at-foam 3 'everything is in the mixer before the rise' \
+  --core-dsc J/g-core 190 210 'made up' r1 \
+    efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef \
+    T-QUARANTINE melting 10 2 'made up: second heating' molecule CCCCCCCCCCCCCCCCCC \
+  --bound-pu --recipe crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml --batch-g 100 \
+  --residual-water-g 0 0 illustrative 'made up: dry ingredients' \
+  --exclude surfactant 'no reactive groups' --exclude catalysts 'no reactive groups' \
+  --exclude mpcm 'closed capsules'
+```
+
+The pad weighs 97.7 g and holds 7.76 g of core. After an hour 77.2% of the core is solid. Each gram of the pad can then take
+up 11.6 to 12.9 J when it is used again. By morning it is 15.1 to 16.7 J.
+
+`--physical-point` picks one case from the ranges: the grams of CO₂ that left, the core share, the heat of freezing and the
+specific heat. The command refuses a value that the recipe or a scan rules out. It also needs two scans of the core, one of
+melting and one of freezing, because the two heats can differ. The id after `mpcm` names the capsules. `fchem formulate recipe`
+prints it. If the core, the shell or the core share of the capsules changes, the old id is refused. Then check whether both
+scans still belong to these capsules: `fchem` only compares which molecule the core is made of. For a pad that you have
+weighed, use `--weighed-article RECIPE RECORD`. The [guide](../docs/implementation/RECIPE_COUPLED_RECHARGE.md) explains
+both forms.
+
 ### Compare recipes and check a service-life request
 
 ```bash
@@ -263,6 +342,24 @@ fchem compare sol crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu
 Here 95 to 99% of the scarcer groups have reacted, equally far in both batches. The first recipe keeps at most 0.66%
 loose material and the second 0.01 to 0.92%, so the order is open again. From the same lots, the second keeps more. The
 answer is `Estimated`, for an ideal network without loops.
+
+### When does it gel, if the datasheet gives only averages?
+
+A datasheet gives the average number of groups per molecule of a polyol, but not the kinds of molecule behind it. An average of
+3 can be a pure triol, or as many molecules with two groups as with four, and these gel at different conversions. This command
+covers every mixture that has the averages you state:
+
+```bash
+fchem network gel-range --input annex/fchem-rung-network/examples/inputs/ambiguity-gel.input
+```
+
+In this made-up example the first gel appears once 65.5 to 70.7% of the polyol's groups have reacted (`threshold.root`). At 70%
+the answer is `SomeMembers`: some of those mixtures have gelled and others have not. An assay that rules out the molecules with
+four groups would settle it. With the line `exclude | a | tetrol | an assay found none` only 70.7% remains.
+
+For your own ingredients copy the file. `fchem network gel-range --help` explains its lines. Name every kind of molecule that
+can be in there, because the answer covers no others. `group-ratio` counts the groups of `a` for each group of `b`: with the
+polyol as `a`, an index of 105 is `100/105`. The model has no loops, and a real batch with loops gels later.
 
 ### Read a tack test
 
@@ -301,6 +398,43 @@ This blend splits. The polymer keeps 22.4% plasticizer, and 22.6% of the volume 
 range such as `--chi 0.25..0.35` the bounds cover every value in it. They hold for the declared Flory-Huggins energy, not for
 a real blend, so the result is `Estimated`. The model has no crosslinks. A network holds less plasticizer than the same
 polymer without them.
+
+### What can leave a coating that has not cured completely?
+
+Ingredients that found no partner during the cure stay loose. They can move to the surface and make it sticky. From the
+recipe and the cure this command works out how much is loose, and how much of it leaves the film. The example is 300 g of a
+made-up two-part coating on 5.5 m², which gives a film of 50 µm, and 30 days:
+
+```bash
+fchem migrate recipe --film-basis retained-batch 'made up: nothing evaporates' \
+  --inventory-source 'the recipe and the cure below' --select-nominals \
+  --conversion 0.8 0.95 illustrative 'made up: share of the groups that have reacted' \
+  --functionality polyol 3 'a triol' --functionality isocyanate 3 'a trimer' \
+  --area-m2 5.5 --thickness-m 0.00005 --temperature-k 300 --time-s 2592000 \
+  --state cured --face top --fixed-domain 1 1 1 0 'does not swell' \
+  --model finite-slab --experiment-source 'made up: a cloth takes up all that arrives' \
+  --diffusion-semantics fick-mutual polymer mass-per-current-volume \
+  --network-bin polyol 3 loose-polyol 1/100000000000000000 1/1000000000000000 illustrative 'made up' \
+  --bin-support loose-polyol 290 310 0 100 cured 'made up' \
+  --bin-assumption loose-polyol 'moves as a whole molecule' 'no longer reacts' \
+  --network-bin isocyanate 3 loose-isocyanate 1/100000000000000000 1/1000000000000000 illustrative 'made up' \
+  --bin-support loose-isocyanate 290 310 0 100 cured 'made up' \
+  --bin-assumption loose-isocyanate 'moves as a whole molecule' 'no longer reacts' \
+  --bound-pu --recipe annex/fchem-rung-meso/tests/data/recipe-network-migration/illustrative-ratio.toml --batch-g 300 \
+  --residual-water-g 0 0 illustrative 'made up: dry ingredients'
+```
+
+If 80 to 95% of the groups have reacted, 0.015 to 1.6% of the film is loose. In 30 days 11 to 94% of that leaves. The range
+is so wide because the diffusion coefficient is only known to lie between 10⁻¹⁷ and 10⁻¹⁵ m²/s. Together that is 0.0009 to
+0.80 g from each square metre.
+
+Sweat or sunlight can break bonds again. To cut a tenth of them, add
+`--scission 0.1 0.1 illustrative 'made up' --scission-model uniform-independent-ab` before `--bound-pu`. Then it is
+0.031 to 3.0 g from each square metre.
+
+The cure, the diffusion coefficients and the broken bonds are inputs, and all of them are made up here. The cloth on the film
+takes up everything that arrives, so nothing else on the same film can take up more. `fchem` does not say whether the surface
+feels sticky.
 
 ### What is left in a film after washing and drying?
 
@@ -347,8 +481,8 @@ python3 planning/tools/fchem_mac.py
 
 A worker compiles the current commit for Apple silicon, and your Mac links the program. The script then asks it every
 recorded question. It puts the program where the command above would, but only if every answer matches the one recorded
-on Linux, byte for byte. Changes that you have not committed are not included. The build takes 12 to 33 minutes once a
-worker is free.
+on Linux, byte for byte. Changes that you have not committed are not included. The build takes about half an hour once a
+worker is free, and up to an hour on a slow one. With a long queue it can take hours until a worker is free.
 
 ## Check the examples
 
@@ -415,6 +549,7 @@ host math at the existing tolerances. They provide no cross-ISA replay guarantee
 | Chemical, trapped-entanglement and temporary plateau members | `network` with optional entanglement flags | Explicit linear-precursor contour fractions, sourced precursor plateau and junction constraint factor, matching dry-volume and thermal/frequency reference |
 | Random-bond scission and reverse gel | `j0_network -- --scission LOW HIGH`, `network` | Independent cleavage of initially formed A–B bonds; no hydrolysis kinetics inferred |
 | Conversion-dependent glass transition | `cure_tg` | Sourced DiBenedetto endpoint parameters and a declared single-phase applicability domain |
+| Gel conversion of two ingredients known only by averages | `ambiguity_gel`, `fchem network gel-range` | Every mixture of the declared kinds of molecule with the declared molar-mass and functionality moments; exact bounds, ideal network; one exact group ratio, no water |
 | Whether a mixture stays one phase | `phase_stability`, `migration::{phase_tpd, coexistence}` | Binary or ternary Flory–Huggins feed with declared segment counts and interactions; proves a split or global stability over their ranges, including splits a local spinodal check misses, or refuses `FCHEM-CLM-BOUND-UNPROVEN`; for two components, bounds on both phases and their shares of the volume |
 | Conductivity, thermal contact and cellular scaling | `thermal`, `foam_thermal`, `j0_thermal` | Each member preserves its declared regime and refuses unsupported extrapolation |
 | Population recharge and chronological memory | `recharge`, `recharge_history`, `j0_recharge` | Nucleation, finite growth, slow tails and prescribed thermal stages; no invented capsule-integrity estimate |
@@ -423,7 +558,7 @@ host math at the existing tolerances. They provide no cross-ISA replay guarantee
 | Recipe-bound coupled recharge and next-melt capacity | `recipe_coupled_recharge`, `pcm_coupled_inventory::PcmRecipeThermalInventory` | Prescribed or retained finite receiver; separate crystallization/melting DSC records; original recipe/weighing supports, conserved core exotherm, whole-article sensible capacity and independently allocated next-melt capacity; bound checkpoint continuation |
 | Recipe-bound available PCM melting capacity | `recipe_foam_recharge`, `j0_foam_recharge`, `pcm_inventory::BoundPcmRecharge` | User recipes, sourced population/stage cards, full formulation/capsule/DSC binding, total J and J/g final article, and original inventory retained across stages |
 | Species-resolved film release through depletion | `migration --model finite-slab`, `j0_network_migration --model finite-slab` | Constant mutual diffusion, one absorbing face and one sealed face, conserved bin inventories and constrained uncertainty |
-| User recipe to network, mobile inventory and film release | `recipe_network_migration` | Original physical batch and recipe/route identities; optional sourced random-scission state, explicit precursor maps, excluded-slot mobile/immobile accounting, supported mutual diffusion and shared sol uncertainty |
+| User recipe to network, mobile inventory and film release | `recipe_network_migration`, `fchem migrate recipe` | Original physical batch and recipe/route identities; optional sourced random-scission state, explicit precursor maps, excluded-slot mobile/immobile accounting, supported mutual diffusion and shared sol uncertainty |
 | User recipe to finite film profiles and contacting receivers | `recipe_film_migration` | Same original recipe/network/scission inventory; explicit selected profiles, both face boundaries, finite partition receivers and new external ingress; original support/source declarations cannot be overwritten |
 | Recipe-derived cleaner, wash, drying and renewed exposure histories | `recipe_film_history` | Original recipe and actual finite-film state retained; explicit receiver, boundary, temperature and D/Gamma phase changes; removed/retired/introduced mass closes on one ledger and advances share one attempt budget |
 | Wetting, receiver changes and subsequent drying | `film_history` with `--change-boundary` blocks | Actual film profile and flux history retained; retired liquid/sink/vapour material and introduced receiver charges close separately on both faces |

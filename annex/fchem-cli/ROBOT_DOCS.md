@@ -887,6 +887,45 @@ parameters.fully_cured_tg.scope
 The JSON output (--format json) has more detail.
 ```
 
+## `fchem network gel-range`
+
+The gel points that fit what a datasheet says about two ingredients.
+
+```text
+fchem network gel-range --input FILE|-
+```
+
+- **Claim class:** `Estimated`
+- **Regime:** equal reactivity, random A-B bonds, no loops; the document has to name every kind of molecule that can be present
+- **Uncertainty:** exact bounds over all those mixtures; the error of the model is not estimated
+- **Reads:** the files you name, or standard input for one that you name `-`
+- **Payload:** `schema`, `synthetic`, `input_mode`, `colour`, `admitted`, `grants`, `method`, `family_a`, `family_b`, `cartesian_premise`, `group_ratio`, `group_ratio_source`, `group_ratio_kind`, `f_w_a`, `f_w_b`, `branching_factor`, `threshold`, `maximum_conversion_a`, `threshold_reachable`, `positive_gel_at_maximum`, `query`, `run`, `input`
+- **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-IO-MWD-INVALID`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SOURCE-UNRESOLVED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
+
+```console
+$ fchem network gel-range --input annex/fchem-rung-network/examples/inputs/ambiguity-gel.input
+fchem network gel-range
+Estimated | not admitted | annex:fchem
+
+Passport: declared Estimated | form Absolute | domain not-checked | replay same-isa
+Not admitted because: NoAdmissionPath{annex:fchem}, NoCalibrationRecord{ideal-network}
+What would help: lab.sheet PROT-RHEO-01
+
+Regime: equal reactivity, random A-B bonds, no loops; the document has to name every kind of molecule that can be present
+Uncertainty: exact bounds over all those mixtures; the error of the model is not estimated
+
+threshold.kind           finite
+threshold.root           ≈0.654654, ≈0.707107
+maximum_conversion_a     1
+positive_gel_at_maximum  EveryMember
+query.conversion_a       ≈0.7
+query.positive_gel       SomeMembers
+f_w_a                    3, ≈3.33333
+f_w_b                    2, 2
+
+The JSON output (--format json) has more detail, also on: input_mode, admitted, method, family_a, family_b, cartesian_premise, group_ratio, group_ratio_source, group_ratio_kind, branching_factor, threshold (part), threshold_reachable, run, input
+```
+
 ## `fchem meso thermal`
 
 Composite conductivity bounds, effusivity and ideal contact temperature.
@@ -938,6 +977,48 @@ model.assumptions
   - positive constant constituent conductivities
   - independent declared input supports
   - no interface resistance, convection, radiation or phase transition
+```
+
+## `fchem meso foam`
+
+What a foam recipe weighs once its gas has left, and the most heat its capsules can take up.
+
+```text
+fchem meso foam --retained-co2-fraction ... [--core-dsc ...] [options] --bound-pu --recipe FILE ...
+```
+
+- **Claim class:** `Estimated`
+- **Regime:** all of the batch foams at once, water or isocyanate runs out, only CO2 leaves, every capsule survives and every core melts fully
+- **Uncertainty:** the stated ranges; heat that stays unused is not estimated
+- **Reads:** the files you name
+- **Payload:** `schema`, `ok`, `authority`, `scope`, `modeled_step`, `bound_pu`, `gas`, `composition`, `latent_budget`, `point`
+- **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
+
+```console
+$ fchem meso foam --water-reaction exhaust-limiting-reagent --loss-model co2-only --retained-co2-fraction 0 0 illustrative 'made up: all of it escapes' --whole-batch-at-foam 3 'everything is in the mixer before the rise' --core-dsc J/g-core 190 210 'made up' r1 efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef T-QUARANTINE melting 10 2 'made up: second heating' molecule CCCCCCCCCCCCCCCCCC --bound-pu --recipe crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml --batch-g 1000 --residual-water-g 0 0 illustrative 'made up: dry ingredients' --exclude surfactant 'no reactive groups' --exclude catalysts 'no reactive groups' --exclude mpcm 'closed capsules'
+fchem meso foam
+Estimated | not admitted | annex:fchem
+
+Passport: declared Estimated | form Absolute | domain not-checked | replay same-isa
+Not admitted because: NoAdmissionPath{annex:fchem}, NoCalibrationRecord{foam-gas-loss}, NoCalibrationRecord{capsule-survival}
+What would help: lab.sheet PROT-DSC-02
+
+Regime: all of the batch foams at once, water or isocyanate runs out, only CO2 leaves, every capsule survives and every core melts fully
+Uncertainty: the stated ranges; heat that stays unused is not estimated
+
+composition.marginals.final_mass        ≈973.241 to ≈980.04 g
+composition.marginals.capsule_fraction  ≈0.0931397 to ≈0.0937903
+composition.marginals.core_fraction     ≈0.0745117 to ≈0.0844113
+composition.marginals.shell_fraction    ≈0.00931397 to ≈0.0187581
+composition.marginals.matrix_fraction   ≈0.90621 to ≈0.90686
+gas.escaped_co2                         ≈19.9603 to ≈26.7588 g
+latent_budget.total_batch               ≈13874.6 to ≈17252 J
+latent_budget.per_final_mass            ≈14.1572 to ≈17.7264 J/g-final-article
+
+scope
+  - conditional arithmetic
+
+The JSON output (--format json) has more detail, also on: modeled_step, bound_pu, gas (part), composition (part), latent_budget (part)
 ```
 
 ## `fchem meso foam-thermal`
@@ -1127,6 +1208,52 @@ limitations
 The JSON output (--format json) has more detail, also on: kind, model_status, admitted, model, fraction_semantics, initial_state, physical_uncertainty_enclosure, numerical_error_scope, thermal_body, crystallization_energy, energy_allocation_assumption, classes, controls, stages (part)
 ```
 
+## `fchem meso foam-coupled-recharge`
+
+How much heat a foam can take up again after a night, from its recipe, with the heat of refreezing.
+
+```text
+fchem meso foam-coupled-recharge --population-binding ... --stage ... [options] --foam ... | ... --bath-capacity-j-k ... --contact-stage ... --foam ... | ... --balance-point ... --weighed-article RECIPE RECORD
+```
+
+- **Claim class:** `Estimated`
+- **Regime:** the applicability ranges the inputs declare; the command refuses outside them
+- **Uncertainty:** declared input ranges only; the error of the model is not estimated
+- **Reads:** the files you name
+- **Payload:** `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `source_documents_verified`, `scope`, `foam`, `binding`, `melting_dsc`, `crystallization_dsc`, `specific_sensible_capacity`, `selected_realization`, `thermal_inventory`, `coupled`, `stage_capacities`, `final_next_melt_capacity`, `numerical_scope`, `capsule_state`, `scope_limits`; `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `source_documents_verified`, `scope`, `foam`, `binding`, `melting_dsc`, `crystallization_dsc`, `specific_sensible_capacity`, `selected_realization`, `thermal_inventory`, `finite_bath`, `stage_capacities`, `final_next_melt_capacity`, `numerical_scope`, `capsule_state`, `scope_limits`; `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `source_documents_verified`, `recipe_blake3`, `weighing_record_blake3`, `origin`, `formulation_id`, `capsule_slot`, `capsule_id`, `composition`, `weighing`, `binding`, `melting_dsc`, `crystallization_dsc`, `specific_sensible_capacity`, `selected_realization`, `original_inventory`, `selected_inventory`, `coupled`, `stage_capacities`, `final_next_melt_capacity`, `capsule_integrity`, `retention_is_a_sourced_assumption`; `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `source_documents_verified`, `recipe_blake3`, `weighing_record_blake3`, `origin`, `formulation_id`, `capsule_slot`, `capsule_id`, `composition`, `weighing`, `binding`, `melting_dsc`, `crystallization_dsc`, `specific_sensible_capacity`, `selected_realization`, `original_inventory`, `selected_inventory`, `finite_bath`, `stage_capacities`, `final_next_melt_capacity`, `capsule_integrity`, `retention_is_a_sourced_assumption`; `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `scope`, `source`, `count`, `distinct`, `maximum_work`, `work_evaluations`, `capsule_slot`, `mean_capsule_fraction`, `stage_means`, `observations`; `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `scope`, `source`, `count`, `distinct`, `maximum_work`, `work_evaluations`, `capsule_slot`, `mean_capsule_fraction`, `receiver_scope`, `stage_means`, `observations`
+- **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-COMPOSITION`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-CAPSULE-INTEGRITY`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
+
+```console
+$ fchem meso foam-coupled-recharge --population-binding mpcm fchem:ingredient:54ec90cb7f71cc39dd1fc5869330aa62bf041288c2693ed558b88a853637c3d0 2 'the whole pad, its core melted during the day' 'made up: it takes up the same heat in this cycle' --crystallization-dsc J/g-core 190 210 'made up' r1 cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd T-QUARANTINE crystallization 10 2 'made up: cooling after the second heating' molecule CCCCCCCCCCCCCCCCCC --crystallization-transfer 'made up: the scan holds for this night' --specific-sensible-capacity 1.4 1.6 illustrative 'made up' --sensible-capacity-assumption 'the same from 285 to 299 K' --physical-point 2.3 0.85 200 1.5 'one value from each range' --melting-share capsules 1 --initial-state fully-remelted --growth instantaneous --initial-temperature-k 295 295 illustrative 'made up' --temperature-domain 285 299 --melting-onset-k 300 300 illustrative 'made up' --relaxation-ratio 0.05 0.05 illustrative 'made up' --relaxation-limit 0.1 --thermal-assumption 'a thin pad has one temperature' --energy-allocation 'one kind of capsule' --class capsules 1 0.000005 0.000005 illustrative 'made up' 'intact and completely melted' --hazard capsules 0.000005 295 295 illustrative 'made up' 1 1 illustrative 'made up' 285 299 0.000001 0.00001 'the rate falls by a factor of e per kelvin' --volume-rate capsules 1/600 1/600 illustrative 'made up' --surface-rate capsules 0 0 illustrative 'left out' --nucleant-rate capsules 0 0 illustrative 'left out' --stage 'first hour' 3600 3600 illustrative 'made up' 295 295 illustrative room 0.2 0.2 illustrative 'made up: under a blanket' --stage 'rest of the night' 25200 25200 illustrative 'made up' 295 295 illustrative room 0.2 0.2 illustrative 'made up: under a blanket' --controls 60 0.000001 0.000001 0.000001 0.000001 1000000 --foam --water-reaction exhaust-limiting-reagent --loss-model co2-only --retained-co2-fraction 0 0 illustrative 'made up: all of it escapes' --whole-batch-at-foam 3 'everything is in the mixer before the rise' --core-dsc J/g-core 190 210 'made up' r1 efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef T-QUARANTINE melting 10 2 'made up: second heating' molecule CCCCCCCCCCCCCCCCCC --bound-pu --recipe crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml --batch-g 100 --residual-water-g 0 0 illustrative 'made up: dry ingredients' --exclude surfactant 'no reactive groups' --exclude catalysts 'no reactive groups' --exclude mpcm 'closed capsules'
+fchem meso foam-coupled-recharge
+Estimated | not admitted | annex:fchem
+
+Passport: declared Estimated | form Absolute | domain inside-declared | replay same-isa
+Not admitted because: NoAdmissionPath{annex:fchem}, NoCalibrationRecord{capsule-crystallisation}
+What would help: lab.sheet PROT-DSC-60; lab.sheet PROT-DSC-02
+
+Regime: the applicability ranges the inputs declare; the command refuses outside them
+Uncertainty: declared input ranges only; the error of the model is not estimated
+
+selected_realization.final_mass_g  ≈97.7
+selected_realization.core_mass_g   ≈7.75885
+
+coupled.stages
+  label              temperature_k  crystallized_energy_fraction
+  first hour         ≈296.134       ≈0.771846
+  rest of the night  ≈295           1
+
+stage_capacities
+  label              elapsed_s  next_melt_capacity.available_total  next_melt_capacity.available_per_final_mass
+  first hour         3600       ≈1137.84 to ≈1257.61 J              ≈11.6463 to ≈12.8722 J/g-final-article
+  rest of the night  28800      ≈1474.18 to ≈1629.36 J              ≈15.0889 to ≈16.6772 J/g-final-article
+
+scope
+  - conditional selected recipe realization with common-temperature population feedback and separately allocated next-melt capacity
+
+The JSON output (--format json) has more detail, also on: admitted, model_status, source_documents_verified, foam, binding, melting_dsc, crystallization_dsc, specific_sensible_capacity, selected_realization (part), thermal_inventory, coupled (part), stage_capacities (part), final_next_melt_capacity, numerical_scope, capsule_state, scope_limits
+```
+
 ## `fchem meso foam-recharge`
 
 Melting capacity a foam recovers between uses, from its recipe.
@@ -1217,6 +1344,48 @@ phases
   component_1                 component_2                 share_of_volume
   ≈0.00718784 to ≈0.00718808  ≈0.992812                   ≈0.5
   ≈0.992812                   ≈0.00718784 to ≈0.00718808  ≈0.5
+```
+
+## `fchem migrate recipe`
+
+What a cure leaves loose in a film, and how much of it gets out.
+
+```text
+fchem migrate recipe --film-basis ... --conversion ... --network-bin ... [options] --bound-pu --recipe FILE ...
+```
+
+- **Claim class:** `Estimated`
+- **Regime:** equal reactivity, random A-B bonds, no loops; one sealed face, and one face where everything that arrives is taken up; no swelling, evaporation or reaction
+- **Uncertainty:** the stated ranges and the rounding; the error of the models is not estimated
+- **Reads:** the files you name
+- **Payload:** `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `arguments`, `bound_pu`, `physical_binding`, `network`, `mobile_inventory`, `transport`, `scope_limits`
+- **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-RUNG-DIFFUSION-KIND`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SOURCE-UNRESOLVED`, `FCHEM-RUNG-TRANSPORT-KINEMATICS`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
+
+```console
+$ fchem migrate recipe --film-basis retained-batch 'made up: nothing evaporates' --inventory-source 'the recipe and the cure below' --select-nominals --conversion 0.8 0.95 illustrative 'made up: share of the groups that have reacted' --functionality polyol 3 'a triol' --functionality isocyanate 3 'a trimer' --area-m2 5.5 --thickness-m 0.00005 --temperature-k 300 --time-s 2592000 --state cured --face top --fixed-domain 1 1 1 0 'does not swell' --model finite-slab --experiment-source 'made up: a cloth takes up all that arrives' --diffusion-semantics fick-mutual polymer mass-per-current-volume --network-bin polyol 3 loose-polyol 1/100000000000000000 1/1000000000000000 illustrative 'made up' --bin-support loose-polyol 290 310 0 100 cured 'made up' --bin-assumption loose-polyol 'moves as a whole molecule' 'no longer reacts' --network-bin isocyanate 3 loose-isocyanate 1/100000000000000000 1/1000000000000000 illustrative 'made up' --bin-support loose-isocyanate 290 310 0 100 cured 'made up' --bin-assumption loose-isocyanate 'moves as a whole molecule' 'no longer reacts' --bound-pu --recipe annex/fchem-rung-meso/tests/data/recipe-network-migration/illustrative-ratio.toml --batch-g 300 --residual-water-g 0 0 illustrative 'made up: dry ingredients'
+fchem migrate recipe
+Estimated | not admitted | annex:fchem
+
+Passport: declared Estimated | form Absolute | domain inside-declared | replay same-isa
+Not admitted because: NoAdmissionPath{annex:fchem}, NoCalibrationRecord{ideal-network}, NoCalibrationRecord{migrant-transport}
+What would help: lab.sheet PROT-SOL-01; lab.sheet PROT-MIG-01
+
+Regime: equal reactivity, random A-B bonds, no loops; one sealed face, and one face where everything that arrives is taken up; no swelling, evaporation or reaction
+Uncertainty: the stated ranges and the rounding; the error of the models is not estimated
+
+transport.accumulation_kg_m2                 ≈9.13693e-7 to ≈0.000798772 kg/m^2
+transport.transferred_mass                   ≈5.02531e-6 to ≈0.00439325 kg
+mobile_inventory.feasible_chemical_sol_mass  ≈4.37382e-5 to ≈0.0046875 kg
+physical_binding.batch_mass                  300 g
+network.regime                               gel-throughout
+network.scission.status                      absent
+
+transport.species
+  id                initial_mass                   fraction_transferred    transferred_mass
+  loose-isocyanate  ≈2.3239e-5 to ≈0.00249057 kg   ≈0.114895 to ≈0.937226  ≈2.67005e-6 to ≈0.00233422 kg
+  loose-polyol      ≈2.04992e-5 to ≈0.00219693 kg  ≈0.114895 to ≈0.937226  ≈2.35526e-6 to ≈0.00205902 kg
+
+The JSON output (--format json) has more detail, also on: model_status, admitted, arguments, bound_pu, physical_binding (part), network (part), mobile_inventory (part), transport (part), scope_limits
 ```
 
 ## `fchem migrate ledger`
@@ -2167,17 +2336,17 @@ description_changed        none
 | `FCHEM-CLM-SOURCE-DOUBLE-COUNT` | `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-SYNTHETIC-PROVENANCE` | `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-UNIT-SENSITIVITY` | `journey run` | The refusal carries the reason. |
-| `FCHEM-CLM-UNSTATED-UNCERTAINTY` | `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-recharge`, `migrate ledger`, `migrate film`, `decide touch contact`, `decide touch recharge`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
+| `FCHEM-CLM-UNSTATED-UNCERTAINTY` | `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `network gel-range`, `meso thermal`, `meso foam`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-coupled-recharge`, `meso foam-recharge`, `migrate recipe`, `migrate ledger`, `migrate film`, `decide touch contact`, `decide touch recharge`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-VERIFIER-DENY` | `journey run` | The refusal carries the reason. |
 | `FCHEM-CLM-VVREG-CAP` | `journey run` | The refusal carries the reason. |
 | `FCHEM-DATA-AXES-MISSING` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
 | `FCHEM-DATA-CIRCULAR-TARGET` | `journey run` | The refusal carries the reason. |
-| `FCHEM-DATA-COMPOSITION-ENCLOSURE` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
+| `FCHEM-DATA-COMPOSITION-ENCLOSURE` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam`, `meso foam-thermal`, `meso foam-coupled-recharge`, `meso foam-recharge`, `migrate recipe`, `journey run` | The refusal carries the reason. |
 | `FCHEM-DATA-EMIT-FAMILY-LIMIT` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
 | `FCHEM-DATA-EMIT-GRAMMAR` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
 | `FCHEM-DATA-EXTENSION-MISSING` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
 | `FCHEM-DATA-LINEAGE-AUDIT-MISSING` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
-| `FCHEM-DATA-MARGINAL-COMPOSITION` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
+| `FCHEM-DATA-MARGINAL-COMPOSITION` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam`, `meso foam-thermal`, `meso foam-coupled-recharge`, `meso foam-recharge`, `migrate recipe`, `journey run` | The refusal carries the reason. |
 | `FCHEM-DATA-PACK-RULE` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | Not in the catalogue yet. The refusal carries the reason. |
 | `FCHEM-DATA-POOLING-UNREGISTERED` | `journey run` | The refusal carries the reason. |
 | `FCHEM-DATA-RIGHTS-PURPOSE` | `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `journey run` | The refusal carries the reason. |
@@ -2200,45 +2369,45 @@ description_changed        none
 | `FCHEM-GYM-SCORING-TARGET` | `score`, `journey run` | A scoring rule not proper for the registered representation (CRPS on a quantile-only forecast; a probability score on a forecast that emitted none); a latent-property forecast scored directly against noisy observations without applying the registered measurement operator or error-corrected rule, or quantile-only convolution without a full distribution or bounds (§10.2; R6X review, ED-10); a population score or calibration claim from complete cases under outcome-dependent withdrawal, from capped IPCW without a valid bias bound, or from a cap applied to a zero-ascertainment subgroup (§10.2; fchem-vv scores, fchem-gym registry; R3X review, EP-12, EP-13; R6X review, ED-02). Decided by: Weighted interval score on the grid, or register a full distribution; bind ScoringTarget observation law or error-corrected rule; partial-identification bounds, uncapped/restricted IPCW or capped IPCW with tilted target or valid bias bound, or "conditional on ascertainment" |
 | `FCHEM-GYM-THRESHOLD-UNSET` | `decide touch joint`, `tack trace`, `tack panel` | Binary use of a bounds-only task; unaudited task; a foil-role assignment (by assignment ID in the frozen cohort, not by material; R3X review, EP-23) offered as a candidate; scored claim without null arms. Decided by: Owner ruling; task.audit; remove the control assignment, or submit a new candidate design with its own identity; add nulls |
 | `FCHEM-GYM-WITNESS-SCOPE` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
-| `FCHEM-ID-COMPOSITION-UNCLOSED` | `formula parse`, `formula reaction`, `formula balance`, `structure inspect`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `screen melting`, `journey run` | The refusal carries the reason. |
+| `FCHEM-ID-COMPOSITION-UNCLOSED` | `formula parse`, `formula reaction`, `formula balance`, `structure inspect`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `network gel-range`, `meso thermal`, `meso foam`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-coupled-recharge`, `meso foam-recharge`, `meso phase-stability`, `migrate recipe`, `migrate ledger`, `migrate film`, `screen melting`, `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-EQUIVALENCE-TRANSPORT` | `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-ESTIMAND-MISMATCH` | `compare index`, `compare gel`, `compare sol`, `compare latent`, `journey run` | The refusal carries the reason. |
-| `FCHEM-ID-FORMULA-SYNTAX` | `formula parse`, `formula reaction`, `formula balance`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `migrate ledger`, `migrate film`, `journey run` | The refusal carries the reason. |
+| `FCHEM-ID-FORMULA-SYNTAX` | `formula parse`, `formula reaction`, `formula balance`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam`, `meso foam-thermal`, `meso foam-coupled-recharge`, `meso foam-recharge`, `migrate recipe`, `migrate ledger`, `migrate film`, `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-HISTORY-MISMATCH` | `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-ISOTOPE-CONVENTION` | `structure inspect`, `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-JOINT-SUPPORT` | `journey run` | The refusal carries the reason. |
-| `FCHEM-ID-MISSING-AXIS` | `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-recharge`, `migrate ledger`, `migrate film`, `tack trace`, `tack panel`, `journey run` | The refusal carries the reason. |
+| `FCHEM-ID-MISSING-AXIS` | `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `network gel-range`, `meso thermal`, `meso foam`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-coupled-recharge`, `meso foam-recharge`, `migrate recipe`, `migrate ledger`, `migrate film`, `tack trace`, `tack panel`, `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-POOLED-METHOD` | `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-REFERENCE-SCOPE` | `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-SOURCE-AMBIGUOUS` | `compare index`, `compare gel`, `compare sol`, `compare latent`, `journey run` | The refusal carries the reason. |
 | `FCHEM-ID-STATE-REQUIRED` | `journey run` | The refusal carries the reason. |
-| `FCHEM-ID-UNKNOWN-COMPOSITION` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
-| `FCHEM-ID-UNKNOWN-ELEMENT` | `formula parse`, `formula reaction`, `formula balance`, `structure inspect`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `migrate ledger`, `migrate film`, `journey run` | The refusal carries the reason. |
+| `FCHEM-ID-UNKNOWN-COMPOSITION` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-coupled-recharge`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
+| `FCHEM-ID-UNKNOWN-ELEMENT` | `formula parse`, `formula reaction`, `formula balance`, `structure inspect`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam`, `meso foam-thermal`, `meso foam-coupled-recharge`, `meso foam-recharge`, `migrate recipe`, `migrate ledger`, `migrate film`, `journey run` | The refusal carries the reason. |
 | `FCHEM-IO-BIGSMILES-DESC` | `journey run` | The refusal carries the reason. |
 | `FCHEM-IO-GRAPH-SIZE-CAP` | `structure inspect`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
-| `FCHEM-IO-MWD-INVALID` | `journey run` | The refusal carries the reason. |
+| `FCHEM-IO-MWD-INVALID` | `network gel-range`, `journey run` | The refusal carries the reason. |
 | `FCHEM-IO-SCHEMA-INVALID` | all | Not in the catalogue yet. The refusal carries the reason. |
 | `FCHEM-IO-SMARTS-UNSUPPORTED` | `structure inspect`, `journey run` | The refusal carries the reason. |
 | `FCHEM-IO-SMILES-STEREO-AMBIG` | `structure inspect`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
 | `FCHEM-IO-SMILES-SYNTAX` | `structure inspect`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
 | `FCHEM-IO-SMILES-VALENCE` | `structure inspect`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
-| `FCHEM-NUM-NONFINITE` | `formula balance`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `score`, `journey run` | The refusal carries the reason. |
-| `FCHEM-NUM-OVERFLOW` | `formula parse`, `formula reaction`, `formula balance`, `structure inspect`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `decide touch joint`, `tack trace`, `tack panel`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `score`, `journey run` | The refusal carries the reason. |
-| `FCHEM-PROT-CAPSULE-INTEGRITY` | `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-recharge`, `journey run` | Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review). Decided by: The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series |
+| `FCHEM-NUM-NONFINITE` | `formula balance`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `network gel-range`, `meso thermal`, `meso foam`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-coupled-recharge`, `meso foam-recharge`, `meso phase-stability`, `migrate recipe`, `migrate ledger`, `migrate film`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `score`, `journey run` | The refusal carries the reason. |
+| `FCHEM-NUM-OVERFLOW` | `formula parse`, `formula reaction`, `formula balance`, `structure inspect`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `network gel-range`, `meso thermal`, `meso foam`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-coupled-recharge`, `meso foam-recharge`, `meso phase-stability`, `migrate recipe`, `migrate ledger`, `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `decide touch joint`, `tack trace`, `tack panel`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `score`, `journey run` | The refusal carries the reason. |
+| `FCHEM-PROT-CAPSULE-INTEGRITY` | `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-coupled-recharge`, `meso foam-recharge`, `journey run` | Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review). Decided by: The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series |
 | `FCHEM-PROT-EXTRACT-UNDEFINED` | `tack trace`, `tack panel`, `journey run` | Condition outside the card's box; rule undefined on the trace. Decided by: Admitted condition; new card or task |
 | `FCHEM-PROT-NO-CONDITIONING` | `journey run` | "Conformant" without a pinned licensed edition; card edited after first run; missing representation field or conditioning. Decided by: InspiredBy; new id; supply the field |
 | `FCHEM-PROT-SCALE-SEPARATION` | `meso thermal`, `meso foam-thermal`, `journey run` | Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review). Decided by: The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series |
 | `FCHEM-PROT-SUPERCOOL-UNMODELLED` | `decide touch recharge`, `decide touch joint` | Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review). Decided by: The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series |
-| `FCHEM-PROT-TAIL-UNBOUNDED` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam-thermal`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
-| `FCHEM-RUNG-DIFFUSION-KIND` | `migrate film`, `journey run` | The refusal carries the reason. |
+| `FCHEM-PROT-TAIL-UNBOUNDED` | `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `meso foam`, `meso foam-thermal`, `meso foam-coupled-recharge`, `meso foam-recharge`, `migrate recipe`, `journey run` | The refusal carries the reason. |
+| `FCHEM-RUNG-DIFFUSION-KIND` | `migrate recipe`, `migrate film`, `journey run` | The refusal carries the reason. |
 | `FCHEM-RUNG-ENDPOINT` | `meso thermal`, `meso foam-thermal`, `journey run` | The refusal carries the reason. |
-| `FCHEM-RUNG-OUT-OF-DOMAIN` | `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-recharge`, `meso phase-stability`, `migrate ledger`, `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `decide touch joint`, `journey run` | The refusal carries the reason. |
+| `FCHEM-RUNG-OUT-OF-DOMAIN` | `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `network gel-range`, `meso thermal`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-coupled-recharge`, `meso foam-recharge`, `meso phase-stability`, `migrate recipe`, `migrate ledger`, `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `decide touch joint`, `journey run` | The refusal carries the reason. |
 | `FCHEM-RUNG-PLATEAU-PREMISE` | `compare gel`, `compare sol`, `network`, `migrate ledger`, `migrate film`, `journey run` | The refusal carries the reason. |
-| `FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED` | `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
+| `FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED` | `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-coupled-recharge`, `meso foam-recharge`, `journey run` | The refusal carries the reason. |
 | `FCHEM-RUNG-SLOT-SEMANTICS` | `compare gel`, `compare sol`, `network`, `network cure-tg`, `migrate ledger`, `migrate film`, `journey run` | The refusal carries the reason. |
-| `FCHEM-RUNG-SOURCE-UNRESOLVED` | `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `decide touch joint`, `journey run` | The refusal carries the reason. |
+| `FCHEM-RUNG-SOURCE-UNRESOLVED` | `network gel-range`, `migrate recipe`, `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `decide touch joint`, `journey run` | The refusal carries the reason. |
 | `FCHEM-RUNG-SPINODAL-UNREGULARIZED` | `meso phase-stability`, `migrate film`, `journey run` | The refusal carries the reason. |
-| `FCHEM-RUNG-TRANSPORT-KINEMATICS` | `migrate film`, `journey run` | The refusal carries the reason. |
+| `FCHEM-RUNG-TRANSPORT-KINEMATICS` | `migrate recipe`, `migrate film`, `journey run` | The refusal carries the reason. |
 | `FCHEM-SUB-CAMPAIGN-UNAPPROVED` | `journey run` | The refusal carries the reason. |
 | `FCHEM-SUB-CHECKPOINT-MISMATCH` | `journey run` | The refusal carries the reason. |
 | `FCHEM-SUB-HOST-UNQUALIFIED` | `journey run` | The refusal carries the reason. |

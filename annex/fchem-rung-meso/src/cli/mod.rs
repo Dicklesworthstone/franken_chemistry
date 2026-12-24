@@ -15,7 +15,9 @@ pub mod pcm_fixture;
 pub mod phase_stability;
 pub mod recharge;
 pub mod recharge_history;
+pub mod recipe_coupled_recharge;
 pub mod recipe_foam_recharge;
+pub mod recipe_network_migration;
 pub mod thermal;
 pub mod visco_pcm_b;
 

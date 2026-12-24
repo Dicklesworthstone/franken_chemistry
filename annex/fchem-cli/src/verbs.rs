@@ -104,6 +104,14 @@ const NETWORK: Explicits = Explicits {
     stopping_policy: ONCE,
 };
 
+const GEL_RANGE: Explicits = Explicits {
+    population: "every mixture of the declared kinds of molecule that has the declared averages",
+    protocol: "averages from a datasheet or an assay, as the document states them",
+    regime: "equal reactivity, random A-B bonds, no loops; the document has to name every kind of molecule that can be present",
+    uncertainty: "exact bounds over all those mixtures; the error of the model is not estimated",
+    stopping_policy: ONCE,
+};
+
 const COMPARE: Explicits = Explicits {
     population: "the two batches the files describe",
     protocol: "the commanded masses and datasheet ranges in the files",
@@ -131,6 +139,14 @@ const COMPARE_LATENT: Explicits = Explicits {
     ..COMPARE
 };
 
+const FOAM: Explicits = Explicits {
+    population: "the one batch the recipe describes",
+    protocol: "the commanded masses, the declared share of CO2 that stays, and the DSC heat on the command line",
+    regime: "all of the batch foams at once, water or isocyanate runs out, only CO2 leaves, every capsule survives and every core melts fully",
+    uncertainty: "the stated ranges; heat that stays unused is not estimated",
+    stopping_policy: ONCE,
+};
+
 const MESO: Explicits = Explicits {
     population: "the one specimen or capsule population the inputs describe",
     protocol: "declared properties and histories, with their sources in the payload",
@@ -144,6 +160,14 @@ const MIGRATE: Explicits = Explicits {
     protocol: "declared extents and transport properties, not measured ones",
     regime: "molar bookkeeping of declared transitions; no rate is predicted from chemistry",
     uncertainty: "exact balances for the ledger, numerical bounds for film transport; the error of the model is not estimated",
+    stopping_policy: ONCE,
+};
+
+const MIGRATE_RECIPE: Explicits = Explicits {
+    population: "the one batch the recipe describes, all of it in one film",
+    protocol: "a declared conversion and declared diffusion coefficients, not measured ones",
+    regime: "equal reactivity, random A-B bonds, no loops; one sealed face, and one face where everything that arrives is taken up; no swelling, evaporation or reaction",
+    uncertainty: "the stated ranges and the rounding; the error of the models is not estimated",
     stopping_policy: ONCE,
 };
 
@@ -269,6 +293,8 @@ const WEIGHING_FILE: &str =
 const OTHER_RECIPE_FILE: &str = "annex/fchem-cli/examples/inputs/illustrative-2k-pu-index-108.toml";
 const SAVED_RESULT: &str = "annex/fchem-cli/examples/results/propane-combustion.json";
 const FOAM_FILE: &str = "crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml";
+const COATING_FILE: &str =
+    "annex/fchem-rung-meso/tests/data/recipe-network-migration/illustrative-ratio.toml";
 const PAD_FILE: &str = "data/journeys/j-a-01-touch/recipes/known-answer.toml";
 const TWO_FILES: &[FileArg] = &[FileArg::At(0), FileArg::At(1)];
 const COMPARE_SHOWS: &[&str] = &[
@@ -308,6 +334,8 @@ const TACK_PLAN: &str = "annex/fchem-durability/examples/inputs/tack-panel/panel
 const TACK_A_WET: &str = "annex/fchem-durability/examples/inputs/tack-panel/a-wet.tack";
 const TACK_A_DRY: &str = "annex/fchem-durability/examples/inputs/tack-panel/a-dry.tack";
 const TACK_B_WET: &str = "annex/fchem-durability/examples/inputs/tack-panel/b-wet.tack";
+
+const POLYOL_FILE: &str = "annex/fchem-rung-network/examples/inputs/ambiguity-gel.input";
 
 const RECIPE_FLAG: &[FileArg] = &[FileArg::After("--recipe", 1)];
 
@@ -566,6 +594,31 @@ pub const VERBS: &[Verb] = &[
         residuals: None,
     },
     Verb {
+        path: &["network", "gel-range"],
+        usage: "fchem network gel-range --input FILE|-",
+        summary: "The gel points that fit what a datasheet says about two ingredients",
+        example: &["--input", POLYOL_FILE],
+        class: ClaimClass::Estimated,
+        explicits: GEL_RANGE,
+        stamp: p::GEL_RANGE,
+        schema: include_str!("../schemas/network-gel-range.schema.json"),
+        files: &[FileArg::After("--input", 1)],
+        stdin: true,
+        shows: &[
+            "threshold.kind",
+            "threshold.root",
+            "threshold.root_lower_enclosure",
+            "maximum_conversion_a",
+            "positive_gel_at_maximum",
+            "query.conversion_a",
+            "query.positive_gel",
+            "f_w_a",
+            "f_w_b",
+        ],
+        run: c::network_gel_range,
+        residuals: None,
+    },
+    Verb {
         path: &["meso", "thermal"],
         usage: "fchem meso thermal conductivity|properties|contact|cellular [options]",
         summary: "Composite conductivity bounds, effusivity and ideal contact temperature",
@@ -583,6 +636,38 @@ pub const VERBS: &[Verb] = &[
         stdin: false,
         shows: &[],
         run: c::meso_thermal,
+        residuals: None,
+    },
+    Verb {
+        path: &["meso", "foam"],
+        usage: "fchem meso foam --retained-co2-fraction ... [--core-dsc ...] [options] --bound-pu --recipe FILE ...",
+        summary: "What a foam recipe weighs once its gas has left, and the most heat its capsules can take up",
+        example: &[
+            "--water-reaction", "exhaust-limiting-reagent", "--loss-model", "co2-only",
+            "--retained-co2-fraction", "0", "0", "illustrative", "made up: all of it escapes",
+            "--whole-batch-at-foam", "3", "everything is in the mixer before the rise",
+            "--core-dsc", "J/g-core", "190", "210", "made up", "r1",
+            "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
+            "T-QUARANTINE", "melting", "10", "2", "made up: second heating", "molecule", "CCCCCCCCCCCCCCCCCC",
+            "--bound-pu", "--recipe", FOAM_FILE, "--batch-g", "1000",
+            "--residual-water-g", "0", "0", "illustrative", "made up: dry ingredients",
+            "--exclude", "surfactant", "no reactive groups", "--exclude", "catalysts", "no reactive groups",
+            "--exclude", "mpcm", "closed capsules",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: FOAM,
+        stamp: p::FOAM,
+        schema: include_str!("../schemas/meso-foam.schema.json"),
+        files: RECIPE_FLAG,
+        stdin: false,
+        shows: &[
+            "composition.marginals",
+            "gas.escaped_co2",
+            "latent_budget.total_batch",
+            "latent_budget.per_final_mass",
+            "point",
+        ],
+        run: c::meso_foam,
         residuals: None,
     },
     Verb {
@@ -808,6 +893,66 @@ pub const VERBS: &[Verb] = &[
         residuals: None,
     },
     Verb {
+        path: &["meso", "foam-coupled-recharge"],
+        usage: "fchem meso foam-coupled-recharge --population-binding ... --stage ... [options] --foam ... | ... --bath-capacity-j-k ... --contact-stage ... --foam ... | ... --balance-point ... --weighed-article RECIPE RECORD",
+        summary: "How much heat a foam can take up again after a night, from its recipe, with the heat of refreezing",
+        example: &[
+            "--population-binding", "mpcm", "fchem:ingredient:54ec90cb7f71cc39dd1fc5869330aa62bf041288c2693ed558b88a853637c3d0", "2", "the whole pad, its core melted during the day", "made up: it takes up the same heat in this cycle",
+            "--crystallization-dsc", "J/g-core", "190", "210", "made up", "r1", "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd", "T-QUARANTINE", "crystallization", "10", "2", "made up: cooling after the second heating", "molecule", "CCCCCCCCCCCCCCCCCC",
+            "--crystallization-transfer", "made up: the scan holds for this night",
+            "--specific-sensible-capacity", "1.4", "1.6", "illustrative", "made up",
+            "--sensible-capacity-assumption", "the same from 285 to 299 K",
+            "--physical-point", "2.3", "0.85", "200", "1.5", "one value from each range",
+            "--melting-share", "capsules", "1",
+            "--initial-state", "fully-remelted",
+            "--growth", "instantaneous",
+            "--initial-temperature-k", "295", "295", "illustrative", "made up",
+            "--temperature-domain", "285", "299",
+            "--melting-onset-k", "300", "300", "illustrative", "made up",
+            "--relaxation-ratio", "0.05", "0.05", "illustrative", "made up",
+            "--relaxation-limit", "0.1",
+            "--thermal-assumption", "a thin pad has one temperature",
+            "--energy-allocation", "one kind of capsule",
+            "--class", "capsules", "1", "0.000005", "0.000005", "illustrative", "made up", "intact and completely melted",
+            "--hazard", "capsules", "0.000005", "295", "295", "illustrative", "made up", "1", "1", "illustrative", "made up", "285", "299", "0.000001", "0.00001", "the rate falls by a factor of e per kelvin",
+            "--volume-rate", "capsules", "1/600", "1/600", "illustrative", "made up",
+            "--surface-rate", "capsules", "0", "0", "illustrative", "left out",
+            "--nucleant-rate", "capsules", "0", "0", "illustrative", "left out",
+            "--stage", "first hour", "3600", "3600", "illustrative", "made up", "295", "295", "illustrative", "room", "0.2", "0.2", "illustrative", "made up: under a blanket",
+            "--stage", "rest of the night", "25200", "25200", "illustrative", "made up", "295", "295", "illustrative", "room", "0.2", "0.2", "illustrative", "made up: under a blanket",
+            "--controls", "60", "0.000001", "0.000001", "0.000001", "0.000001", "1000000",
+            "--foam", "--water-reaction", "exhaust-limiting-reagent", "--loss-model", "co2-only",
+            "--retained-co2-fraction", "0", "0", "illustrative", "made up: all of it escapes",
+            "--whole-batch-at-foam", "3", "everything is in the mixer before the rise",
+            "--core-dsc", "J/g-core", "190", "210", "made up", "r1", "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef", "T-QUARANTINE", "melting", "10", "2", "made up: second heating", "molecule", "CCCCCCCCCCCCCCCCCC",
+            "--bound-pu", "--recipe", FOAM_FILE, "--batch-g", "100",
+            "--residual-water-g", "0", "0", "illustrative", "made up: dry ingredients",
+            "--exclude", "surfactant", "no reactive groups", "--exclude", "catalysts", "no reactive groups",
+            "--exclude", "mpcm", "closed capsules",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: MESO,
+        stamp: p::RECHARGE,
+        schema: include_str!("../schemas/meso-foam-coupled-recharge.schema.json"),
+        files: &[
+            FileArg::After("--recipe", 1),
+            FileArg::After("--weighed-article", 1),
+            FileArg::After("--weighed-article", 2),
+        ],
+        stdin: false,
+        shows: &[
+            "selected_realization.final_mass_g",
+            "selected_realization.article_mass_g",
+            "selected_realization.core_mass_g",
+            "coupled.stages[label, temperature_k, crystallized_energy_fraction]",
+            "finite_bath.coupled.stages[label, bath_temperature_k, specimen.temperature_k, specimen.crystallized_energy_fraction]",
+            "stage_capacities[label, elapsed_s, next_melt_capacity.available_total, next_melt_capacity.available_per_final_mass]",
+            "stage_means[label, elapsed_s, temperature, available_total, available_per_final_mass]",
+        ],
+        run: c::meso_foam_coupled_recharge,
+        residuals: None,
+    },
+    Verb {
         path: &["meso", "foam-recharge"],
         usage: "fchem meso foam-recharge --illustrative | fchem meso foam-recharge [options] --foam ... | ... --weighed-article RECIPE RECORD",
         summary: "Melting capacity a foam recovers between uses, from its recipe",
@@ -852,6 +997,46 @@ pub const VERBS: &[Verb] = &[
         stdin: false,
         shows: &[],
         run: c::meso_phase_stability,
+        residuals: None,
+    },
+    Verb {
+        path: &["migrate", "recipe"],
+        usage: "fchem migrate recipe --film-basis ... --conversion ... --network-bin ... [options] --bound-pu --recipe FILE ...",
+        summary: "What a cure leaves loose in a film, and how much of it gets out",
+        example: &[
+            "--film-basis", "retained-batch", "made up: nothing evaporates",
+            "--inventory-source", "the recipe and the cure below", "--select-nominals",
+            "--conversion", "0.8", "0.95", "illustrative", "made up: share of the groups that have reacted",
+            "--functionality", "polyol", "3", "a triol", "--functionality", "isocyanate", "3", "a trimer",
+            "--area-m2", "5.5", "--thickness-m", "0.00005", "--temperature-k", "300", "--time-s", "2592000",
+            "--state", "cured", "--face", "top", "--fixed-domain", "1", "1", "1", "0", "does not swell",
+            "--model", "finite-slab", "--experiment-source", "made up: a cloth takes up all that arrives",
+            "--diffusion-semantics", "fick-mutual", "polymer", "mass-per-current-volume",
+            "--network-bin", "polyol", "3", "loose-polyol", "1/100000000000000000", "1/1000000000000000", "illustrative", "made up",
+            "--bin-support", "loose-polyol", "290", "310", "0", "100", "cured", "made up",
+            "--bin-assumption", "loose-polyol", "moves as a whole molecule", "no longer reacts",
+            "--network-bin", "isocyanate", "3", "loose-isocyanate", "1/100000000000000000", "1/1000000000000000", "illustrative", "made up",
+            "--bin-support", "loose-isocyanate", "290", "310", "0", "100", "cured", "made up",
+            "--bin-assumption", "loose-isocyanate", "moves as a whole molecule", "no longer reacts",
+            "--bound-pu", "--recipe", COATING_FILE, "--batch-g", "300",
+            "--residual-water-g", "0", "0", "illustrative", "made up: dry ingredients",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: MIGRATE_RECIPE,
+        stamp: p::MIGRATE_RECIPE,
+        schema: include_str!("../schemas/migrate-recipe.schema.json"),
+        files: RECIPE_FLAG,
+        stdin: false,
+        shows: &[
+            "transport.accumulation_kg_m2",
+            "transport.transferred_mass",
+            "transport.species[id, initial_mass, fraction_transferred, transferred_mass]",
+            "mobile_inventory.feasible_chemical_sol_mass",
+            "physical_binding.batch_mass",
+            "network.regime",
+            "network.scission.status",
+        ],
+        run: c::migrate_recipe,
         residuals: None,
     },
     Verb {

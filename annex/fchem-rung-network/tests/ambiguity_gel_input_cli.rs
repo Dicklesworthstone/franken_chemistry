@@ -3,11 +3,9 @@
 //! The companion process check exercises an already built command with stdin,
 //! bounded reads and strict JSON decoding. No test nests a Cargo invocation.
 
-#[allow(dead_code)]
-#[path = "../examples/ambiguity_gel.rs"]
-mod command;
-
 use std::io::Cursor;
+
+use fchem_rung_network::cli::ambiguity_gel as command;
 
 const DOCUMENT: &str = include_str!("../examples/inputs/ambiguity-gel.input");
 const FILE: &str = concat!(

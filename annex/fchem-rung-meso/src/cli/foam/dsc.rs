@@ -1,7 +1,7 @@
 //! Optional calorimetry input to the foam command.
 
 use super::bound_pu::design::{
-    ingredient_json, invalid, pcm_component, spec_revision, string, take, tier,
+    ingredient_json, invalid, pcm_component, spec_revision, string, take, tier, whole,
 };
 use super::bound_pu::pu::quantity;
 use fchem_elements::{Rational, RationalInterval, Result};
@@ -36,9 +36,7 @@ pub(super) fn parse(arguments: &[String], cursor: &mut usize) -> Result<CoreDscC
     let scan = DscScan {
         branch,
         scan_rate_k_per_min: f[8].parse()?,
-        cycle_index: f[9]
-            .parse()
-            .map_err(|_| invalid("DSC cycle must be a nonnegative integer within u32"))?,
+        cycle_index: whole(&f[9], "the cycle of --core-dsc")?,
         thermal_history: f[10].clone(),
     };
     let core = pcm_component(arguments, cursor)?;

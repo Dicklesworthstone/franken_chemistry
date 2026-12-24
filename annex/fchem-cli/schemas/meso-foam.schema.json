@@ -1,0 +1,148 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/meso-foam.schema.json",
+ "title": "fchem meso foam",
+ "type": "object",
+ "properties": {"command": {"const": ["meso", "foam"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-DATA-COMPOSITION-ENCLOSURE", "FCHEM-DATA-MARGINAL-COMPOSITION",
+       "FCHEM-ID-COMPOSITION-UNCLOSED", "FCHEM-ID-FORMULA-SYNTAX", "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-ID-UNKNOWN-ELEMENT", "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-TAIL-UNBOUNDED", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [{"type": "null"}, {"title": "the command's own refusal", "type": "object", "properties": {}}]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "ok", "authority", "scope", "modeled_step", "bound_pu", "gas", "composition", "latent_budget",
+       "point"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.foam.v1"},
+       "ok": {"const": true},
+       "authority": {"type": "string"},
+       "scope": {"type": "string"},
+       "modeled_step": {
+        "type": "object",
+        "properties": {
+         "operation_index_zero_based": {"type": ["number", "null"]},
+         "stream": {"type": ["string", "null"]},
+         "mass_basis": {"type": ["string", "null"]},
+         "whole_batch_binding": {"type": ["object", "null"]}
+        }
+       },
+       "bound_pu": {
+        "type": "object",
+        "properties": {
+         "schema": {"type": ["string", "null"]},
+         "ok": {"type": ["boolean", "null"]},
+         "scope": {"type": ["string", "null"]},
+         "authority": {"type": ["string", "null"]},
+         "design": {"type": ["object", "null"]},
+         "expected_formulation": {"type": ["string", "null"]},
+         "batch_mass_g": {"type": ["string", "null"]},
+         "slot_masses_g": {"type": ["object", "null"]},
+         "isocyanate_slot": {"type": ["string", "null"]},
+         "target_index": {"type": ["string", "null"]},
+         "acid_convention": {"type": ["string", "null"]},
+         "exclusions": {"type": ["object", "null"]},
+         "commanded_water_mass_g": {"type": ["string", "null"]},
+         "water_receipt": {"type": ["object", "null"]},
+         "supplied_isocyanate_mass_g": {"type": ["string", "null"]},
+         "required_isocyanate_mass": {"type": ["object", "null"]},
+         "supplied_index": {"type": ["object", "null"]},
+         "supplied_index_receipt": {"type": ["object", "null"]},
+         "kernel_receipts": {"type": ["array", "null"]}
+        }
+       },
+       "gas": {
+        "type": "object",
+        "properties": {
+         "water_reaction": {"type": ["string", "null"]},
+         "loss_model": {"type": ["string", "null"]},
+         "retained_co2_fraction": {"type": ["object", "null"]},
+         "supplied_nco": {"type": ["object", "null"]},
+         "nonwater_demand": {"type": ["object", "null"]},
+         "water_extent": {"type": ["object", "null"]},
+         "generated_co2": {"type": ["object", "null"]},
+         "retained_co2": {"type": ["object", "null"]},
+         "escaped_co2": {"type": ["object", "null"]},
+         "generation_receipt": {"type": ["object", "null"]}
+        }
+       },
+       "composition": {
+        "type": "object",
+        "properties": {
+         "basis": {"type": ["string", "null"]},
+         "capsule_slot": {"type": ["string", "null"]},
+         "feed_mass_g": {"type": ["string", "null"]},
+         "capsule_mass_g": {"type": ["string", "null"]},
+         "joint_support": {"type": ["object", "null"]},
+         "enclosure": {"type": ["object", "null"]},
+         "marginals": {"type": ["object", "null"]}
+        }
+       },
+       "latent_budget": {
+        "description": "Null without --core-dsc.",
+        "type": ["object", "null"],
+        "properties": {
+         "observable": {"type": ["string", "null"]},
+         "authority": {"type": ["string", "null"]},
+         "assumptions": {"type": ["array", "null"]},
+         "core": {"type": ["object", "null"]},
+         "card": {"type": ["object", "null"]},
+         "total_batch": {"type": ["object", "null"]},
+         "per_final_mass": {"type": ["object", "null"]},
+         "point": {"type": ["object", "null"]},
+         "joint_segment": {"type": ["object", "null"]}
+        }
+       },
+       "point": {
+        "description": "Null without --point and --reaction-point.",
+        "type": ["object", "null"],
+        "properties": {
+         "escaped_co2_g": {"type": ["string", "null"]},
+         "capsule_core_share": {"type": ["string", "null"]},
+         "final_mass_g": {"type": ["string", "null"]},
+         "core_mass_g": {"type": ["string", "null"]},
+         "shell_mass_g": {"type": ["string", "null"]},
+         "matrix_mass_g": {"type": ["string", "null"]},
+         "capsule_fraction": {"type": ["string", "null"]},
+         "core_fraction": {"type": ["string", "null"]},
+         "shell_fraction": {"type": ["string", "null"]},
+         "matrix_fraction": {"type": ["string", "null"]},
+         "reaction": {"type": ["object", "null"]}
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

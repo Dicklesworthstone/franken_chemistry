@@ -4,6 +4,7 @@ The staged `recipe_network_migration` command connects a user-supplied `fchem.re
 binding, ideal step-growth network statistics, a sourced mobile inventory and species-resolved release into a
 perfect sink. It retains the original recipe, ingredient cards, formulation/candidate identities, process route
 and physical batch. The same path accepts a recipe on stdin.
+`fchem migrate recipe` takes the same arguments, but reads the recipe from a file only.
 
 Every transport assignment and physical premise is explicit. Results remain **Estimated and unadmitted**.
 

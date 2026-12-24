@@ -2,7 +2,7 @@
 
 use std::collections::BTreeMap;
 
-use super::bound_pu::design::{invalid, missing, string, take};
+use super::bound_pu::design::{invalid, missing, string, take, whole};
 use super::bound_pu::pu::{origin, quantity};
 use super::bound_pu::{set_once, sourced};
 use fchem_elements::{Rational, Result};
@@ -11,6 +11,8 @@ use fchem_rung_network::bound::{
     BoundNetwork, FunctionalityBin, FunctionalityProfile, NetworkBinding, WaterNetworkModel,
     compile_bound_network, compile_bound_network_at_nominals,
 };
+
+const FUNCTIONALITY: &str = "functionality (0 to 64)";
 
 pub const HELP: &[&str] = &[
     "--conversion LOW HIGH KIND SOURCE (fraction of active-H groups reacted)",
@@ -58,9 +60,7 @@ impl NetworkArgs {
             )?,
             "--functionality" => {
                 let fields = take(arguments, cursor, 3, flag)?;
-                let count = fields[1]
-                    .parse()
-                    .map_err(|_| invalid("functionality must be an integer in 0..=64"))?;
+                let count = whole(&fields[1], FUNCTIONALITY)?;
                 insert(
                     &mut self.functionality,
                     &fields[0],
@@ -69,9 +69,7 @@ impl NetworkArgs {
             }
             "--functionality-mixture" => {
                 let fields = take(arguments, cursor, 3, flag)?;
-                let count = fields[1]
-                    .parse::<usize>()
-                    .map_err(|_| invalid("bin count must be in 1..=65"))?;
+                let count: usize = whole(&fields[1], "the number of bins (1 to 65)")?;
                 if !(1..=65).contains(&count) {
                     return Err(invalid("bin count must be in 1..=65"));
                 }
@@ -81,9 +79,7 @@ impl NetworkArgs {
                     .iter()
                     .map(|bin| {
                         Ok(FunctionalityBin {
-                            functionality: bin[0].parse().map_err(|_| {
-                                invalid("functionality must be an integer in 0..=64")
-                            })?,
+                            functionality: whole(&bin[0], FUNCTIONALITY)?,
                             number_fraction: bin[1].parse()?,
                             mass_fraction: bin[2].parse()?,
                         })

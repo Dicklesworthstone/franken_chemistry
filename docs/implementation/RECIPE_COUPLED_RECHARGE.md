@@ -43,6 +43,7 @@ Every material and kinetic value in this control is explicitly synthetic. The
 DSC records exercise the caller-declared measurement-card API; no physical DSC
 measurement was acquired or authenticated. Success emits one valid JSON record
 with schema `fchem.recipe-coupled-recharge.v1`. Typed refusals exit 2.
+`fchem meso foam-coupled-recharge` takes the same arguments and gives the same record, but it does not read standard input.
 
 The physical batch is the recipe's complete final article after its declared
 CO2 loss. The control selects zero escaped CO2, a capsule core share of 0.85,

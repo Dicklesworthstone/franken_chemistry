@@ -207,7 +207,12 @@ fn prepare_input(
                     temperature_tolerance_k: n(2)?,
                     fraction_tolerance: n(3)?,
                     energy_tolerance_j: n(4)?,
-                    maximum_work: values[5].parse::<u64>().map_err(|_| unread(5))?,
+                    maximum_work: values[5].parse::<u64>().map_err(|_| {
+                        invalid(format!(
+                            "--controls: the last value, MAX_WORK, must be a whole number such as 1000000, not {:?}",
+                            values[5]
+                        ))
+                    })?,
                 };
                 set_once(&mut controls, value, flag)?;
             }
@@ -840,7 +845,7 @@ fn help_json() -> String {
             "--growth-clock NAME TREF_LO_K TREF_HI_K KIND SOURCE THETA_LO_K THETA_HI_K KIND SOURCE ASSUMPTION (optional for finite growth)",
             "--stage LABEL DURATION_LO DURATION_HI KIND TIME_SOURCE BATH_LO BATH_HI KIND BATH_SOURCE G_LO G_HI KIND CONDUCTANCE_SOURCE",
         ].into_iter().map(string))),
-        ("scope", string("Every class requires all three reference rate components and its hazard law. Per-class growth requires exactly one explicit law for every class; global instantaneous growth cannot be mixed with per-class declarations. Linear growth needs a positive sourced duration at its reference temperature. An optional growth-clock card specifies a separate growth scale in kelvin. The class growth domain must cover the whole body domain. Chronological stages retain survival and growing cohorts. Specimen sensible C includes inert dilution. Q is a separately sourced crystallization exotherm, not melting DSC. All temperatures and the conservative remaining-release envelope must stay inside the declared strictly sub-melting domain.")),
+        ("scope", string("Every class requires all three reference rate components and its hazard law. Per-class growth requires exactly one explicit law for every class; global instantaneous growth cannot be mixed with per-class declarations. Linear growth needs a positive sourced duration at its reference temperature. An optional growth-clock card specifies a separate growth scale in kelvin. The class growth domain must cover the whole body domain. Chronological stages retain survival and growing cohorts. Specimen sensible C includes inert dilution. Q is a separately sourced crystallization exotherm, not melting DSC. All temperatures must stay inside the declared strictly sub-melting domain. Either the specimen stays inside even if all the remaining heat is released at once, or at the upper end the surroundings take up at least as much heat as the capsules can still release there.")),
         ("model_status", string("Estimated")),
         ("admitted", "false".into()),
         ("grants", "[]".into()),

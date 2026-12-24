@@ -740,7 +740,8 @@ retains the complete recipe, binding, both DSC cards, original supports,
 selected masses, derived thermal inputs, all growth declarations, thermal
 traces and next-melt capacities. Source authenticity, phase identity, integrity
 and cycling durability remain unestablished; status is Estimated/unadmitted
-with no grants.
+with no grants. `fchem meso foam-coupled-recharge` takes the same arguments and gives the same record, but it does not read
+standard input.
 
 `pcm_coupled_inventory` checks independent mass arithmetic, unequal branch
 energies and class shares, no-feedback nucleation, batch scaling, complete
@@ -1090,6 +1091,9 @@ support in grams bounded above by that slot's retained mass. Any potentially pos
 `--immobile-remainder` with an explicit source; a fully immobile slot requires that declaration too. The output
 retains the exact coupled relationship `retained = mobile + immobile remainder`. Declaring PU chemical inactivity
 alone never establishes transport immobility. Excluded-slot mobile bins remain separate from chemical sol.
+
+`fchem migrate recipe` runs the same function. It refuses a film whose batch, area and thickness give less than 10 or more
+than 25,000 kg/m³, and a film temperature below 150 K, because a wrong unit is the likeliest cause of either.
 
 The `fchem.recipe-network-migration.v1` JSON report retains all bindings, sources, network shares, complete film
 accounting, constrained mobile inventory and per-bin/total transfer, remaining mobile mass and accumulation per

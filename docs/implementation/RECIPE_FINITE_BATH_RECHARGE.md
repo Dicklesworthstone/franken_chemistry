@@ -13,7 +13,7 @@ M3 thermal-provider bead.
 
 ## Select the thermal boundary explicitly
 
-Use the existing `recipe_coupled_recharge` command and replace all prescribed
+Use the existing `recipe_coupled_recharge` command (`fchem meso foam-coupled-recharge`) and replace all prescribed
 `--stage` declarations with the following receiver options, before `--foam` or
 `--weighed-article`:
 

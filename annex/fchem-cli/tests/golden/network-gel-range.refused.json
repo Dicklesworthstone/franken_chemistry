@@ -1,0 +1,2 @@
+{"args":["network","gel-range","--no-such-flag"],"claim_class":"Refused","blake3":"2889f35935873c60c3bb93211f0c2f9aa550064e8094fd743be949fb997856cf"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem network gel-range --input FILE|-. To start a document, copy annex/fchem-rung-network/examples/inputs/ambiguity-gel.input.","proposed":true,"what":"unknown option \"--no-such-flag\""}}

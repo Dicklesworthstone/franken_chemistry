@@ -12,12 +12,16 @@ use fchem_cli::verbs::VERBS;
 use fchem_durability::cli::migrant_film;
 use fchem_durability::cli::migrant_ledger;
 use fchem_rung_meso::cli::coupled_recharge;
+use fchem_rung_meso::cli::foam;
 use fchem_rung_meso::cli::j0_foam_recharge;
 use fchem_rung_meso::cli::j0_thermal;
 use fchem_rung_meso::cli::phase_stability;
 use fchem_rung_meso::cli::recharge;
 use fchem_rung_meso::cli::recharge_history;
+use fchem_rung_meso::cli::recipe_coupled_recharge;
+use fchem_rung_meso::cli::recipe_network_migration;
 use fchem_rung_meso::cli::thermal;
+use fchem_rung_network::cli::ambiguity_gel;
 use fchem_rung_network::cli::cure_tg;
 use fchem_rung_network::cli::j0_network;
 
@@ -64,13 +68,19 @@ fn original(path: &[&str], args: &[String]) -> Option<(String, u8)> {
         }
         ["network"] => original!(j0_network::execute(&rest())),
         ["network", "cure-tg"] => original!(cure_tg::execute(args)),
+        ["network", "gel-range"] => original!(ambiguity_gel::execute(args)),
         ["meso", "thermal"] => original!(thermal::execute(args)),
+        ["meso", "foam"] => original!(foam::execute(args)),
         ["meso", "foam-thermal"] => original!(j0_thermal::execute(&rest())),
         ["meso", "recharge"] => original!(recharge::execute(args)),
         ["meso", "recharge-history"] => original!(recharge_history::execute(args)),
         ["meso", "coupled-recharge"] => original!(coupled_recharge::execute(args)),
+        ["meso", "foam-coupled-recharge"] => original!(
+            recipe_coupled_recharge::execute_with_input(args, &mut std::io::empty())
+        ),
         ["meso", "foam-recharge"] => original!(j0_foam_recharge::execute(&rest())),
         ["meso", "phase-stability"] => phase_stability::execute(args),
+        ["migrate", "recipe"] => original!(recipe_network_migration::execute(args)),
         ["migrate", "ledger"] => original!(migrant_ledger::execute(args)),
         ["migrate", "film"] => original!(migrant_film::execute(args)),
         // These call library functions directly. There is no older command with the same record.
@@ -129,7 +139,7 @@ fn payloads_are_the_original_records() {
         assert!(same, "{:?}: {printed}", verb.path);
         compared += 1;
     }
-    assert_eq!(compared, 17);
+    assert_eq!(compared, 21);
 }
 
 #[test]

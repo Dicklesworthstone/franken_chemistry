@@ -1,0 +1,1924 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/meso-foam-coupled-recharge.schema.json",
+ "title": "fchem meso foam-coupled-recharge",
+ "type": "object",
+ "properties": {"command": {"const": ["meso", "foam-coupled-recharge"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY",
+       "FCHEM-DATA-COMPOSITION-ENCLOSURE",
+       "FCHEM-DATA-MARGINAL-COMPOSITION",
+       "FCHEM-ID-COMPOSITION-UNCLOSED",
+       "FCHEM-ID-FORMULA-SYNTAX",
+       "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-ID-UNKNOWN-COMPOSITION",
+       "FCHEM-ID-UNKNOWN-ELEMENT",
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-NONFINITE",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-CAPSULE-INTEGRITY",
+       "FCHEM-PROT-TAIL-UNBOUNDED",
+       "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-RUNG-SCALAR-REDUCTION-UNADMITTED",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {"type": "null"},
+     {"title": "the command's own refusal", "type": "object", "properties": {}}
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "A foam from a recipe. The surroundings keep the temperature that each stage gives.",
+      "type": "object",
+      "required": [
+       "schema",
+       "ok",
+       "model_status",
+       "authority",
+       "admitted",
+       "grants",
+       "source_documents_verified",
+       "scope",
+       "foam",
+       "binding",
+       "melting_dsc",
+       "crystallization_dsc",
+       "specific_sensible_capacity",
+       "selected_realization",
+       "thermal_inventory",
+       "coupled",
+       "stage_capacities",
+       "final_next_melt_capacity",
+       "numerical_scope",
+       "capsule_state",
+       "scope_limits"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.recipe-coupled-recharge.v1"},
+       "ok": {"const": true},
+       "model_status": {"const": "Estimated"},
+       "authority": {"const": "unadmitted"},
+       "admitted": {"const": false},
+       "grants": {"type": "array", "maxItems": 0},
+       "source_documents_verified": {"const": false},
+       "scope": {"type": "string"},
+       "foam": {
+        "description": "What `fchem meso foam` prints for the same recipe. Its own schema describes every field.",
+        "type": "object",
+        "required": ["schema"],
+        "properties": {"schema": {"const": "fchem.foam.v1"}}
+       },
+       "binding": {
+        "type": "object",
+        "required": [
+         "formulation_id",
+         "capsule_slot",
+         "capsule_id",
+         "specimen_state",
+         "recharge_cycle_index",
+         "melting_transfer",
+         "crystallization_transfer",
+         "sensible_capacity_assumption",
+         "class_melting_shares"
+        ],
+        "properties": {
+         "formulation_id": {"type": "string"},
+         "capsule_slot": {"type": "string"},
+         "capsule_id": {"type": "string"},
+         "specimen_state": {"type": "string"},
+         "recharge_cycle_index": {"type": "number"},
+         "melting_transfer": {"type": "string"},
+         "crystallization_transfer": {"type": "string"},
+         "sensible_capacity_assumption": {"type": "string"},
+         "class_melting_shares": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": ["name", "melting_capacity_share"],
+           "properties": {"name": {"type": "string"}, "melting_capacity_share": {"type": "string"}}
+          }
+         }
+        }
+       },
+       "melting_dsc": {
+        "type": "object",
+        "required": [
+         "core",
+         "document_blake3",
+         "revision",
+         "declared_tier",
+         "enthalpy",
+         "branch",
+         "scan_rate_k_per_min",
+         "cycle_index",
+         "thermal_history"
+        ],
+        "properties": {
+         "core": {"type": "object"},
+         "document_blake3": {"type": "string"},
+         "revision": {"type": "string"},
+         "declared_tier": {"type": "string"},
+         "enthalpy": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/g-core"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "branch": {"type": "string"},
+         "scan_rate_k_per_min": {"type": "string"},
+         "cycle_index": {"type": "number"},
+         "thermal_history": {"type": "string"}
+        }
+       },
+       "crystallization_dsc": {
+        "type": "object",
+        "required": [
+         "core",
+         "document_blake3",
+         "revision",
+         "declared_tier",
+         "enthalpy",
+         "branch",
+         "scan_rate_k_per_min",
+         "cycle_index",
+         "thermal_history"
+        ],
+        "properties": {
+         "core": {"type": "object"},
+         "document_blake3": {"type": "string"},
+         "revision": {"type": "string"},
+         "declared_tier": {"type": "string"},
+         "enthalpy": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/g-core"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "branch": {"type": "string"},
+         "scan_rate_k_per_min": {"type": "string"},
+         "cycle_index": {"type": "number"},
+         "thermal_history": {"type": "string"}
+        }
+       },
+       "specific_sensible_capacity": {
+        "type": "object",
+        "required": ["quantity", "origin", "source"],
+        "properties": {
+         "quantity": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/(g K)"}}
+         },
+         "origin": {"type": "string"},
+         "source": {"type": "string"}
+        }
+       },
+       "selected_realization": {
+        "type": "object",
+        "required": [
+         "source",
+         "original_supports_retained",
+         "uncertainty_propagated_through_thermal_history",
+         "escaped_co2_mass_g",
+         "capsule_core_share",
+         "crystallization_enthalpy_j_per_g_core",
+         "specific_sensible_capacity_j_per_g_k",
+         "final_mass_g",
+         "core_mass_g",
+         "shell_mass_g",
+         "matrix_mass_g"
+        ],
+        "properties": {
+         "source": {"type": "string"},
+         "original_supports_retained": {"const": true},
+         "uncertainty_propagated_through_thermal_history": {"const": false},
+         "escaped_co2_mass_g": {"type": "string"},
+         "capsule_core_share": {"type": "string"},
+         "crystallization_enthalpy_j_per_g_core": {"type": "string"},
+         "specific_sensible_capacity_j_per_g_k": {"type": "string"},
+         "final_mass_g": {"type": "string"},
+         "core_mass_g": {"type": "string"},
+         "shell_mass_g": {"type": "string"},
+         "matrix_mass_g": {"type": "string"},
+         "melting_segment": {
+          "type": "object",
+          "required": ["source", "coordinate", "enthalpy_j_per_g_core"],
+          "properties": {
+           "source": {"type": "string"},
+           "coordinate": {"type": "string"},
+           "enthalpy_j_per_g_core": {"type": "string"}
+          }
+         }
+        }
+       },
+       "thermal_inventory": {
+        "type": "object",
+        "required": [
+         "crystallization_energy",
+         "sensible_capacity",
+         "selected_full_melting_capacity",
+         "selected_full_melting_per_final_mass",
+         "original_full_melting_capacity",
+         "original_full_crystallization_energy"
+        ],
+        "properties": {
+         "crystallization_energy": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "sensible_capacity": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/K"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "selected_full_melting_capacity": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+         },
+         "selected_full_melting_per_final_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         },
+         "original_full_melting_capacity": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+         },
+         "original_full_crystallization_energy": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+         }
+        }
+       },
+       "coupled": {
+        "description": "What `fchem meso coupled-recharge` prints, without `schema` and `ok`. Its own schema has every field.",
+        "type": "object",
+        "required": ["kind"],
+        "properties": {"kind": {"const": "coupled_pcm_recharge"}}
+       },
+       "stage_capacities": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["label", "elapsed_s", "next_melt_capacity"],
+         "properties": {
+          "label": {"type": "string"},
+          "elapsed_s": {"type": "string"},
+          "next_melt_capacity": {
+           "type": "object",
+           "required": [
+            "available_total",
+            "available_per_final_mass",
+            "unrecharged_total",
+            "unrecharged_per_final_mass",
+            "capacity_balance_residual"
+           ],
+           "properties": {
+            "available_total": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+            },
+            "available_per_final_mass": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number"},
+              "hi": {"type": "number"},
+              "unit": {"const": "J/g-final-article"}
+             }
+            },
+            "unrecharged_total": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+            },
+            "unrecharged_per_final_mass": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number"},
+              "hi": {"type": "number"},
+              "unit": {"const": "J/g-final-article"}
+             }
+            },
+            "capacity_balance_residual": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+            }
+           }
+          }
+         }
+        }
+       },
+       "final_next_melt_capacity": {
+        "type": "object",
+        "required": [
+         "available_total",
+         "available_per_final_mass",
+         "unrecharged_total",
+         "unrecharged_per_final_mass",
+         "capacity_balance_residual"
+        ],
+        "properties": {
+         "available_total": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+         },
+         "available_per_final_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "number"},
+           "hi": {"type": "number"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         },
+         "unrecharged_total": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+         },
+         "unrecharged_per_final_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "number"},
+           "hi": {"type": "number"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         },
+         "capacity_balance_residual": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+         }
+        }
+       },
+       "numerical_scope": {"type": "string"},
+       "capsule_state": {"type": "object"},
+       "scope_limits": {"type": "object"}
+      }
+     },
+     {
+      "description": "A foam from a recipe. The surroundings are one receiver that warms up.",
+      "type": "object",
+      "required": [
+       "schema",
+       "ok",
+       "model_status",
+       "authority",
+       "admitted",
+       "grants",
+       "source_documents_verified",
+       "scope",
+       "foam",
+       "binding",
+       "melting_dsc",
+       "crystallization_dsc",
+       "specific_sensible_capacity",
+       "selected_realization",
+       "thermal_inventory",
+       "finite_bath",
+       "stage_capacities",
+       "final_next_melt_capacity",
+       "numerical_scope",
+       "capsule_state",
+       "scope_limits"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.recipe-finite-bath-recharge.v1"},
+       "ok": {"const": true},
+       "model_status": {"const": "Estimated"},
+       "authority": {"const": "unadmitted"},
+       "admitted": {"const": false},
+       "grants": {"type": "array", "maxItems": 0},
+       "source_documents_verified": {"const": false},
+       "scope": {"type": "string"},
+       "foam": {
+        "description": "What `fchem meso foam` prints for the same recipe. Its own schema describes every field.",
+        "type": "object",
+        "required": ["schema"],
+        "properties": {"schema": {"const": "fchem.foam.v1"}}
+       },
+       "binding": {
+        "type": "object",
+        "required": [
+         "formulation_id",
+         "capsule_slot",
+         "capsule_id",
+         "specimen_state",
+         "recharge_cycle_index",
+         "melting_transfer",
+         "crystallization_transfer",
+         "sensible_capacity_assumption",
+         "class_melting_shares"
+        ],
+        "properties": {
+         "formulation_id": {"type": "string"},
+         "capsule_slot": {"type": "string"},
+         "capsule_id": {"type": "string"},
+         "specimen_state": {"type": "string"},
+         "recharge_cycle_index": {"type": "number"},
+         "melting_transfer": {"type": "string"},
+         "crystallization_transfer": {"type": "string"},
+         "sensible_capacity_assumption": {"type": "string"},
+         "class_melting_shares": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": ["name", "melting_capacity_share"],
+           "properties": {"name": {"type": "string"}, "melting_capacity_share": {"type": "string"}}
+          }
+         }
+        }
+       },
+       "melting_dsc": {
+        "type": "object",
+        "required": [
+         "core",
+         "document_blake3",
+         "revision",
+         "declared_tier",
+         "enthalpy",
+         "branch",
+         "scan_rate_k_per_min",
+         "cycle_index",
+         "thermal_history"
+        ],
+        "properties": {
+         "core": {"type": "object"},
+         "document_blake3": {"type": "string"},
+         "revision": {"type": "string"},
+         "declared_tier": {"type": "string"},
+         "enthalpy": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/g-core"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "branch": {"type": "string"},
+         "scan_rate_k_per_min": {"type": "string"},
+         "cycle_index": {"type": "number"},
+         "thermal_history": {"type": "string"}
+        }
+       },
+       "crystallization_dsc": {
+        "type": "object",
+        "required": [
+         "core",
+         "document_blake3",
+         "revision",
+         "declared_tier",
+         "enthalpy",
+         "branch",
+         "scan_rate_k_per_min",
+         "cycle_index",
+         "thermal_history"
+        ],
+        "properties": {
+         "core": {"type": "object"},
+         "document_blake3": {"type": "string"},
+         "revision": {"type": "string"},
+         "declared_tier": {"type": "string"},
+         "enthalpy": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/g-core"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "branch": {"type": "string"},
+         "scan_rate_k_per_min": {"type": "string"},
+         "cycle_index": {"type": "number"},
+         "thermal_history": {"type": "string"}
+        }
+       },
+       "specific_sensible_capacity": {
+        "type": "object",
+        "required": ["quantity", "origin", "source"],
+        "properties": {
+         "quantity": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/(g K)"}}
+         },
+         "origin": {"type": "string"},
+         "source": {"type": "string"}
+        }
+       },
+       "selected_realization": {
+        "type": "object",
+        "required": [
+         "source",
+         "original_supports_retained",
+         "uncertainty_propagated_through_thermal_history",
+         "escaped_co2_mass_g",
+         "capsule_core_share",
+         "crystallization_enthalpy_j_per_g_core",
+         "specific_sensible_capacity_j_per_g_k",
+         "final_mass_g",
+         "core_mass_g",
+         "shell_mass_g",
+         "matrix_mass_g"
+        ],
+        "properties": {
+         "source": {"type": "string"},
+         "original_supports_retained": {"const": true},
+         "uncertainty_propagated_through_thermal_history": {"const": false},
+         "escaped_co2_mass_g": {"type": "string"},
+         "capsule_core_share": {"type": "string"},
+         "crystallization_enthalpy_j_per_g_core": {"type": "string"},
+         "specific_sensible_capacity_j_per_g_k": {"type": "string"},
+         "final_mass_g": {"type": "string"},
+         "core_mass_g": {"type": "string"},
+         "shell_mass_g": {"type": "string"},
+         "matrix_mass_g": {"type": "string"},
+         "melting_segment": {
+          "type": "object",
+          "required": ["source", "coordinate", "enthalpy_j_per_g_core"],
+          "properties": {
+           "source": {"type": "string"},
+           "coordinate": {"type": "string"},
+           "enthalpy_j_per_g_core": {"type": "string"}
+          }
+         }
+        }
+       },
+       "thermal_inventory": {
+        "type": "object",
+        "required": [
+         "crystallization_energy",
+         "sensible_capacity",
+         "selected_full_melting_capacity",
+         "selected_full_melting_per_final_mass",
+         "original_full_melting_capacity",
+         "original_full_crystallization_energy"
+        ],
+        "properties": {
+         "crystallization_energy": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "sensible_capacity": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/K"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "selected_full_melting_capacity": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+         },
+         "selected_full_melting_per_final_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         },
+         "original_full_melting_capacity": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+         },
+         "original_full_crystallization_energy": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+         }
+        }
+       },
+       "finite_bath": {
+        "description": "What `fchem meso coupled-recharge` prints with a receiver that warms up. Its own schema describes every field.",
+        "type": "object",
+        "required": ["schema"],
+        "properties": {"schema": {"const": "fchem.finite-bath-recharge.v1"}}
+       },
+       "stage_capacities": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["label", "elapsed_s", "next_melt_capacity"],
+         "properties": {
+          "label": {"type": "string"},
+          "elapsed_s": {"type": "string"},
+          "next_melt_capacity": {
+           "type": "object",
+           "required": [
+            "available_total",
+            "available_per_final_mass",
+            "unrecharged_total",
+            "unrecharged_per_final_mass",
+            "capacity_balance_residual"
+           ],
+           "properties": {
+            "available_total": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+            },
+            "available_per_final_mass": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number"},
+              "hi": {"type": "number"},
+              "unit": {"const": "J/g-final-article"}
+             }
+            },
+            "unrecharged_total": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+            },
+            "unrecharged_per_final_mass": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number"},
+              "hi": {"type": "number"},
+              "unit": {"const": "J/g-final-article"}
+             }
+            },
+            "capacity_balance_residual": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+            }
+           }
+          }
+         }
+        }
+       },
+       "final_next_melt_capacity": {
+        "type": "object",
+        "required": [
+         "available_total",
+         "available_per_final_mass",
+         "unrecharged_total",
+         "unrecharged_per_final_mass",
+         "capacity_balance_residual"
+        ],
+        "properties": {
+         "available_total": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+         },
+         "available_per_final_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "number"},
+           "hi": {"type": "number"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         },
+         "unrecharged_total": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+         },
+         "unrecharged_per_final_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "number"},
+           "hi": {"type": "number"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         },
+         "capacity_balance_residual": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+         }
+        }
+       },
+       "numerical_scope": {"type": "string"},
+       "capsule_state": {"type": "object"},
+       "scope_limits": {"type": "object"}
+      }
+     },
+     {
+      "description": "A weighed pad. The surroundings keep the temperature that each stage gives.",
+      "type": "object",
+      "required": [
+       "schema",
+       "ok",
+       "model_status",
+       "authority",
+       "admitted",
+       "grants",
+       "source_documents_verified",
+       "recipe_blake3",
+       "weighing_record_blake3",
+       "origin",
+       "formulation_id",
+       "capsule_slot",
+       "capsule_id",
+       "composition",
+       "weighing",
+       "binding",
+       "melting_dsc",
+       "crystallization_dsc",
+       "specific_sensible_capacity",
+       "selected_realization",
+       "original_inventory",
+       "selected_inventory",
+       "coupled",
+       "stage_capacities",
+       "final_next_melt_capacity",
+       "capsule_integrity",
+       "retention_is_a_sourced_assumption"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.weighed-article-coupled-recharge.v1"},
+       "ok": {"const": true},
+       "model_status": {"const": "Estimated"},
+       "authority": {"const": "unadmitted"},
+       "admitted": {"const": false},
+       "grants": {"type": "array", "maxItems": 0},
+       "source_documents_verified": {"const": false},
+       "recipe_blake3": {"type": "string"},
+       "weighing_record_blake3": {"type": "string"},
+       "origin": {"type": "string"},
+       "formulation_id": {"type": "string"},
+       "capsule_slot": {"type": "string"},
+       "capsule_id": {"type": "string"},
+       "composition": {"type": "object"},
+       "weighing": {
+        "type": "object",
+        "required": [
+         "feed_source",
+         "calibration_source",
+         "article_checkpoint",
+         "programmed_total",
+         "indicated_article",
+         "scale",
+         "offset",
+         "retained_capsule_source",
+         "core_retention_source",
+         "melting_enthalpy_transfer"
+        ],
+        "properties": {
+         "feed_source": {"type": "string"},
+         "calibration_source": {"type": "string"},
+         "article_checkpoint": {"type": "string"},
+         "programmed_total": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "g"}}
+         },
+         "indicated_article": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "g"}}
+         },
+         "scale": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+         },
+         "offset": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "g"}}
+         },
+         "retained_capsule_source": {"type": "string"},
+         "core_retention_source": {"type": "string"},
+         "melting_enthalpy_transfer": {"type": "string"}
+        }
+       },
+       "binding": {
+        "type": "object",
+        "required": [
+         "specimen_state",
+         "recharge_cycle_index",
+         "melting_transfer",
+         "crystallization_transfer",
+         "sensible_capacity_assumption",
+         "class_melting_shares"
+        ],
+        "properties": {
+         "specimen_state": {"type": "string"},
+         "recharge_cycle_index": {"type": "number"},
+         "melting_transfer": {"type": "string"},
+         "crystallization_transfer": {"type": "string"},
+         "sensible_capacity_assumption": {"type": "string"},
+         "class_melting_shares": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": ["name", "melting_capacity_share"],
+           "properties": {"name": {"type": "string"}, "melting_capacity_share": {"type": "string"}}
+          }
+         }
+        }
+       },
+       "melting_dsc": {
+        "type": "object",
+        "required": [
+         "core",
+         "document_blake3",
+         "revision",
+         "declared_tier",
+         "enthalpy",
+         "branch",
+         "scan_rate_k_per_min",
+         "cycle_index",
+         "thermal_history"
+        ],
+        "properties": {
+         "core": {"type": "object"},
+         "document_blake3": {"type": "string"},
+         "revision": {"type": "string"},
+         "declared_tier": {"type": "string"},
+         "enthalpy": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/g-core"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "branch": {"type": "string"},
+         "scan_rate_k_per_min": {"type": "string"},
+         "cycle_index": {"type": "number"},
+         "thermal_history": {"type": "string"}
+        }
+       },
+       "crystallization_dsc": {
+        "type": "object",
+        "required": [
+         "core",
+         "document_blake3",
+         "revision",
+         "declared_tier",
+         "enthalpy",
+         "branch",
+         "scan_rate_k_per_min",
+         "cycle_index",
+         "thermal_history"
+        ],
+        "properties": {
+         "core": {"type": "object"},
+         "document_blake3": {"type": "string"},
+         "revision": {"type": "string"},
+         "declared_tier": {"type": "string"},
+         "enthalpy": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/g-core"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "branch": {"type": "string"},
+         "scan_rate_k_per_min": {"type": "string"},
+         "cycle_index": {"type": "number"},
+         "thermal_history": {"type": "string"}
+        }
+       },
+       "specific_sensible_capacity": {
+        "type": "object",
+        "required": ["quantity", "origin", "source"],
+        "properties": {
+         "quantity": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/(g K)"}}
+         },
+         "origin": {"type": "string"},
+         "source": {"type": "string"}
+        }
+       },
+       "selected_realization": {
+        "type": "object",
+        "required": [
+         "source",
+         "uncertainty_propagated_through_thermal_history",
+         "feed_readings",
+         "scale",
+         "offset_g",
+         "indicated_article_g",
+         "capsule_core_share",
+         "crystallization_j_per_g_core",
+         "sensible_j_per_g_k",
+         "article_mass_g",
+         "core_mass_g"
+        ],
+        "properties": {
+         "source": {"type": "string"},
+         "uncertainty_propagated_through_thermal_history": {"const": false},
+         "feed_readings": {"type": "object"},
+         "scale": {"type": "string"},
+         "offset_g": {"type": "string"},
+         "indicated_article_g": {"type": "string"},
+         "capsule_core_share": {"type": "string"},
+         "crystallization_j_per_g_core": {"type": "string"},
+         "sensible_j_per_g_k": {"type": "string"},
+         "article_mass_g": {"type": "string"},
+         "core_mass_g": {"type": "string"}
+        }
+       },
+       "original_inventory": {
+        "type": "object",
+        "required": [
+         "capsule_core_share",
+         "article_mass",
+         "core_mass",
+         "core_fraction",
+         "full_melting",
+         "full_melting_per_finished_mass",
+         "full_crystallization",
+         "full_crystallization_per_finished_mass"
+        ],
+        "properties": {
+         "capsule_core_share": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+         },
+         "article_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "g"}}
+         },
+         "core_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "g"}}
+         },
+         "core_fraction": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+         },
+         "full_melting": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+         },
+         "full_melting_per_finished_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         },
+         "full_crystallization": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+         },
+         "full_crystallization_per_finished_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         }
+        }
+       },
+       "selected_inventory": {
+        "type": "object",
+        "required": [
+         "crystallization_energy",
+         "sensible_capacity",
+         "full_melting",
+         "full_melting_per_finished_mass"
+        ],
+        "properties": {
+         "crystallization_energy": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "sensible_capacity": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/K"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "full_melting": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+         },
+         "full_melting_per_finished_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         }
+        }
+       },
+       "coupled": {
+        "description": "What `fchem meso coupled-recharge` prints, without `schema` and `ok`. Its own schema has every field.",
+        "type": "object",
+        "required": ["kind"],
+        "properties": {"kind": {"const": "coupled_pcm_recharge"}}
+       },
+       "stage_capacities": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["label", "elapsed_s", "next_melt_capacity"],
+         "properties": {
+          "label": {"type": "string"},
+          "elapsed_s": {"type": "string"},
+          "next_melt_capacity": {
+           "type": "object",
+           "required": [
+            "available_total",
+            "available_per_final_mass",
+            "unrecharged_total",
+            "unrecharged_per_final_mass",
+            "capacity_balance_residual"
+           ],
+           "properties": {
+            "available_total": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+            },
+            "available_per_final_mass": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number"},
+              "hi": {"type": "number"},
+              "unit": {"const": "J/g-final-article"}
+             }
+            },
+            "unrecharged_total": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+            },
+            "unrecharged_per_final_mass": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number"},
+              "hi": {"type": "number"},
+              "unit": {"const": "J/g-final-article"}
+             }
+            },
+            "capacity_balance_residual": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+            }
+           }
+          }
+         }
+        }
+       },
+       "final_next_melt_capacity": {
+        "type": "object",
+        "required": [
+         "available_total",
+         "available_per_final_mass",
+         "unrecharged_total",
+         "unrecharged_per_final_mass",
+         "capacity_balance_residual"
+        ],
+        "properties": {
+         "available_total": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+         },
+         "available_per_final_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "number"},
+           "hi": {"type": "number"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         },
+         "unrecharged_total": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+         },
+         "unrecharged_per_final_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "number"},
+           "hi": {"type": "number"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         },
+         "capacity_balance_residual": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+         }
+        }
+       },
+       "capsule_integrity": {"const": "unidentified"},
+       "retention_is_a_sourced_assumption": {"const": true}
+      }
+     },
+     {
+      "description": "A weighed pad. The surroundings are one receiver that warms up.",
+      "type": "object",
+      "required": [
+       "schema",
+       "ok",
+       "model_status",
+       "authority",
+       "admitted",
+       "grants",
+       "source_documents_verified",
+       "recipe_blake3",
+       "weighing_record_blake3",
+       "origin",
+       "formulation_id",
+       "capsule_slot",
+       "capsule_id",
+       "composition",
+       "weighing",
+       "binding",
+       "melting_dsc",
+       "crystallization_dsc",
+       "specific_sensible_capacity",
+       "selected_realization",
+       "original_inventory",
+       "selected_inventory",
+       "finite_bath",
+       "stage_capacities",
+       "final_next_melt_capacity",
+       "capsule_integrity",
+       "retention_is_a_sourced_assumption"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.weighed-article-finite-bath-recharge.v1"},
+       "ok": {"const": true},
+       "model_status": {"const": "Estimated"},
+       "authority": {"const": "unadmitted"},
+       "admitted": {"const": false},
+       "grants": {"type": "array", "maxItems": 0},
+       "source_documents_verified": {"const": false},
+       "recipe_blake3": {"type": "string"},
+       "weighing_record_blake3": {"type": "string"},
+       "origin": {"type": "string"},
+       "formulation_id": {"type": "string"},
+       "capsule_slot": {"type": "string"},
+       "capsule_id": {"type": "string"},
+       "composition": {"type": "object"},
+       "weighing": {
+        "type": "object",
+        "required": [
+         "feed_source",
+         "calibration_source",
+         "article_checkpoint",
+         "programmed_total",
+         "indicated_article",
+         "scale",
+         "offset",
+         "retained_capsule_source",
+         "core_retention_source",
+         "melting_enthalpy_transfer"
+        ],
+        "properties": {
+         "feed_source": {"type": "string"},
+         "calibration_source": {"type": "string"},
+         "article_checkpoint": {"type": "string"},
+         "programmed_total": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "g"}}
+         },
+         "indicated_article": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "g"}}
+         },
+         "scale": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+         },
+         "offset": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "g"}}
+         },
+         "retained_capsule_source": {"type": "string"},
+         "core_retention_source": {"type": "string"},
+         "melting_enthalpy_transfer": {"type": "string"}
+        }
+       },
+       "binding": {
+        "type": "object",
+        "required": [
+         "specimen_state",
+         "recharge_cycle_index",
+         "melting_transfer",
+         "crystallization_transfer",
+         "sensible_capacity_assumption",
+         "class_melting_shares"
+        ],
+        "properties": {
+         "specimen_state": {"type": "string"},
+         "recharge_cycle_index": {"type": "number"},
+         "melting_transfer": {"type": "string"},
+         "crystallization_transfer": {"type": "string"},
+         "sensible_capacity_assumption": {"type": "string"},
+         "class_melting_shares": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": ["name", "melting_capacity_share"],
+           "properties": {"name": {"type": "string"}, "melting_capacity_share": {"type": "string"}}
+          }
+         }
+        }
+       },
+       "melting_dsc": {
+        "type": "object",
+        "required": [
+         "core",
+         "document_blake3",
+         "revision",
+         "declared_tier",
+         "enthalpy",
+         "branch",
+         "scan_rate_k_per_min",
+         "cycle_index",
+         "thermal_history"
+        ],
+        "properties": {
+         "core": {"type": "object"},
+         "document_blake3": {"type": "string"},
+         "revision": {"type": "string"},
+         "declared_tier": {"type": "string"},
+         "enthalpy": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/g-core"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "branch": {"type": "string"},
+         "scan_rate_k_per_min": {"type": "string"},
+         "cycle_index": {"type": "number"},
+         "thermal_history": {"type": "string"}
+        }
+       },
+       "crystallization_dsc": {
+        "type": "object",
+        "required": [
+         "core",
+         "document_blake3",
+         "revision",
+         "declared_tier",
+         "enthalpy",
+         "branch",
+         "scan_rate_k_per_min",
+         "cycle_index",
+         "thermal_history"
+        ],
+        "properties": {
+         "core": {"type": "object"},
+         "document_blake3": {"type": "string"},
+         "revision": {"type": "string"},
+         "declared_tier": {"type": "string"},
+         "enthalpy": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/g-core"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "branch": {"type": "string"},
+         "scan_rate_k_per_min": {"type": "string"},
+         "cycle_index": {"type": "number"},
+         "thermal_history": {"type": "string"}
+        }
+       },
+       "specific_sensible_capacity": {
+        "type": "object",
+        "required": ["quantity", "origin", "source"],
+        "properties": {
+         "quantity": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/(g K)"}}
+         },
+         "origin": {"type": "string"},
+         "source": {"type": "string"}
+        }
+       },
+       "selected_realization": {
+        "type": "object",
+        "required": [
+         "source",
+         "uncertainty_propagated_through_thermal_history",
+         "feed_readings",
+         "scale",
+         "offset_g",
+         "indicated_article_g",
+         "capsule_core_share",
+         "crystallization_j_per_g_core",
+         "sensible_j_per_g_k",
+         "article_mass_g",
+         "core_mass_g"
+        ],
+        "properties": {
+         "source": {"type": "string"},
+         "uncertainty_propagated_through_thermal_history": {"const": false},
+         "feed_readings": {"type": "object"},
+         "scale": {"type": "string"},
+         "offset_g": {"type": "string"},
+         "indicated_article_g": {"type": "string"},
+         "capsule_core_share": {"type": "string"},
+         "crystallization_j_per_g_core": {"type": "string"},
+         "sensible_j_per_g_k": {"type": "string"},
+         "article_mass_g": {"type": "string"},
+         "core_mass_g": {"type": "string"}
+        }
+       },
+       "original_inventory": {
+        "type": "object",
+        "required": [
+         "capsule_core_share",
+         "article_mass",
+         "core_mass",
+         "core_fraction",
+         "full_melting",
+         "full_melting_per_finished_mass",
+         "full_crystallization",
+         "full_crystallization_per_finished_mass"
+        ],
+        "properties": {
+         "capsule_core_share": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+         },
+         "article_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "g"}}
+         },
+         "core_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "g"}}
+         },
+         "core_fraction": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "1"}}
+         },
+         "full_melting": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+         },
+         "full_melting_per_finished_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         },
+         "full_crystallization": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+         },
+         "full_crystallization_per_finished_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         }
+        }
+       },
+       "selected_inventory": {
+        "type": "object",
+        "required": [
+         "crystallization_energy",
+         "sensible_capacity",
+         "full_melting",
+         "full_melting_per_finished_mass"
+        ],
+        "properties": {
+         "crystallization_energy": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "sensible_capacity": {
+          "type": "object",
+          "required": ["quantity", "origin", "source"],
+          "properties": {
+           "quantity": {
+            "type": "object",
+            "required": ["lo", "hi", "unit"],
+            "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J/K"}}
+           },
+           "origin": {"type": "string"},
+           "source": {"type": "string"}
+          }
+         },
+         "full_melting": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "J"}}
+         },
+         "full_melting_per_finished_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "string"},
+           "hi": {"type": "string"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         }
+        }
+       },
+       "finite_bath": {
+        "description": "What `fchem meso coupled-recharge` prints with a receiver that warms up. Its own schema describes every field.",
+        "type": "object",
+        "required": ["schema"],
+        "properties": {"schema": {"const": "fchem.finite-bath-recharge.v1"}}
+       },
+       "stage_capacities": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["label", "elapsed_s", "next_melt_capacity"],
+         "properties": {
+          "label": {"type": "string"},
+          "elapsed_s": {"type": "string"},
+          "next_melt_capacity": {
+           "type": "object",
+           "required": [
+            "available_total",
+            "available_per_final_mass",
+            "unrecharged_total",
+            "unrecharged_per_final_mass",
+            "capacity_balance_residual"
+           ],
+           "properties": {
+            "available_total": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+            },
+            "available_per_final_mass": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number"},
+              "hi": {"type": "number"},
+              "unit": {"const": "J/g-final-article"}
+             }
+            },
+            "unrecharged_total": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+            },
+            "unrecharged_per_final_mass": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number"},
+              "hi": {"type": "number"},
+              "unit": {"const": "J/g-final-article"}
+             }
+            },
+            "capacity_balance_residual": {
+             "type": "object",
+             "required": ["lo", "hi", "unit"],
+             "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+            }
+           }
+          }
+         }
+        }
+       },
+       "final_next_melt_capacity": {
+        "type": "object",
+        "required": [
+         "available_total",
+         "available_per_final_mass",
+         "unrecharged_total",
+         "unrecharged_per_final_mass",
+         "capacity_balance_residual"
+        ],
+        "properties": {
+         "available_total": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+         },
+         "available_per_final_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "number"},
+           "hi": {"type": "number"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         },
+         "unrecharged_total": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+         },
+         "unrecharged_per_final_mass": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {
+           "lo": {"type": "number"},
+           "hi": {"type": "number"},
+           "unit": {"const": "J/g-final-article"}
+          }
+         },
+         "capacity_balance_residual": {
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+         }
+        }
+       },
+       "capsule_integrity": {"const": "unidentified"},
+       "retention_is_a_sourced_assumption": {"const": true}
+      }
+     },
+     {
+      "description": "Several weighed pads, each counted as often as it occurs.",
+      "type": "object",
+      "required": [
+       "schema",
+       "ok",
+       "model_status",
+       "authority",
+       "admitted",
+       "grants",
+       "scope",
+       "source",
+       "count",
+       "distinct",
+       "maximum_work",
+       "work_evaluations",
+       "capsule_slot",
+       "mean_capsule_fraction",
+       "stage_means",
+       "observations"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.counted-article-coupled-recharge.v1"},
+       "ok": {"const": true},
+       "model_status": {"const": "Estimated"},
+       "authority": {"const": "unadmitted"},
+       "admitted": {"const": false},
+       "grants": {"type": "array", "maxItems": 0},
+       "scope": {"const": "declared finite sample only"},
+       "source": {"type": "string"},
+       "count": {"type": "number"},
+       "distinct": {"type": "number"},
+       "maximum_work": {"type": "number"},
+       "work_evaluations": {"type": "number"},
+       "capsule_slot": {"type": "string"},
+       "mean_capsule_fraction": {
+        "type": "object",
+        "required": ["feed", "finished"],
+        "properties": {"feed": {"type": "string"}, "finished": {"type": "string"}}
+       },
+       "stage_means": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "label",
+          "elapsed_s",
+          "temperature",
+          "released_crystallization_energy",
+          "available_total",
+          "available_per_final_mass"
+         ],
+         "properties": {
+          "label": {"type": "string"},
+          "elapsed_s": {"type": "string"},
+          "temperature": {
+           "type": "object",
+           "required": ["lo", "hi", "unit"],
+           "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "K"}}
+          },
+          "released_crystallization_energy": {
+           "type": "object",
+           "required": ["lo", "hi", "unit"],
+           "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+          },
+          "available_total": {
+           "type": "object",
+           "required": ["lo", "hi", "unit"],
+           "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+          },
+          "available_per_final_mass": {
+           "type": "object",
+           "required": ["lo", "hi", "unit"],
+           "properties": {
+            "lo": {"type": "number"},
+            "hi": {"type": "number"},
+            "unit": {"const": "J/g-final-article"}
+           }
+          }
+         }
+        }
+       },
+       "observations": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["source", "count", "report"],
+         "properties": {
+          "source": {"type": "string"},
+          "count": {"type": "number"},
+          "report": {"type": "object"}
+         }
+        }
+       }
+      }
+     },
+     {
+      "description": "Several weighed pads, each with a receiver of its own.",
+      "type": "object",
+      "required": [
+       "schema",
+       "ok",
+       "model_status",
+       "authority",
+       "admitted",
+       "grants",
+       "scope",
+       "source",
+       "count",
+       "distinct",
+       "maximum_work",
+       "work_evaluations",
+       "capsule_slot",
+       "mean_capsule_fraction",
+       "receiver_scope",
+       "stage_means",
+       "observations"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.counted-article-finite-bath-recharge.v1"},
+       "ok": {"const": true},
+       "model_status": {"const": "Estimated"},
+       "authority": {"const": "unadmitted"},
+       "admitted": {"const": false},
+       "grants": {"type": "array", "maxItems": 0},
+       "scope": {"const": "declared finite sample only"},
+       "source": {"type": "string"},
+       "count": {"type": "number"},
+       "distinct": {"type": "number"},
+       "maximum_work": {"type": "number"},
+       "work_evaluations": {"type": "number"},
+       "capsule_slot": {"type": "string"},
+       "mean_capsule_fraction": {
+        "type": "object",
+        "required": ["feed", "finished"],
+        "properties": {"feed": {"type": "string"}, "finished": {"type": "string"}}
+       },
+       "receiver_scope": {"type": "string"},
+       "stage_means": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "label",
+          "elapsed_s",
+          "temperature",
+          "released_crystallization_energy",
+          "available_total",
+          "available_per_final_mass",
+          "receiver_temperature",
+          "receiver_sensible_energy_change"
+         ],
+         "properties": {
+          "label": {"type": "string"},
+          "elapsed_s": {"type": "string"},
+          "temperature": {
+           "type": "object",
+           "required": ["lo", "hi", "unit"],
+           "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "K"}}
+          },
+          "released_crystallization_energy": {
+           "type": "object",
+           "required": ["lo", "hi", "unit"],
+           "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+          },
+          "available_total": {
+           "type": "object",
+           "required": ["lo", "hi", "unit"],
+           "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+          },
+          "available_per_final_mass": {
+           "type": "object",
+           "required": ["lo", "hi", "unit"],
+           "properties": {
+            "lo": {"type": "number"},
+            "hi": {"type": "number"},
+            "unit": {"const": "J/g-final-article"}
+           }
+          },
+          "receiver_temperature": {
+           "type": "object",
+           "required": ["lo", "hi", "unit"],
+           "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "K"}}
+          },
+          "receiver_sensible_energy_change": {
+           "type": "object",
+           "required": ["lo", "hi", "unit"],
+           "properties": {"lo": {"type": "number"}, "hi": {"type": "number"}, "unit": {"const": "J"}}
+          }
+         }
+        }
+       },
+       "observations": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["source", "count", "report"],
+         "properties": {
+          "source": {"type": "string"},
+          "count": {"type": "number"},
+          "report": {"type": "object"}
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

@@ -1,14 +1,11 @@
 //! User-recipe identities, physical masses and explicit transport assumptions
 //! survive the complete PU -> network -> inventory -> migration path.
 
-#[allow(dead_code)]
-#[path = "../examples/recipe_network_migration.rs"]
-mod cli;
-
 use std::path::Path;
 
 use fchem_elements::{Rational, RationalInterval};
 use fchem_formulation::RecipeDecl;
+use fchem_rung_meso::cli::recipe_network_migration as cli;
 use fchem_rung_meso::migration::{MobileOrigin, SinkModel};
 
 const COATING: &str =
@@ -425,7 +422,10 @@ fn diffusion_semantics_and_full_state_support_remain_mandatory() {
     refused(&missing, "--diffusion-semantics");
     let mut unsupported_temperature = coating_command();
     set(&mut unsupported_temperature, "--temperature-k", 1, "320");
-    refused(&unsupported_temperature, "support");
+    refused(
+        &unsupported_temperature,
+        "320 K is outside the constant-D declaration, which covers",
+    );
     let mut wrong_state = coating_command();
     set(
         &mut wrong_state,
@@ -433,7 +433,10 @@ fn diffusion_semantics_and_full_state_support_remain_mandatory() {
         1,
         "a different conversion state",
     );
-    refused(&wrong_state, "state");
+    refused(
+        &wrong_state,
+        "is outside the constant-D declaration, which is for",
+    );
     let mut unsupported_concentration = coating_command();
     set(&mut unsupported_concentration, "--bin-support", 5, "0");
     refused(&unsupported_concentration, "concentration");
@@ -527,6 +530,37 @@ fn ratio_command(batch: &str, area: &str) -> Vec<String> {
         "explicitly dry ratio recipe",
     ]));
     args
+}
+
+#[test]
+fn a_film_in_the_wrong_units_is_refused() {
+    // 300 g on 1 m² with a thickness of 0.001 m has 300 kg/m³. The limits are 10 and 25,000 kg/m³, both included.
+    for (thickness, fits) in [
+        ("3/100", true),
+        ("31/1000", false),
+        ("3/250000", true),
+        ("1/100000", false),
+    ] {
+        let mut args = ratio_command("300", "1");
+        set(&mut args, "--thickness-m", 1, thickness);
+        if fits {
+            let report = cli::execute(&args);
+            assert_eq!(report.exit_code, 0, "{thickness}: {}", report.output);
+        } else {
+            refused(
+                &args,
+                "--batch-g, --area-m2 and --thickness-m do not fit together",
+            );
+        }
+    }
+    let mut celsius = ratio_command("300", "1");
+    set(&mut celsius, "--temperature-k", 1, "27");
+    for bin in ["polyol-sol", "isocyanate-sol"] {
+        let at = named_option(&celsius, "--bin-support", bin);
+        celsius[at + 2] = "17".to_owned();
+        celsius[at + 3] = "37".to_owned();
+    }
+    refused(&celsius, "--temperature-k: 27 K lies wholly below 150 K");
 }
 
 #[test]

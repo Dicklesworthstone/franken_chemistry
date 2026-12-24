@@ -168,6 +168,12 @@ pub const CURE_TG: Stamp = Stamp {
     ..NETWORK
 };
 
+/// The gel points that fit two ingredients known only by averages.
+pub const GEL_RANGE: Stamp = Stamp {
+    promote: &[Step::Lab("PROT-RHEO-01")],
+    ..NETWORK
+};
+
 pub const COMPARE_GEL: Stamp = Stamp {
     value: Some(("answer", None)),
     form: Some(Form::Ordinal),
@@ -184,6 +190,16 @@ pub const COMPARE_LATENT: Stamp = Stamp {
     blockers: &["NoCalibrationRecord{capsule-survival}"],
     promote: &[Step::Lab("PROT-DSC-02")],
     ..COMPARE_GEL
+};
+
+/// What is left of one foam batch after its gas has gone, and the most heat its capsules can take up.
+pub const FOAM: Stamp = Stamp {
+    blockers: &[
+        "NoCalibrationRecord{foam-gas-loss}",
+        "NoCalibrationRecord{capsule-survival}",
+    ],
+    promote: &[Step::Lab("PROT-DSC-02")],
+    ..NETWORK
 };
 
 /// An exact recipe quantity that a journey stage claims for its recipe.
@@ -236,6 +252,16 @@ pub const MIGRATE: Stamp = Stamp {
     blockers: &["NoCalibrationRecord{migrant-transport}"],
     promote: &[Step::Lab("PROT-MIG-01")],
     ..NETWORK
+};
+
+/// What an ideal network leaves loose, and how much of that a declared diffusion coefficient lets out of the film.
+pub const MIGRATE_RECIPE: Stamp = Stamp {
+    blockers: &[
+        "NoCalibrationRecord{ideal-network}",
+        "NoCalibrationRecord{migrant-transport}",
+    ],
+    promote: &[Step::Lab("PROT-SOL-01"), Step::Lab("PROT-MIG-01")],
+    ..MIGRATE
 };
 
 /// Exact balances of transfers that the caller declared. Nothing checks that they happen.

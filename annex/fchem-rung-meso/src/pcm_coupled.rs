@@ -892,13 +892,23 @@ impl Prepared {
         if release <= loss {
             return Ok(());
         }
-        Err(domain(
+        let why = if loss < 0.0 {
             format!(
-                "a coupled specimen temperature leaves the complete declared sub-melting domain, or this cannot be excluded: the domain ends at {} K, the remaining heat released at once gives {} K, and at the end of the domain the surroundings take up {} W while the capsules can still release up to {} W",
-                short(end),
-                short(at_once),
+                "the surroundings themselves can get as warm as {} K",
+                short(bath)
+            )
+        } else {
+            format!(
+                "at the end of the domain the surroundings take up {} W while the capsules can still release up to {} W",
                 short(loss),
                 short(release)
+            )
+        };
+        Err(domain(
+            format!(
+                "a coupled specimen temperature leaves the complete declared sub-melting domain, or this cannot be excluded: the domain ends at {} K, the remaining heat released at once gives {} K, and {why}",
+                short(end),
+                short(at_once)
             ),
             "Check the heat capacity in J/K, the crystallization energy in J and the conductance in W/K. A specimen that really gets this warm needs a model with remelting; do not declare a wider domain than the sources of the cards cover.",
         ))

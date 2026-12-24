@@ -3,7 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::bound_pu;
-use super::bound_pu::design::{self, missing, string, strings, take};
+use super::bound_pu::design::{self, missing, string, strings, take, whole};
 use super::bound_pu::pu::quantity;
 use super::bound_pu::{set_once, sourced};
 use super::migration_input::{
@@ -151,9 +151,8 @@ impl MobileArgs {
             )?,
             "--network-bin" => {
                 let fields = take(arguments, cursor, 7, flag)?;
-                let functionality = fields[1].parse::<u32>().map_err(|_| {
-                    invalid("network-bin functionality must be an integer in 0..=64")
-                })?;
+                let functionality: u32 =
+                    whole(&fields[1], "the functionality of --network-bin (0 to 64)")?;
                 if functionality > 64 {
                     return Err(invalid("network-bin functionality must be in 0..=64"));
                 }
@@ -492,7 +491,7 @@ impl TransportArgs {
 /// batch and the selected network realization; no process command predicts conversion.
 pub struct PreparedMigration {
     pub design_record: String,
-    pub(crate) route: bound_pu::InputRoute,
+    pub route: bound_pu::InputRoute,
     pub retained_batch_source: String,
     pub excluded_slots: Vec<ExcludedSlot>,
     pub bridge: NetworkMobileInventory,

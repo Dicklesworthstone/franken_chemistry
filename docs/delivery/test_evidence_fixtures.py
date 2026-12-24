@@ -96,6 +96,19 @@ class Envelopes(unittest.TestCase):
         at_limit = dict(limits, wall_ms=60000, peak_rss_mib=1024)
         self.assertEqual(cli["validate_envelope"](dict(self.env, budget_used=at_limit), codes), [])
 
+    def test_a_wrong_payload_is_compared_with_the_kind_that_it_names(self):
+        golden = HERE.parents[1] / "annex/fchem-cli/tests/golden/meso-recharge.example.json"
+        answer = dict(json.loads(golden.read_text().splitlines()[1]), provenance="annex:fchem", command=["meso", "recharge"],
+                      claim_class="Estimated")
+        self.assertEqual(cli["verb_errors"](answer), [])
+        # One field short: the help of the command is one field off as well, and used to be reported.
+        short = deepcopy(answer)
+        del short["payload"]["grants"]
+        self.assertEqual(cli["verb_errors"](short), ["PAYLOAD-SHAPE: payload missing 'grants'"])
+        for schema in ("fchem.unknown.v1", None, 7):
+            with self.subTest(schema=schema):
+                self.assertTrue(cli["verb_errors"](dict(answer, payload=dict(answer["payload"], schema=schema))))
+
     def test_refusal_requires_boolean_proposed_flag(self):
         case = deepcopy(next(e for e in envelopes if e["claim_class"] == "Refused"))
         case.pop("name")

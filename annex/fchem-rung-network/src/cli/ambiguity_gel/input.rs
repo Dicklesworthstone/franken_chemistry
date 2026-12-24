@@ -382,6 +382,14 @@ pub(super) fn parse(document: &str) -> Result<AuthoredInput> {
                     if value.bounds().lo() <= Rational::ZERO {
                         return Err(invalid("the exact A/B group ratio must be positive"));
                     }
+                    if !(Rational::new(1, 50)?..=Rational::integer(50))
+                        .contains(&value.bounds().lo())
+                    {
+                        return Err(invalid(format!(
+                            "a group ratio of {} is outside 1/50 to 50; write an index of 105 as 1.05, or as 100/105 if family b holds the isocyanate",
+                            row[1]
+                        )));
+                    }
                     once(&mut group_ratio, value, "group ratio")?;
                 }
                 "family-product" => {
@@ -600,7 +608,7 @@ fn string(value: &str) -> String {
     out
 }
 
-pub(super) const HELP: &str = r#"--input PATH|- reads a user-authored UTF-8 document from a file or stdin. No synthetic options may accompany --input. Blank lines and whole-line # comments are ignored; fields are separated by | and cannot contain |. At most 64 KiB, 512 lines, 2048 bytes/line and 512 bytes/field; each family has at most 8 populations and 12 combined moment/exclusion records. Scientific kernel work limits also apply. All numbers are exact finite decimals, integers or ratios; no exponents, nonfinite values or midpoint choices.
+pub(super) const HELP: &str = r#"--input PATH|- reads a user-authored UTF-8 document from a file or stdin. Blank lines and whole-line # comments are ignored; fields are separated by | and cannot contain |. At most 64 KiB, 512 lines, 2048 bytes/line and 512 bytes/field; each family has at most 8 populations and 12 combined moment/exclusion records. Scientific kernel work limits also apply. All numbers are exact finite decimals, integers or ratios; no exponents, nonfinite values or midpoint choices.
 schema | fchem.ambiguity-gel.input.v1
 run | RUN_LABEL
 family | a/b | FAMILY_LABEL | SOURCE

@@ -441,11 +441,17 @@ pub fn accumulate(
     let mut max_fourier = Interval::point(0.0);
     for species in inventory.species() {
         let maximum_concentration = species.bulk_mass_kg().hi().checked_div(volume)?;
-        species.diffusion().validate_query_exact(
-            experiment.temperature_k,
-            RationalInterval::new(Rational::ZERO, maximum_concentration)?,
-            &experiment.state,
-        )?;
+        species
+            .diffusion()
+            .validate_query_exact(
+                experiment.temperature_k,
+                RationalInterval::new(Rational::ZERO, maximum_concentration)?,
+                &experiment.state,
+            )
+            .map_err(|error| Refusal {
+                reason: format!("bin {:?}: {}", species.id(), error.reason),
+                ..error
+            })?;
         let fourier_support = species
             .diffusion()
             .d_m2_s()

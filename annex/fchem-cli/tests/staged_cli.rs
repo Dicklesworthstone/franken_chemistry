@@ -494,6 +494,18 @@ fn further(verb: &Verb) -> Vec<Ran> {
             assert_eq!(ran.exit, 0, "{}", ran.context());
             vec![ran]
         }
+        ["meso", "foam"] => {
+            // One composition out of the range of the example.
+            let at = verb
+                .example
+                .iter()
+                .position(|w| *w == "--bound-pu")
+                .unwrap();
+            let (head, tail) = verb.example.split_at(at);
+            let ran = fchem(&[verb.path, head, &["--point", "25", "0.85"], tail].concat());
+            assert_eq!(ran.exit, 0, "{}", ran.context());
+            vec![ran]
+        }
         ["meso", "coupled-recharge"] => {
             // The same pad on something with a heat capacity of its own.
             let named = |word: &str| verb.example.iter().position(|w| *w == word).unwrap();
@@ -502,6 +514,67 @@ fn further(verb: &Verb) -> Vec<Ran> {
             let receiver: Vec<&str> = receiver.split(' ').collect();
             let population = [&verb.example[..stages], &verb.example[controls..]].concat();
             let ran = fchem(&[verb.path, &receiver, &population].concat());
+            assert_eq!(ran.exit, 0, "{}", ran.context());
+            vec![ran]
+        }
+        ["meso", "foam-coupled-recharge"] => {
+            // The same pad on something with a heat capacity of its own, a pad that was weighed, and three of them.
+            let example = verb.example;
+            let named = |word: &str| example.iter().position(|w| *w == word).unwrap();
+            let (night, foam) = (named("--melting-share"), named("--foam"));
+            let (stages, controls) = (named("--stage"), named("--controls"));
+            let receiver = "--bath-capacity-j-k 2000 2000 illustrative x --bath-initial-temperature-k 295 295 illustrative x --bath-temperature-domain 285 299 --bath-assumption x --contact-stage hour 3600 3600 illustrative x 0.2 0.2 illustrative x";
+            let receiver: Vec<&str> = receiver.split(' ').collect();
+            let head = [verb.path, &example[..named("--physical-point")]].concat();
+            let slots = "polyol_a polyol_b water deoa surfactant catalysts mpcm pmdi";
+            let pad = |source, core_share| {
+                let mut words = vec!["--balance-point", "1", "0", "50", core_share, "200", "1.5"];
+                words.push(source);
+                words.extend(slots.split(' ').flat_map(|s| ["--feed-reading", s, "10"]));
+                words
+            };
+            let (one, two) = (pad("one", "0.85"), pad("two", "0.9"));
+            let counted = [
+                &["--empirical", "x", "--count", "1"][..],
+                &one,
+                &["--count", "2"],
+                &two,
+            ];
+            let recipe = example[named("--recipe") + 1];
+            let files = [
+                "--weighed-article",
+                recipe,
+                "docs/examples/recipe_coupled_weighing.toml",
+            ];
+            let night = &example[night..foam];
+            let on_a_receiver = [&example[..stages], &receiver, &example[controls..]].concat();
+            [
+                [verb.path, &on_a_receiver].concat(),
+                [&head[..], &one, night, &files].concat(),
+                [&head[..], &counted.concat(), night, &files].concat(),
+            ]
+            .map(|args| {
+                let ran = fchem(&args);
+                assert_eq!(ran.exit, 0, "{}", ran.context());
+                ran
+            })
+            .into()
+        }
+        ["network", "gel-range"] => {
+            // Family b may be only single-ended: then some of the mixtures never gel.
+            let whole = std::fs::read_to_string(root().join(verb.example[1])).unwrap();
+            let file = scratch("further").join("capped.input");
+            std::fs::write(&file, whole + "population | b | cap | 1000 | 1 | made up\n").unwrap();
+            let ran = fchem(&[verb.path, &["--input", file.to_str().unwrap()]].concat());
+            assert_eq!(ran.exit, 0, "{}", ran.context());
+            vec![ran]
+        }
+        ["migrate", "recipe"] => {
+            // The same coating with a tenth of its bonds broken.
+            let broken =
+                "--scission 0.1 0.1 illustrative x --scission-model uniform-independent-ab";
+            let broken: Vec<&str> = broken.split(' ').collect();
+            let ran = fchem(&[verb.path, &broken, verb.example].concat());
             assert_eq!(ran.exit, 0, "{}", ran.context());
             vec![ran]
         }

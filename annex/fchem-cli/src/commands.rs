@@ -21,14 +21,18 @@ use fchem_durability::cli::migrant_film;
 use fchem_durability::cli::migrant_ledger;
 use fchem_rung_meso::cli::coupled_recharge;
 use fchem_rung_meso::cli::finite_bath_recharge;
+use fchem_rung_meso::cli::foam;
 use fchem_rung_meso::cli::foam_thermal;
 use fchem_rung_meso::cli::j0_foam_recharge;
 use fchem_rung_meso::cli::j0_thermal;
 use fchem_rung_meso::cli::phase_stability;
 use fchem_rung_meso::cli::recharge;
 use fchem_rung_meso::cli::recharge_history;
+use fchem_rung_meso::cli::recipe_coupled_recharge;
 use fchem_rung_meso::cli::recipe_foam_recharge;
+use fchem_rung_meso::cli::recipe_network_migration;
 use fchem_rung_meso::cli::thermal;
+use fchem_rung_network::cli::ambiguity_gel;
 use fchem_rung_network::cli::cure_tg;
 use fchem_rung_network::cli::j0_network;
 use fchem_rung_network::cli::network;
@@ -343,8 +347,39 @@ pub(crate) fn network_cure_tg(args: &[String], _sources: &Sources) -> Outcome {
     run!(cure_tg::execute(args))
 }
 
+/// Without a document the program answers for ingredients of its own, which nobody asked about here.
+pub(crate) fn network_gel_range(args: &[String], sources: &Sources) -> Outcome {
+    match args {
+        [only] if matches!(&only[..], "--help" | "-h") => Ok(format!(
+            "{{\"input_format\":{}}}",
+            json::string(ambiguity_gel::INPUT_FORMAT)
+        )),
+        [flag, path] if flag == "--input" && path == "-" => {
+            let text = sources
+                .text(path)
+                .map_err(|e| Refused::internal(format!("standard input: {e}")))?;
+            run!(ambiguity_gel::execute_document(text))
+        }
+        [flag, _] if flag == "--input" => run!(ambiguity_gel::execute(&sources.private(args)?)),
+        _ => {
+            let stray = args.iter().find(|w| w.starts_with("--") && *w != "--input");
+            Err(Refused::usage(
+                stray.map_or_else(
+                    || "this command reads one document and nothing else".to_owned(),
+                    |option| format!("unknown option {option:?}"),
+                ),
+                "Usage: fchem network gel-range --input FILE|-. To start a document, copy annex/fchem-rung-network/examples/inputs/ambiguity-gel.input.",
+            ))
+        }
+    }
+}
+
 pub(crate) fn meso_thermal(args: &[String], _sources: &Sources) -> Outcome {
     run!(thermal::execute(args))
+}
+
+pub(crate) fn meso_foam(args: &[String], sources: &Sources) -> Outcome {
+    run!(foam::execute(&sources.private(args)?))
 }
 
 pub(crate) fn meso_foam_thermal(args: &[String], sources: &Sources) -> Outcome {
@@ -385,6 +420,14 @@ pub(crate) fn meso_coupled_recharge(args: &[String], _sources: &Sources) -> Outc
     }
 }
 
+/// The amounts of core and foam come from the recipe or from a weighed pad, and nobody has to carry them over by hand.
+pub(crate) fn meso_foam_coupled_recharge(args: &[String], sources: &Sources) -> Outcome {
+    run!(recipe_coupled_recharge::execute_with_input(
+        &sources.private(args)?,
+        &mut sources.piped()
+    ))
+}
+
 pub(crate) fn meso_foam_recharge(args: &[String], sources: &Sources) -> Outcome {
     match illustrative(args) {
         Some(rest) => run!(j0_foam_recharge::execute(&rest)),
@@ -398,6 +441,10 @@ pub(crate) fn meso_foam_recharge(args: &[String], sources: &Sources) -> Outcome 
 pub(crate) fn meso_phase_stability(args: &[String], _sources: &Sources) -> Outcome {
     let (output, exit_code) = phase_stability::execute(args);
     read_record(&output, exit_code)
+}
+
+pub(crate) fn migrate_recipe(args: &[String], sources: &Sources) -> Outcome {
+    run!(recipe_network_migration::execute(&sources.private(args)?))
 }
 
 pub(crate) fn migrate_ledger(args: &[String], sources: &Sources) -> Outcome {
@@ -437,11 +484,14 @@ pub(crate) fn answer(verb: &Verb, args: &[String], sources: &Sources) -> Outcome
         return Err(Refused::usage(what, fix));
     }
     let unread = ["the cycle number of --class ", "--controls: "];
-    if unread.iter().any(|start| refused.what.starts_with(start)) {
-        return Err(Refused::usage(
-            refused.what,
-            format!("Usage: {}", verb.usage),
-        ));
+    if unread.iter().any(|start| refused.what.starts_with(start))
+        || refused.what.contains(WHOLE_NUMBER)
+    {
+        let mut fix = format!("Usage: {}", verb.usage);
+        if refused.what.starts_with("functionality ") {
+            fix.insert_str(0, "An average such as 2.7 is a mixture. Give each part of it with --functionality-mixture. ");
+        }
+        return Err(Refused::usage(refused.what, fix));
     }
     if let Some(what) = unread_number(verb, args, sources, &refused.what) {
         let fix = format!(
@@ -608,6 +658,8 @@ const UNREAD: [&str; 5] = [
     ZERO_BELOW,
 ];
 const ZERO_BELOW: &str = "a rational denominator cannot be zero";
+/// What the reader of counts says before it quotes the word.
+const WHOLE_NUMBER: &str = " must be a whole number, not ";
 
 /// The word that a reader stumbles over. Each word that `reads` does not accept is replaced by `marker` in turn. The reader
 /// refuses the marker with `says`, but only where it wants such a word, so a name or a source does not show it. A run that

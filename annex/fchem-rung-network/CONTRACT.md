@@ -537,7 +537,8 @@ An ambiguity member with zero group count also refuses instead of being dropped.
 Unsupported domains use `FCHEM-RUNG-OUT-OF-DOMAIN`; exact arithmetic overflow
 retains its original numeric code.
 
-The `ambiguity_gel` example is a bounded synthetic §13.4 control:
+`cli::ambiguity_gel` holds the command. `fchem network gel-range --input FILE|-` runs it on a document and does not offer
+the synthetic control. The `ambiguity_gel` example is a bounded synthetic §13.4 control:
 
 ```text
 cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-network \
@@ -594,7 +595,8 @@ identity without changing the model bounds. Bounded readable documents keep
 their raw text and document identity on refusal; unreadable or oversized payloads
 are omitted. No accepted threshold is emitted before the complete query succeeds.
 
-Intake permits at most 64 KiB, 512 lines, 2048 bytes per line, 512 bytes per field,
+A group ratio outside 1/50 to 50 refuses, because an index of 105 written as 105 would otherwise pass as a mixture that
+never gels. Intake permits at most 64 KiB, 512 lines, 2048 bytes per line, 512 bytes per field,
 eight populations per family and twelve combined moment/exclusion records per
 family. Complete kernel work bounds remain enforced. File and stdin readers
 read at most the byte cap plus one byte, then refuse overflow. Duplicates,

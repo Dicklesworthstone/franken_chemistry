@@ -95,6 +95,12 @@ pub fn invalid(reason: impl Into<String>) -> Refusal {
     )
 }
 
+/// A count on the command line. The refusal names the word, so that `fchem` can call it a mistyped command.
+pub fn whole<T: std::str::FromStr>(word: &str, what: &str) -> Result<T> {
+    word.parse()
+        .map_err(|_| invalid(format!("{what} must be a whole number, not {word:?}")))
+}
+
 pub fn missing(field: &str) -> Refusal {
     Refusal::new(
         RefusalCode::MissingAxis,

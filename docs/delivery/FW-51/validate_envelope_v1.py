@@ -61,9 +61,14 @@ def verb_errors(env: dict) -> list[str]:
         kinds = rules["payload"]["anyOf"]
     else:
         errs, kinds = [], schema["else"]["properties"]["payload"]["anyOf"]
-    tried = [list(fields["field_errors"](kind, payload, "payload")) for kind in kinds]
-    # One kind has to fit. The nearest one says what is wrong.
-    return errs + [f"PAYLOAD-SHAPE: {error}" for error in min(tried, key=len)]
+    said = payload.get("schema") if isinstance(payload, dict) else None
+    tried = []
+    for kind in kinds:
+        errors = list(fields["field_errors"](kind, payload, "payload"))
+        own = said is not None and kind.get("properties", {}).get("schema", {}).get("const") == said
+        tried.append((bool(errors) and not own, len(errors), errors))
+    # One kind has to fit. If none does, the one that the payload names says what is wrong, or else the nearest one.
+    return errs + [f"PAYLOAD-SHAPE: {error}" for error in min(tried, key=lambda row: row[:2])[2]]
 
 
 def record_errors(passport: dict, admitted: object) -> list[str]:

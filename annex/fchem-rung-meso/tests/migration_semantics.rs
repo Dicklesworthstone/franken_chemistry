@@ -117,15 +117,34 @@ fn provider_retains_source_and_requires_full_depletion_domain_and_state() {
     assert!(!d.admitted());
     d.validate_query(q("300"), Interval::new(0.0, 50.0), "cured-film")
         .unwrap();
-    for (t, c, state) in [
-        ("280", Interval::new(0.0, 50.0), "cured-film"),
-        ("300", Interval::new(0.0, 101.0), "cured-film"),
-        ("300", Interval::new(0.0, 50.0), "uncured-film"),
+    // Each refusal names the part that is outside, with both ranges.
+    for (t, c, state, reason) in [
+        (
+            "280",
+            "50",
+            "cured-film",
+            "280 K is outside the constant-D declaration, which covers 290 to 310 K",
+        ),
+        (
+            "300",
+            "101",
+            "cured-film",
+            "a concentration of 0 to 101 kg/m³ is outside the constant-D declaration, which covers 0 to 100 kg/m³",
+        ),
+        (
+            "300",
+            "50",
+            "uncured-film",
+            "the state \"uncured-film\" is outside the constant-D declaration, which is for \"cured-film\"",
+        ),
     ] {
-        assert_eq!(
-            d.validate_query(q(t), c, state).unwrap_err().code,
-            RefusalCode::NetworkDomain
-        );
+        let rounded = d.validate_query(q(t), Interval::new(0.0, c.parse().unwrap()), state);
+        let exact = d.validate_query_exact(q(t), range("0", c), state);
+        for refused in [rounded, exact] {
+            let refused = refused.unwrap_err();
+            assert_eq!(refused.code, RefusalCode::NetworkDomain);
+            assert_eq!(refused.reason, reason);
+        }
     }
     let truncated = ConstantDiffusion::new(
         d.spec().clone(),

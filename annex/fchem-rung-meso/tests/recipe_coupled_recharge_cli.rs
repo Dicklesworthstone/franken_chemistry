@@ -1,7 +1,4 @@
 #![forbid(unsafe_code)]
-#[allow(dead_code)]
-#[path = "../examples/recipe_coupled_recharge.rs"]
-mod cli;
 #[path = "support/counted_recharge.rs"]
 mod counted_recharge;
 #[path = "recipe_coupled_fixture.rs"]
@@ -12,6 +9,7 @@ mod foam_selection;
 mod weighed_record;
 use fchem_elements::{Rational, RationalInterval};
 use fchem_formulation::InputKind;
+use fchem_rung_meso::cli::recipe_coupled_recharge as cli;
 fn r(value: &str) -> Rational {
     value.parse().unwrap()
 }

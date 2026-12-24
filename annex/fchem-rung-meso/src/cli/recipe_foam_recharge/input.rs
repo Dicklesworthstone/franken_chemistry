@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::bound_pu::design::{invalid, missing, take};
+use super::bound_pu::design::{invalid, missing, take, whole};
 use super::bound_pu::{set_once, sourced};
 use fchem_elements::{Rational, RationalInterval, Result};
 use fchem_formulation::{IngredientId, QuantityInput};
@@ -131,9 +131,7 @@ pub(super) fn parse(arguments: &[String]) -> Result<Parsed<'_>> {
                     MaterialBinding {
                         capsule_slot: fields[0].clone(),
                         expected_capsule: IngredientId::from_display(&fields[1])?,
-                        cycle: fields[2].parse().map_err(|_| {
-                            invalid("recharge cycle must be a nonnegative integer within u32")
-                        })?,
+                        cycle: whole(&fields[2], "the cycle of --population-binding")?,
                         specimen_state: fields[3].clone(),
                         transfer_assumption: fields[4].clone(),
                     },

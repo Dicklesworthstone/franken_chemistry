@@ -115,7 +115,8 @@ integers, finite decimals, or integer ratios, such as `2000`, `0.7`, or `7/10`.
 Exponent notation, `NaN`, infinities and zero denominators refuse. Inputs are
 never widened, normalized into different fractions, or replaced by midpoints.
 
-The group ratio is an exact positive `N_A/N_B` common to all realizations.
+The group ratio is an exact `N_A/N_B` between 1/50 and 50, common to all realizations. An index of 105 is `1.05`, or
+`100/105` if family B holds the isocyanate.
 Conversion is optional and exact. It uses the original family A definition and
 must satisfy `0 ≤ p_A ≤ min(1, N_B/N_A)`; `p_B=(N_A/N_B)p_A`. A conversion interval
 or varying ratio needs a richer joint model and is not accepted as a point.

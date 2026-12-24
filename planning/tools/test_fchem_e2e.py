@@ -82,8 +82,9 @@ class Driver(unittest.TestCase):
         root = "formula-balance formulate-recipe compare-index durability-screen"
         annex = ("replay structure-inspect glycerol amine epoxy slab-recipe slab-weighed "
                  "screen-melting summary catalog-query "
-                 "decide-touch-contact cooler decide-touch-recharge decide-touch-joint meso-coupled-recharge compare-index "
-                 "durability-screen compare-sol tack-trace tack-panel blend film score")
+                 "decide-touch-contact cooler decide-touch-recharge decide-touch-joint meso-foam "
+                 "meso-coupled-recharge meso-foam-coupled-recharge compare-index "
+                 "durability-screen compare-sol network-gel-range tack-trace tack-panel blend migrate-recipe film score")
         actual = {}
         for line in check.stdout.splitlines()[1:-1]:
             group, exe, *args = shlex.split(line)
@@ -151,7 +152,7 @@ print(rev, runner.log_path(root, rev).name)
             swapped[a], swapped[b] = swapped[b], swapped[a]
             with self.subTest(swap=group), self.assertRaisesRegex(ValueError, group):
                 e2e.coverage(swapped, self.verbs, self.docs)
-        self.assertEqual((counts["root"], counts["annex"], counts["transcript"]), (4, 29, 6))
+        self.assertEqual((counts["root"], counts["annex"], counts["transcript"]), (4, 33, 6))
         self.assertGreaterEqual(counts["verb"], 28)
 
     @staticmethod

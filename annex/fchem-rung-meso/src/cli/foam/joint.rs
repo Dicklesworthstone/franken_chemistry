@@ -1,6 +1,6 @@
 //! Optional sourced joint PCM support, alongside the unchanged parent box.
 
-use super::bound_pu::design::{invalid, string, take};
+use super::bound_pu::design::{string, take, whole};
 use super::bound_pu::pu::quantity;
 use fchem_elements::Result;
 use fchem_formulation::{
@@ -35,9 +35,10 @@ pub(super) fn parse(arguments: &[String], cursor: &mut usize) -> Result<Options>
     Ok(Options {
         start: state(0)?,
         end: state(3)?,
-        subdivisions: fields[6]
-            .parse()
-            .map_err(|_| invalid("joint latent subdivisions must be an integer in 1..=65536"))?,
+        subdivisions: whole(
+            &fields[6],
+            "the subdivisions of --joint-latent-segment (1 to 65536)",
+        )?,
         source: fields[7].clone(),
     })
 }

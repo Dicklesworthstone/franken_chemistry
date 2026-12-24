@@ -1,9 +1,6 @@
 #![forbid(unsafe_code)]
 //! Recipe and weighing inventories reach a retained finite receiver without
 //! substituting the cooling exotherm for the independent next-melt capacity.
-#[allow(dead_code)]
-#[path = "../examples/recipe_coupled_recharge.rs"]
-mod cli;
 #[path = "recipe_coupled_fixture.rs"]
 mod fixture;
 #[allow(dead_code)]
@@ -13,6 +10,7 @@ mod weighed_record;
 use fchem_elements::{Rational, RationalInterval};
 use fchem_formulation::recipe::weighed::WeighedLatentInput;
 use fchem_formulation::{QuantityInput, RecipeDecl};
+use fchem_rung_meso::cli::recipe_coupled_recharge as cli;
 use fchem_rung_meso::pcm_coupled::{CommonTemperatureBody, CoupledPopulation};
 use fchem_rung_meso::pcm_coupled_inventory::weighed::{
     WeighedThermalInventory, WeighedThermalPoint,

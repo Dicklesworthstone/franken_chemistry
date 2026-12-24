@@ -1,0 +1,153 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/network-gel-range.schema.json",
+ "title": "fchem network gel-range",
+ "type": "object",
+ "properties": {"command": {"const": ["network", "gel-range"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-ID-COMPOSITION-UNCLOSED", "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-IO-MWD-INVALID", "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-NONFINITE", "FCHEM-NUM-OVERFLOW",
+       "FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-RUNG-SOURCE-UNRESOLVED", "FCHEM-SUB-INTERNAL", "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}, {"title": "the command's own refusal", "type": "object", "properties": {}}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "description": "Every answer has the fields in `required`. A field further inside can be missing or null: which ones depends on the question.",
+      "type": "object",
+      "required": [
+       "schema", "synthetic", "input_mode", "colour", "admitted", "grants", "method", "family_a", "family_b",
+       "cartesian_premise", "group_ratio", "group_ratio_source", "group_ratio_kind", "f_w_a", "f_w_b",
+       "branching_factor", "threshold", "maximum_conversion_a", "threshold_reachable",
+       "positive_gel_at_maximum", "query", "run", "input"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.network.ambiguity.v1"},
+       "synthetic": {"description": "null: a file does not say whether its values are made up", "type": "null"},
+       "input_mode": {"const": "authored"},
+       "colour": {"const": "Estimated"},
+       "admitted": {"const": false},
+       "grants": {"type": "array"},
+       "method": {"type": "string"},
+       "family_a": {
+        "description": "One ingredient: every kind of molecule that it can contain, and what is known about their amounts",
+        "type": "object",
+        "properties": {
+         "id": {"type": ["string", "null"]},
+         "basis": {"type": ["string", "null"]},
+         "mass_unit": {"type": ["string", "null"]},
+         "architecture": {"type": ["string", "null"]},
+         "star_arms": {"type": ["number", "null"]},
+         "source": {"type": ["string", "null"]},
+         "finite_support_premise": {"type": ["string", "null"]},
+         "populations": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "molar_mass_g_mol": {"type": ["string", "null"]},
+            "functionality": {"type": ["number", "null"]}
+           }
+          }
+         },
+         "constraints": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "properties": {
+            "moment": {"type": ["string", "null"]},
+            "bounds": {"type": ["array", "null"], "items": {"type": "string"}},
+            "source": {"type": ["string", "null"]}
+           }
+          }
+         },
+         "exclusions": {"type": "array", "items": {"type": "object"}},
+         "vertex_count": {"type": ["number", "null"]},
+         "active_sets_checked": {"type": ["number", "null"]}
+        }
+       },
+       "family_b": {"description": "The other ingredient, with the same fields", "type": "object"},
+       "cartesian_premise": {"type": "string"},
+       "group_ratio": {
+        "description": "Groups of a for each group of b, as an exact number given twice",
+        "type": "array",
+        "items": {"type": "string"}
+       },
+       "group_ratio_source": {"type": "string"},
+       "group_ratio_kind": {"type": "string"},
+       "f_w_a": {
+        "description": "Lowest and highest average functionality of a, weighted by groups",
+        "type": "array",
+        "items": {"type": "string"}
+       },
+       "f_w_b": {
+        "description": "Lowest and highest average functionality of b, weighted by groups",
+        "type": "array",
+        "items": {"type": "string"}
+       },
+       "branching_factor": {"type": "array", "items": {"type": "string"}},
+       "threshold": {
+        "description": "The conversion of a at which the ideal network gels: `root`, or only its lower end when some mixtures never gel",
+        "type": "object",
+        "required": ["kind"],
+        "properties": {
+         "kind": {"enum": ["no-branching", "finite", "unbounded-above"]},
+         "squared": {"type": ["array", "null"], "items": {"type": "string"}},
+         "root": {"type": ["array", "null"], "items": {"type": "number"}},
+         "squared_lower": {"type": ["string", "null"]},
+         "root_lower_enclosure": {"type": ["array", "null"], "items": {"type": "number"}}
+        }
+       },
+       "maximum_conversion_a": {
+        "description": "The conversion of a when the scarcer ingredient is used up",
+        "type": "string"
+       },
+       "threshold_reachable": {"enum": ["NoMember", "SomeMembers", "EveryMember"]},
+       "positive_gel_at_maximum": {"enum": ["NoMember", "SomeMembers", "EveryMember"]},
+       "query": {
+        "description": "The answer at the conversion in the document: whether none, some or all of the mixtures have gelled",
+        "type": ["object", "null"],
+        "properties": {
+         "conversion_a": {"type": ["string", "null"]},
+         "positive_gel": {"enum": ["NoMember", "SomeMembers", "EveryMember"]}
+        }
+       },
+       "run": {"type": "string"},
+       "input": {
+        "description": "The document and every row of it, as read",
+        "type": "object",
+        "properties": {
+         "schema": {"type": ["string", "null"]},
+         "run": {"type": ["string", "null"]},
+         "document_id": {"type": ["string", "null"]},
+         "document": {"type": ["string", "null"]},
+         "families": {"type": "array", "items": {"type": "object"}}
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

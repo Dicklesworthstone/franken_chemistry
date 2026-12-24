@@ -4,9 +4,22 @@ use fchem_claim::slot::{ConcentrationBasis, DiffusionKind, DiffusionSpec, FluxFr
 use fchem_elements::enclosure::{Interval, rational_enclosure};
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::{InputKind, QuantityInput};
+use fchem_rung_network::digits;
 
 use super::text_present;
 use crate::domain;
+
+/// A value for a message: all its digits, or the nearest double if they do not end.
+fn shown(value: Rational) -> String {
+    let text = digits(value);
+    if text.contains('/') {
+        return format!(
+            "about {}",
+            value.numerator() as f64 / value.denominator() as f64
+        );
+    }
+    text
+}
 
 /// A constant-D model declaration, not an empirical diffusion admission.
 ///
@@ -94,6 +107,35 @@ impl ConstantDiffusion {
         &self.source
     }
 
+    /// The refusal of a query that the declaration does not cover. It names one part that is outside.
+    fn uncovered(&self, temperature_k: Rational, [from, to]: [String; 2], state: &str) -> Refusal {
+        let kelvin = self.valid_temperature_k;
+        let range = self.valid_concentration_kg_m3;
+        let reason = if state != self.state {
+            format!(
+                "the state {state:?} is outside the constant-D declaration, which is for {:?}",
+                self.state
+            )
+        } else if temperature_k < kelvin.lo() || temperature_k > kelvin.hi() {
+            format!(
+                "{} K is outside the constant-D declaration, which covers {} to {} K",
+                shown(temperature_k),
+                shown(kelvin.lo()),
+                shown(kelvin.hi())
+            )
+        } else {
+            format!(
+                "a concentration of {from} to {to} kg/m³ is outside the constant-D declaration, which covers {} to {} kg/m³",
+                shown(range.lo()),
+                shown(range.hi())
+            )
+        };
+        domain(
+            reason,
+            "Supply mutual-D support covering the full [0, initial concentration] depletion range at the queried temperature and state; acquire concentration-resolved uptake data if that support is unknown.",
+        )
+    }
+
     /// Check an exact query support without introducing rounding ambiguity at
     /// a declared validity boundary. Geometry and mass declarations can supply
     /// this support directly; no physical concentration range is widened.
@@ -109,9 +151,10 @@ impl ConstantDiffusion {
             || concentration_kg_m3.lo() < self.valid_concentration_kg_m3.lo()
             || concentration_kg_m3.hi() > self.valid_concentration_kg_m3.hi()
         {
-            return Err(domain(
-                "the transport temperature, concentration support or state exceeds the constant-D declaration",
-                "Supply mutual-D support covering the full [0, initial concentration] depletion range at the queried temperature and state; acquire concentration-resolved uptake data if that support is unknown.",
+            return Err(self.uncovered(
+                temperature_k,
+                [concentration_kg_m3.lo(), concentration_kg_m3.hi()].map(shown),
+                state,
             ));
         }
         Ok(())
@@ -137,9 +180,10 @@ impl ConstantDiffusion {
             || temperature_k > self.valid_temperature_k.hi()
             || !concentration_ok
         {
-            return Err(domain(
-                "the transport temperature, concentration support or state exceeds the constant-D declaration",
-                "Supply mutual-D support covering the full [0, initial concentration] depletion range at the queried temperature and state; acquire concentration-resolved uptake data if that support is unknown.",
+            return Err(self.uncovered(
+                temperature_k,
+                [concentration_kg_m3.lo(), concentration_kg_m3.hi()].map(|end| end.to_string()),
+                state,
             ));
         }
         Ok(())
