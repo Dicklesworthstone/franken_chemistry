@@ -336,7 +336,9 @@ fn nonclosed_or_duplicate_classes_refuse_without_renormalizing() {
 /// support must lie within its declared domain", without the value, the domain or which of the domains it was.
 #[test]
 fn a_value_outside_its_declared_domain_is_named_with_the_domain() {
-    let cases: [(&[(&str, &str, &str)], &str); 4] = [
+    // An option and the two ends of its new range.
+    type Change = (&'static str, &'static str, &'static str);
+    let cases: [(&[Change], &str); 4] = [
         (
             &[("--temperature-k", "310", "310")],
             "the thermal-limit temperature of 310 K extends outside its declared domain of 290 to 300 K",

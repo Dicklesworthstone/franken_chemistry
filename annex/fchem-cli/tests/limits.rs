@@ -121,8 +121,8 @@ fn solve_square_exact(a: &[Vec<Rational>], b: &[Rational]) -> Option<Vec<Rationa
         let piv_row = (col..n).find(|&row| !aug[row][col].is_zero())?;
         aug.swap(col, piv_row);
         let piv = aug[col][col];
-        for c in col..=n {
-            aug[col][c] = aug[col][c].checked_div(piv).unwrap();
+        for entry in &mut aug[col][col..=n] {
+            *entry = entry.checked_div(piv).unwrap();
         }
         for row in 0..n {
             if row == col {
