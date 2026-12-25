@@ -558,7 +558,10 @@ fn file_ranges_require_explicit_supported_equivalent_selections_for_physical_slo
 
     let mut alias = command();
     alias[index + 1] = "polyester_diol.oh_number".into();
-    refused(&alias, "no matching PU property");
+    refused(
+        &alias,
+        r#"equivalents are selected for an ingredient that takes none: the recipe has no ingredient \"polyester_diol.oh_number\""#,
+    );
 }
 
 #[test]

@@ -1086,6 +1086,121 @@ fn a_tampered_envelope_is_caught() {
     assert!(!ok, "no envelopes must not pass: {said}");
 }
 
+/// `--functionality` for an ingredient that takes none. Each refusal names it and says why, and its advice helps.
+#[test]
+fn a_functionality_that_is_left_over_is_named() {
+    let recipe = std::fs::read_to_string(
+        root().join("annex/fchem-cli/examples/inputs/slabstock/recipe.toml"),
+    )
+    .unwrap();
+    let water = "  { name = \"water\"";
+    assert_eq!(recipe.matches(water).count(), 1);
+    let oil = "  { name = \"oil\", role = \"plasticizer\", smiles = \"CCCCOC(=O)CCCCC(=O)OCCCC\", amount = \"1\" },\n";
+    let recipe = recipe.replace(water, &format!("{oil}{water}"));
+    let ask = |more: &[&str]| {
+        let mut args = vec![
+            "network",
+            "--conversion",
+            "0.8",
+            "0.95",
+            "illustrative",
+            "x",
+        ];
+        for (name, groups) in [("polyol", "3"), ("diethanolamine", "3"), ("tdi", "2")] {
+            args.extend(["--functionality", name, groups, "x"]);
+        }
+        for name in more {
+            args.extend(["--functionality", *name, "2", "x"]);
+        }
+        args.extend([
+            "--select-nominals",
+            "--water-network",
+            "bifunctional-linker",
+        ]);
+        args.extend([
+            "--bound-pu",
+            "--recipe",
+            "-",
+            "--exclude",
+            "oil",
+            "no groups",
+        ]);
+        args.extend(["--residual-water-g", "0", "0", "illustrative", "x"]);
+        spawn(&args, Some(recipe.as_bytes()))
+    };
+    let reasons = [
+        (
+            "water",
+            "\"water\" is water, whose groups the network model of water already counts",
+        ),
+        ("oil", "\"oil\" is excluded from the reaction"),
+        ("poliol", "the recipe has no ingredient \"poliol\""),
+    ];
+    let mut runs = Vec::new();
+    for (name, reason) in reasons {
+        let wrong = ask(&[name]);
+        assert_eq!(wrong.exit, 2, "{}", wrong.context());
+        let refusal = wrong.envelope();
+        let text = |path: &str| refusal.at(path).and_then(Value::as_str).unwrap();
+        assert_eq!(
+            text("refusal.what"),
+            format!("a functionality is given for an ingredient that takes none: {reason}")
+        );
+        assert_eq!(
+            text("refusal.fix"),
+            format!(
+                "Leave it out for \"{name}\". In this batch it belongs to \"diethanolamine\", \"polyol\", \"tdi\"."
+            )
+        );
+        log("fc-bd-001-492x8", name, &wrong);
+        runs.push(wrong);
+    }
+    // With the advice taken, the refusal is gone.
+    let right = ask(&[]);
+    assert_eq!(right.exit, 0, "{}", right.context());
+    runs.push(right);
+
+    // The recipe of this example has the amount 0 of water, and nobody chose a model of water.
+    let coating = VERBS.iter().find(|verb| verb.path == ["migrate", "recipe"]);
+    let coating = coating.unwrap();
+    let ask = |name, groups| {
+        let more = ["--functionality", name, groups, "x"];
+        fchem(&[coating.path, &more, coating.example].concat())
+    };
+    let dry = ask("water", "2");
+    assert_eq!(dry.exit, 2, "{}", dry.context());
+    let what = dry.envelope();
+    let what = what.at("refusal.what").and_then(Value::as_str).unwrap();
+    assert_eq!(
+        what,
+        "a functionality is given for an ingredient that takes none: \"water\" is water, and this batch has none"
+    );
+    runs.push(dry);
+
+    // A misspelt name instead of the right one.
+    let at = 1 + coating
+        .example
+        .iter()
+        .position(|word| *word == "polyol")
+        .unwrap();
+    assert_eq!(
+        coating.example[at - 2..=at],
+        ["--functionality", "polyol", "3"]
+    );
+    let mut slip = coating.example.to_vec();
+    slip[at - 1] = "poliol";
+    let slip = fchem(&[coating.path, &slip].concat());
+    assert_eq!(slip.exit, 2, "{}", slip.context());
+    let what = slip.envelope();
+    let what = what.at("refusal.what").and_then(Value::as_str).unwrap();
+    assert_eq!(
+        what,
+        "reactive slot \"polyol\" has no functionality distribution, and one is given for \"poliol\", which the recipe does not have"
+    );
+    runs.push(slip);
+    assert_valid(&runs);
+}
+
 /// fc-bd-001-l1neh: what somebody types who sees fchem for the first time.
 #[test]
 fn a_first_guess_leads_somewhere() {

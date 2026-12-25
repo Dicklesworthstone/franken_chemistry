@@ -229,6 +229,53 @@ fn select(
     Ok(value)
 }
 
+/// Refuses a declaration for an ingredient that takes none. Names every such ingredient with its reason, and those that
+/// do take one.
+fn none_left_over<'a>(
+    pu: &BoundPuBalance,
+    water_mass_g: Rational,
+    declared: &str,
+    names: impl Iterator<Item = &'a String>,
+    takes: impl Fn(&String) -> bool,
+) -> Result<()> {
+    let slots = pu.formulation().slots();
+    let left: Vec<_> = names.filter(|name| !takes(name)).collect();
+    if left.is_empty() {
+        return Ok(());
+    }
+    let reasons: Vec<_> = left
+        .iter()
+        .map(|name| match slots.get(*name) {
+            None => format!("the recipe has no ingredient {name:?}"),
+            Some(slot) if slot.role() == Role::Water && water_mass_g.is_zero() => {
+                format!("{name:?} is water, and this batch has none")
+            }
+            Some(slot) if slot.role() == Role::Water => {
+                format!("{name:?} is water, whose groups the network model of water already counts")
+            }
+            Some(_) if pu.binding().inactive.contains_key(*name) => {
+                format!("{name:?} is excluded from the reaction")
+            }
+            Some(_) => format!("no reactive groups of {name:?} are counted in this batch"),
+        })
+        .collect();
+    let quoted = |names: Vec<&String>| {
+        let names: Vec<_> = names.iter().map(|name| format!("{name:?}")).collect();
+        names.join(", ")
+    };
+    let rest = quoted(slots.keys().filter(|name| takes(name)).collect());
+    Err(domain(
+        format!(
+            "{declared} for an ingredient that takes none: {}",
+            reasons.join("; ")
+        ),
+        format!(
+            "Leave it out for {}. In this batch it belongs to {rest}.",
+            quoted(left)
+        ),
+    ))
+}
+
 fn capacities(pu: &BoundPuBalance) -> Result<BTreeMap<String, RationalInterval>> {
     let mut slots = pu.active_h_by_slot().clone();
     slots.insert(
@@ -347,16 +394,13 @@ pub fn compile_bound_network(
     }
     let iso = &pu.binding().isocyanate_slot;
     let allowed = capacities(pu)?;
-    if binding
-        .selected_equivalents
-        .keys()
-        .any(|name| !allowed.contains_key(name))
-    {
-        return Err(domain(
-            "a selected equivalent count has no matching PU property channel",
-            "Select equivalents only for an active-H slot or the supplied isocyanate.",
-        ));
-    }
+    none_left_over(
+        pu,
+        water_mass_g,
+        "equivalents are selected",
+        binding.selected_equivalents.keys(),
+        |name| allowed.contains_key(name),
+    )?;
     let mut selected = BTreeMap::new();
     let mut species_slots = BTreeMap::new();
     let mut excluded_mass_g = BTreeMap::new();
@@ -392,9 +436,27 @@ pub fn compile_bound_network(
             excluded_mass_g.insert(name.clone(), mass);
             continue;
         }
-        let profile = binding.functionality.get(name).ok_or_else(|| domain(
-            format!("reactive slot {name:?} has no functionality distribution"),
-            "Declare the number and mass distribution from the molecular population or supplier specification."))?;
+        let profile = binding.functionality.get(name).ok_or_else(|| {
+            let slots = pu.formulation().slots();
+            let strangers: Vec<_> = binding
+                .functionality
+                .keys()
+                .filter(|given| !slots.contains_key(*given))
+                .map(|given| format!("{given:?}"))
+                .collect();
+            let slip = if strangers.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    ", and one is given for {}, which the recipe does not have",
+                    strangers.join(", ")
+                )
+            };
+            domain(
+                format!("reactive slot {name:?} has no functionality distribution{slip}"),
+                "Declare the number and mass distribution from the molecular population or supplier specification.",
+            )
+        })?;
         used_profiles.insert(name);
         let molecules = eq.checked_div(profile.number_average())?;
         for bin in profile.bins() {
@@ -423,16 +485,13 @@ pub fn compile_bound_network(
             }
         }
     }
-    if binding
-        .functionality
-        .keys()
-        .any(|name| !used_profiles.contains(name))
-    {
-        return Err(domain(
-            "a functionality profile does not describe a participating positive-capacity slot",
-            "Attach each profile to exactly one positive-capacity slot in this selected PU realization.",
-        ));
-    }
+    none_left_over(
+        pu,
+        water_mass_g,
+        "a functionality is given",
+        binding.functionality.keys(),
+        |name| used_profiles.contains(name),
+    )?;
     if !water_mass_g.is_zero() {
         let water_eq = water_mass_g.checked_div(pu_constants()?.ew_water)?;
         a.push(NetworkSpecies::new(

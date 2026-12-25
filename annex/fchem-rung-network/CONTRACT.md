@@ -102,7 +102,9 @@ isocyanate mass. A missing nominal or mixing the two selection modes refuses. Th
 `binding.equivalent_selection = "labelled-assay-nominals"` for this option and retains the original ranges,
 batch, identity and selected counts. Residual water and conversion still require independent declarations.
 
-Each participating nonwater slot needs a sourced functionality declaration. A mixture
+Each participating nonwater slot needs a sourced functionality declaration. A declaration for any other slot is
+refused. The refusal names the slot and says why: it is water, it is excluded, none of its groups are counted in this batch,
+or the recipe does not have it. A mixture
 declares fractions by molecule number and by precursor mass separately. Molecule counts
 derive from the selected group count and number-average functionality; group weighting
 then drives branching, while the separate mass allocation drives the sol inventory.

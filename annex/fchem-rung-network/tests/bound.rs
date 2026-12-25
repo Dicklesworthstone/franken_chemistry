@@ -275,11 +275,9 @@ fn property_ranges_require_explicit_points_and_preserve_the_original_support() {
     binding
         .selected_equivalents
         .insert("solvent".into(), R::ZERO);
-    assert!(
-        compile_bound_network(&pu, &binding)
-            .unwrap_err()
-            .reason
-            .contains("no matching PU property")
+    assert_eq!(
+        compile_bound_network(&pu, &binding).unwrap_err().reason,
+        "equivalents are selected for an ingredient that takes none: \"solvent\" is excluded from the reaction"
     );
     binding.selected_equivalents.remove("solvent");
     binding.selected_equivalents.insert("diol".into(), q("100"));
@@ -418,28 +416,83 @@ fn water_connectivity_and_functionality_assignment_are_explicit() {
             .contains("connectivity model")
     );
     binding.water_model = Some(WaterNetworkModel::BifunctionalLinker);
-    binding.functionality.remove("triol");
-    assert!(
-        compile_bound_network(&pu, &binding)
-            .unwrap_err()
-            .reason
-            .contains("no functionality distribution")
+    let triol = binding.functionality.remove("triol").unwrap();
+    assert_eq!(
+        compile_bound_network(&pu, &binding).unwrap_err().reason,
+        "reactive slot \"triol\" has no functionality distribution"
     );
+    // The likeliest slip: the name is misspelt.
+    binding.functionality.insert("troil".into(), triol);
+    assert_eq!(
+        compile_bound_network(&pu, &binding).unwrap_err().reason,
+        "reactive slot \"triol\" has no functionality distribution, and one is given for \"troil\", which the recipe does not have"
+    );
+    binding.functionality.remove("troil");
     binding.functionality.insert(
         "triol".into(),
         FunctionalityProfile::uniform(3, "source").unwrap(),
     );
-    binding.functionality.insert(
-        "water".into(),
-        FunctionalityProfile::uniform(2, "source").unwrap(),
+    // Each ingredient that takes no functionality is named, with its own reason.
+    let mut added = Vec::new();
+    for (name, reason) in [
+        ("cataylst", "the recipe has no ingredient \"cataylst\""),
+        ("solvent", "\"solvent\" is excluded from the reaction"),
+        (
+            "water",
+            "\"water\" is water, whose groups the network model of water already counts",
+        ),
+    ] {
+        let profile = FunctionalityProfile::uniform(2, "source").unwrap();
+        binding.functionality.insert(name.into(), profile);
+        added.push((name, reason));
+        let refusal = compile_bound_network(&pu, &binding).unwrap_err();
+        let reasons: Vec<_> = added.iter().map(|(_, reason)| *reason).collect();
+        assert_eq!(
+            refusal.reason,
+            format!(
+                "a functionality is given for an ingredient that takes none: {}",
+                reasons.join("; ")
+            )
+        );
+        let names: Vec<_> = added.iter().map(|(name, _)| format!("{name:?}")).collect();
+        let advice = format!(
+            "Leave it out for {}. In this batch it belongs to \"diol\", \"iso\", \"triol\".",
+            names.join(", ")
+        );
+        assert!(
+            refusal.next_actions.contains(&advice),
+            "{:?}",
+            refusal.next_actions
+        );
+    }
+    for (name, _) in added {
+        binding.functionality.remove(name);
+    }
+    compile_bound_network(&pu, &binding).unwrap();
+    binding
+        .selected_equivalents
+        .insert("solvent".into(), R::ONE);
+    let refusal = compile_bound_network(&pu, &binding).unwrap_err();
+    assert_eq!(
+        refusal.reason,
+        "equivalents are selected for an ingredient that takes none: \"solvent\" is excluded from the reaction"
     );
-    assert!(
-        compile_bound_network(&pu, &binding)
+    binding.selected_equivalents.remove("solvent");
+    // It has acid groups, but the recipe does not count acids. Then nobody excluded it.
+    let mut acid = pu.binding().clone();
+    acid.inactive.remove("solvent");
+    let number = AcidNumber::new(support(q("10"), q("10"))).unwrap();
+    acid.acids.insert("solvent".into(), number);
+    let uncounted = compile_bound_pu(pu.formulation(), pu.batch_mass_g(), &acid).unwrap();
+    let profile = FunctionalityProfile::uniform(1, "source").unwrap();
+    binding.functionality.insert("solvent".into(), profile);
+    assert_eq!(
+        compile_bound_network(&uncounted, &binding)
             .unwrap_err()
-            .reason
-            .contains("participating positive-capacity slot")
+            .reason,
+        "a functionality is given for an ingredient that takes none: no reactive groups of \"solvent\" are counted in this batch"
     );
-    binding.functionality.remove("water");
+    binding.functionality.remove("solvent");
     binding
         .residual_water_by_slot_g
         .insert("water".into(), R::ZERO);
