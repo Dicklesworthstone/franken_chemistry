@@ -12,7 +12,7 @@ use fchem_formulation::basis::FEED;
 use fchem_formulation::recipe::toml;
 use fchem_formulation::{BasisDecl, RecipeDecl, Role};
 
-use crate::envelope::{Outcome, Refused};
+use crate::envelope::{FEWER_DIGITS, Outcome, Refused};
 use crate::json::{self, Value};
 use crate::sources::{Sources, file_positions};
 use crate::verbs::{Run, Verb};
@@ -115,10 +115,45 @@ fn read_record(output: &str, exit_code: u8) -> Outcome {
     } else {
         actions.join(" ")
     };
+    let (reason, fix) = for_the_command_line(code, reason, fix);
     Err(Refused {
         payload: more.then_some(payload),
         ..Refused::typed(code, reason, fix)
     })
+}
+
+/// Advice of the libraries that is about an option without naming it: a part of the refusal, and what to add.
+const OPTIONS: [(&str, &str); 3] = [
+    (
+        "needs an explicit per-slot residual-water selection",
+        "The option is `--residual-water SLOT GRAMS`, before `--bound-pu`.",
+    ),
+    (
+        "requires an explicit network connectivity model",
+        "The option is `--water-network bifunctional-linker`, before `--bound-pu`.",
+    ),
+    (
+        "has no PU accounting declaration",
+        "The option is `--exclude SLOT REASON`, after `--bound-pu`.",
+    ),
+];
+
+/// The libraries word a refusal for programmers. This gives the code once, names the option, and says what helps against
+/// too many digits in a recipe file.
+fn for_the_command_line<'a>(code: &str, reason: &'a str, fix: String) -> (&'a str, String) {
+    let once = reason
+        .strip_prefix(code)
+        .and_then(|rest| rest.strip_prefix(": "))
+        .unwrap_or(reason);
+    if code == "FCHEM-NUM-OVERFLOW" {
+        return (once, FEWER_DIGITS.to_owned());
+    }
+    let option = OPTIONS.iter().find(|(part, _)| once.contains(part));
+    let fix = match option {
+        Some((_, name)) => format!("{fix} {name}"),
+        None => fix.replace("omit batch_mass_g", "leave out `--batch-g`"),
+    };
+    (once, fix)
 }
 
 /// `args` without `--illustrative`, when it is there. That flag selects a command's built-in worked case.

@@ -969,6 +969,89 @@ fn a_weighed_batch_shows_its_gas_balance_and_its_conflict_in_a_table() {
     }
 }
 
+/// fc-bd-001-i6tkw: the libraries word a refusal for programmers. Somebody with a recipe file needs the name of the option.
+/// Following the advice must lead past each refusal.
+#[test]
+fn refusals_about_a_recipe_name_the_option_that_helps() {
+    let example = |path: [&str; 2]| VERBS.iter().find(|v| v.path == path).unwrap().example;
+    let refused = |args: &[&str]| {
+        let ran = fchem(args);
+        assert_eq!(ran.exit, 2, "{}", ran.context());
+        let envelope = ran.envelope();
+        let said = |path: &str| {
+            envelope
+                .at(path)
+                .and_then(Value::as_str)
+                .unwrap()
+                .to_owned()
+        };
+        let (code, what) = (said("refusal.code"), said("refusal.what"));
+        assert!(!what.contains(&code), "the code twice: {what}");
+        (code, what, said("refusal.fix"))
+    };
+    let mut args = [&["migrate", "recipe"][..], example(["migrate", "recipe"])].concat();
+    let place = |args: &[&str], option: &str| args.iter().position(|arg| *arg == option).unwrap();
+
+    // Water that came in with an ingredient, as a range.
+    let mut wet = args.clone();
+    let at = place(&wet, "--residual-water-g");
+    wet.splice(at + 1..at + 3, ["0.01", "0.02"]);
+    for (names, option) in [
+        (
+            "`--residual-water SLOT GRAMS`, before `--bound-pu`",
+            &["--residual-water", "polyol", "0.015"][..],
+        ),
+        (
+            "`--water-network bifunctional-linker`, before `--bound-pu`",
+            &["--water-network", "bifunctional-linker"][..],
+        ),
+    ] {
+        let (_, what, fix) = refused(&wet);
+        assert!(fix.contains(names), "{fix}");
+        let at = place(&wet, "--bound-pu");
+        wet.splice(at..at, option.iter().copied());
+        let (_, then, _) = refused(&wet);
+        assert_ne!(then, what);
+    }
+
+    // A recipe in grams has its own batch size, and two ingredients that take no part.
+    const GRAMS: &str = "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml";
+    let at = place(&args, "--recipe");
+    args[at + 1] = GRAMS;
+    let (_, what, fix) = refused(&args);
+    assert!(what.starts_with("the mass_g recipe commands"), "{what}");
+    assert!(fix.contains("or leave out `--batch-g`"), "{fix}");
+    let at = place(&args, "--batch-g");
+    args.drain(at..at + 2);
+    let (_, what, fix) = refused(&args);
+    assert!(what.contains("\"catalyst\" has no PU accounting"), "{what}");
+    assert!(
+        fix.contains("`--exclude SLOT REASON`, after `--bound-pu`"),
+        "{fix}"
+    );
+    for slot in ["catalyst", "solvent"] {
+        args.extend(["--exclude", slot, "takes no part"]);
+    }
+    let (_, then, _) = refused(&args);
+    assert!(!then.contains("no PU accounting"), "{then}");
+
+    // More digits than the exact calculation can hold.
+    let recipe = std::fs::read_to_string(root().join(GRAMS)).unwrap();
+    let long = recipe
+        .replace("\"70\"", "\"70.123456789012345678901234567\"")
+        .replace("\"10\"", "\"9.876543210987654321098765432\"");
+    assert_ne!(long, recipe);
+    let path = scratch("long-recipe").join("recipe.toml");
+    std::fs::write(&path, long).unwrap();
+    let (code, _, fix) = refused(&["formulate", "recipe", path.to_str().unwrap()]);
+    assert_eq!(code, "FCHEM-NUM-OVERFLOW");
+    assert!(
+        fix.starts_with("Give the numbers fewer digits.") && fix.contains("`from_index`"),
+        "{fix}"
+    );
+    assert_eq!(fchem(&["formulate", "recipe", GRAMS]).exit, 0);
+}
+
 #[test]
 fn a_tampered_envelope_is_caught() {
     let honest = fchem(&["formula", "parse", "H2O"]);
