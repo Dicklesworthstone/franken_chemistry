@@ -129,6 +129,7 @@ refusal exits 2. The main fields are:
 | `network` | Original network binding, conversion support, gel/sol statistics, population-to-bin maps and numerical diagnostics |
 | `mobile_inventory` | Typed diffusion cards, per-bin mass supports, shared chemical-sol total, full-film sol fraction and underidentification status |
 | `transport` | Selected model and assumptions, per-bin and total transfer, remaining mobile mass, accumulation per area and assay recommendation |
+| `film_density` | Whole retained batch divided by area × thickness, in kg/m³. Arithmetic on the inputs, to compare with a datasheet, not a predicted density |
 
 The **participating precursor mass** scales the network sol shares. The **whole retained physical batch** supplies
 the film reference mass. These are different bases whenever solvent, catalyst or another slot lies outside the

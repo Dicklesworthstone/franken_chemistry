@@ -1050,11 +1050,14 @@ pub fn inventory_report(arguments: &[String], prepared: &PreparedInventory) -> R
 }
 
 pub fn report(arguments: &[String], prepared: &PreparedMigration) -> Result<String> {
+    let film = prepared.result.experiment();
     Ok(format!(
-        r#"{{"schema":"fchem.recipe-network-migration.v1","ok":true,"model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[],{},"transport":{},"scope_limits":{}}}"#,
+        r#"{{"schema":"fchem.recipe-network-migration.v1","ok":true,"model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[],{},"transport":{},"film_density":{},"scope_limits":{}}}"#,
         inventory_fields(arguments, &prepared.design_record, &prepared.route,
             &prepared.retained_batch_source, &prepared.excluded_slots, &prepared.bridge)?,
         transport_json(&prepared.result, prepared.point),
+        rational(super::recipe_network_migration::film_density(
+            prepared.bridge.inventory().film_mass_kg(), film.area_m2(), film.thickness_m())?, "kg/m^3"),
         strings([
             "the whole physical recipe batch remains in the film; no evaporation, gas escape, drying or implicit aliquot scaling",
             "PU-excluded ingredients require separate mobile-bin or immobile-remainder assumptions; chemical inactivity is not immobility",

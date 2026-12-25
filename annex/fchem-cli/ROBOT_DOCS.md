@@ -1422,7 +1422,7 @@ fchem migrate recipe --film-basis ... --conversion ... --network-bin ... [option
 - **Regime:** equal reactivity, random A-B bonds, no loops; one sealed face, and one face where everything that arrives is taken up; no swelling, evaporation or reaction
 - **Uncertainty:** the stated ranges and the rounding; the error of the models is not estimated
 - **Reads:** the files you name, or standard input for one that you name `-`
-- **Payload:** `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `arguments`, `bound_pu`, `physical_binding`, `network`, `mobile_inventory`, `transport`, `scope_limits`
+- **Payload:** `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `arguments`, `bound_pu`, `physical_binding`, `network`, `mobile_inventory`, `transport`, `film_density`, `scope_limits`
 - **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-RUNG-DIFFUSION-KIND`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SOURCE-UNRESOLVED`, `FCHEM-RUNG-TRANSPORT-KINEMATICS`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
 ```console
@@ -1441,6 +1441,7 @@ transport.accumulation_kg_m2                 ≈9.13693e-7 to ≈0.000798772 kg/
 transport.transferred_mass                   ≈5.02531e-6 to ≈0.00439325 kg
 mobile_inventory.feasible_chemical_sol_mass  ≈4.37382e-5 to ≈0.0046875 kg
 physical_binding.batch_mass                  300 g
+film_density                                 ≈1090.91 kg/m^3
 network.regime                               gel-throughout
 network.scission.status                      absent
 
@@ -1464,7 +1465,7 @@ fchem migrate recipe-history --film-basis ... --conversion ... --network-bin ...
 - **Regime:** equal reactivity, random A-B bonds, no loops; an even film that neither swells nor reacts, and the declared surroundings on both faces
 - **Uncertainty:** the history follows one chosen case, and the ranges from the recipe stand beside it; the errors of the time steps are estimated, those of the grid and of the models are not
 - **Reads:** the files you name, or standard input for one that you name `-`
-- **Payload:** `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `arguments`, `recipe_inventory`, `film_transport`, `scope_limits`; `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `arguments`, `initial`, `history`, `scope_limits`
+- **Payload:** `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `arguments`, `recipe_inventory`, `film_transport`, `film_density`, `scope_limits`; `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `arguments`, `initial`, `history`, `scope_limits`
 - **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-RUNG-DIFFUSION-KIND`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SOURCE-UNRESOLVED`, `FCHEM-RUNG-SPINODAL-UNREGULARIZED`, `FCHEM-RUNG-TRANSPORT-KINEMATICS`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
 ```console
@@ -1481,6 +1482,7 @@ Uncertainty: the history follows one chosen case, and the ranges from the recipe
 
 history.result.elapsed                  5184000 s
 initial.film_transport.result.duration  2592000 s
+initial.film_density                    ≈1090.91 kg/m^3
 
 history.result.species
   id                film_mass_kg  substrate_mass_kg  top_mass_kg   wiped_mass_kg  retired_mass_kg

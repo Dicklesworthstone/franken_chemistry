@@ -1086,6 +1086,38 @@ fn a_tampered_envelope_is_caught() {
     assert!(!ok, "no envelopes must not pass: {said}");
 }
 
+/// The table of both commands shows the density of the film, so that a wrong area or thickness is noticed.
+#[test]
+fn the_table_shows_the_density_of_the_film() {
+    for path in [&["migrate", "recipe"], &["migrate", "recipe-history"]] {
+        let verb = VERBS.iter().find(|verb| verb.path == path).unwrap();
+        let args = [verb.path, verb.example].concat();
+        let shown = |args: &[&str]| {
+            let table = fchem(&[args, &["--format", "table"]].concat());
+            assert_eq!(table.exit, 0, "{}", table.context());
+            let line = table
+                .stdout
+                .lines()
+                .find(|line| line.contains("film_density"));
+            let line = line.unwrap_or_else(|| panic!("{}", table.context()));
+            line.split_whitespace()
+                .skip(1)
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        // 300 g on 5.5 m², 50 µm thick. Then half as thick.
+        assert_eq!(shown(&args), "≈1090.91 kg/m^3");
+        let place = 1 + args
+            .iter()
+            .position(|word| *word == "--thickness-m")
+            .unwrap();
+        let mut thinner = args.clone();
+        assert_eq!(thinner[place], "0.00005");
+        thinner[place] = "0.000025";
+        assert_eq!(shown(&thinner), "≈2181.82 kg/m^3");
+    }
+}
+
 /// `--functionality` for an ingredient that takes none. Each refusal names it and says why, and its advice helps.
 #[test]
 fn a_functionality_that_is_left_over_is_named() {

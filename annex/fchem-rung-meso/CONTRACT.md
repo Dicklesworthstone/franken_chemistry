@@ -1094,6 +1094,8 @@ alone never establishes transport immobility. Excluded-slot mobile bins remain s
 
 `fchem migrate recipe` runs the same function. It refuses a film whose batch, area and thickness give less than 10 or more
 than 25,000 kg/m³, and a film temperature below 150 K, because a wrong unit is the likeliest cause of either.
+The field `film_density` gives this density, batch / (area × thickness), so that a smaller slip can be seen too. It is
+arithmetic on the inputs, not a prediction. `fchem migrate recipe-history` reports it as well.
 
 The `fchem.recipe-network-migration.v1` JSON report retains all bindings, sources, network shares, complete film
 accounting, constrained mobile inventory and per-bin/total transfer, remaining mobile mass and accumulation per

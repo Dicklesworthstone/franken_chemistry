@@ -164,6 +164,8 @@ fn compare(ran: &Ran, bonded: [f64; 2], seconds: f64) {
     }
     near(film, "transferred_mass", sum(gone));
     near(film, "accumulation_kg_m2", sum(gone).map(|kg| kg / 5.5));
+    // 300 g on 5.5 m², 50 µm thick.
+    near(ran.payload(), "film_density", [0.3 / (5.5 * 5e-5); 2]);
 }
 
 #[test]
@@ -209,6 +211,7 @@ fn the_coating_of_the_readme_lets_out_what_two_closed_forms_give() {
             whole[0], whole[1]
         ),
         format!("{:.3} to {:.1} g", cut[0], cut[1]),
+        format!("`film_density`, here {:.0} kg/m³", 0.3 / (5.5 * 5e-5)),
     ] {
         assert!(text.contains(&figure), "{figure}: {text}");
     }
@@ -216,6 +219,36 @@ fn the_coating_of_the_readme_lets_out_what_two_closed_forms_give() {
     log(&broken, "broken bonds");
     log(&day, "one day");
     assert_valid(&[ran.line, broken.line, day.line]);
+}
+
+/// The film holds the whole batch, so an ingredient that takes no part in the reaction counts too.
+#[test]
+fn the_density_is_that_of_the_whole_batch() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let recipe = std::fs::read_to_string(root.join(verb().example[place("--recipe") + 1])).unwrap();
+    let water = "  { name = \"water\"";
+    assert_eq!(recipe.matches(water).count(), 1);
+    let oil = "  { name = \"oil\", role = \"plasticizer\", smiles = \"CCCCOC(=O)CCCCC(=O)OCCCC\", amount = \"50\" },\n";
+    let file = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("with-oil-{}.toml", std::process::id()));
+    std::fs::write(&file, recipe.replace(water, &format!("{oil}{water}"))).unwrap();
+    let mut args = before_the_recipe(&["--immobile-remainder", "oil", "stays"]);
+    let at = 1 + args.iter().position(|word| *word == "--recipe").unwrap();
+    args[at] = file.to_str().unwrap();
+    args.extend(["--exclude", "oil", "no groups"]);
+    let ran = ask(&args);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    // Of 300 g, only this much reacts: 100 parts of polyol and the trimer for it, beside 50 parts of oil.
+    let trimer = 100.0 * 330.0 / 56105.0 * 4201.7 / 21.8;
+    let reacts = 300.0 * (100.0 + trimer) / (150.0 + trimer);
+    near(
+        ran.payload(),
+        "physical_binding.participating_precursor_mass",
+        [reacts; 2],
+    );
+    near(ran.payload(), "film_density", [0.3 / (5.5 * 5e-5); 2]);
+    log(&ran, "with a plasticizer");
+    assert_valid(&[ran.line]);
 }
 
 #[test]

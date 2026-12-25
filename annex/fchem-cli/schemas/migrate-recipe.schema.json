@@ -41,7 +41,7 @@
       "type": "object",
       "required": [
        "schema", "ok", "model_status", "authority", "admitted", "grants", "arguments", "bound_pu", "physical_binding",
-       "network", "mobile_inventory", "transport", "scope_limits"
+       "network", "mobile_inventory", "transport", "film_density", "scope_limits"
       ],
       "properties": {
        "schema": {"const": "fchem.recipe-network-migration.v1"},
@@ -535,6 +535,12 @@
          "product_prediction": {"const": false},
          "tack_verdict": {"const": false}
         }
+       },
+       "film_density": {
+        "description": "The whole batch / (area x thickness). It follows from the inputs and predicts nothing. Compare it with the datasheet.",
+        "type": "object",
+        "required": ["lo", "hi", "unit"],
+        "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg/m^3"}}
        },
        "scope_limits": {"type": "array", "items": {"type": "string"}}
       }

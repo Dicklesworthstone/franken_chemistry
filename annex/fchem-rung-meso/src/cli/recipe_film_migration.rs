@@ -81,14 +81,21 @@ pub fn film_report(prepared: &PreparedRecipeFilm) -> Result<String> {
 }
 
 pub fn report(arguments: &[String], prepared: &PreparedRecipeFilm) -> Result<String> {
+    let problem = prepared.evolution.problem();
+    let density = super::recipe_network_migration::film_density(
+        problem.inventory().film_mass_kg(),
+        problem.geometry().area_m2(),
+        problem.geometry().thickness_m(),
+    )?;
     Ok(format!(
         concat!(
             r#"{{"schema":"fchem.recipe-film-migration.v1","ok":true,"model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[],"#,
-            r#""arguments":{},"recipe_inventory":{},"film_transport":{},"scope_limits":{}}}"#
+            r#""arguments":{},"recipe_inventory":{},"film_transport":{},"film_density":{},"scope_limits":{}}}"#
         ),
         strings(arguments.iter().map(String::as_str)),
         workflow::inventory_report(&prepared.recipe_arguments, &prepared.inventory)?,
         film_report(prepared)?,
+        super::migration_input::rational(density, "kg/m^3"),
         strings([
             "initial film inventory is derived once from the actual recipe, original network and optional scission, with excluded-slot accounting retained",
             "uniform bulk mass and D are explicitly selected inside each original support and the common chemical-sol total; unselected uncertainty is retained, not propagated",

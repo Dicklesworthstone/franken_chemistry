@@ -488,6 +488,10 @@ Sweat or sunlight can break bonds again. To cut a tenth of them, add
 `--scission 0.1 0.1 illustrative 'made up' --scission-model uniform-independent-ab` before `--bound-pu`. Then it is
 0.031 to 3.0 g from each square metre.
 
+The batch, the area and the thickness are three separate options, and together they give the film a density. The answer shows
+it as `film_density`, here 1091 kg/m³. Compare it with the datasheet. If it is far off, check the three numbers. It is also
+too high if the recipe has a solvent that evaporates, because the command counts the whole batch as film.
+
 The cure, the diffusion coefficients and the broken bonds are inputs, and all of them are made up here. The cloth on the film
 takes up everything that arrives, so nothing else on the same film can take up more. `fchem` does not say whether the surface
 feels sticky.
@@ -541,8 +545,8 @@ it now, and `retired_mass_kg` left with the foil. After `--history` you can also
 (`--change-conditions`), give new diffusion coefficients (`--change-transport`) or replace a part of what lies on the film
 (`--replace-receiver`). The last one needs a `--reservoir` there, such as the foil. A `--sink`, such as this cloth, never
 fills up. Without `--history` the command stops after the foil. The
-[guide](../docs/implementation/RECIPE_FILM_HISTORY.md) explains all of them. All coefficients here are made up, and
-`fchem` does not say whether the surface feels sticky.
+[guide](../docs/implementation/RECIPE_FILM_HISTORY.md) explains all of them. `film_density` is the same check as above. All
+coefficients here are made up, and `fchem` does not say whether the surface feels sticky.
 
 ### What is left in a film after washing and drying?
 

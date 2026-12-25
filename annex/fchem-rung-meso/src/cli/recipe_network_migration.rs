@@ -51,6 +51,15 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedMigration> {
     Ok(prepared)
 }
 
+/// Density of the film in kg/m³, if the whole batch is in it. What evaporates makes the true one lower.
+pub(super) fn film_density(
+    batch_kg: Rational,
+    area: Rational,
+    thickness: Rational,
+) -> Result<Rational> {
+    batch_kg.checked_div(area.checked_mul(thickness)?)
+}
+
 /// Ask when the film would be lighter than any solid coating or denser than any metal. The batch, the area and the
 /// thickness each have a unit that is easy to mistake. Read as metres, 50 µm would make a film that lets almost nothing
 /// out, and the answer would look like a coating that holds everything back.
@@ -61,7 +70,7 @@ pub(super) fn in_si_units(
     batch_kg: Rational,
 ) -> Result<()> {
     super::in_kelvin("--temperature-k", RationalInterval::point(temperature))?;
-    let density = batch_kg.checked_div(area.checked_mul(thickness)?)?;
+    let density = film_density(batch_kg, area, thickness)?;
     if density < Rational::integer(10) || density > Rational::integer(25_000) {
         let metres = |of: i128| thickness.checked_div(Rational::integer(of)).map(digits);
         let typed = digits(thickness);

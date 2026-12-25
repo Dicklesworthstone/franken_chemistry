@@ -65,6 +65,7 @@
        "arguments",
        "recipe_inventory",
        "film_transport",
+       "film_density",
        "scope_limits"
       ],
       "properties": {
@@ -681,6 +682,12 @@
          }
         }
        },
+       "film_density": {
+        "description": "The whole batch / (area x thickness). It follows from the inputs and predicts nothing. Compare it with the datasheet.",
+        "type": "object",
+        "required": ["lo", "hi", "unit"],
+        "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg/m^3"}}
+       },
        "scope_limits": {"type": "array", "items": {"type": "string"}}
       }
      },
@@ -710,10 +717,16 @@
        "initial": {
         "description": "The record that the command gives without `--history`. Its fields are described there.",
         "type": "object",
-        "required": ["schema", "recipe_inventory", "film_transport"],
+        "required": ["schema", "recipe_inventory", "film_transport", "film_density"],
         "properties": {
          "schema": {"const": "fchem.recipe-film-migration.v1"},
          "recipe_inventory": {"type": "object"},
+         "film_density": {
+          "description": "The whole batch / (area x thickness). It follows from the inputs and predicts nothing. Compare it with the datasheet.",
+          "type": "object",
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg/m^3"}}
+         },
          "film_transport": {
           "type": "object",
           "required": ["schema", "result"],

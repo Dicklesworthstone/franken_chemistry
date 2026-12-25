@@ -112,6 +112,8 @@ The top-level schema is `fchem.recipe-film-migration.v1`. It retains:
 - `film_transport`, the existing `fchem.film-migration.v1` report: initial selected profiles,
   unchanged inventory supports, fixed geometry, diffusion and Gamma premises, finite receivers,
   final cell masses, signed face transfers, and numerical/conservation diagnostics.
+- `film_density`: the whole retained batch divided by area × thickness, in kg/m³. Arithmetic on the
+  inputs, to compare with a datasheet, not a predicted density.
 - Original argument sections and explicit scope limits. Every model record remains Estimated and
   unadmitted, with an empty grants list.
 
