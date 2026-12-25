@@ -167,6 +167,8 @@ Recipes exist: `mpcm` must lie between 15% and 25% of the mass (the 30 J/g laten
 exact recipe inside every limit. Tighten `cost_cap` to `max = "4"` and the command certifies impossibility via Farkas
 duality, naming the conflicting limits, how far each must move, and whether moving one limit alone is enough. Every
 printed recipe and every impossibility certificate passes the independent `fchem-admit` verifier before output.
+With more ingredients or longer numbers the exact fractions can outgrow 128 bits. The ranges are then rounded outwards,
+and the certificate says `rounded_bounds`.
 
 This is exact linear arithmetic over the declared limits only, and says nothing about whether such a foam or coating
 mixes, cures, stays stable, or performs in service.

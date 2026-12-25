@@ -454,7 +454,7 @@ fchem formulate limits FILE|- [--lowest NAME | --highest NAME]
 
 - **Claim class:** `NoClaim`
 - **Regime:** linear mass-fraction shares, averages per gram, and ratios with strictly positive denominator sums; no claim that any recipe mixes, cures, stays stable, or performs in service
-- **Uncertainty:** none: exact rational simplex and Farkas duality arithmetic, checked by fchem-admit
+- **Uncertainty:** none from the file, whose numbers count as exact; ranges are exact, or rounded outwards if the certificate says rounded_bounds, and fchem-admit checks them
 - **Reads:** the files you name, or standard input for one that you name `-`
 - **Payload:** feasible: `schema`, `ok`, `status`, `scope`, `recipe`, `extremum` (sometimes), `ingredient_ranges`, `amount_ranges`, `ratio_ranges`, `certificate`, `notes`; infeasible: `schema`, `ok`, `status`, `scope`, `conflicts`, `certificate`, `notes`
 - **Refuses with:** `FCHEM-CLM-VERIFIER-DENY`, `FCHEM-GYM-WITNESS-SCOPE`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-OVERFLOW`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
@@ -468,7 +468,7 @@ Passport: declared nothing | form none | domain not-applicable | replay cross-is
 Not admitted because: NoAdmissionPath{annex:fchem}
 
 Regime: linear mass-fraction shares, averages per gram, and ratios with strictly positive denominator sums; no claim that any recipe mixes, cures, stays stable, or performs in service
-Uncertainty: none: exact rational simplex and Farkas duality arithmetic, checked by fchem-admit
+Uncertainty: none from the file, whose numbers count as exact; ranges are exact, or rounded outwards if the certificate says rounded_bounds, and fchem-admit checks them
 
 status  feasible
 

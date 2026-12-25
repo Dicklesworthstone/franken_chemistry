@@ -8,6 +8,9 @@
 //! `fchem_admit::enclosure::farkas::{verify_primal_simplex, verify_farkas_certificate}` before
 //! returning any answer.
 
+mod rounded;
+mod space;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
@@ -627,6 +630,19 @@ fn parse_doc(text: &str) -> Result<LimitsDoc, Refused> {
                 }
             };
 
+            if matches!(kind, LimitKind::Share { .. }) {
+                for share in [min, max, equal].into_iter().flatten() {
+                    if share.is_negative() || share > Rational::ONE {
+                        return Err(Refused::usage(
+                            format!(
+                                "{ctx} asks for a share of {share}, and a share lies between 0 and 1"
+                            ),
+                            "Write the share as a fraction of the whole mass: 0.25 or \"1/4\" for 25%.",
+                        ));
+                    }
+                }
+            }
+
             let limit_index = limits.len();
             match bound {
                 BoundSpec::Min(lo) => rows.push(CompiledRow {
@@ -1082,6 +1098,18 @@ fn optimize_ratio_over_feasible(
     ))
 }
 
+fn zero_denominator(limit: &str, denominator: &str, recipe: &str) -> Refused {
+    Refused::typed(
+        "FCHEM-RUNG-OUT-OF-DOMAIN",
+        format!(
+            "ratio limit `{limit}` allows a recipe where the second sum `{denominator}` is zero ({recipe})"
+        ),
+        format!(
+            "Add a positive lower bound on `{denominator}` or on an ingredient carrying it so its sum stays strictly positive."
+        ),
+    )
+}
+
 fn render_recipe_array(doc: &LimitsDoc, x: &[Rational]) -> String {
     let entries: Vec<String> = doc
         .ingredients
@@ -1126,16 +1154,10 @@ fn finalize_answer(
                 let (min_den, x_min_den) =
                     minimize_linear_over_feasible(family, &witness, den, &mut recipes_checked)?;
                 if min_den <= Rational::ZERO {
-                    return Err(Refused::typed(
-                        "FCHEM-RUNG-OUT-OF-DOMAIN",
-                        format!(
-                            "ratio limit `{}` allows a recipe where the second sum `{denominator}` is zero ({})",
-                            ratio_limit.id,
-                            doc.format_recipe_summary(&x_min_den)
-                        ),
-                        format!(
-                            "Add a positive lower bound on `{denominator}` or on an ingredient carrying it so its sum stays strictly positive."
-                        ),
+                    return Err(zero_denominator(
+                        &ratio_limit.id,
+                        denominator,
+                        &doc.format_recipe_summary(&x_min_den),
                     ));
                 }
             }
@@ -1530,6 +1552,28 @@ fn finalize_answer(
     }
 }
 
+/// The answer with rounded ranges, which the command gives when the exact fractions are too long. `None` if a recipe, a bound
+/// or a conflict could not be checked.
+pub fn answer_rounded(text: &str, query: Option<&ExtremumQuery>) -> Option<Outcome> {
+    let family = parse_doc(text).and_then(|doc| Ok((doc.build_family()?, doc)));
+    match family {
+        Ok((family, doc)) => rounded_answer(&doc, &family, query).transpose(),
+        Err(why) => Some(Err(why)),
+    }
+}
+
+fn rounded_answer(
+    doc: &LimitsDoc,
+    family: &LinearRecipeFamily,
+    query: Option<&ExtremumQuery>,
+) -> Result<Option<String>, Refused> {
+    let rows = family.constraints().iter().map(|row| space::Row {
+        of: row.coeffs().to_vec(),
+        at_most: row.rhs(),
+    });
+    rounded::answer(doc, rows.collect(), query)
+}
+
 pub(crate) fn limits(args: &[String], sources: &Sources) -> Outcome {
     let usage = |why: &str| Refused::usage(why, format!("Usage: {USAGE}"));
     let Some((path, flags)) = args.split_first() else {
@@ -1601,6 +1645,16 @@ pub(crate) fn limits(args: &[String], sources: &Sources) -> Outcome {
     let text = sources.text(path).map_err(|e| unread(path, &e, LAYOUT))?;
     let doc = parse_doc(text)?;
     let family = doc.build_family()?;
-    let verdict = solve_feasibility(&family, DEFAULT_MAX_PIVOTS).map_err(formulation_error)?;
-    finalize_answer(&doc, &family, query.as_ref(), from_verdict(verdict))
+    let exact = solve_feasibility(&family, DEFAULT_MAX_PIVOTS)
+        .map_err(formulation_error)
+        .and_then(|verdict| finalize_answer(&doc, &family, query.as_ref(), from_verdict(verdict)));
+    let too_long = |why: &Refused| why.code == "FCHEM-NUM-OVERFLOW";
+    match exact {
+        Err(why) if too_long(&why) => match rounded_answer(&doc, &family, query.as_ref()) {
+            Ok(Some(rounded)) => Ok(rounded),
+            Err(other) if !too_long(&other) => Err(other),
+            _ => Err(why),
+        },
+        exact => exact,
+    }
 }

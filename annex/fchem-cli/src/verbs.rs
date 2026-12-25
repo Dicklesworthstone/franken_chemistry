@@ -98,9 +98,9 @@ const RECIPE: Explicits = Explicits {
 
 const FORMULATE_LIMITS: Explicits = Explicits {
     population: "every mixture on the mass-fraction simplex that meets the limits in the file",
-    protocol: "none: exact linear arithmetic over the amounts per gram and limits the file declares",
+    protocol: "none: linear arithmetic over the amounts per gram and limits the file declares",
     regime: "linear mass-fraction shares, averages per gram, and ratios with strictly positive denominator sums; no claim that any recipe mixes, cures, stays stable, or performs in service",
-    uncertainty: "none: exact rational simplex and Farkas duality arithmetic, checked by fchem-admit",
+    uncertainty: "none from the file, whose numbers count as exact; ranges are exact, or rounded outwards if the certificate says rounded_bounds, and fchem-admit checks them",
     stopping_policy: ONCE,
 };
 

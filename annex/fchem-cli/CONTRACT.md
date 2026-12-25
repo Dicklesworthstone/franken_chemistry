@@ -401,13 +401,17 @@ enforced.
 `formulate limits` asks whether any mixture of the listed ingredients meets every limit in a file (fc-bd-001-s5qlc).
 
 - A limit bounds a share of the mass, an average per gram, or the ratio of two such averages. The numbers in the file count
-  as exact, and so do the answers.
+  as exact.
+- A share is a fraction of the whole mass. One above 1 or below 0 is refused, because `25` for 25% would limit nothing.
 - Before anything is printed, `fchem-admit` checks each recipe against all the limits, and the certificate of each conflict.
 - The ends of a range are the solver's optima, each with a checked recipe. That no allowed recipe goes further is not checked
   a second time.
 - `conflicts` lists limits that no recipe meets together. `restored_bound` is the nearest bound with which that one limit
   fits all the others. `enough` is false if the others conflict even without it, and `secondary_conflict` then names them.
-- The arithmetic is exact in 128 bits. Many limits with long numbers can end in `FCHEM-NUM-OVERFLOW` instead of an answer.
+- The arithmetic is exact in 128 bits. Five ingredients with four-digit numbers can already need more. Then the search runs in
+  floating point, and `fchem-admit` checks its recipes and bounds in exact arithmetic with short numbers. The certificate has
+  the kind `rounded_bounds`, no recipe goes beyond a range, and a checked recipe comes within a hundred-thousandth of the
+  largest number in the sum. If that does not work out, the answer is `FCHEM-NUM-OVERFLOW`.
 
 ## Showing the sealed measurements
 

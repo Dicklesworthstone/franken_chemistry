@@ -148,16 +148,10 @@
         }
        },
        "certificate": {
-        "type": "object",
-        "required": ["kind","checked_by","recipes_checked","rows","cols"],
-        "properties": {
-         "kind": {"const":"primal_simplex"},
-         "checked_by": {"const":"fchem-admit::enclosure::farkas::verify_primal_simplex"},
-         "recipes_checked": {"type":"integer","minimum":1},
-         "rows": {"type":"integer","minimum":3},
-         "cols": {"type":"integer","minimum":1}
-        },
-        "additionalProperties": false
+        "anyOf": [
+         {"type":"object","required":["kind","checked_by","recipes_checked","rows","cols"],"properties":{"kind":{"const":"primal_simplex"},"checked_by":{"const":"fchem-admit::enclosure::farkas::verify_primal_simplex"},"recipes_checked":{"type":"integer","minimum":1},"rows":{"type":"integer","minimum":3},"cols":{"type":"integer","minimum":1}},"additionalProperties":false},
+         {"type":"object","required":["kind","checked_by","rows","cols"],"properties":{"kind":{"const":"rounded_bounds"},"checked_by":{"const":"fchem-admit::enclosure::farkas"},"rows":{"type":"integer","minimum":3},"cols":{"type":"integer","minimum":1}},"additionalProperties":false}
+        ]
        },
        "notes": {
         "type": "array",
@@ -209,23 +203,10 @@
         }
        },
        "certificate": {
-        "type": "object",
-        "required": ["kind","checked_by","dual_objective","dual_y","rows","cols","secondary_duals_checked","restoring_recipes_checked"],
-        "properties": {
-         "kind": {"const":"farkas_dual"},
-         "checked_by": {"const":"fchem-admit::enclosure::farkas::verify_farkas_certificate"},
-         "dual_objective": {"type":"string","pattern":"^-[0-9]+(/[1-9][0-9]*)?$"},
-         "dual_y": {
-          "type": "array",
-          "minItems": 3,
-          "items": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"}
-         },
-         "rows": {"type":"integer","minimum":3},
-         "cols": {"type":"integer","minimum":1},
-         "secondary_duals_checked": {"type":"integer","minimum":0},
-         "restoring_recipes_checked": {"type":"integer","minimum":0}
-        },
-        "additionalProperties": false
+        "anyOf": [
+         {"type":"object","required":["kind","checked_by","dual_objective","dual_y","rows","cols","secondary_duals_checked","restoring_recipes_checked"],"properties":{"kind":{"const":"farkas_dual"},"checked_by":{"const":"fchem-admit::enclosure::farkas::verify_farkas_certificate"},"dual_objective":{"type":"string","pattern":"^-[0-9]+(/[1-9][0-9]*)?$"},"dual_y":{"type":"array","minItems":3,"items":{"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"}},"rows":{"type":"integer","minimum":3},"cols":{"type":"integer","minimum":1},"secondary_duals_checked":{"type":"integer","minimum":0},"restoring_recipes_checked":{"type":"integer","minimum":0}},"additionalProperties":false},
+         {"type":"object","required":["kind","checked_by","rows","cols"],"properties":{"kind":{"const":"rounded_bounds"},"checked_by":{"const":"fchem-admit::enclosure::farkas"},"rows":{"type":"integer","minimum":3},"cols":{"type":"integer","minimum":1}},"additionalProperties":false}
+        ]
        },
        "notes": {
         "type": "array",

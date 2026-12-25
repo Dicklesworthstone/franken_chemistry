@@ -2695,7 +2695,7 @@ fn the_contract_lists_every_code_the_catalogue_lacks() {
     let crate_dir = root().join("annex/fchem-cli");
     let read = |path: &Path| std::fs::read_to_string(path).unwrap();
     let mut source = String::new();
-    for dir in ["src", "src/compare"] {
+    for dir in ["src", "src/compare", "src/limits"] {
         for entry in std::fs::read_dir(crate_dir.join(dir)).unwrap() {
             let path = entry.unwrap().path();
             if path.extension().is_some_and(|e| e == "rs") {
