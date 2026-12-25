@@ -19,7 +19,7 @@ SESSION = runpy.run_path(str(HERE / "fchem_session.py"))
 GUIDE = (ROOT / "annex/README.md").read_text(encoding="utf-8")
 # The verbs of the examples that follow the first session in the guide.
 EXAMPLES = [
-    "replay", *["structure inspect"] * 4, "formulate recipe", "formulate weighed", *["formulate limits"] * 2,
+    "replay", "meso foam", *["structure inspect"] * 4, "formulate recipe", "formulate weighed", *["formulate limits"] * 2,
     "screen melting", *["catalog query"] * 2, *["decide touch contact"] * 2,
     "decide touch recharge", "decide touch joint", "meso foam", "meso coupled-recharge", "meso foam-coupled-recharge",
     "compare index", "durability screen", "compare sol", "network gel-range", "tack trace", "tack panel",
@@ -51,12 +51,15 @@ class FirstSession(unittest.TestCase):
         build, calls = SESSION["commands"](GUIDE)
         self.assertEqual(shlex.split(lines[0]), build)
         self.assertEqual(lines[1], 'fchem_bin="${CARGO_TARGET_DIR:-annex/target}/release/fchem"')
-        self.assertEqual(len(lines[2:]), 4)
-        for line, command in zip(lines[2:], ("formula balance", "formulate recipe", "compare index", "durability screen")):
+        cases = "--args annex/fchem-cli/examples/cases/"
+        commands = ("formula balance ", "formulate recipe ", "compare index ", "durability screen ",
+                    cases + "pad-overnight.args", cases + "coating-sink.args")
+        self.assertEqual(len(lines[2:]), len(commands))
+        for line, command in zip(lines[2:], commands):
             with self.subTest(command=command):
                 # An alias is ignored in noninteractive Bash. An unquoted expansion splits custom target paths.
-                self.assertTrue(line.startswith(f'"$fchem_bin" {command} '))
-                self.assertIn(["fchem", *shlex.split(line)[1:]], calls)
+                self.assertTrue(line.startswith(f'"$fchem_bin" {command}'))
+                self.assertIn(["fchem", *SESSION["expand"](shlex.split(line)[1:])], calls)
 
     def test_readme_and_read_only_entry_point(self):
         build, calls = SESSION["commands"](GUIDE)

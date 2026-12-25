@@ -50,7 +50,7 @@ on the Mac. Run `python3 planning/tools/fchem_mac.py` instead. It puts a program
 only if it gives the recorded answer to every recorded question. [Build on a Mac](annex/README.md#build-on-a-mac) says
 more.
 
-After the build succeeds, run these four examples in the same shell. The first line locates the binary in Cargo’s
+After the build succeeds, run these six examples in the same shell. The first line locates the binary in Cargo’s
 output directory, including when you set `CARGO_TARGET_DIR`.
 
 ```bash
@@ -61,12 +61,18 @@ fchem_bin="${CARGO_TARGET_DIR:-annex/target}/release/fchem"
 "$fchem_bin" compare index crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml \
   annex/fchem-cli/examples/inputs/illustrative-2k-pu-index-108.toml
 "$fchem_bin" durability screen data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req
+"$fchem_bin" --args annex/fchem-cli/examples/cases/pad-overnight.args
+"$fchem_bin" --args annex/fchem-cli/examples/cases/coating-sink.args
 ```
 
 The first balances propane combustion. The second compiles an illustrative polyurethane coating recipe and gives the
 isocyanate index its datasheet ranges allow. The third asks whether two recipes really differ within those ranges, and
-which assay would tell. The last command refuses to predict coating service life and lists the measurements that would
-help answer the question. Exit code 2 is expected for that refusal.
+which assay would tell. The fourth refuses to predict coating service life and lists the measurements that would help
+answer the question. Exit code 2 is expected for that refusal.
+
+The last two start from a recipe. How much of its cooling does a foam pad get back overnight? How much of a coating that has
+not cured completely can leave it in 30 days? Each file holds one long command and explains its options. Copy it, put
+in your own recipe and values, and run it with `--args`. All values in them are made up.
 
 Every result says what kind of claim it is. This early build prints `NoClaim` for bookkeeping, `Estimated` for models
 and `Refused` with a reason. `"$fchem_bin" --help` lists the verbs. [More in `annex/`](annex/README.md#try-it).

@@ -1,0 +1,73 @@
+# What can leave a coating that has not cured completely, starting from its recipe?
+#
+#   fchem --args annex/fchem-cli/examples/cases/coating-sink.args
+#
+# Copy this file and change what you know. Paths start at the folder in which you run fchem. Every number here is made up.
+# Most values are a range, LOW HIGH, then where the numbers come from (illustrative, specification or measurement) and a
+# source in your own words. If you know one number, write it twice.
+#
+# Change these first: --recipe, --batch-g, --functionality, --conversion, the film and the coefficients in --network-bin.
+
+migrate recipe
+
+# --- What the cure leaves loose -------------------------------------------------------------------------------------
+
+# The film holds the whole batch of the recipe. Say why, and where the amounts of the loose parts come from.
+--film-basis retained-batch 'made up: nothing evaporates'
+--inventory-source 'the recipe and the cure below'
+
+# Take the nominal values of the recipe file, not the ranges.
+--select-nominals
+
+# The share of the OH and other active-hydrogen groups that have reacted, from 0 to 1. With too little isocyanate a high
+# share is impossible, and the command refuses it.
+--conversion 0.8 0.95 illustrative 'made up: share of the groups that have reacted'
+
+# Reactive groups per molecule, for each ingredient that joins the network.
+--functionality polyol 3 'a triol'
+--functionality isocyanate 3 'a trimer'
+
+# --- The film -------------------------------------------------------------------------------------------------------
+
+# 5.5 m², 50 µm in metres, 300 K, 30 days in seconds. The state is a name that --bin-support uses too.
+# The loose part leaves through the top, the face below is closed, and the film can run empty (finite-slab). The film does
+# not swell: its volume at the start, the least and the most later, as a multiple of the dry volume, and the error that
+# you allow for swelling.
+--area-m2 5.5
+--thickness-m 0.00005
+--temperature-k 300
+--time-s 2592000
+--state cured
+--face top
+--fixed-domain 1 1 1 0 'does not swell'
+--model finite-slab
+--experiment-source 'made up: a cloth takes up all that arrives'
+
+# --- How fast the loose part moves ----------------------------------------------------------------------------------
+
+# What the coefficients below mean: Fick's law, movement against the polymer, mass per volume of the film as it is.
+# Nothing else can be calculated.
+--diffusion-semantics fick-mutual polymer mass-per-current-volume
+
+# For each ingredient: its groups per molecule, a name for its loose part, and its diffusion coefficient in the cured film
+# in m²/s. These numbers decide most of the answer. Then where the coefficient holds: from 290 to 310 K, from 0 to
+# 100 kg/m³, and in which state of the film. At last how it moves, and that it does not react.
+--network-bin polyol 3 loose-polyol 1/100000000000000000 1/1000000000000000 illustrative 'made up'
+--bin-support loose-polyol 290 310 0 100 cured 'made up'
+--bin-assumption loose-polyol 'moves as a whole molecule' 'no longer reacts'
+--network-bin isocyanate 3 loose-isocyanate 1/100000000000000000 1/1000000000000000 illustrative 'made up'
+--bin-support loose-isocyanate 290 310 0 100 cured 'made up'
+--bin-assumption loose-isocyanate 'moves as a whole molecule' 'no longer reacts'
+
+# To break a tenth of the bonds again, as sweat or sunlight may do, take the # away:
+# --scission 0.1 0.1 illustrative 'made up' --scission-model uniform-independent-ab
+
+# --- The recipe -----------------------------------------------------------------------------------------------------
+
+# --bound-pu begins the part about the recipe. Then your recipe file and the size of the batch in g.
+--bound-pu
+--recipe annex/fchem-rung-meso/tests/data/recipe-network-migration/illustrative-ratio.toml
+--batch-g 300
+
+# Water that comes in with the other ingredients, in g.
+--residual-water-g 0 0 illustrative 'made up: dry ingredients'

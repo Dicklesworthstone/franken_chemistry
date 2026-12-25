@@ -26,6 +26,7 @@ mod sources;
 mod structure;
 mod tack;
 pub mod verbs;
+mod words;
 
 use std::cell::Cell;
 use std::io::{IsTerminal as _, Read, Write as _};
@@ -74,7 +75,11 @@ struct Globals {
     rest: Vec<String>,
 }
 
-const GLOBAL_FLAGS: [(&str, &str); 8] = [
+const GLOBAL_FLAGS: [(&str, &str); 9] = [
+    (
+        "--args FILE",
+        "read a command, or a part of one, from FILE: words as you would type them, and # starts a comment",
+    ),
     (
         "--format json|table",
         "json unless standard output is a terminal; --json is short for --format json",
@@ -210,10 +215,13 @@ pub fn main_entry() -> ExitCode {
             terminal,
             Refused::usage("an argument is not valid UTF-8", "Pass UTF-8 text."),
         ),
-        (Ok(_), Ok(args)) => {
-            let _running = watch(&args, terminal, &claimed);
-            run_with(&args, &mut std::io::stdin().lock(), terminal, &claim)
-        }
+        (Ok(_), Ok(args)) => match words::expand(&args) {
+            Ok(args) => {
+                let _running = watch(&args, terminal, &claimed);
+                run_with(&args, &mut std::io::stdin().lock(), terminal, &claim)
+            }
+            Err(e) => refuse(&args, terminal, e),
+        },
     };
     claim();
     ExitCode::from(print(&reply))
@@ -333,7 +341,10 @@ fn refuse(args: &[String], terminal: bool, refused: Refused) -> Reply {
 
 /// Run one command line.
 pub fn run(args: &[String], stdin: &mut dyn Read, terminal: bool) -> Reply {
-    run_with(args, stdin, terminal, &|| {})
+    match words::expand(args) {
+        Ok(args) => run_with(&args, stdin, terminal, &|| {}),
+        Err(e) => refuse(args, terminal, e),
+    }
 }
 
 /// `claim` is called before the result is saved. It does not return if the refusal of the wall limit is already on its way.

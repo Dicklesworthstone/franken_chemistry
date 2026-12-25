@@ -58,6 +58,21 @@ fchem replay annex/fchem-cli/examples/results/propane-combustion.json
 Save any answer with `--out-receipt FILE`. `fchem replay FILE` runs its command again and compares the two answers. It says
 which values changed. It refuses if an input file is not the one that the answer was computed from.
 
+### Put a long command into a file
+
+```bash
+fchem --args annex/fchem-cli/examples/cases/foam-heat.args
+```
+
+Some questions need many values. `--args FILE` takes a command, or a part of one, from a text file. The five files in
+[`fchem-cli/examples/cases/`](fchem-cli/examples/cases/) hold long commands from the sections below and explain their options. Copy
+one, change what you know and run it.
+
+Write the words as you would type them. The command may go over many lines, with or without a backslash at the end. `#` starts a
+comment. Text with spaces stands between quotes on one line. Paths in the file start at the folder in which you run `fchem`.
+`fchem` reads the file, not a shell, so it takes `~`, `$HOME` and a backslash inside a word as they are.
+A saved answer holds the full command, so `fchem replay` does not need the file.
+
 ### How much NCO or OH does a pure compound have?
 
 ```bash
@@ -229,6 +244,8 @@ fchem meso foam --water-reaction exhaust-limiting-reagent --loss-model co2-only 
   --exclude mpcm 'closed capsules'
 ```
 
+[`foam-heat.args`](fchem-cli/examples/cases/foam-heat.args) holds this command and explains its options.
+
 One kilogram of ingredients gives 973 to 980 g of foam. Each gram can take up 14.2 to 17.7 J while the core melts. The
 ranges come from the datasheets, the scan and the open question of which groups react first.
 
@@ -263,6 +280,8 @@ fchem meso coupled-recharge --initial-state fully-remelted \
   --stage 'rest of the night' 25200 25200 illustrative 'made up' 295 295 illustrative room 0.2 0.2 illustrative 'made up: under a blanket' \
   --controls 60 0.000001 0.000001 0.000001 0.000001 1000000
 ```
+
+[`recharge-overnight.args`](fchem-cli/examples/cases/recharge-overnight.args) holds this command and explains its options.
 
 After an hour 69.8% of the core is solid, and the pad is 1.4 K warmer than the room. Without the heat that the core gives off,
 it would be 99.8%. By morning all of it is solid.
@@ -315,6 +334,8 @@ fchem meso foam-coupled-recharge \
   --exclude surfactant 'no reactive groups' --exclude catalysts 'no reactive groups' \
   --exclude mpcm 'closed capsules'
 ```
+
+[`pad-overnight.args`](fchem-cli/examples/cases/pad-overnight.args) holds this command and explains its options.
 
 The pad weighs 97.7 g and holds 7.76 g of core. After an hour 77.2% of the core is solid. Each gram of the pad can then take
 up 11.6 to 12.9 J when it is used again. By morning it is 15.1 to 16.7 J.
@@ -444,6 +465,8 @@ fchem migrate recipe --film-basis retained-batch 'made up: nothing evaporates' \
   --residual-water-g 0 0 illustrative 'made up: dry ingredients'
 ```
 
+[`coating-sink.args`](fchem-cli/examples/cases/coating-sink.args) holds this command and explains its options.
+
 If 80 to 95% of the groups have reacted, 0.015 to 1.6% of the film is loose. In 30 days 11 to 94% of that leaves. The range
 is so wide because the diffusion coefficient is only known to lie between 10⁻¹⁷ and 10⁻¹⁵ m²/s. Together that is 0.0009 to
 0.80 g from each square metre.
@@ -492,6 +515,8 @@ fchem migrate recipe-history --film-basis retained-batch 'made up: nothing evapo
   --sink loose-isocyanate top counterface 'made up: takes up all that arrives' \
   --end-boundary --advance 2592000
 ```
+
+[`coating-in-use.args`](fchem-cli/examples/cases/coating-in-use.args) holds this command and explains its options.
 
 `--select` picks one case from the ranges. `most` takes the largest amount that the cure can leave loose, which is 4.69 g
 here, and `least` the smallest. The foil is as thick as the film and holds the loose part as well as the film does, so it

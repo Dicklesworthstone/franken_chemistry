@@ -122,7 +122,7 @@ fn read_some(reader: &mut dyn Read) -> std::io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
-fn read_file(path: &Path) -> std::io::Result<Vec<u8>> {
+pub(crate) fn read_file(path: &Path) -> std::io::Result<Vec<u8>> {
     // Opening a pipe can wait for ever, so this looks first.
     if !std::fs::metadata(path)?.is_file() {
         return Err(Error::other("it is not a regular file"));

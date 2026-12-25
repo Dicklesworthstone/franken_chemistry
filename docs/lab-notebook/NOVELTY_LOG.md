@@ -55,8 +55,8 @@ On the uses page it describes two reaction sequences and the order of a charge s
 On both batch pages, “new” distinguishes a blank weighing or a revised recipe ID from an earlier record.
 In the home page’s findings, “first” orders touches, forecasts, laboratories and dates, and “new” describes
 bonds that form after heating, or measurements and materials that somebody still has to make.
-In the README’s Try it section it identifies the line that locates the executable and orders the four
-example commands. The last example demonstrates a refusal to predict service life.
+In the README’s Try it section it identifies the line that locates the executable and orders the six
+example commands. The fourth example demonstrates a refusal to predict service life.
 The surface and acoustic proposals above have no priority finding. The other notebook studies also
 carry no grant of novelty. Earlier wording in frozen records is preserved.
 
@@ -69,7 +69,7 @@ claim, queries, databases and closest prior work.
 | Scope | Passages | SHA-256 |
 | --- | ---: | --- |
 | notebook | 262 | 8a4bfc3fc10c61e350c53bef10c53d1e38a6650234c2c4b2f414bf95fe80e2f1 |
-| readme | 29 | 85c80c994bf621b5be9e7f6b5ac6a45c58c34483508c1bf03221a3633707ad4d |
+| readme | 29 | 51fbc61625f5a410cf2b73f2d54a71ca0877a571e365118d6cd6e4e6e54af874 |
 | website | 30 | e75a65f3a1b7b9a09107a22a5f92803c7f80b9b6235a10bf6f97dcf9a2e2cbbd |
 | studies | 288 | 0335b4cdc320cc366188a9ac6735d8f43f46c4fa316e5fff4df4f2cae3182e52 |
 | plan | 747 | 7af807bbb09288949bd4ed8f09b6ba32e8385260720624675859a9207e943fe6 |

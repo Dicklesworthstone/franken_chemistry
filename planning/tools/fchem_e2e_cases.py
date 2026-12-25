@@ -9,11 +9,12 @@ import shutil
 
 import fchem_compare as comparison
 import fchem_session as session
-from fchem_session import match
+from fchem_session import expand, match
 
 ROOT = Path(__file__).resolve().parents[2]
 CLI = ROOT / "annex/fchem-cli"
 ROBOT_DOCS = CLI / "ROBOT_DOCS.md"
+FILES = CLI / "examples/cases"
 MELTING_TABLE = ROOT / "annex/fchem-rung-meso/tests/data/melting_neighbour_parity.tsv"
 TOUCH_TABLE = CLI / "tests/data/decide_touch_parity.tsv"
 FORMULA_TEST = CLI / "tests/parity.rs"
@@ -100,6 +101,7 @@ def guides():
         "root": root_commands((ROOT / "README.md").read_text(encoding="utf-8"), build),
         "annex": [tuple(args[1:]) for args in annex],
         "transcript": transcript,
+        "args": [("--args", str(path.relative_to(ROOT))) for path in sorted(FILES.glob("*.args"))],
         **{group: decision(group) for group in DECISIONS},
     }
 
@@ -108,7 +110,7 @@ def documented(group, args, verbs, step=None):
     if args == ("--help",):
         return Case(group, args, prints=("fchem VERB",), step=step)
     path = match(args, verbs)
-    if not path or any(a.split("=")[0] in ("--out-receipt", "--format", "--schema", "--help-json") for a in args):
+    if not path or any(a.split("=")[0] in ("--out-receipt", "--format", "--schema", "--help-json") for a in expand(args)):
         raise ValueError(f"unrecognized {group} example {args!r}")
     if path == ("durability", "screen"):
         return Case(group, args, (2,), SERVICE, step=step)
@@ -206,7 +208,7 @@ CATALOG = [
 
 def coverage(cases, verbs, docs):
     """Compare the actual planned invocations, including multiplicity and order, with each source."""
-    required = {"verb": [args for args, _ in verbs.values()], "root": docs["root"], "annex": docs["annex"],
+    required = {"verb": [args for args, _ in verbs.values()], **{name: docs[name] for name in ("root", "annex", "args")},
                 **{group: [tuple(step["args"]) for step in docs[group]] for group in ("transcript", *DECISIONS)},
                 "verb-help": [path + ("--help",) for path in verbs],
                 "bad-flag": [path + ("--no-such-flag",) for path in verbs],
@@ -240,7 +242,7 @@ def questions(verbs, later, docs):
     for group in DECISIONS:
         cases.extend(Case(group, tuple(step["args"]), (step["exit"],), step["code"], step=step,
                           claim="" if step["code"] else verbs[match(tuple(step["args"]), verbs)][1]) for step in docs[group])
-    for name in ("root", "annex"):
+    for name in ("root", "annex", "args"):
         cases.extend(documented(name, args, verbs) for args in docs[name])
     for args, _ in verbs.values():
         cases.append(documented("verb", args, verbs))
@@ -262,6 +264,7 @@ def questions(verbs, later, docs):
         ("formulate recipe crates", "not a regular file"), ("compare index - -", "does not read standard input"),
         ("formula parse H2O --format xml", "not json or table"), ("formula parse H2O --seed -1", "whole number"),
         ("formula parse H2O --format", "needs a value"), ("explain FCHEM-DUR-SERVICE-LIVE", SERVICE),
+        ("--args", "--args needs a value"), ("--args no/such/file.args", "cannot read"), ("--args crates", "not a regular file"),
     ):
         cases.append(Case("usage", tuple(words.split()), (1,), USAGE, prints=(says,)))
     cases.extend([

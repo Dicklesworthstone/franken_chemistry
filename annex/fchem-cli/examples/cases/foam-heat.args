@@ -1,0 +1,42 @@
+# What is left of a foam recipe after the rise, and how much heat can each gram take up?
+#
+#   fchem --args annex/fchem-cli/examples/cases/foam-heat.args
+#
+# Copy this file and change what you know. Paths start at the folder in which you run fchem. Every number here is made up.
+# Most values are a range, LOW HIGH, then where the numbers come from (illustrative, specification or measurement) and a
+# source in your own words. If you know one number, write it twice.
+#
+# Change these first: --recipe, --batch-g, --core-dsc and --retained-co2-fraction.
+
+meso foam
+
+# The reaction goes on until the isocyanate or the reactive groups are used up. A molecule of water takes two NCO groups
+# and gives one CO2. Only CO2 leaves the batch.
+--water-reaction exhaust-limiting-reagent
+--loss-model co2-only
+
+# The share of the CO2 that stays in the foam.
+--retained-co2-fraction 0 0 illustrative 'made up: all of it escapes'
+
+# The step of the recipe's process in which it foams.
+--whole-batch-at-foam 3 'everything is in the mixer before the rise'
+
+# Heat that the core of the capsules takes up when it melts, from a heating scan: J per gram of core, then source, revision
+# and BLAKE3 of the document, its tier, the scan rate in K/min, the cycle, what happened to the sample before, and the core
+# as SMILES after the word molecule.
+--core-dsc J/g-core 190 210 'made up' r1
+  efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef
+  T-QUARANTINE melting 10 2 'made up: second heating' molecule CCCCCCCCCCCCCCCCCC
+
+# --bound-pu begins the part about the recipe. Then your recipe file and the size of the batch in g.
+--bound-pu
+--recipe crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml
+--batch-g 1000
+
+# Water that comes in with the other ingredients, in g.
+--residual-water-g 0 0 illustrative 'made up: dry ingredients'
+
+# Every ingredient that takes no part in the reaction needs a reason.
+--exclude surfactant 'no reactive groups'
+--exclude catalysts 'no reactive groups'
+--exclude mpcm 'closed capsules'

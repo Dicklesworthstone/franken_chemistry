@@ -1,0 +1,115 @@
+# How much of its cooling does a foam pad get back overnight, starting from its recipe?
+#
+#   fchem --args annex/fchem-cli/examples/cases/pad-overnight.args
+#
+# Copy this file and change what you know. Paths start at the folder in which you run fchem. Every number here is made up.
+# Most options take LOW HIGH, then where the numbers come from (illustrative, specification or measurement) and a source in
+# your own words. A range is allowed in the two scans, --specific-sensible-capacity, --retained-co2-fraction and
+# --residual-water-g. For every other LOW HIGH with a source write the same number twice, because one case is calculated.
+#
+# Change these first: --recipe, --batch-g, --core-dsc, --crystallization-dsc, --volume-rate and the two --stage lines.
+
+meso foam-coupled-recharge
+
+# --- The capsules at night ------------------------------------------------------------------------------------------
+
+# The slot of the capsules in the recipe, the id of that ingredient, and which use this is. If your capsules are others, the
+# command refuses and prints the right id.
+--population-binding mpcm fchem:ingredient:54ec90cb7f71cc39dd1fc5869330aa62bf041288c2693ed558b88a853637c3d0 2
+  'the whole pad, its core melted during the day' 'made up: it takes up the same heat in this cycle'
+
+# Heat that the core gives off when it solidifies, from a cooling scan: J per gram of core, then source, revision and
+# BLAKE3 of the document, its tier, the scan rate in K/min, the cycle, what happened to the sample before, and the core as
+# SMILES after the word molecule. At last why the scan holds for this night.
+--crystallization-dsc J/g-core 190 210 'made up' r1
+  cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd
+  T-QUARANTINE crystallization 10 2 'made up: cooling after the second heating' molecule CCCCCCCCCCCCCCCCCC
+--crystallization-transfer 'made up: the scan holds for this night'
+
+# Heat to warm the finished pad by one kelvin without melting anything, in J/(g K).
+--specific-sensible-capacity 1.4 1.6 illustrative 'made up'
+--sensible-capacity-assumption 'the same from 285 to 299 K'
+
+# The one case that is calculated, from the ranges: g of CO2 that escape, the share of core in a capsule, J/g of core,
+# and J/(g K).
+--physical-point 2.3 0.85 200 1.5 'one value from each range'
+
+# --- The start and the limits of the model --------------------------------------------------------------------------
+
+# All kinds of capsules together melt a share of 1. There is one kind here.
+# At the start all of the core is melted. A capsule that begins to solidify is done at once.
+--melting-share capsules 1
+--initial-state fully-remelted
+--growth instantaneous
+
+# Temperatures in kelvin: 295 K is 22 °C. Nothing is calculated outside --temperature-domain.
+--initial-temperature-k 295 295 illustrative 'made up'
+--temperature-domain 285 299
+--melting-onset-k 300 300 illustrative 'made up'
+
+# The time that the pad needs to even out its own temperature, divided by the time in which its surroundings or its capsules
+# change it. Above the limit the model with one temperature does not hold, and the command refuses.
+--relaxation-ratio 0.05 0.05 illustrative 'made up'
+--relaxation-limit 0.1
+--thermal-assumption 'a thin pad has one temperature'
+
+# --- How fast the capsules solidify ---------------------------------------------------------------------------------
+
+# One kind of capsule with all of the energy and a radius of 5 µm, in metres.
+--energy-allocation 'one kind of capsule'
+--class capsules 1 0.000005 0.000005 illustrative 'made up' 'intact and completely melted'
+
+# The rate is given for a radius of 5 µm at 295 K. It falls by a factor of e for each kelvin more. It holds from 285 to
+# 299 K and for radii from 1 to 10 µm.
+--hazard capsules 0.000005 295 295 illustrative 'made up' 1 1 illustrative 'made up' 285 299 0.000001 0.00001
+  'the rate falls by a factor of e per kelvin'
+
+# The rate itself, per second: on average a capsule waits 600 s. This number decides how much is back by morning, and
+# only a measurement on your capsules can give it. Starts at the surface or at a nucleating agent are left out.
+--volume-rate capsules 1/600 1/600 illustrative 'made up'
+--surface-rate capsules 0 0 illustrative 'left out'
+--nucleant-rate capsules 0 0 illustrative 'left out'
+
+# --- The night ------------------------------------------------------------------------------------------------------
+
+# Each stage: how long in seconds, the temperature of the room in kelvin, and how many watts leave the pad for each kelvin
+# between pad and room.
+--stage 'first hour' 3600 3600 illustrative 'made up' 295 295 illustrative room 0.2 0.2 illustrative 'made up: under a blanket'
+--stage 'rest of the night' 25200 25200 illustrative 'made up' 295 295 illustrative room 0.2 0.2 illustrative 'made up: under a blanket'
+
+# Longest and shortest step in seconds, the errors allowed in K, in the solid share and in J, and the most work.
+--controls 60 0.000001 0.000001 0.000001 0.000001 1000000
+
+# --- The foam from its recipe ---------------------------------------------------------------------------------------
+
+# --foam begins this part.
+--foam
+
+# The reaction goes on until the isocyanate or the reactive groups are used up. A molecule of water takes two NCO groups
+# and gives one CO2. Only CO2 leaves the batch.
+--water-reaction exhaust-limiting-reagent
+--loss-model co2-only
+
+# The share of the CO2 that stays in the foam.
+--retained-co2-fraction 0 0 illustrative 'made up: all of it escapes'
+
+# The step of the recipe's process in which it foams.
+--whole-batch-at-foam 3 'everything is in the mixer before the rise'
+
+# Heat that the core takes up when it melts, from a heating scan. The same positions as above.
+--core-dsc J/g-core 190 210 'made up' r1
+  efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef
+  T-QUARANTINE melting 10 2 'made up: second heating' molecule CCCCCCCCCCCCCCCCCC
+
+# --bound-pu begins the part about the recipe. Then your recipe file and the size of the batch in g.
+--bound-pu
+--recipe crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml
+--batch-g 100
+
+# Water that comes in with the other ingredients, in g.
+--residual-water-g 0 0 illustrative 'made up: dry ingredients'
+
+# Every ingredient that takes no part in the reaction needs a reason.
+--exclude surfactant 'no reactive groups'
+--exclude catalysts 'no reactive groups'
+--exclude mpcm 'closed capsules'

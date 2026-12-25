@@ -50,7 +50,7 @@ class Driver(unittest.TestCase):
                                text=True, timeout=60)
         self.assertEqual(check.returncode, 0, check.stderr)
         self.assertEqual(check.stdout.splitlines()[0], "Coverage " + str(e2e.coverage(self.cases, self.verbs, self.docs)))
-        for group in ("verb", "root", "annex", "transcript", "catalog", *e2e.DECISIONS):
+        for group in ("verb", "root", "annex", "args", "transcript", "catalog", *e2e.DECISIONS):
             examples = [line for line in check.stdout.splitlines() if line.startswith(group + " fchem ")]
             self.assertEqual(len(examples), sum(c.group == group for c in self.cases), group)
         self.assertTrue(check.stdout.endswith("No build or execution.\n"))
@@ -81,8 +81,11 @@ class Driver(unittest.TestCase):
             "film": ["migrate", "film", "--ledger", "annex/fchem-durability/examples/inputs/hydrolysis.ledger",
                      "--transport", "annex/fchem-durability/examples/inputs/hydrolysis-film-history.transport"],
         })
-        root = "formula-balance formulate-recipe compare-index durability-screen"
-        annex = ("replay structure-inspect glycerol amine epoxy slab-recipe slab-weighed formulate-limits limits-lowest "
+        cases = {name: ["--args", f"annex/fchem-cli/examples/cases/{name}.args"]
+                 for name in ("coating-in-use", "coating-sink", "foam-heat", "pad-overnight", "recharge-overnight")}
+        examples.update(cases)
+        root = "formula-balance formulate-recipe compare-index durability-screen pad-overnight coating-sink"
+        annex = ("replay foam-heat structure-inspect glycerol amine epoxy slab-recipe slab-weighed formulate-limits limits-lowest "
                  "screen-melting summary catalog-query "
                  "decide-touch-contact cooler decide-touch-recharge decide-touch-joint meso-foam "
                  "meso-coupled-recharge meso-foam-coupled-recharge compare-index "
@@ -99,6 +102,7 @@ class Driver(unittest.TestCase):
         self.assertEqual(actual["transcript"], steps)
         self.assertEqual(actual["root"], [examples[name] for name in root.split()])
         self.assertEqual(actual["annex"], steps + [examples[name] for name in annex.split()])
+        self.assertEqual(actual["args"], list(cases.values()))
         self.assertEqual(actual["verb"], reviewed)
         shared = ["--shared", "hdi_trimer", "--shared", "polyester_diol", "--shared", "triol"]
         self.assertEqual(actual["shared-lots"], [examples[name] + shared for name in ("compare-index", "compare-sol")])
@@ -154,7 +158,7 @@ print(rev, runner.log_path(root, rev).name)
             swapped[a], swapped[b] = swapped[b], swapped[a]
             with self.subTest(swap=group), self.assertRaisesRegex(ValueError, group):
                 e2e.coverage(swapped, self.verbs, self.docs)
-        self.assertEqual((counts["root"], counts["annex"], counts["transcript"]), (4, 36, 6))
+        self.assertEqual([counts[name] for name in ("root", "annex", "transcript", "args")], [6, 37, 6, 5])
         self.assertGreaterEqual(counts["verb"], 28)
 
     @staticmethod

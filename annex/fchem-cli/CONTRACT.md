@@ -343,6 +343,10 @@ read once, before the calculation starts (FW-81.01). The
 digests and the calculation use those bytes. So a file that changes during a run gives the answer to one version, with
 the digest of that version.
 
+- `--args FILE` is an option beyond the v1 contract. The words of the file take its place before anything else reads the
+  command line. So `replay_handle.argv` holds them and not the option, and `inputs_blake3` is that of the typed command. The
+  file is not an input of its own. White space separates words, and quotes keep it. There are no escapes and no variables.
+  `#` at the start of a word begins a comment. A file cannot name another one. After `--` the option is a word like any other.
 - `formula parse`, `formula reaction` and `formula balance` refuse an ion with two likely readings, and say how to write
   each: `FCHEM-ID-FORMULA-SYNTAX`, exit 2. The library takes the sign first, so it reads `Ca2+` as two atoms with charge +1
   and `SO42-` with 42 oxygen atoms. The CLI also flags `FeCl2+` and `Cl6Pt2-`. It accepts common spellings such as

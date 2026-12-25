@@ -1,0 +1,99 @@
+# Where does the loose part of a coating go in use, first under a foil and then under a cloth?
+#
+#   fchem --args annex/fchem-cli/examples/cases/coating-in-use.args
+#
+# Copy this file and change what you know. Paths start at the folder in which you run fchem. Every number here is made up.
+# Most values are a range, LOW HIGH, then where the numbers come from (illustrative, specification or measurement) and a
+# source in your own words. If you know one number, write it twice.
+#
+# Change these first: --recipe, --batch-g, --conversion, the film, the coefficients in --network-bin and --select, and what
+# lies on the film.
+
+migrate recipe-history
+
+# --- What the cure leaves loose, and how fast it moves --------------------------------------------------------------
+
+# The film holds the whole batch of the recipe. Say why, and where the amounts of the loose parts come from.
+--film-basis retained-batch 'made up: nothing evaporates'
+--inventory-source 'the recipe and the cure below'
+
+# Take the nominal values of the recipe file, not the ranges.
+--select-nominals
+
+# The share of the OH and other active-hydrogen groups that have reacted, from 0 to 1, and the groups per molecule of each
+# ingredient.
+--conversion 0.8 0.95 illustrative 'made up: share of the groups that have reacted'
+--functionality polyol 3 'a triol'
+--functionality isocyanate 3 'a trimer'
+
+# What the coefficients below mean: Fick's law, movement against the polymer, mass per volume of the film as it is.
+# Nothing else can be calculated.
+--diffusion-semantics fick-mutual polymer mass-per-current-volume
+
+# For each ingredient: its groups per molecule, a name for its loose part, and its diffusion coefficient in the cured film
+# in m²/s. Then where the coefficient holds: from 290 to 310 K, from 0 to 100 kg/m³, and in which state of the film. At last
+# how it moves, and that it does not react.
+--network-bin polyol 3 loose-polyol 1/100000000000000000 1/1000000000000000 illustrative 'made up'
+--bin-support loose-polyol 290 310 0 100 cured 'made up'
+--bin-assumption loose-polyol 'moves as a whole molecule' 'no longer reacts'
+--network-bin isocyanate 3 loose-isocyanate 1/100000000000000000 1/1000000000000000 illustrative 'made up'
+--bin-support loose-isocyanate 290 310 0 100 cured 'made up'
+--bin-assumption loose-isocyanate 'moves as a whole molecule' 'no longer reacts'
+
+# --bound-pu begins the part about the recipe. Then your recipe file and the size of the batch in g.
+--bound-pu
+--recipe annex/fchem-rung-meso/tests/data/recipe-network-migration/illustrative-ratio.toml
+--batch-g 300
+
+# Water that comes in with the other ingredients, in g.
+--residual-water-g 0 0 illustrative 'made up: dry ingredients'
+
+# --- The film and the first 30 days ---------------------------------------------------------------------------------
+
+# --film begins this part.
+--film
+
+# 5.5 m², 50 µm in metres, 32 layers for the calculation, 300 K. Few layers are too coarse for a slow substance.
+# The state is a name that --bin-support uses too. The film does not swell: its volume at the start, the least and the
+# most later, as a multiple of the dry volume, and the error that you allow for swelling.
+--area-m2 5.5
+--thickness-m 0.00005
+--cells 32
+--temperature-k 300
+--state cured
+--geometry-source 'made up: one even coat'
+--fixed-domain 1 1 1 0 'does not swell'
+
+# 30 days in seconds, then the steps: first, longest and shortest in seconds, three allowed errors, and the most tries.
+--time-s 2592000
+--time-control 1 43200 0.001 1e-6 1e-12 1e-12 100000
+
+# One case from the ranges for each loose part: most, least or kg, then the diffusion coefficient in m²/s.
+--select loose-polyol most 1/1000000000000000 'the least complete cure, and one coefficient from the range'
+# The thermodynamic factor. Above zero the loose part stays mixed with the film, and 1 is an ideal mixture.
+--stable-gamma loose-polyol 1 1 illustrative 'made up: stays mixed with the film'
+
+# Nothing goes down. On top lies a foil: its volume in m³, what it holds at the start in kg, its concentration divided by
+# that in the film when nothing moves any more, and how fast the substance crosses over in m/s.
+--sealed loose-polyol substrate 'the part below lets nothing through'
+--reservoir loose-polyol top counterface 0.000275 0 1 0.000001 'made up: a foil as thick as the film'
+
+# The same for the other loose part.
+--select loose-isocyanate most 1/5000000000000000 'the least complete cure, and one coefficient from the range'
+--stable-gamma loose-isocyanate 1 1 illustrative 'made up: stays mixed with the film'
+--sealed loose-isocyanate substrate 'the part below lets nothing through'
+--reservoir loose-isocyanate top counterface 0.000275 0 1 0.000001 'made up: a foil as thick as the film'
+
+# --- What happens after that ----------------------------------------------------------------------------------------
+
+# --history begins this part.
+--history
+
+# The foil comes off with what it has taken up. A cloth takes its place that never fills up.
+--change-boundary top 'the foil comes off, and a cloth lies on the film'
+--sink loose-polyol top counterface 'made up: takes up all that arrives'
+--sink loose-isocyanate top counterface 'made up: takes up all that arrives'
+--end-boundary
+
+# Another 30 days, in seconds.
+--advance 2592000

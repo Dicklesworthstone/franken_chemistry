@@ -112,6 +112,8 @@ ROOTED = {("pack", "inspect"), ("pack", "verify"), ("pack", "rights"), ("catalog
 
 def command(case):
     """Only the data locations change when running away from the repository."""
+    if "--args" in case.args:
+        return list(case.args)  # The paths inside such a file start at the repository, so this case runs there.
     args = []
     for token in case.args:
         if token == "crates" or token.startswith(("annex/", "crates/", "docs/", "data/")):
@@ -341,7 +343,7 @@ def assess(case, result, args, verbs, later, schemas):
     if (record["provenance"] != "annex:fchem" or record["admitted"] is not False
             or record["grants"] != [] or record["writes_to_chemdb"] is not False):
         raise ValueError("expected a read-only, unadmitted annex result")
-    if record["replay_handle"]["argv"] != ["fchem", *args]:
+    if record["replay_handle"]["argv"] != ["fchem", *session.expand(args)]:
         raise ValueError("replay handle does not name the invocation")
     code = record["refusal"]["code"] if record["refusal"] else None
     expect_result(case, result.returncode, code)
@@ -501,7 +503,7 @@ def run(exe, out, rev, cases, verbs, later, docs, deadline):
             code, problem = None, None
             start = time.monotonic_ns()
             try:
-                result = runner.run(args, data=case.stdin, cwd=work, env=env, capture_errors=True,
+                result = runner.run(args, data=case.stdin, cwd=ROOT if "--args" in args else work, env=env, capture_errors=True,
                                     timeout=session.time_left(deadline, 65))
             except (OSError, subprocess.TimeoutExpired) as exc:
                 result = subprocess.CompletedProcess(argv, None, getattr(exc, "stdout", None) or b"",
@@ -591,7 +593,7 @@ def main():
     print("Coverage", coverage(cases, verbs, docs))
     if args.check:
         for case in cases:
-            if case.group in ("root", "annex", "transcript", "verb", "catalog", "shared-lots", *DECISIONS):
+            if case.group in ("root", "annex", "args", "transcript", "verb", "catalog", "shared-lots", *DECISIONS):
                 print(case.group, shlex.join(["fchem", *command(case)]))
         print("No build or execution.")
         return 0

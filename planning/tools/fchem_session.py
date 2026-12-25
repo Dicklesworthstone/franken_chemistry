@@ -76,7 +76,21 @@ def verb_table(source):
     return verbs, dict(later)
 
 
+def expand(args):
+    """The typed command. This reads the --args files itself, so that the program is not checked against its own reading."""
+    words = list(args)
+    if "--args" not in words[:-1]:
+        return words
+    at = words.index("--args")
+    file = VERBS.parents[3] / words[at + 1]
+    if not file.is_file():
+        return words
+    inside = shlex.split(file.read_text(encoding="utf-8"), comments=True)
+    return expand([*words[:at], *inside, *words[at + 2:]])
+
+
 def match(args, verbs):
+    args = expand(args)
     return max((p for p in verbs if tuple(args[:len(p)]) == p), key=len, default=())
 
 
@@ -108,7 +122,7 @@ def commands(guide):
     for argv in calls[1:]:
         if (argv[0] != "fchem" or not match(argv[1:], verbs)
                 or any(s.split("=")[0] in ("--out-receipt", "--format", "--help", "--schema", "--help-json")
-                       for s in argv[1:])):
+                       for s in expand(argv[1:]))):
             raise ValueError(f"unexpected example in Try it: {shlex.join(argv)}")
     return build, calls
 

@@ -1,0 +1,55 @@
+# How much of its cooling does a foam get back overnight, if its heat capacity and its core are known?
+#
+#   fchem --args annex/fchem-cli/examples/cases/recharge-overnight.args
+#
+# If you have a recipe instead, use pad-overnight.args. Copy this file and change what you know. Every number here is made
+# up. Most options take LOW HIGH, then where the numbers come from (illustrative, specification or measurement) and a source
+# in your own words. This command calculates one case and refuses a range there, so write the same number twice.
+#
+# Change these first: --heat-capacity-j-k, --crystallization-energy-j, --volume-rate and the two --stage lines.
+
+meso coupled-recharge
+
+# At the start all of the core is melted. A capsule that begins to solidify is done at once.
+--initial-state fully-remelted
+--growth instantaneous
+
+# Heat to warm the whole pad by one kelvin without melting anything, in J/K.
+--heat-capacity-j-k 150 150 illustrative 'made up: 100 g at 1.5 J/(g K)'
+
+# Temperatures in kelvin: 295 K is 22 °C. Nothing is calculated outside --temperature-domain.
+--initial-temperature-k 295 295 illustrative 'made up'
+--temperature-domain 285 299
+--melting-onset-k 300 300 illustrative 'made up'
+
+# The time that the pad needs to even out its own temperature, divided by the time in which its surroundings or its capsules
+# change it. Above the limit the model with one temperature does not hold, and the command refuses.
+--relaxation-ratio 0.05 0.05 illustrative 'made up'
+--relaxation-limit 0.1
+--thermal-assumption 'a thin pad has one temperature'
+
+# Heat that all of the core gives off when it solidifies, in J.
+--crystallization-energy-j 2000 2000 illustrative 'made up: 10 g of core at 200 J/g'
+
+# One kind of capsule with all of the energy and a radius of 5 µm, in metres.
+--energy-allocation 'one kind of capsule'
+--class capsules 1 0.000005 0.000005 illustrative 'made up' 'intact and completely melted'
+
+# The rate is given for a radius of 5 µm at 295 K. It falls by a factor of e for each kelvin more. It holds from 285 to
+# 299 K and for radii from 1 to 10 µm.
+--hazard capsules 0.000005 295 295 illustrative 'made up' 1 1 illustrative 'made up' 285 299 0.000001 0.00001
+  'the rate falls by a factor of e per kelvin'
+
+# The rate itself, per second: on average a capsule waits 600 s. This number decides how much is back by morning, and
+# only a measurement on your capsules can give it. Starts at the surface or at a nucleating agent are left out.
+--volume-rate capsules 1/600 1/600 illustrative 'made up'
+--surface-rate capsules 0 0 illustrative 'left out'
+--nucleant-rate capsules 0 0 illustrative 'left out'
+
+# Each stage: how long in seconds, the temperature of the room in kelvin, and how many watts leave the pad for each kelvin
+# between pad and room.
+--stage 'first hour' 3600 3600 illustrative 'made up' 295 295 illustrative room 0.2 0.2 illustrative 'made up: under a blanket'
+--stage 'rest of the night' 25200 25200 illustrative 'made up' 295 295 illustrative room 0.2 0.2 illustrative 'made up: under a blanket'
+
+# Longest and shortest step in seconds, the errors allowed in K, in the solid share and in J, and the most work.
+--controls 60 0.000001 0.000001 0.000001 0.000001 1000000
