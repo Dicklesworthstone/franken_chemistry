@@ -65,6 +65,7 @@ fn commands() -> Vec<Vec<String>> {
     [
         format!("formulate recipe {RECIPE}"),
         format!("formulate weighed {RECIPE} {WEIGHED}"),
+        "formulate limits annex/fchem-cli/examples/inputs/foam-limits.toml".to_owned(),
         format!("compare index {RECIPE} {OTHER}"),
         format!("compare gel {RECIPE} {OTHER} {groups}"),
         format!("compare sol {RECIPE} {OTHER} {groups} --conversion 0.95,0.99 --same-conversion"),

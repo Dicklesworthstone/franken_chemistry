@@ -6,8 +6,8 @@ use crate::json::Value;
 use crate::passport::{self as p, Stamp};
 use crate::sources::Sources;
 use crate::{
-    catalog, compare, decide, durability, duty, explain, journey, pack, replay, score, screen,
-    structure, tack,
+    catalog, compare, decide, durability, duty, explain, journey, limits, pack, replay, score,
+    screen, structure, tack,
 };
 
 /// Where a verb's file arguments are. Their contents go into `inputs_blake3`.
@@ -93,6 +93,14 @@ const RECIPE: Explicits = Explicits {
     protocol: "the dosing, weighing and datasheet values the inputs declare",
     regime: "equivalent and mass bookkeeping under the conventions the payload names",
     uncertainty: "declared input ranges, carried through by exact interval arithmetic",
+    stopping_policy: ONCE,
+};
+
+const FORMULATE_LIMITS: Explicits = Explicits {
+    population: "every mixture on the mass-fraction simplex that meets the limits in the file",
+    protocol: "none: exact linear arithmetic over the amounts per gram and limits the file declares",
+    regime: "linear mass-fraction shares, averages per gram, and ratios with strictly positive denominator sums; no claim that any recipe mixes, cures, stays stable, or performs in service",
+    uncertainty: "none: exact rational simplex and Farkas duality arithmetic, checked by fchem-admit",
     stopping_policy: ONCE,
 };
 
@@ -296,6 +304,7 @@ pub const NO_VERB: Explicits = Explicits {
 };
 
 const RECIPE_FILE: &str = "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml";
+const LIMITS_FILE: &str = "annex/fchem-cli/examples/inputs/foam-limits.toml";
 const WEIGHING_FILE: &str =
     "crates/fchem-formulation/tests/data/weighings/illustrative-2k-pu-a.toml";
 const OTHER_RECIPE_FILE: &str = "annex/fchem-cli/examples/inputs/illustrative-2k-pu-index-108.toml";
@@ -481,6 +490,32 @@ pub const VERBS: &[Verb] = &[
         stdin: true,
         shows: &[],
         run: c::formulate_weighed,
+        residuals: None,
+    },
+    Verb {
+        path: &["formulate", "limits"],
+        usage: limits::USAGE,
+        summary: "Decide whether any recipe meets linear limits, give exact ranges or extrema, or certify an irreducible conflict",
+        example: &[LIMITS_FILE],
+        class: ClaimClass::NoClaim,
+        explicits: FORMULATE_LIMITS,
+        stamp: p::RECORD,
+        schema: include_str!("../schemas/formulate-limits.schema.json"),
+        files: &[FileArg::At(0)],
+        stdin: true,
+        shows: &[
+            "status",
+            "recipe",
+            "extremum.sense",
+            "extremum.target",
+            "extremum.value",
+            "extremum.recipe",
+            "ingredient_ranges",
+            "amount_ranges",
+            "ratio_ranges[name, range]",
+            "conflicts",
+        ],
+        run: limits::limits,
         residuals: None,
     },
     Verb {

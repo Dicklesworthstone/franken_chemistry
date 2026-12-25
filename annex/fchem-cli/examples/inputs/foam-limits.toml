@@ -1,0 +1,58 @@
+# Illustrative cooling-foam ingredient limits for `fchem formulate limits`.
+# Numbers are synthetic examples, not measured datasheets.
+schema = "fchem.formulation-limits.v1"
+scope = "illustrative four-ingredient cooling foam mass-fraction limits"
+
+[ingredients.polyol]
+oh_eq_per_g = "1/500"
+nco_eq_per_g = "0"
+cost_per_g = "3"
+latent_j_per_g = "0"
+
+[ingredients.water]
+oh_eq_per_g = "1/9"
+nco_eq_per_g = "0"
+cost_per_g = "0"
+latent_j_per_g = "0"
+
+[ingredients.pmdi]
+oh_eq_per_g = "0"
+nco_eq_per_g = "3/400"
+cost_per_g = "4"
+latent_j_per_g = "0"
+
+[ingredients.mpcm]
+oh_eq_per_g = "0"
+nco_eq_per_g = "0"
+cost_per_g = "12"
+latent_j_per_g = "200"
+
+[limits.water_share]
+kind = "share"
+ingredient = "water"
+min = "1/100"
+max = "3/200"
+
+[limits.mpcm_share]
+kind = "share"
+ingredient = "mpcm"
+min = "1/10"
+max = "1/4"
+
+[limits.latent_floor]
+kind = "average"
+amount = "latent_j_per_g"
+min = "30"
+
+[limits.cost_cap]
+kind = "average"
+amount = "cost_per_g"
+max = "5.5"
+
+[limits.nco_index]
+kind = "ratio"
+numerator = "nco_eq_per_g"
+denominator = "oh_eq_per_g"
+scale = "100"
+min = "95"
+max = "105"

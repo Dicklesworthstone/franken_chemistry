@@ -493,6 +493,7 @@ dependencies = [
 name = "fchem-cli"
 version = "0.1.0"
 dependencies = [
+ "fchem-admit",
  "fchem-claim",
  "fchem-durability",
  "fchem-elements",

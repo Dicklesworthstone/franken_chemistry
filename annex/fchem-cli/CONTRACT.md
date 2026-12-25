@@ -370,6 +370,19 @@ enforced.
 
 `--seed` is recorded. No staged verb draws random numbers. `--json` is short for `--format json`.
 
+## Recipes inside limits
+
+`formulate limits` asks whether any mixture of the listed ingredients meets every limit in a file (fc-bd-001-s5qlc).
+
+- A limit bounds a share of the mass, an average per gram, or the ratio of two such averages. The numbers in the file count
+  as exact, and so do the answers.
+- Before anything is printed, `fchem-admit` checks each recipe against all the limits, and the certificate of each conflict.
+- The ends of a range are the solver's optima, each with a checked recipe. That no allowed recipe goes further is not checked
+  a second time.
+- `conflicts` lists limits that no recipe meets together. `restored_bound` is the nearest bound with which that one limit
+  fits all the others. `enough` is false if the others conflict even without it, and `secondary_conflict` then names them.
+- The arithmetic is exact in 128 bits. Many limits with long numbers can end in `FCHEM-NUM-OVERFLOW` instead of an answer.
+
 ## Showing the sealed measurements
 
 `catalog query` prints the values in the sealed packs of `data/chemdb` (FW-76.09). It never reads `data/inferred`,

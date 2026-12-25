@@ -29,7 +29,7 @@ The staged binary in `annex/fchem-cli` runs the same two entry steps and prints 
 |---|---|---|---|
 | `formula` | `parse <formula>`, `reaction <coefficient> <formula> ...`, `balance <reactant> ... --to <product> ...` | `fchem-formula` | `Verified` (exact rational stoichiometry) |
 | `structure` | *staged:* `inspect <smiles> [--count <smarts>]...` | `fchem-molgraph` | `NoClaim` |
-| `formulate` | `pu [flags...]`, *staged:* `recipe <file\|->`, `weighed <recipe> <record> [flags...]` | `fchem-formulation` | `Verified` (exact rational recipe balance) / `NoClaim` |
+| `formulate` | `pu [flags...]`, *staged:* `recipe <file\|->`, `weighed <recipe> <record> [flags...]`, `limits <file\|-> [--lowest\|--highest <name>]` | `fchem-formulation`; `fchem-admit` checks `limits` | `Verified` (exact rational recipe balance) / `NoClaim` |
 | `compare` | *staged:* `index <a> <b> [--shared <slot>]...`, `gel <a> <b> --functionality <slot>=<f> ... [--shared <slot>]...`, `latent <a> <b> --capsule-heat\|--core-heat <slot>=<lo>,<hi> ... [--shared <slot>]...` | `fchem-formulation`, `fchem-rung-network` | `NoClaim` (index) / `Estimated` (gel, latent) |
 | `pack` | `inspect <id>`, `verify` (`fchem-pack seal --root .`), `seal`, `rights <artifact>` | `fchem-packs` | `NoClaim` (metadata/integrity) |
 | `network` | `--illustrative`, `[--recipe <file>] [--scission <lo> <hi>] ...`, `cure-tg ...` | `fchem-rung-network` | `Estimated` |

@@ -43,6 +43,11 @@ route = "gym"
 from = "M1"
 why = "Row 25 makes it a gym edge for the CLI's admission-facing verbs (FW-51.12). `durability screen` builds its refusal and plan from it."
 
+[fchem_admit]
+route = "gym"
+from = "M1"
+why = "Row 25 makes gym the composition root for admission verifiers. `formulate limits` checks every primal recipe and Farkas certificate through `fchem-admit` before printing."
+
 [fchem_elements]
 route = "elements"
 from = "M1"

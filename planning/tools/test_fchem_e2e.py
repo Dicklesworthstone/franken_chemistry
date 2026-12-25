@@ -72,6 +72,8 @@ class Driver(unittest.TestCase):
             "slab-recipe": ["formulate", "recipe", "annex/fchem-cli/examples/inputs/slabstock/recipe.toml"],
             "slab-weighed": ["formulate", "weighed", "annex/fchem-cli/examples/inputs/slabstock/recipe.toml",
                              "annex/fchem-cli/examples/inputs/slabstock/weighed.toml", "--check-command"],
+            "limits-lowest": ["formulate", "limits", "annex/fchem-cli/examples/inputs/foam-limits.toml",
+                              "--lowest", "cost_per_g"],
             "summary": ["catalog", "query"],
             "cooler": "decide touch contact 23.5 88 --errors 0.1 1".split(),
             "blend": ["meso", "phase-stability", "--segments", "1000", "4", "--chi", "0.3", "--feed", "0.6", "0.4",
@@ -80,7 +82,7 @@ class Driver(unittest.TestCase):
                      "--transport", "annex/fchem-durability/examples/inputs/hydrolysis-film-history.transport"],
         })
         root = "formula-balance formulate-recipe compare-index durability-screen"
-        annex = ("replay structure-inspect glycerol amine epoxy slab-recipe slab-weighed "
+        annex = ("replay structure-inspect glycerol amine epoxy slab-recipe slab-weighed formulate-limits limits-lowest "
                  "screen-melting summary catalog-query "
                  "decide-touch-contact cooler decide-touch-recharge decide-touch-joint meso-foam "
                  "meso-coupled-recharge meso-foam-coupled-recharge compare-index "
@@ -152,7 +154,7 @@ print(rev, runner.log_path(root, rev).name)
             swapped[a], swapped[b] = swapped[b], swapped[a]
             with self.subTest(swap=group), self.assertRaisesRegex(ValueError, group):
                 e2e.coverage(swapped, self.verbs, self.docs)
-        self.assertEqual((counts["root"], counts["annex"], counts["transcript"]), (4, 34, 6))
+        self.assertEqual((counts["root"], counts["annex"], counts["transcript"]), (4, 36, 6))
         self.assertGreaterEqual(counts["verb"], 28)
 
     @staticmethod

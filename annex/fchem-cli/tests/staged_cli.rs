@@ -598,6 +598,15 @@ fn further(verb: &Verb) -> Vec<Ran> {
             assert_eq!(ran.exit, 0, "{}", ran.context());
             vec![ran]
         }
+        ["formulate", "limits"] => {
+            let lowest = fchem(&[verb.path, verb.example, &["--lowest", "cost_per_g"]].concat());
+            assert_eq!(lowest.exit, 0, "{}", lowest.context());
+            let tight = example().replace("max = \"5.5\"", "max = \"4\"");
+            assert_ne!(tight, example());
+            let infeasible = ask("limits-infeasible.toml", tight);
+            assert_eq!(infeasible.exit, 0, "{}", infeasible.context());
+            vec![lowest, infeasible]
+        }
         _ => Vec::new(),
     }
 }

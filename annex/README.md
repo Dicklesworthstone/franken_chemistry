@@ -123,6 +123,26 @@ answer then gives you both lines, which go above the first `[table]`. They tie t
 of the recipe as it is now, but not to the ranges from the datasheets. So add them on the day you weigh, and keep a copy
 of the recipe file with the record.
 
+### Can any recipe meet these limits?
+
+```bash
+fchem formulate limits annex/fchem-cli/examples/inputs/foam-limits.toml
+fchem formulate limits annex/fchem-cli/examples/inputs/foam-limits.toml --lowest cost_per_g
+```
+
+The example lists four synthetic ingredients (`polyol`, `water`, `pmdi`, `mpcm`), what each gram brings
+(`oh_eq_per_g`, `nco_eq_per_g`, `cost_per_g`, `latent_j_per_g`), and five limits: mass shares (`share`), per-gram
+averages (`average`), and the isocyanate index (`ratio` with `scale = "100"`). Pass `-` to read from standard input.
+
+Recipes exist: `mpcm` must lie between 15% and 25% of the mass (the 30 J/g latent floor raises its 10% share floor),
+`cost_per_g` spans 4.60208 to 5.5 (`48667/10575` to `11/2` in JSON), and `--lowest cost_per_g` gives the cheapest
+exact recipe inside every limit. Tighten `cost_cap` to `max = "4"` and the command certifies impossibility via Farkas
+duality, naming the conflicting limits, how far each must move, and whether moving one limit alone is enough. Every
+printed recipe and every impossibility certificate passes the independent `fchem-admit` verifier before output.
+
+This is exact linear arithmetic over the declared limits only, and says nothing about whether such a foam or coating
+mixes, cures, stays stable, or performs in service.
+
 ### What can two neighbouring molecules tell us?
 
 Estimate the melting point of a straight-chain acid with 14 carbons, counting the acid carbon. The

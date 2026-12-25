@@ -1,0 +1,2 @@
+{"args":["formulate","limits","--no-such-flag"],"claim_class":"Refused","blake3":"7a6bfe660cedc9f39e489b874267e6e59379edb69aaf5942da559a2e7bc87c96"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem formulate limits FILE|- [--lowest NAME | --highest NAME]","proposed":true,"what":"unknown option --no-such-flag"}}
