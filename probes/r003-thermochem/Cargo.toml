@@ -37,6 +37,18 @@ fchem-elements = { path = "../../crates/fchem-elements" }
 fchem-oed-probe = { path = "crates/fchem-oed-probe" }
 fchem-packs = { path = "../../crates/fchem-packs" }
 
+# r003_lab_cli_e2e integrates ohmech with ignition sensitivities inside the command's 600 s budget. Unoptimised that took 832 s
+# on one worker, optimised 168 s, with the same digits. Overflow checks and debug assertions stay on in these crates.
+[profile.dev.package]
+r003-thermochem = { opt-level = 2 }
+fs-gas = { opt-level = 2 }
+fs-ivl = { opt-level = 2 }
+fs-math = { opt-level = 2 }
+fs-qty = { opt-level = 2 }
+fs-thermochem = { opt-level = 2 }
+fsci-integrate = { opt-level = 2 }
+fsci-linalg = { opt-level = 2 }
+
 # §43.1 canonical workspace-root patches: keep exactly one `asupersync` (G-SUB-02)
 # and one package per Tier-A `fs-*` name when combining core `fchem-*` git deps
 # with Tier-B `.deps/frankensim` path deps.
