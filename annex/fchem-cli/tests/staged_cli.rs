@@ -488,6 +488,12 @@ fn further(verb: &Verb) -> Vec<Ran> {
             assert_eq!([runs[0].exit, runs[1].exit], [2, 0]);
             runs
         }
+        ["formulate", "recipe"] => {
+            // The same recipe with the grams of a batch.
+            let ran = fchem(&[verb.path, verb.example, &["--batch-g", "160.2"]].concat());
+            assert_eq!(ran.exit, 0, "{}", ran.context());
+            vec![ran]
+        }
         ["tack", "trace"] => {
             let bounds = "calibration_source=test\nbaseline_offset_n=0,0\nforce_gain=1,1\nseparation_gain=1,1\narea_support_m2=0.0001,0.0001\n";
             let ran = ask("calibrated.tack", example() + bounds);

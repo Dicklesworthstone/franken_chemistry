@@ -250,14 +250,14 @@ The JSON output (--format json) has more detail, also on: convention, receipts
 Compile a recipe file: how much of each ingredient, the balances and the index range it can reach.
 
 ```text
-fchem formulate recipe FILE|-
+fchem formulate recipe FILE|- [--batch-g GRAMS]
 ```
 
 - **Claim class:** `NoClaim`
 - **Regime:** equivalent and mass bookkeeping under the conventions the payload names
 - **Uncertainty:** declared input ranges, carried through by exact interval arithmetic
 - **Reads:** the files you name, or standard input for one that you name `-`
-- **Payload:** `schema`, `ok`, `origin`, `scope`, `authority`, `admitted`, `input`, `formulation_id`, `entry_basis`, `slots`, `bases`, `basis_steps`, `route`, `candidate_design_id`, `target_index`, `balance_nominal`, `balance_range`, `achieved_index_nominal`, `achieved_index_range`, `compilation_receipts`
+- **Payload:** `schema`, `ok`, `origin`, `scope`, `authority`, `admitted`, `input`, `formulation_id`, `entry_basis`, `slots`, `batch` (sometimes), `bases`, `basis_steps`, `route`, `candidate_design_id`, `target_index`, `balance_nominal`, `balance_range`, `achieved_index_nominal`, `achieved_index_range`, `compilation_receipts`
 - **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-GYM-WITNESS-SCOPE`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-COMPOSITION`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-GRAPH-SIZE-CAP`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-IO-SMILES-STEREO-AMBIG`, `FCHEM-IO-SMILES-SYNTAX`, `FCHEM-IO-SMILES-VALENCE`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
 ```console

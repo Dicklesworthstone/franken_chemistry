@@ -93,6 +93,15 @@ Every printed point, and both ends of all ranges together, is solved again by `f
 no code with the search. Its inputs are rounded to about 8 digits, because exact fractions can outgrow 128 bits. If the two
 differ by more than 0.000001, or a value that was reached contradicts the verdict, the result is an internal error.
 
+## The grams of a batch
+
+`formulate recipe FILE --batch-g GRAMS` adds a `batch` field to the answer. Its grams are the exact feed fractions times the batch
+size, so they add up to it exactly. If the recipe has parts, `packages` gives the grams of each. Ingredients that belong to
+no part stand there under `null`. The grams hold for the labelled nominal values, from which the isocyanate dose is
+calculated. Nothing is rounded to what a balance can show, and no loss in the mixer or the bottle is allowed for. A recipe
+in grams stands for one batch, and `recipe_total_g` says how large that one is. At any other size the grams are scaled, and
+`formulate weighed` does not take a record of them for this recipe file.
+
 ## Melting temperatures and touch decisions
 
 `screen melting` and `decide touch` take the FW-73 research rules out of Python. The rules and their numbers were fixed
@@ -499,6 +508,9 @@ These print with `"proposed": true`:
 - `tests/recipe_history.rs` compares `migrate recipe-history` with the series solution for a film under a foil that fills up
   and then under a cloth that does not, and with the equal shares after a long time, before and after half of the foil is
   replaced.
+- `tests/batch.rs` compares the grams of `formulate recipe --batch-g` with amounts worked out from the numbers in both example
+  recipes and the molar masses of the plan. `formulate weighed` has to accept a batch with these grams, and to refuse to match
+  one with 1 g moved from one polyol to the other.
 - `tests/gel_range.rs` compares `network gel-range` with a search through a grid of mixtures, and the README's command,
   figures and extra line with the answers.
 - `tests/coupled_recharge.rs` compares both forms of `meso coupled-recharge` with an integration of its own, and the README's

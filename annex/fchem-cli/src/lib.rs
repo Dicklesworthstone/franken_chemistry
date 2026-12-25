@@ -5,6 +5,7 @@
 //! puts its record in one `fchem.cli-envelope.v1` result. See `CONTRACT.md` for what a result does and does not say.
 #![forbid(unsafe_code)]
 
+mod batch;
 mod catalog;
 mod commands;
 mod compare;

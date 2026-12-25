@@ -451,7 +451,7 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         path: &["formulate", "recipe"],
-        usage: "fchem formulate recipe FILE|-",
+        usage: "fchem formulate recipe FILE|- [--batch-g GRAMS]",
         summary: "Compile a recipe file: how much of each ingredient, the balances and the index range it can reach",
         example: &[RECIPE_FILE],
         class: ClaimClass::NoClaim,
@@ -461,6 +461,10 @@ pub const VERBS: &[Verb] = &[
         files: &[FileArg::At(0)],
         stdin: true,
         shows: &[
+            "batch.programmed_total_g",
+            "batch.recipe_total_g",
+            "batch.slots[name, programmed_g, package]",
+            "batch.packages[package, programmed_g]",
             "slots[name, commanded_amount.value, commanded_amount.unit, package, role, commanded_amount.mode]",
             "target_index",
             "achieved_index_nominal",

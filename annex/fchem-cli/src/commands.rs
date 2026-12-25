@@ -12,6 +12,7 @@ use fchem_formulation::basis::FEED;
 use fchem_formulation::recipe::toml;
 use fchem_formulation::{BasisDecl, RecipeDecl, Role};
 
+use crate::batch;
 use crate::envelope::{FEWER_DIGITS, Outcome, Refused};
 use crate::json::{self, Value};
 use crate::sources::{Sources, file_positions};
@@ -191,15 +192,24 @@ pub(crate) fn formulate_pu(args: &[String], _sources: &Sources) -> Outcome {
 }
 
 pub(crate) fn formulate_recipe(args: &[String], sources: &Sources) -> Outcome {
-    match args {
-        [path] if path != "weighed" => run!(recipe::execute(
-            &sources.private(args)?,
-            &mut std::io::empty()
-        )),
-        _ => Err(Refused::usage(
-            "recipe takes one recipe file",
-            "Run `fchem formulate recipe FILE`, or `fchem formulate weighed RECIPE RECORD`.",
-        )),
+    let size = match args {
+        [path] if path != "weighed" && path != batch::OPTION => None,
+        [path, option, grams] if !path.starts_with("--") && option == batch::OPTION => {
+            Some(batch::size(grams)?)
+        }
+        _ => {
+            return Err(Refused::usage(
+                "recipe takes one recipe file, and after it --batch-g with a number of grams if you want one",
+                "Run `fchem formulate recipe FILE`, `fchem formulate recipe FILE --batch-g 500`, or \
+                 `fchem formulate weighed RECIPE RECORD`.",
+            ));
+        }
+    };
+    let file = &sources.private(args)?[..1];
+    let answer = run!(recipe::execute(file, &mut std::io::empty()))?;
+    match size {
+        Some(size) => batch::add(&answer, size),
+        None => Ok(answer),
     }
 }
 

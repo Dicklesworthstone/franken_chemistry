@@ -122,6 +122,19 @@ ingredient has a line in `slot`:
 [second example](../crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml) does that, and holds capsules
 of a phase-change material. The same file goes into `fchem compare index`, `gel`, `sol` and `latent`.
 
+### How many grams of each ingredient does a batch need?
+
+```bash
+fchem formulate recipe crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml --batch-g 500
+```
+
+Foam recipes are written in parts per hundred parts of polyol. `--batch-g` gives the grams for a batch of this size, with the
+isocyanate dose that the target index asks for. This made-up foam needs 212.99 g of the first polyol, 5.48 g of water and
+139.14 g of isocyanate. For a recipe with a part A and a part B, the answer also has the grams of each part.
+
+Write the same batch size as `programmed_total_g` into the weighing record, and `fchem formulate weighed` checks your readings
+against these grams. A recipe that is in grams already stands for one batch, and that check takes only its own size.
+
 ### Check what you weighed
 
 ```bash

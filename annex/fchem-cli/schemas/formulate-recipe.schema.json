@@ -212,6 +212,34 @@
          }
         }
        },
+       "batch": {
+        "description": "Only with --batch-g. The exact grams to weigh.",
+        "type": "object",
+        "required": ["programmed_total_g", "recipe_total_g", "slots", "packages"],
+        "additionalProperties": false,
+        "properties": {
+         "programmed_total_g": {"type": "string"},
+         "recipe_total_g": {"description": "What the recipe file itself makes, if it is in grams.", "type": ["string", "null"]},
+         "slots": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": ["name", "package", "programmed_g"],
+           "additionalProperties": false,
+           "properties": {"name": {"type": "string"}, "package": {"type": ["string", "null"]}, "programmed_g": {"type": "string"}}
+          }
+         },
+         "packages": {
+          "type": "array",
+          "items": {
+           "type": "object",
+           "required": ["package", "programmed_g"],
+           "additionalProperties": false,
+           "properties": {"package": {"description": "null for the ingredients that belong to no part.", "type": ["string", "null"]}, "programmed_g": {"type": "string"}}
+          }
+         }
+        }
+       },
        "bases": {
         "type": "object",
         "additionalProperties": {

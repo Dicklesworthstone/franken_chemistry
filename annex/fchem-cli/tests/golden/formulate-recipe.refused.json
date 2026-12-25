@@ -1,2 +1,2 @@
-{"args":["formulate","recipe","--no-such-flag"],"claim_class":"Refused","blake3":"049b5d5c6194fca0f5bf39d1062fd62b2c39954608779273613ee917d71d47db"}
-{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"`fchem formulate recipe --help` lists every option. Usage: fchem formulate recipe FILE|-","proposed":true,"what":"unknown option \"--no-such-flag\""}}
+{"args":["formulate","recipe","--no-such-flag"],"claim_class":"Refused","blake3":"fe7c93ee17cbd6b5d61fef824f3f0485df2e651260b887a4e6706c90009b8976"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"`fchem formulate recipe --help` lists every option. Usage: fchem formulate recipe FILE|- [--batch-g GRAMS]","proposed":true,"what":"unknown option \"--no-such-flag\""}}
