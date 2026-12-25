@@ -22,10 +22,10 @@ use fchem_formulation::{
 };
 use fchem_rung_network::{NetworkInput, NetworkSpecies, gel_point};
 
-use crate::envelope::{Outcome, Refused};
+use crate::envelope::{FEWER_DIGITS, Outcome, Refused};
 use crate::json;
 use crate::sources::Sources;
-use exact::{Corner, Problem, Settled, Share};
+use exact::{Corner, Problem, STEPS, Settled, Share, rounded_sum};
 pub(crate) use sol::sol;
 
 /// Shared inputs that can pull the ratio either way have their corners enumerated.
@@ -142,12 +142,21 @@ impl Kind {
 /// inferring a unit, converting a value or asserting a universal physical bound.
 const MAX_HEAT_J_PER_G: i128 = 3000;
 
+const OVERFLOW: &str = "FCHEM-NUM-OVERFLOW";
+/// Said with every answer whose sums are rounded.
+const ROUNDED: &str = "The exact fractions of these recipes are too long to calculate with. So every sum is rounded outwards by less than one part in 10^10. Each range holds the exact one, and exact_lo, exact_hi and exact_ratio are rounded too. What hangs on less than one part in 10^9 is not claimed.";
+
+fn overflowed(refusal: &Refusal) -> bool {
+    refusal.code.as_str() == OVERFLOW
+}
+
 fn core(refusal: &Refusal) -> Refused {
-    Refused::typed(
-        refusal.code.as_str(),
-        refusal.reason.clone(),
-        refusal.next_actions.join(" "),
-    )
+    let fix = if overflowed(refusal) {
+        FEWER_DIGITS.to_owned()
+    } else {
+        refusal.next_actions.join(" ")
+    };
+    Refused::typed(refusal.code.as_str(), refusal.reason.clone(), fix)
 }
 
 fn of_recipe(label: &str, refusal: &FormulationRefusal) -> Refused {
@@ -576,6 +585,38 @@ impl Verdict {
     }
 }
 
+/// The range of the ratio and what it decides. Sums are rounded only if their exact fractions are too long.
+fn decide(
+    problem: Problem,
+    quantity: Quantity,
+) -> Result<(Problem, RationalInterval, Verdict), Refused> {
+    let ratio = match problem.ratio() {
+        Err(refusal) if overflowed(&refusal) && !problem.rounded => {
+            return decide(problem.rounded(), quantity);
+        }
+        ratio => ratio?,
+    };
+    let verdict = Verdict::of(ratio);
+    if verdict == Verdict::NotSeparated && problem.hides_a_verdict()? {
+        return Err(too_close(&format!(
+            "whether both recipes have the same {0}, or one of them always has the higher {0},",
+            quantity.name()
+        )));
+    }
+    Ok((problem, ratio, verdict))
+}
+
+/// Rounding leaves a question open that exact fractions would answer.
+fn too_close(question: &str) -> Refused {
+    Refused::typed(
+        OVERFLOW,
+        format!(
+            "{question} hangs on less than one part in 10^9. The exact fractions of these recipes are too long to decide it"
+        ),
+        FEWER_DIGITS,
+    )
+}
+
 /// A decimal rounded down, or up, to `PLACES`.
 pub(crate) fn decimal(value: Rational, up: bool) -> String {
     decimal_to(PLACES, value, up)
@@ -923,10 +964,11 @@ fn witness(
     quantity: Quantity,
     ratio: Rational,
     corner: &Corner,
+    largest: bool,
 ) -> Result<String, Refusal> {
     let mut sides = Vec::new();
     for (side, label) in LABELS.iter().enumerate() {
-        let score = problem.score(side, corner)?;
+        let score = problem.score(side, corner, largest)?;
         sides.push(format!(
             "\"{label}\":{}",
             json::string(&reading(quantity, score))
@@ -982,7 +1024,7 @@ fn range_json(quantity: Quantity, range: RationalInterval) -> String {
 /// Makes the problem for a choice of shared lots.
 type Build<'a> = dyn Fn(&BTreeMap<String, String>) -> Result<Problem, Refused> + 'a;
 
-/// The comparison itself, as a payload.
+/// The comparison itself, as a payload. It is exact unless some exact fraction is too long.
 fn report(
     quantity: Quantity,
     recipes: &[Recipe; 2],
@@ -990,11 +1032,28 @@ fn report(
     build: &Build<'_>,
     extra: &str,
 ) -> Outcome {
+    match report_with(quantity, recipes, shared, build, extra, false) {
+        Err(refused) if refused.code == OVERFLOW => {
+            report_with(quantity, recipes, shared, build, extra, true)
+        }
+        done => done,
+    }
+}
+
+fn report_with(
+    quantity: Quantity,
+    recipes: &[Recipe; 2],
+    shared: &BTreeMap<String, String>,
+    build: &Build<'_>,
+    extra: &str,
+    rounded: bool,
+) -> Outcome {
     let problem = build(shared)?;
+    let problem = if rounded { problem.rounded() } else { problem };
+    let (problem, ratio, verdict) = decide(problem, quantity)?;
+    let mut rounded = problem.rounded;
     let (least, least_at) = problem.extreme(false, &[])?;
     let (most, most_at) = problem.extreme(true, &[])?;
-    let ratio = RationalInterval::new(least, most)?;
-    let verdict = Verdict::of(ratio);
     let unit = quantity.unit();
     let ranges = [problem.range(0)?, problem.range(1)?];
     let overlap = ranges[0].lo() <= ranges[1].hi() && ranges[1].lo() <= ranges[0].hi();
@@ -1106,15 +1165,14 @@ fn report(
             .collect();
         let options = flags.join(" ");
         // A side question must not refuse the answer to the question that was asked.
-        one_lot = match build(&all) {
+        one_lot = match build(&all).and_then(|other| decide(other, quantity)) {
             Err(refused) => format!(
                 "{{\"options\":{},\"refused\":{}}}",
                 json::string(&options),
                 json::string(&refused.what)
             ),
-            Ok(other) => {
-                let ratio = other.ratio()?;
-                let then = Verdict::of(ratio);
+            Ok((other, ratio, then)) => {
+                rounded |= other.rounded;
                 if then != verdict {
                     advice.push_str(&format!(
                         " If both batches use one lot of each common ingredient, add {options}: {}",
@@ -1145,8 +1203,8 @@ fn report(
     };
     let witnesses = match verdict {
         Verdict::NotSeparated => list([
-            witness(&problem, quantity, least, &least_at)?,
-            witness(&problem, quantity, most, &most_at)?,
+            witness(&problem, quantity, least, &least_at, false)?,
+            witness(&problem, quantity, most, &most_at, true)?,
         ]),
         _ => "[]".to_owned(),
     };
@@ -1154,6 +1212,16 @@ fn report(
         .iter()
         .map(|(a, b)| format!("{{\"A\":{},\"B\":{}}}", json::string(a), json::string(b)));
     let ids = [0, 1].map(|i| json::string(&recipes[i].compiled.spec.id().display()));
+    let mut assumptions = vec![
+        "Every true value lies inside its stated range.",
+        "Ingredients are separate lots unless --shared says otherwise.",
+        "Masses are the commanded ones. Weighing error is not included.",
+        "The settling results are for an exact assay. The whole error range of a real one must clear the limit.",
+        "The settling share is a share of the stated range, not a probability.",
+    ];
+    if rounded {
+        assumptions.push(ROUNDED);
+    }
     Ok(format!(
         "{{\"schema\":\"fchem.compare.v1\",\"quantity\":{},\"answer\":{},\"verdict\":{},\"advice\":{},\"ranges\":{{\"A\":{},\"B\":{},\"unit\":{}}},\"ranges_overlap\":{overlap},\"ratio\":{},\"ratio_means\":{},\"difference\":{difference},\"witnesses\":{witnesses},\"assays\":{},\"next_measurements\":{},\"shared_lots\":{},\"if_one_lot_each\":{one_lot},\"stated_as_one_value\":{},\"formulation_ids\":{{\"A\":{},\"B\":{}}},{extra}\"assumptions\":{}}}",
         json::string(quantity.name()),
@@ -1171,13 +1239,7 @@ fn report(
         json::strings(&problem.exact),
         ids[0],
         ids[1],
-        json::strings(&[
-            "Every true value lies inside its stated range.",
-            "Ingredients are separate lots unless --shared says otherwise.",
-            "Masses are the commanded ones. Weighing error is not included.",
-            "The settling results are for an exact assay. The whole error range of a real one must clear the limit.",
-            "The settling share is a share of the stated range, not a probability.",
-        ])
+        json::strings(&assumptions)
     ))
 }
 
@@ -1205,6 +1267,27 @@ fn balance(
     problem(recipes, shared, [scale; 2], water, &every_group_once)
 }
 
+/// Whether two numbers agree to within `most`, as a share of the first.
+fn close(a: Rational, b: Rational, most: f64) -> bool {
+    let float = |v: Rational| v.numerator() as f64 / v.denominator() as f64;
+    (float(b) / float(a) - 1.0).abs() < most
+}
+
+/// Whether one side's range is the one that the library gives. If its exact fractions are too long here, the rounded
+/// range must enclose the library's closely.
+fn confirms(problem: &Problem, side: usize, known: RationalInterval) -> Result<bool, Refusal> {
+    match problem.range(side) {
+        Err(refusal) if overflowed(&refusal) => {
+            let own = problem.clone().rounded().range(side)?;
+            Ok(own.lo() <= known.lo()
+                && known.hi() <= own.hi()
+                && close(own.lo(), known.lo(), 1e-9)
+                && close(own.hi(), known.hi(), 1e-9))
+        }
+        own => Ok(own? == known),
+    }
+}
+
 pub(crate) fn index(args: &[String], sources: &Sources) -> Outcome {
     let hundred = Rational::integer(100);
     let parsed = arguments(Quantity::Index, args)?;
@@ -1216,7 +1299,11 @@ pub(crate) fn index(args: &[String], sources: &Sources) -> Outcome {
             .achieved_index_range
             .as_ref()
             .map(|c| c.value);
-        if library != Some(apart.range(side)?) {
+        let confirmed = match library {
+            Some(known) => confirms(&apart, side, known)?,
+            None => false,
+        };
+        if !confirmed {
             return Err(Refused::internal(format!(
                 "recipe {} has another index range here than in `fchem formulate recipe`",
                 LABELS[side]
@@ -1339,7 +1426,33 @@ fn always_gels(
     recipe: &Recipe,
     groups: &BTreeMap<String, u32>,
     arms: u32,
+) -> Result<bool, Refused> {
+    match gels_with(recipe, groups, arms, None) {
+        Err(refusal) if overflowed(&refusal) => {
+            let gels = gels_with(recipe, groups, arms, Some(false))?;
+            if gels != gels_with(recipe, groups, arms, Some(true))? {
+                return Err(too_close("whether a recipe gels at every stated value"));
+            }
+            Ok(gels)
+        }
+        done => Ok(done?),
+    }
+}
+
+/// `rounded` rounds every sum against the answer "yes" (`false`) or in favour of it (`true`).
+fn gels_with(
+    recipe: &Recipe,
+    groups: &BTreeMap<String, u32>,
+    arms: u32,
+    rounded: Option<bool>,
 ) -> Result<bool, Refusal> {
+    // `helps` says whether a larger sum makes a gel more likely.
+    let total = |terms: &[Rational], helps: bool| match rounded {
+        Some(yes) => rounded_sum(terms, STEPS, helps == yes),
+        None => terms
+            .iter()
+            .try_fold(Rational::ZERO, |sum, term| sum.checked_add(*term)),
+    };
     let (mut isocyanate, mut hydrogens) = ([Rational::ZERO; 2], Vec::new());
     for s in &recipe.stated {
         let ends = [s.range.lo(), s.range.hi()].map(|value| s.kind.amount(s.grams, value));
@@ -1355,14 +1468,20 @@ fn always_gels(
     let others = |f: u32| Rational::integer(i128::from(f) - 1);
     let sums = |high_up_to: u32| {
         // A water molecule links two groups.
-        let (mut h, mut s) = (recipe.water_eq, recipe.water_eq);
+        let (mut h, mut s) = (vec![recipe.water_eq], vec![recipe.water_eq]);
         for (f, ends) in &hydrogens {
             let amount = ends[usize::from(*f <= high_up_to)];
-            h = h.checked_add(amount)?;
-            s = s.checked_add(amount.checked_mul(others(*f))?)?;
+            h.push(amount);
+            s.push(amount.checked_mul(others(*f))?);
         }
-        Ok::<_, Refusal>((h, s.checked_mul(others(arms))?))
+        let s = total(&s, true)?.checked_mul(others(arms))?;
+        Ok::<_, Refusal>((total(&h, false)?, s))
     };
+    // More isocyanate can leave too few hydrogens, and less of it too few isocyanate groups.
+    let isocyanate = [
+        total(&isocyanate[..1], true)?,
+        total(&isocyanate[1..], false)?,
+    ];
     if isocyanate[1] >= sums(0)?.1 {
         return Ok(false);
     }
@@ -1417,12 +1536,21 @@ fn one_functionality(
     Ok(())
 }
 
-/// The library's squared gel threshold for one recipe at one corner of its own ranges.
+/// The library's squared gel threshold for one recipe at one corner of its own ranges. `short` rounds every amount to
+/// nine digits first, because the library multiplies more sums than this file does.
 fn library_threshold(
     recipe: &Recipe,
     groups: &BTreeMap<String, u32>,
     value: &dyn Fn(&Stated) -> Rational,
+    short: bool,
 ) -> Result<Option<Rational>, Refusal> {
+    let keep = |v: Rational| {
+        if short {
+            rounded_sum(&[v], 100_000_000, false)
+        } else {
+            Ok(v)
+        }
+    };
     let (mut a, mut b) = (Vec::new(), Vec::new());
     for stated in &recipe.stated {
         let f = groups[&stated.slot];
@@ -1431,7 +1559,7 @@ fn library_threshold(
             .amount(stated.grams, value(stated))?
             .checked_div(Rational::integer(f.into()))?;
         let name = format!("{} {}", stated.slot, stated.kind.name());
-        let species = NetworkSpecies::new(name, f, molecules, stated.grams)?;
+        let species = NetworkSpecies::new(name, f, keep(molecules)?, keep(stated.grams)?)?;
         if stated.kind == Kind::Nco {
             b.push(species)
         } else {
@@ -1440,7 +1568,12 @@ fn library_threshold(
     }
     if !recipe.water_g.is_zero() {
         let molecules = recipe.water_eq.checked_div(Rational::integer(2))?;
-        a.push(NetworkSpecies::new("water", 2, molecules, recipe.water_g)?);
+        a.push(NetworkSpecies::new(
+            "water",
+            2,
+            keep(molecules)?,
+            keep(recipe.water_g)?,
+        )?);
     }
     let unreacted = QuantityInput::specified(
         RationalInterval::point(Rational::ZERO),
@@ -1448,6 +1581,38 @@ fn library_threshold(
     )?;
     let input = NetworkInput::new(a, b, unreacted)?;
     Ok(gel_point(&input)?.radicand)
+}
+
+/// Whether both ends of one side's range are thresholds that the network model gives too.
+fn network_confirms(
+    problem: &Problem,
+    side: usize,
+    recipe: &Recipe,
+    groups: &BTreeMap<String, u32>,
+) -> Result<bool, Refusal> {
+    let threshold = problem.range(side)?;
+    for (largest, expected) in [(false, threshold.lo()), (true, threshold.hi())] {
+        let value = |s: &Stated| {
+            let more_equivalents = (s.kind == Kind::Nco) == largest;
+            if more_equivalents == (s.kind != Kind::EqWeight) {
+                s.range.hi()
+            } else {
+                s.range.lo()
+            }
+        };
+        let found = library_threshold(recipe, groups, &value, problem.rounded)?;
+        let same = |known: Rational| {
+            if problem.rounded {
+                close(known, expected, 1e-6)
+            } else {
+                known == expected
+            }
+        };
+        if !found.is_some_and(same) {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 pub(crate) fn gel(args: &[String], sources: &Sources) -> Outcome {
@@ -1482,22 +1647,17 @@ pub(crate) fn gel(args: &[String], sources: &Sources) -> Outcome {
     };
     let apart = build(&BTreeMap::new())?;
     for side in [0, 1] {
-        let threshold = apart.range(side)?;
-        for (largest, expected) in [(false, threshold.lo()), (true, threshold.hi())] {
-            let value = |s: &Stated| {
-                let more_equivalents = (s.kind == Kind::Nco) == largest;
-                if more_equivalents == (s.kind != Kind::EqWeight) {
-                    s.range.hi()
-                } else {
-                    s.range.lo()
-                }
-            };
-            if library_threshold(&recipes[side], &groups[side], &value)? != Some(expected) {
-                return Err(Refused::internal(format!(
-                    "recipe {} has another gel threshold here than in the network model",
-                    LABELS[side]
-                )));
-            }
+        let check =
+            |problem: &Problem| network_confirms(problem, side, &recipes[side], &groups[side]);
+        let confirmed = match check(&apart) {
+            Err(refusal) if overflowed(&refusal) => check(&apart.clone().rounded())?,
+            done => done?,
+        };
+        if !confirmed {
+            return Err(Refused::internal(format!(
+                "recipe {} has another gel threshold here than in the network model",
+                LABELS[side]
+            )));
         }
     }
     let shared = shared_slots(&recipes, &parsed.shared)?;

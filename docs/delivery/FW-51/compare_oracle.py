@@ -333,6 +333,22 @@ def verdict(lo, hi):
     return "equal" if lo == hi else "not_separated"
 
 
+ROUNDED = "The exact fractions of these recipes are too long to calculate with."
+
+
+def is_rounded(payload):
+    """fchem says so when it rounded its sums outwards. Only then may its bounds differ from the exact ones."""
+    return any(line.startswith(ROUNDED) for line in payload["assumptions"])
+
+
+def holds(said, true, loose, most=F(1, 10**9)):
+    """Whether two bounds are the exact ones. Rounded ones must enclose them, no wider than one part in 10^9 of the larger."""
+    if not loose:
+        return list(said) == list(true)
+    room = most * max(map(abs, true))
+    return true[0] - room <= said[0] <= true[0] <= true[1] <= said[1] <= true[1] + room
+
+
 def exact_reading(text):
     """The CLI prints i128 values as an integer or a fraction, never a rounded or exponential decimal."""
     if not isinstance(text, str) or not re.fullmatch(r"-?[0-9]{1,39}(?:/[1-9][0-9]{0,38})?", text):
@@ -340,7 +356,7 @@ def exact_reading(text):
     return F(text)
 
 
-def witness_ratio(pair, witness):
+def witness_ratio(pair, witness, loose=False):
     """Check membership before arithmetic. A correct ratio can be made from two impossible readings."""
     if not isinstance(witness, dict) or not isinstance(witness.get("at"), list):
         raise ValueError("missing readings")
@@ -365,7 +381,7 @@ def witness_ratio(pair, witness):
             point[key] = lo
     ratio = exact_reading(witness.get("exact_ratio"))
     a, b = pair.at(point)
-    if not b or a != ratio * b:
+    if not b or (abs(a - ratio * b) > a / 10**9 if loose else a != ratio * b):
         raise ValueError(f"ratio {ratio} does not reproduce the comparison")
     return ratio
 
@@ -449,7 +465,7 @@ def check_one_lot(pair, payload):
         return ["one lot each has a verdict, but the two files state no common value for some lot"]
     if pair.score is not sol:
         ends = other.ratios()
-        if [F(said["ratio"][k]) for k in ("exact_lo", "exact_hi")] != [*ends]:
+        if not holds([F(said["ratio"][k]) for k in ("exact_lo", "exact_hi")], ends, is_rounded(payload)):
             return [f"with one lot each the ratio is {ends}"]
         now = verdict(*ends)
         return [] if said["verdict"] == now else [f"with one lot each the verdict is {now}, not {said['verdict']}"]
@@ -601,9 +617,10 @@ def check(pair, payload, trials=300):
         if payload is None or not always:
             return wrong
     wrong += check_text(pair, payload)
+    loose = is_rounded(payload)
     lo, hi = pair.ratios()
     said = [F(payload["ratio"][k]) for k in ("exact_lo", "exact_hi")]
-    if said != [lo, hi]:
+    if not holds(said, [lo, hi], loose):
         wrong.append(f"ratio {said} is not {[lo, hi]}")
     if payload["verdict"] != verdict(lo, hi):
         wrong.append(f"verdict {payload['verdict']} is not {verdict(lo, hi)}")
@@ -623,9 +640,14 @@ def check(pair, payload, trials=300):
             wrong.append("the difference leaves its bounds")
         if payload["difference"]["attained"] and [min(gaps), max(gaps)] != bounds:
             wrong.append(f"the difference bounds {bounds} are not attained")
+        # Without a shared lot the corners hold both extremes. Rounded bounds must then come close to them.
+        near = max(abs(s) for pair_of in seen for s in pair_of) / 10**8
+        apart = not set(pair.keys[0].values()) & set(pair.keys[1].values())
+        if loose and apart and max(min(gaps) - bounds[0], bounds[1] - max(gaps)) > near:
+            wrong.append(f"the rounded difference bounds {bounds} are far from {[min(gaps), max(gaps)]}")
     for side in (0, 1):
         own = [s[side] for s in seen]
-        if [min(own), max(own)] != ranges[side]:
+        if not holds(ranges[side], [min(own), max(own)], loose):
             wrong.append(f"range {'AB'[side]} is not {[min(own), max(own)]}")
     for x in payload["assays"]:
         if x["assay"].endswith(" equivalent weight") and x.get("unit") != "g/eq":
@@ -633,7 +655,7 @@ def check(pair, payload, trials=300):
     shown = []
     for w in payload["witnesses"]:
         try:
-            shown.append(witness_ratio(pair, w))
+            shown.append(witness_ratio(pair, w, loose))
         except ValueError as error:
             wrong.append(f"invalid witness: {error}")
     listed = sorted(x["assay"] for x in payload["assays"])
@@ -643,12 +665,15 @@ def check(pair, payload, trials=300):
     if payload["verdict"] == "not_separated":
         if not shown or not min(shown) <= 1 <= max(shown) or min(shown) == max(shown):
             wrong.append("no pair of witnesses shows both outcomes")
-        wrong += check_assays(pair, payload["assays"])
+        wrong += check_assays(pair, payload["assays"], loose)
     return wrong
 
 
-def check_assays(pair, listed):
-    """Each stated region must be exactly the values of one assay that settle the question."""
+def check_assays(pair, listed, loose=False):
+    """Each stated region must be exactly the values of one assay that settle the question.
+
+    A rounded limit must lie inside the exact region, where the least favourable corner is a tie to within 10^-8.
+    """
     wrong = []
     for entry in listed:
         key = entry["assay"]
@@ -661,7 +686,10 @@ def check_assays(pair, listed):
             wrong += check_words(entry, w)
             regions.append((w["higher"], *(F(w["range"][k]) for k in ("exact_lo", "exact_hi")), w["excluded_ends"]))
         edges = [v for _, lo, hi, _ in regions for v in (lo, hi)]
-        for value in {span[0] + (span[1] - span[0]) * F(step, 20) for step in range(21)} | set(edges):
+        steps = {span[0] + (span[1] - span[0]) * F(step, 20) for step in range(21)}
+        if loose:
+            steps = {v for v in steps if v in span or all(abs(v - edge) > (span[1] - span[0]) / 10**6 for edge in edges)}
+        for value in steps if loose else steps | set(edges):
             truth = verdict(*pair.ratios({key: value}))
             inside = {h for h, lo, hi, out in regions
                       if lo < value < hi or value == lo and "lo" not in out or value == hi and "hi" not in out}
@@ -671,7 +699,9 @@ def check_assays(pair, listed):
             # A region ends at the end of the stated range, or exactly where the least favourable corner is a tie.
             for name, edge, stated in (("lo", lo, span[0]), ("hi", hi, span[1])):
                 worst = pair.ratios({key: edge})["AB".index(higher)]
-                if name in out and worst != 1 or name not in out and edge != stated:
+                beyond = worst - 1 if higher == "A" else 1 - worst
+                tie = 0 <= beyond < F(1, 10**8) if loose else worst == 1
+                if name in out and not tie or name not in out and edge != stated:
                     wrong.append(f"{key}: {edge} is not the limit of the region for {higher}")
     return wrong
 
@@ -745,6 +775,11 @@ def self_test():
     (partly, never), = map(cured.at, cured.corners())
     x = (1 - 0.81) / 0.81
     assert abs(partly - (x**3 + (0.1 + 0.9 * x * x) ** 2) / 2) < 1e-12 and abs(never - 1) < 1e-9
+    # A rounded range must enclose the exact one closely. An exact answer gets no room.
+    true, wider = [F(9, 10), F(11, 10)], [F(9, 10) - F(1, 10**12), F(11, 10) + F(1, 10**12)]
+    assert holds(true, true, False) and holds(true, true, True) and holds(wider, true, True)
+    assert not holds(wider, true, False) and not holds([wider[0], F(12, 10)], true, True)
+    assert not holds([true[0] + F(1, 10**12), true[1]], true, True)
     print("ok: separate lots 903.0/906.1 to 928.2/881.5, one lot 42/41, capsules 60 J/g against 57 to 63, gel 1/2, sol", round(partly, 6))
 
 

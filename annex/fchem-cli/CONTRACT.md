@@ -32,11 +32,16 @@ staged build adds or does differently.
 ## Comparing two recipes
 
 `compare index`, `compare gel`, `compare latent` and `compare sol` decide whether recipe A is higher than recipe B for
-**every** value in the stated ranges. The first three are exact. `compare sol` has its own rules, below.
+**every** value in the stated ranges. The first three are exact as long as their fractions fit into 128 bits.
+`compare sol` has its own rules, below.
 
 - Each quantity is a ratio of two sums of products, and an input enters at most one product in each. So the ratio A/B is
   monotone in each input taken alone, and its extremes lie at corners of the ranges. The verdict is exact rational
   arithmetic. `compare gel` compares squared conversions.
+- A dose worked out `from_index` is a fraction of about twenty digits, so recipes with four digits per value can outgrow
+  128 bits. Then every sum is rounded outwards by less than one part in 10^10. Each printed range holds the exact one,
+  each settling range lies inside the exact one, and `difference.attained` is false. `assumptions` says so. A question
+  that hangs on less than one part in 10^9 is refused with `FCHEM-NUM-OVERFLOW`. A recipe and its copy are still equal.
 - `compare latent` gives the heat that the capsules take up if every core melts, per gram of everything dosed. That is an
   upper limit. It says nothing about melting temperature, contact time or how a surface feels.
   Core and capsule heats use J/g. The comparison refuses an upper endpoint above 3000 J/g to catch common
@@ -505,7 +510,9 @@ These print with `"proposed": true`:
   brute-force search that shares no code with fchem. 2,000 seeded recipe pairs go through both. The same pairs must give
   the reverse answer when swapped, a narrower answer when a lot is shared or a range shrinks, and `equal` for a recipe
   against itself. A further 120 pairs cover index and gel with acids and exact or ranged equivalent weights, plus
-  two kinds of capsule. Another 200 mixtures test when no gel point can be reported. The search rejects separate
+  two kinds of capsule. Another 72 pairs have the digits of real data sheets, and many of them need rounding. The search
+  calculates with whole fractions of any length and allows such an answer one part in 10^9, outwards only. Another 200
+  mixtures test when no gel point can be reported. The search rejects separate
   lots counted as one, duplicate readings and witnesses outside the declared ranges, even if their ratio is correct.
 - `tests/screen.rs` and `tests/decide.rs` compare both verbs with the original Python programs, on 59 structures and
   227 questions, and plant the defects listed in FW-77.

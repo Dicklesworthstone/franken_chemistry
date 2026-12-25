@@ -1082,13 +1082,15 @@ impl Wider {
         .check("exact");
     }
 
-    fn check(&self, set: &str) {
+    /// The number of answers whose sums were rounded.
+    fn check(&self, set: &str) -> usize {
         const PAIRS: usize = 24;
         let started = Instant::now();
         let dir = scratch(&format!("wider-{}-{set}", self.verb));
         let mut draw = Draw(self.seed);
         let mut seen: BTreeMap<String, usize> = BTreeMap::new();
         let mut cases = String::new();
+        let mut rounded = 0;
         let mut revision = None;
         for place in 0..PAIRS {
             let ranges = (self.ranges)(&mut draw);
@@ -1107,6 +1109,7 @@ impl Wider {
                 options.extend(["--shared", slot]);
             }
             let line = json_of(&["compare", self.verb, &a, &b], &options);
+            rounded += usize::from(line.contains(ROUNDED));
             let envelope = parsed(&line);
             *seen
                 .entry(text(&envelope, "payload.verdict").to_owned())
@@ -1127,7 +1130,7 @@ impl Wider {
             bead: "FW-51.11",
             stage: "compare-wider",
             detail: format!(
-                "\"verb\":\"{}\",\"set\":\"{set}\",\"pairs\":{PAIRS},\"verdicts\":{}",
+                "\"verb\":\"{}\",\"set\":\"{set}\",\"pairs\":{PAIRS},\"rounded\":{rounded},\"verdicts\":{}",
                 self.verb,
                 json::string(&format!("{seen:?}"))
             ),
@@ -1138,7 +1141,236 @@ impl Wider {
             elapsed_ms: started.elapsed().as_millis(),
         }
         .print();
+        rounded
     }
+}
+
+/// Said when the exact fractions do not fit and the sums are rounded.
+const ROUNDED: &str = "The exact fractions of these recipes are too long to calculate with.";
+
+fn hundredths(v: u64) -> String {
+    format!("{}.{:02}", v / 100, v % 100)
+}
+
+/// OH numbers of three polyols, the core fraction of the capsules, the NCO content and two more OH numbers that are
+/// stated as one value. All have the digits of a real data sheet.
+fn foam_ranges(draw: &mut Draw) -> Vec<Span> {
+    [
+        (5400, 300, 200),
+        (16_000, 900, 700),
+        (3300, 300, 200),
+        (8100, 500, 400),
+        (3050, 50, 70),
+        (2400, 400, 0),
+        (4500, 500, 0),
+    ]
+    .into_iter()
+    .enumerate()
+    .map(|(place, (base, spread, wide))| {
+        let lo = base + draw.below(spread);
+        let hi = if wide == 0 {
+            lo
+        } else {
+            lo + 30 + draw.below(wide)
+        };
+        [lo, hi].map(|v| {
+            if place == 3 {
+                format!("0.{v}")
+            } else {
+                hundredths(v)
+            }
+        })
+    })
+    .collect()
+}
+
+/// The value that the certificate of one delivery gives: somewhere in the range, and with as many digits.
+fn typical(draw: &mut Draw, [lo, hi]: &Span) -> String {
+    let places = lo.split_once('.').unwrap().1.len();
+    let [low, high] = [lo, hi].map(|v| v.replace('.', "").parse::<u64>().unwrap());
+    let value = if high > low {
+        low + 1 + draw.below(high - low)
+    } else {
+        low
+    };
+    let unit = 10_u64.pow(places.try_into().unwrap());
+    format!("{}.{:0places$}", value / unit, value % unit)
+}
+
+/// A foam recipe as one would write it down: weighed to four digits, and the isocyanate dosed from the index.
+fn foam(draw: &mut Draw, ranges: &[Span]) -> String {
+    let names = ["base", "soft", "opener", "graft", "tail"];
+    let mut parts: Vec<u64> = [(4000, 900), (2000, 500), (1000, 300), (700, 300)]
+        .map(|(least, spread)| least + draw.below(spread))
+        .to_vec();
+    parts.push(10_000 - parts.iter().sum::<u64>());
+    let mut polyols = String::new();
+    for ((name, grams), place) in names.into_iter().zip(parts).zip([0, 1, 2, 5, 6]) {
+        let [lo, hi] = &ranges[place];
+        writeln!(
+            polyols,
+            "  {{ name = \"{name}\", role = \"polyol\", {}, oh_number = [{lo}, {hi}], nominal = {}, amount = \"{}\" }},",
+            grade(name),
+            typical(draw, &ranges[place]),
+            hundredths(grams)
+        )
+        .unwrap();
+    }
+    let ([low_core, high_core], [low_nco, high_nco]) = (&ranges[3], &ranges[4]);
+    format!(
+        r#"schema = "fchem.recipe.v1"
+values = "illustrative"
+entry_basis = {{ pphp = ["base", "soft", "opener", "graft", "tail"] }}
+conversions = "PU-CONV-1"
+target_index = {{ value = "{}", count_water = true, count_amines = true }}
+slot = [
+{polyols}  {{ name = "water", role = "water", amount = "1.{}" }},
+  {{ name = "deoa", role = "crosslinker", smiles = "OCCNCCO", eq_weight = "105.14/3", amount = "0.{}" }},
+  {{ name = "silicone", role = "surfactant", {}, amount = "1.{}" }},
+  {{ name = "capsules", role = "pcm_capsule", subassembly = "capsule", amount = "{}" }},
+  {{ name = "iso", role = "isocyanate", {}, nco_pct = [{low_nco}, {high_nco}], nominal = {}, amount = "from_index" }},
+]
+[subassembly.capsule]
+core = {{ smiles = "CCCCCCCCCCCCCCCCCC" }}
+shell = {{ {} }}
+core_mass_fraction = [{low_core}, {high_core}]
+core_mass_fraction_nominal = {}
+"#,
+        hundredths(8800 + draw.below(1200)),
+        500 + draw.below(400),
+        3000 + draw.below(3000),
+        grade("silicone"),
+        100 + draw.below(300),
+        hundredths(1200 + draw.below(600)),
+        grade("iso"),
+        typical(draw, &ranges[4]),
+        grade("shell"),
+        typical(draw, &ranges[3]),
+    )
+}
+
+const FOAM_NETWORK: &[&str] = &[
+    "--functionality",
+    "base=3",
+    "--functionality",
+    "soft=3",
+    "--functionality",
+    "opener=3",
+    "--functionality",
+    "graft=3",
+    "--functionality",
+    "tail=3",
+    "--functionality",
+    "deoa=3",
+    "--functionality",
+    "iso=3",
+    "--water-network",
+    "bifunctional-linker",
+];
+
+/// fc-bd-001-cclew: 60 of these 72 pairs got `FCHEM-NUM-OVERFLOW` instead of an answer.
+#[test]
+fn recipes_with_the_digits_of_a_data_sheet_get_an_answer() {
+    for (least, wider) in [
+        (
+            12,
+            Wider {
+                verb: "index",
+                options: &[],
+                told: "",
+                lots: &["base", "soft", "opener", "iso"],
+                seed: 0x5117_2026_1224,
+                ranges: foam_ranges,
+                recipe: foam,
+            },
+        ),
+        // Most of these overflowed only while the command checked that both recipes gel.
+        (
+            4,
+            Wider {
+                verb: "gel",
+                options: FOAM_NETWORK,
+                told: "\"groups\":[\"base=3\",\"soft=3\",\"opener=3\",\"graft=3\",\"tail=3\",\"deoa=3\",\"iso=3\"]",
+                lots: &["base", "soft", "opener", "iso"],
+                seed: 0x5118_2026_1224,
+                ranges: foam_ranges,
+                recipe: foam,
+            },
+        ),
+        (
+            12,
+            Wider {
+                verb: "latent",
+                options: &["--core-heat", "capsules=187.4,212.9"],
+                told: "\"heats\":[[\"core\",\"capsules=187.4,212.9\"]]",
+                lots: &["capsules"],
+                seed: 0x5119_2026_1224,
+                ranges: foam_ranges,
+                recipe: foam,
+            },
+        ),
+    ] {
+        let rounded = wider.check("four-digits");
+        // Pairs whose exact fractions fit would only repeat what the other tests show.
+        assert!(
+            rounded >= least,
+            "{}: only {rounded} answers were rounded",
+            wider.verb
+        );
+    }
+}
+
+/// The separate search must see what rounding may not do: leave the exact range, or go without a word about it.
+#[test]
+fn a_rounded_answer_is_held_to_the_exact_one() {
+    let dir = scratch("rounded");
+    let mut draw = Draw(0x511a_2026_1224);
+    let ranges = foam_ranges(&mut draw);
+    let [a, b] = ["a", "b"].map(|side| {
+        let path = dir.join(format!("{side}.toml"));
+        std::fs::write(&path, foam(&mut draw, &ranges)).unwrap();
+        path.to_str().unwrap().to_owned()
+    });
+    let options = ["--core-heat", "capsules=187.4,212.9"];
+    let told = "\"heats\":[[\"core\",\"capsules=187.4,212.9\"]]";
+    let line = json_of(&["compare", "latent", &a, &b], &options);
+    let judge = |line: &str| oracle(&case_line(&a, &b, &[], told, line));
+    let (ok, said) = judge(&line);
+    assert!(ok, "{said}");
+    // An exact answer gets no room, so one that keeps quiet about its rounding fails.
+    let quiet = line.replacen(ROUNDED, "", 1);
+    assert_ne!(quiet, line);
+    let (ok, said) = judge(&quiet);
+    assert!(!ok && said.contains("ratio"), "{said}");
+    // Both ends of the ratio moved up by one part in 10^6: the lower one is now inside the exact range.
+    let envelope = parsed(&line);
+    let mut moved = line.clone();
+    for end in ratio(&envelope) {
+        let value: Rational = end.parse().unwrap();
+        let shift = Rational::new(1_000_001, 1_000_000).unwrap();
+        let up = value.checked_mul(shift).unwrap().to_string();
+        moved = moved.replace(&format!("\"{end}\""), &format!("\"{up}\""));
+    }
+    let (ok, said) = judge(&moved);
+    assert!(!ok && said.contains("ratio"), "{said}");
+}
+
+/// A recipe and its copy, from the same lots, tie. The check whether they gel outgrew 128 bits before that could be seen.
+#[test]
+fn a_long_recipe_equals_its_copy() {
+    let dir = scratch("copy");
+    let mut draw = Draw(0x511b_2026_1224);
+    let ranges = foam_ranges(&mut draw);
+    let path = dir.join("recipe.toml");
+    std::fs::write(&path, foam(&mut draw, &ranges)).unwrap();
+    let path = path.to_str().unwrap();
+    let mut args = vec!["compare", "gel", path, path];
+    args.extend(FOAM_NETWORK);
+    for lot in ["base", "soft", "opener", "iso"] {
+        args.extend(["--shared", lot]);
+    }
+    let same = answer(&args);
+    assert_eq!(text(&same, "payload.verdict"), "equal", "{same:?}");
 }
 
 /// OH and acid numbers, extender equivalent weight, NCO content.

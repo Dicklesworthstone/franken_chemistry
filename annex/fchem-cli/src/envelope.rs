@@ -53,6 +53,10 @@ pub struct Residual {
     pub tolerance: f64,
 }
 
+/// What helps against `FCHEM-NUM-OVERFLOW`. The library's own advice is about expressions, and nobody can split one in a
+/// recipe file.
+pub(crate) const FEWER_DIGITS: &str = "Give the numbers fewer digits. In a recipe file the longest one is a dose with `from_index`: write a number there, such as amount = \"46.70\". `fchem formulate recipe` shows the dose.";
+
 /// Why nothing was returned, and what would help.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Refused {

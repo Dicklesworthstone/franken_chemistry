@@ -4,11 +4,80 @@
 //! and an input enters at most one term on each side. So with the other inputs held still, each side and the ratio of
 //! the two are monotone in an input, also when it enters both sides. A function that is monotone in each input alone
 //! takes its extremes at corners of the box of ranges, whichever way each one pulls. That makes every bound here
-//! exact. Nothing is sampled, subdivided or rounded.
+//! exact. Nothing is sampled or subdivided.
+//!
+//! A dose that is worked out from an index is a fraction of about twenty digits. A ratio multiplies four sums of such
+//! numbers, which `i128` cannot hold. [`Problem::rounded`] is for that case: it rounds every sum at a corner so that the
+//! ratio there can only come out too high, or only too low. The exact extremes are at corners, so rounded bounds
+//! enclose them.
 
 use fchem_elements::{Rational, RationalInterval, Refusal};
 
 use super::Kind;
+
+/// The largest term of a rounded sum has at least this many steps. A recipe has at most 64 slots with two terms each, so a
+/// sum is off by less than one part in 10^10.
+pub(super) const STEPS: i128 = 10_000_000_000_000;
+
+/// Decimal digits of a number, one after the other. The number times a power of ten may not fit into `i128`.
+struct Digits {
+    whole: i128,
+    rest: i128,
+    denominator: i128,
+}
+
+impl Digits {
+    fn of(value: Rational) -> Self {
+        let (n, d) = (value.numerator(), value.denominator());
+        Self {
+            whole: n.div_euclid(d),
+            rest: n.rem_euclid(d),
+            denominator: d,
+        }
+    }
+
+    fn advance(&mut self) -> Result<(), Refusal> {
+        // `Rational` turns an overflow into its typed refusal.
+        let ten = Rational::integer(10);
+        let rest = Rational::integer(self.rest).checked_mul(ten)?.numerator();
+        self.whole = Rational::integer(self.whole)
+            .checked_mul(ten)?
+            .checked_add(Rational::integer(rest / self.denominator))?
+            .numerator();
+        self.rest = rest % self.denominator;
+        Ok(())
+    }
+}
+
+/// The sum of terms that are not negative. Each is rounded up, or each down, to one grid of decimals on which the largest
+/// term has at least `steps` steps.
+pub(super) fn rounded_sum(terms: &[Rational], steps: i128, up: bool) -> Result<Rational, Refusal> {
+    let Some(largest) = terms.iter().max().filter(|term| !term.is_zero()) else {
+        return Ok(Rational::ZERO);
+    };
+    let (mut digits, mut places, mut unit) = (Digits::of(*largest), 0, Rational::ONE);
+    while digits.whole < steps {
+        digits.advance()?;
+        places += 1;
+        unit = unit.checked_mul(Rational::integer(10))?;
+    }
+    let mut sum = Rational::ZERO;
+    for term in terms {
+        let mut digits = Digits::of(*term);
+        for _ in 0..places {
+            digits.advance()?;
+        }
+        sum = sum
+            .checked_add(Rational::integer(digits.whole))?
+            .checked_add(Rational::integer(i128::from(up && digits.rest != 0)))?;
+    }
+    sum.checked_div(unit)
+}
+
+/// One number rounded up or down to at least thirteen digits.
+fn shortened(value: Rational, up: bool) -> Result<Rational, Refusal> {
+    rounded_sum(&[value], STEPS, up)
+}
 
 /// One product in a sum.
 #[derive(Clone, Copy, Debug)]
@@ -83,6 +152,8 @@ pub(super) struct Problem {
     scale: [Rational; 2],
     terms: Vec<Term>,
     pulls: Vec<Pull>,
+    /// Whether the sums are rounded, because their exact fractions are too long.
+    pub(super) rounded: bool,
 }
 
 impl Problem {
@@ -93,7 +164,14 @@ impl Problem {
             scale,
             terms: Vec::new(),
             pulls: Vec::new(),
+            rounded: false,
         }
+    }
+
+    /// The same problem with rounded sums. Its bounds enclose the exact ones, and what it settles is settled.
+    pub(super) fn rounded(mut self) -> Self {
+        self.rounded = true;
+        self
     }
 
     /// Add a term to a side's upper or lower sum, and return its number.
@@ -169,8 +247,9 @@ impl Problem {
             .collect()
     }
 
-    /// The upper and lower sum of each side at a corner.
-    fn sums(&self, corner: &Corner) -> Result<[[Rational; 2]; 2], Refusal> {
+    /// The upper and lower sum of each side at a corner. Rounded ones give a ratio A/B that is not below the exact ratio
+    /// if `up`, and not above it otherwise.
+    fn sums(&self, corner: &Corner, up: bool) -> Result<[[Rational; 2]; 2], Refusal> {
         let mut values: Vec<Rational> = self.terms.iter().map(|t| t.factor).collect();
         for (assay, &high) in self.assays.iter().zip(corner) {
             for share in assay.shares.into_iter().flatten() {
@@ -178,10 +257,22 @@ impl Problem {
                 *value = value.checked_mul(share.ends[usize::from(high)])?;
             }
         }
-        let mut sums = [[Rational::ZERO; 2]; 2];
+        let mut parts: [[Vec<Rational>; 2]; 2] = Default::default();
         for (term, value) in self.terms.iter().zip(values) {
-            let sum = &mut sums[term.side][usize::from(!term.upper)];
-            *sum = sum.checked_add(value)?;
+            parts[term.side][usize::from(!term.upper)].push(value);
+        }
+        let mut sums = [[Rational::ZERO; 2]; 2];
+        for side in 0..2 {
+            for part in 0..2 {
+                let terms = &parts[side][part];
+                sums[side][part] = if self.rounded {
+                    // The ratio grows with A's upper sum and with B's lower one.
+                    rounded_sum(terms, STEPS, up == (side == part))?
+                } else {
+                    let add = |sum: Rational, term: &Rational| sum.checked_add(*term);
+                    terms.iter().try_fold(Rational::ZERO, add)?
+                };
+            }
         }
         for (side, scale) in sums.iter_mut().zip(self.scale) {
             side[0] = side[0].checked_mul(scale)?;
@@ -189,14 +280,20 @@ impl Problem {
         Ok(sums)
     }
 
-    pub(super) fn score(&self, side: usize, corner: &Corner) -> Result<Rational, Refusal> {
-        let [upper, lower] = self.sums(corner)?[side];
+    /// One side's score at a corner. `up` is the way that rounding moves the ratio A/B, not this score.
+    pub(super) fn score(
+        &self,
+        side: usize,
+        corner: &Corner,
+        up: bool,
+    ) -> Result<Rational, Refusal> {
+        let [upper, lower] = self.sums(corner, up)?[side];
         upper.checked_div(lower)
     }
 
     /// Positive exactly when A is higher at this corner. It is affine in what each input multiplies by.
-    fn lead(&self, corner: &Corner) -> Result<Rational, Refusal> {
-        let [[na, da], [nb, db]] = self.sums(corner)?;
+    fn lead(&self, corner: &Corner, up: bool) -> Result<Rational, Refusal> {
+        let [[na, da], [nb, db]] = self.sums(corner, up)?;
         na.checked_mul(db)?.checked_sub(nb.checked_mul(da)?)
     }
 
@@ -226,17 +323,32 @@ impl Problem {
             .collect()
     }
 
-    /// The exact largest or smallest ratio, and a corner that attains it.
+    /// The exact largest or smallest ratio, and a corner that attains it. A rounded one is rounded outwards.
     pub(super) fn extreme(
         &self,
         largest: bool,
         held: &[(usize, bool)],
     ) -> Result<(Rational, Corner), Refusal> {
+        self.best(largest, held, largest)
+    }
+
+    /// Whether the sums are rounded and the exact range of the ratio may end at 1, or on the other side of it.
+    pub(super) fn hides_a_verdict(&self) -> Result<bool, Refusal> {
+        let inside = |largest: bool| Ok::<_, Refusal>(self.best(largest, &[], !largest)?.0);
+        Ok(self.rounded && !(inside(false)? < Rational::ONE && Rational::ONE < inside(true)?))
+    }
+
+    fn best(
+        &self,
+        largest: bool,
+        held: &[(usize, bool)],
+        up: bool,
+    ) -> Result<(Rational, Corner), Refusal> {
         let mut found = Vec::new();
         for corner in self.candidates(largest, held) {
             let ratio = self
-                .score(0, &corner)?
-                .checked_div(self.score(1, &corner)?)?;
+                .score(0, &corner, up)?
+                .checked_div(self.score(1, &corner, up)?)?;
             found.push((ratio, corner));
         }
         // There is always at least one candidate.
@@ -267,7 +379,8 @@ impl Problem {
                     })
                 })
                 .collect();
-            self.score(side, &corner)
+            // B's own score is the larger one where the ratio is the smaller one.
+            self.score(side, &corner, largest == (side == 0))
         };
         RationalInterval::new(at(false)?, at(true)?)
     }
@@ -286,17 +399,28 @@ impl Problem {
                         }
                     }
                     ends.push(
-                        self.score(0, &corner)?
-                            .checked_sub(self.score(1, &corner)?)?,
+                        self.score(0, &corner, largest)?
+                            .checked_sub(self.score(1, &corner, largest)?)?,
                     );
                 }
             }
             ends.sort_unstable();
-            return Ok((RationalInterval::new(ends[0], ends[3])?, true));
+            return Ok((RationalInterval::new(ends[0], ends[3])?, !self.rounded));
         }
         // Three bounds that each hold. Their overlap does too.
         let one = RationalInterval::point(Rational::ONE);
-        let (a, b, ratio) = (self.range(0)?, self.range(1)?, self.ratio()?);
+        let short = |range: RationalInterval| {
+            if self.rounded {
+                RationalInterval::new(shortened(range.lo(), false)?, shortened(range.hi(), true)?)
+            } else {
+                Ok(range)
+            }
+        };
+        let (a, b, ratio) = (
+            short(self.range(0)?)?,
+            short(self.range(1)?)?,
+            short(self.ratio()?)?,
+        );
         let bounds = [
             a.checked_sub(b)?,
             b.checked_mul(ratio.checked_sub(one)?)?,
@@ -331,12 +455,20 @@ impl Problem {
                     lead.checked_neg()
                 }
             };
-            let (p, q) = (sign(self.lead(&low)?)?, sign(self.lead(&high)?)?);
+            // Rounding may only take values away from the ones that settle it.
+            let up = !a_higher;
+            let (p, q) = (sign(self.lead(&low, up)?)?, sign(self.lead(&high, up)?)?);
             match (p > Rational::ZERO, q > Rational::ZERO) {
                 (true, true) => {}
                 (false, false) => return Ok(None),
                 (at_low, _) => {
-                    let root = assay.value_at(p.checked_div(p.checked_sub(q)?)?)?;
+                    let along = p.checked_div(p.checked_sub(q)?)?;
+                    let root = if self.rounded {
+                        let value = assay.value_at(shortened(along, !at_low)?)?;
+                        shortened(value, !at_low)?
+                    } else {
+                        assay.value_at(along)?
+                    };
                     if at_low {
                         to = to.min(root);
                         excluded[1] = true;
@@ -377,5 +509,197 @@ impl Problem {
             }
         }
         Ok([could, open])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn number(text: &str) -> Rational {
+        text.parse().unwrap()
+    }
+
+    #[test]
+    fn a_rounded_sum_encloses_the_exact_one() {
+        // 1/3 + 2/7 + 5/1000003 = 0.6190526189...
+        let terms = ["1/3", "2/7", "5/1000003"].map(number);
+        let exact = terms
+            .iter()
+            .fold(Rational::ZERO, |sum, term| sum.checked_add(*term).unwrap());
+        let [down, up] = [false, true].map(|up| rounded_sum(&terms, STEPS, up).unwrap());
+        assert!(down < exact && exact < up);
+        let width = up.checked_sub(down).unwrap();
+        assert!(width <= number("3/10000000000000"), "{width}");
+        // A number that fits the grid stays what it is.
+        let plain = ["12.5", "0.25", "0"].map(number);
+        for up in [false, true] {
+            assert_eq!(rounded_sum(&plain, STEPS, up).unwrap(), number("12.75"));
+            assert_eq!(rounded_sum(&[], STEPS, up).unwrap(), Rational::ZERO);
+            assert_eq!(
+                rounded_sum(&[Rational::ZERO], STEPS, up).unwrap(),
+                Rational::ZERO
+            );
+        }
+        // The product with a power of ten would not fit, but its digits do.
+        let long = Rational::new(i128::MAX / 100, i128::MAX / 100 - 1).unwrap();
+        let [down, up] = [false, true].map(|up| rounded_sum(&[long], STEPS, up).unwrap());
+        assert_eq!((down, up), (Rational::ONE, number("1.0000000000001")));
+    }
+
+    /// Two sides with an isocyanate each, two polyols of which one is a lot in common, and water.
+    fn problem(draw: &mut u64) -> Problem {
+        let mut below = |n: u64| {
+            *draw = draw
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            i128::from((*draw >> 33) % n)
+        };
+        let mut problem = Problem::new([Rational::integer(100); 2]);
+        let mut shares = Vec::new();
+        for side in 0..2 {
+            problem.term(side, false, Rational::new(below(40), 7).unwrap());
+            for upper in [true, false, false] {
+                shares.push(problem.term(side, upper, Rational::ONE));
+            }
+        }
+        let mut range = |lo: i128| {
+            let ends = [lo + below(30), lo + 30 + below(20)];
+            RationalInterval::new(Rational::integer(ends[0]), Rational::integer(ends[1])).unwrap()
+        };
+        let share = |term: usize, range: RationalInterval, by: i128| {
+            let by = Rational::new(by, 11).unwrap();
+            Some(Share {
+                term,
+                ends: [range.lo(), range.hi()].map(|end| end.checked_mul(by).unwrap()),
+            })
+        };
+        let (iso_a, iso_b, own_a, own_b, common) =
+            (range(1000), range(1000), range(560), range(560), range(300));
+        for (name, kind, range, shares) in [
+            (
+                "A:iso",
+                Kind::Nco,
+                iso_a,
+                [share(shares[0], iso_a, 40), None],
+            ),
+            (
+                "B:iso",
+                Kind::Nco,
+                iso_b,
+                [None, share(shares[3], iso_b, 41)],
+            ),
+            (
+                "A:own",
+                Kind::Oh,
+                own_a,
+                [share(shares[1], own_a, 50), None],
+            ),
+            (
+                "B:own",
+                Kind::Oh,
+                own_b,
+                [None, share(shares[4], own_b, 53)],
+            ),
+            (
+                "A+B:common",
+                Kind::Oh,
+                common,
+                [share(shares[2], common, 30), share(shares[5], common, 23)],
+            ),
+        ] {
+            problem.assay(name.to_owned(), kind, range, shares).unwrap();
+        }
+        problem.seal()
+    }
+
+    /// Two equal sides from the same lot. Exactly, they tie. Rounded, nobody can tell, and the answer must be a refusal.
+    #[test]
+    fn a_tie_that_rounding_hides_is_refused() {
+        let lot = RationalInterval::new(number("1/3"), number("4/7")).unwrap();
+        let mut problem = Problem::new([Rational::ONE; 2]);
+        let mut shares = [None; 2];
+        for (side, share) in shares.iter_mut().enumerate() {
+            let term = problem.term(side, true, Rational::ONE);
+            problem.term(side, false, number("5/11"));
+            let ends = [lot.lo(), lot.hi()];
+            *share = Some(Share { term, ends });
+        }
+        problem
+            .assay("A+B:lot".to_owned(), Kind::Nco, lot, shares)
+            .unwrap();
+        let exact = problem.seal();
+        let decide = |problem| super::super::decide(problem, super::super::Quantity::Index);
+        let (_, ratio, verdict) = decide(exact.clone()).unwrap();
+        assert_eq!(ratio, RationalInterval::point(Rational::ONE));
+        assert!(verdict == super::super::Verdict::Equal);
+        let refused = decide(exact.rounded()).unwrap_err();
+        assert_eq!(refused.code, "FCHEM-NUM-OVERFLOW");
+        let what = "whether both recipes have the same isocyanate index, or one of them always has the higher";
+        assert!(refused.what.starts_with(what), "{}", refused.what);
+        assert!(
+            refused.fix.contains("`from_index`: write a number"),
+            "{}",
+            refused.fix
+        );
+    }
+
+    /// Where the exact answer fits into `i128`, the rounded one must enclose it closely and settle nothing that it leaves open.
+    #[test]
+    fn rounded_answers_agree_with_exact_ones() {
+        let near = Rational::new(1, 1_000_000_000).unwrap();
+        let encloses = |outer: RationalInterval, inner: RationalInterval, what: &str| {
+            let room = near.checked_mul(Rational::integer(200)).unwrap();
+            let below = inner.lo().checked_sub(outer.lo()).unwrap();
+            let above = outer.hi().checked_sub(inner.hi()).unwrap();
+            assert!(
+                below >= Rational::ZERO && above >= Rational::ZERO,
+                "{what}: {outer} {inner}"
+            );
+            assert!(below < room && above < room, "{what}: {outer} {inner}");
+        };
+        let (mut draw, mut settled, mut open) = (0xcc1e_2026_1224, 0, 0);
+        for _ in 0..300 {
+            let exact = problem(&mut draw);
+            let rounded = exact.clone().rounded();
+            encloses(rounded.ratio().unwrap(), exact.ratio().unwrap(), "ratio");
+            for side in 0..2 {
+                encloses(
+                    rounded.range(side).unwrap(),
+                    exact.range(side).unwrap(),
+                    "side",
+                );
+            }
+            encloses(
+                rounded.difference().unwrap().0,
+                exact.difference().unwrap().0,
+                "difference",
+            );
+            // The question only matters if the range holds 1, and none of these ties is close enough to hide.
+            let ratio = rounded.ratio().unwrap();
+            let holds_one = ratio.lo() <= Rational::ONE && Rational::ONE <= ratio.hi();
+            assert_eq!(rounded.hides_a_verdict().unwrap(), !holds_one, "{ratio}");
+            for k in 0..exact.assays.len() {
+                for a_higher in [false, true] {
+                    match (
+                        exact.settled(k, a_higher).unwrap(),
+                        rounded.settled(k, a_higher).unwrap(),
+                    ) {
+                        (Some(exact), Some(rounded)) => {
+                            encloses(exact.range, rounded.range, "settled");
+                            assert_eq!(exact.excluded, rounded.excluded);
+                            settled += 1;
+                        }
+                        (None, None) => open += 1,
+                        other => panic!("{other:?}"),
+                    }
+                }
+            }
+            assert_eq!(rounded.pairs().unwrap(), exact.pairs().unwrap());
+        }
+        assert!(
+            settled > 100 && open > 100,
+            "{settled} settled, {open} open"
+        );
     }
 }
