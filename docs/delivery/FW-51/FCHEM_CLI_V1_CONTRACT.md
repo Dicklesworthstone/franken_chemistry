@@ -61,6 +61,7 @@ The staged binary in `annex/fchem-cli` runs the same two entry steps and prints 
 |---|---|---|---|
 | `--format` | `json \| table` | `json` when stdout is non-TTY; `table` when stdout is an interactive TTY (always overridable explicitly) | `json` emits **exactly one** canonical single-line JSON object (`fchem.cli-envelope.v1`) per result on stdout (NDJSON for streaming batches); `table` prints a human-readable Claim Passport header + aligned table |
 | `--help-json` | flag | `false` | Emits machine-readable command/flag/schema discovery JSON and exits `0` (also accepted as `--help --json`) |
+| `--version` | flag | `false` | *Staged:* prints the version, commit and compiler of the binary and exits `0`; one JSON object with `--format json` |
 | `--schema` | flag | `false` | Prints `fchem_envelope_v1.schema.json` verbatim and exits `0`. *Staged:* after a verb, prints that verb's schema, which adds its payload and refusal codes |
 | `--seed` | `<u64>` | verb-pinned deterministic default | Explicit deterministic PRNG seed recorded in `replay_handle` |
 | `--budget-wall-s` | `<u64>` | `<= 3600` (verb-specific tighter default) | Per-run wall cap; values `> 3600` refuse with `FCHEM-GYM-EXCEEDS-MACHINE-LAW` (exit `3`) |

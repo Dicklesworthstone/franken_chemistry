@@ -76,7 +76,7 @@ struct Globals {
     rest: Vec<String>,
 }
 
-const GLOBAL_FLAGS: [(&str, &str); 9] = [
+const GLOBAL_FLAGS: [(&str, &str); 10] = [
     (
         "--args FILE",
         "read a command, or a part of one, from FILE: words as you would type them, and # starts a comment",
@@ -100,6 +100,10 @@ const GLOBAL_FLAGS: [(&str, &str); 9] = [
     ("--quiet", "accepted; staged verbs print no progress"),
     ("--help-json", "this help, for programs"),
     (
+        "--version",
+        "the version, the commit and the compiler of this program",
+    ),
+    (
         "--schema",
         "the JSON schema of a result; with a verb, of that verb's results",
     ),
@@ -117,6 +121,14 @@ impl Globals {
             Format::Json
         })
     }
+}
+
+fn asks_version(arg: &str) -> bool {
+    matches!(arg, "--version" | "-V" | "version")
+}
+
+fn asks_help(arg: &str) -> bool {
+    matches!(arg, "--help" | "-h" | "help")
 }
 
 fn globals(args: &[String]) -> Result<Globals, Refused> {
@@ -162,6 +174,11 @@ fn globals(args: &[String]) -> Result<Globals, Refused> {
             "--" => out.rest.extend(args.by_ref().cloned()),
             _ => out.rest.push(arg.clone()),
         }
+    }
+    // `fchem help VERB` and `fchem --help VERB` ask for the same as `fchem VERB --help`.
+    if out.rest.len() > 1 && asks_help(&out.rest[0]) {
+        out.rest.remove(0);
+        out.rest.push("--help".to_owned());
     }
     Ok(out)
 }
@@ -357,22 +374,29 @@ fn run_with(args: &[String], stdin: &mut dyn Read, terminal: bool, claim: &dyn F
     };
     let plain = |stdout: String| Reply { stdout, exit: 0 };
     let rest = &globals.rest;
-    let asks_help = |arg: &String| matches!(arg.as_str(), "--help" | "-h" | "help");
     if globals.schema && rest.is_empty() {
         return plain(SCHEMA.to_owned());
     }
-    let only_help = matches!(&rest[..], [only] if asks_help(only));
+    let only_help = !rest.is_empty() && rest.iter().all(|arg| asks_help(arg));
     if globals.help_json || (only_help && globals.format == Some(Format::Json)) {
         return plain(help_json());
     }
     if only_help {
         return plain(help(VERBS));
     }
+    if matches!(&rest[..], [first, others @ ..] if asks_version(first) && others.iter().all(|arg| asks_help(arg)))
+    {
+        return plain(version(globals.format == Some(Format::Json)));
+    }
     if let [first, named @ ..] = &rest[..]
         && first == "robot-docs"
     {
         return match (named, find(named)) {
             ([], _) => plain(robot::PAGE.to_owned()),
+            ([only], _) if asks_help(only) => plain(
+                "fchem robot-docs [VERB]\n  The reference page of every command, or of one, in Markdown\n"
+                    .to_owned(),
+            ),
             (_, Ok((verb, []))) => plain(robot::section_of(verb)),
             (_, Ok((_, [extra, ..]))) => refuse(
                 args,
@@ -639,16 +663,41 @@ fn not_a_verb(rest: &[String], group: &[&'static Verb]) -> Refused {
         );
         return Refused::usage(asked, format!("Use {}.", names(group)));
     }
-    let near: Vec<&Verb> = VERBS
-        .iter()
-        .filter(|v| v.path.iter().any(|word| distance(word, first) <= 2))
-        .collect();
+    let near = near(first);
     let fix = if near.is_empty() {
         "Run fchem --help for the verbs.".to_owned()
     } else {
         format!("Did you mean {}?", names(&near))
     };
     Refused::usage(format!("`{first}` is not a verb"), fix)
+}
+
+/// The verbs that `typed` may mean: those that have it in their name, else those whose summary has it, else those with a
+/// name that differs by a slip of the keyboard. With two slips in three letters, `sol` was offered for `gel`.
+fn near(typed: &str) -> Vec<&'static Verb> {
+    let typed = typed.to_lowercase();
+    let typed = typed.as_str();
+    let letters = typed.chars().count();
+    let starts = |word: &str| word == typed || letters > 2 && word.starts_with(typed);
+    let slipped = |word: &str| distance(word, typed) <= if letters > 3 { 2 } else { 1 };
+    let named = |verb: &Verb, fits: &dyn Fn(&str) -> bool| {
+        let mut words = verb.path.iter();
+        words.any(|word| fits(word) || word.split('-').any(fits))
+    };
+    let described = |verb: &Verb| {
+        let mut words = verb.summary.split(|c: char| !c.is_alphanumeric());
+        words.any(|word| starts(&word.to_lowercase()))
+    };
+    let choose =
+        |fits: &dyn Fn(&Verb) -> bool| VERBS.iter().filter(|v| fits(v)).collect::<Vec<_>>();
+    [
+        choose(&|verb| named(verb, &starts)),
+        choose(&described),
+        choose(&|verb| named(verb, &slipped)),
+    ]
+    .into_iter()
+    .find(|found| !found.is_empty())
+    .unwrap_or_default()
 }
 
 /// Levenshtein distance.
@@ -763,6 +812,23 @@ pub fn bounded(
     outcome
         .into_result()
         .unwrap_or_else(|e| Err(Refused::internal(format!("the run ended early: {e:?}"))))
+}
+
+/// What `fchem --version` prints. A result says the same under `git_rev` and `toolchain`.
+fn version(as_json: bool) -> String {
+    let number = env!("CARGO_PKG_VERSION");
+    let (commit, compiler) = (envelope::git_rev(), envelope::toolchain());
+    if as_json {
+        format!(
+            "{{\"schema\":\"fchem.cli-version.v1\",\"version\":{},\"provenance\":{},\"git_rev\":{},\"toolchain\":{}}}\n",
+            json::string(number),
+            json::string(PROVENANCE),
+            json::string(commit),
+            json::string(compiler)
+        )
+    } else {
+        format!("fchem {number} (staged build)\ncommit {commit}\ncompiler {compiler}\n")
+    }
 }
 
 fn help(verbs: &[Verb]) -> String {

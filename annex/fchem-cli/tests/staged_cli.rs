@@ -1086,6 +1086,116 @@ fn a_tampered_envelope_is_caught() {
     assert!(!ok, "no envelopes must not pass: {said}");
 }
 
+/// fc-bd-001-l1neh: what somebody types who sees fchem for the first time.
+#[test]
+fn a_first_guess_leads_somewhere() {
+    let ok = |args: &[&str]| {
+        let ran = fchem(args);
+        assert_eq!(ran.exit, 0, "{}", ran.context());
+        ran
+    };
+    // Which program is this? The answer agrees with what a result says about its own program.
+    let result = ok(&["formula", "parse", "H2O"]);
+    let envelope = result.envelope();
+    let said = |path: &str| envelope.at(path).and_then(Value::as_str).unwrap();
+    let (commit, compiler) = (said("git_rev"), said("replay_handle.toolchain"));
+    let expected = format!(
+        "fchem {} (staged build)\ncommit {commit}\ncompiler {compiler}\n",
+        env!("CARGO_PKG_VERSION")
+    );
+    for word in ["--version", "-V", "version"] {
+        assert_eq!(ok(&[word]).stdout, expected);
+        assert_eq!(ok(&["help", word]).stdout, expected);
+        let line = ok(&[word, "--format", "json"]).stdout;
+        let object = Value::parse(line.trim_end()).unwrap();
+        let field = |key: &str| object.get(key).and_then(Value::as_str);
+        assert_eq!(field("schema"), Some("fchem.cli-version.v1"));
+        assert_eq!(field("version"), Some(env!("CARGO_PKG_VERSION")));
+        assert_eq!(field("git_rev"), Some(commit));
+        assert_eq!(field("toolchain"), Some(compiler));
+    }
+    // `help` in front asks for the same as `--help` at the end.
+    let general = ok(&["--help"]).stdout;
+    assert!(general.contains("\n  --version "), "{general}");
+    assert_eq!(ok(&["help", "--help"]).stdout, general);
+    let robot = ok(&["help", "robot-docs"]).stdout;
+    assert!(robot.starts_with("fchem robot-docs [VERB]\n"), "{robot}");
+    let mut runs = vec![result];
+    for verb in VERBS {
+        let before = ok(&[&["help"], verb.path].concat());
+        let option = ok(&[&["--help"], verb.path].concat()).envelope();
+        assert_eq!(option.at("payload"), before.envelope().at("payload"));
+        let after = ok(&[verb.path, &["--help"]].concat());
+        let (one, two) = (before.envelope(), after.envelope());
+        assert_eq!(one.at("payload"), two.at("payload"), "{:?}", verb.path);
+        assert!(one.at("payload.usage").is_some(), "{:?}", verb.path);
+        runs.push(before);
+        let group = verb.path[0];
+        if verb.path.len() > 1 && group != "network" {
+            assert_eq!(ok(&["help", group]).stdout, ok(&[group, "--help"]).stdout);
+        }
+    }
+    assert_valid(&runs);
+    // The commands with the word in their name, and no others. Then slips of the keyboard and words of the summaries.
+    let mut refused = Vec::new();
+    for (typed, meant) in [
+        ("gel", &["compare gel", "network gel-range"][..]),
+        (
+            "recipe",
+            &[
+                "formulate recipe",
+                "migrate recipe",
+                "migrate recipe-history",
+            ],
+        ),
+        (
+            "foam",
+            &[
+                "meso foam",
+                "meso foam-thermal",
+                "meso foam-coupled-recharge",
+                "meso foam-recharge",
+            ],
+        ),
+        ("weigh", &["formulate weighed"]),
+        ("foma", &["meso foam"]),
+        ("sreen", &["durability screen", "screen melting"]),
+        // From the summaries.
+        ("isocyanate", &["formulate pu"]),
+        ("Probe", &["tack trace"]),
+        ("gle", &[]),
+        ("density", &[]),
+    ] {
+        let ran = fchem(&[typed]);
+        assert_eq!(ran.exit, 1, "{}", ran.context());
+        let envelope = ran.envelope();
+        let fix = envelope.at("refusal.fix").and_then(Value::as_str).unwrap();
+        let offered: BTreeSet<&str> = fix
+            .split('`')
+            .filter_map(|part| part.strip_prefix("fchem "))
+            .collect();
+        if typed == "foma" {
+            assert!(offered.contains(meant[0]), "{typed}: {fix}");
+        } else {
+            assert_eq!(offered, meant.iter().copied().collect(), "{typed}: {fix}");
+        }
+        assert_eq!(
+            meant.is_empty(),
+            fix == "Run fchem --help for the verbs.",
+            "{fix}"
+        );
+        log("fc-bd-001-l1neh", typed, &ran);
+        refused.push(ran);
+    }
+    assert_valid(&refused);
+    let table = fchem(&["gel", "--format", "table"]);
+    assert!(
+        table.stdout.starts_with("fchem\nRefused | "),
+        "{}",
+        table.context()
+    );
+}
+
 #[test]
 fn refusals_say_what_is_wrong_and_exit_by_kind() {
     let mut runs = Vec::new();
@@ -1239,8 +1349,6 @@ fn refusals_say_what_is_wrong_and_exit_by_kind() {
     assert_valid(&runs);
 }
 
-/// The recipe that the README offers for copying: its datasheets, its dose against a calculation by hand, and whether the
-/// fields and roles of the text are those of the reader.
 /// Nobody can guess the identity of a recipe or its exact total, so the answer to a record without them gives both.
 #[test]
 fn a_record_of_ones_own_batch_is_told_what_it_needs() {
@@ -1428,6 +1536,41 @@ fn a_record_of_ones_own_batch_is_told_what_it_needs() {
     assert_valid(&runs);
 }
 
+/// fc-bd-001-i7g3r: the sentence used to say 139578614699519/931068600063 g and 801/5 g.
+#[test]
+fn a_batch_of_the_wrong_size_is_told_both_sizes_as_decimals() {
+    let folder = "annex/fchem-cli/examples/inputs/slabstock";
+    let recipe = format!("{folder}/recipe.toml");
+    let record = std::fs::read_to_string(root().join(format!("{folder}/weighed.toml"))).unwrap();
+    let total = record
+        .lines()
+        .find(|l| l.starts_with("programmed_total_g"))
+        .unwrap();
+    let ask = |line: &str, more: &[&str]| {
+        let args = [&["formulate", "weighed", &recipe, "-"], more].concat();
+        spawn(&args, Some(record.replace(total, line).as_bytes()))
+    };
+    let wrong = ask("programmed_total_g = \"160.2\"", &[]);
+    assert_eq!(wrong.exit, 2, "{}", wrong.context());
+    let refusal = wrong.envelope();
+    let text = |path: &str| refusal.at(path).and_then(Value::as_str).unwrap();
+    let what = "the mass_g recipe commands ≈149.912 g, but the binding requests 160.2 g";
+    assert_eq!(text("refusal.what"), what);
+    let table = ask("programmed_total_g = \"160.2\"", &["--format", "table"]);
+    assert!(table.stdout.contains(what), "{}", table.context());
+    // The advice is there to be copied, so it keeps the exact number. With that the refusal is gone.
+    let fix = text("refusal.fix");
+    let (_, line) = fix.split_once(" needs ").unwrap();
+    let (line, _) = line.split_once(", above its first").unwrap();
+    assert_eq!(line, total);
+    let right = ask(line, &[]);
+    assert_eq!(right.exit, 0, "{}", right.context());
+    log("fc-bd-001-i7g3r", "wrong-batch-size", &wrong);
+    assert_valid(&[wrong, right]);
+}
+
+/// The recipe that the README offers for copying: its datasheets, its dose against a calculation by hand, and whether the
+/// fields and roles of the text are those of the reader.
 #[test]
 fn the_recipe_to_copy_works_and_is_described() {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("examples/inputs/slabstock");

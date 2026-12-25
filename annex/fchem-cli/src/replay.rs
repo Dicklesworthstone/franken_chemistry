@@ -166,7 +166,7 @@ fn changed_inputs(files: &[String]) -> Refused {
         .find(|name| !std::path::Path::new(name).exists())
     {
         return incomplete(
-            format!("the command read {missing}, which is not there"),
+            format!("the command read \"{missing}\", which is not there"),
             "Run fchem replay in the directory where the answer was made, with the same files.",
         );
     }

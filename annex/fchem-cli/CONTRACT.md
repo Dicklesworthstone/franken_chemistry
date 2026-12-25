@@ -23,10 +23,18 @@ staged build adds or does differently.
 - A table rounds a number with more than nine significant digits to six. When the ends of a range agree that far, it prints
   one number. `≈` marks a rounded number and every fraction written as a decimal, also an exact one such as 1/20. The JSON
   has every digit.
+- What a refusal says is wrong has its exact fractions as decimals, in the JSON too. Here a decimal without `≈` is exact. One with
+  `≈` is rounded or has more than nine places. It has six significant digits, and a whole number above that all of its digits. It
+  gets up to 15 if it would read like another number of the sentence, or like a round number that it is not. If 15 are not
+  enough, the sentence stays exact. Values in quotation marks, values that were typed on the command line and those in the
+  advice also stay exact. So do short fractions, except before g, kg, mg, g/cm³, kg/m³, m, m³, eq, g/eq, J/g, kJ/kg and %.
 - A table names each top-level field of the payload that it leaves out, and marks with `(part)` one that it shows only in
   part. A verb's help has each option on a line of its own, and its example as a command to paste.
 - `git_rev` is the value of `FCHEM_GIT_REV` when the binary was compiled, and `unrecorded` without it. Setting the
   variable later changes nothing. The binary never asks Git.
+- `fchem --version`, `-V` and `fchem version` print the version, the commit and the compiler as plain text, or with
+  `--format json` as one `fchem.cli-version.v1` object. The commit and the compiler are those that every result names.
+  `fchem help VERB` and `fchem --help VERB` give what `fchem VERB --help` gives.
 - `peak_rss_mib` is read from `/proc` and is `null` where that does not exist, including macOS.
 
 ## Comparing two recipes

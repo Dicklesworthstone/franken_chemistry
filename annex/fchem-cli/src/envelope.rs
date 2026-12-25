@@ -202,7 +202,7 @@ impl Envelope<'_> {
             Ok(payload) => (payload.clone(), "null".to_owned()),
             Err(r) => (
                 r.payload.clone().unwrap_or_else(|| "null".to_owned()),
-                refusal_json(r),
+                refusal_json(r, self.argv),
             ),
         };
         let residuals = if self.residuals.is_empty() {
@@ -286,18 +286,22 @@ impl Envelope<'_> {
     /// The result for a person: what kind of claim it is, the values, then the limits.
     #[must_use]
     pub fn table(&self) -> String {
-        let mut out = format!(
-            "fchem {}\n{} | not admitted | {PROVENANCE}\n",
-            self.command.join(" "),
-            self.class()
-        );
+        // Without a verb the command is `fchem` itself.
+        let mut out = match self.command {
+            ["fchem"] => "fchem".to_owned(),
+            verb => format!("fchem {}", verb.join(" ")),
+        };
+        let _ = write!(out, "\n{} | not admitted | {PROVENANCE}\n", self.class());
         let payload = match self.outcome {
             Ok(payload) => Some(payload.as_str()),
             Err(r) => {
                 let _ = write!(
                     out,
                     "\nRefused: {} (exit {})\nWhy: {}\nWhat would help: {}\n",
-                    r.code, r.exit, r.what, r.fix
+                    r.code,
+                    r.exit,
+                    readable(&r.what, self.argv),
+                    r.fix
                 );
                 if let Some(deciding) = &r.deciding {
                     let _ = writeln!(out, "Deciding measurement: {deciding}");
@@ -328,7 +332,7 @@ impl Envelope<'_> {
     }
 }
 
-fn refusal_json(r: &Refused) -> String {
+fn refusal_json(r: &Refused, typed: &[String]) -> String {
     let mut out = format!(
         "{{\"code\":{},\"deciding_experiment\":{},\"fix\":{},\"proposed\":{}",
         json::string(&r.code),
@@ -339,7 +343,11 @@ fn refusal_json(r: &Refused) -> String {
     if !r.protocols.is_empty() {
         let _ = write!(out, ",\"protocol_ids\":{}", json::strings(&r.protocols));
     }
-    let _ = write!(out, ",\"what\":{}}}", json::string(&r.what));
+    let _ = write!(
+        out,
+        ",\"what\":{}}}",
+        json::string(&readable(&r.what, typed))
+    );
     out
 }
 
@@ -686,7 +694,7 @@ fn scalar(value: &Value) -> Option<String> {
         Value::Bool(true) => "yes".to_owned(),
         Value::Bool(false) => "no".to_owned(),
         Value::Number(text) => long(text).unwrap_or_else(|| text.clone()),
-        Value::Text(text) => decimal(text)
+        Value::Text(text) => decimal(text, DIGITS)
             .or_else(|| long(text))
             .unwrap_or_else(|| text.clone()),
         Value::Array(_) | Value::Object(_) => return None,
@@ -703,11 +711,11 @@ fn long(text: &str) -> Option<String> {
     let digits = digits.replace('.', "");
     let significant = digits.trim_start_matches('0').len();
     (significant > 9)
-        .then(|| rounded(text.parse().ok()?))
+        .then(|| rounded(text.parse().ok()?, DIGITS))
         .flatten()
 }
 
-fn decimal(text: &str) -> Option<String> {
+fn decimal(text: &str, digits: usize) -> Option<String> {
     let (top, bottom) = text.split_once('/')?;
     let whole = |s: &str| {
         let digits = s.strip_prefix('-').unwrap_or(s);
@@ -715,11 +723,165 @@ fn decimal(text: &str) -> Option<String> {
             .then(|| s.parse::<f64>().ok())
             .flatten()
     };
-    rounded(whole(top)? / whole(bottom)?)
+    rounded(whole(top)? / whole(bottom)?, digits)
 }
 
-/// Six significant digits. A number below 0.0001 is written as a power of ten.
-fn rounded(value: f64) -> Option<String> {
+/// The units that follow a number in a refusal.
+const UNITS: [&str; 12] = [
+    "g", "kg", "mg", "g/cm³", "kg/m³", "m", "m³", "eq", "g/eq", "J/g", "kJ/kg", "%",
+];
+
+/// What a refusal says, with its exact fractions as decimals: `801/5 g` becomes `160.2 g`. A rounded one gets `≈`.
+///
+/// This is for a fraction with a unit and for one with more than six digits above or below the line. Others are examples
+/// such as 1/3. What stands in quotation marks or was `typed` stays as it is. A rounded value gets more digits if it would
+/// read like another number of the sentence or like a round number, because the difference may be the reason for the
+/// refusal. If 15 digits do not show it, the sentence keeps its fractions.
+fn readable(sentence: &str, typed: &[String]) -> String {
+    // An `f64` does not hold more than 15 for certain. With 17, 0.3 would read 0.29999999999999999.
+    (DIGITS..=15)
+        .find_map(|digits| with_digits(sentence, typed, digits))
+        .unwrap_or_else(|| sentence.to_owned())
+}
+
+/// `None` if a rounded value reads like another number of the sentence or is `too_round`.
+fn with_digits(sentence: &str, typed: &[String], digits: usize) -> Option<String> {
+    let mut out = String::with_capacity(sentence.len());
+    let mut others = String::new();
+    let mut shown: Vec<(&str, String)> = Vec::new();
+    let mut quote = None;
+    let mut rest = sentence;
+    let mut before = ' ';
+    while let Some(first) = rest.chars().next() {
+        match quote {
+            Some(end) if first == end => quote = None,
+            None if matches!(first, '"' | '`') => quote = Some(first),
+            _ => {}
+        }
+        let free = quote.is_none() && matches!(before, ' ' | '(' | '[' | ',');
+        let found = if free {
+            fraction(rest, typed, digits)
+        } else {
+            None
+        };
+        if let Some((token, text)) = found {
+            out.push_str(&text);
+            others.push(' ');
+            shown.push((token, text));
+            rest = &rest[token.len()..];
+            before = '0';
+        } else {
+            out.push(first);
+            others.push(first);
+            rest = &rest[first.len_utf8()..];
+            before = first;
+        }
+    }
+    // The other numbers are rounded in the same way. So whoever compares the numbers that are shown sees the right one
+    // as the larger.
+    let value = |text: &str| -> Option<f64> {
+        let text = text.trim_start_matches('≈');
+        let short = decimal(text, digits).or_else(|| rounded(text.parse().ok()?, digits))?;
+        let short = short.trim_start_matches('≈').parse::<f64>();
+        short.ok().map(f64::abs)
+    };
+    let written: Vec<f64> = others
+        .split(|c: char| !matches!(c, '0'..='9' | '.' | '/'))
+        .filter_map(|word| value(word.trim_matches(['.', '/'])))
+        .collect();
+    let mut rounded_ones = shown.iter().filter(|(_, text)| text.starts_with('≈'));
+    let clashes = rounded_ones.any(|(token, text)| {
+        too_round(token, text, digits)
+            || value(text).is_some_and(|own| {
+                let same = |other: f64| other.total_cmp(&own).is_eq();
+                written.iter().any(|&other| same(other))
+                    || shown
+                        .iter()
+                        .any(|(other, said)| other != token && value(said).is_some_and(same))
+            })
+    });
+    (!clashes).then_some(out)
+}
+
+/// Whether a rounded value has fewer than `digits` digits although its fraction is another number: `≈0.5` for
+/// 0.50000000000000001. Limits are round numbers, so a value just beyond one would read as allowed.
+fn too_round(token: &str, text: &str, digits: usize) -> bool {
+    let text = text.trim_start_matches('≈');
+    let (mantissa, power) = text.split_once('e').unwrap_or((text, "0"));
+    let (whole, part) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let all = format!("{whole}{part}");
+    let significant = all.trim_start_matches(['-', '0']).trim_end_matches('0');
+    let equal = || {
+        let (top, bottom) = token.split_once('/')?;
+        let (top, bottom): (i128, i128) = (top.parse().ok()?, bottom.parse().ok()?);
+        let shown = all.parse::<i128>().ok()?.checked_mul(bottom)?;
+        let power = power.parse::<i32>().ok()? - i32::try_from(part.len()).ok()?;
+        let scale = 10_i128.checked_pow(power.unsigned_abs())?;
+        Some(if power < 0 {
+            top.checked_mul(scale)? == shown
+        } else {
+            top == shown.checked_mul(scale)?
+        })
+    };
+    significant.len() < digits && equal() != Some(true)
+}
+
+/// The fraction at the start of `text` and its decimal, if `readable` is to replace it.
+fn fraction<'a>(text: &'a str, typed: &[String], digits: usize) -> Option<(&'a str, String)> {
+    let end = text
+        .find(|c: char| !matches!(c, '0'..='9' | '/' | '-'))
+        .unwrap_or(text.len());
+    let (token, after) = text.split_at(end);
+    let (top, bottom) = token.split_once('/')?;
+    let long = top.len().max(bottom.len()) > 6;
+    let unit = after.strip_prefix(' ').is_some_and(|after| {
+        let word = after.split(' ').next().unwrap_or_default();
+        UNITS.contains(&word.trim_end_matches(['.', ',', ';', ':', ')', ']']))
+    });
+    // A letter, a point with a digit or another sign right after it: part of a name, not a number.
+    let whole = after
+        .chars()
+        .next()
+        .is_none_or(|c| matches!(c, ' ' | ',' | ';' | ':' | ')' | ']'))
+        || after == "."
+        || after.starts_with(". ");
+    if !whole || !(long || unit) || typed.iter().any(|word| word == token) {
+        return None;
+    }
+    exact(top, bottom)
+        .or_else(|| decimal(token, digits))
+        .map(|shown| (token, shown))
+}
+
+/// The decimal that equals a fraction, if it has at most nine digits after the point.
+fn exact(top: &str, bottom: &str) -> Option<String> {
+    let (top, bottom): (i128, i128) = (top.parse().ok()?, bottom.parse().ok()?);
+    if bottom <= 0 {
+        return None;
+    }
+    let sign = if top < 0 { "-" } else { "" };
+    (0..=9_u32).find_map(|places| {
+        let scale = 10_i128.pow(places);
+        let scaled = top.checked_mul(scale)?;
+        (scaled % bottom == 0).then(|| {
+            let value = (scaled / bottom).unsigned_abs();
+            let scale = scale.unsigned_abs();
+            let (whole, part) = (value / scale, value % scale);
+            if places == 0 {
+                format!("{sign}{whole}")
+            } else {
+                let width = usize::try_from(places).unwrap_or_default();
+                format!("{sign}{whole}.{part:0width$}")
+            }
+        })
+    })
+}
+
+/// The significant digits of a rounded number.
+const DIGITS: usize = 6;
+
+/// A number with that many significant digits. One below 0.0001 is written as a power of ten.
+fn rounded(value: f64, digits: usize) -> Option<String> {
     if !value.is_finite() {
         return None;
     }
@@ -729,19 +891,19 @@ fn rounded(value: f64) -> Option<String> {
             .to_owned()
     };
     // Rounding first gives the exponent of the number that is shown.
-    let scientific = format!("{value:.5e}");
+    let scientific = format!("{value:.*e}", digits - 1);
     let (mantissa, exponent) = scientific.split_once('e')?;
     let exponent: i32 = exponent.parse().ok()?;
     if value != 0.0 && exponent < -4 {
         return Some(format!("≈{}e{exponent}", short(mantissa)));
     }
-    let places = usize::try_from((5 - exponent).max(0)).ok()?;
+    let places = usize::try_from((i32::try_from(digits).ok()? - 1 - exponent).max(0)).ok()?;
     Some(format!("≈{}", short(&format!("{value:.places$}"))))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{Rows, Value, range, scalar};
+    use super::{Refused, Rows, Value, range, readable, refusal_json, scalar};
 
     fn shown(json: &str) -> String {
         scalar(&Value::parse(json).unwrap()).unwrap()
@@ -771,6 +933,90 @@ mod tests {
         ] {
             assert_eq!(shown(json), text, "{json}");
         }
+    }
+
+    #[test]
+    fn a_refusal_shows_its_fractions_as_decimals() {
+        for (sentence, shown) in [
+            (
+                "the mass_g recipe commands 139578614699519/931068600063 g, but the binding requests 801/5 g",
+                "the mass_g recipe commands ≈149.912 g, but the binding requests 160.2 g",
+            ),
+            ("the gap is -1/8 g.", "the gap is -0.125 g."),
+            ("1/16 g is left", "0.0625 g is left"),
+            (
+                "water (7/2 g) and NCO groups (100/3 g)",
+                "water (3.5 g) and NCO groups (≈33.3333 g)",
+            ),
+            (
+                "inside [1234567/1000,7654321/7] kg/m³",
+                "inside [1234.567,≈1093474] kg/m³",
+            ),
+            ("a mass of 1/30000000 g", "a mass of ≈3.33333e-8 g"),
+            ("from 6000000/2 on", "from 3000000 on"),
+            // A rounded value that would read like another number gets more digits.
+            (
+                "the recipe commands 139578614699519/931068600063 g, but the binding requests 149.912 g",
+                "the recipe commands ≈149.9123 g, but the binding requests 149.912 g",
+            ),
+            (
+                "the recipe commands 139578614699519/931068600063 g, but the binding requests 149.9123 g",
+                "the recipe commands ≈149.91228 g, but the binding requests 149.9123 g",
+            ),
+            (
+                "a dilution error of 3000001/300000000 exceeds the declared bound 1/100",
+                "a dilution error of ≈0.010000003 exceeds the declared bound 1/100",
+            ),
+            (
+                "the parts add up to 299999999/3000000, not 100",
+                "the parts add up to ≈99.9999997, not 100",
+            ),
+            (
+                "3333333/10000001 g is not 3333334/10000001 g",
+                "≈0.3333333 g is not ≈0.3333334 g",
+            ),
+            // So does one that would read like a round number, even if the sentence does not name the limit.
+            (
+                "the probe moves at 5000000001/10000000000 m/s",
+                "the probe moves at ≈0.5000000001 m/s",
+            ),
+            (
+                "2000000300/1000 g of 20000003/10 g",
+                "2000000.3 g of 2000000.3 g",
+            ),
+            ("a batch of 6000001/3 g", "a batch of ≈2000000.3 g"),
+            // This one is a round number.
+            ("a mass of 1/10000000000 g", "a mass of ≈1e-10 g"),
+        ] {
+            assert_eq!(readable(sentence, &[]), shown);
+        }
+        // Left alone: examples, names, units, quoted values that are there to be copied, and what is no fraction.
+        for same in [
+            "Write a number like 54.5, -3 or 1/3, without a unit.",
+            "a group ratio of 60 is outside 1/50 to 50",
+            "programmed_total_g = \"139578614699519/931068600063\", above its first [table]",
+            "Write `--batch-g 801/5 g or less` instead",
+            "an effusivity in W s^(1/2)/(m^2 K)",
+            "cannot read runs/20261224/1234567/weighed.toml",
+            "cannot read 20261224/1234567.toml",
+            "1234567/0 g is no number",
+            "the record of 20261224/12/24 is missing",
+            "105.14/3 g per group",
+            // Typed on the command line.
+            "cannot read 20261224/12: No such file",
+            // Closer to 100 than an `f64` can tell.
+            "the parts add up to 299999999999999999999999/3000000000000000000000, not 100",
+            // Just above 0.5 and just above 0.3, which 17 digits would show as 0.29999999999999999.
+            "the probe moves at 50000000000000001/100000000000000000 m/s. That is outside",
+            "a share of 30000000000000000001/100000000000000000000 is too much",
+        ] {
+            assert_eq!(readable(same, &["20261224/12".to_owned()]), same);
+        }
+        let refused = Refused::usage("the batch has 801/5 g", "Weigh 1/3 g more.");
+        let line = refusal_json(&refused, &[]);
+        assert!(line.contains("the batch has 160.2 g"), "{line}");
+        // Advice is there to be followed, and `fchem` does not read ≈0.333333.
+        assert!(line.contains("Weigh 1/3 g more."), "{line}");
     }
 
     #[test]
