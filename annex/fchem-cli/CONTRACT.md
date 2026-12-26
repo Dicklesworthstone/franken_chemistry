@@ -270,11 +270,40 @@ that peak. A trace relaxing from compression without crossing zero carries a lim
 - Traces with different probes, contact, speed, temperature, humidity, film or surface are refused, and so are traces
   without calibration bounds. A measured trace must also say where on the specimen it was taken and after which exposure.
 - A document can declare that it is a measurement. Nothing here checks that, and no line in it can admit a result.
-- The counts are no probability and no service life. A file with a failure law is refused, and `durability screen` still
-  refuses a question about years.
+- The counts are no probability and no service life. A file with a failure law is refused, and the refusal names
+  `durability crossing`, which reads it. `durability screen` still refuses a question about years.
 - `product_verdict` is always `Indeterminate`, and `--product` is refused with `FCHEM-GYM-THRESHOLD-UNSET`, because the
   owner has set no limit for tack (OPEN-OWN-11).
 - A document may hold 1 MiB and a panel 16 MiB. Larger input is refused with exit 3.
+
+## The probability that a part has failed by a given time
+
+`durability crossing FILE` reads a failure law (plan §9.7): the inspections of a set of parts, and either the share that had
+failed at each of them (`law=marginals`) or the share of every history (`law=weighted-inspections`). It gives the
+probability of an event up to a time, as an exact fraction and with six decimals. Where the document leaves it open, `lo` and
+`hi` are bounds, and `next` says what would narrow them.
+
+- `event=first` is a failure at any time, `terminal` one at the time asked about, and `persistent` one that lasts for
+  `dwell_s`. `event_means` says it in words.
+- `rule=discrete` counts the inspections only. A failure that came and went between two of them is not seen. For `first` and
+  `persistent` of parts that can recover, the answer says so. `rule=continuous` counts the time between them too. Without
+  `absorbing=true` the bounds of `first` and `persistent` are then wide, because a part can fail and recover unseen.
+- `absorbing=true` says that no part recovers. Shares that fall and histories that recover are refused then.
+- Shares alone do not say whether the same parts had failed twice. For `first` and `terminal` the bounds are the narrowest that
+  the shares allow. For `persistent` with parts that can recover they are safe, but can be wider than necessary.
+- If no inspection could have shown the event, the library gives 0, or 0 to 1 for `terminal` of parts that can recover. The
+  command refuses the question instead: with `rule=discrete` no part was inspected up to then, or the inspections span less
+  than `dwell_s`. A `dwell_s` longer than the time asked about is refused with both rules.
+- The shares are taken as they are. The answer holds for the named parts, exposure and times. It has no sampling error, and it
+  is no service life. The claim class is `NoClaim`.
+- A document that does not fit together is refused as `FCHEM-DUR-PATH-LAW-UNDECLARED`, with the line that is wrong and how to
+  type it. The refusals cover percentages, times out of order, a question after the end of the exposure, and histories
+  whose shares do not add up to 1. At most 256 inspections and 1,024 histories fit. Numbers with too many digits are
+  refused as `FCHEM-NUM-OVERFLOW`.
+- Not noticed: times in another unit than seconds, if all of them are, and a percentage of 1 or less.
+
+`fchem_durability::crossing` calculates the bounds. Its tests compare them with random populations whose true share is
+counted directly.
 
 ## Running a journey
 

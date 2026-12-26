@@ -308,6 +308,12 @@ pub(crate) fn trace(args: &[String], sources: &Sources) -> Outcome {
             format!("Run `{PANEL_USAGE}` with it and its traces."),
         ));
     }
+    if has(text, "law") && !has(text, "sample") {
+        return Err(Refused::usage(
+            format!("{file} states a failure law, and this command reads a trace"),
+            format!("Run `fchem durability crossing {file}` for the probability of failure."),
+        ));
+    }
     let read = Withdrawal::parse(text).map_err(|refusal| in_file(file, refusal))?;
     let trace = &read.trace;
     // Before the reduction, which would only say that the pull is not complete.
@@ -560,19 +566,34 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
         return Err(no_product_verdict());
     }
     let plan = document(schedule, sources)?;
-    if has(plan, "law") {
+    if has(plan, "visit") && has(plan, "sample") {
+        return Err(Refused::usage(
+            format!("{schedule} holds a schedule and a trace"),
+            "Put the trace into a file of its own.",
+        ));
+    }
+    if has(plan, "law") && has(plan, "visit") {
         return Err(Refused::typed(
             NO_SCHEDULE,
-            format!(
-                "{schedule} states a failure law with probabilities. This command counts inspected specimens"
-            ),
-            "Name a schedule with `specimen`, `checkpoint` and `visit` lines, and its traces.",
+            format!("{schedule} has a `law` line, and this command counts specimens without one"),
+            "Take that line out.",
         ));
     }
     if has(plan, "sample") {
         return Err(Refused::usage(
             format!("{schedule} is a trace, and the schedule comes first"),
             format!("Usage: {PANEL_USAGE}"),
+        ));
+    }
+    if has(plan, "law") {
+        return Err(Refused::typed(
+            NO_SCHEDULE,
+            format!(
+                "{schedule} states a failure law with probabilities. This command counts inspected specimens"
+            ),
+            format!(
+                "For the probability of failure under that law run `fchem durability crossing {schedule}`. To count specimens, name a schedule with `specimen`, `checkpoint` and `visit` lines, and its traces."
+            ),
         ));
     }
     let mut panel = PanelDocuments::new(plan).map_err(|refusal| in_file(schedule, refusal))?;

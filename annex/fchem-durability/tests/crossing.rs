@@ -217,3 +217,104 @@ fn point_only_requires_identification_under_the_declared_path_rule() {
         q("1")
     );
 }
+
+/// A small repeatable generator (xorshift).
+struct Draw(u64);
+
+impl Draw {
+    fn below(&mut self, limit: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        usize::try_from(self.0 % limit as u64).unwrap()
+    }
+}
+
+fn seconds(value: usize) -> Rational {
+    Rational::integer(value as i128)
+}
+
+/// Failed for at least `dwell` seconds without a break by `horizon`. `states[k]` holds from second k to second k + 1.
+fn lasts(states: &[bool], dwell: usize, horizon: usize) -> bool {
+    (0..=horizon.saturating_sub(dwell))
+        .any(|start| start + dwell <= horizon && states[start..start + dwell].iter().all(|s| *s))
+}
+
+/// Draw populations second by second, look at them only at a few inspections, and ask for the bounds. The true share
+/// must lie inside. It is counted here from the states themselves, without the library.
+#[test]
+fn the_bounds_hold_the_true_share_of_random_populations() {
+    const END: usize = 16;
+    let mut draw = Draw(20_261_225);
+    let (mut open, mut fixed) = (0, 0);
+    for case in 0..4000 {
+        let absorbing = draw.below(3) == 0;
+        let histories: Vec<(usize, Vec<bool>)> = (0..=draw.below(5))
+            .map(|_| {
+                let mut state = draw.below(3) == 0;
+                let states = (0..=END).map(|_| {
+                    let turns = draw.below(4) == 0;
+                    state = if absorbing {
+                        state || turns
+                    } else {
+                        state != turns
+                    };
+                    state
+                });
+                let states = states.collect();
+                (1 + draw.below(9), states)
+            })
+            .collect();
+        let parts: usize = histories.iter().map(|(count, _)| count).sum();
+        let share = |failed: &dyn Fn(&[bool]) -> bool| {
+            let count: usize = histories
+                .iter()
+                .filter(|(_, states)| failed(states))
+                .map(|(count, _)| count)
+                .sum();
+            seconds(count).checked_div(seconds(parts)).unwrap()
+        };
+        let times: Vec<usize> = (0..=END).filter(|_| draw.below(4) == 0).collect();
+        if times.is_empty() {
+            continue;
+        }
+        let schedule = FailureSchedule {
+            times_s: times.iter().map(|t| seconds(*t)).collect(),
+            maximum_horizon_s: seconds(END),
+            absorbing,
+            law: FailureLaw::Marginals(times.iter().map(|t| share(&|s| s[*t])).collect()),
+        };
+        let horizon = draw.below(END + 1);
+        let dwell = 1 + draw.below(8);
+        let seen: Vec<usize> = times.iter().copied().filter(|t| *t <= horizon).collect();
+        let runs = |s: &[bool]| {
+            let at = |from: usize| seen[from..].iter().take_while(|t| s[**t]).last();
+            (0..seen.len()).any(|i| at(i).is_some_and(|last| last - seen[i] >= dwell))
+        };
+        let lasting = Persistent {
+            dwell_s: seconds(dwell),
+        };
+        let mut ask = |event, rule, truth: Rational| {
+            let bounds = schedule.probability(event, rule, seconds(horizon)).unwrap();
+            assert!(
+                bounds.lo() <= truth && truth <= bounds.hi(),
+                "case {case}: {event:?} {rule:?} by {horizon}: {truth} outside {bounds:?}, inspected {times:?}, {histories:?}"
+            );
+            if bounds.lo() == bounds.hi() {
+                fixed += 1;
+            } else {
+                open += 1;
+            }
+        };
+        ask(First, Continuous, share(&|s| s[..=horizon].contains(&true)));
+        ask(Terminal, Continuous, share(&|s| s[horizon]));
+        ask(lasting, Continuous, share(&|s| lasts(s, dwell, horizon)));
+        ask(First, Discrete, share(&|s| seen.iter().any(|t| s[*t])));
+        ask(lasting, Discrete, share(&runs));
+        if seen.last() == Some(&horizon) {
+            ask(Terminal, Discrete, share(&|s| s[horizon]));
+        }
+    }
+    // Both kinds of answer have to occur, or the comparison shows little.
+    assert!(open > 2000 && fixed > 2000, "{open} open, {fixed} fixed");
+}

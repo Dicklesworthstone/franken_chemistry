@@ -466,6 +466,31 @@ the result lists the visits that leave it open.
 
 The limit is the one in the schedule. Nobody has set one for a product, and a panel says nothing about years of use.
 
+### How likely had a part failed by then?
+
+You inspected coated parts twice, and each time a tenth of them was sticky. How many were sticky at least once? That
+depends on whether they were the same parts. A file with the parts, the inspections and what they found answers it:
+
+```bash
+fchem durability crossing annex/fchem-durability/examples/inputs/tack-crossing.exposure
+```
+
+The numbers in this file are made up. It follows each part through both inspections: 1% had failed both times, 9% only the
+first time and 9% only the second. So a part had failed at least once with a probability of 19%. If you only know the two
+shares, replace the lines from `law` on:
+
+```text
+law=marginals
+probabilities=0.1,0.1
+```
+
+Then the answer is 10 to 20%, and `next` says what would narrow it. With `event=terminal` you ask about the parts that are
+sticky at the time asked about, and with `event=persistent` about those that stay so for a while. `rule=continuous` also
+counts what may have happened between the inspections. `fchem durability crossing --help` explains every line.
+
+This is no service life. The answer holds for the parts and the exposure in the file, up to its end. It takes your shares as
+they are: no failure among 10 parts does not mean a probability of 0.
+
 ### Does a blend stay one phase?
 
 A plasticizer that the polymer cannot hold separates, and the surface can turn sticky. Give the relative chain lengths, the
@@ -692,6 +717,7 @@ host math at the existing tolerances. They provide no cross-ISA replay guarantee
 | Gel conversion of two ingredients known only by averages | `ambiguity_gel`, `fchem network gel-range` | Every mixture of the declared kinds of molecule with the declared molar-mass and functionality moments; exact bounds, ideal network; one exact group ratio, no water |
 | Whether a mixture stays one phase | `phase_stability`, `migration::{phase_tpd, coexistence}` | Binary or ternary Flory–Huggins feed with declared segment counts and interactions; proves a split or global stability over their ranges, including splits a local spinodal check misses, or refuses `FCHEM-CLM-BOUND-UNPROVEN`; for two components, bounds on both phases and their shares of the volume |
 | Heat that one layer takes up from skin | `touch`, `fchem meso touch` | One layer with melting between two temperatures, constant skin temperature and contact resistance, insulated back; numerical error stated |
+| Probability that a coated part has failed by a given time | `coating_crossing`, `fchem durability crossing` | From inspected shares or histories; exact value or bounds, first, terminal or lasting failure; no sampling error, no service life |
 | Conductivity, thermal contact and cellular scaling | `thermal`, `foam_thermal`, `j0_thermal` | Each member preserves its declared regime and refuses unsupported extrapolation |
 | Population recharge and chronological memory | `recharge`, `recharge_history`, `j0_recharge` | Nucleation, finite growth, slow tails and prescribed thermal stages; no invented capsule-integrity estimate |
 | Population crystallization with thermal feedback | `coupled_recharge`, `pcm_coupled::coupled_recharge` | Experimental common-temperature subset with instantaneous or sourced finite linear growth; separate nucleation/growth states, retained cohorts across bath changes, sourced exotherm and sensible capacity, finite bath conductance and numerical energy audit |

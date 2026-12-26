@@ -1,0 +1,232 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/durability-crossing.schema.json",
+ "title": "fchem durability crossing",
+ "type": "object",
+ "properties": {
+  "command": {
+   "const": [
+    "durability",
+    "crossing"
+   ]
+  }
+ },
+ "if": {
+  "properties": {
+   "claim_class": {
+    "const": "Refused"
+   }
+  }
+ },
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-DUR-PATH-LAW-UNDECLARED",
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": [
+       "schema"
+      ],
+      "properties": {
+       "schema": {
+        "const": "fchem.cli-verb-help.v1"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema",
+       "question",
+       "failure_probability",
+       "event",
+       "event_means",
+       "next",
+       "horizon_s",
+       "dwell_s",
+       "rule",
+       "absorbing",
+       "law",
+       "inspections",
+       "maximum_horizon_s",
+       "population",
+       "exposure_protocol",
+       "endpoint_contract",
+       "failure_definition",
+       "law_source",
+       "document",
+       "limitations"
+      ],
+      "properties": {
+       "schema": {
+        "const": "fchem.durability-crossing.v1"
+       },
+       "question": {
+        "type": "string"
+       },
+       "failure_probability": {
+        "description": "lowest and highest probability, rounded outward to six decimals; `exact` has both as fractions",
+        "type": "object",
+        "required": [
+         "lo",
+         "hi",
+         "exact"
+        ],
+        "properties": {
+         "lo": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "hi": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+         },
+         "exact": {
+          "type": "array",
+          "items": {
+           "type": "string"
+          },
+          "minItems": 2,
+          "maxItems": 2
+         }
+        },
+        "additionalProperties": false
+       },
+       "event": {
+        "enum": [
+         "first",
+         "terminal",
+         "persistent"
+        ]
+       },
+       "event_means": {
+        "type": "string"
+       },
+       "next": {
+        "description": "what would narrow the bounds",
+        "type": "string"
+       },
+       "horizon_s": {
+        "type": "string"
+       },
+       "dwell_s": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "rule": {
+        "enum": [
+         "discrete",
+         "continuous"
+        ]
+       },
+       "absorbing": {
+        "type": "boolean"
+       },
+       "law": {
+        "enum": [
+         "marginals",
+         "weighted-inspections"
+        ]
+       },
+       "inspections": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": [
+          "time_s",
+          "by_horizon",
+          "failed"
+         ],
+         "properties": {
+          "time_s": {
+           "type": "string"
+          },
+          "by_horizon": {
+           "description": "whether it took place by the time asked about",
+           "type": "boolean"
+          },
+          "failed": {
+           "type": "string"
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "maximum_horizon_s": {
+        "type": "string"
+       },
+       "population": {
+        "type": "string"
+       },
+       "exposure_protocol": {
+        "type": "string"
+       },
+       "endpoint_contract": {
+        "type": "string"
+       },
+       "failure_definition": {
+        "type": "string"
+       },
+       "law_source": {
+        "type": "string"
+       },
+       "document": {
+        "type": "object",
+        "required": [
+         "file",
+         "blake3"
+        ],
+        "properties": {
+         "file": {
+          "type": "string"
+         },
+         "blake3": {
+          "type": "string"
+         }
+        },
+        "additionalProperties": false
+       },
+       "limitations": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "additionalProperties": false
+     }
+    ]
+   }
+  }
+ }
+}

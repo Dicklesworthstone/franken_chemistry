@@ -90,7 +90,7 @@ fn original(path: &[&str], args: &[String]) -> Option<(String, u8)> {
         ["catalog" | "journey" | "pack" | "structure" | "tack", _]
         | ["formulate", "limits"]
         | ["explain" | "replay" | "score"]
-        | [_, "screen" | "melting"]
+        | [_, "crossing" | "melting" | "screen"]
         | ["meso", "touch"]
         | ["compare", _]
         | ["decide", ..] => {

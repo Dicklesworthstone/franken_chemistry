@@ -1976,6 +1976,57 @@ contingencies
   surface state before and after a cleaner-wipe program                                                               the wipe changes the surface readouts but not the bulk DMA  treat the tack as a surface-state effect and keep the bulk G' rank screen out of the verdict
 ```
 
+## `fchem durability crossing`
+
+How likely it is that a coated part has failed by a given time, from its inspections.
+
+```text
+fchem durability crossing FILE|-
+```
+
+- **Claim class:** `NoClaim`
+- **Regime:** times up to the end of that exposure, and nothing after it
+- **Uncertainty:** a lowest and a highest probability wherever the document leaves it open; the sampling error of its shares is not included
+- **Reads:** the files you name, or standard input for one that you name `-`
+- **Payload:** `schema`, `question`, `failure_probability`, `event`, `event_means`, `next`, `horizon_s`, `dwell_s`, `rule`, `absorbing`, `law`, `inspections`, `maximum_horizon_s`, `population`, `exposure_protocol`, `endpoint_contract`, `failure_definition`, `law_source`, `document`, `limitations`
+- **Refuses with:** `FCHEM-DUR-PATH-LAW-UNDECLARED`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-OVERFLOW`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
+
+```console
+$ fchem durability crossing annex/fchem-durability/examples/inputs/tack-crossing.exposure
+fchem durability crossing
+NoClaim | not admitted | annex:fchem
+
+Passport: declared nothing | form none | domain not-applicable | replay cross-isa
+Not admitted because: NoAdmissionPath{annex:fchem}
+
+Regime: times up to the end of that exposure, and nothing after it
+Uncertainty: a lowest and a highest probability wherever the document leaves it open; the sampling error of its shares is not included
+
+question                   How likely is it that a part had failed at one inspection or more, up to 20 s?
+failure_probability.lo     0.190000
+failure_probability.hi     0.190000
+failure_probability.exact  ≈0.19, ≈0.19
+event_means                The part had failed at one inspection or more, up to and including 20 s.
+next                       Nothing is open: the document fixes this probability.
+failure_definition         debond work above the synthetic threshold of 40 J/m2
+population                 synthetic dry-film panel
+exposure_protocol          synthetic ordered humidity exposure and drying
+law_source                 synthetic two-inspection independence control
+
+inspections
+  time_s  by_horizon  failed
+  10      yes         ≈0.1
+  20      yes         ≈0.1
+
+limitations
+  - This is no service life. It holds for the parts and the exposure that the document names, up to 20 s.
+  - The shares are taken from the document as they are. If they come from counted parts, their sampling error is not included: no failure among 10 parts does not mean a probability of 0.
+  - Nothing here checks that the parts were exposed and inspected as the document says.
+  - Only the inspections count. A failure that came and went between two of them is not seen.
+
+The JSON output (--format json) has more detail, also on: event, horizon_s, rule, absorbing, law, inspections (part), maximum_horizon_s, endpoint_contract, document
+```
+
 ## `fchem tack trace`
 
 Peak stress and work of one probe-tack pull-off, from its force curve.
@@ -2516,7 +2567,7 @@ description_changed        none
 | `FCHEM-DATA-SPREAD-AS-UNCERTAINTY` | `journey run` | The refusal carries the reason. |
 | `FCHEM-DUR-BELOW-TESTED-T` | `durability screen`, `journey run` | The refusal carries the reason. |
 | `FCHEM-DUR-OUT-OF-HORIZON` | `journey run` | The refusal carries the reason. |
-| `FCHEM-DUR-PATH-LAW-UNDECLARED` | `tack panel`, `journey run` | The refusal carries the reason. |
+| `FCHEM-DUR-PATH-LAW-UNDECLARED` | `durability crossing`, `tack panel`, `journey run` | The refusal carries the reason. |
 | `FCHEM-DUR-SERVICE-LIFE` | `durability screen`, `journey run` | Virtual record offered as Validated; "years" outside a conforming ConditionalPrognosis (§9.7); extrapolation across a mechanism flag. Decided by: predict.seal; "after exposure X"; one regime |
 | `FCHEM-DUR-TRANSITION-UNDECLARED` | `migrate ledger`, `migrate film`, `journey run` | The refusal carries the reason. |
 | `FCHEM-GYM-EXCEEDS-MACHINE-LAW` | `journey run` | Run without dry run; op outside the closed set; VOI before G-GYM-08; envelope; slicing; missing capability; reused key. Decided by: study.estimate; a supported op; the gap ladder; cheaper method or owner override; owner CLI; new key |
@@ -2553,7 +2604,7 @@ description_changed        none
 | `FCHEM-IO-SMILES-SYNTAX` | `structure inspect`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
 | `FCHEM-IO-SMILES-VALENCE` | `structure inspect`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `screen melting`, `journey run` | The refusal carries the reason. |
 | `FCHEM-NUM-NONFINITE` | `formula balance`, `formulate pu`, `formulate recipe`, `formulate weighed`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `network gel-range`, `meso thermal`, `meso foam`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-coupled-recharge`, `meso foam-recharge`, `meso phase-stability`, `migrate recipe`, `migrate recipe-history`, `migrate ledger`, `migrate film`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `score`, `journey run` | The refusal carries the reason. |
-| `FCHEM-NUM-OVERFLOW` | `formula parse`, `formula reaction`, `formula balance`, `structure inspect`, `formulate pu`, `formulate recipe`, `formulate weighed`, `formulate limits`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `network gel-range`, `meso thermal`, `meso foam`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-coupled-recharge`, `meso foam-recharge`, `meso phase-stability`, `meso touch`, `migrate recipe`, `migrate recipe-history`, `migrate ledger`, `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `decide touch joint`, `tack trace`, `tack panel`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `score`, `journey run` | The refusal carries the reason. |
+| `FCHEM-NUM-OVERFLOW` | `formula parse`, `formula reaction`, `formula balance`, `structure inspect`, `formulate pu`, `formulate recipe`, `formulate weighed`, `formulate limits`, `compare index`, `compare gel`, `compare sol`, `compare latent`, `network`, `network cure-tg`, `network gel-range`, `meso thermal`, `meso foam`, `meso foam-thermal`, `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-coupled-recharge`, `meso foam-recharge`, `meso phase-stability`, `meso touch`, `migrate recipe`, `migrate recipe-history`, `migrate ledger`, `migrate film`, `screen melting`, `decide touch contact`, `decide touch recharge`, `decide touch joint`, `durability crossing`, `tack trace`, `tack panel`, `pack inspect`, `pack verify`, `pack rights`, `catalog query`, `score`, `journey run` | The refusal carries the reason. |
 | `FCHEM-PROT-CAPSULE-INTEGRITY` | `meso recharge`, `meso recharge-history`, `meso coupled-recharge`, `meso foam-coupled-recharge`, `meso foam-recharge`, `journey run` | Physics a card or law does not cover (§38.7): frequency outside the fit support (wraps FS-MAT-VISCO-OUT-OF-BAND); recharge from equilibrium PcmComposite; a homogenised contact result below the validated time; humidity-dependent viscoelastic output; capsule integrity inferred, or read from a DSC enthalpy ratio alone, not measured (INV-RUNG-490; R6X review, S04); cell-gas drift without measured gas (R2 review). Decided by: The §38.7 evidence-action plan head: DMA in band; slow-rate DSC cooling; a measured contact transient; dry against humid DMA; an orthogonal integrity observation (SEM or micro-CT, labelling, extraction) of excised foam, with its DSC; a gas-composition and k series |
 | `FCHEM-PROT-EXTRACT-UNDEFINED` | `tack trace`, `tack panel`, `journey run` | Condition outside the card's box; rule undefined on the trace. Decided by: Admitted condition; new card or task |
 | `FCHEM-PROT-NO-CONDITIONING` | `journey run` | "Conformant" without a pinned licensed edition; card edited after first run; missing representation field or conditioning. Decided by: InspiredBy; new id; supply the field |

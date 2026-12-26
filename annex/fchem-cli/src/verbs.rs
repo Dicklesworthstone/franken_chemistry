@@ -6,8 +6,8 @@ use crate::json::Value;
 use crate::passport::{self as p, Stamp};
 use crate::sources::Sources;
 use crate::{
-    catalog, compare, decide, durability, duty, explain, journey, limits, pack, replay, score,
-    screen, structure, tack, touch,
+    catalog, compare, crossing, decide, durability, duty, explain, journey, limits, pack, replay,
+    score, screen, structure, tack, touch,
 };
 
 /// Where a verb's file arguments are. Their contents go into `inputs_blake3`.
@@ -224,6 +224,14 @@ const JOURNEY: Explicits = Explicits {
     stopping_policy: "at most two attempts per stage, inside the journey's own budget",
 };
 
+const CROSSING: Explicits = Explicits {
+    population: "the parts that the document names",
+    protocol: "the exposure that the document names; nothing checks that it was followed",
+    regime: "times up to the end of that exposure, and nothing after it",
+    uncertainty: "a lowest and a highest probability wherever the document leaves it open; the sampling error of its shares is not included",
+    stopping_policy: ONCE,
+};
+
 const TACK_TRACE: Explicits = Explicits {
     population: "the one pull-off in the document",
     protocol: "PROT-TACK-01 with the eleven method values that the document states; nothing checks that it was followed",
@@ -359,6 +367,7 @@ const SOL_SHOWS: &[&str] = &[
 const LEDGER_FILE: &str = "annex/fchem-durability/examples/inputs/hydrolysis.ledger";
 const TRANSPORT_FILE: &str = "annex/fchem-durability/examples/inputs/hydrolysis-film.transport";
 const REQUIREMENT_FILE: &str = "data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req";
+const CROSSING_FILE: &str = "annex/fchem-durability/examples/inputs/tack-crossing.exposure";
 const TACK_FILE: &str = "annex/fchem-durability/examples/inputs/withdrawal.tack";
 const TACK_PLAN: &str = "annex/fchem-durability/examples/inputs/tack-panel/panel.exposure";
 const TACK_A_WET: &str = "annex/fchem-durability/examples/inputs/tack-panel/a-wet.tack";
@@ -1319,6 +1328,31 @@ pub const VERBS: &[Verb] = &[
         stdin: true,
         shows: &[],
         run: durability::screen,
+        residuals: None,
+    },
+    Verb {
+        path: &["durability", "crossing"],
+        usage: crossing::USAGE,
+        summary: "How likely it is that a coated part has failed by a given time, from its inspections",
+        example: &[CROSSING_FILE],
+        class: ClaimClass::NoClaim,
+        explicits: CROSSING,
+        stamp: p::RECIPE,
+        schema: include_str!("../schemas/durability-crossing.schema.json"),
+        files: &[FileArg::At(0)],
+        stdin: true,
+        shows: &[
+            "question",
+            "failure_probability",
+            "event_means",
+            "next",
+            "inspections[time_s, by_horizon, failed]",
+            "failure_definition",
+            "population",
+            "exposure_protocol",
+            "law_source",
+        ],
+        run: crossing::crossing,
         residuals: None,
     },
     Verb {

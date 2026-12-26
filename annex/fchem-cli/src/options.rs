@@ -103,6 +103,9 @@ pub(crate) fn explained(path: &[&str]) -> &'static [&'static str] {
             "--plan PLAN (your own measurement plan; default: a copy of data/journeys/j-b-02-coating-refusal/protocols.toml that is built in)",
             "--kelvin (confirms that tests below 200 K were that cold. Without it, a question that only they clear is refused, since they could be in °C)",
         ],
+        ["durability", "crossing"] => &[
+            "FILE (required; the parts, their inspections and the share that had failed. This help shows the layout; - reads it from standard input)",
+        ],
         ["tack", "trace"] => &[
             "TRACE (required; force and position of one pull-off; - reads it from standard input)",
             PRODUCT,

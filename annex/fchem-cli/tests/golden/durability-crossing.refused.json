@@ -1,0 +1,2 @@
+{"args":["durability","crossing","--no-such-flag"],"claim_class":"Refused","blake3":"b9a9592ae00fbb9c30b944b60d5c4c60d825e6107054138c419700d72732550e"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem durability crossing FILE|-. To start a document, copy annex/fchem-durability/examples/inputs/tack-crossing.exposure. `fchem durability crossing --help` explains its lines.","proposed":true,"what":"unknown option --no-such-flag"}}

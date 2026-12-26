@@ -2443,7 +2443,7 @@ fn the_help_at_a_terminal_lists_every_option() {
         options > 400,
         "only {options} options in the help of all verbs"
     );
-    assert_eq!(layouts, 4, "documents that are read as an input file");
+    assert_eq!(layouts, 5, "documents that are read as an input file");
 }
 
 /// The options in `text`.

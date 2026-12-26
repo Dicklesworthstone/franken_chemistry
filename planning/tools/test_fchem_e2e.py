@@ -91,7 +91,7 @@ class Driver(unittest.TestCase):
                  "screen-melting summary catalog-query "
                  "decide-touch-contact cooler decide-touch-recharge meso-touch decide-touch-joint meso-foam "
                  "meso-coupled-recharge meso-foam-coupled-recharge compare-index "
-                 "durability-screen compare-sol network-gel-range tack-trace tack-panel blend migrate-recipe migrate-recipe-history film score")
+                 "durability-screen compare-sol network-gel-range tack-trace tack-panel durability-crossing blend migrate-recipe migrate-recipe-history film score")
         actual = {}
         for line in check.stdout.splitlines()[1:-1]:
             group, exe, *args = shlex.split(line)
@@ -160,7 +160,7 @@ print(rev, runner.log_path(root, rev).name)
             swapped[a], swapped[b] = swapped[b], swapped[a]
             with self.subTest(swap=group), self.assertRaisesRegex(ValueError, group):
                 e2e.coverage(swapped, self.verbs, self.docs)
-        self.assertEqual([counts[name] for name in ("root", "annex", "transcript", "args")], [6, 39, 6, 5])
+        self.assertEqual([counts[name] for name in ("root", "annex", "transcript", "args")], [6, 40, 6, 5])
         self.assertGreaterEqual(counts["verb"], 28)
 
     @staticmethod

@@ -351,6 +351,10 @@ the caller already holds and open no file. `cli::probe_tack` and
 `cli::tack_panel` turn the answer into the JSON record; the examples
 `probe_tack` and `coating_crossing` call them.
 
+`cli::coating_crossing::CrossingQuestion` reads the other document of that
+example, a failure law with the question asked about it. `fchem durability
+crossing` answers the same document.
+
 - A document holds at most 1 MiB and 16,384 samples. A schedule and its
   withdrawals together hold at most 16 MiB, 4,096 visits and 256 inspections.
   The commands stop reading one byte past a limit.

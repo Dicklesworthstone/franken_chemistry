@@ -13,18 +13,51 @@ use super::{outcome, read_text, string, tack_panel};
 use crate::tack_documents::MAX_DOCUMENT_BYTES;
 use crate::tack_documents::panel::{number, take};
 
-fn rationals(text: &str) -> Result<Vec<Rational>> {
+/// The question of a crossing document, with the failure law it is asked about.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CrossingQuestion<'a> {
+    pub population: &'a str,
+    pub exposure_protocol: &'a str,
+    pub endpoint_contract: &'a str,
+    pub failure_definition: &'a str,
+    pub law_source: &'a str,
+    pub event: FailureEvent,
+    pub rule: InspectionRule,
+    pub schedule: FailureSchedule,
+    pub horizon_s: Rational,
+    /// `answer=point`: refuse bounds that differ.
+    pub one_value: bool,
+}
+
+fn rationals(text: &str, name: &str) -> Result<Vec<Rational>> {
     let mut values = Vec::new();
     for raw in text.split(',') {
         if values.len() == MAX_CHECKPOINTS {
-            return Err(path_refusal("too many checkpoint values"));
+            return Err(path_refusal(format!("too many values for {name}")));
         }
-        values.push(number(raw.trim(), "checkpoint value")?);
+        values.push(number(raw.trim(), name)?);
     }
     Ok(values)
 }
 
-fn report(document: &str) -> Result<String> {
+impl<'a> CrossingQuestion<'a> {
+    /// Read a document of `name=value` lines. The numbers are checked against each other only by `answer`.
+    pub fn read(document: &'a str) -> Result<Self> {
+        read(document)
+    }
+
+    /// The probability of the event, or its bounds.
+    pub fn answer(&self) -> Result<RationalInterval> {
+        let (law, event, rule) = (&self.schedule, self.event, self.rule);
+        if self.one_value {
+            let value = law.point_probability(event, rule, self.horizon_s)?;
+            return Ok(RationalInterval::point(value));
+        }
+        law.probability(event, rule, self.horizon_s)
+    }
+}
+
+fn read(document: &str) -> Result<CrossingQuestion<'_>> {
     if document.len() > MAX_DOCUMENT_BYTES {
         return Err(path_refusal("crossing document exceeds 1 MiB"));
     }
@@ -72,8 +105,7 @@ fn report(document: &str) -> Result<String> {
             ));
         }
     }
-    let event_name = take(&mut fields, "event")?;
-    let event = match event_name {
+    let event = match take(&mut fields, "event")? {
         "first" => FailureEvent::First,
         "terminal" => FailureEvent::Terminal,
         "persistent" => FailureEvent::Persistent {
@@ -81,8 +113,7 @@ fn report(document: &str) -> Result<String> {
         },
         _ => return Err(path_refusal("event must be first, terminal or persistent")),
     };
-    let rule_name = take(&mut fields, "rule")?;
-    let rule = match rule_name {
+    let rule = match take(&mut fields, "rule")? {
         "discrete" => InspectionRule::Discrete,
         "continuous" => InspectionRule::Continuous,
         _ => return Err(path_refusal("rule must be discrete or continuous")),
@@ -92,13 +123,13 @@ fn report(document: &str) -> Result<String> {
         "false" => false,
         _ => return Err(path_refusal("absorbing must be true or false")),
     };
-    let times_s = rationals(take(&mut fields, "times_s")?)?;
+    let times_s = rationals(take(&mut fields, "times_s")?, "times_s")?;
     let horizon_s = number(take(&mut fields, "horizon_s")?, "horizon_s")?;
     let maximum_horizon_s = number(take(&mut fields, "maximum_horizon_s")?, "maximum_horizon_s")?;
-    let law_name = take(&mut fields, "law")?;
-    let law = match law_name {
+    let law = match take(&mut fields, "law")? {
         "marginals" if paths.is_empty() => {
-            FailureLaw::Marginals(rationals(take(&mut fields, "probabilities")?)?)
+            let shares = take(&mut fields, "probabilities")?;
+            FailureLaw::Marginals(rationals(shares, "probabilities")?)
         }
         "weighted-inspections" => FailureLaw::WeightedInspections(paths),
         _ => {
@@ -117,12 +148,29 @@ fn report(document: &str) -> Result<String> {
         absorbing,
         law,
     };
-    let support = match requested {
-        "support" => schedule.probability(event, rule, horizon_s)?,
-        "point" => RationalInterval::point(schedule.point_probability(event, rule, horizon_s)?),
+    let one_value = match requested {
+        "support" => false,
+        "point" => true,
         _ => return Err(path_refusal("answer must be support or point")),
     };
-    let dwell = match event {
+    Ok(CrossingQuestion {
+        population,
+        exposure_protocol: exposure,
+        endpoint_contract: endpoint,
+        failure_definition: failure,
+        law_source: source,
+        event,
+        rule,
+        schedule,
+        horizon_s,
+        one_value,
+    })
+}
+
+fn report(document: &str) -> Result<String> {
+    let question = CrossingQuestion::read(document)?;
+    let support = question.answer()?;
+    let dwell = match question.event {
         FailureEvent::Persistent { dwell_s } => string(&dwell_s.to_string()),
         _ => String::from("null"),
     };
@@ -135,19 +183,29 @@ fn report(document: &str) -> Result<String> {
             "\"failure_probability\":{{\"lo\":\"{}\",\"hi\":\"{}\"}},",
             "\"authority\":\"unadmitted\",\"grants\":[],\"input_document\":{}}}"
         ),
-        string(population),
-        string(exposure),
-        string(endpoint),
-        string(failure),
-        string(source),
-        string(event_name),
-        string(rule_name),
-        absorbing,
-        horizon_s,
-        string(law_name),
-        maximum_horizon_s,
+        string(question.population),
+        string(question.exposure_protocol),
+        string(question.endpoint_contract),
+        string(question.failure_definition),
+        string(question.law_source),
+        string(question.event.name()),
+        string(match question.rule {
+            InspectionRule::Discrete => "discrete",
+            InspectionRule::Continuous => "continuous",
+        }),
+        question.schedule.absorbing,
+        question.horizon_s,
+        string(match question.schedule.law {
+            FailureLaw::Marginals(_) => "marginals",
+            FailureLaw::WeightedInspections(_) => "weighted-inspections",
+        }),
+        question.schedule.maximum_horizon_s,
         dwell,
-        string(requested),
+        string(if question.one_value {
+            "point"
+        } else {
+            "support"
+        }),
         support.lo(),
         support.hi(),
         string(document),

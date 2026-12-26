@@ -77,6 +77,7 @@ fn commands() -> Vec<Vec<String>> {
         "explain SAVED.json".to_owned(),
         "replay SAVED.json".to_owned(),
         "decide touch joint CARRIED.toml --screen SCREEN.json".to_owned(),
+        format!("durability crossing {tack}/tack-crossing.exposure"),
         format!("tack trace {tack}/withdrawal.tack"),
         format!("tack panel {tack}/tack-panel/panel.exposure {tack}/tack-panel/a-wet.tack {tack}/tack-panel/a-dry.tack {tack}/tack-panel/b-wet.tack"),
     ]

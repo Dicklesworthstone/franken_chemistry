@@ -334,6 +334,8 @@ The `coating_crossing` command evaluates an authored failure law for a named end
 cargo run --locked --manifest-path annex/Cargo.toml -p fchem-durability --example coating_crossing -- annex/fchem-durability/examples/inputs/tack-crossing.exposure
 ```
 
+`fchem durability crossing FILE` reads the same document. It also names the line that is wrong and says what would narrow the bounds.
+
 The example's two inspection states each have failure probability 0.10. Its explicit joint law yields 0.19 for `event=first`, 0.10 for `event=terminal`, and 0.01 for `event=persistent` with `dwell_s=10`. A `path=weight,bits` row gives the probability of an entire trajectory. Each bit records failure (1) or survival (0) at the corresponding inspection. Weights must be positive and sum to one. Weighted inspections require the discrete rule.
 
 To use failed-state marginals alone, replace the law and path rows with
