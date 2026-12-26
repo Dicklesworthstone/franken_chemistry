@@ -541,6 +541,7 @@ fchem migrate recipe-history --film-basis retained-batch 'made up: nothing evapo
 ```
 
 [`coating-in-use.args`](fchem-cli/examples/cases/coating-in-use.args) holds this command and explains its options.
+You can also write small numbers with an exponent: `1e-17` is the same as `1/100000000000000000`.
 
 `--select` picks one case from the ranges. `most` takes the largest amount that the cure can leave loose, which is 4.69 g
 here, and `least` the smallest. The foil is as thick as the film and holds the loose part as well as the film does, so it

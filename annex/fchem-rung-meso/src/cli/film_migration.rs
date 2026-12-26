@@ -456,6 +456,10 @@ fn prepare_input(
     )?;
     let problem = FilmProblem::from_inventory(&inventory, geometry, selected, external)?;
     let control = controls.ok_or_else(|| missing("--time-control"))?;
+    if with_history {
+        // The film can take seconds to calculate. A wrong word after --history is refused first.
+        super::film_history::parse_actions(&arguments[boundary + 1..])?;
+    }
     let evolved = evolve(&problem, time.ok_or_else(|| missing("--time-s"))?, &control)?;
     Ok((evolved, control, boundary))
 }

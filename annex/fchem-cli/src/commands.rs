@@ -530,23 +530,50 @@ fn as_verb(args: &[String], answer: String, program: &str, verb: &str) -> String
 
 /// Run a verb. Many of these commands have one refusal for everything that they cannot use, and it speaks of the recipe. If
 /// the command line is what is wrong, say that instead. This looks only at runs that were refused, so it stops none.
-pub(crate) fn answer(verb: &Verb, args: &[String], sources: &Sources) -> Outcome {
+pub(crate) fn answer(verb: &Verb, typed: &[String], sources: &Sources) -> Outcome {
     if verb.path[0] == "formula"
-        && let Some((what, fix)) = args.iter().find_map(|word| two_readings(word))
+        && let Some((what, fix)) = typed.iter().find_map(|word| two_readings(word))
     {
         return Err(Refused::typed("FCHEM-ID-FORMULA-SYNTAX", what, fix));
     }
-    let mut refused = match (verb.run)(args, sources) {
-        Err(refused) if refused.exit == 2 => refused,
-        done => return done,
+    let mut args = typed.to_vec();
+    let refused = loop {
+        let refused = match (verb.run)(&args, sources) {
+            Err(refused) if refused.exit == 2 => refused,
+            Err(refused) => break refused,
+            done => return done,
+        };
+        match unread_exponent(verb, &args, sources, &refused.what) {
+            Some((at, number)) if number.parse::<Rational>().is_err() => {
+                break Refused::typed(
+                    "FCHEM-NUM-OVERFLOW",
+                    format!("{:?} needs more digits than an exact number has", args[at]),
+                    "An exact number can have about 38 digits, so 1e-38 is still possible. Check the exponent.",
+                );
+            }
+            Some((at, number)) => args[at] = number,
+            None => break explained(verb, &args, typed, sources, refused),
+        }
     };
+    Err(refused)
+}
+
+/// A refusal with what is wrong on the command line, if that is why the run was refused. `typed` is `args` before any number
+/// with an exponent was written out.
+fn explained(
+    verb: &Verb,
+    args: &[String],
+    typed: &[String],
+    sources: &Sources,
+    mut refused: Refused,
+) -> Refused {
     if let Some(what) = mistyped(verb, args) {
         let path = verb.path.join(" ");
         let fix = format!(
             "`fchem {path} --help` lists every option. Usage: {}",
             verb.usage
         );
-        return Err(Refused::usage(what, fix));
+        return Refused::usage(what, fix);
     }
     let unread = [
         "the cycle number of --class ",
@@ -560,18 +587,18 @@ pub(crate) fn answer(verb: &Verb, args: &[String], sources: &Sources) -> Outcome
         if refused.what.starts_with("functionality ") {
             fix.insert_str(0, "An average such as 2.7 is a mixture. Give each part of it with --functionality-mixture. ");
         }
-        return Err(Refused::usage(refused.what, fix));
+        return Refused::usage(refused.what, fix);
     }
     if let Some(what) = unread_number(verb, args, sources, &refused.what) {
         let fix = format!(
-            "Write a number like 54.5, -3 or 1/3, without a unit, an exponent, a percent sign or a comma. Usage: {}",
+            "Write a number like 54.5, -3, 1/3 or 1e-15, with at most 38 digits, without a unit, a percent sign or a comma. Usage: {}",
             verb.usage
         );
-        return Err(Refused::usage(what, fix));
+        return Refused::usage(what, fix);
     }
     if refused.what == SWAPPED {
-        let (what, fix) = swapped(verb, args, sources);
-        return Err(Refused::usage(what, format!("{fix} Usage: {}", verb.usage)));
+        let (what, fix) = swapped(verb, args, typed, sources);
+        return Refused::usage(what, format!("{fix} Usage: {}", verb.usage));
     }
     // The formula reader counts bytes in a word, but does not say in which.
     if refused.what.starts_with("formula byte ") {
@@ -596,7 +623,7 @@ pub(crate) fn answer(verb: &Verb, args: &[String], sources: &Sources) -> Outcome
             refused.fix += " \"Write your own recipe\" in annex/README.md lists the fields.";
         }
     }
-    Err(refused)
+    refused
 }
 
 /// An ion that people write one way and the formula reader reads another way. It takes the sign first: `Ca+2`. So `Ca2+` is
@@ -757,6 +784,68 @@ fn stumbles<'a>(
     })
 }
 
+/// The number at which the reader stopped, if it has an exponent: its place, and the same number written out in full.
+///
+/// Every trial has the fault that stopped the reader, or 1/0 in its place, so none of them gives an answer or writes a file.
+/// A source or a lot can be called `5E12`. The reader does not want a number there and so does not stumble over 1/0.
+fn unread_exponent(
+    verb: &Verb,
+    args: &[String],
+    sources: &Sources,
+    why: &str,
+) -> Option<(usize, String)> {
+    if why == ZERO_BELOW || !UNREAD.contains(&why) {
+        return None;
+    }
+    let files = file_positions(verb, args);
+    let words = args.iter().enumerate();
+    words
+        .filter(|(at, _)| !files.contains(at))
+        .find_map(|(at, word)| {
+            let number = in_full(word)?;
+            let mut tried = args.to_vec();
+            "1/0".clone_into(&mut tried[at]);
+            let refused = (verb.run)(&tried, sources).err()?;
+            (refused.what == ZERO_BELOW).then_some((at, number))
+        })
+}
+
+/// A number with an exponent, written out: `1e-15` as `0.000000000000001`. `None` for any other word.
+pub(crate) fn in_full(word: &str) -> Option<String> {
+    let (number, power) = word.split_once(['e', 'E'])?;
+    let power: i32 = power.parse().ok()?;
+    let unsigned = number.trim_start_matches(['+', '-']);
+    let sign = &number[..number.len() - unsigned.len()];
+    let (whole, part) = match unsigned.split_once('.') {
+        Some((_, "")) => return None,
+        Some(parts) => parts,
+        None => (unsigned, ""),
+    };
+    let digits = [whole, part].concat();
+    // An exact number has at most 39 digits. The reader says so, but it takes no word of any length.
+    if whole.is_empty()
+        || sign.len() > 1
+        || digits.len() > 99
+        || power.unsigned_abs() > 99
+        || !digits.bytes().all(|b| b.is_ascii_digit())
+    {
+        return None;
+    }
+    // Where the point goes, counted from the first digit.
+    let point = i32::try_from(whole.len()).ok()? + power;
+    let zeros = |count: usize| "0".repeat(count);
+    Some(match usize::try_from(point) {
+        Ok(point) if point >= digits.len() => {
+            format!("{sign}{digits}{}", zeros(point - digits.len()))
+        }
+        Ok(point) if point > 0 => format!("{sign}{}.{}", &digits[..point], &digits[point..]),
+        _ => format!(
+            "{sign}0.{}{digits}",
+            zeros(usize::try_from(point.unsigned_abs()).ok()?)
+        ),
+    })
+}
+
 /// Which number on the command line could not be read.
 fn unread_number(verb: &Verb, args: &[String], sources: &Sources, why: &str) -> Option<String> {
     if !UNREAD.contains(&why) {
@@ -780,8 +869,9 @@ const SWAPPED: &str = "interval lower endpoint exceeds upper endpoint";
 /// Where a range with its higher end first may be on the command line: two neighbouring numbers, or one word that holds
 /// both ends, as in `mpcm=245,215` or `0.5..0.3`. Each is swapped in turn, and one is named when its swap stops the run
 /// from saying `SWAPPED`. A swap may make a run calculate, or refuse for another reason, so a place that is no range can
-/// be named too: then all are named. If none is, the range is in a file, or more than one range is swapped.
-fn swapped(verb: &Verb, args: &[String], sources: &Sources) -> (String, String) {
+/// be named too: then all are named. If none is, the range is in a file, or more than one range is swapped. The numbers are
+/// quoted from `typed`, so 1e-15 is not shown as `args` has it, written out.
+fn swapped(verb: &Verb, args: &[String], typed: &[String], sources: &Sources) -> (String, String) {
     let files = file_positions(verb, args);
     let number = |at: usize| {
         if files.contains(&at) {
@@ -794,42 +884,34 @@ fn swapped(verb: &Verb, args: &[String], sources: &Sources) -> (String, String) 
         let option = args[..at].iter().rfind(|word| word.starts_with("--"));
         option.map_or(String::new(), |option| format!(" after {option}"))
     };
-    // What was typed, where, and the command line with it swapped.
-    let mut places: Vec<(String, String, Vec<String>)> = Vec::new();
+    // What was typed, where, the same the right way round, and the command line with it swapped.
+    let mut places: Vec<(String, String, String, Vec<String>)> = Vec::new();
     for at in 0..args.len() {
         if at > 0 && matches!((number(at - 1), number(at)), (Some(lo), Some(hi)) if lo > hi) {
             let mut tried = args.to_vec();
             tried.swap(at - 1, at);
-            let typed = format!("{} {}", args[at - 1], args[at]);
-            places.push((typed, after(at - 1), tried));
+            let [high, low] = [&typed[at - 1], &typed[at]];
+            let (wrong, right) = (format!("{high} {low}"), format!("{low} {high}"));
+            places.push((wrong, after(at - 1), right, tried));
         }
         if !files.contains(&at)
             && let Some(word) = swapped_word(&args[at])
         {
             let mut tried = args.to_vec();
-            tried[at] = word;
-            places.push((args[at].clone(), after(at), tried));
+            tried[at].clone_from(&word);
+            places.push((args[at].clone(), after(at), word, tried));
         }
     }
-    let clears = |place: &&(String, String, Vec<String>)| {
-        let refused = (verb.run)(&place.2, sources).err();
+    let clears = |place: &&(String, String, String, Vec<String>)| {
+        let refused = (verb.run)(&place.3, sources).err();
         !refused.is_some_and(|refused| refused.what == SWAPPED)
     };
     let fix = "Write every range with its lower end first.".to_owned();
     match places.iter().filter(clears).collect::<Vec<_>>()[..] {
-        [(typed, at, tried)] => {
-            let written = tried
-                .iter()
-                .zip(args)
-                .filter(|(new, old)| new != old)
-                .map(|(new, _)| &new[..])
-                .collect::<Vec<_>>()
-                .join(" ");
-            (
-                format!("the range \"{typed}\"{at} has its lower end last"),
-                format!("Write the lower end first: {written}."),
-            )
-        }
+        [(wrong, at, right, _)] => (
+            format!("the range \"{wrong}\"{at} has its lower end last"),
+            format!("Write the lower end first: {right}."),
+        ),
         [] if places.is_empty() && !files.is_empty() => (
             "a range in an input file has its lower end above its upper end".to_owned(),
             fix,
@@ -843,7 +925,7 @@ fn swapped(verb: &Verb, args: &[String], sources: &Sources) -> (String, String) 
                 "a range has its lower end last; it is one of {}",
                 several
                     .iter()
-                    .map(|(typed, at, _)| format!("\"{typed}\"{at}"))
+                    .map(|(wrong, at, ..)| format!("\"{wrong}\"{at}"))
                     .collect::<Vec<_>>()
                     .join(", ")
             ),
@@ -950,7 +1032,11 @@ pub(crate) fn reaction_residuals(args: &[String], _payload: &Value) -> Option<[f
     };
     let terms: Option<Vec<_>> = pairs
         .iter()
-        .map(|[coefficient, formula]| Some((coefficient.parse().ok()?, formula.as_str())))
+        .map(|[coefficient, formula]| {
+            let number = in_full(coefficient);
+            let number = number.as_deref().unwrap_or(coefficient);
+            Some((number.parse().ok()?, formula.as_str()))
+        })
         .collect();
     imbalance(&terms?)
 }

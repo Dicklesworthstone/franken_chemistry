@@ -372,8 +372,10 @@ the digest of that version.
   and `SO42-` with 42 oxygen atoms. The CLI also flags `FeCl2+` and `Cl6Pt2-`. It accepts common spellings such as
   `NO3-`, `I3-`, `H3+` and `C10H22+`. This notation check cannot establish which ions exist. A formula in a ledger
   file goes to the library unchanged.
-- A number on the command line that cannot be read is a usage error, exit 1, and the answer names the word. Exponents,
-  units, percent signs and commas are not read. In a weighing record the answer names the value and its field, with exit 2.
+- A number on the command line that cannot be read is a usage error, exit 1, and the answer names the word. Units, percent
+  signs and commas are not read. An exponent is read exactly: `1e-15` is the same number as `1/1000000000000000`. Input
+  files, words with a name or a second number such as `mpcm=215,245`, counts such as `--cells`, and `decide touch` take no
+  exponent for an exact number. In a weighing record the answer names the value and its field, with exit 2.
 - A weighing record that names another recipe is refused with both identities. The answer does not offer the identity of
   the recipe file at hand, because the batch was not weighed by it.
 - Some commands and the readers of packs and journeys open paths themselves. They get a private copy in the folder for

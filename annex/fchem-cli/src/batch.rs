@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 
 use fchem_elements::Rational;
 
+use crate::commands::in_full;
 use crate::envelope::{FEWER_DIGITS, Outcome, Refused};
 use crate::json::Value;
 
@@ -14,7 +15,8 @@ pub(crate) const OPTION: &str = "--batch-g";
 
 /// The batch size that stands after the option.
 pub(crate) fn size(grams: &str) -> Result<Rational, Refused> {
-    match grams.parse::<Rational>() {
+    let number = in_full(grams);
+    match number.as_deref().unwrap_or(grams).parse::<Rational>() {
         Ok(size) if size > Rational::ZERO => Ok(size),
         _ => Err(Refused::usage(
             format!("{OPTION} needs a number above zero, not {grams:?}"),

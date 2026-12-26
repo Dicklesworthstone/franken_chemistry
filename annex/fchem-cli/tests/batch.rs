@@ -271,7 +271,7 @@ fn a_batch_weighed_by_these_grams_passes_the_check() {
 #[test]
 fn a_size_that_is_no_size_is_refused() {
     let mut lines = Vec::new();
-    for size in ["0", "-5", "500 g", "", "1e3", "much", "1/0"] {
+    for size in ["0", "-5", "500 g", "", "1e", "1e3 g", "much", "1/0"] {
         let ran = fchem(&["formulate", "recipe", FOAM, "--batch-g", size]);
         assert_eq!((ran.exit, ran.code()), (1, "FCHEM-IO-SCHEMA-INVALID"));
         let what = ran.text("refusal.what").unwrap();
