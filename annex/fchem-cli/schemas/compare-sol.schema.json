@@ -101,6 +101,7 @@
        "model",
        "declared_functionality",
        "not_in_the_network",
+       "dry_film",
        "assumptions"
       ],
       "properties": {
@@ -448,6 +449,140 @@
           "additionalProperties": {
            "type": "number"
           }
+         }
+        }
+       },
+       "dry_film": {
+        "description": "How much of each film is loose when everything volatile has evaporated.",
+        "type": "object",
+        "required": [
+         "loose_share",
+         "more_in",
+         "additives",
+         "solids",
+         "evaporated",
+         "counted"
+        ],
+        "properties": {
+         "loose_share": {
+          "type": "object",
+          "required": [
+           "A",
+           "B",
+           "unit"
+          ],
+          "properties": {
+           "A": {
+             "type": "object",
+             "required": [
+              "lo",
+              "hi"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              }
+             }
+            },
+           "B": {
+             "type": "object",
+             "required": [
+              "lo",
+              "hi"
+             ],
+             "properties": {
+              "lo": {
+               "type": "string"
+              },
+              "hi": {
+               "type": "string"
+              }
+             }
+            },
+           "unit": {
+            "const": "mass fraction of the dry film"
+           }
+          }
+         },
+         "more_in": {
+          "description": "The recipe whose range lies above the other one, or null if the two ranges overlap. Lots that both batches share do not narrow the ranges.",
+          "enum": [
+           "A",
+           "B",
+           null
+          ]
+         },
+         "additives": {
+          "description": "The share of each additive without reactive groups. All of it is loose.",
+          "type": "object",
+          "required": [
+           "A",
+           "B"
+          ],
+          "properties": {
+           "A": {
+            "type": "object",
+            "additionalProperties": {
+             "type": "string"
+            }
+           },
+           "B": {
+            "type": "object",
+            "additionalProperties": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "solids": {
+          "description": "The share of each filler, capsule and matrix. It is in the film, and a network holds it.",
+          "type": "object",
+          "required": [
+           "A",
+           "B"
+          ],
+          "properties": {
+           "A": {
+            "type": "object",
+            "additionalProperties": {
+             "type": "string"
+            }
+           },
+           "B": {
+            "type": "object",
+            "additionalProperties": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "evaporated": {
+          "description": "The mass of each volatile ingredient divided by that of the dry film. It is not in the film.",
+          "type": "object",
+          "required": [
+           "A",
+           "B"
+          ],
+          "properties": {
+           "A": {
+            "type": "object",
+            "additionalProperties": {
+             "type": "string"
+            }
+           },
+           "B": {
+            "type": "object",
+            "additionalProperties": {
+             "type": "string"
+            }
+           }
+          }
+         },
+         "counted": {
+          "type": "string"
          }
         }
        },

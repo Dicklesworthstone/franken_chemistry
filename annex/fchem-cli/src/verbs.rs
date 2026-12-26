@@ -172,7 +172,7 @@ const MIGRATE: Explicits = Explicits {
 };
 
 const MIGRATE_RECIPE: Explicits = Explicits {
-    population: "the one batch the recipe describes, all of it in one film",
+    population: "the one batch the recipe describes, in one film, without what is declared to have evaporated",
     protocol: "a declared conversion and declared diffusion coefficients, not measured ones",
     regime: "equal reactivity, random A-B bonds, no loops; one sealed face, and one face where everything that arrives is taken up; no swelling, evaporation or reaction",
     uncertainty: "the stated ranges and the rounding; the error of the models is not estimated",
@@ -180,7 +180,7 @@ const MIGRATE_RECIPE: Explicits = Explicits {
 };
 
 const MIGRATE_HISTORY: Explicits = Explicits {
-    population: "the one batch the recipe describes, all of it in one film",
+    population: "the one batch the recipe describes, in one film, without what is declared to have evaporated",
     protocol: "a declared conversion, and for each loose substance one chosen mass and diffusion coefficient; none of them measured",
     regime: "equal reactivity, random A-B bonds, no loops; an even film that neither swells nor reacts, and the declared surroundings on both faces",
     uncertainty: "the history follows one chosen case, and the ranges from the recipe stand beside it; local time-step errors and a 2N Richardson spatial grid-error estimate are reported, while the error of the physical model is not estimated",
@@ -361,6 +361,8 @@ const SOL_SHOWS: &[&str] = &[
     "advice",
     "ranges",
     "difference.bounds",
+    "dry_film.loose_share",
+    "dry_film.additives",
     "assays",
     "witnesses",
 ];
@@ -1121,6 +1123,8 @@ pub const VERBS: &[Verb] = &[
             "transport.species[id, initial_mass, fraction_transferred, transferred_mass]",
             "mobile_inventory.feasible_chemical_sol_mass",
             "physical_binding.batch_mass",
+            "physical_binding.evaporated[slot, mass, source]",
+            "physical_binding.film_mass",
             "film_density",
             "network.regime",
             "network.scission.status",

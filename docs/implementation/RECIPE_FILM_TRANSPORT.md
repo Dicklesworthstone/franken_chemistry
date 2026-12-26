@@ -66,7 +66,8 @@ transport scales are numerical integration fixtures, not suggested material para
 
 The command has three sections, in this order:
 
-1. Recipe-derived inventory declarations: `--film-basis retained-batch SOURCE`,
+1. Recipe-derived inventory declarations: `--film-basis retained-batch SOURCE` (or `dried-batch SOURCE` with
+   `--evaporated SLOT SOURCE` for each ingredient that has left completely, such as a solvent),
    `--inventory-source SOURCE`, network conversion/functionality/equivalent selections, optional
    `--scission` with `--scission-model uniform-independent-ab`, and complete mobile-bin declarations.
 2. `--bound-pu --recipe FILE` followed by the physical binding options. Ratio recipes require
@@ -77,7 +78,7 @@ The command has three sections, in this order:
 Before `--film`, `--network-bin` maps each generated precursor population to an explicitly declared
 transport pseudobin. Non-network recipe ingredients require their existing `--excluded-bin` and/or
 `--immobile-remainder` accounting. Optional water participation keeps its original model and mass
-premises. The entire initially retained recipe batch owns the film mass.
+premises. The recipe batch, without what has evaporated, owns the film mass.
 
 After `--film`, `--select ID TOTAL_MASS_KG D_M2_S SOURCE` chooses a uniform initial profile and a
 diffusivity inside the original supports. Every active bin requires a selection, `--stable-gamma`,
@@ -112,7 +113,7 @@ The top-level schema is `fchem.recipe-film-migration.v1`. It retains:
 - `film_transport`, the existing `fchem.film-migration.v1` report: initial selected profiles,
   unchanged inventory supports, fixed geometry, diffusion and Gamma premises, finite receivers,
   final cell masses, signed face transfers, and numerical/conservation diagnostics.
-- `film_density`: the whole retained batch divided by area × thickness, in kg/m³. Arithmetic on the
+- `film_density`: the initial film mass divided by area × thickness, in kg/m³. Arithmetic on the
   inputs, to compare with a datasheet, not a predicted density.
 - Original argument sections and explicit scope limits. Every model record remains Estimated and
   unadmitted, with an empty grants list.

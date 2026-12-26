@@ -320,6 +320,141 @@ fn the_first_contact_agrees_with_migrate_recipe() {
     assert_valid(&lines);
 }
 
+/// Two days under a cloth for the coating of the plan (§31.5), from the recipe file `file`.
+fn plan_coating(file: &str) -> Vec<String> {
+    const D: &str = "1/1000000000000000";
+    let slots = [
+        ("polyester_diol", "2"),
+        ("triol", "3"),
+        ("hdi_trimer", "3"),
+        ("water", ""),
+    ];
+    let mut all = "--film-basis|retained-batch|made up|--inventory-source|the recipe and the cure\
+        |--select-nominals|--conversion|0.9|0.95|illustrative|made up|--water-network|bifunctional-linker\
+        |--diffusion-semantics|fick-mutual|polymer|mass-per-current-volume\
+        |--immobile-remainder|catalyst|made up: stays"
+        .to_owned();
+    for (slot, groups) in slots {
+        if groups.is_empty() {
+            all += "|--water-bin";
+        } else {
+            all +=
+                &format!("|--functionality|{slot}|{groups}|made up|--network-bin|{slot}|{groups}");
+        }
+        all += &format!(
+            "|loose-{slot}|{D}|{D}|illustrative|made up|--bin-support|loose-{slot}|290|310|0|100|cured|made up\
+            |--bin-assumption|loose-{slot}|whole molecules|no longer reacts"
+        );
+    }
+    all += &format!(
+        "|--bound-pu|--recipe|{file}|--residual-water-g|0|0|illustrative|made up|--exclude|catalyst|no groups\
+        |--film|--area-m2|2.2|--thickness-m|0.00005|--cells|16|--temperature-k|300|--state|cured\
+        |--geometry-source|made up|--fixed-domain|1|1|1|0|does not swell|--time-s|86400\
+        |--time-control|1|43200|0.001|1e-6|1e-12|1e-12|100000"
+    );
+    for (slot, _) in slots {
+        all += &format!(
+            "|--select|loose-{slot}|most|{D}|made up|--stable-gamma|loose-{slot}|1|1|illustrative|made up\
+            |--sealed|loose-{slot}|substrate|made up|--sink|loose-{slot}|top|counterface|made up"
+        );
+    }
+    all += "|--history|--advance|86400";
+    all.split('|').map(str::to_owned).collect()
+}
+
+/// What evaporated before the first contact is not in the film. The rest behaves as if the recipe had never had a solvent.
+#[test]
+fn a_solvent_that_has_evaporated_leaves_the_film() {
+    const PLAN: &str = "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml";
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let recipe = std::fs::read_to_string(root.join(PLAN)).unwrap();
+    let without: Vec<&str> = recipe
+        .lines()
+        .filter(|line| !line.contains("role = \"solvent\""))
+        .collect();
+    assert_eq!(without.len() + 1, recipe.lines().count());
+    let file = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("no-solvent-{}.toml", std::process::id()));
+    std::fs::write(&file, without.join("\n")).unwrap();
+
+    let plain = plan_coating(file.to_str().unwrap());
+    let plain: Vec<&str> = plain.iter().map(String::as_str).collect();
+    let mut dried = with(&plain, "--recipe", 1, PLAN);
+    dried = with(&dried, "--film-basis", 1, "dried-batch");
+    let at = place(&dried, "--film");
+    dried.splice(at..at, ["--exclude", "solvent", "no groups"]);
+    let at = place(&dried, "--bound-pu");
+    dried.splice(at..at, ["--evaporated", "solvent", "made up: dried"]);
+    let [dried, plain] = [dried, plain].map(|args| ask(&args));
+    for ran in [&dried, &plain] {
+        assert_eq!(ran.exit, 0, "{}", ran.line);
+    }
+    for field in [
+        "initial.film_transport",
+        "initial.film_density",
+        "initial.recipe_inventory.mobile_inventory",
+        "history",
+    ] {
+        let [dried, plain] = [&dried, &plain].map(|ran| ran.payload().at(field));
+        assert!(plain.is_some(), "{field}");
+        assert_eq!(dried, plain, "{field}");
+    }
+
+    let said = |ran: &Ran, field: &str| {
+        let field = format!("initial.recipe_inventory.{field}");
+        ran.payload()
+            .at(&field)
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+    };
+    let mass = |ran: &Ran, field: &str| {
+        let text = said(ran, &format!("physical_binding.{field}.lo")).unwrap();
+        let (over, under) = text.split_once('/').unwrap_or((&text, "1"));
+        over.parse::<f64>().unwrap() / under.parse::<f64>().unwrap()
+    };
+    // 80 g of polyols, 0.06 g of water, 0.05 g of catalyst, the trimer for index 105, and 40 g of solvent.
+    let groups = (70.0 * 112.0 + 10.0 * 330.0) / 56105.0 + 2.0 * 0.06 / 18.015;
+    let film = 80.11 + groups * 1.05 * 4201.7 / 21.8;
+    for (ran, field, expected) in [
+        (&dried, "batch_mass", film + 40.0),
+        (&dried, "film_mass", film / 1000.0),
+        (&dried, "evaporated.0.mass", 40.0),
+        (&plain, "batch_mass", film),
+        (&plain, "film_mass", film / 1000.0),
+    ] {
+        let found = mass(ran, field);
+        assert!(
+            (found - expected).abs() < 1e-9 * expected,
+            "{field}: {found} differs from {expected}"
+        );
+    }
+    let binding = "physical_binding";
+    for (ran, basis, slot, scope) in [
+        (
+            &dried,
+            "dried-batch",
+            Some("solvent"),
+            "declared to have left completely",
+        ),
+        (
+            &plain,
+            "retained-batch",
+            None,
+            "the full physical recipe batch defines",
+        ),
+    ] {
+        let film_basis = said(ran, &format!("{binding}.film_basis"));
+        assert_eq!(film_basis.as_deref(), Some(basis));
+        let gone = said(ran, &format!("{binding}.evaporated.0.slot"));
+        assert_eq!(gone.as_deref(), slot);
+        let first = said(ran, "scope_limits.0").unwrap();
+        assert!(first.contains(scope), "{scope}: {first}");
+    }
+    log(&dried, "a solvent that evaporated");
+    log(&plain, "the same film without a solvent");
+    assert_valid(&[dried.line, plain.line]);
+}
+
 #[test]
 fn after_a_long_time_equal_volumes_hold_equal_amounts() {
     // A coefficient at which everything is even within two hours, and the smallest amount that the cure can leave.

@@ -142,7 +142,7 @@
        "physical_binding": {
         "type": "object",
         "properties": {
-         "film_basis": {"type": "string"},
+         "film_basis": {"enum": ["retained-batch", "dried-batch"]},
          "mass_premise": {"type": "string"},
          "batch_mass": {
           "type": "object",
@@ -159,6 +159,23 @@
          "film_mass": {
           "type": "object",
           "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"type": "string"}}
+         },
+         "evaporated": {
+          "description": "Ingredients that are declared to have left before the film is calculated. Only with --film-basis dried-batch.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+           "type": "object",
+           "required": ["slot", "mass", "source"],
+           "properties": {
+            "slot": {"type": "string"},
+            "mass": {
+             "type": "object",
+             "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"type": "string"}}
+            },
+            "source": {"type": "string"}
+           }
+          }
          },
          "excluded_slots": {
           "type": "array",
@@ -537,7 +554,7 @@
         }
        },
        "film_density": {
-        "description": "The whole batch / (area x thickness). It follows from the inputs and predicts nothing. Compare it with the datasheet.",
+        "description": "The mass of the film / (area x thickness). It follows from the inputs and predicts nothing. Compare it with the datasheet.",
         "type": "object",
         "required": ["lo", "hi", "unit"],
         "properties": {"lo": {"type": "string"}, "hi": {"type": "string"}, "unit": {"const": "kg/m^3"}}

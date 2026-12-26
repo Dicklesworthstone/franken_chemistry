@@ -2059,6 +2059,188 @@ fn sharing_every_lot_does_not_settle_the_order_across_index_one() {
     );
 }
 
+/// A copy of the recipe file `path` with one more ingredient.
+fn also(path: &str, name: &str, slot: &str) -> String {
+    let recipe = std::fs::read_to_string(path).unwrap();
+    let water = "  { name = \"water\"";
+    assert_eq!(recipe.matches(water).count(), 1);
+    let file = Path::new(path).with_file_name(name);
+    std::fs::write(&file, recipe.replace(water, &format!("  {slot},\n{water}"))).unwrap();
+    file.to_str().unwrap().to_owned()
+}
+
+/// The loose share of a dry film that holds so many grams of reactive ingredients, of additives and of solids.
+fn loose_in(envelope: &Value, side: &str, [reactive, additive, solid]: [f64; 3]) {
+    let number = |path: String| text(envelope, &path).parse::<f64>().unwrap();
+    for (end, sign) in [("lo", -1.0), ("hi", 1.0)] {
+        let sol = number(format!("payload.ranges.{side}.{end}"));
+        let said = number(format!("payload.dry_film.loose_share.{side}.{end}"));
+        let exact = (sol * reactive + additive) / (reactive + additive + solid);
+        // Both numbers are rounded outwards to 0.0001, so they differ by less than a step.
+        let over = sign * (said - exact);
+        assert!(
+            (-1.01e-4..=1.01e-4).contains(&over),
+            "{side}.{end}: {said} differs from {exact}"
+        );
+    }
+}
+
+/// Nothing ties a plasticizer to the network, so all of it is loose, and the sol fraction does not show it.
+#[test]
+fn a_plasticizer_is_loose_and_a_filler_or_a_solvent_is_not() {
+    let dir = scratch("sol-additives");
+    let plain = coating(&dir, 400, 1);
+    let oil = "{ name = \"oil\", role = \"plasticizer\", smiles = \"CCCCOC(=O)CCCCC(=O)OCCCC\", amount = \"12\" }";
+    let oily = also(&plain, "oily.toml", oil);
+    let chalk = format!(
+        "{{ name = \"chalk\", role = \"filler\", {}, amount = \"30\" }}",
+        grade("chalk")
+    );
+    let filled = also(&plain, "filled.toml", &chalk);
+    let thinner =
+        "{ name = \"thinner\", role = \"solvent\", smiles = \"CCCCOC(C)=O\", amount = \"40\" }";
+    let thinned = also(&plain, "thinned.toml", thinner);
+
+    let cure = "0.95,0.99";
+    let ask = |a: &str, b: &str| sol(a, b, &LOTS, cure, true).0;
+    let said = ask(&plain, &oily);
+    // The networks are the same, and only the films differ.
+    assert_eq!(text(&said, "payload.verdict"), "equal");
+    assert_eq!(text(&said, "payload.dry_film.more_in"), "B");
+    assert_eq!(text(&said, "payload.dry_film.additives.B.oil"), "0.0895");
+    let none = said.at("payload.dry_film.additives.A").cloned();
+    assert_eq!(none, Some(Value::Object(Vec::new())));
+    loose_in(&said, "A", [122.1, 0.0, 0.0]);
+    loose_in(&said, "B", [122.1, 12.0, 0.0]);
+    let percent = |side: &str, end: &str| {
+        let share = text(&said, &format!("payload.dry_film.loose_share.{side}.{end}"));
+        format!("{:.2}", 100.0 * share.parse::<f64>().unwrap())
+    };
+    let sentence = format!(
+        " In the whole dry film, additives and fillers included, recipe B keeps more loose material: {} to {}% against {} to {}%.",
+        percent("B", "lo"),
+        percent("B", "hi"),
+        percent("A", "lo"),
+        percent("A", "hi")
+    );
+    let answer = text(&said, "payload.answer");
+    assert!(answer.ends_with(&sentence), "{sentence}: {answer}");
+    let swapped = ask(&oily, &plain);
+    assert_eq!(text(&swapped, "payload.dry_film.more_in"), "A");
+    assert!(text(&swapped, "payload.answer").contains("recipe A keeps more loose material"));
+
+    // A filler takes up a part of the film. Here the ranges overlap, so nothing is said about the order.
+    let said = ask(&plain, &filled);
+    assert_eq!(said.at("payload.dry_film.more_in"), Some(&Value::Null));
+    assert!(!text(&said, "payload.answer").contains("loose material"));
+    loose_in(&said, "B", [122.1, 0.0, 30.0]);
+    assert_eq!(text(&said, "payload.dry_film.solids.B.chalk"), "0.1972");
+    let most =
+        |side: &str| text(&said, &format!("payload.dry_film.loose_share.{side}.hi")).to_owned();
+    assert!(most("B") < most("A"), "{} {}", most("B"), most("A"));
+
+    // A solvent is gone and changes no share.
+    let said = ask(&plain, &thinned);
+    let shares = ["A", "B"].map(|side| said.at(&format!("payload.dry_film.loose_share.{side}")));
+    assert!(shares[0].is_some() && shares[0] == shares[1], "{shares:?}");
+    // 40 g beside a dry film of 122.1 g.
+    let gone = "payload.dry_film.evaporated.B.thinner";
+    assert_eq!(text(&said, gone), "0.3276");
+    loose_in(&said, "B", [122.1, 0.0, 0.0]);
+
+    // The networks alone can settle it too.
+    let [well, badly] = ["A:0.99,1", "B:0.8,0.85"];
+    let cured = [&COATING[..], &["--conversion", well, "--conversion", badly]].concat();
+    let line = json_of(&["compare", "sol", &plain, &filled], &cured);
+    let said = parsed(&line);
+    assert_eq!(text(&said, "payload.verdict"), "B_higher");
+    assert_eq!(text(&said, "payload.dry_film.more_in"), "B");
+    let answer = text(&said, "payload.answer");
+    assert!(
+        answer.contains(" recipe B keeps more loose material"),
+        "{answer}"
+    );
+    loose_in(&said, "B", [122.1, 0.0, 30.0]);
+
+    // Without a network nothing holds the filler, so both films are loose as a whole.
+    let said = sol(&plain, &filled, &LOTS, "0.3,0.3", true).0;
+    for side in ["A", "B"] {
+        for end in ["lo", "hi"] {
+            let share = format!("payload.dry_film.loose_share.{side}.{end}");
+            assert_eq!(text(&said, &share), "1.0000");
+        }
+    }
+    assert_eq!(said.at("payload.dry_film.more_in"), Some(&Value::Null));
+    assert!(!text(&said, "payload.answer").contains("loose material"));
+}
+
+/// The recipe file says what leaves the film, and the role says what the rest is.
+#[test]
+fn volatile_and_role_decide_what_is_loose() {
+    let dir = scratch("sol-volatile");
+    let plain = coating(&dir, 400, 1);
+    let ask = |b: &str| sol(&plain, b, &LOTS, "0.95,0.99", true).0;
+    let share = |said: &Value, kind: &str, name: &str| {
+        text(said, &format!("payload.dry_film.{kind}.B.{name}")).to_owned()
+    };
+
+    let oil = "{ name = \"oil\", role = \"plasticizer\", volatile = true, smiles = \"CCCCOC(=O)CCCCC(=O)OCCCC\", amount = \"12\" }";
+    let said = ask(&also(&plain, "gone.toml", oil));
+    assert_eq!(share(&said, "evaporated", "oil"), "0.0983");
+    loose_in(&said, "B", [122.1, 0.0, 0.0]);
+    assert_eq!(said.at("payload.dry_film.more_in"), Some(&Value::Null));
+
+    let thinner = "{ name = \"thinner\", role = \"solvent\", volatile = false, smiles = \"CCCCOC(C)=O\", amount = \"40\" }";
+    let said = ask(&also(&plain, "stuck.toml", thinner));
+    assert_eq!(share(&said, "additives", "thinner"), "0.2468");
+    loose_in(&said, "B", [122.1, 40.0, 0.0]);
+    assert_eq!(text(&said, "payload.dry_film.more_in"), "B");
+
+    let slots = [
+        ("foamer", "surfactant", "2", "additives", "0.0133"),
+        ("tin", "catalyst", "1", "additives", "0.0067"),
+        ("beads", "pcm_capsule", "20", "solids", "0.1332"),
+        ("binder", "matrix", "5", "solids", "0.0333"),
+    ];
+    let lines = slots.map(|(name, role, amount, ..)| {
+        let grade = grade(name);
+        format!("{{ name = \"{name}\", role = \"{role}\", {grade}, amount = \"{amount}\" }}")
+    });
+    let said = ask(&also(&plain, "roles.toml", &lines.join(",\n  ")));
+    for (name, _, _, kind, part) in slots {
+        assert_eq!(share(&said, kind, name), part, "{name}");
+    }
+    loose_in(&said, "B", [122.1, 3.0, 25.0]);
+}
+
+/// The coating of the plan, with its solvent and its catalyst, and the same with a plasticizer. The sol fraction cannot tell
+/// them apart.
+#[test]
+fn the_coating_of_the_plan_is_looser_with_a_plasticizer() {
+    let dir = scratch("sol-plan");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let recipe = "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml";
+    let plan = dir.join("plan.toml");
+    std::fs::copy(root.join(recipe), &plan).unwrap();
+    let plan = plan.to_str().unwrap();
+    let oil = "{ name = \"oil\", role = \"plasticizer\", smiles = \"CCCCOC(=O)CCCCC(=O)OCCCC\", amount = \"12\" }";
+    let soft = also(plan, "soft.toml", oil);
+    let groups = ["polyester_diol=2", "triol=3", "hdi_trimer=3"];
+    let (said, _) = sol_of(groups, plan, &soft, &[], "0.95,0.99", true);
+    assert_eq!(text(&said, "payload.verdict"), "not_separated");
+    assert_eq!(text(&said, "payload.dry_film.more_in"), "B");
+    let answer = text(&said, "payload.answer");
+    assert!(
+        answer.contains(" recipe B keeps more loose material"),
+        "{answer}"
+    );
+    // 80 g of polyols, 0.06 g of water and the trimer for index 105. The catalyst weighs 0.05 g.
+    let groups = (70.0 * 112.0 + 10.0 * 330.0) / 56105.0 + 2.0 * 0.06 / 18.015;
+    let reactive = 80.06 + groups * 1.05 * 4201.7 / 21.8;
+    loose_in(&said, "A", [reactive, 0.05, 0.0]);
+    loose_in(&said, "B", [reactive, 12.05, 0.0]);
+}
+
 /// Below the gel point both sol fractions are 1, and an exact conversion there answers the question.
 #[test]
 fn a_conversion_that_leaves_both_ungelled_settles_a_tie() {

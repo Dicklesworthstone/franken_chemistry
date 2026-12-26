@@ -410,8 +410,8 @@ Advice to measure something holds for the amounts already in the batch. Both fil
 `compare latent` asks the same about the heat that phase-change capsules can store per gram, from the ranges of your DSC
 scans. It gives an upper limit for each recipe. It does not say which one feels cooler.
 
-`compare sol` asks which coating keeps more loose material: molecules that never joined the network and that a solvent
-could wash out. State how many groups each ingredient has and how far the cure went.
+`compare sol` asks which coating keeps more loose material after the cure: molecules that nothing ties to the network and
+that a solvent could wash out. State how many groups each ingredient has and how far the cure went.
 
 ```bash
 fchem compare sol crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml \
@@ -423,6 +423,12 @@ fchem compare sol crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu
 Here 95 to 99% of the scarcer groups have reacted, equally far in both batches. The first recipe keeps at most 0.66%
 loose material and the second 0.01 to 0.92%, so the order is open again. From the same lots, the second keeps more. The
 answer is `Estimated`, for an ideal network without loops.
+
+These percentages are shares of the ingredients that can react. A plasticizer or a surfactant without reactive groups is
+loose too, and all of it. `dry_film.loose_share` counts these additives as well. It is a share of the whole film after the
+solvent has evaporated, with fillers and capsules. A solvent that stays needs `volatile = false` in the recipe file, and
+any other additive that leaves needs `volatile = true`. If the two ranges do not overlap, the answer says which film keeps
+more. With 12 g of a plasticizer in the second recipe, for example, 9 to 10% of its film would be loose.
 
 ### When does it gel, if the datasheet gives only averages?
 
@@ -541,8 +547,16 @@ Sweat or sunlight can break bonds again. To cut a tenth of them, add
 0.031 to 3.0 g from each square metre.
 
 The batch, the area and the thickness are three separate options, and together they give the film a density. The answer shows
-it as `film_density`, here 1091 kg/m³. Compare it with the datasheet. If it is far off, check the three numbers. It is also
-too high if the recipe has a solvent that evaporates, because the command counts the whole batch as film.
+it as `film_density`, here 1091 kg/m³. Compare it with the datasheet. If it is far off, check the three numbers.
+
+`retained-batch` counts the whole batch as film. If the recipe has a solvent that has evaporated, write
+`--film-basis dried-batch 'why'` and `--evaporated solvent 'why'` instead, and at the end `--exclude solvent 'no groups'`.
+Here `solvent` is the name of the ingredient in your recipe file. An ingredient that stays in the film but never joins the
+network, such as a plasticizer, needs `--exclude` too. State how much of it can move and how fast with `--excluded-bin`, or
+that it cannot move with `--immobile-remainder`. `--batch-g` is still the whole batch, as it was before anything evaporated.
+
+If a part of the solvent is still in the film, use `retained-batch`. Write into the recipe file only as much solvent as is
+left, lower `--batch-g` by the grams that have evaporated, and treat the rest of the solvent like the plasticizer.
 
 The cure, the diffusion coefficients and the broken bonds are inputs, and all of them are made up here. The cloth on the film
 takes up everything that arrives, so nothing else on the same film can take up more. `fchem` does not say whether the surface

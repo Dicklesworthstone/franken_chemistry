@@ -51,7 +51,7 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedMigration> {
     Ok(prepared)
 }
 
-/// Density of the film in kg/m³, if the whole batch is in it. What evaporates makes the true one lower.
+/// Density of the film in kg/m³, from the mass that is in it.
 pub(super) fn film_density(
     batch_kg: Rational,
     area: Rational,

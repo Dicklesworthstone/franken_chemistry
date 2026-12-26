@@ -8,6 +8,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use fchem_elements::{Rational, RationalInterval, Refusal};
+use fchem_formulation::Role;
 use fchem_rung_network::GroupSide;
 use fchem_rung_network::range::{
     Part, RangedNetwork, RangedSpecies, STEPS, Settles, SolComparison, SolOrder, SolRange,
@@ -123,6 +124,120 @@ impl Named {
         }
         Ok(format!("{{{},\"at\":{}}}", sides.join(","), list(at)))
     }
+}
+
+/// What stays of one recipe when everything volatile has evaporated, as mass shares of that film.
+struct DryFilm<'a> {
+    /// The reactive ingredients and water. The sol fraction is a share of these.
+    reactive: f64,
+    /// Every additive without reactive groups. Nothing ties it to the network, so all of it is loose.
+    additives: Vec<(&'a str, f64)>,
+    solids: Vec<(&'a str, f64)>,
+    /// Not in the film. Also as a share of its mass.
+    evaporated: Vec<(&'a str, f64)>,
+}
+
+fn total(parts: &[(&str, f64)]) -> f64 {
+    parts.iter().map(|(_, share)| share).sum()
+}
+
+fn shares(parts: &[(&str, f64)]) -> String {
+    let each = parts.iter();
+    let each = each.map(|(name, share)| format!("{}:\"{share:.4}\"", json::string(name)));
+    format!("{{{}}}", each.collect::<Vec<_>>().join(","))
+}
+
+impl<'a> DryFilm<'a> {
+    fn of(recipe: &'a Recipe) -> Self {
+        let counted = recipe.slots_with_assays();
+        let mut reactive = 0.0;
+        let (mut additives, mut solids, mut evaporated) = (Vec::new(), Vec::new(), Vec::new());
+        for slot in &recipe.decl.slots {
+            let (name, grams) = (
+                slot.name.as_str(),
+                recipe.compiled.spec.amounts()[&slot.name],
+            );
+            if grams.is_zero() {
+                continue;
+            }
+            let grams = grams.numerator() as f64 / grams.denominator() as f64;
+            match slot.slot.role() {
+                _ if counted.contains(name) => reactive += grams,
+                Role::Water => reactive += grams,
+                _ if slot.slot.volatile() => evaporated.push((name, grams)),
+                Role::Filler | Role::PcmCapsule | Role::Matrix => solids.push((name, grams)),
+                // A polyol, extender, crosslinker or isocyanate without an assay does not compile.
+                _ => additives.push((name, grams)),
+            }
+        }
+        let film = reactive + total(&additives) + total(&solids);
+        let parts = additives.iter_mut().chain(&mut solids);
+        for (_, grams) in parts.chain(&mut evaporated) {
+            *grams /= film;
+        }
+        Self {
+            reactive: reactive / film,
+            additives,
+            solids,
+            evaporated,
+        }
+    }
+
+    /// Bounds of the loose share, to `PLACES` decimals.
+    fn loose(&self, sol: &SolRange) -> [f64; 2] {
+        // Far more than the rounding of the sums.
+        const SLACK: f64 = 1e-12;
+        let additives = total(&self.additives);
+        let ends = [(sol.bounds.lo(), -SLACK), (sol.bounds.hi(), SLACK)].map(|(sol, slack)| {
+            let share = sol * self.reactive + additives;
+            if sol >= 1.0 {
+                // Without a network nothing holds the fillers either.
+                1.0
+            } else if share == 0.0 {
+                0.0
+            } else {
+                (share + slack).clamp(0.0, 1.0)
+            }
+        });
+        outward(ends, 10_f64.powi(PLACES.cast_signed()))
+    }
+}
+
+/// The loose shares of both dry films as JSON, and a sentence if their ranges do not overlap.
+fn dry_films(recipes: &[Recipe; 2], ranges: &[SolRange; 2]) -> (String, String) {
+    let films = [0, 1].map(|side| DryFilm::of(&recipes[side]));
+    let loose = [0, 1].map(|side| films[side].loose(&ranges[side]));
+    let more = [0, 1]
+        .into_iter()
+        .find(|&side| loose[side][0] > loose[1 - side][1]);
+    let sentence = more.map_or_else(String::new, |side| {
+        let [[lo, hi], [other_lo, other_hi]] =
+            [side, 1 - side].map(|side| loose[side].map(|share| 100.0 * share));
+        format!(
+            " In the whole dry film, additives and fillers included, recipe {} keeps more loose material: {lo:.2} to {hi:.2}% against {other_lo:.2} to {other_hi:.2}%.",
+            LABELS[side]
+        )
+    });
+    let share = loose.map(|[lo, hi]| format!("{{\"lo\":\"{lo:.4}\",\"hi\":\"{hi:.4}\"}}"));
+    let additives = films.each_ref().map(|film| shares(&film.additives));
+    let solids = films.each_ref().map(|film| shares(&film.solids));
+    let evaporated = films.each_ref().map(|film| shares(&film.evaporated));
+    let json = format!(
+        "{{\"loose_share\":{{\"A\":{},\"B\":{},\"unit\":\"mass fraction of the dry film\"}},\"more_in\":{},\"additives\":{{\"A\":{},\"B\":{}}},\"solids\":{{\"A\":{},\"B\":{}}},\"evaporated\":{{\"A\":{},\"B\":{}}},\"counted\":{}}}",
+        share[0],
+        share[1],
+        more.map_or("null".to_owned(), |side| json::string(LABELS[side])),
+        additives[0],
+        additives[1],
+        solids[0],
+        solids[1],
+        evaporated[0],
+        evaporated[1],
+        json::string(
+            "Loose are the sol of the network and all additives without reactive groups. Outside the network, what the recipe calls volatile counts as evaporated, and so does a solvent unless the recipe says otherwise. Fillers and capsules stay in the film, and the network holds them. Below the gel point there is no network, and the whole film is loose. Every number is a mass divided by that of the dry film."
+        )
+    );
+    (json, sentence)
 }
 
 /// Both ends in steps of `1/unit`, rounded outwards. Zero and one stay what they are.
@@ -431,6 +546,8 @@ pub(crate) fn sol(args: &[String], sources: &Sources) -> Outcome {
             " Their separate ranges overlap, but an input that both share moves both recipes together, so the overlap never happens in one pair of batches.",
         );
     }
+    let (dry_film, in_the_film) = dry_films(&recipes, &ranges);
+    answer.push_str(&in_the_film);
     let (inputs, next, mut advice) = if matches!(verdict, Verdict::NotSeparated) {
         let (inputs, next, mut advice) = what_could_settle(&named)?;
         if !next.is_empty() {
@@ -530,7 +647,7 @@ pub(crate) fn sol(args: &[String], sources: &Sources) -> Outcome {
     let ids = [0, 1].map(|i| json::string(&recipes[i].compiled.spec.id().display()));
     let unit = json::string(Quantity::Sol.unit());
     Ok(format!(
-        "{{\"schema\":\"fchem.compare.v1\",\"quantity\":{},\"answer\":{},\"verdict\":{},\"advice\":{},\"ranges\":{{\"A\":{{{}}},\"B\":{{{}}},\"unit\":{unit}}},\"ranges_overlap\":{},\"difference\":{{\"bounds\":{{{}}},\"unit\":{unit}}},\"witnesses\":{},\"assays\":{},\"next_measurements\":{},\"shared_lots\":{},\"same_conversion\":{},\"if_one_lot_each\":{one_lot},\"stated_as_one_value\":{},\"formulation_ids\":{{\"A\":{},\"B\":{}}},\"model\":\"Miller-Macosko sol fraction of an ideal A-B network: equal reactivity, random bonds, no loops. Conversion is that of the groups that run out first.\",\"declared_functionality\":{{{}}},\"not_in_the_network\":{{\"A\":{},\"B\":{}}},\"assumptions\":{}}}",
+        "{{\"schema\":\"fchem.compare.v1\",\"quantity\":{},\"answer\":{},\"verdict\":{},\"advice\":{},\"ranges\":{{\"A\":{{{}}},\"B\":{{{}}},\"unit\":{unit}}},\"ranges_overlap\":{},\"difference\":{{\"bounds\":{{{}}},\"unit\":{unit}}},\"witnesses\":{},\"assays\":{},\"next_measurements\":{},\"shared_lots\":{},\"same_conversion\":{},\"if_one_lot_each\":{one_lot},\"stated_as_one_value\":{},\"formulation_ids\":{{\"A\":{},\"B\":{}}},\"model\":\"Miller-Macosko sol fraction of an ideal A-B network: equal reactivity, random bonds, no loops. Conversion is that of the groups that run out first.\",\"declared_functionality\":{{{}}},\"not_in_the_network\":{{\"A\":{},\"B\":{}}},\"dry_film\":{dry_film},\"assumptions\":{}}}",
         json::string(name),
         json::string(&answer),
         json::string(verdict.as_str()),

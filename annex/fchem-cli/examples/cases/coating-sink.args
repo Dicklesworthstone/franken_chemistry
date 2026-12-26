@@ -13,6 +13,10 @@ migrate recipe
 # --- What the cure leaves loose -------------------------------------------------------------------------------------
 
 # The film holds the whole batch of the recipe. Say why, and where the amounts of the loose parts come from.
+# If the recipe has a solvent that has evaporated, write these two lines instead of the next one. Then also write
+# --exclude solvent 'no groups' at the end of this file. Here solvent is the name of the ingredient in the recipe file.
+# --film-basis dried-batch 'dried for a week'
+# --evaporated solvent 'dried for a week'
 --film-basis retained-batch 'made up: nothing evaporates'
 --inventory-source 'the recipe and the cure below'
 

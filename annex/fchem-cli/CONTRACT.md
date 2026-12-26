@@ -76,8 +76,9 @@ staged build adds or does differently.
 At run time each recipe's index range must equal the one `fchem-formulation` reports, and each gel threshold must equal
 `fchem-rung-network`'s. A mismatch is an internal error and prints no comparison.
 
-**`compare sol`** compares the sol fraction: the share of the reactive ingredients that no bond ties to the network. It is
-what a solvent can extract and what can migrate to a surface.
+**`compare sol`** compares the sol fraction: the share of the reactive ingredients that no bond ties to the network. A
+solvent can extract it, and it can migrate to a surface. So can every additive without reactive groups, which `dry_film`
+counts too.
 
 - The sol fraction is the root of an equation, so its extremes need not lie at corners. `fchem_rung_network::range` bounds
   it over whole boxes of values with outward-rounded intervals, and cuts the boxes until the order is proved. Its module
@@ -95,6 +96,15 @@ what a solvent can extract and what can migrate to a surface.
 - `ranges` and `difference` are outer bounds. `attained` says whether some stated values come within 0.0002 of both ends.
 - Ingredients without reactive groups are left out of the mass and listed in `not_in_the_network`. Water keeps its whole
   mass; the carbon dioxide that leaves is not subtracted.
+- `dry_film.loose_share` bounds the loose share of the film that is left when everything volatile has evaporated: the sol and
+  all additives without reactive groups, divided by the mass of the film. The recipe decides what is volatile
+  outside the network: a `solvent` is, and nothing else, unless its line says `volatile`. Water and every ingredient with
+  an assay belong to the network. A `filler`, a `pcm_capsule` and a `matrix` are in the film, and the network holds them.
+  Anything else is a loose additive. Below the gel point the whole film is loose.
+  `additives`, `solids` and `evaporated` name them with their mass divided by that of the dry film, because a recipe may
+  give parts instead of grams.
+  `more_in` names the recipe whose lower bound is above the other's upper bound, and is `null` if neither is. Lots that both
+  batches share do not narrow these bounds. The verdict and the advice are about the sol fraction alone.
 - It is an ideal network without loops or side reactions. `PROT-SOL-01`, extraction, measures the real sol fraction.
 
 Every printed point, and both ends of all ranges together, is solved again by `fchem_rung_network::solve_at`, which shares

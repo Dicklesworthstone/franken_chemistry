@@ -130,7 +130,7 @@ pub fn help_json() -> String {
         r#"{{"schema":"fchem.recipe-film-migration.help.v1","ok":true,"usage":{},"recipe_inventory_help":{},"finite_film_help":{},"notes":{}}}"#,
         strings([
             "recipe/network/mobile declarations, --bound-pu --recipe FILE and binding options, then --film and finite-film declarations",
-            "before --bound-pu: --film-basis retained-batch SOURCE --inventory-source SOURCE, network/conversion/optional-scission flags and complete mobile-bin declarations",
+            "before --bound-pu: --film-basis retained-batch|dried-batch SOURCE (with --evaporated SLOT SOURCE for dried-batch) --inventory-source SOURCE, network/conversion/optional-scission flags and complete mobile-bin declarations",
             "after --film: geometry, --select, --stable-gamma, both boundaries per bin, --time-s and --time-control",
         ].into_iter()),
         workflow::help_json(),
@@ -141,7 +141,7 @@ pub fn help_json() -> String {
             "Only new external-only sources use --external-bin, --diffusion-semantics, --bin-support and --bin-assumption after --film. All recipe-bin IDs remain reserved, including exactly absent bins.",
             "Every nonzero-support inventory bin requires an explicit --select and --stable-gamma plus substrate and top boundaries, even when its selected mass is zero. Exactly absent network-sol bins retain their original assignment but need no transport selection.",
             "Source values equal to --film remain source values; the delimiter is recognized only at a recipe-option boundary.",
-            "The entire recipe batch is retained initially; subsequent finite transport can move declared mobile bins to explicit reservoirs. No initial gas loss or drying is inferred.",
+            "The film starts with the entire recipe batch, or with dried-batch without the ingredients that --evaporated names; subsequent finite transport can move declared mobile bins to explicit reservoirs. No initial gas loss or other drying is inferred.",
             "The file recipe is read once; use --recipe - for bounded UTF-8 stdin. All results are Estimated and unadmitted.",
         ].into_iter()),
     )

@@ -654,8 +654,8 @@ mass bases, and per-bin transport results. This is a conditional control rather
 than a qualified migration prediction for the recipe's real processed coating.
 
 `recipe_network_migration` accepts arbitrary supported strict recipe files or stdin through the same physical
-PU/network binding. It requires the whole retained-batch premise, uses the original batch mass for the film, and
-uses participating precursor mass for network sol. Stable slot/functionality selectors map every precursor;
+PU/network binding. The film is the original batch, or with an explicit premise that batch without the ingredients that
+have evaporated completely. It uses participating precursor mass for network sol. Stable slot/functionality selectors map every precursor;
 participating water needs its own sourced mapping. Each positive network-excluded slot must be assigned a mobile
 mass support or an explicitly immobile remainder, with their coupled sum equal to that slot's retained mass.
 Chemically inactive solvent or catalyst therefore cannot disappear from the transport accounting.

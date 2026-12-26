@@ -59,7 +59,8 @@ from stdin. Ratio recipes require `--batch-g`; gram recipes already carry their 
 | `--select-nominals` | Replaces all `--select-equivalents` flags. Evaluate the [labelled assays](../../annex/fchem-rung-network/CONTRACT.md#binding-the-pu-recipe) at the physical batch size. Missing ranged-assay labels refuse. Moisture and transport declarations remain separate. |
 | `--residual-water SLOT GRAMS` | Explicit attribution of residual water already inside an ingredient; an uncertain moisture support requires an explicit selection, including a selected zero |
 | `--water-network` | Existing explicit disposition of participating water in the network |
-| `--film-basis retained-batch SOURCE` | Required premise that the entire original physical batch remains in the film |
+| `--film-basis retained-batch SOURCE` | Premise that the entire original physical batch remains in the film. This or `dried-batch` is required |
+| `--film-basis dried-batch SOURCE` with `--evaporated SLOT SOURCE` | Premise that the named ingredients have left completely before the film is calculated, such as a solvent. Repeat `--evaporated` for each. Only for ingredients outside the network |
 | `--inventory-source SOURCE` | Provenance of the combined mobile-inventory declaration |
 | `--network-bin SLOT FUNCTIONALITY BIN D_LOW D_HIGH KIND D_SOURCE` | Sourced transport assignment for each generated slot/functionality population, including a population with zero sol |
 | `--water-bin BIN D_LOW D_HIGH KIND D_SOURCE` | Separate transport assignment when participating water generates a network population |
@@ -125,14 +126,14 @@ refusal exits 2. The main fields are:
 | Field | Retained information |
 |---|---|
 | `bound_pu` | Original recipe report, ingredient cards, exact physical binding and PU balance |
-| `physical_binding` | Full retained batch, participating precursor mass, excluded-slot mass accounting and process route |
+| `physical_binding` | Batch and film mass, what has evaporated, participating precursor mass, excluded-slot mass accounting and process route |
 | `network` | Original network binding, conversion support, gel/sol statistics, population-to-bin maps and numerical diagnostics |
 | `mobile_inventory` | Typed diffusion cards, per-bin mass supports, shared chemical-sol total, full-film sol fraction and underidentification status |
 | `transport` | Selected model and assumptions, per-bin and total transfer, remaining mobile mass, accumulation per area and assay recommendation |
-| `film_density` | Whole retained batch divided by area × thickness, in kg/m³. Arithmetic on the inputs, to compare with a datasheet, not a predicted density |
+| `film_density` | Film mass divided by area × thickness, in kg/m³. Arithmetic on the inputs, to compare with a datasheet, not a predicted density |
 
-The **participating precursor mass** scales the network sol shares. The **whole retained physical batch** supplies
-the film reference mass. These are different bases whenever solvent, catalyst or another slot lies outside the
+The **participating precursor mass** scales the network sol shares. The **whole physical batch**, without what has
+evaporated, supplies the film reference mass. These are different bases whenever solvent, catalyst or another slot lies outside the
 network. The command preserves both, enforces each excluded slot's mass cap and reports its coupled relationship
 `retained mass = mobile mass + immobile remainder`. Independent marginal interval endpoints must not be combined
 as though they were independent physical states.
@@ -144,8 +145,9 @@ an assay recommendation; `--point` refuses that inventory.
 
 ## Supported physical scope
 
-This workflow requires the entire charged batch to remain in the film. It does not derive solvent evaporation,
-CO2 loss, drying, external ingress or aliquot scaling. A smaller physical batch must be supplied through the
+The film is the entire charged batch, or that batch without the ingredients that are declared to have evaporated
+completely. This workflow does not calculate how fast or how far a solvent evaporates, and it does not derive CO2 loss,
+drying, external ingress or aliquot scaling. A smaller physical batch must be supplied through the
 original recipe binding; changing only the film denominator is not available.
 
 Both transport models assume initially uniform nonreacting species, constant supported mutual diffusivities,

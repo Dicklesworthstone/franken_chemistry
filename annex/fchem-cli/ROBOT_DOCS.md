@@ -695,7 +695,7 @@ fchem compare sol A.toml B.toml --functionality [A:|B:]SLOT=F ... --conversion [
 - **Regime:** equal reactivity, random A-B bonds, no loops; lots and conversions are separate unless declared shared
 - **Uncertainty:** the stated ranges, with shared lots counted once; the error of the model is not estimated
 - **Reads:** the files you name
-- **Payload:** `schema`, `quantity`, `answer`, `verdict`, `advice`, `ranges`, `ranges_overlap`, `difference`, `witnesses`, `assays`, `next_measurements`, `shared_lots`, `same_conversion`, `if_one_lot_each`, `stated_as_one_value`, `formulation_ids`, `model`, `declared_functionality`, `not_in_the_network`, `assumptions`
+- **Payload:** `schema`, `quantity`, `answer`, `verdict`, `advice`, `ranges`, `ranges_overlap`, `difference`, `witnesses`, `assays`, `next_measurements`, `shared_lots`, `same_conversion`, `if_one_lot_each`, `stated_as_one_value`, `formulation_ids`, `model`, `declared_functionality`, `dry_film`, `not_in_the_network`, `assumptions`
 - **Refuses with:** `FCHEM-CLM-BOUND-UNPROVEN`, `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-GYM-WITNESS-SCOPE`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-ESTIMAND-MISMATCH`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-SOURCE-AMBIGUOUS`, `FCHEM-ID-UNKNOWN-COMPOSITION`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-GRAPH-SIZE-CAP`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-IO-SMILES-STEREO-AMBIG`, `FCHEM-IO-SMILES-SYNTAX`, `FCHEM-IO-SMILES-VALENCE`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-PLATEAU-PREMISE`, `FCHEM-RUNG-SLOT-SEMANTICS`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
 
 ```console
@@ -710,22 +710,27 @@ What would help: lab.sheet PROT-SOL-01
 Regime: equal reactivity, random A-B bonds, no loops; lots and conversions are separate unless declared shared
 Uncertainty: the stated ranges, with shared lots counted once; the error of the model is not estimated
 
-answer                      The files do not settle which recipe has the higher sol fraction.
-advice                      No single measurement can settle it, whatever it shows. If both batches use one lot of each common ingredient, add --shared hdi_trimer --shared polyester_diol --shared triol: Recipe B has the higher sol fraction for every value the files allow.
-ranges.A.lo                 0.0000
-ranges.A.hi                 0.0066
-ranges.A.attained           yes
-ranges.B.lo                 0.0001
-ranges.B.hi                 0.0092
-ranges.B.attained           yes
-ranges.unit                 mass fraction of the reactive ingredients
-difference.bounds.lo        -0.0069
-difference.bounds.hi        0.0036
-difference.bounds.attained  yes
-witnesses[0].A              0.002235 to 0.002236
-witnesses[0].B              0.009107 to 0.009108
-witnesses[1].A              0.006541 to 0.006542
-witnesses[1].B              0.002998 to 0.002999
+answer                         The files do not settle which recipe has the higher sol fraction.
+advice                         No single measurement can settle it, whatever it shows. If both batches use one lot of each common ingredient, add --shared hdi_trimer --shared polyester_diol --shared triol: Recipe B has the higher sol fraction for every value the files allow.
+ranges.A.lo                    0.0000
+ranges.A.hi                    0.0066
+ranges.A.attained              yes
+ranges.B.lo                    0.0001
+ranges.B.hi                    0.0092
+ranges.B.attained              yes
+ranges.unit                    mass fraction of the reactive ingredients
+difference.bounds.lo           -0.0069
+difference.bounds.hi           0.0036
+difference.bounds.attained     yes
+dry_film.loose_share.A         0.0004 to 0.0070
+dry_film.loose_share.B         0.0005 to 0.0096
+dry_film.loose_share.unit      mass fraction of the dry film
+dry_film.additives.A.catalyst  0.0004
+dry_film.additives.B.catalyst  0.0004
+witnesses[0].A                 0.002235 to 0.002236
+witnesses[0].B                 0.009107 to 0.009108
+witnesses[1].A                 0.006541 to 0.006542
+witnesses[1].B                 0.002998 to 0.002999
 
 assays
   assay                       unit                            lo    hi    could_settle  settling_share_of_range  open_share_of_range  settles_when
@@ -767,7 +772,7 @@ assumptions
   - The settling results are for an exact measurement. The whole error range of a real one must clear the limit.
   - The settling share is a share of the stated range, not a probability. The open share was not decided either way.
 
-The JSON output (--format json) has more detail, also on: quantity, verdict, ranges_overlap, difference (part), next_measurements, shared_lots, same_conversion, if_one_lot_each, stated_as_one_value, formulation_ids, model, declared_functionality, not_in_the_network
+The JSON output (--format json) has more detail, also on: quantity, verdict, ranges_overlap, difference (part), next_measurements, shared_lots, same_conversion, if_one_lot_each, stated_as_one_value, formulation_ids, model, declared_functionality, not_in_the_network, dry_film (part)
 ```
 
 ## `fchem compare latent`
@@ -1487,6 +1492,7 @@ transport.accumulation_kg_m2                 ≈9.13693e-7 to ≈0.000798772 kg/
 transport.transferred_mass                   ≈5.02531e-6 to ≈0.00439325 kg
 mobile_inventory.feasible_chemical_sol_mass  ≈4.37382e-5 to ≈0.0046875 kg
 physical_binding.batch_mass                  300 g
+physical_binding.film_mass                   ≈0.3 kg
 film_density                                 ≈1090.91 kg/m^3
 network.regime                               gel-throughout
 network.scission.status                      absent

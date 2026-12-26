@@ -54,6 +54,31 @@ fn before_the_recipe<'a>(more: &[&'a str]) -> Vec<&'a str> {
     args
 }
 
+/// The recipe file of the example with one more ingredient.
+fn recipe_with(slot: &str, name: &str) -> String {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let recipe = std::fs::read_to_string(root.join(verb().example[place("--recipe") + 1])).unwrap();
+    let water = "  { name = \"water\"";
+    assert_eq!(recipe.matches(water).count(), 1);
+    let file = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("{name}-{}.toml", std::process::id()));
+    std::fs::write(&file, recipe.replace(water, &format!("  {slot},\n{water}"))).unwrap();
+    file.to_str().unwrap().to_owned()
+}
+
+const THINNER: &str =
+    "{ name = \"thinner\", role = \"solvent\", smiles = \"CCCCOC(C)=O\", amount = \"50\" }";
+
+/// The example with the thinner in its recipe `file`, the film basis `basis`, and `more` words before the recipe.
+fn thinned<'a>(file: &'a str, basis: &'a str, more: &[&'a str]) -> Vec<&'a str> {
+    let mut args = before_the_recipe(more);
+    args[place("--film-basis") + 1] = basis;
+    let at = 1 + args.iter().position(|word| *word == "--recipe").unwrap();
+    args[at] = file;
+    args.extend(["--exclude", "thinner", "no groups"]);
+    args
+}
+
 /// The share of each three-armed ingredient that no bond ties to the network. Both have the same number of groups, and a
 /// share `bonded` of them holds. Behind a bond the piece ends with chance u = 1 - p + p u², which has the root (1 - p)/p.
 fn loose(bonded: f64) -> f64 {
@@ -224,17 +249,11 @@ fn the_coating_of_the_readme_lets_out_what_two_closed_forms_give() {
 /// The film holds the whole batch, so an ingredient that takes no part in the reaction counts too.
 #[test]
 fn the_density_is_that_of_the_whole_batch() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let recipe = std::fs::read_to_string(root.join(verb().example[place("--recipe") + 1])).unwrap();
-    let water = "  { name = \"water\"";
-    assert_eq!(recipe.matches(water).count(), 1);
-    let oil = "  { name = \"oil\", role = \"plasticizer\", smiles = \"CCCCOC(=O)CCCCC(=O)OCCCC\", amount = \"50\" },\n";
-    let file = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"))
-        .join(format!("with-oil-{}.toml", std::process::id()));
-    std::fs::write(&file, recipe.replace(water, &format!("{oil}{water}"))).unwrap();
+    let oil = "{ name = \"oil\", role = \"plasticizer\", smiles = \"CCCCOC(=O)CCCCC(=O)OCCCC\", amount = \"50\" }";
+    let file = recipe_with(oil, "with-oil");
     let mut args = before_the_recipe(&["--immobile-remainder", "oil", "stays"]);
     let at = 1 + args.iter().position(|word| *word == "--recipe").unwrap();
-    args[at] = file.to_str().unwrap();
+    args[at] = &file;
     args.extend(["--exclude", "oil", "no groups"]);
     let ran = ask(&args);
     assert_eq!(ran.exit, 0, "{}", ran.line);
@@ -249,6 +268,258 @@ fn the_density_is_that_of_the_whole_batch() {
     near(ran.payload(), "film_density", [0.3 / (5.5 * 5e-5); 2]);
     log(&ran, "with a plasticizer");
     assert_valid(&[ran.line]);
+}
+
+/// What evaporated is not in the film. The rest is the same coating as if its recipe had never had a solvent.
+#[test]
+fn a_solvent_that_has_evaporated_leaves_the_film() {
+    let file = recipe_with(THINNER, "with-thinner");
+    let gone = ["--evaporated", "thinner", "made up: dried for a week"];
+    let dried = ask(&thinned(&file, "dried-batch", &gone));
+    assert_eq!(dried.exit, 0, "{}", dried.line);
+    // 300 g hold 100 parts of polyol, the trimer for it and 50 parts of thinner.
+    let trimer = 100.0 * 330.0 / 56105.0 * 4201.7 / 21.8;
+    let film = 0.3 * (100.0 + trimer) / (150.0 + trimer);
+    let account = "physical_binding";
+    near(
+        dried.payload(),
+        &format!("{account}.batch_mass"),
+        [300.0; 2],
+    );
+    near(dried.payload(), &format!("{account}.film_mass"), [film; 2]);
+    let kept = format!("{account}.retained_network_excluded_mass");
+    near(dried.payload(), &kept, [0.0; 2]);
+    let left = [300.0 - 1000.0 * film; 2];
+    near(
+        dried.payload(),
+        &format!("{account}.evaporated.0.mass"),
+        left,
+    );
+    near(dried.payload(), "film_density", [film / (5.5 * 5e-5); 2]);
+    let said = |field: &str| dried.payload().at(&format!("{account}.{field}")).cloned();
+    let text = |words: &str| Some(Value::Text(words.to_owned()));
+    assert_eq!(said("film_basis"), text("dried-batch"));
+    assert_eq!(said("evaporated.0.slot"), text("thinner"));
+    assert_eq!(said("evaporated.0.source"), text(gone[2]));
+    assert_eq!(said("excluded_slots"), Some(Value::Array(Vec::new())));
+
+    // The example's own recipe, in a batch that weighs as much as this film.
+    let Some(Value::Text(kg)) = said("film_mass.lo") else {
+        panic!("{}", dried.line)
+    };
+    let (over, under) = kg.split_once('/').unwrap();
+    let batch = format!("{over}000/{under}");
+    let plain = ask(&with("--batch-g", 1, &batch));
+    assert_eq!(plain.exit, 0, "{}", plain.line);
+    for field in ["transport", "film_density", "mobile_inventory"] {
+        assert!(plain.payload().at(field).is_some(), "{field}");
+        assert_eq!(dried.payload().at(field), plain.payload().at(field));
+    }
+    assert_eq!(plain.payload().at("physical_binding.evaporated"), None);
+    let basis = plain.payload().at("physical_binding.film_basis").cloned();
+    assert_eq!(basis, text("retained-batch"));
+
+    log(&dried, "a solvent that evaporated");
+    log(&plain, "the same film without a solvent");
+    assert_valid(&[dried.line, plain.line]);
+}
+
+/// Each of these contradicts itself, and the advice names what to write.
+#[test]
+fn a_film_that_is_both_dry_and_wet_is_refused() {
+    let file = recipe_with(THINNER, "wet-or-dry");
+    let gone = ["--evaporated", "thinner", "dried"];
+    let stays = ["--immobile-remainder", "thinner", "stays"];
+    let nothing = [
+        "--excluded-bin",
+        "thinner",
+        "free",
+        "0",
+        "0",
+        "1/1000000000000",
+        "1/1000000000000",
+        "illustrative",
+        "made up",
+    ];
+    let support = [
+        "--bin-support",
+        "free",
+        "290",
+        "310",
+        "0",
+        "100",
+        "cured",
+        "made up",
+    ];
+    let assumption = [
+        "--bin-assumption",
+        "free",
+        "moves as a whole molecule",
+        "no longer reacts",
+    ];
+    let mut dry_example = with("--film-basis", 1, "dried-batch");
+    let at = place("--bound-pu");
+    dry_example.splice(at..at, ["--evaporated", "polyol", "dried"]);
+    let mut lines = Vec::new();
+    for (args, what, fix) in [
+        (
+            thinned(&file, "retained-batch", &[]),
+            "retained mass in excluded slot \"thinner\" needs --immobile-remainder",
+            "If all of it has evaporated: --evaporated thinner SOURCE, with dried-batch instead of retained-batch after --film-basis. If it is in the film and cannot move: --immobile-remainder thinner SOURCE.",
+        ),
+        (
+            thinned(&file, "retained-batch", &gone),
+            "keeps the whole batch in the film, but --evaporated names \"thinner\"",
+            "If all of it has evaporated, write dried-batch after --film-basis. If it is in the film, take out --evaporated. If only a part of an ingredient has evaporated, do not name it with --evaporated: write into the recipe file only as much of it as is left,",
+        ),
+        (
+            thinned(&file, "dried-batch", &stays),
+            "--film-basis dried-batch does not say what has evaporated",
+            "Add --evaporated SLOT SOURCE for each ingredient that has left completely. If none has, write retained-batch after --film-basis. If only a part of an ingredient has evaporated, do not name it with --evaporated: write into the recipe file only as much of it as is left,",
+        ),
+        (
+            thinned(&file, "dried-batch", &[&gone[..], &stays].concat()),
+            "\"thinner\" is declared both evaporated and part of the film",
+            "of that bin, and its --immobile-remainder. If it is still in the film, take out --evaporated thinner, and write retained-batch after --film-basis.",
+        ),
+        (
+            thinned(
+                &file,
+                "retained-batch",
+                &["--immobile-remainder", "solvent", "stays"],
+            ),
+            "refers to slot \"solvent\" outside the network-excluded mass inventory",
+            "Only an ingredient outside the network can be named here: \"thinner\".",
+        ),
+        (
+            thinned(&file, "dried-batch", &["--evaporated", "solvent", "dried"]),
+            "--evaporated names \"solvent\", but the recipe has no ingredient of that name",
+            "Only an ingredient outside the network can evaporate here: \"thinner\".",
+        ),
+        (
+            dry_example,
+            "--evaporated names \"polyol\", which takes part in the network",
+            "Take out --evaporated, and write retained-batch after --film-basis.",
+        ),
+        (
+            thinned(&file, "dry", &gone),
+            "--film-basis takes retained-batch or dried-batch, not \"dry\"",
+            "If a solvent has evaporated completely, write dried-batch there, and add --evaporated SLOT SOURCE. If only a part of an ingredient has evaporated, do not name it with --evaporated: write into the recipe file only as much of it as is left,",
+        ),
+        (
+            thinned(&file, "retained-batch", &nothing),
+            "needs nonnegative grams with a positive upper bound",
+            "If none of it can move, write --immobile-remainder thinner SOURCE instead of the bin. If all of it has evaporated, write --evaporated thinner SOURCE instead of the bin, and dried-batch after --film-basis.",
+        ),
+        (
+            thinned(&file, "retained-batch", &[&stays[..], &support].concat()),
+            "refers to an undeclared mobile bin: \"free\"",
+            "Take out the --bin-support and --bin-assumption of free, or declare the bin",
+        ),
+        (
+            thinned(&file, "retained-batch", &[&stays[..], &assumption].concat()),
+            "refers to an undeclared mobile bin: \"free\"",
+            "Take out the --bin-support and --bin-assumption of free, or declare the bin",
+        ),
+    ] {
+        let ran = ask(&args);
+        assert_eq!((ran.exit, ran.code()), (2, UNRESOLVED), "{}", ran.line);
+        let said = ran.text("refusal.what").unwrap();
+        assert!(said.contains(what), "{what}: {said}");
+        let advice = ran.text("refusal.fix").unwrap();
+        assert!(advice.contains(fix), "{fix}: {advice}");
+        log(&ran, what);
+        lines.push(ran.line);
+    }
+
+    // A name with a space has quotes in the advice, so the line can be typed as it stands.
+    let name = "Jo's thinner";
+    let spaced = THINNER.replace("\"thinner\"", &format!("{name:?}"));
+    let spaced = recipe_with(&spaced, "spaced");
+    let mut args = thinned(&spaced, "retained-batch", &[]);
+    for word in &mut args {
+        if *word == "thinner" {
+            *word = name;
+        }
+    }
+    let ran = ask(&args);
+    assert_eq!((ran.exit, ran.code()), (2, UNRESOLVED), "{}", ran.line);
+    let advice = ran.text("refusal.fix").unwrap();
+    for typed in ["--evaporated", "--immobile-remainder"] {
+        let typed = format!(r"{typed} 'Jo'\''s thinner' SOURCE");
+        assert!(advice.contains(&typed), "{typed}: {advice}");
+    }
+    lines.push(ran.line);
+
+    // With a second solvent that has left, the film stays a dried batch, so the advice does not ask for another basis.
+    let second = THINNER.replace("\"thinner\"", "\"second\"");
+    let both = recipe_with(&format!("{THINNER},\n  {second}"), "two-solvents");
+    let words = [&gone[..], &["--evaporated", "second", "dried"], &stays].concat();
+    let mut args = thinned(&both, "dried-batch", &words);
+    args.extend(["--exclude", "second", "no groups"]);
+    let ran = ask(&args);
+    assert_eq!((ran.exit, ran.code()), (2, UNRESOLVED), "{}", ran.line);
+    let advice = ran.text("refusal.fix").unwrap();
+    let fix = "take out --evaporated thinner. If only a part";
+    assert!(advice.contains(fix), "{advice}");
+    lines.push(ran.line);
+
+    // Whoever follows the advice gets an answer. The dry film has one in the test above, and here the thinner has not left.
+    let ran = ask(&thinned(&file, "retained-batch", &stays));
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    lines.push(ran.line);
+
+    // Only a tenth of the thinner is left of a batch of 300 g. Its recipe gives parts, 50 of them thinner, so the smaller
+    // batch has to be calculated, and the grams of the thinner are no round number.
+    let rest = THINNER.replace("\"50\"", "\"5\"");
+    let file = recipe_with(&rest, "nearly-dry");
+    let trimer = 100.0 * 330.0 / 56105.0 * 4201.7 / 21.8;
+    let evaporated = 300.0 * 45.0 / (150.0 + trimer);
+    let batch = format!("{:.3}", 300.0 - evaporated);
+    let with_bin = |lo: &str, hi: &str, more: &[&str]| {
+        let mut bin = nothing;
+        [bin[3], bin[4]] = [lo, hi];
+        let words = [&bin[..], &support, &assumption, more].concat();
+        let mut args = thinned(&file, "retained-batch", &words);
+        let at = 1 + args.iter().position(|word| *word == "--batch-g").unwrap();
+        args[at] = &batch;
+        ask(&args)
+    };
+    let fix = |ran: &Ran, what: &str| {
+        assert_eq!((ran.exit, ran.code()), (2, UNRESOLVED), "{}", ran.line);
+        assert!(ran.text("refusal.what").unwrap().contains(what), "{what}");
+        ran.text("refusal.fix").unwrap().to_owned()
+    };
+    let little = with_bin("0", "5", &[]);
+    let advice = fix(&little, "retained mass in excluded slot \"thinner\"");
+    let (_, said) = advice
+        .split_once(" SOURCE for what cannot move, or write ")
+        .unwrap();
+    let (all, _) = said.split_once(" for both limits of the bin").unwrap();
+    let much = with_bin("0", "300", &[]);
+    let advice = fix(&much, "exceeds its retained physical recipe mass");
+    let most = format!("The batch holds {all} g of it (a little more than ");
+    assert!(advice.contains("Neither limit of its --excluded-bin can be more than that."));
+    let (_, about) = advice.split_once(&most).unwrap();
+    let (about, _) = about.split_once(" g, and a fraction can be typed").unwrap();
+    let left = 300.0 * 5.0 / (150.0 + trimer);
+    assert!(
+        (about.parse::<f64>().unwrap() - left).abs() < 2e-3,
+        "{left}: {advice}"
+    );
+    for ran in [with_bin("0", about, &stays), with_bin(all, all, &[])] {
+        assert_eq!(ran.exit, 0, "{}", ran.line);
+        let film = "physical_binding.film_mass";
+        near(
+            ran.payload(),
+            film,
+            [batch.parse::<f64>().unwrap() / 1e3; 2],
+        );
+        log(&ran, "a part of the solvent is still in the film");
+        lines.push(ran.line);
+    }
+    lines.extend([little.line, much.line]);
+    assert_valid(&lines);
 }
 
 #[test]

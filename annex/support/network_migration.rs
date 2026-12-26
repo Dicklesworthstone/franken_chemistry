@@ -11,7 +11,7 @@ use super::migration_input::{
 };
 use super::network_input::{self, NetworkArgs};
 use fchem_claim::slot::{DiffusionSpec, SlotSemantics};
-use fchem_elements::{Rational, RationalInterval, Result};
+use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::QuantityInput;
 use fchem_rung_meso::migration::network::{NetworkMobileAssignment, NetworkMobileInventory};
 use fchem_rung_meso::migration::{
@@ -20,7 +20,7 @@ use fchem_rung_meso::migration::{
 };
 use fchem_rung_network::bound::BoundNetwork;
 use fchem_rung_network::recursion::NetworkRegime;
-use fchem_rung_network::{RandomBondScission, ReverseGelPoint, solve, solve_scission};
+use fchem_rung_network::{RandomBondScission, ReverseGelPoint, digits, solve, solve_scission};
 
 fn text(value: &str, label: &str) -> Result<()> {
     if value.trim().is_empty() || value.len() > 512 {
@@ -29,6 +29,42 @@ fn text(value: &str, label: &str) -> Result<()> {
         )));
     }
     Ok(())
+}
+
+/// A name as it has to be typed on a command line.
+fn typed(name: &str) -> String {
+    let plain = |c: char| c.is_ascii_alphanumeric() || matches!(c, '_' | '-' | '.');
+    if name.chars().all(plain) {
+        name.to_owned()
+    } else {
+        format!("'{}'", name.replace('\'', r"'\''"))
+    }
+}
+
+/// Grams as they have to be typed. If only a fraction is exact, a decimal below it stands beside it.
+fn grams(value: Rational) -> (String, String) {
+    let exact = digits(value);
+    let about = if exact.contains('/') {
+        let value = value.numerator() as f64 / value.denominator() as f64;
+        let places = (3 - value.log10().floor() as i32).clamp(3, 12);
+        let scale = 10_f64.powi(places);
+        let below = (value * scale).floor() / scale;
+        let places = places as usize;
+        format!(
+            " (a little more than {below:.places$} g, and a fraction can be typed as it stands)"
+        )
+    } else {
+        String::new()
+    };
+    (exact, about)
+}
+
+/// What to do about a solvent that has left in part. The film holds the rest, so the recipe has to say how much that is.
+const PARTLY: &str = "If only a part of an ingredient has evaporated, do not name it with --evaporated: write into the recipe file only as much of it as is left, and lower --batch-g, if it is there, by the grams that have evaporated.";
+
+/// A premise about the film that cannot stand, with what to write instead.
+fn premise(reason: impl Into<String>, repair: &str) -> Refusal {
+    Refusal::new(RefusalCode::SourceUnresolved, reason, repair)
 }
 
 fn insert<T>(map: &mut BTreeMap<String, T>, key: &str, value: T, flag: &str) -> Result<()> {
@@ -98,6 +134,7 @@ struct MobileArgs {
     water: Option<BinDeclaration>,
     excluded: BTreeMap<String, (RationalInterval, BinDeclaration)>,
     remainders: BTreeMap<String, String>,
+    evaporated: BTreeMap<String, String>,
     supports: BTreeMap<String, Support>,
     assumptions: BTreeMap<String, (String, String)>,
 }
@@ -112,12 +149,14 @@ struct MobileBindings {
     water: Option<NetworkMobileAssignment>,
     excluded: BTreeMap<String, ExcludedMobile>,
     remainders: BTreeMap<String, String>,
+    evaporated: BTreeMap<String, String>,
 }
 
 struct BoundMobiles {
     assignments: BTreeMap<String, NetworkMobileAssignment>,
     supplements: Vec<MobileSpecies>,
     excluded_slots: Vec<ExcludedSlot>,
+    evaporated_slots: Vec<EvaporatedSlot>,
 }
 
 /// The remainder is coupled to its mobile mass by `retained = mobile + remainder`.
@@ -129,6 +168,13 @@ pub struct ExcludedSlot {
     pub mobile_mass_g: RationalInterval,
     pub immobile_remainder_g: RationalInterval,
     pub immobile_source: Option<String>,
+}
+
+/// An ingredient outside the network that is declared to have left completely before the film is calculated.
+pub struct EvaporatedSlot {
+    pub slot: String,
+    pub mass_g: Rational,
+    pub source: String,
 }
 
 impl MobileArgs {
@@ -171,8 +217,12 @@ impl MobileArgs {
                 let fields = take(arguments, cursor, 8, flag)?;
                 let mass = bounds(&fields[2..4])?;
                 if mass.lo() < Rational::ZERO || mass.hi() <= Rational::ZERO {
-                    return Err(invalid(
+                    return Err(premise(
                         "an excluded-slot mobile bin needs nonnegative grams with a positive upper bound",
+                        &format!(
+                            "Give the grams that can move. If none of it can move, write --immobile-remainder {slot} SOURCE instead of the bin. If all of it has evaporated, write --evaporated {slot} SOURCE instead of the bin, and dried-batch after --film-basis. In both cases take out the --bin-support and --bin-assumption of the bin too.",
+                            slot = typed(&fields[0])
+                        ),
                     ));
                 }
                 let declaration = self.declaration(&fields[1], &fields[4..])?;
@@ -182,6 +232,11 @@ impl MobileArgs {
                 let fields = take(arguments, cursor, 2, flag)?;
                 text(&fields[1], "immobile-remainder premise")?;
                 insert(&mut self.remainders, &fields[0], fields[1].clone(), flag)?;
+            }
+            "--evaporated" => {
+                let fields = take(arguments, cursor, 2, flag)?;
+                text(&fields[1], "the source of --evaporated")?;
+                insert(&mut self.evaporated, &fields[0], fields[1].clone(), flag)?;
             }
             "--bin-support" => {
                 let fields = take(arguments, cursor, 7, flag)?;
@@ -264,9 +319,14 @@ impl MobileArgs {
                 },
             );
         }
-        if !self.supports.is_empty() || !self.assumptions.is_empty() {
-            return Err(invalid(
-                "a bin support or assumption refers to an undeclared mobile bin",
+        let mut without_bin = self.supports.keys().chain(self.assumptions.keys());
+        if let Some(bin) = without_bin.next() {
+            return Err(premise(
+                format!("a bin support or assumption refers to an undeclared mobile bin: {bin:?}"),
+                &format!(
+                    "Take out the --bin-support and --bin-assumption of {bin}, or declare the bin with --network-bin, --water-bin or --excluded-bin.",
+                    bin = typed(bin)
+                ),
             ));
         }
         Ok(MobileBindings {
@@ -274,6 +334,7 @@ impl MobileArgs {
             water,
             excluded,
             remainders: self.remainders,
+            evaporated: self.evaporated,
         })
     }
 }
@@ -307,23 +368,89 @@ impl MobileBindings {
                 "a network-bin selector or water-bin has no generated precursor population",
             ));
         }
+        let outside: Vec<_> = bound
+            .excluded_mass_g()
+            .keys()
+            .map(|name| format!("{name:?}"))
+            .collect();
+        let outside = outside.join(", ");
         for slot in self.excluded.keys().chain(self.remainders.keys()) {
             if !bound.excluded_mass_g().contains_key(slot) {
-                return Err(invalid(format!(
-                    "excluded-bin or immobile-remainder refers to slot {slot:?} outside the network-excluded mass inventory"
-                )));
+                return Err(premise(
+                    format!(
+                        "excluded-bin or immobile-remainder refers to slot {slot:?} outside the network-excluded mass inventory"
+                    ),
+                    &if outside.is_empty() {
+                        "Every ingredient of this recipe takes part in the network. Take out --excluded-bin and --immobile-remainder."
+                            .to_owned()
+                    } else {
+                        format!(
+                            "Only an ingredient outside the network can be named here: {outside}."
+                        )
+                    },
+                ));
             }
         }
+        for slot in self.evaporated.keys() {
+            if !bound.excluded_mass_g().contains_key(slot) {
+                let why = if bound.pu().slot_masses_g().contains_key(slot) {
+                    "which takes part in the network"
+                } else {
+                    "but the recipe has no ingredient of that name"
+                };
+                let repair = if outside.is_empty() {
+                    "Every ingredient of this recipe takes part in the network. Take out --evaporated, and write retained-batch after --film-basis."
+                        .to_owned()
+                } else {
+                    format!("Only an ingredient outside the network can evaporate here: {outside}.")
+                };
+                return Err(premise(
+                    format!("--evaporated names {slot:?}, {why}"),
+                    &repair,
+                ));
+            }
+            if self.excluded.contains_key(slot) || self.remainders.contains_key(slot) {
+                let (exact, about) = grams(bound.excluded_mass_g()[slot]);
+                let basis = if self.evaporated.len() == 1 {
+                    ", and write retained-batch after --film-basis"
+                } else {
+                    ""
+                };
+                return Err(premise(
+                    format!("{slot:?} is declared both evaporated and part of the film"),
+                    &format!(
+                        "If all of it has left, take out its --excluded-bin with the --bin-support and --bin-assumption of that bin, and its --immobile-remainder. If it is still in the film, take out --evaporated {name}{basis}. If only a part has left, do the same, write into the recipe file only as much as is left, and lower --batch-g, if it is there, by the grams that have evaporated. The batch holds {exact} g of it{about}.",
+                        name = typed(slot)
+                    ),
+                ));
+            }
+        }
+        let some_evaporated = !self.evaporated.is_empty();
+        let mut evaporated_slots = Vec::new();
         let mut supplements = Vec::new();
         let mut excluded_slots = Vec::new();
         let kg_per_g = RationalInterval::point(Rational::new(1, 1000)?);
         for (slot, retained_mass_g) in bound.excluded_mass_g() {
+            if let Some(source) = self.evaporated.remove(slot) {
+                evaporated_slots.push(EvaporatedSlot {
+                    slot: slot.clone(),
+                    mass_g: *retained_mass_g,
+                    source,
+                });
+                continue;
+            }
             let mut mobile_bin = None;
             let mobile_mass_g = if let Some(mobile) = self.excluded.remove(slot) {
                 if mobile.mass_g.hi() > *retained_mass_g {
-                    return Err(invalid(format!(
-                        "mobile mass for excluded slot {slot:?} exceeds its retained physical recipe mass"
-                    )));
+                    let (exact, about) = grams(*retained_mass_g);
+                    return Err(premise(
+                        format!(
+                            "mobile mass for excluded slot {slot:?} exceeds its retained physical recipe mass"
+                        ),
+                        &format!(
+                            "The batch holds {exact} g of it{about}. Neither limit of its --excluded-bin can be more than that."
+                        ),
+                    ));
                 }
                 let assignment = mobile.assignment;
                 mobile_bin = Some(assignment.bin_id().to_owned());
@@ -345,9 +472,28 @@ impl MobileBindings {
             )?;
             let immobile_source = self.remainders.remove(slot);
             if remainder.hi() > Rational::ZERO && immobile_source.is_none() {
-                return Err(invalid(format!(
-                    "retained mass in excluded slot {slot:?} needs --immobile-remainder or a full-mass --excluded-bin; chemical inactivity does not establish immobility"
-                )));
+                let basis = if some_evaporated {
+                    ""
+                } else {
+                    ", with dried-batch instead of retained-batch after --film-basis"
+                };
+                let (exact, about) = grams(*retained_mass_g);
+                let name = typed(slot);
+                let repair = if mobile_bin.is_some() {
+                    format!(
+                        "Its --excluded-bin does not say where all of the {exact} g{about} are. Before --bound-pu, add --immobile-remainder {name} SOURCE for what cannot move, or write {exact} for both limits of the bin if all of it can. {PARTLY}"
+                    )
+                } else {
+                    format!(
+                        "Write one of these before --bound-pu. If all of it has evaporated: --evaporated {name} SOURCE{basis}. If it is in the film and cannot move: --immobile-remainder {name} SOURCE. If some of it can move: --excluded-bin with the grams that can, and --immobile-remainder {name} SOURCE for the rest. The batch holds {exact} g of it{about}. {PARTLY} Then it is in the film."
+                    )
+                };
+                return Err(premise(
+                    format!(
+                        "retained mass in excluded slot {slot:?} needs --immobile-remainder or a full-mass --excluded-bin; chemical inactivity does not establish immobility"
+                    ),
+                    &repair,
+                ));
             }
             excluded_slots.push(ExcludedSlot {
                 slot: slot.clone(),
@@ -362,6 +508,7 @@ impl MobileBindings {
             assignments,
             supplements,
             excluded_slots,
+            evaporated_slots,
         })
     }
 }
@@ -492,8 +639,9 @@ impl TransportArgs {
 pub struct PreparedMigration {
     pub design_record: String,
     pub route: bound_pu::InputRoute,
-    pub retained_batch_source: String,
+    pub film_basis_source: String,
     pub excluded_slots: Vec<ExcludedSlot>,
+    pub evaporated_slots: Vec<EvaporatedSlot>,
     pub bridge: NetworkMobileInventory,
     pub result: AccumulationResult,
     pub point: bool,
@@ -506,8 +654,9 @@ pub struct PreparedMigration {
 pub struct PreparedInventory {
     pub design_record: String,
     pub(crate) route: bound_pu::InputRoute,
-    pub retained_batch_source: String,
+    pub film_basis_source: String,
     pub excluded_slots: Vec<ExcludedSlot>,
+    pub evaporated_slots: Vec<EvaporatedSlot>,
     pub bridge: NetworkMobileInventory,
 }
 
@@ -525,13 +674,45 @@ impl PreparedInventory {
     }
 }
 
+/// What of the batch is in the film.
+struct FilmBasis {
+    /// Not the whole batch: the ingredients that `--evaporated` names have left.
+    dried: bool,
+    source: String,
+}
+
+impl FilmBasis {
+    /// The basis and the list of evaporated ingredients must say the same.
+    fn agrees_with(&self, evaporated: &BTreeMap<String, String>) -> Result<()> {
+        if self.dried && evaporated.is_empty() {
+            return Err(premise(
+                "--film-basis dried-batch does not say what has evaporated",
+                &format!(
+                    "Add --evaporated SLOT SOURCE for each ingredient that has left completely. If none has, write retained-batch after --film-basis. {PARTLY}"
+                ),
+            ));
+        }
+        if let (false, Some(slot)) = (self.dried, evaporated.keys().next()) {
+            return Err(premise(
+                format!(
+                    "--film-basis retained-batch keeps the whole batch in the film, but --evaporated names {slot:?}"
+                ),
+                &format!(
+                    "If all of it has evaporated, write dried-batch after --film-basis. If it is in the film, take out --evaporated. {PARTLY}"
+                ),
+            ));
+        }
+        Ok(())
+    }
+}
+
 #[derive(Default)]
 struct RecipeInventoryArgs {
     network: NetworkArgs,
     scission: ScissionArgs,
     mobile: MobileArgs,
     inventory_source: Option<String>,
-    retained_batch_source: Option<String>,
+    film_basis: Option<FilmBasis>,
 }
 
 impl RecipeInventoryArgs {
@@ -550,13 +731,26 @@ impl RecipeInventoryArgs {
             )?,
             "--film-basis" => {
                 let values = take(arguments, cursor, 2, flag)?;
-                if values[0] != "retained-batch" {
-                    return Err(invalid(
-                        "this workflow requires --film-basis retained-batch SOURCE; initial drying, gas loss and aliquot scaling require a separately conserved physical binding",
-                    ));
-                }
-                text(&values[1], "full retained-batch mass premise")?;
-                set_once(&mut self.retained_batch_source, values[1].clone(), flag)?;
+                let dried = match values[0].as_str() {
+                    "retained-batch" => false,
+                    "dried-batch" => true,
+                    other => {
+                        return Err(premise(
+                            format!(
+                                "--film-basis takes retained-batch or dried-batch, not {other:?}"
+                            ),
+                            &format!(
+                                "After --film-basis, write retained-batch if the whole batch is in the film. If a solvent has evaporated completely, write dried-batch there, and add --evaporated SLOT SOURCE. {PARTLY}"
+                            ),
+                        ));
+                    }
+                };
+                text(&values[1], "the source of --film-basis")?;
+                let basis = FilmBasis {
+                    dried,
+                    source: values[1].clone(),
+                };
+                set_once(&mut self.film_basis, basis, flag)?;
             }
             _ => return Ok(false),
         }
@@ -575,19 +769,26 @@ impl RecipeInventoryArgs {
         let inventory_source = self
             .inventory_source
             .ok_or_else(|| missing("--inventory-source"))?;
-        let retained_batch_source = self
-            .retained_batch_source
-            .ok_or_else(|| missing("--film-basis retained-batch SOURCE"))?;
+        let film_basis = self.film_basis.ok_or_else(|| {
+            missing(if mobile.evaporated.is_empty() {
+                "--film-basis retained-batch SOURCE"
+            } else {
+                "--film-basis dried-batch SOURCE"
+            })
+        })?;
+        film_basis.agrees_with(&mobile.evaporated)?;
         let input = bound_pu::compile_input(pu_args)?;
         let bound = binding.compile(&input.bound)?;
         let BoundMobiles {
             assignments,
             supplements,
             excluded_slots,
+            evaporated_slots,
         } = mobile.bind(&bound)?;
         let film_mass_kg = input
             .bound
             .batch_mass_g()
+            .checked_sub(evaporated_g(&evaporated_slots)?)?
             .checked_div(Rational::integer(1000))?;
         let bridge = match scission {
             Some(declaration) => NetworkMobileInventory::from_scission(
@@ -610,11 +811,18 @@ impl RecipeInventoryArgs {
         Ok(PreparedInventory {
             design_record: input.design_record,
             route: input.route,
-            retained_batch_source,
+            film_basis_source: film_basis.source,
             excluded_slots,
+            evaporated_slots,
             bridge,
         })
     }
+}
+
+fn evaporated_g(slots: &[EvaporatedSlot]) -> Result<Rational> {
+    slots
+        .iter()
+        .try_fold(Rational::ZERO, |sum, slot| sum.checked_add(slot.mass_g))
 }
 
 /// Prepare a conserved recipe-derived inventory without imposing an analytic
@@ -712,8 +920,9 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedMigration> {
     let PreparedInventory {
         design_record,
         route,
-        retained_batch_source,
+        film_basis_source,
         excluded_slots,
+        evaporated_slots,
         bridge,
     } = inventory.finish(pu_args)?;
     let result = if transport.point {
@@ -724,8 +933,9 @@ pub fn prepare(arguments: &[String]) -> Result<PreparedMigration> {
     Ok(PreparedMigration {
         design_record,
         route,
-        retained_batch_source,
+        film_basis_source,
         excluded_slots,
+        evaporated_slots,
         bridge,
         result,
         point: transport.point,
@@ -904,6 +1114,25 @@ fn excluded_json(slots: &[ExcludedSlot]) -> String {
     format!("[{rows}]")
 }
 
+/// The field that lists what evaporated, or nothing if the whole batch is in the film.
+fn evaporated_json(slots: &[EvaporatedSlot]) -> String {
+    if slots.is_empty() {
+        return String::new();
+    }
+    let rows: Vec<_> = slots
+        .iter()
+        .map(|slot| {
+            format!(
+                r#"{{"slot":{},"mass":{},"source":{}}}"#,
+                string(&slot.slot),
+                rational(slot.mass_g, "g"),
+                string(&slot.source),
+            )
+        })
+        .collect();
+    format!(r#""evaporated":[{}],"#, rows.join(","))
+}
+
 fn transport_json(result: &AccumulationResult, point: bool) -> String {
     let experiment = result.experiment();
     let domain = experiment.kinematics();
@@ -979,8 +1208,9 @@ fn inventory_fields(
     arguments: &[String],
     design_record: &str,
     route: &bound_pu::InputRoute,
-    retained_batch_source: &str,
+    film_basis_source: &str,
     excluded_slots: &[ExcludedSlot],
+    evaporated_slots: &[EvaporatedSlot],
     bridge: &NetworkMobileInventory,
 ) -> Result<String> {
     let inventory = bridge.inventory();
@@ -998,7 +1228,13 @@ fn inventory_fields(
     let excluded_mass = bound
         .excluded_mass_g()
         .values()
-        .try_fold(Rational::ZERO, |sum, value| sum.checked_add(*value))?;
+        .try_fold(Rational::ZERO, |sum, value| sum.checked_add(*value))?
+        .checked_sub(evaporated_g(evaporated_slots)?)?;
+    let film_basis = if evaporated_slots.is_empty() {
+        "retained-batch"
+    } else {
+        "dried-batch"
+    };
     let bins = inventory
         .species()
         .iter()
@@ -1007,18 +1243,20 @@ fn inventory_fields(
         .join(",");
     Ok(format!(
         concat!(
-            r#""arguments":{},"bound_pu":{},"physical_binding":{{"film_basis":"retained-batch","mass_premise":{},"batch_mass":{},"#,
-            r#""participating_precursor_mass":{},"retained_network_excluded_mass":{},"film_mass":{},"excluded_slots":{},"route_id":{},"route_executed":false}},"#,
+            r#""arguments":{},"bound_pu":{},"physical_binding":{{"film_basis":"{}","mass_premise":{},"batch_mass":{},"#,
+            r#""participating_precursor_mass":{},"retained_network_excluded_mass":{},"film_mass":{},{}"excluded_slots":{},"route_id":{},"route_executed":false}},"#,
             r#""network":{},"mobile_inventory":{{"source":{},"film_mass":{},"declared_chemical_sol_mass":{},"feasible_chemical_sol_mass":{},"#,
             r#""chemical_sol_fraction_of_full_film":{},"underidentified":{},"bins":[{}]}}"#
         ),
         strings(arguments.iter().map(String::as_str)),
         bound_pu::balance_json(bound.pu(), design_record.to_owned()),
-        string(retained_batch_source),
+        film_basis,
+        string(film_basis_source),
         rational(bound.pu().batch_mass_g(), "g"),
         rational(bound.input().total_mass_g(), "g"),
         rational(excluded_mass, "g"),
         rational(inventory.film_mass_kg(), "kg"),
+        evaporated_json(evaporated_slots),
         excluded_json(excluded_slots),
         route_id,
         network_json(bridge)?,
@@ -1038,9 +1276,13 @@ pub fn inventory_report(arguments: &[String], prepared: &PreparedInventory) -> R
     Ok(format!(
         r#"{{"schema":"fchem.recipe-network-inventory.v1","ok":true,"model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[],{},"scope_limits":{}}}"#,
         inventory_fields(arguments, &prepared.design_record, &prepared.route,
-            &prepared.retained_batch_source, &prepared.excluded_slots, &prepared.bridge)?,
+            &prepared.film_basis_source, &prepared.excluded_slots, &prepared.evaporated_slots, &prepared.bridge)?,
         strings([
-            "the full physical recipe batch defines the initial film; no initial drying, gas escape or implicit aliquot scaling",
+            if prepared.evaporated_slots.is_empty() {
+                "the full physical recipe batch defines the initial film; no initial drying, gas escape or implicit aliquot scaling"
+            } else {
+                "the recipe batch without the evaporated ingredients defines the initial film; they are declared to have left completely before it starts, and no gas escape or implicit aliquot scaling"
+            },
             "all excluded physical slots retain explicit mobile and immobile mass accounting",
             "precursor mass boxes and their shared sol total are an outer relaxation of the original conversion and scission correlations",
             "scission changes connectivity before transport and preserves original chemical conversion and precursor mass; no continuing reaction, kinetic or fragment-size law is inferred",
@@ -1054,12 +1296,16 @@ pub fn report(arguments: &[String], prepared: &PreparedMigration) -> Result<Stri
     Ok(format!(
         r#"{{"schema":"fchem.recipe-network-migration.v1","ok":true,"model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[],{},"transport":{},"film_density":{},"scope_limits":{}}}"#,
         inventory_fields(arguments, &prepared.design_record, &prepared.route,
-            &prepared.retained_batch_source, &prepared.excluded_slots, &prepared.bridge)?,
+            &prepared.film_basis_source, &prepared.excluded_slots, &prepared.evaporated_slots, &prepared.bridge)?,
         transport_json(&prepared.result, prepared.point),
         rational(super::recipe_network_migration::film_density(
             prepared.bridge.inventory().film_mass_kg(), film.area_m2(), film.thickness_m())?, "kg/m^3"),
         strings([
-            "the whole physical recipe batch remains in the film; no evaporation, gas escape, drying or implicit aliquot scaling",
+            if prepared.evaporated_slots.is_empty() {
+                "the whole physical recipe batch remains in the film; no evaporation, gas escape, drying or implicit aliquot scaling"
+            } else {
+                "the evaporated ingredients are declared to have left completely before the film is calculated; the rest of the recipe batch is the film, with no gas escape or implicit aliquot scaling"
+            },
             "PU-excluded ingredients require separate mobile-bin or immobile-remainder assumptions; chemical inactivity is not immobility",
             "network precursor boxes plus the shared sol total relax the original conversion and, when declared, scission correlations; no hidden midpoint is selected",
             "optional scission changes connectivity before transport; its sourced fraction is not an exposure-time law or a hydrolysis reaction, and no mass disappears",
@@ -1078,7 +1324,8 @@ pub fn help_json() -> String {
             "--scission-model uniform-independent-ab (required with --scission; both flags must be present together)",
         ])),
         strings([
-            "--film-basis retained-batch SOURCE (required: entire physical recipe batch remains in the film)",
+            "--film-basis retained-batch|dried-batch SOURCE (required: retained-batch keeps the entire physical recipe batch in the film, dried-batch leaves out what --evaporated names. The batch size is that of the whole batch in both)",
+            "--evaporated SLOT SOURCE (required with dried-batch, one per ingredient that has left completely before the film is calculated, such as a solvent; only ingredients outside the network. If only a part has left, do not name the ingredient here: write into the recipe file only as much of it as is left, and lower the batch size by the grams that have evaporated)",
             "--inventory-source SOURCE",
             "--model early-time|finite-slab (default early-time); --max-fourier-number MAX (required only for early-time)",
             "--area-m2 AREA --thickness-m LENGTH --temperature-k T --time-s TIME --state STATE --face top|substrate",
@@ -1106,7 +1353,7 @@ pub fn help_json() -> String {
             "Conversion is a sourced network input, never inferred from the recorded process route; property ranges require explicit supported equivalent-count selections.",
             "Scission retains the original chemical conversion and all precursor mass. Surviving occupied-bond probabilities are distinct from chemical conversion; no kinetics, hydrolysis stoichiometry, mass loss or fragment-size distribution is inferred.",
             "When scission is declared, every fragment-bin, nonreacting and diffusion premise applies to the post-scission state. Declared source text does not independently validate that state.",
-            "The film mass is the full physical PU batch converted from grams to kilograms; participating-precursor mass alone scales the network sol shares.",
+            "The film mass is the full physical PU batch converted from grams to kilograms, without what --evaporated names; participating-precursor mass alone scales the network sol shares.",
             "No diffusivity, fragment-size distribution, absent solvent or nonmobile ingredient is silently assumed. Outputs remain Estimated and unadmitted.",
         ].into_iter()),
     )

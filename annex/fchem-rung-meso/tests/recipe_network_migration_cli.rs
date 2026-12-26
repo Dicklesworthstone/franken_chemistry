@@ -376,6 +376,84 @@ fn excluded_slot_mobility_and_immobile_remainder_close_to_its_own_mass() {
     assert!(solvent.immobile_source.is_none());
 }
 
+/// The plan's coating after its solvent has left: declared so, or from a recipe file without the solvent line.
+fn dry_coating(declared: bool) -> Vec<String> {
+    let mut args = coating_command();
+    remove_named(&mut args, "--excluded-bin", "solvent", 8);
+    remove_named(&mut args, "--bin-support", "solvent-mobile", 7);
+    remove_named(&mut args, "--bin-assumption", "solvent-mobile", 3);
+    remove_named(&mut args, "--immobile-remainder", "solvent", 2);
+    if declared {
+        set(&mut args, "--film-basis", 1, "dried-batch");
+        let at = option(&args, "--bound-pu");
+        args.splice(
+            at..at,
+            words(&["--evaporated", "solvent", "flash and cure"]),
+        );
+        return args;
+    }
+    remove_named(&mut args, "--exclude", "solvent", 2);
+    let without: Vec<&str> = COATING
+        .lines()
+        .filter(|line| !line.contains("role = \"solvent\""))
+        .collect();
+    assert_eq!(without.len() + 1, COATING.lines().count());
+    let file = Path::new(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("no-solvent-{}.toml", std::process::id()));
+    std::fs::write(&file, without.join("\n")).unwrap();
+    set(&mut args, "--recipe", 1, file.to_str().unwrap());
+    args
+}
+
+#[test]
+fn an_evaporated_solvent_leaves_the_same_film_as_a_recipe_without_it() {
+    let dried = cli::prepare(&dry_coating(true)).unwrap();
+    let never = cli::prepare(&dry_coating(false)).unwrap();
+    let batch_g = dried.bridge.bound().pu().batch_mass_g();
+    let film_kg = batch_g
+        .checked_sub(r("40"))
+        .and_then(|left| left.checked_div(r("1000")))
+        .unwrap();
+    assert_eq!(dried.bridge.inventory().film_mass_kg(), film_kg);
+    assert_eq!(dried.bridge.inventory(), never.bridge.inventory());
+    assert_eq!(
+        never.bridge.bound().pu().batch_mass_g(),
+        batch_g.checked_sub(r("40")).unwrap()
+    );
+    let [gone] = &dried.evaporated_slots[..] else {
+        panic!("one ingredient evaporated")
+    };
+    assert_eq!((gone.slot.as_str(), gone.mass_g), ("solvent", r("40")));
+    assert_eq!(gone.source, "flash and cure");
+    assert!(never.evaporated_slots.is_empty());
+    // The catalyst is still in the film and still needs its account.
+    assert_eq!(dried.excluded_slots.len(), 1);
+    assert_eq!(dried.excluded_slots[0].slot, "catalyst");
+    let mut unaccounted = dry_coating(true);
+    remove_named(&mut unaccounted, "--immobile-remainder", "catalyst", 2);
+    let said = refused(&unaccounted, "retained mass in excluded slot");
+    assert!(
+        said.contains("evaporated: --evaporated catalyst SOURCE. If")
+            && said.contains("The batch holds 0.05 g of it."),
+        "{said}"
+    );
+
+    let transport = |declared| {
+        let said = cli::execute(&dry_coating(declared));
+        assert_eq!(said.exit_code, 0, "{}", said.output);
+        let (_, result) = said.output.split_once(r#""transport":"#).unwrap();
+        let (result, scope) = result.split_once(r#""scope_limits":"#).unwrap();
+        assert_eq!(scope.contains("declared to have left completely"), declared);
+        assert_eq!(
+            scope.contains("whole physical recipe batch remains"),
+            !declared
+        );
+        result.to_owned()
+    };
+    assert!(transport(true).contains(r#""film_density":"#));
+    assert_eq!(transport(true), transport(false));
+}
+
 #[test]
 fn every_precursor_including_water_needs_its_own_complete_assignment() {
     let mut missing_water = coating_command();
@@ -449,7 +527,10 @@ fn diffusion_semantics_and_full_state_support_remain_mandatory() {
 fn omitted_or_incompatible_mass_recipe_and_model_premises_refuse() {
     let mut missing_mass = coating_command();
     remove(&mut missing_mass, "--film-basis", 2);
-    refused(&missing_mass, "--film-basis");
+    refused(&missing_mass, "--film-basis retained-batch SOURCE");
+    let mut missing_mass = dry_coating(true);
+    remove(&mut missing_mass, "--film-basis", 2);
+    refused(&missing_mass, "--film-basis dried-batch SOURCE");
     let mut hidden_drying = coating_command();
     set(&mut hidden_drying, "--film-basis", 1, "dry-network");
     refused(&hidden_drying, "retained-batch");
@@ -1093,6 +1174,8 @@ fn help_is_bounded_and_flag_shaped_sources_are_consumed_as_values() {
         "--immobile-remainder",
         "--recipe",
         "retained-batch",
+        "dried-batch",
+        "--evaporated",
         "--scission",
         "--scission-model",
     ] {

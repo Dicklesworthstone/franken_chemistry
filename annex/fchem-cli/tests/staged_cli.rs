@@ -580,9 +580,27 @@ fn further(verb: &Verb) -> Vec<Ran> {
             let broken =
                 "--scission 0.1 0.1 illustrative x --scission-model uniform-independent-ab";
             let broken: Vec<&str> = broken.split(' ').collect();
-            let ran = fchem(&[verb.path, &broken, verb.example].concat());
-            assert_eq!(ran.exit, 0, "{}", ran.context());
-            vec![ran]
+            // And with a solvent that has evaporated.
+            let named = |word: &str| verb.example.iter().position(|w| *w == word).unwrap();
+            let recipe = root().join(verb.example[named("--recipe") + 1]);
+            let recipe = std::fs::read_to_string(recipe).unwrap();
+            let water = "  { name = \"water\"";
+            assert_eq!(recipe.matches(water).count(), 1);
+            let thinner = "  { name = \"thinner\", role = \"solvent\", smiles = \"CCCCOC(C)=O\", amount = \"50\" },\n";
+            let file = scratch("further").join("thinned.toml");
+            std::fs::write(&file, recipe.replace(water, &format!("{thinner}{water}"))).unwrap();
+            let mut dried = verb.example.to_vec();
+            dried[named("--film-basis") + 1] = "dried-batch";
+            dried[named("--recipe") + 1] = file.to_str().unwrap();
+            let gone = ["--evaporated", "thinner", "x"];
+            let dried = [verb.path, &gone, &dried, &["--exclude", "thinner", "x"]].concat();
+            [[verb.path, &broken, verb.example].concat(), dried]
+                .map(|args| {
+                    let ran = fchem(&args);
+                    assert_eq!(ran.exit, 0, "{}", ran.context());
+                    ran
+                })
+                .into()
         }
         ["migrate", "recipe-history"] => {
             // The film under its foil only.

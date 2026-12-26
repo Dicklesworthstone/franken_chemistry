@@ -1105,7 +1105,18 @@ zero endpoint; an omitted attribution cannot silently choose dry network chemist
 
 `--film-basis retained-batch SOURCE` explicitly declares that the entire physical batch remains in the film.
 The film reference is the original PU batch in kg, while network sol shares use participating precursor mass.
-There is no automatic solvent loss, CO2 escape, drying or aliquot rescaling. Each generated precursor, including
+There is no automatic solvent loss, CO2 escape, drying or aliquot rescaling.
+
+`--film-basis dried-batch SOURCE` declares that the ingredients named by `--evaporated SLOT SOURCE` have left completely
+before the film is calculated. Their mass is then neither in the film nor among the excluded slots, and the report lists
+it as `physical_binding.evaporated`. The rest of the batch is the film, so its inventory, density and transport equal those
+of the same recipe without these ingredients. Only an ingredient outside the network can evaporate; water that reacts
+cannot. The batch size is that of the whole batch before the loss. No drying rate or remainder is calculated. For a partial
+loss, the recipe has to state what is left, and the batch size has to be that of the film.
+Refused: `dried-batch` without `--evaporated`, `--evaporated` with `retained-batch`, and an ingredient that is both
+evaporated and part of the film.
+
+Each generated precursor, including
 water and zero-sol populations, requires an explicit transport assignment. Recipe slot plus functionality selects
 mixed populations without relying on generated indices. Every bin needs typed mutual-D support over the full
 queried temperature/concentration/state domain, a fragment-attribution assumption and a nonreacting premise.
