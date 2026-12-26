@@ -745,11 +745,15 @@ const UNITS: [&str; 13] = [
     "g", "kg", "mg", "g/cm³", "kg/m³", "m", "m³", "eq", "g/eq", "J/g", "kJ/kg", "%", "K",
 ];
 
+/// The words after a value without a unit: an index of 21/20 is below 10, 903/4000 mass percent.
+const AFTER_A_VALUE: [&str; 3] = ["is", "exceeds", "mass"];
+
 /// What a refusal says, with its exact fractions as decimals: `801/5 g` becomes `160.2 g`. A rounded one gets `≈`.
 ///
-/// This is for a fraction with a unit and for one with more than six digits above or below the line. Others are examples
-/// such as 1/3. What stands in quotation marks or was `typed` stays as it is. A rounded value gets more digits if it would
-/// read like another number of the sentence or like a round number, because the difference may be the reason for the
+/// This is for a fraction with a unit or one of the words above after it, for one with more than six digits above or
+/// below the line, and for one in a range `[5523/50,2836/25]` that equals a decimal. Others are examples such as 1/3.
+/// What stands in quotation marks or was `typed` stays as it is. A rounded value gets more digits if it would read
+/// like another number of the sentence or like a round number, because the difference may be the reason for the
 /// refusal. If 15 digits do not show it, the sentence keeps its fractions.
 pub(crate) fn readable(sentence: &str, typed: &[String]) -> String {
     // An `f64` does not hold more than 15 for certain. With 17, 0.3 would read 0.29999999999999999.
@@ -766,15 +770,18 @@ fn with_digits(sentence: &str, typed: &[String], digits: usize) -> Option<String
     let mut quote = None;
     let mut rest = sentence;
     let mut before = ' ';
+    let mut in_brackets = false;
     while let Some(first) = rest.chars().next() {
         match quote {
             Some(end) if first == end => quote = None,
             None if matches!(first, '"' | '`') => quote = Some(first),
+            None if matches!(first, '[' | ']') => in_brackets = first == '[',
             _ => {}
         }
         let free = quote.is_none() && matches!(before, ' ' | '(' | '[' | ',');
         let found = if free {
-            fraction(rest, typed, digits)
+            let end_of_range = sentence[..sentence.len() - rest.len()].ends_with(" to ");
+            fraction(rest, typed, digits, end_of_range, in_brackets)
         } else {
             None
         };
@@ -840,17 +847,26 @@ fn too_round(token: &str, text: &str, digits: usize) -> bool {
     significant.len() < digits && equal() != Some(true)
 }
 
-/// The fraction at the start of `text` and its decimal, if `readable` is to replace it.
-fn fraction<'a>(text: &'a str, typed: &[String], digits: usize) -> Option<(&'a str, String)> {
+/// The fraction at the start of `text` and its decimal, if `readable` is to replace it. The end of a range such as
+/// `1/3 to 3/7` without a unit stays, because its start does.
+fn fraction<'a>(
+    text: &'a str,
+    typed: &[String],
+    digits: usize,
+    end_of_range: bool,
+    in_brackets: bool,
+) -> Option<(&'a str, String)> {
     let end = text
         .find(|c: char| !matches!(c, '0'..='9' | '/' | '-'))
         .unwrap_or(text.len());
     let (token, after) = text.split_at(end);
     let (top, bottom) = token.split_once('/')?;
     let long = top.len().max(bottom.len()) > 6;
+    let same = exact(top, bottom);
     let unit = after.strip_prefix(' ').is_some_and(|after| {
         let word = after.split(' ').next().unwrap_or_default();
-        UNITS.contains(&word.trim_end_matches(['.', ',', ';', ':', ')', ']']))
+        AFTER_A_VALUE.contains(&word) && !end_of_range
+            || UNITS.contains(&word.trim_end_matches(['.', ',', ';', ':', ')', ']']))
     });
     // A letter, a point with a digit or another sign right after it: part of a name, not a number.
     let whole = after
@@ -859,11 +875,11 @@ fn fraction<'a>(text: &'a str, typed: &[String], digits: usize) -> Option<(&'a s
         .is_none_or(|c| matches!(c, ' ' | ',' | ';' | ':' | ')' | ']'))
         || after == "."
         || after.starts_with(". ");
-    if !whole || !(long || unit) || typed.iter().any(|word| word == token) {
+    let in_range = in_brackets && same.is_some();
+    if !whole || !(long || unit || in_range) || typed.iter().any(|word| word == token) {
         return None;
     }
-    exact(top, bottom)
-        .or_else(|| decimal(token, digits))
+    same.or_else(|| decimal(token, digits))
         .map(|shown| (token, shown))
 }
 
@@ -999,6 +1015,37 @@ mod tests {
                 "2000000.3 g of 2000000.3 g",
             ),
             ("a batch of 6000001/3 g", "a batch of ≈2000000.3 g"),
+            // Values without a unit. The limits beside them stay as they are.
+            (
+                "a target isocyanate index of 21/20 is below 10",
+                "a target isocyanate index of 1.05 is below 10",
+            ),
+            (
+                "an NCO content from 903/4000 mass percent is below 1 %",
+                "an NCO content from 0.22575 mass percent is below 1 %",
+            ),
+            (
+                "dilution error 1979/21 exceeds the declared bound 0",
+                "dilution error ≈94.2381 exceeds the declared bound 0",
+            ),
+            (
+                "a group ratio of 101/2 is outside 1/50 to 50",
+                "a group ratio of 50.5 is outside 1/50 to 50",
+            ),
+            // Ranges of a recipe file, which were typed as decimals.
+            (
+                "nominal 128 lies outside the declared range [5523/50,2836/25]",
+                "nominal 128 lies outside the declared range [110.46,113.44]",
+            ),
+            (
+                "slot \"triol\": range [-7/2, 1/3] is reversed",
+                "slot \"triol\": range [-3.5, 1/3] is reversed",
+            ),
+            (
+                "outside [1/2, 3/4], as 1/2 is",
+                "outside [0.5, 0.75], as 0.5 is",
+            ),
+            ("not in [1/2] but 1/2", "not in [0.5] but 1/2"),
             // This one is a round number.
             ("a mass of 1/10000000000 g", "a mass of ≈1e-10 g"),
         ] {
@@ -1008,6 +1055,7 @@ mod tests {
         for same in [
             "Write a number like 54.5, -3 or 1/3, without a unit.",
             "a group ratio of 60 is outside 1/50 to 50",
+            "a scale of 1/3 to 3/7 is outside 1/2 to 2",
             "programmed_total_g = \"139578614699519/931068600063\", above its first [table]",
             "Write `--batch-g 801/5 g or less` instead",
             "an effusivity in W s^(1/2)/(m^2 K)",
