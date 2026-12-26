@@ -441,11 +441,11 @@ the digest of that version.
   `#` at the start of a word begins a comment. A file cannot name another one. After `--` the option is a word like any other.
   A `?` without quotes is an open place: the file is refused as a usage error that names each line with one. A file that holds a
   refusal of `fchem` instead of a command is refused with the words of that refusal.
-- `fchem draft migrate recipe RECIPE` and `fchem draft migrate recipe-history RECIPE` print such a file for a recipe, beyond
-  the v1 contract. A draft is text like the output of `robot-docs`: it has no envelope, makes no claim and cannot be saved with
+- `fchem draft VERB RECIPE` prints such a file for a recipe, beyond the v1 contract. VERB is `migrate recipe`, `migrate
+  recipe-history`, `meso foam` or `meso foam-coupled-recharge`. A draft is text like the output of `robot-docs`: it has no envelope, makes no claim and cannot be saved with
   `--out-receipt`. A refusal has the envelope. The recipe is read and bound as the command does it, so most recipes that the
   command cannot take are refused here already. Numbers that the recipe does not give are `?`. The rest that the draft chooses, such as
-  298.15 K, 32 layers or a film that does not swell, is in the text with the source `assumed` or a comment.
+  298.15 K, 32 layers, a film that does not swell or a foam without CO₂, is in the text with the source `assumed` or a comment.
 - `formula parse`, `formula reaction` and `formula balance` refuse an ion with two likely readings, and say how to write
   each: `FCHEM-ID-FORMULA-SYNTAX`, exit 2. The library takes the sign first, so it reads `Ca2+` as two atoms with charge +1
   and `SO42-` with 42 oxygen atoms. The CLI also flags `FeCl2+` and `Cl6Pt2-`. It accepts common spellings such as

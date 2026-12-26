@@ -868,7 +868,7 @@ fn help(verbs: &[Verb]) -> String {
         out += &format!("  {flag:<20}  {meaning}\n");
     }
     out += "\nExit codes: 0 result, 1 usage or file error, 2 refused with a reason, 3 over a resource limit\n\n";
-    out += "Try:\n  fchem formula balance C3H8 O2 --to CO2 H2O\n  fchem network --illustrative\n  fchem VERB --help\n  fchem robot-docs VERB\n  fchem draft migrate recipe RECIPE\n";
+    out += "Try:\n  fchem formula balance C3H8 O2 --to CO2 H2O\n  fchem network --illustrative\n  fchem VERB --help\n  fchem robot-docs VERB\n  fchem draft migrate recipe RECIPE\n  fchem draft meso foam RECIPE\n";
     out
 }
 

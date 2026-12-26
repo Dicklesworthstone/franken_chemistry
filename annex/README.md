@@ -82,8 +82,10 @@ The draft names the ingredients. It fills in what follows from the recipe, such 
 many grams of an additive there are. A `?` stands for a number that only you know, and a comment above it says what is meant.
 The second command lists the lines with a `?` until none is left. If the recipe has a fault, the file holds a refusal instead of
 a command, and the second command shows it. What the draft chose has the source `assumed` or a comment. Check those lines,
-because the answer rests on them. `fchem draft migrate recipe-history` does the same for a coating in use. The draft needs
-`--batch-g` if the recipe gives parts instead of grams.
+because the answer rests on them. The draft needs `--batch-g` if the recipe gives parts instead of grams.
+
+`fchem draft migrate recipe-history` does the same for a coating in use. For a foam there are two drafts: `fchem draft meso foam`
+asks how much heat it can hold, and `fchem draft meso foam-coupled-recharge` how much of its cooling is back after a night.
 
 ### How much NCO or OH does a pure compound have?
 
@@ -321,7 +323,8 @@ fchem meso foam --water-reaction exhaust-limiting-reagent --loss-model co2-only 
   --exclude mpcm 'closed capsules'
 ```
 
-[`foam-heat.args`](fchem-cli/examples/cases/foam-heat.args) holds this command and explains its options.
+[`foam-heat.args`](fchem-cli/examples/cases/foam-heat.args) holds this command and explains its options. For your own recipe,
+start with the [draft](#put-a-long-command-into-a-file) that `fchem draft meso foam` prints.
 
 One kilogram of ingredients gives 973 to 980 g of foam. Each gram can take up 14.2 to 17.7 J while the core melts. The
 ranges come from the datasheets, the scan and the open question of which groups react first.
@@ -412,7 +415,9 @@ fchem meso foam-coupled-recharge \
   --exclude mpcm 'closed capsules'
 ```
 
-[`pad-overnight.args`](fchem-cli/examples/cases/pad-overnight.args) holds this command and explains its options.
+[`pad-overnight.args`](fchem-cli/examples/cases/pad-overnight.args) holds this command and explains its options. For your own
+recipe, start with the [draft](#put-a-long-command-into-a-file) that `fchem draft meso foam-coupled-recharge` prints. It
+fills in the id of the capsules, the CO₂ and the step in which the foam rises.
 
 The pad weighs 97.7 g and holds 7.76 g of core. After an hour 77.2% of the core is solid. Each gram of the pad can then take
 up 11.6 to 12.9 J when it is used again. By morning it is 15.1 to 16.7 J.

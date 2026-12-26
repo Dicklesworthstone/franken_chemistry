@@ -3,6 +3,8 @@
 #![forbid(unsafe_code)]
 
 mod common;
+#[path = "draft/foam.rs"]
+mod foam;
 mod run;
 
 use std::path::{Path, PathBuf};
@@ -328,8 +330,12 @@ fn ask(words: &[String]) -> Ran {
 }
 
 fn log(ran: &Ran, detail: &str) {
+    log_for("fc-bd-001-08au1", ran, detail);
+}
+
+fn log_for(bead: &'static str, ran: &Ran, detail: &str) {
     common::Line {
-        bead: "fc-bd-001-08au1",
+        bead,
         stage: "draft",
         detail: format!("\"case\":{}", json::string(detail)),
         inputs: format!(
@@ -721,10 +727,15 @@ fn an_average_number_of_groups_goes_in_as_the_draft_says() {
 /// The bare `?` of a file: their lines, and the option that each belongs to.
 fn open(text: &str) -> Vec<(usize, &str, usize)> {
     let mut out = Vec::new();
+    let mut option = "";
     for (at, line) in text.lines().enumerate() {
+        // The words of an option can go on in the next lines.
+        if line.starts_with("--") {
+            option = line.split(' ').next().unwrap();
+        }
         let count = line.split(' ').filter(|&word| word == "?").count();
         if !line.starts_with('#') && count > 0 {
-            out.push((at + 1, line.split(' ').next().unwrap(), count));
+            out.push((at + 1, option, count));
         }
     }
     out
@@ -808,9 +819,9 @@ fn a_recipe_without_a_draft_is_refused_with_the_way_on() {
             "recipe-history",
         ),
         (
-            &["meso", "foam", &good],
-            "no draft for `fchem meso foam`",
-            "migrate recipe|recipe-history",
+            &["meso", "touch", &good],
+            "no draft for `fchem meso touch`",
+            "migrate recipe, migrate recipe-history, meso foam or meso foam-coupled-recharge",
         ),
         (&["migrate", "recipe"], "needs a recipe file", "RECIPE"),
         (
@@ -881,6 +892,7 @@ fn a_recipe_without_a_draft_is_refused_with_the_way_on() {
         let help = draft(words);
         assert!(help.starts_with("fchem draft migrate recipe RECIPE"));
         assert!(help.contains("--batch-g GRAMS"), "{help}");
+        assert!(help.contains("\nfchem draft meso foam RECIPE"), "{help}");
     }
 }
 

@@ -431,7 +431,8 @@ pub(crate) fn meso_thermal(args: &[String], _sources: &Sources) -> Outcome {
 }
 
 pub(crate) fn meso_foam(args: &[String], sources: &Sources) -> Outcome {
-    run!(foam::execute(&sources.private(args)?))
+    let answer = run!(foam::execute(&sources.private(args)?));
+    answer.map_err(|refused| or_draft(refused, "meso foam"))
 }
 
 pub(crate) fn meso_foam_thermal(args: &[String], sources: &Sources) -> Outcome {
@@ -474,10 +475,15 @@ pub(crate) fn meso_coupled_recharge(args: &[String], _sources: &Sources) -> Outc
 
 /// The amounts of core and foam come from the recipe or from a weighed pad, and nobody has to carry them over by hand.
 pub(crate) fn meso_foam_coupled_recharge(args: &[String], sources: &Sources) -> Outcome {
-    run!(recipe_coupled_recharge::execute_with_input(
+    let answer = run!(recipe_coupled_recharge::execute_with_input(
         &sources.private(args)?,
         &mut std::io::empty()
-    ))
+    ));
+    // The draft is for a recipe, and a weighed article has a record of its own.
+    if args.iter().any(|word| word == "--weighed-article") {
+        return answer;
+    }
+    answer.map_err(|refused| or_draft(refused, "meso foam-coupled-recharge"))
 }
 
 pub(crate) fn meso_foam_recharge(args: &[String], sources: &Sources) -> Outcome {
@@ -497,13 +503,13 @@ pub(crate) fn meso_phase_stability(args: &[String], _sources: &Sources) -> Outco
 
 pub(crate) fn migrate_recipe(args: &[String], sources: &Sources) -> Outcome {
     let answer = run!(recipe_network_migration::execute(&sources.private(args)?));
-    answer.map_err(|refused| or_draft(refused, "recipe"))
+    answer.map_err(|refused| or_draft(refused, "migrate recipe"))
 }
 
 /// The masses in the film come from the recipe and the cure, and nobody has to carry them over by hand.
 pub(crate) fn migrate_recipe_history(args: &[String], sources: &Sources) -> Outcome {
     let answer = run!(recipe_film_history::follow(&sources.private(args)?));
-    answer.map_err(|refused| or_draft(refused, "recipe-history"))
+    answer.map_err(|refused| or_draft(refused, "migrate recipe-history"))
 }
 
 /// A recipe needs dozens of options here, and a refusal names one that is missing. Name the way to all of them too.
@@ -514,9 +520,20 @@ fn or_draft(mut refused: Refused, verb: &str) -> Refused {
         .map(|said| format!("{said}."));
     let of_an_ingredient = refused.what.contains(" has no functionality distribution")
         || refused.what.contains(" has no PU accounting declaration");
-    if without_help.is_some() || of_an_ingredient {
+    // What the two foam commands say if an option is missing, or stands before the part that it belongs to.
+    let of_a_foam = [
+        "missing --",
+        "a hazard, rate or growth card names an undeclared class",
+        "a coupled recharge requires a nonempty extension",
+        "the next-melt allocation must cover every coupled class",
+        "unknown foam option ",
+        "unknown recipe-coupled option ",
+    ]
+    .iter()
+    .any(|start| refused.what.starts_with(start));
+    if without_help.is_some() || of_an_ingredient || of_a_foam {
         refused.fix = format!(
-            "{} `fchem draft migrate {verb} RECIPE` prints the command with every option that your recipe needs, and `fchem migrate {verb} --help` lists all options.",
+            "{} `fchem draft {verb} RECIPE` prints the command with every option that your recipe needs, and `fchem {verb} --help` lists all options.",
             without_help.unwrap_or(refused.fix)
         );
     }

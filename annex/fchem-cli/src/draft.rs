@@ -1,9 +1,11 @@
 //! `fchem draft migrate recipe RECIPE`: the command for a recipe of one's own, as text for `--args`.
 //!
 //! These commands need some forty options, and most of them follow from the recipe: the names, what reacts, what has
-//! evaporated and how much there is of each additive. What only the user can know stands as `?`, and `--args` refuses a file
+//! evaporated and how much there is of each additive. `draft/foam.rs` has the commands for a foam. What only the user can know stands as `?`, and `--args` refuses a file
 //! in which one is left. What the draft assumes stands as `assumed` in the place of the source, so the answer repeats it. A
 //! draft is text and no result, like `fchem robot-docs`.
+
+mod foam;
 
 use std::path::Path;
 
@@ -23,16 +25,27 @@ use crate::sources::{read_file, unread};
 pub(crate) const HELP: &str = "\
 fchem draft migrate recipe RECIPE [--batch-g GRAMS]
 fchem draft migrate recipe-history RECIPE [--batch-g GRAMS]
+fchem draft meso foam RECIPE [--batch-g GRAMS]
+fchem draft meso foam-coupled-recharge RECIPE [--batch-g GRAMS]
   Print the command for your own recipe file as text for --args, with a ? for each number that only you know.
   --batch-g is for a recipe in parts: the grams of all its ingredients together, also of a solvent that has left.
   To save the draft, write > FILE at the end.
 ";
 
-const USAGE: &str = "Usage: fchem draft migrate recipe|recipe-history RECIPE [--batch-g GRAMS]";
+const USAGE: &str = "Usage: fchem draft COMMAND RECIPE [--batch-g GRAMS], where COMMAND is migrate recipe, migrate recipe-history, meso foam or meso foam-coupled-recharge";
+
+/// The command that is drafted.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Goal {
+    Film,
+    History,
+    Foam,
+    Night,
+}
 
 /// What the command line asks for.
 struct Asked<'a> {
-    history: bool,
+    goal: Goal,
     file: &'a str,
     batch: Option<Rational>,
 }
@@ -40,20 +53,21 @@ struct Asked<'a> {
 impl<'a> Asked<'a> {
     fn read(words: &'a [String]) -> Result<Self, Refused> {
         let usage = |what: String| Refused::usage(what, USAGE);
-        let (history, rest) = match words {
-            [first, second, rest @ ..] if first == "migrate" && second == "recipe" => (false, rest),
-            [first, second, rest @ ..] if first == "migrate" && second == "recipe-history" => {
-                (true, rest)
-            }
+        let verb: Vec<_> = words.iter().take(2).map(String::as_str).collect();
+        let goal = match verb[..] {
+            ["migrate", "recipe"] => Goal::Film,
+            ["migrate", "recipe-history"] => Goal::History,
+            ["meso", "foam"] => Goal::Foam,
+            ["meso", "foam-coupled-recharge"] => Goal::Night,
             [] => return Err(usage("fchem draft needs a command and a recipe".to_owned())),
             _ => {
-                let verb: Vec<_> = words.iter().take(2).map(String::as_str).collect();
                 return Err(usage(format!(
                     "there is no draft for `fchem {}`",
                     verb.join(" ")
                 )));
             }
         };
+        let rest = &words[2..];
         let (mut file, mut batch) = (None, None);
         let mut rest = rest.iter();
         while let Some(word) = rest.next() {
@@ -78,7 +92,7 @@ impl<'a> Asked<'a> {
             }
         }
         Ok(Self {
-            history,
+            goal,
             file: file.ok_or_else(|| usage("fchem draft needs a recipe file".to_owned()))?,
             batch,
         })
@@ -119,6 +133,10 @@ struct Batch {
     /// The index at the nominal values, and the same as NCO groups for each active hydrogen.
     index: Rational,
     ratio: Rational,
+    /// The recipe as it was read, for the drafts of a foam.
+    text: String,
+    declared: RecipeDecl,
+    bound: BoundPuBalance,
 }
 
 /// The draft that `words` ask for.
@@ -126,10 +144,14 @@ pub(crate) fn text(words: &[String]) -> Result<String, Refused> {
     let asked = Asked::read(words)?;
     let batch = compile(&asked)?;
     let mut out = head(&asked, words);
+    if matches!(asked.goal, Goal::Foam | Goal::Night) {
+        out += &foam::text(&asked, &batch)?;
+        return Ok(out);
+    }
     out += &cure(&asked, &batch)?;
     out += &movement(&asked, &batch)?;
     // `migrate recipe` wants the part about the recipe last, and `migrate recipe-history` wants the film after it.
-    if asked.history {
+    if asked.goal == Goal::History {
         out += &recipe(&asked, &batch);
         out += &history(&batch);
     } else {
@@ -260,6 +282,9 @@ fn compile(asked: &Asked) -> Result<Batch, Refused> {
         water: water.filter(|(_, grams)| !grams.is_zero()),
         index,
         ratio: index.checked_div(Rational::integer(100))?,
+        bound: bound.clone(),
+        text,
+        declared,
     })
 }
 
@@ -299,16 +324,27 @@ fn about(grams: Rational) -> String {
 }
 
 fn head(asked: &Asked, words: &[String]) -> String {
-    let (question, verb) = if asked.history {
-        (
-            "Where does the loose part of a coating go in use, first under a foil and then under a cloth?",
-            "recipe-history",
-        )
-    } else {
-        (
+    let (question, verb, article) = match asked.goal {
+        Goal::Film => (
             "What can leave a coating that has not cured completely, starting from its recipe?",
-            "recipe",
-        )
+            "migrate recipe",
+            "coating",
+        ),
+        Goal::History => (
+            "Where does the loose part of a coating go in use, first under a foil and then under a cloth?",
+            "migrate recipe-history",
+            "coating",
+        ),
+        Goal::Foam => (
+            "What is in a foam once it has risen, starting from its recipe?",
+            "meso foam",
+            "foam",
+        ),
+        Goal::Night => (
+            "How much of its cooling does a foam get back in a night, starting from its recipe?",
+            "meso foam-coupled-recharge",
+            "foam",
+        ),
     };
     let made = crate::robot::command_line(words);
     format!(
@@ -323,10 +359,10 @@ fn head(asked: &Asked, words: &[String]) -> String {
 # number, write it twice. After a range stands where it comes from (illustrative, specification or measurement) and a source
 # in your own words. Write yours in the place of 'no source given'.
 #
-# Where you read 'assumed', the draft has chosen. Check that line, change it if your coating is different, and write your
+# Where you read 'assumed', the draft has chosen. Check that line, change it if your {article} is different, and write your
 # own reason there. The answer repeats it.
 
-migrate {verb}
+{verb}
 "
     )
 }
@@ -411,7 +447,7 @@ fn cure(asked: &Asked, batch: &Batch) -> Result<String, Refused> {
 
 /// What can move in the film.
 fn movement(asked: &Asked, batch: &Batch) -> Result<String, Refused> {
-    let later = if asked.history {
+    let later = if asked.goal == Goal::History {
         "\n# Each later line with the loose name is needed once for each kind too."
     } else {
         ""
