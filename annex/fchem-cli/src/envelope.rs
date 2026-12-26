@@ -741,8 +741,8 @@ fn decimal(text: &str, digits: usize) -> Option<String> {
 }
 
 /// The units that follow a number in a refusal.
-const UNITS: [&str; 12] = [
-    "g", "kg", "mg", "g/cm³", "kg/m³", "m", "m³", "eq", "g/eq", "J/g", "kJ/kg", "%",
+const UNITS: [&str; 13] = [
+    "g", "kg", "mg", "g/cm³", "kg/m³", "m", "m³", "eq", "g/eq", "J/g", "kJ/kg", "%", "K",
 ];
 
 /// What a refusal says, with its exact fractions as decimals: `801/5 g` becomes `160.2 g`. A rounded one gets `≈`.
@@ -751,7 +751,7 @@ const UNITS: [&str; 12] = [
 /// such as 1/3. What stands in quotation marks or was `typed` stays as it is. A rounded value gets more digits if it would
 /// read like another number of the sentence or like a round number, because the difference may be the reason for the
 /// refusal. If 15 digits do not show it, the sentence keeps its fractions.
-fn readable(sentence: &str, typed: &[String]) -> String {
+pub(crate) fn readable(sentence: &str, typed: &[String]) -> String {
     // An `f64` does not hold more than 15 for certain. With 17, 0.3 would read 0.29999999999999999.
     (DIGITS..=15)
         .find_map(|digits| with_digits(sentence, typed, digits))

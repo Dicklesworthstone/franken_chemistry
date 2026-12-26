@@ -1281,7 +1281,7 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         path: &["durability", "screen"],
-        usage: "fchem durability screen REQUIREMENT|- [--plan PLAN]",
+        usage: "fchem durability screen REQUIREMENT|- [--plan PLAN] [--kelvin]",
         summary: "Whether a durability question can be answered, and what to measure if not",
         example: &[REQUIREMENT_FILE],
         class: ClaimClass::NoClaim,

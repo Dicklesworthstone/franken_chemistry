@@ -1,0 +1,10 @@
+; A question that `fchem durability screen` does not refuse: it asks for the state after an exposure, not for a service life.
+; Everything here is made up. "Clear" is no evidence that the requirement is met.
+(task EXAMPLE-AFTER-EXPOSURE
+  (mode bounds-only)
+  (source "Is the coating still free of tack after 500 hours at 60 °C and 90 % relative humidity?")
+  (horizon (after-exposure E))
+  (use-temperature-k 313.15)
+  (tested-temperatures-k 298.15 333.15)
+  (owner-input thresholds unset OPEN-OWN-11)
+  (requirement (atom no-tack (<= (obs probe_tack_work :after E) W_max))))

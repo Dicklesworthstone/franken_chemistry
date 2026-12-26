@@ -374,7 +374,10 @@ fchem durability screen data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-0
 ```
 
 The durability question is refused. Exit code 2 is expected here. The result lists the measurements
-that would help answer it.
+that would help answer it. It asks for a service life, and no test in a chamber gives one. A question about the state after
+an exposure passes the screen if one of your tests was at the temperature of use or colder:
+`annex/fchem-cli/examples/inputs/after-exposure.req` is one, and `fchem durability screen --help` shows the layout. Give
+temperatures in kelvin. If only tests below 200 K clear a question, `fchem` asks you to confirm the unit with `--kelvin`.
 
 `compare` asks whether the datasheets can tell two recipes apart. These two aim for index 105 and 108. From separate
 lots the datasheet ranges leave the order open. No single assay would settle it, so the result names two to measure

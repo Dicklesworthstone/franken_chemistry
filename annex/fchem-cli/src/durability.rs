@@ -13,9 +13,11 @@ use fchem_claim::refusal::plan::{
 use fchem_claim::refusal::plan_assembly::PlanDeclaration;
 use fchem_claim::refusal::requirement::Requirement;
 use fchem_claim::refusal::resolvable::{self, ProtocolRegister};
+use fchem_claim::refusal::value::DurCode;
+use fchem_elements::Rational;
 use fchem_formulation::recipe::toml::{self, Value};
 
-use crate::envelope::{Outcome, Refused};
+use crate::envelope::{Outcome, Refused, readable};
 use crate::json;
 use crate::sources::Sources;
 
@@ -125,16 +127,102 @@ fn plan(file: &str) -> Result<PlanDeclaration, String> {
     Ok(declaration)
 }
 
-const USAGE: &str = "Run `fchem durability screen REQUIREMENT [--plan PLAN]`. data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req is a worked requirement.";
+const USAGE: &str = "Run `fchem durability screen REQUIREMENT [--plan PLAN] [--kelvin]`. `fchem durability screen --help` shows the layout of a requirement file, and annex/fchem-cli/examples/inputs/after-exposure.req is one.";
+
+/// A requirement file, for the help. `fchem-claim` reads it: the grammar stands in its `refusal::requirement`.
+const LAYOUT: &str = "\
+(task MY-TASK
+  (mode bounds-only)
+  (source \"The question in your own words\")
+  (horizon (after-exposure E))                ; what it asks about time, see below
+  (use-temperature-k 298.15)                  ; optional, in kelvin
+  (tested-temperatures-k 298.15 333.15)       ; optional, in kelvin; where your tests were done
+  (owner-input thresholds unset OPEN-OWN-11)  ; optional, a limit that nobody has set yet
+  (requirement (atom no-tack (<= (obs probe_tack_work :after E) W_max))))
+
+Without both temperatures, nothing compares the use with the tests, and the question can be clear.
+E is a name of your choice. Nothing checks it.
+
+The horizon is one of these:
+";
+
+/// What a requirement can ask about time. Only the first one is no statement about time in use.
+const HORIZONS: [(&str, &str); 6] = [
+    (
+        "(after-exposure E)",
+        "the state after the exposure that you call E; the only one that can be clear",
+    ),
+    ("(years 3)", "it holds for so many years of use"),
+    ("(months 18)", "it holds for so many months of use"),
+    ("over-time", "it holds for as long as the product is used"),
+    ("never", "it never happens in use"),
+    ("time-to-event", "how long it takes in use until it happens"),
+];
+
+/// The temperature of a test below this one could have been typed in °C.
+const MAYBE_CELSIUS_K: i128 = 200;
+/// Confirms that it was not.
+const KELVIN: &str = "--kelvin";
+
+fn help() -> String {
+    let mut text = LAYOUT.to_owned();
+    for (clause, meaning) in HORIZONS {
+        text.push_str(&format!("  {clause:<20}{meaning}\n"));
+    }
+    format!("{{\"input_format\":{}}}", json::string(&text))
+}
+
+/// Two decimals are enough for a converted temperature.
+fn degrees(value: f64) -> String {
+    let text = format!("{value:.2}");
+    text.trim_end_matches('0').trim_end_matches('.').to_owned()
+}
+
+fn float(value: Rational) -> f64 {
+    value.numerator() as f64 / value.denominator() as f64
+}
+
+/// A test typed in °C looks colder than it was. That clears a question which the screen has to refuse. Real tests can be
+/// that cold too, so if no other test clears the question, the user has to say which is meant.
+fn in_kelvin(path: &str, requirement: &Requirement) -> Result<(), Refused> {
+    let tested = requirement.tested_temperatures_k();
+    let (Some(used), Some(coldest)) = (requirement.use_temperature_k(), tested.iter().min()) else {
+        return Ok(());
+    };
+    let limit = Rational::integer(MAYBE_CELSIUS_K);
+    if tested.iter().any(|value| *value >= limit && *value <= used) {
+        return Ok(());
+    }
+    let typed = float(*coldest);
+    Err(Refused::usage(
+        format!(
+            "{path}: only tests below {MAYBE_CELSIUS_K} K clear this question, and `tested-temperatures-k` has {typed} K, which is {} °C",
+            degrees(typed - 273.15)
+        ),
+        format!(
+            "Give every temperature in kelvin: {typed} °C is {} K. If the tests were that cold, add {KELVIN}.",
+            degrees(typed + 273.15)
+        ),
+    ))
+}
 
 /// Screen one requirement file.
 pub(crate) fn screen(args: &[String], sources: &Sources) -> Outcome {
-    let option = |arg: &&String| arg.starts_with("--") && *arg != "--plan";
+    if matches!(args, [only] if matches!(&only[..], "--help" | "-h")) {
+        return Ok(help());
+    }
+    let option = |arg: &&String| arg.starts_with("--") && *arg != "--plan" && *arg != KELVIN;
     if let Some(unknown) = args.iter().find(option) {
         return Err(Refused::usage(format!("unknown argument {unknown}"), USAGE));
     }
-    let (path, plan_path) = match args {
-        [path] => (path, None),
+    let confirmed = args.iter().skip(1).any(|arg| arg == KELVIN);
+    let named = args.iter().enumerate();
+    let named: Vec<&String> = named
+        .filter(|(at, arg)| *at == 0 || *arg != KELVIN)
+        .map(|(_, arg)| arg)
+        .collect();
+    let (path, plan_path) = match named[..] {
+        [path] if !path.starts_with("--") => (path, None),
         [path, flag, plan] if flag == "--plan" => (path, Some(plan)),
         _ => return Err(Refused::usage("expected one requirement file", USAGE)),
     };
@@ -142,8 +230,16 @@ pub(crate) fn screen(args: &[String], sources: &Sources) -> Outcome {
         let text = sources.text(path).map(str::to_owned);
         text.map_err(|e| Refused::usage(format!("cannot read {path}: {e}"), USAGE))
     };
-    let requirement = Requirement::parse(&read(path)?)
-        .map_err(|e| Refused::usage(format!("{path}: {e}"), USAGE))?;
+    let requirement = Requirement::parse(&read(path)?).map_err(|e| {
+        let clauses: Vec<&str> = HORIZONS.iter().map(|(clause, _)| *clause).collect();
+        Refused::usage(
+            format!("{path}: {e}"),
+            format!(
+                "`fchem durability screen --help` shows the layout. The horizon is one of: {}. Temperatures are in kelvin.",
+                clauses.join(", ")
+            ),
+        )
+    })?;
     let (plan_text, plan_source) = match plan_path {
         Some(path) => (read(path)?, path.as_str()),
         None => (COATING_PLAN.to_owned(), COATING_PLAN_PATH),
@@ -167,8 +263,24 @@ pub(crate) fn screen(args: &[String], sources: &Sources) -> Outcome {
         json::string(&requirement.horizon().render())
     );
     let Some(refusal) = decision else {
+        if !confirmed {
+            in_kelvin(path, &requirement)?;
+        }
+        let mut limitations = vec![
+            "Clear means rule MR47 refuses nothing this requirement asks. It is not evidence that the requirement is met."
+                .to_owned(),
+        ];
+        if requirement.use_temperature_k().is_none()
+            || requirement.tested_temperatures_k().is_empty()
+        {
+            limitations.push(
+                "The file does not give both use-temperature-k and tested-temperatures-k, so nothing compared the use with the tests."
+                    .to_owned(),
+            );
+        }
         return Ok(format!(
-            "{{\"schema\":\"fchem.durability-screen.v1\",{question},\"screen\":\"clear\",\"limitations\":[\"Clear means rule MR47 refuses nothing this requirement asks. It is not evidence that the requirement is met.\"]}}"
+            "{{\"schema\":\"fchem.durability-screen.v1\",{question},\"screen\":\"clear\",\"limitations\":{}}}",
+            json::strings(&limitations)
         ));
     };
     let register = ProtocolRegister::parse(REGISTER)
@@ -200,11 +312,35 @@ pub(crate) fn screen(args: &[String], sources: &Sources) -> Outcome {
     let open: Vec<String> = fix
         .residual()
         .iter()
-        .map(|u| format!("{} ({})", u.item, u.cites))
+        .map(|u| readable(&format!("{} ({})", u.item, u.cites), &[]))
         .collect();
     let labels: Vec<&str> = fix.steps().iter().map(PlannedAction::label).collect();
+    let first = labels.first().map(|label| (*label).to_owned());
+    let (advice, deciding) = match (refusal.code(), requirement.use_temperature_k()) {
+        (DurCode::BelowTestedT, Some(value)) => {
+            let used = float(value);
+            let there = format!("at {used} K or below");
+            let slip = if value < Rational::integer(MAYBE_CELSIUS_K) {
+                let meant = degrees(used + 273.15);
+                format!(" If the use is at {used} °C, write {meant}.")
+            } else {
+                String::new()
+            };
+            (
+                format!(
+                    "Measure {there}. A test at a higher temperature does not answer this question.{slip}"
+                ),
+                first.map(|label| format!("{label}, {there}")),
+            )
+        }
+        _ => (
+            "Ask about a state after a declared exposure instead, with `(horizon (after-exposure E))`, and measure it."
+                .to_owned(),
+            first,
+        ),
+    };
     Err(Refused {
-        deciding: labels.first().map(|l| (*l).to_owned()),
+        deciding,
         protocols: fix
             .cited()
             .iter()
@@ -220,10 +356,7 @@ pub(crate) fn screen(args: &[String], sources: &Sources) -> Outcome {
         ..Refused::typed(
             refusal.code().as_str(),
             refusal.what(),
-            format!(
-                "Ask about a state after a declared exposure instead, and measure it. In order: {}.",
-                labels.join("; ")
-            ),
+            format!("{advice} In order: {}.", labels.join("; ")),
         )
     })
 }

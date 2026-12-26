@@ -84,8 +84,9 @@ pub(crate) fn explained(path: &[&str]) -> &'static [&'static str] {
             PRODUCT,
         ],
         ["durability", "screen"] => &[
-            "REQUIREMENT (required; file with the property, its limit and the time it has to hold; - reads it from standard input)",
+            "REQUIREMENT (required; file with the property, its limit and what it asks about time. This help shows the layout; - reads it from standard input)",
             "--plan PLAN (your own measurement plan; default: a copy of data/journeys/j-b-02-coating-refusal/protocols.toml that is built in)",
+            "--kelvin (confirms that tests below 200 K were that cold. Without it, a question that only they clear is refused, since they could be in °C)",
         ],
         ["tack", "trace"] => &[
             "TRACE (required; force and position of one pull-off; - reads it from standard input)",

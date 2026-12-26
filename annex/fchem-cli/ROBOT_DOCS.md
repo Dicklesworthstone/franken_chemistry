@@ -1881,7 +1881,7 @@ The JSON output (--format json) has more detail, also on: margins (part), duties
 Whether a durability question can be answered, and what to measure if not.
 
 ```text
-fchem durability screen REQUIREMENT|- [--plan PLAN]
+fchem durability screen REQUIREMENT|- [--plan PLAN] [--kelvin]
 ```
 
 - **Claim class:** `NoClaim`
@@ -1899,7 +1899,7 @@ Refused | not admitted | annex:fchem
 
 Refused: FCHEM-DUR-SERVICE-LIFE (exit 2)
 Why: MR47 (E007): no qualified claim maps chamber or model time to field time; the requirement asks a statement over unbounded field time (horizon over-time), and no conforming ConditionalPrognosis exists before BD-504 (§9.7)
-What would help: Ask about a state after a declared exposure instead, and measure it. In order: dry-and-retest reversibility, with a dry-control arm; humidity-only / migrant-only / light-only factorial (light arm with its dark control at matched specimen T and RH); surface state before and after a cleaner-wipe program; extraction, with GPC/IR of the extract; DMA near 1 Hz at 32-37 °C; probe tack with every mandatory axis, before and after each arm.
+What would help: Ask about a state after a declared exposure instead, with `(horizon (after-exposure E))`, and measure it. In order: dry-and-retest reversibility, with a dry-control arm; humidity-only / migrant-only / light-only factorial (light arm with its dark control at matched specimen T and RH); surface state before and after a cleaner-wipe program; extraction, with GPC/IR of the extract; DMA near 1 Hz at 32-37 °C; probe tack with every mandatory axis, before and after each arm.
 Deciding measurement: dry-and-retest reversibility, with a dry-control arm
 Protocols: PROT-AGE-05, PROT-DMA-01, PROT-AGE-01, PROT-AGE-03, PROT-AGE-06, PROT-SURF-01, PROT-AGE-07, PROT-SOL-01, PROT-TACK-01
 
