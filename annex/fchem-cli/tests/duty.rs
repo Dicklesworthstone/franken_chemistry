@@ -835,3 +835,197 @@ fn a_measured_freezing_point_is_used_as_such() {
     );
     assert_valid(&[good.line, open.line, never.line]);
 }
+
+/// fc-bd-001-88mp3: onset + end on one sample resolves to the midpoint with `from = [onset, end]`,
+/// onset + peak refuses naming the missing end, every missing-temperature refusal's advice can be
+/// followed to an answer, kJ/kg is accepted, and 300.15 degC names `new-melting` and `300.15 K is 27 °C`.
+#[test]
+fn onset_and_end_refusal_advice_can_be_followed_to_an_answer() {
+    let dir = scratch("onset-end");
+    let ask = |name: &str, text: &str| joint(&[&save(&dir, name, text)]);
+    let at = EXAMPLE.find("[evidence.new-melting]").unwrap();
+    let end = at + EXAMPLE[at..].find("\n[evidence.").unwrap();
+    let replace_melting = |body: &str| format!("{}{body}\n{}", &EXAMPLE[..at], &EXAMPLE[end..]);
+    let melting_entry = |id: &str, endpoint: &str, value: &str, shared: Option<&str>| {
+        let shared = shared.map_or_else(String::new, |s| format!(", shared = \"{s}\""));
+        format!(
+            "[evidence.{id}]\nlot = \"new\"\nsample = \"A-1\"\nproperty = \"melting\"\nendpoint = \"{endpoint}\"\nvalue = \"{value}\"\nunit = \"degC\"\nstatus = \"assumed\"\nmethod = \"none\"\nsource = \"chosen for this example\"\npreparation = \"in capsules, as in the foam\"\npressure = \"ambient\"\nerror = [{{ half_width = \"0.3\", unit = \"K\", means = \"range\", source = \"chosen for this example\"{shared} }}]\n"
+        )
+    };
+
+    // 1. Onset + end on one sample (independent and shared temperature-scale errors) both answer exit 0.
+    let onset_end = replace_melting(&format!(
+        "{}\n{}",
+        melting_entry("new-onset", "onset", "26.5", None),
+        melting_entry("new-end", "end", "27.5", None),
+    ));
+    let paired = ask("onset-end.toml", &onset_end);
+    assert_eq!((paired.exit, outcome(&paired)), (0, YES), "{}", paired.line);
+    let melting_row = list(&paired, "inputs")
+        .iter()
+        .find(|row| {
+            row.at("lot").and_then(Value::as_str) == Some("new")
+                && row.at("property").and_then(Value::as_str) == Some("melting")
+        })
+        .expect("new melting input");
+    assert_eq!(
+        melting_row
+            .get("from")
+            .and_then(Value::as_array)
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap())
+            .collect::<Vec<_>>(),
+        vec!["new-onset", "new-end"]
+    );
+    assert_eq!(
+        melting_row.get("value"),
+        Some(&Value::Number("27.000000".into()))
+    );
+    assert_eq!(
+        melting_row.get("half_width"),
+        Some(&Value::Number("0.300000".into()))
+    );
+
+    let onset_end_shared = replace_melting(&format!(
+        "{}\n{}",
+        melting_entry("new-onset", "onset", "26.5", Some("dsc-scale")),
+        melting_entry("new-end", "end", "27.5", Some("dsc-scale")),
+    ));
+    let paired_shared = ask("onset-end-shared.toml", &onset_end_shared);
+    assert_eq!(
+        (paired_shared.exit, outcome(&paired_shared)),
+        (0, YES),
+        "{}",
+        paired_shared.line
+    );
+
+    // 2. Onset + peak refuses and explicitly names the missing end.
+    let onset_peak = replace_melting(&format!(
+        "{}\n{}",
+        melting_entry("new-onset", "onset", "26.5", None),
+        melting_entry("new-peak", "peak", "27.0", None),
+    ));
+    let peak_refused = ask("onset-peak.toml", &onset_peak);
+    assert_eq!(
+        (peak_refused.exit, peak_refused.code()),
+        (2, UNRESOLVED),
+        "{}",
+        peak_refused.line
+    );
+    let peak_what = peak_refused.text("refusal.what").unwrap();
+    assert!(peak_what.contains("A peak is not the end"), "{peak_what}");
+    assert!(peak_what.contains("end value"), "{peak_what}");
+
+    // 3. Follow the refusal advice as written to an answer:
+    // Start with onset only -> refusal tells user to supply the matching end from the same sample
+    // (or midpoint) -> follow that advice literally -> exit 0!
+    let onset_only = replace_melting(&melting_entry("new-onset", "onset", "26.5", None));
+    let missing_end = ask("onset-only.toml", &onset_only);
+    assert_eq!(
+        (missing_end.exit, missing_end.code()),
+        (2, UNRESOLVED),
+        "{}",
+        missing_end.line
+    );
+    let advice = missing_end.text("refusal.deciding_experiment").unwrap();
+    assert!(
+        advice.contains("onset and the end from the same sample"),
+        "{advice}"
+    );
+    assert!(advice.contains("endpoint = \"midpoint\""), "{advice}");
+    let followed_end = format!(
+        "{onset_only}\n{}",
+        melting_entry("new-end", "end", "27.5", None)
+    );
+    let answered_from_advice = ask("followed-end.toml", &followed_end);
+    assert_eq!(
+        (answered_from_advice.exit, outcome(&answered_from_advice)),
+        (0, YES),
+        "{}",
+        answered_from_advice.line
+    );
+
+    // Same for missing freezing/supercooling: follow the advice by adding freezing onset + end -> exit 0!
+    let no_freezing = without(EXAMPLE, "new-supercooling");
+    let missing_cold = ask("no-freezing.toml", &no_freezing);
+    assert_eq!(
+        (missing_cold.exit, missing_cold.code()),
+        (2, SUPERCOOLING),
+        "{}",
+        missing_cold.line
+    );
+    let cold_advice = missing_cold.text("refusal.deciding_experiment").unwrap();
+    assert!(
+        cold_advice.contains("onset and the end of freezing from the same sample"),
+        "{cold_advice}"
+    );
+    let with_freezing_pair = format!(
+        "{no_freezing}\n[evidence.new-freeze-onset]\nlot = \"new\"\nsample = \"A-1\"\nproperty = \"freezing\"\nendpoint = \"onset\"\nvalue = \"25.5\"\nunit = \"degC\"\nstatus = \"assumed\"\nmethod = \"none\"\nsource = \"chosen for this example\"\npreparation = \"in capsules, as in the foam\"\npressure = \"ambient\"\nerror = [{{ half_width = \"0.3\", unit = \"K\", means = \"range\", source = \"chosen for this example\" }}]\n\n[evidence.new-freeze-end]\nlot = \"new\"\nsample = \"A-1\"\nproperty = \"freezing\"\nendpoint = \"end\"\nvalue = \"24.5\"\nunit = \"degC\"\nstatus = \"assumed\"\nmethod = \"none\"\nsource = \"chosen for this example\"\npreparation = \"in capsules, as in the foam\"\npressure = \"ambient\"\nerror = [{{ half_width = \"0.3\", unit = \"K\", means = \"range\", source = \"chosen for this example\" }}]\n"
+    );
+    let answered_cold = ask("followed-freezing.toml", &with_freezing_pair);
+    assert_eq!(
+        (answered_cold.exit, outcome(&answered_cold)),
+        (0, YES),
+        "{}",
+        answered_cold.line
+    );
+
+    // 4. Kelvin written under degC names `new-melting` and gives the °C conversion.
+    let kelvin = after(
+        EXAMPLE,
+        "[evidence.new-melting]",
+        "value = \"27.0\"",
+        "value = \"300.15\"",
+    );
+    let kelvin_refused = ask("kelvin-degc.toml", &kelvin);
+    assert_eq!(
+        (kelvin_refused.exit, kelvin_refused.code()),
+        (2, OUTSIDE),
+        "{}",
+        kelvin_refused.line
+    );
+    assert!(
+        kelvin_refused
+            .text("refusal.what")
+            .unwrap()
+            .contains("new-melting"),
+        "{}",
+        kelvin_refused.line
+    );
+    assert!(
+        kelvin_refused
+            .text("refusal.fix")
+            .unwrap()
+            .contains("300.15 K is 27 °C"),
+        "{}",
+        kelvin_refused.line
+    );
+
+    // 5. Fusion heat in kJ/kg works cleanly.
+    let kj_kg = after(
+        EXAMPLE,
+        "[evidence.new-fusion]",
+        "unit = \"J/g\"",
+        "unit = \"kJ/kg\"",
+    );
+    let answered_kj = ask("kj-kg.toml", &kj_kg);
+    assert_eq!(
+        (answered_kj.exit, outcome(&answered_kj)),
+        (0, YES),
+        "{}",
+        answered_kj.line
+    );
+
+    assert_valid(&[
+        paired.line,
+        paired_shared.line,
+        peak_refused.line,
+        missing_end.line,
+        answered_from_advice.line,
+        missing_cold.line,
+        answered_cold.line,
+        kelvin_refused.line,
+        answered_kj.line,
+    ]);
+}

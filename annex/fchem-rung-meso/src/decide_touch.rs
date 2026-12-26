@@ -22,7 +22,7 @@ use fchem_elements::{Rational, RationalInterval, Refusal, Result};
 
 use crate::domain;
 use crate::frozen::Frozen;
-use crate::handoff::shown;
+use crate::handoff::{celsius, shown};
 
 /// The table and its measured errors.
 pub const GRID: Frozen = Frozen {
@@ -296,11 +296,21 @@ fn split(axis: &[Rational], low: Rational, high: Rational, what: &str) -> Result
         } else {
             format!("{} to {}", beside(low), beside(high))
         };
+        let fix = if what != FUSION && high >= Rational::integer(150) {
+            let mid = low.checked_add(high)?.checked_div(Rational::integer(2))?;
+            format!(
+                "Give temperatures in °C, not kelvin: {} K is {} °C. {RANGE}",
+                shown(mid),
+                shown(celsius(mid)?)
+            )
+        } else {
+            RANGE.to_owned()
+        };
         return Err(domain(
             format!(
                 "{what} with its error leaves the study's range, {first} to {last} {unit}: it is {given}"
             ),
-            RANGE,
+            &fix,
         ));
     }
     let inside = axis.iter().copied().filter(|x| low < *x && *x < high);
@@ -678,9 +688,18 @@ impl Study {
             ));
         }
         if foam.melting_c.checked_add(foam.melting_error_k)? > self.liquid_below_c {
+            let fix = if foam.melting_c >= Rational::integer(150) {
+                format!(
+                    "Give temperatures in °C, not kelvin: {} K is {} °C. {RANGE}",
+                    shown(foam.melting_c),
+                    shown(celsius(foam.melting_c)?)
+                )
+            } else {
+                RANGE.to_owned()
+            };
             return Err(domain(
                 "the layer may not start fully liquid at skin temperature, as the study assumes",
-                RANGE,
+                &fix,
             ));
         }
         // On steady cooling from a liquid start, only the freezing temperature counts. The two errors add.

@@ -302,8 +302,15 @@ fn a_value_outside_the_table_is_shown_with_its_unit() {
         let said = joint.refused();
         assert!(said.ends_with(end), "{said}");
     };
+    // From 150 °C on, a melting point is taken for kelvin and refused when the record is read. Below, the table refuses it.
     let kelvin = contact(own("300.15", "0.3"), own("150", "0"));
-    ends(kelvin, "range, 18 to 38 °C: it is 299.85 to 300.45");
+    let said = Record::read(&kelvin.text()).unwrap_err().to_string();
+    assert!(
+        said.contains("melting is 300.15 °C, which looks like kelvin"),
+        "{said}"
+    );
+    let high = contact(own("149", "0.3"), own("150", "0"));
+    ends(high, "range, 18 to 38 °C: it is 148.7 to 149.3");
     let joules = contact(own("27", "0"), own("200000", "0"));
     ends(joules, "range, 50 to 250 J/g: it is 200000");
     let cold = both(own("22", "0"), own("150", "0"), own("4", "0"));

@@ -812,3 +812,166 @@ fn either_value_is_enough_for_the_freezing_temperature() {
         "{asked:?}"
     );
 }
+
+/// fc-bd-001-88mp3: onset + end from one sample form the midpoint with an explicit error rule,
+/// onset + peak still refuses naming the missing end, kJ/kg is accepted, and Kelvin-under-degC is caught.
+#[test]
+fn onset_and_end_from_same_sample_form_midpoint_and_other_slips_are_clear() {
+    let at = EXAMPLE.find("[evidence.new-melting]").unwrap();
+    let end = at + EXAMPLE[at..].find("\n[evidence.").unwrap();
+    let replace_melting =
+        |replacement: &str| format!("{}{replacement}\n{}", &EXAMPLE[..at], &EXAMPLE[end..]);
+    let entry = |id: &str, endpoint: &str, value: &str, sample: &str, errors: &str| {
+        format!(
+            "[evidence.{id}]\nlot = \"new\"\nsample = \"{sample}\"\nproperty = \"melting\"\nendpoint = \"{endpoint}\"\nvalue = \"{value}\"\nunit = \"degC\"\nstatus = \"assumed\"\nmethod = \"none\"\nsource = \"test\"\npreparation = \"in capsules, as in the foam\"\npressure = \"ambient\"\nerror = [{errors}]\n"
+        )
+    };
+    let err = |half: &str, shared: Option<&str>| match shared {
+        Some(name) => format!(
+            "{{ half_width = \"{half}\", unit = \"K\", means = \"range\", source = \"scale\", shared = \"{name}\" }}"
+        ),
+        None => format!(
+            "{{ half_width = \"{half}\", unit = \"K\", means = \"range\", source = \"reading\" }}"
+        ),
+    };
+
+    // Independent errors on onset (26.5 +/- 0.3) and end (27.5 +/- 0.5) -> midpoint 27.0 +/- 0.4.
+    let independent = replace_melting(&format!(
+        "{}\n{}",
+        entry("new-onset", "onset", "26.5", "A-1", &err("0.3", None)),
+        entry("new-end", "end", "27.5", "A-1", &err("0.5", None)),
+    ));
+    let got = ready(&independent, None).rival.melting;
+    assert_eq!((got.center, got.error), (n("27"), n("0.4")));
+    assert_eq!(got.through, ["new-onset", "new-end"]);
+    assert_eq!(
+        got.widths.iter().map(|w| w.half).collect::<Vec<_>>(),
+        vec![Some(n("0.15")), Some(n("0.25"))]
+    );
+
+    // Shared temperature-scale error (0.3 K on both) + independent reading errors (0.1 and 0.3 K)
+    // -> midpoint 27.0 +/- (0.3 + (0.1 + 0.3)/2) = 27.0 +/- 0.5 K, with shared tag preserved.
+    let mixed = replace_melting(&format!(
+        "{}\n{}",
+        entry(
+            "new-onset",
+            "onset",
+            "26.5",
+            "A-1",
+            &format!("{}, {}", err("0.3", Some("dsc-scale")), err("0.1", None)),
+        ),
+        entry(
+            "new-end",
+            "end",
+            "27.5",
+            "A-1",
+            &format!("{}, {}", err("0.3", Some("dsc-scale")), err("0.3", None)),
+        ),
+    ));
+    let got_mixed = ready(&mixed, None).rival.melting;
+    assert_eq!((got_mixed.center, got_mixed.error), (n("27"), n("0.5")));
+    assert_eq!(got_mixed.through, ["new-onset", "new-end"]);
+    assert_eq!(
+        got_mixed
+            .widths
+            .iter()
+            .filter(|w| w.shared.as_deref() == Some("dsc-scale"))
+            .count(),
+        2
+    );
+
+    // A report often gives all three. The midpoint that it states is used, as before, also beside two onsets.
+    let onset = entry("new-onset", "onset", "26.5", "A-1", &err("0.3", None));
+    let end = entry("new-end", "end", "27.7", "A-1", &err("0.5", None));
+    let stated = entry("new-mid", "midpoint", "27.0", "A-1", &err("0.2", None));
+    let second = entry("new-onset-2", "onset", "26.4", "A-1", &err("0.3", None));
+    for record in [
+        format!("{onset}\n{stated}\n{end}"),
+        format!("{onset}\n{second}\n{stated}\n{end}"),
+    ] {
+        let all = ready(&replace_melting(&record), None).rival.melting;
+        assert_eq!((all.center, all.error), (n("27"), n("0.2")));
+        assert_eq!(all.through, ["new-mid"]);
+    }
+    // Without it, two onsets of one sample are still refused: nothing says which one to take.
+    let twice = replace_melting(&format!("{onset}\n{second}\n{end}"));
+    malformed(&twice, "more than one melting onset on sample A-1");
+
+    // Onset and peak still refuse because a peak is not the end.
+    let onset_peak = replace_melting(&format!(
+        "{}\n{}",
+        entry("new-onset", "onset", "26.5", "A-1", &err("0.3", None)),
+        entry("new-peak", "peak", "27.0", "A-1", &err("0.3", None)),
+    ));
+    let peak_need = need(&onset_peak, None);
+    assert!(
+        peak_need.why.contains("A peak is not the end"),
+        "{peak_need:?}"
+    );
+    assert!(peak_need.why.contains("end value"), "{peak_need:?}");
+
+    // Onset and end from different samples refuse rather than pairing across samples.
+    let two_samples = EXAMPLE.replacen("samples = [\"A-1\"]", "samples = [\"A-1\", \"A-2\"]", 1);
+    let at2 = two_samples.find("[evidence.new-melting]").unwrap();
+    let end2 = at2 + two_samples[at2..].find("\n[evidence.").unwrap();
+    let cross_sample = format!(
+        "{}{}\n{}\n{}",
+        &two_samples[..at2],
+        entry("new-onset", "onset", "26.5", "A-1", &err("0.3", None)),
+        entry("new-end", "end", "27.5", "A-2", &err("0.3", None)),
+        &two_samples[end2..],
+    );
+    let cross_need = need(&cross_sample, None);
+    assert!(
+        cross_need.why.contains("different samples"),
+        "{cross_need:?}"
+    );
+
+    // Fusion heat in kJ/kg equals J/g.
+    let kj_kg = change("new-fusion", "unit = \"J/g\"", "unit = \"kJ/kg\"");
+    assert_eq!(ready(&kj_kg, None).rival.fusion.center, n("200"));
+
+    // Kelvin written under degC refuses with the statement name and the °C conversion.
+    let kelvin_slip = change("new-melting", "value = \"27.0\"", "value = \"300.15\"");
+    let err_slip = Record::read(&kelvin_slip).unwrap_err();
+    match err_slip {
+        Fault::Refused(refusal) => {
+            assert_eq!(refusal.code, RefusalCode::NetworkDomain);
+            assert!(refusal.reason.contains("new-melting"), "{}", refusal.reason);
+            assert!(
+                refusal
+                    .next_actions
+                    .iter()
+                    .any(|a| a.contains("300.15 K is 27 °C")),
+                "{:?}",
+                refusal.next_actions
+            );
+        }
+        other => panic!("expected NetworkDomain refusal, got {other:?}"),
+    }
+
+    // decide_touch::Study::contact also names the Kelvin-to-Celsius conversion on >= 150 °C.
+    let study = fchem_rung_meso::decide_touch::Study::published().unwrap();
+    let foam = fchem_rung_meso::decide_touch::Foam {
+        melting_c: n("299.34"),
+        fusion_j_g: n("200"),
+        melting_error_k: n("0.5"),
+        fusion_error_j_g: n("10"),
+    };
+    let contact_err = study
+        .contact(
+            &foam,
+            &study.reference,
+            fchem_rung_meso::decide_touch::Dwell::HalfHour,
+        )
+        .unwrap_err();
+    assert_eq!(contact_err.code, RefusalCode::NetworkDomain);
+    assert!(
+        contact_err
+            .next_actions
+            .iter()
+            .any(|a| a.contains("299.34 K is 26.19 °C")),
+        "{:?}",
+        contact_err.next_actions
+    );
+}

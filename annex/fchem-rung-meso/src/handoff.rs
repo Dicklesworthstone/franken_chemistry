@@ -136,10 +136,10 @@ impl Property {
     pub const fn measurement(self) -> &'static str {
         match self {
             Self::Melting => {
-                "Melt a sample of this lot in a DSC, prepared as in the foam. Report the onset, the end and the error of the temperature scale."
+                "Melt a sample of this lot in a DSC, prepared as in the foam. Report the onset and the end from the same sample (or their midpoint as endpoint = \"midpoint\") and the error of the temperature scale."
             }
             Self::Freezing | Self::Supercooling => {
-                "Cool the same sample after melting it fully, at a rate and a sample size close to those of the foam. Report the onset and the end of freezing and their error."
+                "Cool the same sample after melting it fully, at a rate and a sample size close to those of the foam. Report the onset and the end of freezing from the same sample (or their midpoint as endpoint = \"midpoint\") and their error."
             }
             Self::Fusion => {
                 "Report the fusion heat from the same scan per gram of PCM, with the PCM mass and the error."
@@ -150,7 +150,7 @@ impl Property {
     /// `value` in the unit of the table. A step is a difference, so 273.15 never enters it.
     fn normal(self, value: Rational, unit: &str, step: bool, at: &str) -> Result<Rational> {
         match (self, unit, step) {
-            (Self::Fusion, "J/g", _) => Ok(value),
+            (Self::Fusion, "J/g" | "kJ/kg", _) => Ok(value),
             (Self::Fusion, "J/kg", _) => Ok(value.checked_div(Rational::integer(1000))?),
             (Self::Melting | Self::Freezing, "degC", false) => Ok(value),
             (Self::Melting | Self::Freezing, "K", false) => Ok(celsius(value)?),
@@ -158,7 +158,7 @@ impl Property {
             _ => Err(bad(
                 format!("{at}: {unit:?} is not a unit for this"),
                 match (self, step) {
-                    (Self::Fusion, _) => "Use J/g or J/kg.",
+                    (Self::Fusion, _) => "Use J/g, kJ/kg or J/kg.",
                     (Self::Melting | Self::Freezing, false) => "Use degC or K.",
                     _ => "A temperature difference is in K.",
                 },
@@ -498,7 +498,30 @@ impl<'a> Fields<'a> {
 
     /// `value` with its `unit`, in the unit of the table.
     fn value(&self, property: Property) -> Result<Rational> {
-        let value = property.normal(self.number("value")?, self.text("unit")?, false, &self.at)?;
+        let raw = self.number("value")?;
+        let unit = self.text("unit")?;
+        if matches!(property, Property::Melting | Property::Freezing)
+            && unit == "degC"
+            && raw >= Rational::integer(150)
+        {
+            let as_c = celsius(raw)?;
+            let fix = format!(
+                "Give a temperature in °C, or set unit = \"K\". {} K is {} °C.",
+                shown(raw),
+                shown(as_c)
+            );
+            return Err(domain(
+                format!(
+                    "{}: {} is {} °C, which looks like kelvin written under degC",
+                    self.at,
+                    property.as_str(),
+                    shown(raw)
+                ),
+                &fix,
+            )
+            .into());
+        }
+        let value = property.normal(raw, unit, false, &self.at)?;
         let wrong = match property {
             Property::Fusion => value <= Rational::ZERO,
             Property::Supercooling => value.is_negative(),
@@ -1248,18 +1271,114 @@ impl Record {
     ) -> Result<Option<Input>> {
         let mut found = Vec::new();
         let mut why = Vec::new();
+        let mut paired: BTreeSet<&str> = BTreeSet::new();
+        let mut endpoints_by_sample: BTreeMap<&str, (Vec<&Evidence>, Vec<&Evidence>)> =
+            BTreeMap::new();
         for e in self.evidence.iter().filter(|e| e.property == property) {
-            match misfit(e, lot, property) {
-                None => found.push(Input {
+            if misfit(e, lot, property).is_none() {
+                found.push(Input {
                     center: e.value,
                     error: Rational::ZERO,
                     widths: e.widths.clone(),
                     through: vec![e.id.clone()],
                     conditions: assumed(e.status, property, lot, &e.source),
-                }),
-                Some(reason) if e.lot == lot.id => why.push(reason),
-                Some(_) => {}
+                });
+            } else if property.wanted() == MIDPOINT
+                && e.lot == lot.id
+                && e.preparation == lot.preparation
+                && e.pressure == "ambient"
+                && matches!(e.endpoint.as_str(), "onset" | "end")
+            {
+                let entry = endpoints_by_sample.entry(e.sample.as_str()).or_default();
+                if e.endpoint == "onset" {
+                    entry.0.push(e);
+                } else {
+                    entry.1.push(e);
+                }
             }
+        }
+        let mut saw_unpaired_onset = false;
+        let mut saw_unpaired_end = false;
+        // Used only if the record has no midpoint, stated or carried over from elsewhere. Many reports give all three.
+        let mut pairs: Vec<Result<Input>> = Vec::new();
+        for (sample, (onsets, ends)) in endpoints_by_sample {
+            if onsets.is_empty() || ends.is_empty() {
+                saw_unpaired_onset |= !onsets.is_empty();
+                saw_unpaired_end |= !ends.is_empty();
+                continue;
+            }
+            if onsets.len() > 1 {
+                let names: Vec<&str> = onsets.iter().map(|e| e.id.as_str()).collect();
+                pairs.push(Err(bad(
+                    format!(
+                        "the lot {} has more than one {} onset on sample {}: {}",
+                        lot.id,
+                        property.as_str(),
+                        sample,
+                        names.join(", ")
+                    ),
+                    "Keep the one that describes the lot in the foam. This program does not choose.",
+                )));
+                continue;
+            }
+            if ends.len() > 1 {
+                let names: Vec<&str> = ends.iter().map(|e| e.id.as_str()).collect();
+                pairs.push(Err(bad(
+                    format!(
+                        "the lot {} has more than one {} end on sample {}: {}",
+                        lot.id,
+                        property.as_str(),
+                        sample,
+                        names.join(", ")
+                    ),
+                    "Keep the one that describes the lot in the foam. This program does not choose.",
+                )));
+                continue;
+            }
+            let (onset, end) = (onsets[0], ends[0]);
+            paired.insert(onset.id.as_str());
+            paired.insert(end.id.as_str());
+            let two = Rational::integer(2);
+            let center = onset.value.checked_add(end.value)?.checked_div(two)?;
+            // In midpoint = (onset + end) / 2, each error contributes half its half-width.
+            // A shared error present on both onset and end sums back to (s_onset + s_end) / 2
+            // under its single shared key in joint::Space, counting once; independent reading
+            // errors stay distinct with half-widths d_onset / 2 and d_end / 2.
+            let mut widths = Vec::with_capacity(onset.widths.len() + end.widths.len());
+            for width in onset.widths.iter().chain(&end.widths) {
+                let mut scaled = width.clone();
+                scaled.half = scaled.half.map(|h| h.checked_div(two)).transpose()?;
+                widths.push(scaled);
+            }
+            let mut conditions = assumed(onset.status, property, lot, &onset.source);
+            for condition in assumed(end.status, property, lot, &end.source) {
+                if !conditions.contains(&condition) {
+                    conditions.push(condition);
+                }
+            }
+            pairs.push(Ok(Input {
+                center,
+                error: Rational::ZERO,
+                widths,
+                through: vec![onset.id.clone(), end.id.clone()],
+                conditions,
+            }));
+        }
+        for e in self.evidence.iter().filter(|e| e.property == property) {
+            if paired.contains(e.id.as_str()) {
+                continue;
+            }
+            if let Some(reason) = misfit(e, lot, property)
+                && e.lot == lot.id
+            {
+                why.push(reason);
+            }
+        }
+        if pairs.is_empty() && saw_unpaired_onset && saw_unpaired_end {
+            why.push(
+                "Onset and end are on different samples; supply both from the same sample, or write endpoint = \"midpoint\" halfway between onset and end."
+                    .to_owned(),
+            );
         }
         for t in &self.transfers {
             if t.lot != lot.id || t.property != property {
@@ -1280,6 +1399,9 @@ impl Record {
                     t.id
                 ));
             }
+        }
+        if found.is_empty() {
+            found = pairs.into_iter().collect::<Result<_>>()?;
         }
         if found.len() > 1 {
             let names: Vec<String> = found
@@ -1470,6 +1592,20 @@ fn misfit(e: &Evidence, lot: &Lot, property: Property) -> Option<String> {
             e.endpoint,
             property.wanted()
         );
+        if property.wanted() == MIDPOINT {
+            match e.endpoint.as_str() {
+                "peak" => {
+                    why += " A peak is not the end; supply the end value from the same sample, or write endpoint = \"midpoint\" halfway between onset and end.";
+                }
+                "onset" => {
+                    why += " Supply the matching end value from the same sample, or write endpoint = \"midpoint\" halfway between onset and end.";
+                }
+                "end" => {
+                    why += " Supply the matching onset value from the same sample, or write endpoint = \"midpoint\" halfway between onset and end.";
+                }
+                _ => {}
+            }
+        }
     }
     if e.preparation != lot.preparation {
         let _ = write!(
