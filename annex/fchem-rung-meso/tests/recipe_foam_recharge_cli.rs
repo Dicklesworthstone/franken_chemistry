@@ -850,3 +850,23 @@ source = "isolated, equilibrated synthetic response"
         assert!(!refusal.output.contains("next_melt_capacity"));
     }
 }
+
+#[test]
+fn core_dsc_enthalpy_above_physical_ceiling_refuses_with_unit_conversion() {
+    let mut high = command();
+    let idx = at(&high, "--core-dsc");
+    high[idx + 2] = "180000".into();
+    high[idx + 3] = "190000".into();
+    let out = refusal(&high);
+    assert!(out.contains("FCHEM-RUNG-OUT-OF-DOMAIN"), "{out}");
+    assert!(out.contains("--core-dsc"), "{out}");
+    assert!(out.contains("J/kg divided by 1000 is J/g"), "{out}");
+    assert!(out.contains("190000 J/kg is 190 J/g"), "{out}");
+
+    let mut at_ceiling = command();
+    let idx = at(&at_ceiling, "--core-dsc");
+    at_ceiling[idx + 2] = "3000".into();
+    at_ceiling[idx + 3] = "3000".into();
+    let ok = cli::execute(&at_ceiling);
+    assert_eq!(ok.exit_code, 0, "{}", ok.output);
+}

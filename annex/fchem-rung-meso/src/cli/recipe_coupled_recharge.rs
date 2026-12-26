@@ -305,7 +305,7 @@ fn prepare_input(arguments: &[String], stdin: &mut impl Read) -> Result<Prepared
             "--crystallization-dsc" => {
                 set_once(
                     &mut crystal_card,
-                    foam::parse_core_dsc(arguments, &mut cursor)?,
+                    foam::parse_core_dsc_for(flag, arguments, &mut cursor)?,
                     flag,
                 )?;
             }

@@ -287,3 +287,42 @@ fn a_slip_is_refused_with_what_to_do() {
     }
     assert_valid(&lines);
 }
+
+#[test]
+fn a_melting_heat_in_joules_per_kilogram_is_refused_and_3000_is_answered() {
+    let mut both_high = verb().example.to_vec();
+    let dsc = place("--core-dsc");
+    both_high[dsc + 2] = "190000";
+    both_high[dsc + 3] = "210000";
+
+    let mut upper_only = verb().example.to_vec();
+    upper_only[dsc + 2] = "200";
+    upper_only[dsc + 3] = "210000";
+
+    let mut at_limit = verb().example.to_vec();
+    at_limit[dsc + 2] = "3000";
+    at_limit[dsc + 3] = "3000";
+
+    let mut lines = Vec::new();
+    for (label, args) in [
+        ("core-dsc 190000..210000", both_high),
+        ("core-dsc 200..210000", upper_only),
+    ] {
+        let ran = ask(&args);
+        assert_eq!(ran.exit, 2, "{}", ran.line);
+        assert_eq!(ran.code(), "FCHEM-RUNG-OUT-OF-DOMAIN", "{}", ran.line);
+        let what = ran.text("refusal.what").unwrap();
+        assert!(what.contains("--core-dsc"), "{what}");
+        assert!(what.contains("3000"), "{what}");
+        let fix = ran.text("refusal.fix").unwrap();
+        assert!(fix.contains("210000 J/kg is 210 J/g"), "{fix}");
+        log(&ran, label);
+        lines.push(ran.line);
+    }
+
+    let ok = ask(&at_limit);
+    assert_eq!(ok.exit, 0, "{}", ok.line);
+    log(&ok, "core-dsc 3000");
+    lines.push(ok.line);
+    assert_valid(&lines);
+}

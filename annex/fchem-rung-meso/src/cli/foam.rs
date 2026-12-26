@@ -274,6 +274,15 @@ pub fn parse_core_dsc(
     dsc::parse(arguments, cursor)
 }
 
+/// Parse the shared core DSC record grammar, naming `flag` in any refusal.
+pub fn parse_core_dsc_for(
+    flag: &str,
+    arguments: &[String],
+    cursor: &mut usize,
+) -> Result<fchem_formulation::CoreDscCard> {
+    dsc::parse_for_flag(flag, arguments, cursor)
+}
+
 pub fn compile_with_composition(arguments: &[String]) -> Result<CompiledFoam> {
     design::bounded_arguments(arguments)?;
     let options = FoamOptions::parse(arguments)?;
