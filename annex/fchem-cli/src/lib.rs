@@ -17,6 +17,7 @@ mod explain;
 mod journey;
 pub mod json;
 pub mod limits;
+mod options;
 mod pack;
 pub mod passport;
 mod replay;
@@ -872,11 +873,12 @@ fn verb_json(verb: &Verb) -> String {
     )
 }
 
-/// `fchem VERB --help`: this verb, then the wrapped command's own flags.
+/// `fchem VERB --help`: this verb, its arguments, then the wrapped command's own flags.
 fn verb_help(verb: &Verb) -> String {
     format!(
-        "{{\"schema\":\"fchem.cli-verb-help.v1\",{},\"command_help\":{},\"illustrative_help\":{}}}",
+        "{{\"schema\":\"fchem.cli-verb-help.v1\",{},\"arguments\":{},\"command_help\":{},\"illustrative_help\":{}}}",
         verb_json(verb),
+        json::strings(options::explained(verb.path)),
         commands::help(verb.run).unwrap_or_else(|| "null".to_owned()),
         commands::illustrative_help(verb).unwrap_or_else(|| "null".to_owned())
     )

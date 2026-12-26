@@ -203,9 +203,10 @@ one.
 
 ### Which foam takes up more heat?
 
-The first two commands compare a rival foam with the reference over 30 minutes. Give the rival's melting
-point in °C and fusion heat in J/g. The two errors are absolute half-widths in K and J/g. `fchem` asks for an error or a
-supercooling that you leave out. Give a 0 to see what would hold if the value were exact.
+The first two commands compare a rival foam with the reference over 30 minutes. Both numbers describe the rival's
+phase-change material: the middle of its melting range in °C, and its fusion heat in J per gram of that material, not of
+foam. The two errors are absolute half-widths in K and J/g. `fchem` asks for an error or a supercooling that you leave
+out. Give a 0 to see what would hold if the value were exact.
 
 ```bash
 fchem decide touch contact 26.19 113.4 --errors 0.20 2
@@ -219,7 +220,8 @@ Both rivals lead at the center values. For the first, the difference in heat upt
 eight hours. Even with an exact melting point and fusion heat, a supercooling of 4 ±0.10 K leaves the answer open, from
 86.997% to 95.158%.
 
-These are `Estimated` comparisons for [one assumed slab model](../docs/delivery/FW-73/ACCURACY.md).
+These are `Estimated` comparisons for [one assumed slab model](../docs/delivery/FW-73/ACCURACY.md) of a foam with 10 % by
+mass of phase-change material.
 The ranges include the largest interpolation discrepancies observed in model checks. The model's error
 against a real foam is unknown. Explore the same examples in the [offline chart](../docs/delivery/FW-73/decision.html).
 

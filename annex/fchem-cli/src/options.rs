@@ -1,0 +1,133 @@
+//! What the arguments and options of a verb mean, for `fchem VERB --help`.
+//!
+//! Most wrapped commands print a help record of their own. This table holds what those records leave out. The test
+//! `every_option_of_a_verb_is_explained` compares it with the usage line and the example of every verb.
+
+const ILLUSTRATIVE: &str = "--illustrative (use a built-in example instead of a recipe. illustrative_help lists the options that go with it)";
+const PRODUCT: &str = "--product (ask whether the product is good enough; refused as long as the owner has set no limit)";
+const TWO_RECIPES: &str = "A.toml B.toml (required; two recipe files that state their amounts in the same way, such as both in grams)";
+const SHARED: &str = "--shared SLOT or --shared SLOT_A=SLOT_B (repeatable; this ingredient is one lot in both recipes. Without it, every ingredient counts as separate lots)";
+const FUNCTIONALITY: &str = "--functionality [A:|B:]SLOT=F (required for every ingredient that reacts, except water; groups per molecule, 1 to 64. A: or B: names one of the recipes)";
+const WATER_NETWORK: &str = "--water-network bifunctional-linker (required when a recipe has water; each water molecule joins two groups)";
+const PACK_ROOT: &str = "--root DIR (folder that holds data/chemdb; default: the current folder)";
+const RIGHTS_ROOT: &str =
+    "--root DIR (folder that holds data/chemdb and data/chemreg; default: the current folder)";
+const FOAM_MODEL: &str = "The model is one assumed foam with 10 % by mass of phase-change material: docs/delivery/FW-73/scenario.toml";
+
+/// The arguments and options of the verb at `path` that its own help leaves out.
+pub(crate) fn explained(path: &[&str]) -> &'static [&'static str] {
+    match path {
+        ["formula", "parse"] => &[
+            "FORMULA (required; one chemical formula, such as 'CuSO4·5H2O'. In a shell it needs quotes when it has brackets)",
+        ],
+        ["formula", "reaction"] => &[
+            "COEFFICIENT FORMULA (required, once for every substance; the coefficient is negative for what is used up and positive for what forms)",
+        ],
+        ["formula", "balance"] => &[
+            "REACTANT (required, one or more; formulas of what is used up)",
+            "--to PRODUCT (required, then one or more; formulas of what forms)",
+        ],
+        ["structure", "inspect"] => &[
+            "SMILES (required; one structure, in quotes)",
+            "--count SMARTS (repeatable; also count the places that match this pattern)",
+        ],
+        ["formulate", "weighed"] => &[
+            "RECIPE RECORD (required; the recipe, then the record of what was weighed. One of them can be -, for standard input)",
+        ],
+        ["compare", "index"] => &[TWO_RECIPES, SHARED],
+        ["compare", "gel"] => &[TWO_RECIPES, FUNCTIONALITY, WATER_NETWORK, SHARED],
+        ["compare", "sol"] => &[
+            TWO_RECIPES,
+            FUNCTIONALITY,
+            "--conversion [A:|B:]LO,HI (required for both recipes; how much of the groups that run out first has reacted, as fractions. A: or B: names one of the recipes)",
+            "--same-conversion (both batches have reacted to the same extent; give --conversion once, without A: or B:)",
+            WATER_NETWORK,
+            SHARED,
+        ],
+        ["compare", "latent"] => &[
+            "A.toml B.toml (required; two recipe files, each with a capsule ingredient. The heat is per gram of everything dosed)",
+            "--capsule-heat [A:|B:]SLOT=LO,HI (heat of melting in J per gram of capsules, from a DSC scan. Every capsule ingredient needs this or --core-heat)",
+            "--core-heat [A:|B:]SLOT=LO,HI (heat of melting in J per gram of core; the recipe then has to state core_mass_fraction)",
+            SHARED,
+        ],
+        ["network"] | ["meso", "foam-thermal" | "foam-recharge"] => &[ILLUSTRATIVE],
+        ["meso", "phase-stability"] => &[
+            "--segments N1 N2 [N3] (required; chain segments of every component. A range is LO..HI, such as 90..110, and the verdict then holds for all of it)",
+            "--chi CHI12 [CHI13 CHI23] (required; interaction parameter of every pair, also as LO..HI)",
+            "--feed PHI1 PHI2 [PHI3] (required; volume fractions of the blend, which add up to exactly 1, such as 1/3 2/3)",
+            "--source TEXT (required; where the segments and interaction parameters come from)",
+            "--max-boxes COUNT (when to give up the search; 1 to 8192, default 8192)",
+        ],
+        ["screen", "melting"] => &[
+            "STRUCTURE (required; acid, alcohol or alkane with its number of carbons, such as acid:14, or its SMILES)",
+            "--reference STRUCTURE=KELVIN (required, repeatable; measured melting point of a neighbour. One or two are used as given, from more the rule picks two)",
+            "--exploratory (also estimate alkanes, and alcohols with an odd number of carbons. Both are refused otherwise)",
+        ],
+        ["decide", "touch", "contact"] => &[
+            "MELTING_C FUSION_J_G (required; the middle of the melting range of the rival foam in degC, and its heat of fusion in J per gram of phase-change material, not of foam)",
+            "--errors K J_G (required; error of that temperature in K, then of that heat of fusion in J/g, each as a half-width. 0 asks what would hold if the value were exact)",
+            "--reference-errors K J_G (the same two errors for the reference foam. Without it, the values of the reference count as exact)",
+            "--seconds 60|1800|28800 (how long the contact lasts; default 1800)",
+            FOAM_MODEL,
+        ],
+        ["decide", "touch", "recharge"] => &[
+            "MELTING_C FUSION_J_G (required; the middle of the melting range of the foam in degC, and its heat of fusion in J per gram of phase-change material, not of foam)",
+            "--errors K J_G (required; error of that temperature in K, then of that heat of fusion in J/g, each as a half-width. 0 asks what would hold if the value were exact)",
+            "--supercooling K (required; how far below its melting point the foam freezes)",
+            "--supercooling-error K (required; the error of that supercooling)",
+            "--threshold 0.8|0.9|0.95 (share of the heat of fusion that has to come back in 28800 s at rest; default 0.9)",
+            FOAM_MODEL,
+        ],
+        ["decide", "touch", "joint"] => &[
+            "RECORD.toml (the lots, the evidence and the duties; - reads it from standard input. Without a record, --screen alone lists what is still to be measured)",
+            "--screen RESULT.json (a saved answer of fchem screen melting)",
+            PRODUCT,
+        ],
+        ["durability", "screen"] => &[
+            "REQUIREMENT (required; file with the property, its limit and the time it has to hold; - reads it from standard input)",
+            "--plan PLAN (your own measurement plan; default: a copy of data/journeys/j-b-02-coating-refusal/protocols.toml that is built in)",
+        ],
+        ["tack", "trace"] => &[
+            "TRACE (required; force and position of one pull-off; - reads it from standard input)",
+            PRODUCT,
+        ],
+        ["tack", "panel"] => &[
+            "SCHEDULE (required, first; the specimens, the inspections and the limit)",
+            "TRACE (required, one file for every pull-off in the schedule)",
+            PRODUCT,
+        ],
+        ["pack", "inspect"] => &[
+            "PACK_ID (required; fchem pack verify lists them)",
+            PACK_ROOT,
+        ],
+        ["pack", "verify"] => &[RIGHTS_ROOT],
+        ["pack", "rights"] => &[
+            "ARTEFACT (required; the files in data/chemreg/rights have the names of the artefacts)",
+            "--date YYYY-MM-DD (the day to judge the rights on. Without it, permissions that can expire count as denied)",
+            RIGHTS_ROOT,
+        ],
+        ["catalog", "query"] => &[
+            "--pack ID (only the measurements of this pack; fchem pack verify lists them)",
+            "--property TEXT (only properties with this text in their name, in small or capital letters. The answer then lists the single measurements too)",
+            RIGHTS_ROOT,
+        ],
+        ["score"] => &[
+            "FORECAST.json (required; the sealed forecast)",
+            "OBSERVATIONS.toml (required; what was measured after the seal)",
+            "SEAL.toml (required; the seal that covers the forecast)",
+        ],
+        ["journey", "run"] => &[
+            "ID (required; a name from data/journeys/INDEX.toml, such as J0-touch)",
+            "--profile NAME (required for a journey that has profiles; the refusal without it names them)",
+            "--root DIR (a copy of this repository; default: the current folder)",
+        ],
+        ["explain"] => &[
+            "CODE (a refusal code, such as FCHEM-DUR-SERVICE-LIFE)",
+            "RECEIPT.json (instead of a code: a saved answer or refusal of fchem)",
+        ],
+        ["replay"] => &[
+            "RESULT.json (required; a saved answer of fchem. Its command runs again, and the two answers are compared)",
+        ],
+        _ => &[],
+    }
+}

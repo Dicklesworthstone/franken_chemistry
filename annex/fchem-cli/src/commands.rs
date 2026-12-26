@@ -188,10 +188,16 @@ pub(crate) fn formula_balance(args: &[String], _sources: &Sources) -> Outcome {
 }
 
 pub(crate) fn formulate_pu(args: &[String], _sources: &Sources) -> Outcome {
+    if matches!(args, [only] if only == "--help") {
+        return Ok(PU_HELP.to_owned());
+    }
     run!(pu::execute(args))
 }
 
 pub(crate) fn formulate_recipe(args: &[String], sources: &Sources) -> Outcome {
+    if matches!(args, [only] if only == "--help") {
+        return Ok(RECIPE_HELP.to_owned());
+    }
     let size = match args {
         [path] if path != "weighed" && path != batch::OPTION => None,
         [path, option, grams] if !path.starts_with("--") && option == batch::OPTION => {
@@ -254,8 +260,14 @@ pub(crate) fn formulate_weighed(args: &[String], sources: &Sources) -> Outcome {
     })
 }
 
+/// The library's help is for its example program: it says to run `cargo`.
+const PU_HELP: &str = r#"{"schema":"fchem.formulate-pu.help.v1","flags":["--polyol NAME GRAMS OH_LO OH_HI (once for every polyol; hydroxyl number in mg KOH/g)","--equivalent NAME GRAMS EW_LO EW_HI (once for every other ingredient with active hydrogen; g per equivalent)","--water GRAMS (required; all water that reacts, with the moisture of the ingredients; 0 says that the batch is dry)","--nco LO HI (required; NCO content of the isocyanate in percent by mass, 1 or more)","--index INDEX (required; 100 is one NCO group for every active hydrogen. 10 or more)"],"notes":["Numbers are exact: 0.06 or 5257/150.","Do not count a site twice: an ingredient is a --polyol or an --equivalent.","Acid groups are left out of the count, and the record says so."]}"#;
+
+/// The library's help is for its example program, which also checks weighings. Here `formulate weighed` does that.
+const RECIPE_HELP: &str = r#"{"schema":"fchem.formulate-recipe.help.v1","flags":["--batch-g GRAMS (also say how many grams of each ingredient a batch of this size takes)"],"notes":["FILE is a recipe in TOML; - reads it from standard input.","To check a weighed batch against its recipe, run fchem formulate weighed RECIPE RECORD.","To ask whether any recipe fits limits you set, run fchem formulate limits FILE."]}"#;
+
 /// The help that the wrapped command does not have.
-const WEIGHED_HELP: &str = r#"{"schema":"fchem.formulate-weighed.help.v1","flags":["--check-command (can the recipe explain the readings within the errors of the balance)","--check-co2 (how much of the mass loss can be CO2 from water; needs [pu] and [article] in the record)","--balance-point SCALE OFFSET_G SOURCE (one reading of every ingredient; each --feed-reading follows it)","--feed-reading SLOT GRAMS (once for every ingredient)","--article-reading GRAMS (the finished article)","--empirical SOURCE (then several times --count N and a balance point, at most 64)","--count N","--save-point NEW_FILE (before --balance-point)","--save-sample NEW_FILE (before --empirical)","--replay-point FILE","--replay-sample FILE"]}"#;
+const WEIGHED_HELP: &str = r#"{"schema":"fchem.formulate-weighed.help.v1","flags":["--check-command (can the recipe explain the readings within the errors of the balance)","--check-co2 (how much of the mass loss can be CO2 from water; needs [pu] and [article] in the record)","--balance-point SCALE OFFSET_G SOURCE (one reading of every ingredient; each --feed-reading follows it)","--feed-reading SLOT GRAMS (once for every ingredient)","--article-reading GRAMS (the finished article)","--empirical SOURCE (then several times --count N and a balance point, at most 64)","--count N","--save-point NEW_FILE (before --balance-point)","--save-sample NEW_FILE (before --empirical)","--replay-point FILE","--replay-sample FILE"],"notes":["annex/fchem-cli/examples/inputs/slabstock/weighed.toml is a weighing record to copy.","With a [pu] table the answer has the index that the batch reached. It needs residual_water_g and residual_water_source, and in [pu.inactive] a reason for every ingredient that does not react.","[article.partial_retention.SLOT] says how much of an ingredient stays in the article: fraction, from 0 to 1, and source, both in quotes. Such an ingredient cannot be in [article.retained] too."]}"#;
 
 /// The fields of a weighing record that take a number, beside those that end in `_g`.
 const NUMBERS: [&str; 13] = [
@@ -493,11 +505,27 @@ pub(crate) fn migrate_recipe_history(args: &[String], sources: &Sources) -> Outc
 }
 
 pub(crate) fn migrate_ledger(args: &[String], sources: &Sources) -> Outcome {
-    run!(migrant_ledger::execute(&sources.private(args)?))
+    let answer = run!(migrant_ledger::execute(&sources.private(args)?))?;
+    Ok(as_verb(
+        args,
+        answer,
+        "migrant_ledger",
+        "fchem migrate ledger",
+    ))
 }
 
 pub(crate) fn migrate_film(args: &[String], sources: &Sources) -> Outcome {
-    run!(migrant_film::execute(&sources.private(args)?))
+    let answer = run!(migrant_film::execute(&sources.private(args)?))?;
+    Ok(as_verb(args, answer, "migrant_film", "fchem migrate film"))
+}
+
+/// The help of a library calls its example program by name. A user has the verb.
+fn as_verb(args: &[String], answer: String, program: &str, verb: &str) -> String {
+    if matches!(args, [only] if only == "--help") {
+        answer.replace(&format!("{program} --"), &format!("{verb} --"))
+    } else {
+        answer
+    }
 }
 
 /// Run a verb. Many of these commands have one refusal for everything that they cannot use, and it speaks of the recipe. If

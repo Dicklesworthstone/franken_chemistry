@@ -370,8 +370,10 @@ fn is_derivation(key: &str) -> bool {
 const LONG_LIST: usize = 8;
 /// Lists of sentences, printed last.
 const SENTENCES: [&str; 5] = ["limitations", "limits", "assumptions", "notes", "scope"];
-/// Lists in a verb's help: its options, and the ways to call it. Each entry gets a line of its own, however many there are.
-const CALLS: [&str; 4] = ["flags", "binding_flags", "options", "usage"];
+/// Lists in a verb's help: its arguments, and the ways to call it. Each entry gets a line of its own, however many there are.
+const CALLS: [&str; 3] = ["arguments", "options", "usage"];
+/// The layout of an input file, in a verb's help. It has many lines, and the table prints them as they are.
+const LAYOUTS: [&str; 2] = ["format", "input_format"];
 
 #[derive(Default)]
 struct Rows {
@@ -381,6 +383,7 @@ struct Rows {
     /// How many of the tables come before the rows.
     lead: usize,
     sentences: Vec<(String, Vec<String>)>,
+    layouts: Vec<(String, String)>,
     /// Whether something was left out of the table.
     hidden: bool,
     /// The fields of the payload that were left out, or shown only in part.
@@ -450,8 +453,18 @@ impl Rows {
                     if path.is_empty() && SHOWN_ABOVE.contains(&key.as_str()) {
                         continue;
                     }
+                    let child = if path.is_empty() {
+                        key.clone()
+                    } else {
+                        format!("{path}.{key}")
+                    };
                     let derivation = is_derivation(key) && !matches!(value, Value::Text(_));
-                    let document = value.as_str().is_some_and(|text| text.contains('\n'));
+                    let text = value.as_str().filter(|text| text.contains('\n'));
+                    if let (Some(text), true) = (text, LAYOUTS.contains(&key.as_str())) {
+                        self.layouts.push((child, text.to_owned()));
+                        continue;
+                    }
+                    let document = text.is_some();
                     if derivation || document || *value == Value::Null || is_digest(value) {
                         self.hidden = true;
                         if path.is_empty() && *value != Value::Null {
@@ -459,19 +472,17 @@ impl Rows {
                         }
                         continue;
                     }
-                    let child = if path.is_empty() {
-                        key.clone()
-                    } else {
-                        format!("{path}.{key}")
-                    };
                     let list = value.as_array().is_some_and(|items| !items.is_empty());
                     match sentences(value) {
                         Some(words) if list && key == "example" => {
                             self.rows.push((child, robot::command_line(&words)));
                         }
+                        // A list of options is known by its first word. Its name differs from command to command.
                         Some(lines)
                             if SENTENCES.contains(&key.as_str())
-                                || (list && CALLS.contains(&key.as_str())) =>
+                                || (list
+                                    && (CALLS.contains(&key.as_str())
+                                        || lines[0].starts_with("--"))) =>
                         {
                             self.sentences.push((child, lines));
                         }
@@ -529,6 +540,9 @@ impl Rows {
             for line in lines {
                 let _ = writeln!(out, "  - {line}");
             }
+        }
+        for (name, text) in &self.layouts {
+            let _ = writeln!(out, "\n{name}\n{}", text.trim_end());
         }
         if !self.absent.is_empty() {
             // No full stop: it would look like a part of the last name.

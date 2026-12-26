@@ -2353,67 +2353,228 @@ fn a_mistyped_command_line_is_a_usage_error_for_every_verb() {
     assert_valid(&runs);
 }
 
-/// The texts of every list in `value` that has one of the names `wanted`, at any depth.
-fn listed_texts<'a>(value: &'a Value, wanted: &[&str], out: &mut Vec<&'a str>) {
+/// Every text in `value`, at any depth.
+fn all_texts<'a>(value: &'a Value, out: &mut Vec<&'a str>) {
     match value {
-        Value::Object(fields) => {
-            for (key, value) in fields {
-                match value.as_array() {
-                    Some(items) if wanted.contains(&key.as_str()) => {
-                        out.extend(items.iter().filter_map(Value::as_str));
-                    }
-                    _ => listed_texts(value, wanted, out),
-                }
-            }
-        }
-        Value::Array(items) => items
-            .iter()
-            .for_each(|item| listed_texts(item, wanted, out)),
+        Value::Text(text) => out.push(text),
+        Value::Array(items) => items.iter().for_each(|item| all_texts(item, out)),
+        Value::Object(fields) => fields.iter().for_each(|(_, value)| all_texts(value, out)),
         _ => {}
     }
 }
 
-/// A terminal gets the help as a table. It has every option that the JSON has, each on a line of its own, and an
-/// example to copy.
+/// The texts that stand in a list.
+fn listed_texts<'a>(value: &'a Value, out: &mut Vec<&'a str>) {
+    match value {
+        Value::Array(items) => {
+            for item in items {
+                match item.as_str() {
+                    Some(text) => out.push(text),
+                    None => listed_texts(item, out),
+                }
+            }
+        }
+        Value::Object(fields) => fields
+            .iter()
+            .for_each(|(_, value)| listed_texts(value, out)),
+        _ => {}
+    }
+}
+
+/// What the help of a verb says about its arguments: all but the usage line, the summary and the example.
+fn explanations(envelope: &Value) -> Vec<&str> {
+    let mut texts = Vec::new();
+    for part in ["arguments", "command_help", "illustrative_help"] {
+        all_texts(envelope.at(&format!("payload.{part}")).unwrap(), &mut texts);
+    }
+    texts
+}
+
+/// A terminal gets the help as a table. It has every text of every list in the JSON, each option on a line of its own, the
+/// layout of an input file, and an example to copy.
 #[test]
 fn the_help_at_a_terminal_lists_every_option() {
-    let mut options = 0;
+    let (mut options, mut layouts) = (0, 0);
     for verb in VERBS {
         let json = fchem(&[verb.path, &["--help"]].concat());
         let table = fchem(&[verb.path, &["--help", "--format", "table"]].concat());
         assert_eq!(table.exit, 0, "{}", table.context());
+        let shown: Vec<&str> = table.stdout.lines().collect();
         let envelope = json.envelope();
-        let mut texts = Vec::new();
-        listed_texts(
-            envelope.get("payload").unwrap(),
-            &["flags", "binding_flags", "options", "usage"],
-            &mut texts,
-        );
-        for text in &texts {
+        for text in explanations(&envelope) {
+            if text.contains('\n') {
+                layouts += 1;
+                for line in text.lines().filter(|line| !line.trim().is_empty()) {
+                    assert!(
+                        shown.contains(&line),
+                        "{line:?} is missing: {}",
+                        table.context()
+                    );
+                }
+            }
+        }
+        let mut listed = Vec::new();
+        for part in ["arguments", "command_help", "illustrative_help"] {
+            listed_texts(
+                envelope.at(&format!("payload.{part}")).unwrap(),
+                &mut listed,
+            );
+        }
+        for text in listed {
+            let option = text.starts_with("--");
+            options += usize::from(option);
+            let alone = format!("  - {text}");
             assert!(
-                table
-                    .stdout
-                    .lines()
-                    .any(|line| line.strip_prefix("  - ") == Some(*text)),
+                shown.contains(&alone.as_str()) || !option && table.stdout.contains(text),
                 "{text} is missing: {}",
                 table.context()
             );
         }
-        options += texts.len();
         let example = format!("  fchem {}", verb.path.join(" "));
         assert!(
-            table
-                .stdout
-                .lines()
+            shown
+                .iter()
                 .any(|line| line.starts_with("example ") && line.contains(&example)),
             "{}",
             table.context()
         );
     }
     assert!(
-        options > 100,
+        options > 400,
         "only {options} options in the help of all verbs"
     );
+    assert_eq!(layouts, 3, "documents that are read as an input file");
+}
+
+/// The options in `text`.
+fn options_in(text: &str) -> BTreeSet<&str> {
+    let is_part = |c: char| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-';
+    text.split(|c: char| !is_part(c))
+        .filter(|word| word.len() > 2 && word.starts_with("--"))
+        .collect()
+}
+
+/// Two commands printed the help of the library's example programs. It said to run `cargo`, and one of them described
+/// twelve options that the command refuses.
+#[test]
+fn the_help_of_a_verb_is_about_this_program() {
+    let mut closed = 0;
+    for verb in VERBS {
+        let ran = fchem(&[verb.path, &["--help"]].concat());
+        assert_eq!(ran.exit, 0, "{}", ran.context());
+        let envelope = ran.envelope();
+        // One program was named without `cargo`, in the usage line of its library.
+        for text in explanations(&envelope) {
+            let mut words = text.split(' ');
+            let (first, second) = (words.next().unwrap_or(""), words.next().unwrap_or(""));
+            assert!(
+                !(first.contains('_') && second.starts_with("--")),
+                "{first:?} is no program of the user: {}",
+                ran.context()
+            );
+        }
+        for part in ["arguments", "command_help", "illustrative_help"] {
+            let said = envelope.at(&format!("payload.{part}")).unwrap().to_json();
+            for foreign in ["cargo ", "--example", "target/"] {
+                assert!(!said.contains(foreign), "{foreign:?} in {}", ran.context());
+            }
+            // `...` and `[options]` say that the usage line does not name every option.
+            if verb.usage.contains("...") || verb.usage.contains("[options]") {
+                continue;
+            }
+            closed += 1;
+            let unknown: Vec<_> = options_in(&said)
+                .difference(&options_in(verb.usage))
+                .copied()
+                .collect();
+            assert!(unknown.is_empty(), "{unknown:?} in {}", ran.context());
+        }
+    }
+    assert!(closed >= 45, "only {closed} help records checked");
+
+    // The options that the old help described belong to another verb, and the refusal names it.
+    let recipe = "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml";
+    let refused = fchem(&["formulate", "recipe", recipe, "--check-co2"]);
+    assert_eq!(refused.exit, 1, "{}", refused.context());
+    let fix = refused.envelope().at("refusal.fix").unwrap().to_json();
+    assert!(fix.contains("fchem formulate weighed"), "{fix}");
+}
+
+/// The help of 23 commands left out options that their own usage line or example names. `fchem decide touch contact` asked
+/// for `--errors K J_G`, and nothing said errors of what.
+#[test]
+fn every_option_of_a_verb_is_explained() {
+    for verb in VERBS {
+        let ran = fchem(&[verb.path, &["--help"]].concat());
+        let envelope = ran.envelope();
+        // A line of `arguments` explains what stands before its bracket. What it only mentions needs a line of its own.
+        let (mut lines, mut own) = (Vec::new(), Vec::new());
+        all_texts(envelope.at("payload.arguments").unwrap(), &mut lines);
+        for part in ["command_help", "illustrative_help"] {
+            all_texts(envelope.at(&format!("payload.{part}")).unwrap(), &mut own);
+        }
+        let own = own.join(" ");
+        let head = |line: &&str| line.split(" (").next().unwrap().to_owned();
+        let heads: Vec<String> = lines.iter().map(head).collect();
+        let said = format!("{} {own}", heads.join(" "));
+        let example = verb.example.join(" ");
+        let mut asked = options_in(verb.usage);
+        asked.extend(options_in(&example));
+        let silent: Vec<_> = asked.difference(&options_in(&said)).copied().collect();
+        assert!(silent.is_empty(), "{silent:?} in {}", ran.context());
+
+        // What the user fills in without an option before it.
+        let given = verb.usage.split(' ').skip(1 + verb.path.len());
+        let given = given.take_while(|word| !word.trim_start_matches('[').starts_with("--"));
+        for word in given.flat_map(|word| word.split(['|', '[', ']'])) {
+            let word = word.trim_end_matches("...");
+            let explained = own.split([' ', '|']).any(|said| said == word)
+                || heads.iter().any(|head| {
+                    !head.starts_with("--") && head.split(' ').any(|said| said == word)
+                });
+            assert!(
+                explained || !word.contains(|c: char| c.is_ascii_uppercase()),
+                "{word:?} is not explained: {}",
+                ran.context()
+            );
+        }
+
+        // The words in capitals are what the user fills in. A command with a help record of its own may call them otherwise.
+        if *envelope.at("payload.command_help").unwrap() != Value::Null {
+            continue;
+        }
+        let is_part = |c: char| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '_';
+        let words = |text: &str| -> BTreeSet<String> {
+            text.split(|c: char| !is_part(c))
+                .filter(|word| word.len() > 1 && word.starts_with(|c: char| c.is_ascii_uppercase()))
+                .map(str::to_owned)
+                .collect()
+        };
+        let silent: Vec<_> = words(verb.usage)
+            .difference(&words(&said))
+            .cloned()
+            .collect();
+        assert!(silent.is_empty(), "{silent:?} in {}", ran.context());
+    }
+
+    let contact = fchem(&["decide", "touch", "contact", "--help"]).envelope();
+    let arguments = contact.at("payload.arguments").unwrap().to_json();
+    assert!(
+        arguments.contains("--errors K J_G (required; error of that temperature in K, then of that heat of fusion in J/g, each as a half-width."),
+        "{arguments}"
+    );
+    // The model behind both touch commands knows one foam. This is its share of phase-change material.
+    let scenario =
+        std::fs::read_to_string(root().join("docs/delivery/FW-73/scenario.toml")).unwrap();
+    assert!(scenario.contains("\npcm_mass_fraction = { value = 0.10,"));
+    let recharge = fchem(&["decide", "touch", "recharge", "--help"]).envelope();
+    for help in [&contact, &recharge] {
+        let arguments = help.at("payload.arguments").unwrap().to_json();
+        assert!(
+            arguments.contains("one assumed foam with 10 % by mass of phase-change material"),
+            "{arguments}"
+        );
+    }
 }
 
 #[test]

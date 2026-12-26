@@ -308,6 +308,9 @@ Every result carries `passport`, a `fchem.passport.v1` record (plan §29.4). It 
 value, and for a verb's help. `--help` or `-h` as the last argument gives that help, also after `--`. Only `--schema` and
 `--help-json` go before it. A table prints a short form.
 
+The help of a verb explains every option that its usage line and its example name: `arguments` holds what the help of the
+wrapped command leaves out. As a table it shows all options and the layout of an input file.
+
 - `authority.admitted` is always `null`. Its type has no values in this crate, so code that prints anything else does not
   compile. `grants` is empty, `policy` and `guarantee` are `null`, and `selection` says that no guarantee covers the
   choice of question.
