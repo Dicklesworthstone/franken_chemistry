@@ -190,7 +190,7 @@ subcommand is undocumented or omits any of the five required fields.
 
 ### `check-ratchet`
 
-- **Command & enforces:** `cargo xtask check-ratchet` — enforces the closed-enum enumeration ratchet (`registries/enum_ratchet.toml`): each tracked enum's variant count equals `current <= ceiling`, and ceiling increases cite an ADR.
+- **Command & enforces:** `cargo xtask check-ratchet` — enforces the closed-enum enumeration ratchet (`registries/fchem-enumeration-ratchet.json`): each tracked enum's variant count equals `current <= ceiling`, and ceiling increases cite an ADR.
 - **IDs:** `INV-SUB-06`
 - **Planted defect:** unrecorded variant growth past `current` or ceiling bump without an ADR (`growth_arm_planted_fails_honest_passes_and_removal_restores`, `ceiling_arm_planted_fails_honest_passes`, `xtask/tests/enum_ratchet_arms.rs`).
 - **Honest control:** exact `current <= ceiling` match and ADR-cited ceiling change (`xtask/tests/enum_ratchet_arms.rs`).
@@ -218,6 +218,7 @@ subcommand is undocumented or omits any of the five required fields.
 - **IDs:** `DR-X2-10`, `ADR-014`, `ADR-017`
 - **Planted defect:** rank strings replacing verbatim `L1`–`L5` levels (`level_arm_rank_strings_fail_l1_to_l5_pass`) and M-phase notation used as month (`notation_arm_m_phase_as_month_fails_month_and_week_pass`, `xtask/tests/maturity_arms.rs`).
 - **Honest control:** verbatim `L1`–`L5` maturity levels and explicit month/week calendar fields (`xtask/tests/maturity_arms.rs`).
+- **README words (BD-074.05):** this command does not read `README.md`. `web/src/readme-status.ts` does, in `web-gates` of every merge lane: a rank word, a missing item of the seven in §0.2, or a claims-row count that differs from `fchem-claims.json` fails (`web/src/readme-status.test.ts`).
 - **Owning bead:** `BD-024`.
 
 ### `build-time`

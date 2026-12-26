@@ -1,0 +1,68 @@
+{
+ "schema": "fchem.exit-tests.v1",
+ "commit": "30adb7000d441d10922b702347518be064d109d1",
+ "date": "2026-12-26",
+ "logs": [
+  {
+   "log": "admit.txt",
+   "blake3": "b3:02830e7a90496caafc16ed9da2aaef5cf3c591d0d16e5798d0a19a92a0997386",
+   "tests": 59,
+   "failed": []
+  },
+  {
+   "log": "packs.txt",
+   "blake3": "b3:483b15f16c113605613fa336010cd4f8a88702e6f972a5661b089071039f03f4",
+   "tests": 282,
+   "failed": []
+  },
+  {
+   "log": "registry.txt",
+   "blake3": "b3:aa6c047cd10c6d597c01274f87e6909019bf44cfb6851cf452babc6985a0ad53",
+   "tests": 86,
+   "failed": []
+  },
+  {
+   "log": "runtime.txt",
+   "blake3": "b3:317c6579437f1c9507ccf86d22e28050744c97b9068e8382bb52d06662fa7df3",
+   "tests": 142,
+   "failed": []
+  },
+  {
+   "log": "vv.txt",
+   "blake3": "b3:a8e14041a91b21a45e49cfc6bf2ab2414799a7fdc44a0c2e50eb6f190dd901cc",
+   "tests": 279,
+   "failed": []
+  },
+  {
+   "log": "polymer-full.txt",
+   "blake3": "b3:bbee56be4b3121346c686860d486c507a1e2525889425029dabc7729893c686f",
+   "tests": 86,
+   "failed": []
+  }
+ ],
+ "outcomes": {
+  "a1_late_ingest::a1_late_ingested_pre_seal_measurement_is_refused": "ok",
+  "a2_raw_color::a2_caller_minted_validated_is_rejected_at_every_boundary": "ok",
+  "bd_075_07_interop::a_slot_without_a_grant_and_a_grant_beyond_the_declared_slots_fail": "ok",
+  "bd_075_07_interop::declared_runner_slots_match_the_allocators_live_grants": "ok",
+  "g_data_02::g_data_02_honest_lab_root_with_run_or_fit_receipt_passes": "ok",
+  "g_data_02::g_data_02_planted_chains_are_refused_on_every_path_into_chemdb": "ok",
+  "g_id_02::kill_id_01_planted_anchor_from_method_unstated_row_fires_and_creates_no_anchor": "ok",
+  "g_id_02::kill_id_01_planted_non_invertible_rekey_fires_and_blocks": "ok",
+  "g_sub_08_in_process::g_sub_08_honest_a_resume_within_the_envelope_runs": "ok",
+  "g_sub_08_in_process::g_sub_08_honest_an_8_thread_pool_runs": "ok",
+  "g_sub_08_in_process::g_sub_08_honest_retries_inside_the_envelope_complete": "ok",
+  "g_sub_08_in_process::g_sub_08_planted_a_9_thread_pool_is_refused": "ok",
+  "g_sub_08_in_process::g_sub_08_planted_a_resumed_chain_past_the_remaining_envelope_is_refused": "ok",
+  "g_sub_08_in_process::g_sub_08_planted_a_retry_storm_past_3600_s_is_stopped_and_charged": "ok",
+  "gr7_ir2_live_kver::a_wrong_interval_and_handles_not_in_force_fail_the_comparison": "ok",
+  "gr7_ir2_live_kver::gr7_and_ir2_over_live_handles_give_the_fixture_results": "ok",
+  "journey::bd075_07_a_receipt_accounts_for_its_contract_every_currency_and_every_attempt": "ok",
+  "journey_pu_stoichiometry::the_transcript_matches_a_fresh_run": "ok",
+  "kver::caller_intervals_models_and_measurements_are_refused": "ok",
+  "kver::only_the_recomputed_interval_admits": "ok",
+  "matdb_pack_round_trip::matdb_pack_round_trip_honest_arm_replays_bit_identically": "ok",
+  "matdb_pack_round_trip::matdb_pack_round_trip_planted_reordered_map_is_caught": "ok",
+  "polymetrix_full::polymetrix_full_set_two_runs": "ok"
+ }
+}

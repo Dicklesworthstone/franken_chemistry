@@ -523,8 +523,15 @@ def governs(f: dict, item: dict) -> str:
     return f"a default, not a decision ({adr[1]} records it)" if "fail-closed default" in f["adrs"][adr[1]] else f"a decision: {adr[1]}"
 
 
+def dated(text: str) -> str:
+    """The text; a phase with no month or week beside it gets its months, because M0–M6 are phases and no dates (ADR-017)."""
+    if re.search(r"\b(?:month|week)s?\b", text, re.I):
+        return text
+    return re.sub(r"\bM([0-6])\b", lambda m: f"{m[0]} (months {PHASE_END.get(f'M{int(m[1]) - 1}', 0)}–{PHASE_END[m[0]]})", text)
+
+
 def open_rows(f: dict) -> list[list[str]]:
-    return [[x["id"], x["owner"], x["deadline"], governs(f, x), x["fail_closed_default"]] for x in f["open"]]
+    return [[x["id"], x["owner"], dated(x["deadline"]), governs(f, x), x["fail_closed_default"]] for x in f["open"]]
 
 
 def past_due(f: dict) -> list[dict]:
@@ -639,7 +646,7 @@ def render(f: dict) -> str:
     out += ["## Gates outside the wedge rows", ""] + table(head, [gate(g) for g in OUTSIDE])
     out += ["## Other gates due at M0 (plan §50, §54.2)", ""] + table(head, [gate(g) for g in ACCEPTANCE])
     out += ["## The 29 verification gates (plan §48.14)", ""] + table(head, [gate(f"G-VV-{g}") for g in CG])
-    out += ["## Deferred, not live", ""] + table("Arm | Owner | Date | What would make it live", [[d.get(k, "") for k in ("arm", "owner", "date", "acquisition")] for d in f["deferrals"]])
+    out += ["## Deferred, not live", ""] + table("Arm | Owner | Date | What would make it live", [[d.get("arm", ""), d.get("owner", ""), dated(d.get("date", "")), d.get("acquisition", "")] for d in f["deferrals"]])
     files = {n: f[n] for n in ("week1", "merge", "tests", "parse", "build", "week2", "search_record", "loc") if f.get(n)} | f["journeys"]
     out += ["## Evidence for the rows", ""] + table("File | BLAKE3 | Commit | Date", [[f"`{e['path']}`", f"`{e['digest']}`", f"`{e['commit']}`", e["date"]] for e in files.values()])
     out += review(f) + ["## What stops the exit", "", *(f"- {s}" for s in stops), *([] if stops else ["Nothing."]), ""]
@@ -1381,6 +1388,10 @@ def self_test() -> int:
     same("the parse test with its data", cargo_outcomes(parse + line + done)[PARSE], "ok")
     same("the parse test without its data", cargo_outcomes(parse + done)[PARSE] == "ok", False)
     same("two parse runs that differ", cargo_outcomes(parse + line.replace('run2":"b3:aa', 'run2":"b3:ab') + done)[PARSE] == "ok", False)
+    same("a deadline that names a phase", dated("M1; closed_by: ADR-001"), "M1 (months 2–6); closed_by: ADR-001")
+    same("a deadline that names the first phase", dated("M0"), "M0 (months 0–2)")
+    same("a deadline that states its month", dated("Month 12 (M2 exit)"), "Month 12 (M2 exit)")
+    same("a deadline without a phase", dated("§46.3 (KILL-SUB-03)"), "§46.3 (KILL-SUB-03)")
     same("a name that passes once and fails once", cargo_outcomes(log + log.replace("a ... ok", "a ... FAILED"))["kver::a"], "FAILED")
     print("\n".join(failures) or f"exit_record: all {count} self-tests pass")
     return 1 if failures else 0

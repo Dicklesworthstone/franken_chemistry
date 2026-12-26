@@ -7,9 +7,9 @@
     "target_met": true,
     "target_us": 20.0
   },
-  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
+  "commit": "30adb7000d441d10922b702347518be064d109d1",
   "crate": "fchem-formulation",
-  "date": "2026-12-10",
+  "date": "2026-12-26",
   "gates": [
     {
       "gate_id": "G-VV-CG0-03",
@@ -44,6 +44,5 @@
       "test_file_blake3": "b3:0277ebf1ea1382bd1ece66367a78dcaa3c4c8b53bbc3a6eafa2e3f35934d6f7a"
     }
   ],
-  "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

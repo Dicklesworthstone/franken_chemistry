@@ -7,6 +7,7 @@ import { checkClaims, checkEvidence, checkUses, evidencePage } from "./claims";
 import { readPinnedManifest } from "./check-wasm";
 import { sourceLag } from "./wasm-source";
 import { checkLanguage } from "./claim-language";
+import { checkReadme } from "./readme-status";
 import { CATALOG_PATH, catalog, reviewedCatalog } from "./catalog";
 import { calorimeter } from "./calorimeter";
 import { SCAN_PATH, heatingInputs } from "./scan-model";
@@ -35,6 +36,7 @@ assert(engine && wasmBytes.equals(readFileSync(join(out, engine))), "The downloa
 checkClaims(landing);
 checkUses(readFileSync(join(out, "uses/index.html"), "utf8"));
 checkLanguage(out);
+checkReadme();
 // Priority claims have their own reviewed inventory, including the archived studies.
 // Only the standalone test:claims command appends a notebook result.
 {

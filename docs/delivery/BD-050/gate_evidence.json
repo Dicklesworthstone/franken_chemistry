@@ -1,8 +1,8 @@
 {
   "bead": "BD-050",
-  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
+  "commit": "30adb7000d441d10922b702347518be064d109d1",
   "crate": "fchem-admit",
-  "date": "2026-12-10",
+  "date": "2026-12-26",
   "gates": [
     {
       "gate_id": "G-CLM-04",
@@ -21,6 +21,5 @@
       "test_file_blake3": "b3:6a81d224fca950b7f18123ad7d7a22729ca3eb79a14527af91e436e16593fd3c"
     }
   ],
-  "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

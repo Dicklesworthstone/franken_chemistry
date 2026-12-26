@@ -112,11 +112,14 @@ and `Refused` with a reason. `"$fchem_bin" --help` lists the verbs. [More in `an
 > this result changes on a finer grid.
 > Adhesion, clean release and coating lifetime remain unmeasured.
 >
-> **M0 exit (BD-075) remains open.** The historical [single-ISA](docs/delivery/SINGLE_ISA_BRANCH.md) run covered
-> `6d029021`. On 22 December all 29 M0 gates and the `G-RUNG-01` composite passed at one revision, `e9bd4cac`; the
-> [claims registry](fchem-claims.json) names a receipt for each. A receipt goes stale when a file its gate reads changes,
-> so check [the receipts](docs/delivery/BD-063/receipts/) against the candidate before counting passes.
-> The merge lane, author requests and protected integration remain open.
+> **M0 exit (BD-075) remains open.** On 26 December every check of the merge lane passed at one revision, `30adb700`.
+> The [record of attempts](docs/delivery/FW-74/attempts.jsonl) lists the runs that failed or were lost before that, with
+> their causes. At the same revision the [exit record](docs/delivery/G-WEDGE-00.md) finds the nine
+> criteria of plan §37.5 met, structure parsing on its fallback, and no kill criterion fired. All 29 M0 gates have a
+> valid receipt there. A receipt goes stale when a file its gate reads changes, so check
+> [the receipts](docs/delivery/BD-063/receipts/) against a later revision before counting passes. Only the x86-64
+> branch was run ([single-ISA record](docs/delivery/SINGLE_ISA_BRANCH.md)). The exit waits for one
+> protected integration (G-SUB-103) and for the close-out of its remaining issues.
 > K-VER admits model-free enclosures only. No measured or validated chemistry claim is admitted.
 > See the [23 December reality check](docs/delivery/REALITY_CHECK_2026-12-22.md) for the working examples and gaps,
 > the [21 December review](docs/delivery/REALITY_CHECK_2026-12-21.md) for the previous comparison,
@@ -625,15 +628,17 @@ A capability is *implemented* only when all seven items of plan §0.2 hold:
 7. docs: the `fchem --json` schema, stable exit and refusal codes, a Claim Passport rendering and an executed
    `robot-docs` example.
 
-Anything less is *partial*. Of the 18 claims-registry rows, 6 are `green`: every gate they name has a receipt at
-`e9bd4cac`. The other 12 are not implemented and stay `ungated`. A green stage can demonstrate an exact
-calculation or a correctly refused question while the broader capability remains partial. Apply the seven
-conditions above to each capability and check gate evidence at the candidate revision.
+Anything less is *partial*. Of the 18 claims-registry rows, 6 are `green`: every gate they name has a valid receipt in
+[`docs/delivery/BD-063/receipts`](docs/delivery/BD-063/receipts). The other 12 are not implemented and
+stay `ungated`. A green stage can demonstrate an exact calculation or a correctly refused question while the broader
+capability remains partial. Apply the seven conditions above to each capability and check gate evidence at the
+candidate revision.
 
 "Implemented" says nothing about physical authority. An implemented capability may still emit only `Estimated` claims,
-and usually will. At M0, before `fchem-cli` exists (M1), item 7 is met by the `xtask journey` receipt schema
-([`crates/fchem-vv/src/journey/receipt.rs`](crates/fchem-vv/src/journey/receipt.rs)) and its executed example: the
-J-B-02 transcript ([`data/journeys/j-b-02-coating-refusal/transcript.jsonl`](data/journeys/j-b-02-coating-refusal/transcript.jsonl)),
+and usually will. At M0, before `fchem-cli` joins the root workspace (M1), item 7 is met by the `xtask journey`
+receipt schema ([`crates/fchem-vv/src/journey/receipt.rs`](crates/fchem-vv/src/journey/receipt.rs)) and its
+executed example: the J-B-02 transcript
+([`data/journeys/j-b-02-coating-refusal/transcript.jsonl`](data/journeys/j-b-02-coating-refusal/transcript.jsonl)),
 whose last line names its receipt hash. FrankenChemistry makes no regulatory, toxicological, REACH/RoHS or
 safety-certification claim (NONGOAL-02, §4.2). Maturity words follow FrankenSim's L1–L5 names verbatim.
 
@@ -764,8 +769,9 @@ And the owner's own phrase, "Formulation F will not get sticky after years of ha
   Owner inputs missing: thresholds (OPEN-OWN-11), duty, polyol class (OPEN-OWN-10)
 ```
 
-At M0, before `fchem-cli` exists, the same `data/journeys/` files run through a bootstrap runner, `xtask journey`,
-which writes the same receipt schema. From M1, `fchem journey run <id> --json` replaces it (§37.3).
+At M0 the same `data/journeys/` files run through a bootstrap runner, `xtask journey`, which writes the same receipt
+schema. The `fchem` command that [Try it](#try-it) builds is a staged copy in `annex/`. It joins the root workspace at
+M1, and `fchem journey run <id> --json` then replaces the bootstrap runner (§37.3).
 
 ---
 

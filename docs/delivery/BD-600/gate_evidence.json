@@ -1,8 +1,8 @@
 {
   "bead": "BD-600",
-  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
+  "commit": "30adb7000d441d10922b702347518be064d109d1",
   "crate": "xtask",
-  "date": "2026-12-10",
+  "date": "2026-12-26",
   "gates": [
     {
       "gate_id": "G-VV-100",
@@ -10,7 +10,7 @@
       "planted_defect": "PENDING/NotApplicable coerced to PASS",
       "planted_outcome": "FAIL",
       "test": "xtask/tests/plan_compiler.rs",
-      "test_file_blake3": "b3:1fd6f401b776f772f26a928c26dc2f9db890cbb4180a44b948238d7d6f91a464"
+      "test_file_blake3": "b3:18cd044a2c73b7acd258d72d2b3782ea2cbd7cd62196df8fa735b3893b47f248"
     },
     {
       "gate_id": "G-VV-102",
@@ -18,9 +18,8 @@
       "planted_defect": "AR05/AR14/AR17/orphan/PD-456 drifts",
       "planted_outcome": "FAIL",
       "test": "xtask/tests/plan_compiler.rs",
-      "test_file_blake3": "b3:1fd6f401b776f772f26a928c26dc2f9db890cbb4180a44b948238d7d6f91a464"
+      "test_file_blake3": "b3:18cd044a2c73b7acd258d72d2b3782ea2cbd7cd62196df8fa735b3893b47f248"
     }
   ],
-  "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

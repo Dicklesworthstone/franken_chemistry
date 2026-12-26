@@ -2,11 +2,11 @@
 
 - **Outcome:** `PASS`
 - **Method:** `measured`
-- **Value:** `29/29 M0 gates CriterionMet, G-RUNG-01 CriterionMet, 74/74 D-013 rows, wedge-1 7 keys`
+- **Value:** `29/29 M0 gates CriterionMet, G-RUNG-01 CriterionMet, 74 D-013 rows, wedge-1 7 keys`
 - **Artefact:** `docs/delivery/BD-063/check_gates_strict_m0.json`
-- **Artefact Digest:** `b3:1babe8eeecc58e17043283d9dad819287bdcc655d926bb893cfca512e2d1f35a`
-- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
-- **Date:** `2026-12-10`
+- **Artefact Digest:** `b3:1e1e5a0169a96c3b189cdbb08cc6630a762e6ea45282f099db3e0db19ff86bf1`
+- **Commit:** `30adb7000d441d10922b702347518be064d109d1`
+- **Date:** `2026-12-26`
 
 ## Notes
 

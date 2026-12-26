@@ -1,8 +1,8 @@
 {
   "bead": "BD-601",
-  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
+  "commit": "30adb7000d441d10922b702347518be064d109d1",
   "crate": "xtask",
-  "date": "2026-12-10",
+  "date": "2026-12-26",
   "gates": [
     {
       "gate_id": "G-PORT-102",
@@ -10,9 +10,8 @@
       "planted_defect": "3-mo lab delay, runner down, graph-order-only, 1-slot reviewer, owner-wait",
       "planted_outcome": "FAIL",
       "test": "xtask/tests/g_port_102_schedule.rs",
-      "test_file_blake3": "b3:1d854987f3d480ae890880d2abfda40242fc22c9a05959edd298bd65e2e489b0"
+      "test_file_blake3": "b3:ac77043bf9d83d84143b0dbf6476f8f7af58b5b0222b92094de7a135c57fc6af"
     }
   ],
-  "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

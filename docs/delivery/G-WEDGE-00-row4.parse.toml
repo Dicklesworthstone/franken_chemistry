@@ -7,13 +7,12 @@ schema = "fchem.gate-evidence.v0"  # [U] the plan fixes the fields, not a file s
 gate = "G-WEDGE-00"
 row = 4
 bead = "BD-039.05"
-date = "2026-12-01"
-commit = "2615b8d77b4d9bdf22d8dde64ced8ae8c1d11c53"
-# The runs used the uncommitted BD-039 working tree of crates/fchem-polymer on top of `commit`. BD-039.06 reruns at
-# the closing revision and replaces `commit` and the digests below if they change.
-working_tree = "uncommitted"
+date = "2026-12-24"
+commit = "30adb7000d441d10922b702347518be064d109d1"
+# The runs used a read-only source export of `commit` on a Linux build worker.
+working_tree = "clean"
 harness = "crates/fchem-polymer/tests/polymetrix_full.rs::polymetrix_full_set_two_runs"
-rule_1_1 = "rch, cargo test -j 1, timeout 3500 s, one test thread; each run under 3600 s wall, under 16 GiB"
+rule_1_1 = "rch, cargo test -j 1, timeout 2400 s, two test threads; both runs under 3600 s wall and 16 GiB"
 
 [input]
 pin_record = "crates/fchem-polymer/tests/fixtures/polymetrix_15210035.pin.toml"
@@ -26,27 +25,23 @@ pin_verdict = "Evaluated"  # both runs: md5 and size match before any record is 
 
 [value]
 records = 7_367
-parsed = 7_237
-refused = 130
+parsed = 7_239
+refused = 128
 panicked = 0
 untyped = 0
 target = "100 % of records parsed"
 target_disposition = "missed"
-shortfall = 130
-typed_count = "PASS: 7237 parsed + 130 refused = 7367"
+shortfall = 128
+typed_count = "PASS: 7239 parsed + 128 refused = 7367"
 
 [value.refused_by_code]  # count and up to three record indexes (0-based, data rows after the header)
-"FCHEM-IO-BIGSMILES-DESC" = { count = 128, examples = [0, 1, 2] }  # a * site bonded by = (125) or # (3)
-"FCHEM-IO-SMILES-VALENCE" = { count = 2, examples = [3347, 3501] }  # [Cd]: no allowed-valence row
+"FCHEM-IO-BIGSMILES-DESC" = { count = 128, examples = [0, 1, 2] }  # a * site that is not one single bond to an atom
 
 [determinism]
-run_digest_run1 = "d4c001f8e93ca6b97a0f095494cafbd059c678430144b316cb39daa620c14b30"
-run_digest_run2 = "d4c001f8e93ca6b97a0f095494cafbd059c678430144b316cb39daa620c14b30"
+run_digest_run1 = "23c2888f26daa97e2a817dcf7356ccebb6288e5d9544e614e96e5d6421902661"
+run_digest_run2 = "23c2888f26daa97e2a817dcf7356ccebb6288e5d9544e614e96e5d6421902661"
 first_differing_index = "none"
 removed_fields = ["ts", "run", "elapsed_ms", "budget.wall_s", "budget.rss_mib"]
-# Two earlier rch invocations at `commit` gave the same run digest; one at the parent commit 7bf790222dcadcf3 gave a
-# different digest only through git_rev: with git_rev also removed its per-record lines are identical.
-other_invocations_same_digest = 2
 
 [spot_check]
 record_index = 165  # the first record whose PSMILES has two [*] sites with no bond symbol next to either
@@ -57,19 +52,19 @@ result = "PASS: two sites typed < and >, each single-bonded; 20 heavy atoms; Mol
 [[artefact]]
 log = "bd039_05_run1.jsonl"
 lines = 7_367
-blake3 = "eb27d55aacd370b257ff5a1303c1c6d1d6f99207ec2d2d28a1ee12143b09c4e5"
-run_wall_s = 97.641
+blake3 = "fe147e58b7c9e9a7c580f2169744806b477b5e78424abcc8458387c8927349e7"
+run_wall_s = 33.085
 committed = false
 
 [[artefact]]
 log = "bd039_05_run2.jsonl"
 lines = 7_367
-blake3 = "d37793f01463a815b91cea6d4d4b15dc0b468518b33f2971947987b8f239576d"
-run_wall_s = 162.172
+blake3 = "c7bb69815c5197eb9192ee94f910d57f44cceb4c49b9adba7ef61277793ee9b8"
+run_wall_s = 32.379
 committed = false
 
 [[artefact]]
 log = "bd039_05_summary.jsonl"  # two pin lines, two summary lines, the comparison line and the spot-check line
 lines = 6
-blake3 = "0a3ecdb292c53f9eba50633bfb2a521f43957ce9263b6d7d361c553aed1c9e41"
+blake3 = "1fd20c92d0f834bc07d2183bfb9856e78dc230cae1e3cd4f90308f128840e0d1"
 committed = false

@@ -1,8 +1,8 @@
 {
   "bead": "BD-602",
-  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
+  "commit": "30adb7000d441d10922b702347518be064d109d1",
   "crate": "fchem-runtime",
-  "date": "2026-12-10",
+  "date": "2026-12-26",
   "gates": [
     {
       "gate_id": "G-SUB-101",
@@ -10,7 +10,7 @@
       "honest_outcome": "PASS",
       "planted_arm": "crates/fchem-runtime/tests/g_sub_101.rs",
       "planted_outcome": "FAIL",
-      "test_file_blake3": "b3:8ac65fbf93fa5dd4f586a659da373de40ed76ae35be79a621a41395a8aec38da"
+      "test_file_blake3": "b3:04f7c3998eed0f83bc71775607ff546759495b1d4a4a209db7170197df87dfdf"
     },
     {
       "gate_id": "G-SUB-102",
@@ -18,9 +18,8 @@
       "honest_outcome": "PASS",
       "planted_arm": "crates/fchem-runtime/tests/g_sub_102.rs::g_sub_102_planted_executing_a_campaign_is_refused_unapproved",
       "planted_outcome": "FAIL",
-      "test_file_blake3": "b3:1e4c2bbebfbccdecab7c5f1c1c1fbcac5cf36d53ffeb84f7f1402377217374d4"
+      "test_file_blake3": "b3:ea75cc6d7d26edca098836e079c97a9cec8c3c11899298c263077275238977ab"
     }
   ],
-  "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

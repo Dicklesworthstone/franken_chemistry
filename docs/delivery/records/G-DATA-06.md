@@ -2,11 +2,11 @@
 
 - **Outcome:** `PASS`
 - **Method:** `measured`
-- **Value:** `check-corpus-licenses 13/13 slots live, 0 T-QUARANTINE bytes in git`
+- **Value:** `xtask g_data_06: 5 passed, 0 failed, 0 ignored`
 - **Artefact:** `docs/delivery/BD-054/gate_evidence.json`
-- **Artefact Digest:** `b3:574973bc80a06bfb83eb0741e3af11ebe4948a8091a3d997da3a6f3aba5766ac`
-- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
-- **Date:** `2026-12-10`
+- **Artefact Digest:** `b3:3a0ddcac8ea1a642a2af66af53a6d44e10ff549141eb4483369b6ce5cd8929ad`
+- **Commit:** `30adb7000d441d10922b702347518be064d109d1`
+- **Date:** `2026-12-26`
 
 ## Notes
 

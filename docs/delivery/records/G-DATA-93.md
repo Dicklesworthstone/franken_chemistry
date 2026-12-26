@@ -2,11 +2,11 @@
 
 - **Outcome:** `PASS`
 - **Method:** `measured`
-- **Value:** `45 two-curator RightsRecords verified; PD-446 & KILL-DATA-90 caught`
+- **Value:** `fchem-packs g_data_93: 10 passed, 0 failed, 0 ignored`
 - **Artefact:** `docs/delivery/BD-550/gate_evidence.json`
-- **Artefact Digest:** `b3:2ac9757e2bd9ceb139695d5760eca45892d4ec7d415895533bf59c7e775470d4`
-- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
-- **Date:** `2026-12-10`
+- **Artefact Digest:** `b3:c119541c6d1283fbcc0ad3d4f6b458beb334adab239037e560b9f6e31a533890`
+- **Commit:** `30adb7000d441d10922b702347518be064d109d1`
+- **Date:** `2026-12-26`
 
 ## Notes
 

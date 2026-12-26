@@ -2,11 +2,11 @@
 
 - **Outcome:** `PASS`
 - **Method:** `measured`
-- **Value:** `fchem-registry 68/68 PASS (full 32-byte joins, G-WEDGE-00 row 3)`
+- **Value:** `fchem-registry g_id_05: 4 passed, 0 failed, 0 ignored; fchem-registry matdb_pack_round_trip: 2 passed, 0 failed, 0 ignored`
 - **Artefact:** `docs/delivery/BD-043/gate_evidence.json`
-- **Artefact Digest:** `b3:e77149e0e70c1790bd7b2ac86fb7480f1232637f266a6fb48239f40e5e634a7c`
-- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
-- **Date:** `2026-12-10`
+- **Artefact Digest:** `b3:22753f3f920016087bf45a0ab0871f9dfab3dd3fc2333a1698e8e9d6f2dc8038`
+- **Commit:** `30adb7000d441d10922b702347518be064d109d1`
+- **Date:** `2026-12-26`
 
 ## Notes
 

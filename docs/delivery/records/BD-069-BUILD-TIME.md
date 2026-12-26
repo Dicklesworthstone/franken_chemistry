@@ -2,11 +2,11 @@
 
 - **Outcome:** `PASS`
 - **Method:** `measured`
-- **Value:** `41,686 ms (41.686 s, TARGET-MET) via xtask build-time on rch-x86_64-linux`
+- **Value:** `29,393 ms (29.393 s, TARGET-MET) via xtask build-time on rch-x86_64-linux, 4 build processes`
 - **Artefact:** `docs/delivery/BD-069/build_time_record.json`
-- **Artefact Digest:** `b3:1179505aad603115e2380d95a7c10e7214512cf29b816dc7545ff7f3b36d9cc0`
-- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
-- **Date:** `2026-12-10`
+- **Artefact Digest:** `b3:e4b56627f1770d635d4ae5474bf279e8908dbcbd2d928d36f6a83510b86e9d0e`
+- **Commit:** `30adb7000d441d10922b702347518be064d109d1`
+- **Date:** `2026-12-26`
 
 ## Notes
 

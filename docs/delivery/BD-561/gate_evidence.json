@@ -2,7 +2,7 @@
   "bead": "BD-561",
   "commit": "30adb7000d441d10922b702347518be064d109d1",
   "crate": "xtask",
-  "date": "2026-12-24",
+  "date": "2026-12-26",
   "gates": [
     {
       "gate_id": "G-DATA-95",

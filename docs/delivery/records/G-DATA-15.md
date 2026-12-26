@@ -2,11 +2,11 @@
 
 - **Outcome:** `PASS`
 - **Method:** `measured`
-- **Value:** `fchem-formulation 179/179 PASS; 32-slot closure p50=10.710us <= 20us`
+- **Value:** `fchem-formulation g_data_15: 4 passed, 0 failed, 0 ignored; fchem-formulation gates: 4 passed, 0 failed, 0 ignored`
 - **Artefact:** `docs/delivery/BD-041/gate_evidence.json`
-- **Artefact Digest:** `b3:0e4b52a1f779f8fbcd47296f5e52cfd6f21cf8dd805309fbb969daa0242a74db`
-- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
-- **Date:** `2026-12-10`
+- **Artefact Digest:** `b3:59fbcb22c4528d440def710fc6f2db2599b97897a9f95baa42e4b381110d52d6`
+- **Commit:** `30adb7000d441d10922b702347518be064d109d1`
+- **Date:** `2026-12-26`
 
 ## Notes
 

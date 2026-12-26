@@ -2,11 +2,11 @@
 
 - **Outcome:** `PASS`
 - **Method:** `measured`
-- **Value:** `5 seed-v1 rekey.v1 records injective/idempotent; KILL-ID-01 caught`
+- **Value:** `fchem-packs g_id_02: 5 passed, 0 failed, 0 ignored`
 - **Artefact:** `docs/delivery/BD-055/gate_evidence.json`
-- **Artefact Digest:** `b3:dff441a4a2f81c53b8d22edc755064a0bb65e981f3b8159a72d4eb6dd267fcff`
-- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
-- **Date:** `2026-12-10`
+- **Artefact Digest:** `b3:58b23da50c905a7460cb0440f1791886e1d396f15d0c0abab0c15caed859312e`
+- **Commit:** `30adb7000d441d10922b702347518be064d109d1`
+- **Date:** `2026-12-26`
 
 ## Notes
 

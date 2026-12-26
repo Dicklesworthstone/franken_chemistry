@@ -2,11 +2,11 @@
 
 - **Outcome:** `PASS`
 - **Method:** `measured`
-- **Value:** `check-journey-coverage & PD-453 revocation arms PASS`
+- **Value:** `fchem-vv ratchet_pd453: 5 passed, 0 failed, 0 ignored; xtask g_sub_06_journey_coverage: 8 passed, 0 failed, 0 ignored`
 - **Artefact:** `docs/delivery/BD-068/gate_evidence.json`
-- **Artefact Digest:** `b3:e9fa02e223298d4097f4a035c2950c4035f348192b4c47058e649d05caea41d9`
-- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
-- **Date:** `2026-12-10`
+- **Artefact Digest:** `b3:979adad9a3a5d8715fa64509ebd289a651433693b1cf7c0359bd7b2467f4074c`
+- **Commit:** `30adb7000d441d10922b702347518be064d109d1`
+- **Date:** `2026-12-26`
 
 ## Notes
 

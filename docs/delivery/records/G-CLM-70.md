@@ -2,11 +2,11 @@
 
 - **Outcome:** `PASS`
 - **Method:** `measured`
-- **Value:** `G-CLM-70 & 10^5 provenance DAG arms + 23 compile-fail doctests PASS`
+- **Value:** `xtask chem_claims_rule8_grants: 3 passed, 0 failed, 0 ignored`
 - **Artefact:** `docs/delivery/BD-450/gate_evidence.json`
-- **Artefact Digest:** `b3:b37986fd9af8f28b221f9d29326cbc30795704e75d745b73a20f0a59a9071cc3`
-- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
-- **Date:** `2026-12-10`
+- **Artefact Digest:** `b3:a5d9d96172cca877cc840b7134491276a5791f18c0ac11113dc7b8d874e51094`
+- **Commit:** `30adb7000d441d10922b702347518be064d109d1`
+- **Date:** `2026-12-26`
 
 ## Notes
 

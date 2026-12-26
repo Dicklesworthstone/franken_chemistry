@@ -2,11 +2,11 @@
 
 - **Outcome:** `PASS`
 - **Method:** `measured`
-- **Value:** `AME2020 table, normal-material predicate & conditional K-VER receipts PASS`
+- **Value:** `fchem-admit g_id_92: 6 passed, 0 failed, 0 ignored`
 - **Artefact:** `docs/delivery/BD-551/gate_evidence.json`
-- **Artefact Digest:** `b3:050f38e6f78cdc282f3fb9793706c48c84a6989cc1d4acbfc0d7468360c0a489`
-- **Commit:** `6d029021c4901d9a26ac8a67d93860405972db92`
-- **Date:** `2026-12-10`
+- **Artefact Digest:** `b3:d556ea50b1e399948de9a1a131c8d0bcacfe457205e0e7683c9849a3683940c4`
+- **Commit:** `30adb7000d441d10922b702347518be064d109d1`
+- **Date:** `2026-12-26`
 
 ## Notes
 
