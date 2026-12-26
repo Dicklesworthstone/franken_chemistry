@@ -107,11 +107,11 @@ pub(crate) fn explained(path: &[&str]) -> &'static [&'static str] {
             "FILE (required; the parts, their inspections and the share that had failed. This help shows the layout; - reads it from standard input)",
         ],
         ["tack", "trace"] => &[
-            "TRACE (required; force and position of one pull-off; - reads it from standard input)",
+            "TRACE (required; force and position of one pull-off. This help shows the layout; - reads it from standard input)",
             PRODUCT,
         ],
         ["tack", "panel"] => &[
-            "SCHEDULE (required, first; the specimens, the inspections and the limit)",
+            "SCHEDULE (required, first; the specimens, the inspections and the limit. This help shows the layout)",
             "TRACE (required, one file for every pull-off in the schedule)",
             PRODUCT,
         ],

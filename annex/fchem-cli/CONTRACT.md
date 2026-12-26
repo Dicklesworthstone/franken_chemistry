@@ -292,6 +292,21 @@ that peak. A trace relaxing from compression without crossing zero carries a lim
 - The order of the traces on the command line changes neither the answer nor the provenance.
 - Traces with different probes, contact, speed, temperature, humidity, film or surface are refused, and so are traces
   without calibration bounds. A measured trace must also say where on the specimen it was taken and after which exposure.
+- Before it counts, the command checks each line of the schedule, the lines against each other, and each trace against its
+  visit. A refusal names the file, the line or the field and its value, and says what to write. A number with a unit is
+  refused and not converted; the advice gives it in the unit of its line where that is clear, and shows an example if not.
+- If the library cannot read a trace, `tack trace` and `tack panel` look for the line that is wrong and name it. The code of
+  the refusal stays the one of the library. A reading at the end of another line, such as `substrate=glass sample=0.002,2`,
+  is refused by the command itself: the library would take it as a part of that text and calculate without it. That holds
+  for a comment too. `# sample=0.002,2` is a reading that was left out on purpose and is accepted, so a reading that lost
+  its line break behind a line with nothing but `#` is not noticed.
+- A refusal never repeats a `sample` line, also if a trace stands in the place of the schedule, because a trace can be
+  confidential. The check of the units does name what it calculates from the readings: how far the probe moves,
+  where the film still pulls, and the peak stress.
+- The bounds of a calibration must have 1 between those of a factor and 0 between those of the zero. For a certificate that
+  says otherwise, the refusal gives the number to correct the readings with and the bounds that are left; for a factor only
+  if both bounds are above 0. The command cannot tell a percentage from a factor, so it says what the factor is.
+- `fchem tack trace --help` and `fchem tack panel --help` show every line of a trace and of a schedule in `input_format`.
 - A document can declare that it is a measurement. Nothing here checks that, and no line in it can admit a result.
 - The counts are no probability and no service life. A file with a failure law is refused, and the refusal names
   `durability crossing`, which reads it. `durability screen` still refuses a question about years.

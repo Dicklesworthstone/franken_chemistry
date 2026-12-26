@@ -304,7 +304,7 @@ fn count(number: usize, name: &str) -> String {
 }
 
 /// Seconds, and days or hours if they come out even.
-fn time(seconds: Rational) -> String {
+pub(crate) fn time(seconds: Rational) -> String {
     for (unit, length) in [("days", 86_400), ("hours", 3_600)] {
         if let Ok(count) = seconds.checked_div(Rational::integer(length))
             && count.denominator() == 1

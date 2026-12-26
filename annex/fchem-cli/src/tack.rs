@@ -3,6 +3,8 @@
 //! `fchem_durability::tack_documents` reads the documents and does the arithmetic. This module names the evidence and
 //! says which visit leaves a count open. It says nothing beyond the named specimens and inspections.
 
+mod schedule;
+
 use std::collections::BTreeMap;
 
 use fchem_durability::crossing::FailureEvent;
@@ -16,6 +18,7 @@ use fchem_elements::codec::document_hash;
 use fchem_elements::{Rational, RationalInterval, Refusal};
 use fchem_rung_network::digits as shown;
 
+use crate::crossing::time;
 use crate::decide::{down, exact, up};
 use crate::envelope::{Outcome, Refused};
 use crate::json;
@@ -38,6 +41,10 @@ const STRAIGHT: &str =
 const NOT_CHECKED: &str =
     "The documents say where and how each trace was taken. Nothing here checks that.";
 const SYNTHETIC: &str = "The traces are synthetic controls. They describe no material.";
+
+fn is_help(args: &[String]) -> bool {
+    matches!(args, [only] if matches!(only.as_str(), "--help" | "-h"))
+}
 
 /// The files on the command line, and whether a verdict about a product is asked.
 fn arguments<'a>(args: &'a [String], usage: &str) -> Result<(Vec<&'a str>, bool), Refused> {
@@ -415,6 +422,9 @@ fn method(method: &ProbeTackMethod) -> String {
 
 /// Peak stress and work of one recorded pull-off.
 pub(crate) fn trace(args: &[String], sources: &Sources) -> Outcome {
+    if is_help(args) {
+        return Ok(schedule::trace_help());
+    }
     let (files, product) = arguments(args, TRACE_USAGE)?;
     let [file] = files[..] else {
         return Err(Refused::usage(
@@ -438,19 +448,22 @@ pub(crate) fn trace(args: &[String], sources: &Sources) -> Outcome {
             format!("Run `fchem durability crossing {file}` for the probability of failure."),
         ));
     }
-    let read = Withdrawal::parse(text).map_err(|refusal| in_file(file, refusal))?;
+    let read = schedule::trace(file, text)?;
     let trace = &read.trace;
     // Before the reduction, which would only say that the pull is not complete.
     tension_is_positive(file, trace)?;
     let (nominal, calibration, bounds) = match &read.calibration {
         None => {
-            let nominal = trace.reduce().map_err(|refusal| in_file(file, refusal))?;
+            let nominal = trace
+                .reduce()
+                .map_err(|refusal| schedule::unusable(file, text, refusal))?;
             (nominal, "null".to_owned(), "null".to_owned())
         }
         Some(calibration) => {
+            schedule::is_centred(file, &read)?;
             let bounded = trace
                 .reduce_with_calibration(calibration)
-                .map_err(|refusal| in_file(file, refusal))?;
+                .map_err(|refusal| schedule::unusable(file, text, refusal))?;
             let (stress, work) = (bounded.max_stress_pa, bounded.work_j_m2);
             let shown = format!(
                 "{{\"max_stress\":{},\"work\":{},\"source\":{},\"baseline_offset_n\":{},\"force_gain\":{},\"separation_gain\":{},\"original_area_m2\":{}}}",
@@ -541,16 +554,17 @@ struct Filed<'a> {
 type Files<'a> = BTreeMap<(String, String), Filed<'a>>;
 
 fn event_means(answer: &PanelAnswer) -> String {
-    let horizon = answer.horizon_s;
+    let horizon = time(answer.horizon_s);
     match answer.event {
         FailureEvent::First => format!(
-            "above the limit at one inspection or more, up to and including {horizon} s. When it went above between two inspections is not known"
+            "above the limit at one inspection or more, up to and including {horizon}. When it went above between two inspections is not known"
         ),
         FailureEvent::Terminal => format!(
-            "above the limit at the inspection at {horizon} s. Earlier inspections do not count"
+            "above the limit at the inspection at {horizon}. Earlier inspections do not count"
         ),
         FailureEvent::Persistent { dwell_s } => format!(
-            "above the limit at consecutive inspections that span at least {dwell_s} s, up to and including {horizon} s. It is tested at the inspections only, so a recovery between two of them is not seen"
+            "above the limit at consecutive inspections that span at least {}, up to and including {horizon}. It is tested at the inspections only, so a recovery between two of them is not seen",
+            time(dwell_s)
         ),
     }
 }
@@ -681,6 +695,9 @@ fn documents(schedule: &str, text: &str, answer: &PanelAnswer, files: &Files<'_>
 
 /// How many of the inspected specimens were above the limit of the schedule.
 pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
+    if is_help(args) {
+        return Ok(schedule::panel_help());
+    }
     let (files, product) = arguments(args, PANEL_USAGE)?;
     let [schedule, traces @ ..] = &files[..] else {
         return Err(Refused::usage(
@@ -728,30 +745,38 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
             ),
         ));
     }
-    let mut panel = PanelDocuments::new(plan).map_err(|refusal| in_file(schedule, refusal))?;
-    let mut held = plan.len();
+    let mut planned = schedule::Plan::read(schedule, plan)?;
+    let mut panel =
+        PanelDocuments::new(plan).map_err(|refusal| schedule::left_over(schedule, refusal))?;
+    let texts: Result<Vec<&str>, Refused> =
+        traces.iter().map(|file| document(file, sources)).collect();
+    let texts = texts?;
+    let held: usize = texts.iter().map(|text| text.len()).sum();
+    if plan.len() + held > MAX_PANEL_BYTES {
+        return Err(Refused::resource(
+            TOO_LARGE,
+            "the schedule and its traces are larger than 16 MiB together",
+            "Inspect fewer specimens at a time, or shorten the traces.",
+        ));
+    }
     let mut filed = Files::new();
     let (mut noisy, mut weak) = (Vec::new(), Vec::new());
-    for file in traces {
-        let text = document(file, sources)?;
-        held += text.len();
-        if held > MAX_PANEL_BYTES {
-            return Err(Refused::resource(
-                TOO_LARGE,
-                "the schedule and its traces are larger than 16 MiB together",
-                "Inspect fewer specimens at a time, or shorten the traces.",
-            ));
-        }
-        panel.add(text).map_err(|refusal| in_file(file, refusal))?;
-        let read = Withdrawal::parse(text).map_err(|refusal| in_file(file, refusal))?;
+    for (file, text) in traces.iter().zip(texts) {
+        let read = schedule::trace(file, text)?;
+        schedule::is_bounded(file, &read)?;
+        panel
+            .add(text)
+            .map_err(|refusal| schedule::unusable(file, text, refusal))?;
         in_si_units(file, &read)?;
         tension_is_positive(file, &read.trace)?;
+        schedule::is_centred(file, &read)?;
         // The panel reduces the traces too, but its refusal would not name the file.
         match &read.calibration {
             Some(bounds) => read.trace.reduce_with_calibration(bounds).map(|_| ()),
             None => read.trace.reduce().map(|_| ()),
         }
-        .map_err(|refusal| in_file(file, refusal))?;
+        .map_err(|refusal| schedule::unusable(file, text, refusal))?;
+        planned.takes(file, &read)?;
         let noise = noise(file, &read)?;
         if let Some(times) = noise.peak {
             weak.push(format!("{times} times in {file}"));
@@ -767,7 +792,10 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
         let blake3 = blake3(text);
         filed.insert(key, Filed { file, blake3, read });
     }
-    let answer = panel.evaluate().map_err(rounding_helps)?;
+    planned.complete()?;
+    let answer = panel
+        .evaluate()
+        .map_err(|refusal| schedule::left_over(schedule, refusal))?;
     let open = answer.open_visits()?;
     let result = &answer.result;
 

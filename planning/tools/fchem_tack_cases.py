@@ -439,7 +439,7 @@ def trace_questions():
     for i in range(16):
         yield f"random-{i:02}", write_trace(draw_samples(draw), draw_box(draw) if i % 4 else None), 0, "", ()
     lines_of = [("0", "-2"), ("0.002", "2"), ("0.005", "-1")]
-    yield "gain-excludes-one", write_trace(lines_of, (CALIBRATED[0], "force_gain=2,2", *CALIBRATED[2:])), 2, UNDEFINED, ("contain one",)
+    yield "gain-excludes-one", write_trace(lines_of, (CALIBRATED[0], "force_gain=2,2", *CALIBRATED[2:])), 2, UNDEFINED, ("1 is not between them",)
     yield "offset-hides-the-return", write_trace(lines_of, ("baseline_offset_n=-1.5,0", *CALIBRATED[1:])), 2, UNDEFINED, ("return to baseline",)
     yield "never-released", write_trace(lines_of[:2]), 2, UNDEFINED, ("return to baseline",)
     yield "going-back", write_trace([lines_of[0], lines_of[1], ("0.001", "2"), lines_of[2]]), 2, UNDEFINED, ("increase strictly",)
@@ -477,20 +477,20 @@ def panel_questions():
         return {**traces, file: swap(traces[file], *pairs)}
 
     lost = re.sub(r"calibration_source=.*", "", traces["b-wet.tack"], flags=re.DOTALL)
-    yield "lost-calibration", plan, {**traces, "b-wet.tack": lost}, 2, NO_SCHEDULE, ("calibration support",)
+    yield "lost-calibration", plan, {**traces, "b-wet.tack": lost}, 2, NO_SCHEDULE, ("bounds of the calibration",)
     yield ("the-same-site-twice", swap(plan, ("visit=A|dry|right", "visit=A|dry|left")),
-           changed("a-dry.tack", ("probe_site=right", "probe_site=left")), 2, NO_SCHEDULE, ("distinct fresh site",))
-    yield "another-site", plan, changed("a-dry.tack", ("probe_site=right", "probe_site=middle")), 2, NO_SCHEDULE, ("disagrees",)
-    yield "another-checkpoint", plan, changed("a-dry.tack", ("checkpoint=dry", "checkpoint=wet")), 2, NO_SCHEDULE, ("differs",)
+           changed("a-dry.tack", ("probe_site=right", "probe_site=left")), 2, NO_SCHEDULE, ("the same place",))
+    yield "another-site", plan, changed("a-dry.tack", ("probe_site=right", "probe_site=middle")), 2, NO_SCHEDULE, ("probe_site=middle",)
+    yield "another-checkpoint", plan, changed("a-dry.tack", ("checkpoint=dry", "checkpoint=wet")), 2, NO_SCHEDULE, ("checkpoint=wet",)
     yield "swapped-labels", swap(plan, ("checkpoint=10|wet", "checkpoint=10|x"), ("checkpoint=20|dry", "checkpoint=20|wet"),
                                  ("checkpoint=10|x", "checkpoint=10|dry")), traces, 0, "", ()
-    yield "without-b", swap(plan, ("specimen=B\n", "")), traces, 2, NO_SCHEDULE, ("off-roster",)
-    yield "b-never-mentioned", swap(plan, ("missing=B|dry|post-drying acquisition unavailable\n", "")), traces, 2, NO_SCHEDULE, ("missing planned visit",)
+    yield "without-b", swap(plan, ("specimen=B\n", "")), traces, 2, NO_SCHEDULE, ("no `specimen` line",)
+    yield "b-never-mentioned", swap(plan, ("missing=B|dry|post-drying acquisition unavailable\n", "")), traces, 2, NO_SCHEDULE, ("no line about specimen `B`",)
     yield "independence", swap(plan, ("event=first", "event=first\nlaw=independent")), traces, 2, NO_SCHEDULE, ()
     yield "a-probability", swap(plan, ("event=first", "event=first\nprobabilities=0.1,0.1")), traces, 2, NO_SCHEDULE, ("probabilities",)
     yield "the-weighted-control", LAW.read_text(encoding="utf-8"), traces, 2, NO_SCHEDULE, ("probabilities",)
-    yield "no-dwell", swap(plan, ("event=first", "event=persistent")), traces, 2, NO_SCHEDULE, ("missing dwell_s",)
-    yield "between-inspections", swap(plan, ("horizon_s=20", "horizon_s=15")), traces, 2, NO_SCHEDULE, ("scheduled inspection",)
+    yield "no-dwell", swap(plan, ("event=first", "event=persistent")), traces, 2, NO_SCHEDULE, ("no line for `dwell_s`",)
+    yield "between-inspections", swap(plan, ("horizon_s=20", "horizon_s=15")), traces, 2, NO_SCHEDULE, ("no inspection is at 15 s",)
 
 
 def save(path, text):

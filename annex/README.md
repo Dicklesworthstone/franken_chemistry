@@ -524,6 +524,13 @@ The traces are made up. One of the two specimens was above the limit of 20 J/m²
 force calibration leaves its work between 20 and 40 J/m², and nobody measured it dry. So the count is 1 to 2 of 2, and
 the result lists the visits that leave it open.
 
+For a panel of your own copy `tack-panel/panel.exposure`, and `tack-panel/a-wet.tack` for each pull-off. A panel needs the
+bounds of the calibration in every trace, which `withdrawal.tack` does not have. Write `origin=declared-measurement` into
+the schedule and each trace, and the bounds of your own certificate into each trace: the example is made up. Times are in
+seconds since the exposure began: 7 days are 604800. A `visit` line names the specimen, the inspection, the place on the
+specimen and the `trace_source` of its trace, and the trace says the same. A pull-off that was not made gets a `missing`
+line with the reason. `fchem tack trace --help` and `fchem tack panel --help` explain the lines.
+
 The limit is the one in the schedule. Nobody has set one for a product, and a panel says nothing about years of use.
 
 ### How likely had a part failed by then?
