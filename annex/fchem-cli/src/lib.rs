@@ -11,6 +11,7 @@ mod commands;
 mod compare;
 mod crossing;
 mod decide;
+mod draft;
 mod durability;
 mod duty;
 pub mod envelope;
@@ -411,6 +412,22 @@ fn run_with(args: &[String], stdin: &mut dyn Read, terminal: bool, claim: &dyn F
             ),
             (_, Err(group)) => refuse(args, terminal, not_a_verb(named, &group)),
         };
+    }
+    if let [first, words @ ..] = &rest[..]
+        && first == "draft"
+    {
+        if words.last().is_some_and(|last| asks_help(last)) {
+            return plain(draft::HELP.to_owned());
+        }
+        let text = if globals.out_receipt.is_some() {
+            Err(Refused::usage(
+                "a draft is text and no result, so --out-receipt cannot save it",
+                "Leave --out-receipt out and write > FILE at the end.",
+            ))
+        } else {
+            draft::text(words)
+        };
+        return text.map_or_else(|e| refuse(args, terminal, e), plain);
     }
     let (verb, verb_args) = match find(rest) {
         Ok(found) => found,
@@ -851,7 +868,7 @@ fn help(verbs: &[Verb]) -> String {
         out += &format!("  {flag:<20}  {meaning}\n");
     }
     out += "\nExit codes: 0 result, 1 usage or file error, 2 refused with a reason, 3 over a resource limit\n\n";
-    out += "Try:\n  fchem formula balance C3H8 O2 --to CO2 H2O\n  fchem network --illustrative\n  fchem VERB --help\n  fchem robot-docs VERB\n";
+    out += "Try:\n  fchem formula balance C3H8 O2 --to CO2 H2O\n  fchem network --illustrative\n  fchem VERB --help\n  fchem robot-docs VERB\n  fchem draft migrate recipe RECIPE\n";
     out
 }
 

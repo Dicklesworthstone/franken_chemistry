@@ -5,11 +5,13 @@
 //!
 //! White space separates words. A word with spaces stands between single or double quotes, on one line, and is taken as
 //! it is. `#` at the start of a word begins a comment. A backslash that ends a line is ignored, and so is a leading
-//! `fchem` or `"$fchem_bin"`, so a command can be copied from the documentation.
+//! `fchem` or `"$fchem_bin"`, so a command can be copied from the documentation. A `?` without quotes is a place that is
+//! still open, as `fchem draft` writes it.
 
 use std::path::Path;
 
 use crate::envelope::Refused;
+use crate::json::Value;
 use crate::sources::{read_file, unread};
 
 const FLAG: &str = "--args";
@@ -52,20 +54,30 @@ fn from_file(name: &str) -> Result<Vec<String>, Refused> {
     })?;
     let text = String::from_utf8(bytes)
         .map_err(|_| Refused::usage(format!("{name} is not UTF-8 text"), "Save it as UTF-8."))?;
+    // `fchem draft ... > FILE` leaves its refusal in the file, and the screen stays empty.
+    let refusal = Value::parse(text.trim()).ok();
+    let refusal = refusal.as_ref().and_then(|answer| answer.get("refusal"));
+    let said = |field: &str| refusal.and_then(|one| one.get(field)?.as_str());
+    if let (Some(what), Some(fix)) = (said("what"), said("fix")) {
+        return Err(Refused::usage(
+            format!("{name} holds no command but a refusal: {what}"),
+            fix,
+        ));
+    }
     let wrong =
         |(line, what, fix): Fault| Refused::usage(format!("{name}, line {line}: {what}"), fix);
     let mut words = words(&text).map_err(wrong)?;
-    if words.first().is_some_and(|(_, word)| {
-        Path::new(word)
+    if words.first().is_some_and(|first| {
+        Path::new(&first.text)
             .file_name()
             .is_some_and(|file| file == "fchem" || file == "$fchem_bin")
     }) {
         words.remove(0);
     }
-    let mut options = words.iter().take_while(|(_, word)| word != END);
-    if let Some((line, _)) = options.find(|(_, word)| word == FLAG) {
+    let mut options = words.iter().take_while(|word| word.text != END);
+    if let Some(word) = options.find(|word| word.text == FLAG) {
         return Err(wrong((
-            *line,
+            word.line,
             "a file for --args cannot name another one".to_owned(),
             "Write the words of the other file here, or give --args twice on the command line.",
         )));
@@ -76,14 +88,58 @@ fn from_file(name: &str) -> Result<Vec<String>, Refused> {
             "Write a command into it as you would type it. Lines that start with # are comments.",
         ));
     }
-    Ok(words.into_iter().map(|(_, word)| word).collect())
+    let open = open_places(&words);
+    if !open.is_empty() {
+        let count: usize = open.iter().map(|(.., count)| count).sum();
+        let places: Vec<_> = open
+            .iter()
+            .map(|(line, option, count)| match count {
+                1 => format!("line {line} {option}"),
+                _ => format!("line {line} {option} ({count})"),
+            })
+            .collect();
+        return Err(Refused::usage(
+            format!(
+                "{name} still has {count} open place{}: {}",
+                if count == 1 { "" } else { "s" },
+                places.join(", ")
+            ),
+            "Write what you know in the place of each ?. The lines above it say what is meant. A question mark that belongs to the command stands between quotes.",
+        ));
+    }
+    Ok(words.into_iter().map(|word| word.text).collect())
+}
+
+/// Each line with a bare `?`: its number, the option before the `?`, and how many there are.
+fn open_places(words: &[Word]) -> Vec<(usize, &str, usize)> {
+    let mut found: Vec<(usize, &str, usize)> = Vec::new();
+    let mut option = "";
+    for word in words {
+        if word.bare && word.text.starts_with("--") {
+            option = &word.text;
+        }
+        if word.bare && word.text == "?" {
+            match found.last_mut() {
+                Some((line, last, count)) if *line == word.line && *last == option => *count += 1,
+                _ => found.push((word.line, option, 1)),
+            }
+        }
+    }
+    found
 }
 
 /// The number of a line, what is wrong there, and what to do.
 type Fault = (usize, String, &'static str);
 
-/// The words of `text`, each with the number of its line.
-fn words(text: &str) -> Result<Vec<(usize, String)>, Fault> {
+struct Word {
+    line: usize,
+    text: String,
+    /// No part of it stands between quotes.
+    bare: bool,
+}
+
+/// The words of `text`.
+fn words(text: &str) -> Result<Vec<Word>, Fault> {
     let mut found = Vec::new();
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     for (line, at) in text.lines().zip(1..) {
@@ -94,10 +150,12 @@ fn words(text: &str) -> Result<Vec<(usize, String)>, Fault> {
             .unwrap_or(line);
         let mut chars = line.chars();
         let mut word: Option<String> = None;
+        let mut bare = true;
         while let Some(c) = chars.next() {
             match c {
                 '#' if word.is_none() => break,
                 '\'' | '"' => {
+                    bare = false;
                     let word = word.get_or_insert_default();
                     loop {
                         match chars.next() {
@@ -122,22 +180,35 @@ fn words(text: &str) -> Result<Vec<(usize, String)>, Fault> {
                         "Type straight quotes and two hyphens, and save the file as plain text.",
                     ));
                 }
-                _ if c.is_whitespace() => found.extend(word.take().map(|word| (at, word))),
+                _ if c.is_whitespace() => {
+                    found.extend(word.take().map(|text| Word {
+                        line: at,
+                        text,
+                        bare,
+                    }));
+                    bare = true;
+                }
                 _ => word.get_or_insert_default().push(c),
             }
         }
-        found.extend(word.map(|word| (at, word)));
+        found.extend(word.map(|text| Word {
+            line: at,
+            text,
+            bare,
+        }));
     }
     Ok(found)
 }
 
 #[cfg(test)]
 mod tests {
-    use super::words;
+    use super::{open_places, words};
 
     fn plain(text: &str) -> Vec<String> {
-        let found = words(text).expect("no fault");
-        found.into_iter().map(|(_, word)| word).collect()
+        let Ok(found) = words(text) else {
+            panic!("{text:?}");
+        };
+        found.into_iter().map(|word| word.text).collect()
     }
 
     #[test]
@@ -172,6 +243,17 @@ mod tests {
     }
 
     #[test]
+    fn a_question_mark_without_quotes_is_an_open_place() {
+        let text = "formula parse\n--a ? x ?\n# ? --b ?\n--c '?' \"?\" 1? ''? ?x\n\n?\n--d '--e' ? --f ?\n";
+        let Ok(found) = words(text) else {
+            panic!("no fault");
+        };
+        let open = open_places(&found);
+        let expected = [(2, "--a", 2), (6, "--c", 1), (7, "--d", 1), (7, "--f", 1)];
+        assert_eq!(open, expected);
+    }
+
+    #[test]
     fn a_fault_names_its_line() {
         for (text, line, about) in [
             ("a\nb 'c d\ne' f", 2, "the quote ' is not closed"),
@@ -183,7 +265,9 @@ mod tests {
                 "a word starts with \u{201c}",
             ),
         ] {
-            let (at, what, _) = words(text).expect_err(text);
+            let Err((at, what, _)) = words(text) else {
+                panic!("{text:?}");
+            };
             assert!(
                 at == line && what.starts_with(about),
                 "{text:?}: line {at}, {what}"

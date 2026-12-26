@@ -6,7 +6,8 @@ table, the schemas in `schemas/` and the output of the examples. `tests/robot_do
 - **Output:** one line of JSON (`fchem.cli-envelope.v1`) unless standard output is a terminal. `--format json` and
   `--format table` choose. The answer is in `payload`.
 - **Long commands:** `fchem --args FILE` takes a command, or a part of one, from a text file with comments. The answer holds
-  the full command. `annex/fchem-cli/examples/cases/` has five such files.
+  the full command. `annex/fchem-cli/examples/cases/` has five such files. `fchem draft migrate recipe RECIPE` and
+  `fchem draft migrate recipe-history RECIPE` print one for your own recipe file, with a `?` for each missing number.
 - **Schema:** `fchem --schema VERB` prints the JSON Schema of that verb's results. `fchem --schema` prints the part that
   all verbs share.
 - **Exit codes:** 0 is a result, 1 a usage or file error, 2 a refusal with a reason, and 3 a run over its limits.

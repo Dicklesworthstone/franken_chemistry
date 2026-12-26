@@ -159,7 +159,7 @@ fn core(refusal: &Refusal) -> Refused {
     Refused::typed(refusal.code.as_str(), refusal.reason.clone(), fix)
 }
 
-fn of_recipe(label: &str, refusal: &FormulationRefusal) -> Refused {
+pub(crate) fn of_recipe(label: &str, refusal: &FormulationRefusal) -> Refused {
     Refused::typed(
         refusal.code.as_str(),
         format!("recipe {label}: {}", refusal.reason),

@@ -73,6 +73,18 @@ comment. Text with spaces stands between quotes on one line. Paths in the file s
 `fchem` reads the file, not a shell, so it takes `~`, `$HOME` and a backslash inside a word as they are.
 A saved answer holds the full command, so `fchem replay` does not need the file.
 
+For a coating of your own, `fchem` writes the file from your recipe:
+
+    fchem draft migrate recipe my-recipe.toml > my-coating.args
+    fchem --args my-coating.args
+
+The draft names the ingredients. It fills in what follows from the recipe, such as what evaporates, what is a solid and how
+many grams of an additive there are. A `?` stands for a number that only you know, and a comment above it says what is meant.
+The second command lists the lines with a `?` until none is left. If the recipe has a fault, the file holds a refusal instead of
+a command, and the second command shows it. What the draft chose has the source `assumed` or a comment. Check those lines,
+because the answer rests on them. `fchem draft migrate recipe-history` does the same for a coating in use. The draft needs
+`--batch-g` if the recipe gives parts instead of grams.
+
 ### How much NCO or OH does a pure compound have?
 
 ```bash
@@ -557,6 +569,8 @@ that it cannot move with `--immobile-remainder`. `--batch-g` is still the whole 
 
 If a part of the solvent is still in the film, use `retained-batch`. Write into the recipe file only as much solvent as is
 left, lower `--batch-g` by the grams that have evaporated, and treat the rest of the solvent like the plasticizer.
+
+For your own recipe, start with the [draft](#put-a-long-command-into-a-file) that `fchem draft migrate recipe` prints.
 
 The cure, the diffusion coefficients and the broken bonds are inputs, and all of them are made up here. The cloth on the film
 takes up everything that arrives, so nothing else on the same film can take up more. `fchem` does not say whether the surface

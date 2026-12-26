@@ -496,12 +496,31 @@ pub(crate) fn meso_phase_stability(args: &[String], _sources: &Sources) -> Outco
 }
 
 pub(crate) fn migrate_recipe(args: &[String], sources: &Sources) -> Outcome {
-    run!(recipe_network_migration::execute(&sources.private(args)?))
+    let answer = run!(recipe_network_migration::execute(&sources.private(args)?));
+    answer.map_err(|refused| or_draft(refused, "recipe"))
 }
 
 /// The masses in the film come from the recipe and the cure, and nobody has to carry them over by hand.
 pub(crate) fn migrate_recipe_history(args: &[String], sources: &Sources) -> Outcome {
-    run!(recipe_film_history::follow(&sources.private(args)?))
+    let answer = run!(recipe_film_history::follow(&sources.private(args)?));
+    answer.map_err(|refused| or_draft(refused, "recipe-history"))
+}
+
+/// A recipe needs dozens of options here, and a refusal names one that is missing. Name the way to all of them too.
+fn or_draft(mut refused: Refused, verb: &str) -> Refused {
+    let without_help = refused
+        .fix
+        .strip_suffix("; use --help for the input schema.")
+        .map(|said| format!("{said}."));
+    let of_an_ingredient = refused.what.contains(" has no functionality distribution")
+        || refused.what.contains(" has no PU accounting declaration");
+    if without_help.is_some() || of_an_ingredient {
+        refused.fix = format!(
+            "{} `fchem draft migrate {verb} RECIPE` prints the command with every option that your recipe needs, and `fchem migrate {verb} --help` lists all options.",
+            without_help.unwrap_or(refused.fix)
+        );
+    }
+    refused
 }
 
 pub(crate) fn migrate_ledger(args: &[String], sources: &Sources) -> Outcome {
