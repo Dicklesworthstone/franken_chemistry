@@ -13,6 +13,7 @@ use fchem_formulation::{BasisDecl, BoundPuBalance, QuantityInput, RecipeDecl, Ro
 use fchem_rung_network::digits;
 
 use crate::batch;
+use crate::commands::of_a_recipe;
 use crate::compare::of_recipe;
 use crate::decide::down;
 use crate::envelope::Refused;
@@ -142,7 +143,7 @@ pub(crate) fn text(words: &[String]) -> Result<String, Refused> {
 fn compile(asked: &Asked) -> Result<Batch, Refused> {
     let file = asked.file;
     let refused = |refusal| {
-        let mut refused = of_recipe(file, &refusal);
+        let mut refused = of_a_recipe(of_recipe(file, &refusal));
         refused.fix = refused.fix.replace("batch_mass_g", batch::OPTION);
         refused
     };

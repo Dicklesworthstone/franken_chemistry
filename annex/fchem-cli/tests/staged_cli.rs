@@ -1779,11 +1779,14 @@ fn the_recipe_to_copy_works_and_is_described() {
         )
     };
     let water = "{ name = \"water\",";
-    let fields: Vec<&str> = section
+    // The table of the fields. `tests/recipe_steps.rs` checks the table of the process steps.
+    let (_, table) = section.split_once("| Field |").unwrap();
+    let fields: Vec<&str> = table
         .lines()
+        .take_while(|line| !line.is_empty())
         .filter_map(|line| line.strip_prefix("| `")?.split('`').next())
         .collect();
-    assert_eq!(fields.len(), 14, "{fields:?}");
+    assert_eq!(fields.len(), 18, "{fields:?}");
     for field in fields {
         let ran = changed(water, &format!("{{ {field} = 0, name = \"water\","));
         assert!(!ran.stdout.contains("unknown key"), "{}", ran.context());

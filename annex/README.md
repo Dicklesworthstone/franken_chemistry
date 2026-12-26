@@ -124,15 +124,43 @@ ingredient has a line in `slot`:
 | `spec` | `blake3:` and the digest of the datasheet file. `b3sum FILE` prints it. So everyone can see which datasheet the numbers are from. |
 | `spec_revision` | The revision or date on the datasheet |
 | `tier` | Whether the datasheet may be passed on: `T-OPEN`, `T-SHAREALIKE`, `T-FACTS` for single facts with their source, or `T-QUARANTINE` for not at all |
+| `supplier` | Who sells the grade. Optional, but the core of a capsule needs it if you want to give a scan of the core: both have to name the same supplier. |
 | `oh_number` | `[lowest, highest]` in mg KOH/g |
 | `acid_number` | `[lowest, highest]` in mg KOH/g |
 | `nco_pct` | `[lowest, highest]` in mass percent |
 | `eq_weight` | Grams per equivalent, for what an OH number does not cover. `fchem structure inspect` gives it for a pure compound. |
-| `nominal` | The value to dose with. It is never taken as the middle of the range. |
+| `nominal` | The value to dose with. It is never taken as the middle of the range. With two ranges in one line, name each: `oh_number_nominal` and `acid_number_nominal`. |
+| `volatile` | `true` for what leaves the article as it dries or cures, `false` for what stays. Without this field only a `solvent` leaves. |
+| `density` | `[lowest, highest]` in g/cm³, together with `density_temperature_k`, the temperature in K at which it was measured. Optional. |
+| `subassembly` | For capsules, in the place of `smiles` or `grade`: the name of the table that describes them, as below |
 
 `entry_basis = { pphp = ["polyol"] }` takes amounts per hundred parts of polyol. The
 [second example](../crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml) does that, and holds capsules
 of a phase-change material. The same file goes into `fchem compare index`, `gel`, `sol` and `latent`.
+
+Capsules and the process come after the ingredients:
+
+```toml
+[subassembly.capsules]
+core = { smiles = "CCCCCCCCCCCCCCCCCC" }
+shell = { grade = "MADE-UP-SHELL", spec = "blake3:08a3f6f8fb3b5207a84b87bbeeb0ff571cb05a408f876051e1db6596f55e134d", spec_revision = "made-up", tier = "T-OPEN" }
+core_mass_fraction = [0.80, 0.90]
+core_mass_fraction_nominal = 0.85
+
+[route]
+ops = ["premix polyol+water", "add tdi", "free-rise", "cure 24 h 296 K"]
+```
+
+`core` and `shell` are each a `smiles` or a `grade` with its datasheet, and `core_mass_fraction` is the share of the core in the
+mass of a capsule. The capsules also need a line in `slot`, with `role = "pcm_capsule"` and `subassembly = "capsules"`. Only the
+commands that calculate a foam need `[route]`. Each step begins with one of these words:
+
+| Step | What follows the word |
+|---|---|
+| `mix`, `premix`, `disperse`, `add`, `blend` | What goes in, as one word, or nothing. It is a note for people: `fchem` does not compare it with the ingredients. |
+| `apply` | The thickness in µm and `wet` or `dry`: `apply 60 µm wet` |
+| `cure`, `flash`, `condition`, `post-cure`, `postcure` | A time in `s`, `min`, `h` or `d`, a temperature in K and, if you know it, the relative humidity: `cure 24 h 296 K 0.5 RH` |
+| `free-rise`, `foam`, `mould-rise`, `cut`, `crush` | Nothing |
 
 ### How many grams of each ingredient does a batch need?
 

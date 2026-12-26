@@ -10,7 +10,7 @@ use fchem_elements::Rational;
 use fchem_formula::{Atom, Formula};
 use fchem_formulation::basis::FEED;
 use fchem_formulation::recipe::toml;
-use fchem_formulation::{BasisDecl, RecipeDecl, Role};
+use fchem_formulation::{BasisDecl, LicenseTier, RecipeDecl, Role};
 
 use crate::batch;
 use crate::envelope::{FEWER_DIGITS, Outcome, Refused};
@@ -264,7 +264,7 @@ pub(crate) fn formulate_weighed(args: &[String], sources: &Sources) -> Outcome {
 const PU_HELP: &str = r#"{"schema":"fchem.formulate-pu.help.v1","flags":["--polyol NAME GRAMS OH_LO OH_HI (once for every polyol; hydroxyl number in mg KOH/g)","--equivalent NAME GRAMS EW_LO EW_HI (once for every other ingredient with active hydrogen; g per equivalent)","--water GRAMS (required; all water that reacts, with the moisture of the ingredients; 0 says that the batch is dry)","--nco LO HI (required; NCO content of the isocyanate in percent by mass, 1 or more)","--index INDEX (required; 100 is one NCO group for every active hydrogen. 10 or more)"],"notes":["Numbers are exact: 0.06 or 5257/150.","Do not count a site twice: an ingredient is a --polyol or an --equivalent.","Acid groups are left out of the count, and the record says so."]}"#;
 
 /// The library's help is for its example program, which also checks weighings. Here `formulate weighed` does that.
-const RECIPE_HELP: &str = r#"{"schema":"fchem.formulate-recipe.help.v1","flags":["--batch-g GRAMS (also say how many grams of each ingredient a batch of this size takes)"],"notes":["FILE is a recipe in TOML; - reads it from standard input.","To check a weighed batch against its recipe, run fchem formulate weighed RECIPE RECORD.","To ask whether any recipe fits limits you set, run fchem formulate limits FILE."]}"#;
+const RECIPE_HELP: &str = r#"{"schema":"fchem.formulate-recipe.help.v1","flags":["--batch-g GRAMS (also say how many grams of each ingredient a batch of this size takes)"],"notes":["FILE is a recipe in TOML; - reads it from standard input. \"Write your own recipe\" in annex/README.md explains the file.","To check a weighed batch against its recipe, run fchem formulate weighed RECIPE RECORD.","To ask whether any recipe fits limits you set, run fchem formulate limits FILE."]}"#;
 
 /// The help that the wrapped command does not have.
 const WEIGHED_HELP: &str = r#"{"schema":"fchem.formulate-weighed.help.v1","flags":["--check-command (can the recipe explain the readings within the errors of the balance)","--check-co2 (how much of the mass loss can be CO2 from water; needs [pu] and [article] in the record)","--balance-point SCALE OFFSET_G SOURCE (one reading of every ingredient; each --feed-reading follows it)","--feed-reading SLOT GRAMS (once for every ingredient)","--article-reading GRAMS (the finished article)","--empirical SOURCE (then several times --count N and a balance point, at most 64)","--count N","--save-point NEW_FILE (before --balance-point)","--save-sample NEW_FILE (before --empirical)","--replay-point FILE","--replay-sample FILE"],"notes":["annex/fchem-cli/examples/inputs/slabstock/weighed.toml is a weighing record to copy.","With a [pu] table the answer has the index that the batch reached. It needs residual_water_g and residual_water_source, and in [pu.inactive] a reason for every ingredient that does not react.","[article.partial_retention.SLOT] says how much of an ingredient stays in the article: fraction, from 0 to 1, and source, both in quotes. Such an ingredient cannot be in [article.retained] too."]}"#;
@@ -633,11 +633,40 @@ fn explained(
             }
         }
     }
-    // The reader of recipe files names what it does not know. This adds what it does know.
-    if refused.fix.starts_with("Correct the recipe file;") {
+    of_a_recipe(refused)
+}
+
+/// What a step of `[route]` in a recipe file can say. The reader of these steps points to a section of the plan instead.
+const STEPS: &str = "Begin each step with one of these words. \
+mix, premix, disperse, add, blend: what goes in can follow as one word, such as add polyol+water. \
+apply: the thickness in µm and wet or dry follow, such as apply 60 µm wet. \
+cure, flash, condition, post-cure, postcure: a time in s, min, h or d and a temperature in K follow, such as cure 24 h 296 K or cure 24 h 296 K 0.5 RH. \
+free-rise, foam, mould-rise, cut, crush: nothing follows. \
+23 °C is 296.15 K. Only the commands that calculate a foam need [route].";
+
+/// The reader of recipe files names what it does not know. This adds what it does know.
+pub(crate) fn of_a_recipe(mut refused: Refused) -> Refused {
+    if refused.fix.starts_with("Write each route step as ") {
+        refused.fix = STEPS.to_owned();
+        refused.what = refused
+            .what
+            .replace(
+                " is not a §31.1 operation; new operations enter by the §28A.3 extension path",
+                " is none of the words that a process step can begin with",
+            )
+            .replace(
+                " has more than one input list",
+                ": what goes in has to be one word",
+            );
+    } else if refused.fix.starts_with("Correct the recipe file;") {
         if refused.what.contains(": unknown role ") {
             let roles = Role::ALL.map(Role::name).join(", ");
             refused.fix = format!("Use one of these roles: {roles}.");
+        } else if refused.what.contains(": unknown licence tier ") {
+            let tiers = LicenseTier::ALL.map(LicenseTier::display_name).join(", ");
+            refused.fix = format!(
+                "Use one of these tiers: {tiers}. Take T-QUARANTINE if you do not know whether the datasheet may be passed on."
+            );
         } else if refused.what.contains(": unknown key ") {
             refused.fix += " \"Write your own recipe\" in annex/README.md lists the fields.";
         }
