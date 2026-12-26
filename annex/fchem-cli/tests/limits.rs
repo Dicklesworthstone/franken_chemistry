@@ -1226,3 +1226,151 @@ cost = "1"
     }
     assert_valid(&lines);
 }
+
+#[test]
+fn ratio_restoring_refuses_enough_when_another_ratio_denominator_stays_zero() {
+    let dir = scratch("ratio-other-den-zero");
+    // Every ingredient has n1/d1 >= 2, so r1 (max = 1) is the sole conflicting constraint.
+    // However, only ingredient `c` carries `d2`, and `no_c` forces `c = 0`, so relaxing r1
+    // to max = 2 still leaves ratio r2 with denominator d2 = 0 on every recipe.
+    let blocked_doc = r#"
+schema = "fchem.formulation-limits.v1"
+scope = "relaxing r1 alone leaves r2 with zero denominator everywhere"
+
+[ingredients.a]
+n1 = "2"
+d1 = "1"
+n2 = "0"
+d2 = "0"
+
+[ingredients.b]
+n1 = "3"
+d1 = "1"
+n2 = "0"
+d2 = "0"
+
+[ingredients.c]
+n1 = "2"
+d1 = "1"
+n2 = "1"
+d2 = "1"
+
+[limits.r1]
+kind = "ratio"
+numerator = "n1"
+denominator = "d1"
+max = "1"
+
+[limits.r2]
+kind = "ratio"
+numerator = "n2"
+denominator = "d2"
+min = "1/2"
+
+[limits.no_c]
+kind = "share"
+ingredient = "c"
+equal = "0"
+"#;
+    let blocked_file = write_file(&dir, "blocked.toml", blocked_doc);
+    let ran = fchem(&["formulate", "limits", &blocked_file]);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    assert_eq!(ran.text("payload.status"), Some("infeasible"));
+    let conflicts = ran
+        .payload()
+        .get("conflicts")
+        .and_then(Value::as_array)
+        .unwrap();
+    let r1 = conflicts
+        .iter()
+        .find(|c| c.get("limit").and_then(Value::as_str) == Some("r1"))
+        .unwrap_or_else(|| panic!("missing r1 conflict in {}", ran.line));
+    assert_eq!(
+        r1.get("enough"),
+        Some(&Value::Bool(false)),
+        "relaxing r1 alone leaves r2 denominator d2=0 everywhere: {}",
+        ran.line
+    );
+    assert_eq!(
+        r1.get("required_change"),
+        Some(&Value::Null),
+        "{}",
+        ran.line
+    );
+    assert_eq!(r1.get("restored_bound"), Some(&Value::Null), "{}", ran.line);
+    let notes = ran
+        .payload()
+        .get("notes")
+        .and_then(Value::as_array)
+        .unwrap();
+    assert!(
+        notes.iter().filter_map(Value::as_str).any(|n| {
+            n.contains("`r1`") && n.contains("`r2`") && n.contains("zero denominator `d2`")
+        }),
+        "expected zero-denominator note for r2 in {notes:?}"
+    );
+
+    // Control: applying max = "2" to the blocked file must indeed be refused for zero d2.
+    let applied_blocked = write_file(
+        &dir,
+        "applied-blocked.toml",
+        &blocked_doc.replace("max = \"1\"", "max = \"2\""),
+    );
+    let refused = fchem(&["formulate", "limits", &applied_blocked]);
+    assert_eq!(
+        (refused.exit, refused.code()),
+        (2, "FCHEM-RUNG-OUT-OF-DOMAIN"),
+        "{}",
+        refused.line
+    );
+
+    // Positive counterpart: when c >= 1/4 keeps d2 strictly positive, relaxing r1 to max = 2
+    // genuinely restores feasibility with enough = true and passes when applied.
+    let positive_doc = blocked_doc.replace(
+        "[limits.no_c]\nkind = \"share\"\ningredient = \"c\"\nequal = \"0\"",
+        "[limits.c_floor]\nkind = \"share\"\ningredient = \"c\"\nmin = \"1/4\"",
+    );
+    let positive_file = write_file(&dir, "positive.toml", &positive_doc);
+    let pos_ran = fchem(&["formulate", "limits", &positive_file]);
+    assert_eq!(pos_ran.exit, 0, "{}", pos_ran.line);
+    assert_eq!(pos_ran.text("payload.status"), Some("infeasible"));
+    let pos_conflicts = pos_ran
+        .payload()
+        .get("conflicts")
+        .and_then(Value::as_array)
+        .unwrap();
+    let pos_r1 = pos_conflicts
+        .iter()
+        .find(|c| c.get("limit").and_then(Value::as_str) == Some("r1"))
+        .unwrap();
+    assert_eq!(
+        pos_r1.get("enough"),
+        Some(&Value::Bool(true)),
+        "{}",
+        pos_ran.line
+    );
+    assert_eq!(
+        r(pos_r1
+            .get("restored_bound")
+            .and_then(Value::as_str)
+            .unwrap()),
+        r("2")
+    );
+    assert_eq!(
+        r(pos_r1
+            .get("required_change")
+            .and_then(Value::as_str)
+            .unwrap()),
+        r("1")
+    );
+    let applied_positive = write_file(
+        &dir,
+        "applied-positive.toml",
+        &positive_doc.replace("max = \"1\"", "max = \"2\""),
+    );
+    let feas = fchem(&["formulate", "limits", &applied_positive]);
+    assert_eq!(feas.exit, 0, "{}", feas.line);
+    assert_eq!(feas.text("payload.status"), Some("feasible"));
+
+    assert_valid(&[ran.line, refused.line, pos_ran.line, feas.line]);
+}

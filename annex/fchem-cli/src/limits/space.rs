@@ -142,6 +142,22 @@ fn decimal(value: f64, error: f64) -> Found<Rational> {
     Ok(Rational::new(whole, 10_i128.pow(places.unsigned_abs()))?)
 }
 
+/// `value` as a decimal number that is off by at most `error`, keeping its sign.
+fn signed_decimal(value: f64, error: f64) -> Found<Rational> {
+    if !value.is_finite() || !error.is_finite() || error <= 0.0 {
+        return Err(lost("non-finite rounded bound"));
+    }
+    let places = (-error.log10()).ceil().clamp(0.0, 30.0) as u32;
+    let scaled = (value * 10_f64.powi(places.cast_signed())).round();
+    if !scaled.is_finite() || scaled.abs() > 1e36 {
+        return Err(refused(
+            TOO_LONG,
+            "rounded bound exceeds 128-bit integer range",
+        ));
+    }
+    Ok(Rational::new(scaled as i128, 10_i128.pow(places))?)
+}
+
 /// Make `gain * z` as large as possible while `rows * z <= most` and `z >= 0`. No number in `most` is negative, so `z = 0`
 /// is a start. Returns `z` and the weight of each row. This is the simplex method on one table.
 fn climb(rows: &[Vec<f64>], most: &[f64], gain: &[f64]) -> (Vec<f64>, Vec<f64>) {
@@ -469,13 +485,16 @@ impl Space {
         Ok(Answer::Unclear)
     }
 
-    /// The lowest value of a sum, with a recipe that comes within a hundred-thousandth of the largest number in the sum.
-    /// `None` if no such recipe was found.
-    pub fn lowest(&self, of: &[Rational], middle: &Middle) -> Found<Option<End>> {
+    /// The lowest value of a sum, with a recipe accepted by `accept`. `None` if no such recipe was found.
+    pub fn lowest_where(
+        &self,
+        of: &[Rational],
+        middle: &Middle,
+        accept: impl Fn(Rational, &Mix) -> Found<bool>,
+    ) -> Found<Option<End>> {
         let numbers = floats(of);
         let hit = self.search(&numbers)?;
         let value = self.proven(of, &hit.weights)?;
-        let near = 1e-5 * largest(&numbers);
         for places in [6_i32, 8, 10, 12] {
             // Far enough from the edge for the rounding, where there is room.
             let away = 4.0 * 10_f64.powi(-places) * numbers.len() as f64;
@@ -487,12 +506,21 @@ impl Space {
             let each = hit.mix.iter().zip(&middle.mix);
             let mix: Vec<f64> = each.map(|(end, mid)| end + step * (mid - end)).collect();
             if let Some(mix) = self.rounded(&mix, places.unsigned_abs())?
-                && float(sum(of, &mix)?.checked_sub(value)?) <= near
+                && accept(value, &mix)?
             {
                 return Ok(Some(End { value, mix }));
             }
         }
         Ok(None)
+    }
+
+    /// The lowest value of a sum, with a recipe that comes within a hundred-thousandth of the largest number in the sum.
+    /// `None` if no such recipe was found.
+    pub fn lowest(&self, of: &[Rational], middle: &Middle) -> Found<Option<End>> {
+        let near = 1e-5 * largest(&floats(of));
+        self.lowest_where(of, middle, |value, mix| {
+            Ok(float(sum(of, mix)?.checked_sub(value)?) <= near)
+        })
     }
 
     /// A value that no recipe's `over / under` is below, or above for `highest`, and that recipes come very close to.
@@ -509,23 +537,46 @@ impl Space {
         let (up, down) = (floats(over), floats(under));
         let sign = if highest { -1.0 } else { 1.0 };
         let start = floats(&middle.recipe);
-        let mut ratio = dot(&up, &start) / dot(&down, &start);
+        let den_mid = dot(&down, &start);
+        let middle_ratio = if sum(over, &middle.recipe)?.is_zero() {
+            0.0
+        } else {
+            dot(&up, &start) / den_mid
+        };
+        let span = largest(&up) / den_mid;
+        let mut ratio = middle_ratio;
         for _ in 0..64 {
             let each = up.iter().zip(&down);
             let of: Vec<f64> = each.map(|(up, down)| sign * (up - ratio * down)).collect();
             let mix = self.search(&of)?.mix;
             let next = dot(&up, &mix) / dot(&down, &mix);
-            let better = sign * (ratio - next) > 1e-13 * ratio.abs();
+            let tol = 1e-13 * ratio.abs().max(next.abs()) + 1e-15 * span;
+            let better = sign * (ratio - next) > tol;
             if !next.is_finite() || !better {
                 break;
             }
             ratio = next;
         }
-        for share in [1e-10, 1e-9, 1e-8, 1e-7] {
-            let bound = decimal(ratio - sign * share * ratio, share * ratio / 4.0)?;
+        let proves = |bound: Rational| -> Found<bool> {
             let of = less(over, bound, under)?;
             let of = if highest { negative(&of)? } else { of };
-            if !self.floor(&of)?.is_negative() {
+            Ok(!self.floor(&of)?.is_negative())
+        };
+        let mut scale = ratio.abs().max(middle_ratio.abs());
+        if scale == 0.0 || scale <= 1e-15 * span {
+            scale = span;
+        }
+        let scale = if scale.is_finite() && scale > 0.0 {
+            scale
+        } else {
+            1.0
+        };
+        if ratio.abs() <= 1e-12 * scale && proves(Rational::ZERO)? {
+            return Ok(Some(Rational::ZERO));
+        }
+        for share in [1e-10, 1e-9, 1e-8, 1e-7] {
+            let bound = signed_decimal(ratio - sign * share * scale, share * scale / 4.0)?;
+            if proves(bound)? {
                 return Ok(Some(bound));
             }
         }
@@ -657,6 +708,9 @@ mod tests {
         let mut space = impossible().without(1);
         space.rows[0].of = vec![long, Rational::new(1, i128::MAX - 1).unwrap()];
         space.rows[0].at_most = Rational::ONE;
+        // Every recipe needs both ingredients, so checking any recipe combines both denominators and overflows.
+        space.rows.push(row(&[-10, 0], -1));
+        space.rows.push(row(&[0, -10], -1));
         assert_eq!(space.answer().err().unwrap().code, TOO_LONG);
     }
 
@@ -669,5 +723,67 @@ mod tests {
         let minus = third.checked_neg().unwrap();
         assert_eq!(outward(minus, 2, false).unwrap(), hundredths(-34));
         assert_eq!(outward(hundredths(7), 2, true).unwrap(), hundredths(7));
+    }
+
+    #[test]
+    fn zero_and_negative_ratios_are_bounded_outwards() {
+        // 0.1 <= a <= 0.6, so b = 1 - a lies in [0.4, 0.9] and is strictly positive.
+        let space = Space {
+            ingredients: vec!["a".to_owned(), "b".to_owned()],
+            rows: vec![row(&[-10, 0], -1), row(&[10, 0], 6)],
+            divisors: vec![whole(&[0, 1])],
+        };
+        let Answer::Recipes(middle) = space.answer().unwrap() else {
+            panic!("feasible interval");
+        };
+        let under = whole(&[0, 1]);
+
+        // (a - b) / b spans [-8/9, 1/2].
+        let mixed = whole(&[1, -1]);
+        let lo = space
+            .ratio(&mixed, &under, false, &middle)
+            .unwrap()
+            .unwrap();
+        let hi = space.ratio(&mixed, &under, true, &middle).unwrap().unwrap();
+        let exact_lo = Rational::new(-8, 9).unwrap();
+        let exact_hi = Rational::new(1, 2).unwrap();
+        assert!(
+            lo <= exact_lo && float(exact_lo.checked_sub(lo).unwrap()) < 1e-6,
+            "{lo}"
+        );
+        assert!(
+            hi >= exact_hi && float(hi.checked_sub(exact_hi).unwrap()) < 1e-6,
+            "{hi}"
+        );
+
+        // (-a - b) / b = -1/b spans [-5/2, -10/9] (strictly negative).
+        let neg = whole(&[-1, -1]);
+        let lo = space.ratio(&neg, &under, false, &middle).unwrap().unwrap();
+        let hi = space.ratio(&neg, &under, true, &middle).unwrap().unwrap();
+        let exact_lo = Rational::new(-5, 2).unwrap();
+        let exact_hi = Rational::new(-10, 9).unwrap();
+        assert!(
+            lo <= exact_lo && float(exact_lo.checked_sub(lo).unwrap()) < 1e-6,
+            "{lo}"
+        );
+        assert!(
+            hi >= exact_hi && hi.is_negative() && float(hi.checked_sub(exact_hi).unwrap()) < 1e-6,
+            "{hi}"
+        );
+
+        // With 0 <= a <= 0.6, a / b reaches exact 0 at a = 0.
+        let zero_min = Space {
+            ingredients: vec!["a".to_owned(), "b".to_owned()],
+            rows: vec![row(&[10, 0], 6)],
+            divisors: vec![whole(&[0, 1])],
+        };
+        let Answer::Recipes(mid_z) = zero_min.answer().unwrap() else {
+            panic!("feasible interval");
+        };
+        let lo = zero_min
+            .ratio(&whole(&[1, 0]), &under, false, &mid_z)
+            .unwrap()
+            .unwrap();
+        assert_eq!(lo, Rational::ZERO);
     }
 }

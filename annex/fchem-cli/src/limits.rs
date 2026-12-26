@@ -1110,6 +1110,38 @@ fn zero_denominator(limit: &str, denominator: &str, recipe: &str) -> Refused {
     )
 }
 
+/// Confirm every declared ratio limit keeps a positive denominator somewhere on the restored
+/// polytope; otherwise record a note naming the ratio whose denominator stays zero.
+fn restored_ratios_have_positive_denominators(
+    doc: &LimitsDoc,
+    restored_family: &LinearRecipeFamily,
+    witness: &[Rational],
+    relaxed_limit_id: &str,
+    recipes_checked: &mut usize,
+    extra_notes: &mut Vec<String>,
+) -> Result<bool, Refused> {
+    for (_, ratio_limit) in doc.ratio_limits() {
+        let LimitKind::Ratio {
+            denominator, den, ..
+        } = &ratio_limit.kind
+        else {
+            continue;
+        };
+        if dot(den, witness)? <= Rational::ZERO {
+            let (max_den, _) =
+                maximize_linear_over_feasible(restored_family, witness, den, recipes_checked)?;
+            if max_den <= Rational::ZERO {
+                extra_notes.push(format!(
+                    "Relaxing `{relaxed_limit_id}` alone leaves ratio `{}` with zero denominator `{denominator}` everywhere.",
+                    ratio_limit.id
+                ));
+                return Ok(false);
+            }
+        }
+    }
+    Ok(true)
+}
+
 fn render_recipe_array(doc: &LimitsDoc, x: &[Rational]) -> String {
     let entries: Vec<String> = doc
         .ingredients
@@ -1351,160 +1383,153 @@ fn finalize_answer(
                     RawRestoringOutcome::Restorable {
                         delta_star,
                         witness,
-                    } => match &limit.kind {
-                        LimitKind::Share { .. } | LimitKind::Average { .. } => {
-                            if *delta_star <= Rational::ZERO {
-                                return Err(Refused::typed(
-                                    "FCHEM-CLM-VERIFIER-DENY",
-                                    format!(
-                                        "restoring change for active limit `{}` must be strictly positive, got {delta_star}",
-                                        limit.id
-                                    ),
-                                    "Recompute the exact 1-variable restoring LP.",
-                                ));
-                            }
-                            let new_bound = if row.side.is_upper() {
-                                row.current_bound
-                                    .checked_add(*delta_star)
-                                    .map_err(arithmetic)?
-                            } else {
-                                row.current_bound
-                                    .checked_sub(*delta_star)
-                                    .map_err(arithmetic)?
-                            };
-                            let restored_family =
-                                doc.build_family_with_restored(row_idx, new_bound)?;
-                            check_primal_witness(&restored_family, witness)?;
-                            restoring_recipes_checked += 1;
-
-                            // Confirm every declared ratio limit keeps a positive denominator
-                            // on the restored polytope.
-                            let mut zero_den_blocked = false;
-                            for (_, ratio_limit) in doc.ratio_limits() {
-                                let LimitKind::Ratio {
-                                    denominator, den, ..
-                                } = &ratio_limit.kind
-                                else {
-                                    continue;
+                    } => {
+                        if *delta_star <= Rational::ZERO {
+                            return Err(Refused::typed(
+                                "FCHEM-CLM-VERIFIER-DENY",
+                                format!(
+                                    "restoring change for active limit `{}` must be strictly positive, got {delta_star}",
+                                    limit.id
+                                ),
+                                "Recompute the exact 1-variable restoring LP.",
+                            ));
+                        }
+                        match &limit.kind {
+                            LimitKind::Share { .. } | LimitKind::Average { .. } => {
+                                let new_bound = if row.side.is_upper() {
+                                    row.current_bound
+                                        .checked_add(*delta_star)
+                                        .map_err(arithmetic)?
+                                } else {
+                                    row.current_bound
+                                        .checked_sub(*delta_star)
+                                        .map_err(arithmetic)?
                                 };
-                                if dot(den, witness)? <= Rational::ZERO {
-                                    let (max_den, _) = maximize_linear_over_feasible(
-                                        &restored_family,
-                                        witness,
-                                        den,
-                                        &mut restoring_recipes_checked,
-                                    )?;
-                                    if max_den <= Rational::ZERO {
-                                        zero_den_blocked = true;
-                                        extra_notes.push(format!(
-                                            "Relaxing `{}` alone leaves ratio `{}` with zero denominator `{denominator}` everywhere.",
-                                            limit.id, ratio_limit.id
-                                        ));
-                                        break;
-                                    }
+                                let restored_family =
+                                    doc.build_family_with_restored(row_idx, new_bound)?;
+                                check_primal_witness(&restored_family, witness)?;
+                                restoring_recipes_checked += 1;
+
+                                // Confirm every declared ratio limit keeps a positive denominator
+                                // on the restored polytope.
+                                if restored_ratios_have_positive_denominators(
+                                    doc,
+                                    &restored_family,
+                                    witness,
+                                    &limit.id,
+                                    &mut restoring_recipes_checked,
+                                    &mut extra_notes,
+                                )? {
+                                    required_change = Some(*delta_star);
+                                    restored_bound = Some(new_bound);
+                                    enough = true;
                                 }
                             }
-                            if !zero_den_blocked {
-                                required_change = Some(*delta_star);
-                                restored_bound = Some(new_bound);
-                                enough = true;
-                            }
-                        }
-                        LimitKind::Ratio {
-                            denominator,
-                            scale,
-                            num,
-                            den,
-                            ..
-                        } => {
-                            // First certify the raw solver witness on the RHS-relaxed matrix so
-                            // tampered restoring witnesses are caught even for ratio constraints.
-                            let mut rhs_relaxed_constraints = family.constraints().to_vec();
-                            let orig = &rhs_relaxed_constraints[row_idx];
-                            let relaxed_rhs =
-                                orig.rhs().checked_add(*delta_star).map_err(arithmetic)?;
-                            rhs_relaxed_constraints[row_idx] = LinearConstraint::new(
-                                orig.id().clone(),
-                                orig.coeffs().to_vec(),
-                                relaxed_rhs,
-                            )
-                            .map_err(formulation_error)?;
-                            let rhs_relaxed_family = LinearRecipeFamily::new(
-                                family.scope_label(),
-                                family.slot_names().to_vec(),
-                                rhs_relaxed_constraints,
-                            )
-                            .map_err(formulation_error)?;
-                            check_primal_witness(&rhs_relaxed_family, witness)?;
-                            restoring_recipes_checked += 1;
+                            LimitKind::Ratio {
+                                denominator,
+                                scale,
+                                num,
+                                den,
+                                ..
+                            } => {
+                                // First certify the raw solver witness on the RHS-relaxed matrix so
+                                // tampered restoring witnesses are caught even for ratio constraints.
+                                let mut rhs_relaxed_constraints = family.constraints().to_vec();
+                                let orig = &rhs_relaxed_constraints[row_idx];
+                                let relaxed_rhs =
+                                    orig.rhs().checked_add(*delta_star).map_err(arithmetic)?;
+                                rhs_relaxed_constraints[row_idx] = LinearConstraint::new(
+                                    orig.id().clone(),
+                                    orig.coeffs().to_vec(),
+                                    relaxed_rhs,
+                                )
+                                .map_err(formulation_error)?;
+                                let rhs_relaxed_family = LinearRecipeFamily::new(
+                                    family.scope_label(),
+                                    family.slot_names().to_vec(),
+                                    rhs_relaxed_constraints,
+                                )
+                                .map_err(formulation_error)?;
+                                check_primal_witness(&rhs_relaxed_family, witness)?;
+                                restoring_recipes_checked += 1;
 
-                            // Now compute the exact restoring move of the ratio bound itself via
-                            // exact Dinkelbach over the family without this ratio bound.
-                            let reduced = doc.build_family_without_row(row_idx)?;
-                            match solve_feasibility(&reduced, DEFAULT_MAX_PIVOTS)
-                                .map_err(formulation_error)?
-                            {
-                                FeasibilityVerdict::Infeasible(sec_cert) => {
-                                    check_farkas_certificate(&reduced, sec_cert.dual_y())?;
-                                    secondary_duals_checked += 1;
-                                    let mut seen = BTreeSet::new();
-                                    for cid in sec_cert.active_constraints() {
-                                        let base = cid
-                                            .as_str()
-                                            .split(':')
-                                            .next()
-                                            .unwrap_or(cid.as_str())
-                                            .to_owned();
-                                        if seen.insert(base.clone()) {
-                                            secondary_conflict.push(base);
+                                // Now compute the exact restoring move of the ratio bound itself via
+                                // exact Dinkelbach over the family without this ratio bound.
+                                let reduced = doc.build_family_without_row(row_idx)?;
+                                match solve_feasibility(&reduced, DEFAULT_MAX_PIVOTS)
+                                    .map_err(formulation_error)?
+                                {
+                                    FeasibilityVerdict::Infeasible(sec_cert) => {
+                                        check_farkas_certificate(&reduced, sec_cert.dual_y())?;
+                                        secondary_duals_checked += 1;
+                                        let mut seen = BTreeSet::new();
+                                        for cid in sec_cert.active_constraints() {
+                                            let base = cid
+                                                .as_str()
+                                                .split(':')
+                                                .next()
+                                                .unwrap_or(cid.as_str())
+                                                .to_owned();
+                                            if seen.insert(base.clone()) {
+                                                secondary_conflict.push(base);
+                                            }
+                                        }
+                                    }
+                                    FeasibilityVerdict::Feasible(w_red) => {
+                                        check_primal_witness(&reduced, w_red.witness())?;
+                                        restoring_recipes_checked += 1;
+                                        let (max_den, x_pos) = maximize_linear_over_feasible(
+                                            &reduced,
+                                            w_red.witness(),
+                                            den,
+                                            &mut restoring_recipes_checked,
+                                        )?;
+                                        if max_den <= Rational::ZERO {
+                                            extra_notes.push(format!(
+                                                "Even without `{}`, the remaining limits force denominator `{denominator}` to zero.",
+                                                limit.id
+                                            ));
+                                        } else {
+                                            let (opt_ratio, x_star) = optimize_ratio_over_feasible(
+                                                &reduced,
+                                                &x_pos,
+                                                num,
+                                                den,
+                                                *scale,
+                                                !row.side.is_upper(),
+                                                &mut restoring_recipes_checked,
+                                            )?;
+                                            let change = if row.side.is_upper() {
+                                                opt_ratio
+                                                    .checked_sub(row.current_bound)
+                                                    .map_err(arithmetic)?
+                                            } else {
+                                                row.current_bound
+                                                    .checked_sub(opt_ratio)
+                                                    .map_err(arithmetic)?
+                                            };
+                                            let restored_family =
+                                                doc.build_family_with_restored(row_idx, opt_ratio)?;
+                                            check_primal_witness(&restored_family, &x_star)?;
+                                            restoring_recipes_checked += 1;
+                                            if restored_ratios_have_positive_denominators(
+                                                doc,
+                                                &restored_family,
+                                                &x_star,
+                                                &limit.id,
+                                                &mut restoring_recipes_checked,
+                                                &mut extra_notes,
+                                            )? {
+                                                required_change = Some(change);
+                                                restored_bound = Some(opt_ratio);
+                                                enough = true;
+                                            }
                                         }
                                     }
                                 }
-                                FeasibilityVerdict::Feasible(w_red) => {
-                                    check_primal_witness(&reduced, w_red.witness())?;
-                                    restoring_recipes_checked += 1;
-                                    let (max_den, x_pos) = maximize_linear_over_feasible(
-                                        &reduced,
-                                        w_red.witness(),
-                                        den,
-                                        &mut restoring_recipes_checked,
-                                    )?;
-                                    if max_den <= Rational::ZERO {
-                                        extra_notes.push(format!(
-                                            "Even without `{}`, the remaining limits force denominator `{denominator}` to zero.",
-                                            limit.id
-                                        ));
-                                    } else {
-                                        let (opt_ratio, x_star) = optimize_ratio_over_feasible(
-                                            &reduced,
-                                            &x_pos,
-                                            num,
-                                            den,
-                                            *scale,
-                                            !row.side.is_upper(),
-                                            &mut restoring_recipes_checked,
-                                        )?;
-                                        let change = if row.side.is_upper() {
-                                            opt_ratio
-                                                .checked_sub(row.current_bound)
-                                                .map_err(arithmetic)?
-                                        } else {
-                                            row.current_bound
-                                                .checked_sub(opt_ratio)
-                                                .map_err(arithmetic)?
-                                        };
-                                        let restored_family =
-                                            doc.build_family_with_restored(row_idx, opt_ratio)?;
-                                        check_primal_witness(&restored_family, &x_star)?;
-                                        restoring_recipes_checked += 1;
-                                        required_change = Some(change);
-                                        restored_bound = Some(opt_ratio);
-                                        enough = true;
-                                    }
-                                }
                             }
                         }
-                    },
+                    }
                 }
 
                 let req_json =

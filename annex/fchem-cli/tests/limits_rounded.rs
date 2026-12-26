@@ -505,3 +505,282 @@ fn a_percentage_is_not_taken_for_a_share() {
         assert_valid(&[ran.line]);
     }
 }
+
+fn eight_with_amount(name: &str, values: [&str; 8], limit_line: &str) -> String {
+    let mut out = String::new();
+    for line in EIGHT.lines() {
+        if let Some(rest) = line.strip_prefix("i0")
+            && let Some(idx) = rest.as_bytes().first().and_then(|b| b.checked_sub(b'0'))
+            && usize::from(idx) < values.len()
+            && line.contains("price =")
+        {
+            let inserted = line.replacen(
+                " }",
+                &format!(", {name} = \"{}\" }}", values[usize::from(idx)]),
+                1,
+            );
+            out.push_str(&inserted);
+        } else {
+            out.push_str(line);
+        }
+        out.push('\n');
+    }
+    out.push_str(limit_line);
+    out.push('\n');
+    out
+}
+
+fn exact_ratio(coeffs: [&str; 8], shares: &[Rational]) -> Rational {
+    let num = coeffs
+        .iter()
+        .zip(shares)
+        .fold(Rational::ZERO, |sum, (text, share)| {
+            let coeff: Rational = text.parse().unwrap();
+            sum.checked_add(coeff.checked_mul(*share).unwrap()).unwrap()
+        });
+    num.checked_div(brings(shares)[2]).unwrap()
+}
+
+#[test]
+fn ratio_reaching_zero_gets_its_rounded_range_and_extremum() {
+    let add = ["0", "1.5", "0", "0", "0", "0", "0", "0"];
+    let doc = eight_with_amount(
+        "add",
+        add,
+        "add_to_oh = { kind = \"ratio\", numerator = \"add\", denominator = \"oh\", max = \"0.20\" }",
+    );
+    let exact = solve_raw(&doc).and_then(|raw| finalize_raw(&doc, None, raw));
+    assert_eq!(exact.unwrap_err().code, "FCHEM-NUM-OVERFLOW");
+
+    let ran = ask("zero-ratio.toml", &doc, &[]);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    let payload = ran.payload();
+    assert_eq!(ran.text("payload.certificate.kind"), Some("rounded_bounds"));
+    let base_mix = recipe(payload, "recipe");
+    meets_every_limit(&base_mix);
+    assert!(exact_ratio(add, &base_mix) <= "0.20".parse().unwrap());
+
+    let got = ranges(payload, "ratio_ranges");
+    let (_, lo, hi) = got.iter().find(|(name, ..)| name == "add_to_oh").unwrap();
+    assert!(
+        (-2e-7..=1e-12).contains(lo),
+        "add_to_oh lo={lo}, expected 0"
+    );
+    assert!(
+        (0.20 - 1e-9..=0.20 + 2e-7).contains(hi),
+        "add_to_oh hi={hi}, expected 0.20"
+    );
+    let raw_ratios = payload
+        .get("ratio_ranges")
+        .and_then(Value::as_array)
+        .unwrap();
+    let add_entry = raw_ratios
+        .iter()
+        .find(|item| item.at("name").and_then(Value::as_str) == Some("add_to_oh"))
+        .unwrap();
+    assert_eq!(add_entry.at("range.lo").and_then(Value::as_str), Some("0"));
+
+    let mut lines = vec![ran.line];
+    for (option, want, tol) in [("--lowest", 0.0, 1e-5), ("--highest", 0.20, 2e-4 * 0.20)] {
+        let ran = ask("zero-ratio.toml", &doc, &[option, "add_to_oh"]);
+        assert_eq!(ran.exit, 0, "{}", ran.line);
+        let mix = recipe(ran.payload(), "extremum.recipe");
+        meets_every_limit(&mix);
+        let own = exact_ratio(add, &mix);
+        assert!(own >= Rational::ZERO && own <= "0.20".parse().unwrap());
+        assert_eq!(own.to_string(), ran.text("payload.extremum.value").unwrap());
+        let val = float(ran.text("payload.extremum.value").unwrap());
+        assert!((val - want).abs() <= tol, "{option}: {val} for {want}");
+        lines.push(ran.line);
+    }
+
+    // Infeasible upper bound below 0 restores to 0 cleanly.
+    let impossible = eight_with_amount(
+        "add",
+        add,
+        "add_to_oh = { kind = \"ratio\", numerator = \"add\", denominator = \"oh\", max = \"-0.1\" }",
+    );
+    let ran = ask("zero-ratio-conflict.toml", &impossible, &[]);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    assert_eq!(ran.text("payload.status"), Some("infeasible"));
+    assert_eq!(ran.text("payload.certificate.kind"), Some("rounded_bounds"));
+    let conflicts = ran
+        .payload()
+        .get("conflicts")
+        .and_then(Value::as_array)
+        .unwrap();
+    let item = conflicts
+        .iter()
+        .find(|item| item.get("limit").and_then(Value::as_str) == Some("add_to_oh"))
+        .unwrap();
+    assert_eq!(item.get("bound").and_then(Value::as_str), Some("max"));
+    assert_eq!(item.get("direction").and_then(Value::as_str), Some("raise"));
+    assert_eq!(item.get("enough"), Some(&Value::Bool(true)));
+    assert_eq!(
+        item.get("restored_bound").and_then(Value::as_str),
+        Some("0")
+    );
+    assert_eq!(
+        item.get("required_change").and_then(Value::as_str),
+        Some("1/10")
+    );
+    lines.push(ran.line);
+
+    let restored = impossible.replace("max = \"-0.1\"", "max = \"0\"");
+    let ok = ask("zero-ratio-restored.toml", &restored, &[]);
+    assert_eq!(ok.exit, 0, "{}", ok.line);
+    assert_eq!(ok.text("payload.status"), Some("feasible"));
+    lines.push(ok.line);
+    assert_valid(&lines);
+}
+
+#[test]
+fn negative_ratio_ranges_and_conflict_restoration_work_in_rounded_mode() {
+    // HiGHS reference bounds on EIGHT for delta / oh: [-0.260_538_644_598, 0.271_557_025_806].
+    let delta = ["2.0", "-3.5", "-1.2", "1.5", "-0.5", "0.4", "-2.0", "0.8"];
+    let hi_lo = -0.260_538_644_598;
+    let hi_hi = 0.271_557_025_806;
+
+    // Case A: ratio range straddling zero.
+    let doc_wide = eight_with_amount(
+        "delta",
+        delta,
+        "delta_ratio = { kind = \"ratio\", numerator = \"delta\", denominator = \"oh\", min = \"-2\", max = \"2\" }",
+    );
+    let exact = solve_raw(&doc_wide).and_then(|raw| finalize_raw(&doc_wide, None, raw));
+    assert_eq!(exact.unwrap_err().code, "FCHEM-NUM-OVERFLOW");
+
+    let ran = ask("neg-ratio-wide.toml", &doc_wide, &[]);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    assert_eq!(ran.text("payload.certificate.kind"), Some("rounded_bounds"));
+    let got = ranges(ran.payload(), "ratio_ranges");
+    let (_, lo, hi) = got.iter().find(|(name, ..)| name == "delta_ratio").unwrap();
+    assert!(
+        (hi_lo - 2e-7..=hi_lo + 1e-9).contains(lo),
+        "wide lo={lo} for {hi_lo}"
+    );
+    assert!(
+        (hi_hi - 1e-9..=hi_hi + 2e-7).contains(hi),
+        "wide hi={hi} for {hi_hi}"
+    );
+    let mut lines = vec![ran.line];
+
+    for (option, want) in [("--lowest", hi_lo), ("--highest", hi_hi)] {
+        let ran = ask("neg-ratio-wide.toml", &doc_wide, &[option, "delta_ratio"]);
+        assert_eq!(ran.exit, 0, "{}", ran.line);
+        let mix = recipe(ran.payload(), "extremum.recipe");
+        meets_every_limit(&mix);
+        let own = exact_ratio(delta, &mix);
+        assert_eq!(own.to_string(), ran.text("payload.extremum.value").unwrap());
+        let val = float(ran.text("payload.extremum.value").unwrap());
+        assert!(
+            (val - want).abs() < 2e-4 * want.abs(),
+            "{option}: {val} for {want}"
+        );
+        lines.push(ran.line);
+    }
+
+    // Case B: strictly negative ratio range [-0.260_538_644_598, -0.1].
+    let doc_neg = eight_with_amount(
+        "delta",
+        delta,
+        "delta_ratio = { kind = \"ratio\", numerator = \"delta\", denominator = \"oh\", max = \"-0.1\" }",
+    );
+    let ran = ask(
+        "neg-ratio-strict.toml",
+        &doc_neg,
+        &["--highest", "delta_ratio"],
+    );
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    assert_eq!(ran.text("payload.certificate.kind"), Some("rounded_bounds"));
+    let got = ranges(ran.payload(), "ratio_ranges");
+    let (_, lo, hi) = got.iter().find(|(name, ..)| name == "delta_ratio").unwrap();
+    assert!(
+        (hi_lo - 2e-7..=hi_lo + 1e-9).contains(lo),
+        "strict lo={lo} for {hi_lo}"
+    );
+    assert!(
+        (-0.1 - 1e-9..=-0.1 + 2e-7).contains(hi),
+        "strict hi={hi} for -0.1"
+    );
+    let mix = recipe(ran.payload(), "extremum.recipe");
+    meets_every_limit(&mix);
+    let own = exact_ratio(delta, &mix);
+    assert!(own <= "-0.1".parse().unwrap());
+    assert_eq!(own.to_string(), ran.text("payload.extremum.value").unwrap());
+    let val = float(ran.text("payload.extremum.value").unwrap());
+    assert!((val + 0.1).abs() < 2e-4, "strict highest: {val}");
+    lines.push(ran.line);
+
+    // Case C: infeasible negative upper bound (-0.5) restores to ~ -0.260_538_644_598.
+    let doc_conflict = eight_with_amount(
+        "delta",
+        delta,
+        "delta_ratio = { kind = \"ratio\", numerator = \"delta\", denominator = \"oh\", max = \"-0.5\" }",
+    );
+    let ran = ask("neg-ratio-conflict.toml", &doc_conflict, &[]);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    assert_eq!(ran.text("payload.status"), Some("infeasible"));
+    assert_eq!(ran.text("payload.certificate.kind"), Some("rounded_bounds"));
+    let conflicts = ran
+        .payload()
+        .get("conflicts")
+        .and_then(Value::as_array)
+        .unwrap();
+    let item = conflicts
+        .iter()
+        .find(|item| item.get("limit").and_then(Value::as_str) == Some("delta_ratio"))
+        .unwrap();
+    assert_eq!(item.get("bound").and_then(Value::as_str), Some("max"));
+    assert_eq!(item.get("direction").and_then(Value::as_str), Some("raise"));
+    assert_eq!(item.get("enough"), Some(&Value::Bool(true)));
+    let now: Rational = item
+        .get("current_bound")
+        .and_then(Value::as_str)
+        .unwrap()
+        .parse()
+        .unwrap();
+    let restored_text = item.get("restored_bound").and_then(Value::as_str).unwrap();
+    let moved: Rational = restored_text.parse().unwrap();
+    let change: Rational = item
+        .get("required_change")
+        .and_then(Value::as_str)
+        .unwrap()
+        .parse()
+        .unwrap();
+    assert_eq!(moved.checked_sub(now).unwrap(), change);
+    assert!(change > Rational::ZERO);
+    assert!(
+        (float(restored_text) - hi_lo).abs() < 1e-6,
+        "restored={restored_text} for {hi_lo}"
+    );
+    lines.push(ran.line);
+
+    let enough = ask(
+        "neg-ratio-restored.toml",
+        &doc_conflict.replace("max = \"-0.5\"", &format!("max = \"{moved}\"")),
+        &[],
+    );
+    assert_eq!(
+        enough.text("payload.status"),
+        Some("feasible"),
+        "{}",
+        enough.line
+    );
+    let short = now
+        .checked_add(change.checked_mul(Rational::new(99, 100).unwrap()).unwrap())
+        .unwrap();
+    let not_enough = ask(
+        "neg-ratio-short.toml",
+        &doc_conflict.replace("max = \"-0.5\"", &format!("max = \"{short}\"")),
+        &[],
+    );
+    assert_eq!(
+        not_enough.text("payload.status"),
+        Some("infeasible"),
+        "{}",
+        not_enough.line
+    );
+    lines.extend([enough.line, not_enough.line]);
+    assert_valid(&lines);
+}

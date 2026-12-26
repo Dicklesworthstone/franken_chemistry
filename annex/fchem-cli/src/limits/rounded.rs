@@ -123,7 +123,7 @@ impl Rounded<'_> {
         }))
     }
 
-    /// One end of a ratio, with a recipe whose ratio is within a hundred-thousandth of it.
+    /// One end of a ratio, with a recipe whose ratio is within a hundred-thousandth of the ratio's scale.
     fn ratio(
         &self,
         over: &[Rational],
@@ -134,16 +134,29 @@ impl Rounded<'_> {
         let Some(value) = self.space.ratio(over, under, highest, middle)? else {
             return Ok(None);
         };
+        let as_f64 = |r: Rational| r.numerator() as f64 / r.denominator() as f64;
+        let mid = quotient(over, under, &middle.recipe)?;
+        let mut scale = as_f64(value).abs().max(as_f64(mid).abs());
+        if scale == 0.0 {
+            let max_over = over
+                .iter()
+                .copied()
+                .map(as_f64)
+                .fold(0.0_f64, |most, each| each.abs().max(most));
+            let den_mid = as_f64(sum(under, &middle.recipe)?);
+            scale = max_over / den_mid;
+        }
+        let near = 1e-5 * scale;
         let away = super::space::less(over, value, under)?;
         let away = if highest { negative(&away)? } else { away };
-        let Some(End { mix, .. }) = self.space.lowest(&away, middle)? else {
+        let Some(End { mix, .. }) = self.space.lowest_where(&away, middle, |_, mix| {
+            let gap = value.checked_sub(quotient(over, under, mix)?)?;
+            Ok(as_f64(gap).abs() <= near)
+        })?
+        else {
             return Ok(None);
         };
-        let gap = value.checked_sub(quotient(over, under, &mix)?)?;
-        let near = value.checked_mul(Rational::new(1, 100_000)?)?;
-        let far = gap.numerator().unsigned_abs() as f64 / gap.denominator() as f64
-            > (near.numerator() as f64 / near.denominator() as f64).abs();
-        Ok((!far).then_some(End { value, mix }))
+        Ok(Some(End { value, mix }))
     }
 
     fn recipes(
