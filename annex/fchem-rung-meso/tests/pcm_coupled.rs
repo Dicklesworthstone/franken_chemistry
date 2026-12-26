@@ -1628,3 +1628,52 @@ fn continuation_stage_limit_covers_the_entire_retained_history() {
         coupled_recharge(&model, &history, controls()).unwrap()
     );
 }
+
+/// In a cool room every capsule freezes many times over. The heat still to come then falls below 2.2e-308 J, where
+/// numbers lose their digits, and at last to zero. (fc-bd-001-g6zvj)
+#[test]
+fn a_cool_room_is_answered_long_after_the_last_capsule_has_frozen() {
+    let rooms = [
+        ("1/60", "290", 292.0, "600"),
+        ("1/6", "293", 294.0, "900"),
+        ("1", "295", 296.0, "900"),
+    ];
+    for (at, (rate, bath, start, seconds)) in rooms.into_iter().enumerate() {
+        for step in [2.0, 5.0, 7.0, 10.0] {
+            for growing in [false, true] {
+                // Slow growth takes ten times the work, so one room is enough.
+                if growing && (at != 1 || step < 7.0) {
+                    continue;
+                }
+                let (class, controls) = if growing {
+                    let loose = CoupledControls {
+                        temperature_tolerance_k: 1e-6,
+                        fraction_tolerance: 1e-6,
+                        ..growth_controls()
+                    };
+                    (linear_class("one", "1", rate, "30", "1"), loose)
+                } else {
+                    (class("one", "1", "0.000005", rate), controls())
+                };
+                let model = population(vec![class], "4", "2", &start.to_string());
+                let result = coupled_recharge(
+                    &model,
+                    &[stage("cool", seconds, bath, "1")],
+                    CoupledControls {
+                        maximum_step_s: step,
+                        ..controls
+                    },
+                )
+                .unwrap_or_else(|failure| panic!("{rate} {bath} {step} {growing}: {failure:?}"));
+                let trace = result.final_trace();
+                let bath: f64 = bath.parse().unwrap();
+                near(trace.temperature_k, bath, 1e-9);
+                near(trace.crystallized_energy_fraction, 1.0, 1e-12);
+                near(trace.released_crystallization_energy_j, 4.0, 1e-11);
+                assert!(trace.uncrystallized_energy_fraction < 1e-300);
+                // The room takes up the heat of freezing, and 2 J/K from the cooling specimen.
+                near(trace.boundary_heat_j, -4.0 - 2.0 * (start - bath), 1e-7);
+            }
+        }
+    }
+}

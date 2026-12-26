@@ -1520,8 +1520,11 @@ fn step(
             .fold(f64::INFINITY, f64::min);
         // |dS/dT| <= 1/(e*theta) over a step, so this also keeps the
         // inner-solve error below every class's local fraction tolerance.
+        // Long after the last capsule has frozen, a tolerance relative to `remaining` is smaller than any number with full
+        // digits. No solution can meet it, so it stops at the smallest such number, 2.2e-308 J.
+        let relative = (remaining * 1e-12).max(f64::MIN_POSITIVE);
         let tolerance = (controls.energy_tolerance_j * 0.01)
-            .min(remaining * 1e-12)
+            .min(relative)
             .min(model.capacity * controls.temperature_tolerance_k * 0.05)
             .min(model.capacity * minimum_theta * controls.fraction_tolerance * 0.05);
         let mut lo = 0.0;
