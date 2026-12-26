@@ -374,3 +374,156 @@ fn a_value_outside_its_declared_domain_is_named_with_the_domain() {
         assert!(outcome.output.contains(said), "{said}: {}", outcome.output);
     }
 }
+
+/// fc-bd-001-4d3ld: the feedback-ratio refusal names the typed value, the declared limit and
+/// `fchem meso coupled-recharge`.
+#[test]
+fn latent_feedback_ratio_refusal_names_value_limit_and_coupled_command() {
+    let feedback_action = "Use `fchem meso coupled-recharge` to calculate how the heat of freezing warms the capsules, use a coupled capsule/matrix thermal provider, or measure the ratios at this specimen mass, shell resistance and operating boundary.";
+
+    let mut args = fixture();
+    replace(&mut args, "--feedback-ratio", "0", "0.011");
+    let outcome = cli::execute(&args);
+    assert_eq!(outcome.exit_code, 2, "{}", outcome.output);
+    assert!(
+        outcome
+            .output
+            .contains(r#""code":"FCHEM-RUNG-OUT-OF-DOMAIN""#),
+        "{}",
+        outcome.output
+    );
+    assert!(
+        outcome.output.contains(
+            r#""reason":"the latent-feedback ratio of 0 to 0.011 exceeds its declared limit of 0.01""#
+        ),
+        "{}",
+        outcome.output
+    );
+    assert!(
+        outcome
+            .output
+            .contains(&format!(r#""next_actions":["{feedback_action}"]"#)),
+        "{}",
+        outcome.output
+    );
+
+    let mut args = fixture();
+    replace(&mut args, "--feedback-ratio", "0.011", "0.011");
+    let outcome = cli::execute(&args);
+    assert_eq!(outcome.exit_code, 2, "{}", outcome.output);
+    assert!(
+        outcome.output.contains(
+            r#""reason":"the latent-feedback ratio of 0.011 exceeds its declared limit of 0.01""#
+        ),
+        "{}",
+        outcome.output
+    );
+}
+
+/// fc-bd-001-4d3ld: the relaxation-ratio refusal names the typed value and the declared limit.
+#[test]
+fn thermal_relaxation_ratio_refusal_names_value_and_limit() {
+    let relaxation_action = "Use a coupled capsule/matrix thermal provider or measure the ratios at this specimen mass, shell resistance and operating boundary.";
+
+    let mut args = fixture();
+    replace(&mut args, "--relaxation-ratio", "0", "0.011");
+    let outcome = cli::execute(&args);
+    assert_eq!(outcome.exit_code, 2, "{}", outcome.output);
+    assert!(
+        outcome
+            .output
+            .contains(r#""code":"FCHEM-RUNG-OUT-OF-DOMAIN""#),
+        "{}",
+        outcome.output
+    );
+    assert!(
+        outcome.output.contains(
+            r#""reason":"the thermal-relaxation ratio of 0 to 0.011 exceeds its declared limit of 0.01""#
+        ),
+        "{}",
+        outcome.output
+    );
+    assert!(
+        outcome
+            .output
+            .contains(&format!(r#""next_actions":["{relaxation_action}"]"#)),
+        "{}",
+        outcome.output
+    );
+}
+
+/// fc-bd-001-4d3ld: the reference-radius refusal names the typed value and the declared radius domain.
+#[test]
+fn reference_radius_refusal_names_value_and_domain() {
+    let radius_action = "Use a rate card whose reference and queried capsule radii are supported.";
+
+    let mut args = fixture();
+    let at = args
+        .iter()
+        .position(|v| v == "--reference-radius-m")
+        .unwrap();
+    args[at + 1] = "0.0000055".into();
+    let outcome = cli::execute(&args);
+    assert_eq!(outcome.exit_code, 2, "{}", outcome.output);
+    assert!(
+        outcome
+            .output
+            .contains(r#""code":"FCHEM-RUNG-OUT-OF-DOMAIN""#),
+        "{}",
+        outcome.output
+    );
+    assert!(
+        outcome.output.contains(
+            r#""reason":"the reference radius of 0.0000055 m is outside the rate card's declared radius domain of 0.000001 to 0.000005 m""#
+        ),
+        "{}",
+        outcome.output
+    );
+    assert!(
+        outcome
+            .output
+            .contains(&format!(r#""next_actions":["{radius_action}"]"#)),
+        "{}",
+        outcome.output
+    );
+
+    let mut args = fixture();
+    replace(&mut args, "--rate-radius-domain", "0.000005", "0.000005");
+    let at = args
+        .iter()
+        .position(|v| v == "--reference-radius-m")
+        .unwrap();
+    args[at + 1] = "0.0000055".into();
+    let outcome = cli::execute(&args);
+    assert_eq!(outcome.exit_code, 2, "{}", outcome.output);
+    assert!(
+        outcome.output.contains(
+            r#""reason":"the reference radius of 0.0000055 m is outside the rate card's declared radius domain of 0.000005 m""#
+        ),
+        "{}",
+        outcome.output
+    );
+}
+
+#[test]
+fn thermal_ratios_and_reference_radius_at_their_limits_are_answered() {
+    for (flag, lo, hi) in [
+        ("--feedback-ratio", "0", "0.01"),
+        ("--feedback-ratio", "0.01", "0.01"),
+        ("--relaxation-ratio", "0", "0.01"),
+        ("--relaxation-ratio", "0.01", "0.01"),
+    ] {
+        let mut args = fixture();
+        replace(&mut args, flag, lo, hi);
+        success(&args);
+    }
+    for radius in ["0.000001", "0.000005"] {
+        let mut args = fixture();
+        let at = args
+            .iter()
+            .position(|v| v == "--reference-radius-m")
+            .unwrap();
+        args[at + 1] = radius.into();
+        success(&args);
+    }
+}

@@ -39,6 +39,19 @@ fn nonnegative(value: RationalInterval, name: &str) -> Result<()> {
     Ok(())
 }
 
+fn span(band: RationalInterval, unit: &str) -> String {
+    let suffix = if unit.is_empty() {
+        String::new()
+    } else {
+        format!(" {unit}")
+    };
+    if band.lo() == band.hi() {
+        format!("{}{suffix}", digits(band.lo()))
+    } else {
+        format!("{} to {}{suffix}", digits(band.lo()), digits(band.hi()))
+    }
+}
+
 pub(crate) fn sourced(value: &QuantityInput, name: &str) -> Result<()> {
     if value.kind() == InputKind::Command {
         return Err(domain(
@@ -108,12 +121,18 @@ impl ThermalReduction {
         sourced(&relaxation_ratio, "thermal-relaxation ratio")?;
         let declaration = declaration.into();
         label(&declaration, "thermal reduction declaration")?;
-        for (name, value, maximum) in [
-            ("latent-feedback", &feedback_ratio, max_feedback_ratio),
+        for (name, value, maximum, action) in [
+            (
+                "latent-feedback",
+                &feedback_ratio,
+                max_feedback_ratio,
+                "Use `fchem meso coupled-recharge` to calculate how the heat of freezing warms the capsules, use a coupled capsule/matrix thermal provider, or measure the ratios at this specimen mass, shell resistance and operating boundary.",
+            ),
             (
                 "thermal-relaxation",
                 &relaxation_ratio,
                 max_relaxation_ratio,
+                "Use a coupled capsule/matrix thermal provider or measure the ratios at this specimen mass, shell resistance and operating boundary.",
             ),
         ] {
             if maximum < Rational::ZERO || maximum > Rational::ONE {
@@ -124,8 +143,12 @@ impl ThermalReduction {
             }
             if value.bounds().hi() > maximum {
                 return Err(domain(
-                    format!("{name} ratio support exceeds its declared tolerance"),
-                    "Use a coupled capsule/matrix thermal provider or measure the ratios at this specimen mass, shell resistance and operating boundary.",
+                    format!(
+                        "the {name} ratio of {} exceeds its declared limit of {}",
+                        span(value.bounds(), ""),
+                        digits(maximum)
+                    ),
+                    action,
                 ));
             }
         }
@@ -202,7 +225,11 @@ impl HazardCard {
         sourced(&nucleant_per_s, "nucleant hazard contribution")?;
         if !valid_radius_m.contains(reference_radius_m) {
             return Err(domain(
-                "reference radius is outside the rate card's declared radius domain",
+                format!(
+                    "the reference radius of {} m is outside the rate card's declared radius domain of {}",
+                    digits(reference_radius_m),
+                    span(valid_radius_m, "m")
+                ),
                 "Use a rate card whose reference and queried capsule radii are supported.",
             ));
         }
@@ -351,18 +378,11 @@ pub(crate) fn contains(
         } else {
             "K"
         };
-        let span = |band: RationalInterval| {
-            if band.lo() == band.hi() {
-                format!("{} {unit}", digits(band.lo()))
-            } else {
-                format!("{} to {} {unit}", digits(band.lo()), digits(band.hi()))
-            }
-        };
         return Err(domain(
             format!(
                 "the {name} of {} extends outside its declared domain of {}",
-                span(query),
-                span(domain_)
+                span(query, unit),
+                span(domain_, unit)
             ),
             "Measure or calibrate this population at the queried temperature, radius and hold protocol; extrapolation is refused.",
         ));
