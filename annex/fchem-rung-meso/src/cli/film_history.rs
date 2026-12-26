@@ -587,26 +587,57 @@ pub fn report(arguments: &[String], history: &FilmHistory, initial: &str) -> Str
             transport_map(event.previous_transport()), transport_map(event.transport()),
         ),
     }).collect::<Vec<_>>().join(",");
-    let rows = history.species().iter().map(|row| format!(concat!(
-        r#"{{"id":{},"cell_masses_kg":{},"film_mass_kg":{},"substrate_mass_kg":{},"top_mass_kg":{},"wiped_by_face_kg":{},"wiped_mass_kg":{},"#,
-        r#""retired_by_face_kg":{},"retired_mass_kg":{},"introduced_by_face_kg":{},"introduced_mass_kg":{},"#,
-        r#""initial_accounted_mass_kg":{},"expected_accounted_mass_kg":{},"accounted_mass_kg":{},"face_net_transfers_kg":{},"mass_balance_relative_error":{}}}"#),
-        string(row.id()), numbers(row.cell_masses_kg()), sum(row.cell_masses_kg().iter().copied()), row.substrate_mass_kg(), row.top_mass_kg(),
-        numbers(&row.wiped_by_face_kg()), row.wiped_mass_kg(), numbers(&row.retired_by_face_kg()), row.retired_mass_kg(),
-        numbers(&row.introduced_by_face_kg()), row.introduced_mass_kg(), row.initial_accounted_mass_kg(),
-        row.expected_accounted_mass_kg(), row.accounted_mass_kg(), numbers(&row.face_net_transfers_kg()), row.mass_balance_relative_error()
-    )).collect::<Vec<_>>().join(",");
+    let mut warnings = Vec::new();
+    let rows = history
+        .species()
+        .iter()
+        .map(|row| {
+            let grid = row.grid_error();
+            if let Some(warning) = film::grid_warning(row.id(), grid) {
+                warnings.push(string(&warning));
+            }
+            format!(
+                concat!(
+                    r#"{{"id":{},"cell_masses_kg":{},"film_mass_kg":{},"substrate_mass_kg":{},"top_mass_kg":{},"wiped_by_face_kg":{},"wiped_mass_kg":{},"#,
+                    r#""retired_by_face_kg":{},"retired_mass_kg":{},"introduced_by_face_kg":{},"introduced_mass_kg":{},"#,
+                    r#""initial_accounted_mass_kg":{},"expected_accounted_mass_kg":{},"accounted_mass_kg":{},"face_net_transfers_kg":{},"mass_balance_relative_error":{},"grid_error_estimate":{}}}"#
+                ),
+                string(row.id()),
+                numbers(row.cell_masses_kg()),
+                sum(row.cell_masses_kg().iter().copied()),
+                row.substrate_mass_kg(),
+                row.top_mass_kg(),
+                numbers(&row.wiped_by_face_kg()),
+                row.wiped_mass_kg(),
+                numbers(&row.retired_by_face_kg()),
+                row.retired_mass_kg(),
+                numbers(&row.introduced_by_face_kg()),
+                row.introduced_mass_kg(),
+                row.initial_accounted_mass_kg(),
+                row.expected_accounted_mass_kg(),
+                row.accounted_mass_kg(),
+                numbers(&row.face_net_transfers_kg()),
+                row.mass_balance_relative_error(),
+                film::grid_error_json(grid),
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    let grid_resolved = history.grid_resolved();
+    let grid_warnings = warnings.join(",");
     format!(
         concat!(
             r#"{{"schema":"fchem.film-history.v1","ok":true,"model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[],"#,
-            r#""model":{{"replacement":"well-mixed finite receiver fraction replaced by clean same-volume carrier; removed species remain in the wiped ledger","boundary_change":"complete face boundary map changes atomically; old receiver, sink or vapour inventory is retired under its old declaration; explicitly charged new finite receivers add introduced mass","conditions_change":"imposed temperature inside the existing constant-D domain plus explicitly supplied K/h; actual masses, receiver types, roles, volumes, D, gamma, state and geometry are retained; no thermal solve or kinetics inferred","continuation":"actual cell profile and remaining receiver masses continue without resetting the film","mass_accounting":"current compartments plus wiped and retired material equal original inventory plus introduced charge","uncertainty":"selected realization; original supports retained in initial report but not propagated","numerical_error":"local time-step estimates in each advance are not certified temporal or spatial enclosures"}},"#,
-            r#""arguments":{},"initial":{},"events":[{}],"result":{{"elapsed":{},"active_conditions":{},"face_order":["substrate","top"],"face_transfer_sign":"positive out of film into the face receiver; negative into film; replacement, retirement and introduced charge are reported separately","species":[{}],"attempted_steps":{},"max_mass_balance_relative_error":{},"max_node_balance_relative_error":{}}}}}"#
+            r#""model":{{"replacement":"well-mixed finite receiver fraction replaced by clean same-volume carrier; removed species remain in the wiped ledger","boundary_change":"complete face boundary map changes atomically; old receiver, sink or vapour inventory is retired under its old declaration; explicitly charged new finite receivers add introduced mass","conditions_change":"imposed temperature inside the existing constant-D domain plus explicitly supplied K/h; actual masses, receiver types, roles, volumes, D, gamma, state and geometry are retained; no thermal solve or kinetics inferred","continuation":"actual cell profile and remaining receiver masses continue without resetting the film","mass_accounting":"current compartments plus wiped and retired material equal original inventory plus introduced charge","uncertainty":"selected realization; original supports retained in initial report but not propagated","numerical_error":"local time-step estimates in each advance and 2N Richardson spatial grid-error estimates across the history are not certified temporal or spatial enclosures"}},"#,
+            r#""arguments":{},"initial":{},"events":[{}],"result":{{"elapsed":{},"active_conditions":{},"face_order":["substrate","top"],"face_transfer_sign":"positive out of film into the face receiver; negative into film; replacement, retirement and introduced charge are reported separately","grid_resolved":{},"grid_warnings":[{}],"species":[{}],"attempted_steps":{},"max_mass_balance_relative_error":{},"max_node_balance_relative_error":{}}}}}"#
         ),
         strings(arguments.iter().map(String::as_str)),
         initial,
         events,
         rational(history.elapsed_s(), "s"),
         active_conditions,
+        grid_resolved,
+        grid_warnings,
         rows,
         history.attempted_steps(),
         history.max_mass_balance_relative_error(),

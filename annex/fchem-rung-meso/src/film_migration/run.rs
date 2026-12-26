@@ -6,8 +6,65 @@ use fchem_elements::enclosure::rational_enclosure;
 use fchem_elements::{Rational, Result};
 
 use super::model::{FilmBoundary, FilmGeometry, FilmProblem, FilmSpecies};
-use super::solver::{ChainEvolution, ChainRates, TimeControl, integrate_with_upper_bounds};
+use super::solver::{
+    ChainEvolution, ChainRates, TimeControl, attempt_budget_advice, integrate_with_upper_bounds,
+    sum, with_attempt_budget_advice,
+};
 use crate::domain;
+
+/// Maximum Richardson relative transfer error (`(4/3)|q_2N - q_N| / |q_2N|`)
+/// for a species to be marked spatially resolved on the declared mesh.
+pub const MAX_RESOLVED_RELATIVE_GRID_ERROR: f64 = 0.01;
+/// Minimum diffusive penetration length in cells (`sqrt(D * t) / dx`)
+/// required alongside the Richardson transfer check to mark a species resolved.
+pub const MIN_DIFFUSION_LENGTH_CELLS: f64 = 3.0;
+
+/// Spatial-discretization error estimate from solving one independent species
+/// on both `N` and `2N` cells and scaling `|q_2N - q_N|` by `4/3` (second-order
+/// finite-volume Richardson estimate). This estimates grid error; it is not a
+/// rigorous enclosure or a physical model-error bound.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FilmGridError {
+    refined_cells: usize,
+    bulk_kg: f64,
+    substrate_kg: f64,
+    top_kg: f64,
+    face_net_transfers_kg: [f64; 2],
+    relative_transfer_error: f64,
+    diffusion_length_cells: Option<f64>,
+    resolved: bool,
+    recommended_cells: Option<usize>,
+}
+
+impl FilmGridError {
+    pub fn refined_cells(&self) -> usize {
+        self.refined_cells
+    }
+    pub fn bulk_kg(&self) -> f64 {
+        self.bulk_kg
+    }
+    pub fn substrate_kg(&self) -> f64 {
+        self.substrate_kg
+    }
+    pub fn top_kg(&self) -> f64 {
+        self.top_kg
+    }
+    pub fn face_net_transfers_kg(&self) -> [f64; 2] {
+        self.face_net_transfers_kg
+    }
+    pub fn relative_transfer_error(&self) -> f64 {
+        self.relative_transfer_error
+    }
+    pub fn diffusion_length_cells(&self) -> Option<f64> {
+        self.diffusion_length_cells
+    }
+    pub fn resolved(&self) -> bool {
+        self.resolved
+    }
+    pub fn recommended_cells(&self) -> Option<usize> {
+        self.recommended_cells
+    }
+}
 
 /// Numerical results for one selected species. The first/last chain nodes are
 /// the substrate/top reservoirs; the interior nodes are physical film cells.
@@ -17,6 +74,8 @@ pub struct SpeciesEvolution {
     audit: ChainEvolution,
     cells: usize,
     cell_volume_m3: f64,
+    grid_error: Option<FilmGridError>,
+    refined_audit: Option<ChainEvolution>,
 }
 
 impl SpeciesEvolution {
@@ -55,6 +114,12 @@ impl SpeciesEvolution {
     pub fn audit(&self) -> &ChainEvolution {
         &self.audit
     }
+    pub fn grid_error(&self) -> Option<&FilmGridError> {
+        self.grid_error.as_ref()
+    }
+    pub(crate) fn refined_audit(&self) -> Option<&ChainEvolution> {
+        self.refined_audit.as_ref()
+    }
 }
 
 /// The selected scenario and numerical evolution, with the complete original
@@ -80,6 +145,11 @@ impl FilmEvolution {
     }
     pub fn species(&self) -> &[SpeciesEvolution] {
         &self.species
+    }
+    pub fn grid_resolved(&self) -> bool {
+        self.species
+            .iter()
+            .all(|s| s.grid_error().is_none_or(FilmGridError::resolved))
     }
     pub const fn admitted(&self) -> bool {
         false
@@ -163,11 +233,11 @@ fn face_rates(boundary: &FilmBoundary, geometry: &FilmGeometry, d: Rational) -> 
 /// Rates and provider-domain cell caps are properties of the current phase,
 /// independent of either the original or the live mass profile. Endpoint caps
 /// are supplied separately from the applicable fresh or continuing inventory.
-fn assemble_transport(
-    problem: &FilmProblem,
+fn assemble_transport_for_geometry(
+    geometry: &FilmGeometry,
     species: &FilmSpecies,
+    refined: bool,
 ) -> Result<(ChainRates, Vec<f64>)> {
-    let geometry = problem.geometry();
     let count = geometry.cells();
     let d = species.selection().diffusivity_m2_s;
     let internal = numeric(
@@ -196,18 +266,40 @@ fn assemble_transport(
         .hi()
         .checked_mul(geometry.cell_volume_m3())?;
     let upper = vec![rational_enclosure(cell_cap).hi(); count + 2];
-    Ok((ChainRates::new(forward, reverse)?, upper))
+    let rates = if refined {
+        ChainRates::new_refined(forward, reverse)?
+    } else {
+        ChainRates::new(forward, reverse)?
+    };
+    Ok((rates, upper))
 }
 
-pub(crate) fn assemble(
+fn assemble_transport(
     problem: &FilmProblem,
     species: &FilmSpecies,
+) -> Result<(ChainRates, Vec<f64>)> {
+    assemble_transport_for_geometry(problem.geometry(), species, false)
+}
+
+pub(crate) fn assemble_for_geometry(
+    geometry: &FilmGeometry,
+    species: &FilmSpecies,
+    refined: bool,
 ) -> Result<(ChainRates, Vec<f64>, Vec<f64>)> {
-    let (rates, mut upper) = assemble_transport(problem, species)?;
-    let count = problem.geometry().cells();
+    let (rates, mut upper) = assemble_transport_for_geometry(geometry, species, refined)?;
+    let count = geometry.cells();
     let mut exact_initial = Vec::with_capacity(count + 2);
     exact_initial.push(species.selection().substrate.initial_mass_kg());
-    exact_initial.extend_from_slice(species.profile_masses_kg());
+    if refined {
+        let two = Rational::integer(2);
+        for mass in species.profile_masses_kg() {
+            let half = mass.checked_div(two)?;
+            exact_initial.push(half);
+            exact_initial.push(half);
+        }
+    } else {
+        exact_initial.extend_from_slice(species.profile_masses_kg());
+    }
     exact_initial.push(species.selection().top.initial_mass_kg());
     let total = exact_initial
         .iter()
@@ -219,6 +311,164 @@ pub(crate) fn assemble(
     upper[0] = rational_enclosure(total).hi();
     upper[count + 1] = upper[0];
     Ok((rates, initial, upper))
+}
+
+pub(crate) fn assemble(
+    problem: &FilmProblem,
+    species: &FilmSpecies,
+) -> Result<(ChainRates, Vec<f64>, Vec<f64>)> {
+    assemble_for_geometry(problem.geometry(), species, false)
+}
+
+fn refined_diagnostic_control(control: &TimeControl) -> Result<TimeControl> {
+    let min_step = control
+        .min_step_s()
+        .min(1.0e-12)
+        .min(control.initial_step_s());
+    TimeControl::new(
+        control.initial_step_s(),
+        control.max_step_s(),
+        min_step,
+        control.relative_tolerance(),
+        control.absolute_tolerance_kg(),
+        control.mass_balance_relative_tolerance(),
+        100_000,
+    )
+}
+
+pub(crate) fn evolve_species_refined(
+    refined_geometry: &FilmGeometry,
+    species: &FilmSpecies,
+    live_initial: Option<&[f64]>,
+    seconds: f64,
+    control: &TimeControl,
+) -> Result<ChainEvolution> {
+    let (rates, initial, upper) = match live_initial {
+        Some(live) => {
+            let (rates, mut upper) =
+                assemble_transport_for_geometry(refined_geometry, species, true)?;
+            let total_upper = live_total_upper(live)?;
+            upper[0] = total_upper;
+            let last = upper.len() - 1;
+            upper[last] = total_upper;
+            (rates, Cow::Borrowed(live), upper)
+        }
+        None => {
+            let (rates, initial, upper) = assemble_for_geometry(refined_geometry, species, true)?;
+            (rates, Cow::Owned(initial), upper)
+        }
+    };
+    let diagnostic_control = refined_diagnostic_control(control)?;
+    integrate_with_upper_bounds(
+        &rates,
+        initial.as_ref(),
+        seconds,
+        &diagnostic_control,
+        &upper,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn compute_grid_error(
+    geometry: &FilmGeometry,
+    refined_cells: usize,
+    coarse_bulk_kg: f64,
+    refined_bulk_kg: f64,
+    coarse_substrate_kg: f64,
+    refined_substrate_kg: f64,
+    coarse_top_kg: f64,
+    refined_top_kg: f64,
+    coarse_transfers_kg: [f64; 2],
+    refined_transfers_kg: [f64; 2],
+    extra_compartment_diff_kg: f64,
+    extra_compartment_scale_kg: f64,
+    min_dt_d_m2: Option<f64>,
+    inactive_hint: bool,
+) -> Result<FilmGridError> {
+    let richardson = |a: f64, b: f64| (4.0 / 3.0) * (b - a).abs();
+    let bulk_kg = richardson(coarse_bulk_kg, refined_bulk_kg);
+    let substrate_kg = richardson(coarse_substrate_kg, refined_substrate_kg);
+    let top_kg = richardson(coarse_top_kg, refined_top_kg);
+    let face_net_transfers_kg = [
+        richardson(coarse_transfers_kg[0], refined_transfers_kg[0]),
+        richardson(coarse_transfers_kg[1], refined_transfers_kg[1]),
+    ];
+    let err_transfer = face_net_transfers_kg[0]
+        .max(face_net_transfers_kg[1])
+        .max((4.0 / 3.0) * extra_compartment_diff_kg);
+    let primary_scale = refined_transfers_kg[0]
+        .abs()
+        .max(refined_transfers_kg[1].abs());
+    let scale = if primary_scale > 0.0 {
+        primary_scale
+    } else {
+        extra_compartment_scale_kg
+    };
+    let relative_transfer_error = if scale > 0.0 {
+        err_transfer / scale
+    } else if err_transfer == 0.0 {
+        0.0
+    } else {
+        1.0
+    };
+    let dx_m = numeric(geometry.cell_width_m(), "cell width")?;
+    let thickness_m = numeric(geometry.thickness_m(), "film thickness")?;
+    let diffusion_length_cells = min_dt_d_m2.and_then(|dt_d| {
+        if dt_d > 0.0 {
+            let len = dt_d.sqrt() / dx_m;
+            len.is_finite().then_some(len)
+        } else {
+            None
+        }
+    });
+    let inactive = inactive_hint
+        || (err_transfer == 0.0 && bulk_kg == 0.0 && substrate_kg == 0.0 && top_kg == 0.0);
+    let length_ok = diffusion_length_cells.is_none_or(|len| len >= MIN_DIFFUSION_LENGTH_CELLS);
+    let resolved =
+        inactive || (relative_transfer_error <= MAX_RESOLVED_RELATIVE_GRID_ERROR && length_ok);
+    let recommended_cells = if resolved {
+        None
+    } else {
+        let by_length = match min_dt_d_m2 {
+            Some(dt_d) if dt_d > 0.0 => {
+                let needed = (MIN_DIFFUSION_LENGTH_CELLS * thickness_m / dt_d.sqrt()).ceil();
+                if needed.is_finite() && needed > 0.0 && needed < (usize::MAX as f64) {
+                    needed as usize
+                } else {
+                    usize::MAX
+                }
+            }
+            _ => geometry.cells(),
+        };
+        let by_error = if relative_transfer_error > MAX_RESOLVED_RELATIVE_GRID_ERROR {
+            let needed = ((geometry.cells() as f64)
+                * (relative_transfer_error / MAX_RESOLVED_RELATIVE_GRID_ERROR).sqrt())
+            .ceil();
+            if needed.is_finite() && needed > 0.0 && needed < (usize::MAX as f64) {
+                needed as usize
+            } else {
+                usize::MAX
+            }
+        } else {
+            geometry.cells()
+        };
+        Some(
+            by_length
+                .max(by_error)
+                .max(geometry.cells().saturating_add(1)),
+        )
+    };
+    Ok(FilmGridError {
+        refined_cells,
+        bulk_kg,
+        substrate_kg,
+        top_kg,
+        face_net_transfers_kg,
+        relative_transfer_error,
+        diffusion_length_cells,
+        resolved,
+        recommended_cells,
+    })
 }
 
 fn remaining_control(control: &TimeControl, attempts: u32) -> Result<TimeControl> {
@@ -296,7 +546,7 @@ pub(crate) fn evolve_species(
     if *remaining == 0 && needs_steps {
         return Err(domain(
             "the shared finite-film integration work budget is exhausted",
-            "Reduce the requested time/grid or provide a separately reviewed larger numerical budget.",
+            &attempt_budget_advice(control.max_attempts()),
         ));
     }
     // Identity cases use no attempts and remain available after another bin
@@ -307,7 +557,8 @@ pub(crate) fn evolve_species(
         seconds,
         &remaining_control(control, (*remaining).max(1))?,
         &upper,
-    )?;
+    )
+    .map_err(|error| with_attempt_budget_advice(error, control.max_attempts()))?;
     *remaining = remaining
         .checked_sub(audit.attempted_steps())
         .ok_or_else(|| {
@@ -321,6 +572,8 @@ pub(crate) fn evolve_species(
         audit,
         cells: problem.geometry().cells(),
         cell_volume_m3: numeric(problem.geometry().cell_volume_m3(), "cell volume")?,
+        grid_error: None,
+        refined_audit: None,
     })
 }
 
@@ -339,17 +592,41 @@ pub fn evolve(
         ));
     }
     let seconds = numeric(duration_s, "evolution duration")?;
+    let refined_geometry = problem.geometry().refined_double()?;
+    let refined_cells = refined_geometry.cells();
     let mut remaining = control.max_attempts();
     let mut results = Vec::with_capacity(problem.species().len());
     for species in problem.species() {
-        results.push(evolve_species(
-            problem,
-            species,
-            None,
-            seconds,
-            control,
-            &mut remaining,
-        )?);
+        let mut coarse = evolve_species(problem, species, None, seconds, control, &mut remaining)?;
+        let refined = evolve_species_refined(&refined_geometry, species, None, seconds, control)?;
+        let refined_bulk = sum(refined.final_mass_kg()[1..=refined_cells].iter().copied());
+        let refined_sub = refined.final_mass_kg()[0];
+        let refined_top = refined.final_mass_kg()[refined_cells + 1];
+        let refined_transfers = [
+            -refined.edge_transfers_kg()[0],
+            refined.edge_transfers_kg()[refined_cells],
+        ];
+        let d_m2_s = numeric(species.selection().diffusivity_m2_s, "species diffusivity")?;
+        let min_dt_d = (d_m2_s > 0.0 && seconds > 0.0).then_some(d_m2_s * seconds);
+        let grid_error = compute_grid_error(
+            problem.geometry(),
+            refined_cells,
+            sum(coarse.final_cell_masses_kg().iter().copied()),
+            refined_bulk,
+            coarse.substrate_mass_kg(),
+            refined_sub,
+            coarse.top_mass_kg(),
+            refined_top,
+            coarse.face_net_transfers_kg(),
+            refined_transfers,
+            0.0,
+            0.0,
+            min_dt_d,
+            seconds == 0.0 || d_m2_s == 0.0,
+        )?;
+        coarse.grid_error = Some(grid_error);
+        coarse.refined_audit = Some(refined);
+        results.push(coarse);
     }
     Ok(FilmEvolution {
         problem: problem.clone(),

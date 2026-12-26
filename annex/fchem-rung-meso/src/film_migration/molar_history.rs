@@ -10,7 +10,9 @@ use std::collections::BTreeMap;
 use fchem_elements::{Rational, RationalInterval, RefusalCode, Result};
 
 use super::super::model::FilmReservoir;
-use super::super::solver::{BALANCE_ADVICE, CompensatedSum, sum};
+use super::super::solver::{
+    BALANCE_ADVICE, CompensatedSum, attempt_budget_advice, sum, with_attempt_budget_advice,
+};
 use super::{
     MolarBoundary, MolarFilmEvolution, MolarFilmProblem, MolarSpeciesEvolution, MolarTimeControl,
     MolarTransportPhase, RetainedBoundaryConditions, assemble, evolve_species, invalid, numeric,
@@ -479,14 +481,17 @@ impl MolarFilmHistory {
         let mut remaining = attempt_limit.saturating_sub(self.attempted_steps);
         let mut results = Vec::with_capacity(self.species.len());
         for (declaration, state) in self.active_problem.species().iter().zip(&self.species) {
-            results.push(evolve_species(
-                &self.active_problem,
-                declaration,
-                Some(&state.current_amount_mol),
-                seconds,
-                control,
-                &mut remaining,
-            )?);
+            results.push(
+                evolve_species(
+                    &self.active_problem,
+                    declaration,
+                    Some(&state.current_amount_mol),
+                    seconds,
+                    control,
+                    &mut remaining,
+                )
+                .map_err(|error| with_attempt_budget_advice(error, attempt_limit))?,
+            );
         }
         let mut next = self.clone();
         next.attempt_limit = attempt_limit;
@@ -550,7 +555,7 @@ impl MolarFilmHistory {
         if self.attempted_steps > self.attempt_limit {
             return Err(domain(
                 "the molar film history exhausted its cumulative attempt budget",
-                "Reduce the history duration or grid; splitting into segments does not reset the work cap.",
+                &attempt_budget_advice(self.attempt_limit),
             ));
         }
         self.audit()?;

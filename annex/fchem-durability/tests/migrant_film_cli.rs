@@ -55,9 +55,9 @@ fn supplied_hydrolysis_checkpoint_and_used_wipe_remain_visible_in_molar_output()
 #[test]
 fn a_film_in_micrometres_or_a_temperature_in_celsius_is_refused_and_named() {
     let with = |thickness: &str, temperature: &str| {
-        let old = "geometry | 1 | 1/10000 | 16 | 300 |";
+        let old = "geometry | 1 | 1/10000 | 64 | 300 |";
         assert_eq!(TRANSPORT.matches(old).count(), 1);
-        let new = format!("geometry | 1 | {thickness} | 16 | {temperature} |");
+        let new = format!("geometry | 1 | {thickness} | 64 | {temperature} |");
         TRANSPORT.replace(old, &new)
     };
     for (thickness, temperature, fix) in [
@@ -203,4 +203,167 @@ fn a_late_plateau_query_refusal_cannot_start_transport_from_a_partial_checkpoint
     assert_eq!(result.exit_code, 2, "{}", result.output);
     assert!(last(&result.output).contains("belongs after 1 physical steps"));
     assert!(!result.output.contains("\"stage\":\"molar-transport\""));
+}
+
+fn species_slice<'a>(record: &'a str, id: &str) -> &'a str {
+    let marker = format!("\"id\":\"{id}\"");
+    let start = record.find(&marker).expect("species entry");
+    &record[start..]
+}
+
+fn json_number(slice: &str, key: &str) -> f64 {
+    let marker = format!("\"{key}\":");
+    let start = slice.find(&marker).expect("numeric field") + marker.len();
+    slice[start..]
+        .split([',', '}', ']'])
+        .next()
+        .unwrap()
+        .parse()
+        .unwrap()
+}
+
+#[test]
+fn richardson_grid_error_estimate_tracks_the_refined_ester_difference() {
+    // Independent 512-cell reference from fc-bd-001-kdqak: ester receiver amount is 5.13344e-5 mol.
+    const ESTER_512_MOL: f64 = 5.13344e-5;
+    let coarse_doc = TRANSPORT.replace(
+        "geometry | 1 | 1/10000 | 64 | 300 |",
+        "geometry | 1 | 1/10000 | 16 | 300 |",
+    );
+    let coarse = command::execute_documents(LEDGER, &coarse_doc);
+    assert_eq!(coarse.exit_code, 0, "{}", coarse.output);
+    let coarse_record = last(&coarse.output);
+    let ester_16 = species_slice(coarse_record, "ester");
+    let top_16 = json_number(ester_16, "top_mol");
+    let err_16 = json_number(ester_16, "top_error_mol");
+    let true_diff_16 = (ESTER_512_MOL - top_16).abs();
+    assert!(
+        err_16 > 0.0,
+        "2N Richardson solve must produce a nonzero ester error estimate: {ester_16}"
+    );
+    assert!(
+        (err_16 - true_diff_16).abs() / true_diff_16 < 0.10,
+        "16-cell Richardson estimate {err_16:e} should be within 10% of refined difference {true_diff_16:e}"
+    );
+    assert!(
+        ester_16.contains("\"refined_cells\":32"),
+        "missing 2N cell count: {ester_16}"
+    );
+
+    let fine = command::execute_documents(LEDGER, TRANSPORT);
+    assert_eq!(fine.exit_code, 0, "{}", fine.output);
+    let fine_record = last(&fine.output);
+    let ester_64 = species_slice(fine_record, "ester");
+    let top_64 = json_number(ester_64, "top_mol");
+    let err_64 = json_number(ester_64, "top_error_mol");
+    let true_diff_64 = (ESTER_512_MOL - top_64).abs();
+    assert!(
+        err_64 > 0.0,
+        "2N Richardson solve must produce a nonzero 64-cell ester error estimate: {ester_64}"
+    );
+    assert!(
+        (err_64 - true_diff_64).abs() / true_diff_64 < 0.10,
+        "64-cell Richardson estimate {err_64:e} should be within 10% of refined difference {true_diff_64:e}"
+    );
+    assert!(
+        ester_64.contains("\"refined_cells\":128"),
+        "missing 2N cell count: {ester_64}"
+    );
+}
+
+#[test]
+fn coarse_16_cell_ester_run_is_flagged_and_64_cell_example_passes_resolved() {
+    let coarse_doc = TRANSPORT.replace(
+        "geometry | 1 | 1/10000 | 64 | 300 |",
+        "geometry | 1 | 1/10000 | 16 | 300 |",
+    );
+    let coarse = command::execute_documents(LEDGER, &coarse_doc);
+    assert_eq!(coarse.exit_code, 0, "{}", coarse.output);
+    let coarse_record = last(&coarse.output);
+    assert!(
+        coarse_record.contains("\"grid_resolved\":false"),
+        "16-cell ester run must be flagged unresolved: {coarse_record}"
+    );
+    assert!(
+        coarse_record.contains("\"grid_warnings\":[\"ester: spatial grid error is "),
+        "warning must name ester: {coarse_record}"
+    );
+    assert!(
+        coarse_record.contains("use at least 50 cells (limit 256)"),
+        "warning must name recommended cell count 50 and limit 256: {coarse_record}"
+    );
+    let ester_16 = species_slice(coarse_record, "ester");
+    assert!(ester_16.contains("\"resolved\":false"), "{ester_16}");
+    assert!(ester_16.contains("\"recommended_cells\":50"), "{ester_16}");
+    // Acid, alcohol and water are resolved even on 16 cells.
+    for id in ["acid", "alcohol", "water"] {
+        let slice = species_slice(coarse_record, id);
+        let end = slice.find("\"numerical_audit\":").unwrap();
+        assert!(
+            slice[..end].contains("\"resolved\":true"),
+            "{id} should be resolved at 16 cells: {}",
+            &slice[..end]
+        );
+    }
+
+    let fine = command::execute_documents(LEDGER, TRANSPORT);
+    assert_eq!(fine.exit_code, 0, "{}", fine.output);
+    let fine_record = last(&fine.output);
+    assert!(
+        fine_record.contains("\"grid_resolved\":true"),
+        "64-cell example must be spatially resolved: {fine_record}"
+    );
+    assert!(
+        fine_record.contains("\"grid_warnings\":[]"),
+        "64-cell example must emit no grid warnings: {fine_record}"
+    );
+    let ester_64 = species_slice(fine_record, "ester");
+    let top_64 = json_number(ester_64, "top_mol");
+    assert!(
+        (top_64 - 5.13344e-5).abs() / 5.13344e-5 < 0.005,
+        "64-cell ester top_mol {top_64:e} should be within 0.5% of 5.13344e-5"
+    );
+    let help = command::execute(&["--help".into()]);
+    assert!(
+        help.output
+            .contains("Richardson spatial grid-error estimate"),
+        "help must document the Richardson grid-error estimate"
+    );
+}
+
+#[test]
+fn zero_duration_and_cell_profile_emit_valid_grid_error_records() {
+    let zero_t = command::execute_documents(
+        LEDGER,
+        &TRANSPORT.replace("duration | 3600", "duration | 0"),
+    );
+    assert_eq!(zero_t.exit_code, 0, "{}", zero_t.output);
+    let zero_record = last(&zero_t.output);
+    assert!(
+        zero_record.contains("\"grid_resolved\":true"),
+        "{zero_record}"
+    );
+    assert!(
+        zero_record.contains("\"diffusion_length_cells\":null"),
+        "{zero_record}"
+    );
+    assert!(!zero_record.contains("Infinity") && !zero_record.contains("NaN"));
+
+    let cells_16 = TRANSPORT
+        .replace(
+            "geometry | 1 | 1/10000 | 64 | 300 |",
+            "geometry | 1 | 1/10000 | 16 | 300 |",
+        )
+        .replace(
+            "mobile | ester | uniform | 4/5000 |",
+            &format!(
+                "mobile | ester | cells | {} |",
+                vec!["1/20000"; 16].join(",")
+            ),
+        );
+    let explicit = command::execute_documents(LEDGER, &cells_16);
+    assert_eq!(explicit.exit_code, 0, "{}", explicit.output);
+    let explicit_record = last(&explicit.output);
+    assert!(explicit_record.contains("\"grid_resolved\":false"));
+    assert!(json_number(species_slice(explicit_record, "ester"), "top_error_mol") > 3.0e-6);
 }

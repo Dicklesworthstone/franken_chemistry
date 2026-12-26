@@ -16,9 +16,10 @@ use fchem_durability::{
 };
 use fchem_elements::RationalInterval;
 use fchem_formulation::QuantityInput;
+use fchem_rung_meso::film_migration::model::MAX_FILM_CELLS;
 use fchem_rung_meso::film_migration::molar::{
-    MolarBoundary, MolarDiffusion, MolarFilmProblem, MolarProfile, MolarSpeciesInput,
-    MolarTimeControl,
+    MolarBoundary, MolarDiffusion, MolarFilmProblem, MolarGridError, MolarProfile,
+    MolarSpeciesInput, MolarTimeControl,
 };
 use fchem_rung_meso::film_migration::{FilmGeometry, FilmReservoir, SelectedCoefficient};
 use fchem_rung_meso::migration::FixedDomain;
@@ -675,17 +676,66 @@ fn rationals(values: &[Rational]) -> String {
     )
 }
 
+fn grid_error_json(error: &MolarGridError) -> String {
+    let length = error
+        .diffusion_length_cells()
+        .map_or_else(|| "null".into(), |v| v.to_string());
+    let recommended = error
+        .recommended_cells()
+        .map_or_else(|| "null".into(), |n| n.to_string());
+    format!(
+        concat!(
+            "{{\"method\":\"richardson-2n\",\"refined_cells\":{},\"bulk_error_mol\":{},\"substrate_error_mol\":{},\"top_error_mol\":{},",
+            "\"face_net_transfer_errors_mol\":{},\"relative_transfer_error\":{},\"diffusion_length_cells\":{},\"resolved\":{},\"recommended_cells\":{}}}"
+        ),
+        error.refined_cells(),
+        error.bulk_mol(),
+        error.substrate_mol(),
+        error.top_mol(),
+        floats(&error.face_net_transfers_mol()),
+        error.relative_transfer_error(),
+        length,
+        error.resolved(),
+        recommended,
+    )
+}
+
+fn grid_warning(id: &str, error: &MolarGridError) -> Option<String> {
+    if error.resolved() {
+        return None;
+    }
+    let pct = error.relative_transfer_error() * 100.0;
+    let length = error
+        .diffusion_length_cells()
+        .map_or_else(|| "n/a".into(), |v| format!("{v:.2}"));
+    let advice = match error.recommended_cells() {
+        Some(n) if n > MAX_FILM_CELLS => {
+            format!("needs about {n} cells (exceeds the {MAX_FILM_CELLS}-cell cap)")
+        }
+        Some(n) => format!("use at least {n} cells (limit {MAX_FILM_CELLS})"),
+        None => format!("increase cells (limit {MAX_FILM_CELLS})"),
+    };
+    Some(format!(
+        "{id}: spatial grid error is {pct:.2}% of transfer (sqrt(D*t)/dx = {length}); {advice}"
+    ))
+}
+
 fn report(run: &str, document: &str, result: &CheckpointTransportEvolution) -> String {
     let binding = result.binding();
     let model = binding.problem();
     let geometry = model.geometry();
     let kinematics = geometry.kinematics();
+    let mut warnings = Vec::new();
     let species = result.transport().species().iter().zip(model.species()).map(|(output, input)| {
         let d = &input.diffusion;
         let a = output.audit();
+        let grid = output.grid_error().expect("initial molar solve computes 2N Richardson grid error");
+        if let Some(warning) = grid_warning(&input.id, grid) {
+            warnings.push(string(&warning));
+        }
         format!(concat!(
             "{{\"id\":{},\"selection_source\":{},\"selected_d_m2_s\":{},\"diffusion\":{{\"kind\":\"fick-mutual\",\"frame\":\"polymer\",\"basis\":\"moles-per-current-volume\",\"support\":{},\"temperature_k\":[{},{}],\"concentration_mol_m3\":[{},{}],\"state\":{},\"constant_model_source\":{}}},\"gamma\":{},\"substrate\":{},\"top\":{},",
-            "\"initial_cell_amounts_mol\":{},\"final_cell_amounts_mol\":{},\"final_cell_concentrations_mol_m3\":{},\"bulk_mol\":{},\"substrate_mol\":{},\"top_mol\":{},\"face_net_transfers_mol\":{},",
+            "\"initial_cell_amounts_mol\":{},\"final_cell_amounts_mol\":{},\"final_cell_concentrations_mol_m3\":{},\"bulk_mol\":{},\"substrate_mol\":{},\"top_mol\":{},\"face_net_transfers_mol\":{},\"grid_error_estimate\":{},",
             "\"numerical_audit\":{{\"attempted_steps\":{},\"accepted_steps\":{},\"positivity_rejections\":{},\"bounds_rejections\":{},\"error_rejections\":{},\"amount_balance_rejections\":{},\"max_amount_balance_relative_error\":{},\"max_node_balance_relative_error\":{},\"accumulated_local_error_estimate_mol\":{}}}}}"
         ), string(&input.id), string(&input.source), string(&input.diffusivity_m2_s.to_string()), quantity(d.d_m2_s(), "m2/s"),
             string(&d.valid_temperature_k().lo().to_string()), string(&d.valid_temperature_k().hi().to_string()),
@@ -693,9 +743,11 @@ fn report(run: &str, document: &str, result: &CheckpointTransportEvolution) -> S
             string(d.state()), string(d.source()), quantity(&input.gamma, "1"), boundary_json(&input.substrate), boundary_json(&input.top),
             rationals(&input.profile.resolve(geometry.cells()).expect("validated immutable profile")), floats(output.final_cell_amounts_mol()),
             floats(&output.final_cell_concentrations_mol_m3()), output.bulk_amount_mol(), output.substrate_amount_mol(), output.top_amount_mol(),
-            floats(&output.face_net_transfers_mol()), a.attempted_steps(), a.accepted_steps(), a.positivity_rejections(), a.bounds_rejections(),
+            floats(&output.face_net_transfers_mol()), grid_error_json(grid), a.attempted_steps(), a.accepted_steps(), a.positivity_rejections(), a.bounds_rejections(),
             a.error_rejections(), a.amount_balance_rejections(), a.max_amount_balance_relative_error(), a.max_node_balance_relative_error(), a.accumulated_local_error_estimate_mol())
     }).collect::<Vec<_>>().join(",");
+    let grid_resolved = result.transport().grid_resolved();
+    let grid_warnings = warnings.join(",");
     let retained = binding
         .retained()
         .iter()
@@ -746,6 +798,7 @@ fn report(run: &str, document: &str, result: &CheckpointTransportEvolution) -> S
             "\"geometry\":{{\"area_m2\":{},\"thickness_m\":{},\"cells\":{},\"temperature_k\":{},\"state\":{},\"source\":{}}},",
             "\"fixed_domain\":{{\"initial_j\":{},\"j_support\":[{},{}],\"max_relative_strain\":{},\"relative_error_floor\":{},\"source\":{}}},",
             "\"control\":{{\"initial_step_s\":{},\"max_step_s\":{},\"min_step_s\":{},\"relative_tolerance\":{},\"absolute_tolerance_mol\":{},\"amount_balance_relative_tolerance\":{},\"max_attempts\":{}}},",
+            "\"grid_resolved\":{grid_resolved},\"grid_warnings\":[{grid_warnings}],",
             "\"species\":[{species}],\"retained\":[{retained}],\"numerical_species_balance\":[{species_balance}],\"numerical_element_balance\":[{element_balance}],\"unchanged_charge_moles\":{}}}}}"
         ),
         string(run),
@@ -779,6 +832,8 @@ fn report(run: &str, document: &str, result: &CheckpointTransportEvolution) -> S
         c.amount_balance_relative_tolerance(),
         c.max_attempts(),
         string(&result.audit().unchanged_charge_moles.to_string()),
+        grid_resolved = grid_resolved,
+        grid_warnings = grid_warnings,
         species = species,
         retained = retained,
         species_balance = species_balance,
@@ -874,4 +929,4 @@ retain-evaporating | SPECIES | substrate/top | H_M_S | KIND | SOURCE
 advance | SECONDS
 The initial duration and all advances share the original control and attempt budget. Every action, even zero-time, counts toward the 128-event cap. replace-receiver introduces NONE of the tracked molecules; if water is tracked it is not a fresh-water refill. exchange-receiver withdraws the stated fraction of the existing well-mixed finite bath, preserves the unremoved numerical contents, and adds the exact incoming molecular amounts in the replacement carrier at unchanged total volume. Incoming values are TOTAL delivered moles, not concentrations and not scaled by the fraction again. State every mobile species, including zeros; no water amount or density is inferred from volume. Positive incoming material with a zero replacement fraction refuses. The mixed receiver must remain inside the sourced transport domain. A receiver selected for either carrier operation must not also be named on the opposite face for any transported species; a shared bath across faces needs a coupled withdrawal model. change-boundary retires the complete previous face inventory under its old role and introduces only the explicitly supplied new exact charges. All transported species must be declared exactly once in each block. Boundary rows must name that block's face. Do not nest blocks. Current cell profiles, elapsed time, initial reaction records and prior removed material are retained. A successful history appends fchem.migrant-film-history.v1, with final profiles and ordered event audits; a failed action emits a typed refusal with no completed-history record.
 change-conditions imposes uniform temperature and new K/h within the active D/Gamma declaration. change-transport supplies new D/Gamma cards and explicit D selections, allowing a new temperature covered by the replacement cards. Both operations retain live profiles, receiver contents, boundary types/roles/volumes, the original state identity, all material ledgers and numerical work. They move no material. They require both faces for every species, matching the active boundary types; use change-boundary to replace a receiver. They check the complete retained concentration envelope, including previous refills and each face's changed K. No heating trajectory, Arrhenius interpolation, swelling or fresh receiver charge is inferred. Original and replacement supports and sources remain in the report.
-KIND is specification, measurement or illustrative; input sources are caller declarations, not admission. K is c_receiver/c_film. K and h in face rows are explicit sourced point coefficients; D retains its support and explicit selection. D and Gamma apply throughout the full T/c/state domain; Gamma must be strictly positive and is not multiplied into mutual D again. Both faces are mandatory for every mobile species. Initial profiles and receiver moles must equal the exact checkpoint amounts. A single checkpoint location cannot supply two face compartments. Every positive excluded entry needs retain; a bound group, charged molecule or opaque kg bin cannot be transported by this neutral molar member. No molecular-weight conversion is performed. Existing wipes, other reservoirs and persistent residue are retained. Approximate outputs use mol and mol/current-m3, with numerical conservation checks, a local time-error estimate and the separate fixed-domain kinematic error floor. These selected scenarios do not propagate all source uncertainty or predict tack, modulus, lifetime or simultaneous reaction-diffusion."#;
+KIND is specification, measurement or illustrative; input sources are caller declarations, not admission. K is c_receiver/c_film. K and h in face rows are explicit sourced point coefficients; D retains its support and explicit selection. D and Gamma apply throughout the full T/c/state domain; Gamma must be strictly positive and is not multiplied into mutual D again. Both faces are mandatory for every mobile species. Initial profiles and receiver moles must equal the exact checkpoint amounts. A single checkpoint location cannot supply two face compartments. Every positive excluded entry needs retain; a bound group, charged molecule or opaque kg bin cannot be transported by this neutral molar member. No molecular-weight conversion is performed. Existing wipes, other reservoirs and persistent residue are retained. Approximate outputs use mol and mol/current-m3, with numerical conservation checks, a local time-error estimate, a 2N Richardson spatial grid-error estimate (4/3 * |q_2N - q_N| beside each species's amounts, flagging species with > 1% transfer error or sqrt(D*t)/dx < 3 and recommending a cell count within the 256-cell cap), and the separate fixed-domain kinematic error floor. These selected scenarios do not propagate all source uncertainty or predict tack, modulus, lifetime or simultaneous reaction-diffusion."#;

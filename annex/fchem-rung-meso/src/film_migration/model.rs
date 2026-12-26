@@ -113,6 +113,31 @@ impl FilmGeometry {
     pub fn cell_volume_m3(&self) -> Rational {
         self.cell_volume_m3
     }
+
+    /// Internal 2N mesh for the Richardson spatial-error check (`2N <= 512`).
+    pub(crate) fn refined_double(&self) -> Result<Self> {
+        let cells = self.cells.checked_mul(2).ok_or_else(|| {
+            domain(
+                "refined finite-film cell count overflow",
+                "Use a smaller bounded mesh resolution.",
+            )
+        })?;
+        let count = Rational::integer(cells as i128);
+        let cell_width_m = self.thickness_m.checked_div(count)?;
+        let cell_volume_m3 = self.volume_m3.checked_div(count)?;
+        Ok(Self {
+            area_m2: self.area_m2,
+            thickness_m: self.thickness_m,
+            cells,
+            temperature_k: self.temperature_k,
+            state: self.state.clone(),
+            kinematics: self.kinematics.clone(),
+            source: self.source.clone(),
+            volume_m3: self.volume_m3,
+            cell_width_m,
+            cell_volume_m3,
+        })
+    }
 }
 
 /// An explicit positive coefficient realization, retaining its original support.

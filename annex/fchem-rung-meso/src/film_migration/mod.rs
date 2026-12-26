@@ -18,5 +18,8 @@ pub use model::{
     BulkProfile, ExternalFilmBin, FilmBoundary, FilmGeometry, FilmProblem, FilmReservoir,
     FilmSelection, FilmSpecies, RetainedBoundaryConditions, SelectedCoefficient, TransportPhase,
 };
-pub use run::{FilmEvolution, SpeciesEvolution, evolve};
+pub use run::{
+    FilmEvolution, FilmGridError, MAX_RESOLVED_RELATIVE_GRID_ERROR, MIN_DIFFUSION_LENGTH_CELLS,
+    SpeciesEvolution, evolve,
+};
 pub use solver::TimeControl;

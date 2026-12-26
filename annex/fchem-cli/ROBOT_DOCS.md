@@ -1463,7 +1463,7 @@ fchem migrate recipe-history --film-basis ... --conversion ... --network-bin ...
 
 - **Claim class:** `Estimated`
 - **Regime:** equal reactivity, random A-B bonds, no loops; an even film that neither swells nor reacts, and the declared surroundings on both faces
-- **Uncertainty:** the history follows one chosen case, and the ranges from the recipe stand beside it; the errors of the time steps are estimated, those of the grid and of the models are not
+- **Uncertainty:** the history follows one chosen case, and the ranges from the recipe stand beside it; local time-step errors and a 2N Richardson spatial grid-error estimate are reported, while the error of the physical model is not estimated
 - **Reads:** the files you name, or standard input for one that you name `-`
 - **Payload:** `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `arguments`, `recipe_inventory`, `film_transport`, `film_density`, `scope_limits`; `schema`, `ok`, `model_status`, `authority`, `admitted`, `grants`, `arguments`, `initial`, `history`, `scope_limits`
 - **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DATA-COMPOSITION-ENCLOSURE`, `FCHEM-DATA-MARGINAL-COMPOSITION`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-PROT-TAIL-UNBOUNDED`, `FCHEM-RUNG-DIFFUSION-KIND`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-SOURCE-UNRESOLVED`, `FCHEM-RUNG-SPINODAL-UNREGULARIZED`, `FCHEM-RUNG-TRANSPORT-KINEMATICS`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
@@ -1478,21 +1478,25 @@ Not admitted because: NoAdmissionPath{annex:fchem}, NoCalibrationRecord{ideal-ne
 What would help: lab.sheet PROT-SOL-01; lab.sheet PROT-MIG-01
 
 Regime: equal reactivity, random A-B bonds, no loops; an even film that neither swells nor reacts, and the declared surroundings on both faces
-Uncertainty: the history follows one chosen case, and the ranges from the recipe stand beside it; the errors of the time steps are estimated, those of the grid and of the models are not
+Uncertainty: the history follows one chosen case, and the ranges from the recipe stand beside it; local time-step errors and a 2N Richardson spatial grid-error estimate are reported, while the error of the physical model is not estimated
 
-history.result.elapsed                  5184000 s
-initial.film_transport.result.duration  2592000 s
-initial.film_density                    ≈1090.91 kg/m^3
+history.result.elapsed                       5184000 s
+history.result.grid_resolved                 yes
+history.result.grid_warnings                 none
+initial.film_transport.result.duration       2592000 s
+initial.film_density                         ≈1090.91 kg/m^3
+initial.film_transport.result.grid_resolved  yes
+initial.film_transport.result.grid_warnings  none
 
 history.result.species
-  id                film_mass_kg  substrate_mass_kg  top_mass_kg   wiped_mass_kg  retired_mass_kg
-  loose-isocyanate  ≈0.000858551  0                  ≈0.000734995  0              ≈0.00089702
-  loose-polyol      ≈6.99486e-5   0                  ≈0.0010386    0              ≈0.00108839
+  id                film_mass_kg  substrate_mass_kg  top_mass_kg   grid_error_estimate.top_error_kg  grid_error_estimate.resolved  wiped_mass_kg  retired_mass_kg
+  loose-isocyanate  ≈0.000858551  0                  ≈0.000734995  ≈1.85784e-7                       yes                           0              ≈0.00089702
+  loose-polyol      ≈6.99486e-5   0                  ≈0.0010386    ≈4.45983e-8                       yes                           0              ≈0.00108839
 
 initial.film_transport.result.species
-  id                film_mass_kg  substrate_mass_kg  top_mass_kg
-  loose-isocyanate  ≈0.00159355   0                  ≈0.00089702
-  loose-polyol      ≈0.00110854   0                  ≈0.00108839
+  id                film_mass_kg  substrate_mass_kg  top_mass_kg  grid_error_estimate.top_error_kg  grid_error_estimate.resolved
+  loose-isocyanate  ≈0.00159355   0                  ≈0.00089702  ≈7.40583e-8                       yes
+  loose-polyol      ≈0.00110854   0                  ≈0.00108839  ≈5.76762e-9                       yes
 
 The JSON output (--format json) has more detail, also on: model_status, admitted, arguments, initial (part), history (part), scope_limits
 ```
@@ -1564,7 +1568,7 @@ fchem migrate film --ledger FILE --transport FILE
 
 - **Claim class:** `Estimated`
 - **Regime:** molar bookkeeping of declared transitions; no rate is predicted from chemistry
-- **Uncertainty:** exact balances for the ledger, numerical bounds for film transport; the error of the model is not estimated
+- **Uncertainty:** exact balances for the ledger; local time-error and 2N Richardson spatial grid-error estimates plus the fixed-domain kinematic floor for film transport; the error of the physical model is not estimated
 - **Reads:** the files you name, or standard input for one that you name `-`
 - **Payload:** `records`
 - **Refuses with:** `FCHEM-CLM-UNSTATED-UNCERTAINTY`, `FCHEM-DUR-TRANSITION-UNDECLARED`, `FCHEM-ID-COMPOSITION-UNCLOSED`, `FCHEM-ID-FORMULA-SYNTAX`, `FCHEM-ID-MISSING-AXIS`, `FCHEM-ID-UNKNOWN-ELEMENT`, `FCHEM-IO-SCHEMA-INVALID`, `FCHEM-NUM-NONFINITE`, `FCHEM-NUM-OVERFLOW`, `FCHEM-RUNG-DIFFUSION-KIND`, `FCHEM-RUNG-OUT-OF-DOMAIN`, `FCHEM-RUNG-PLATEAU-PREMISE`, `FCHEM-RUNG-SLOT-SEMANTICS`, `FCHEM-RUNG-SOURCE-UNRESOLVED`, `FCHEM-RUNG-SPINODAL-UNREGULARIZED`, `FCHEM-RUNG-TRANSPORT-KINEMATICS`, `FCHEM-SUB-INTERNAL`, `FCHEM-WK-BUDGET`
@@ -1579,27 +1583,29 @@ Not admitted because: NoAdmissionPath{annex:fchem}, NoCalibrationRecord{migrant-
 What would help: lab.sheet PROT-MIG-01
 
 Regime: molar bookkeeping of declared transitions; no rate is predicted from chemistry
-Uncertainty: exact balances for the ledger, numerical bounds for film transport; the error of the model is not estimated
+Uncertainty: exact balances for the ledger; local time-error and 2N Richardson spatial grid-error estimates plus the fixed-domain kinematic floor for film transport; the error of the physical model is not estimated
 
-records.last.payload.duration_s  3600
+records.last.payload.duration_s     3600
+records.last.payload.grid_resolved  yes
+records.last.payload.grid_warnings  none
 
 records.last.payload.species
-  id       selected_d_m2_s  top.kind   top.reservoir  bulk_mol      substrate_mol  top_mol
-  acid     ≈1e-13           partition  medium         ≈0.000122813  0              ≈2.71867e-5
-  alcohol  ≈1e-12           partition  medium         ≈0.000115416  0              ≈8.45839e-5
-  ester    ≈1e-14           partition  medium         ≈0.000752224  0              ≈4.77764e-5
-  water    ≈2e-12           partition  medium         ≈0.000155661  0              ≈0.000144339
+  id       selected_d_m2_s  top.kind   top.reservoir  bulk_mol      substrate_mol  top_mol       grid_error_estimate.top_error_mol  grid_error_estimate.resolved
+  acid     ≈1e-13           partition  medium         ≈0.000122708  0              ≈2.72918e-5   ≈6.89059e-9                        yes
+  alcohol  ≈1e-12           partition  medium         ≈0.000115401  0              ≈8.45986e-5   ≈9.84879e-10                       yes
+  ester    ≈1e-14           partition  medium         ≈0.00074885   0              ≈5.11504e-5   ≈1.8729e-7                         yes
+  water    ≈2e-12           partition  medium         ≈0.000155652  0              ≈0.000144348  ≈5.99809e-10                       yes
 
 records.last.payload.retained
   species  location  amount  unit  reason
   acid     wipe      ≈5e-5   mol   the already removed 1/20000 mol acid remains in the earlier used wipe and does not re-enter this contact
 
 records.last.payload.numerical_species_balance
-  species  initial_mol  final_mol  residual_mol  relative_error
-  acid     ≈0.0002      ≈0.0002    ≈2.1684e-19   ≈1.0842e-15
-  alcohol  ≈0.0002      ≈0.0002    ≈2.71051e-20  ≈1.35525e-16
-  ester    ≈0.0008      ≈0.0008    ≈3.25261e-19  ≈4.06576e-16
-  water    ≈0.0003      ≈0.0003    ≈-1.6263e-19  ≈5.42101e-16
+  species  initial_mol  final_mol  residual_mol   relative_error
+  acid     ≈0.0002      ≈0.0002    ≈2.71051e-20   ≈1.35525e-16
+  alcohol  ≈0.0002      ≈0.0002    ≈-1.35525e-19  ≈6.77626e-16
+  ester    ≈0.0008      ≈0.0008    ≈-2.1684e-19   ≈2.71051e-16
+  water    ≈0.0003      ≈0.0003    ≈-5.42101e-20  ≈1.807e-16
 
 The JSON output (--format json) has more detail, also on: records (part)
 ```

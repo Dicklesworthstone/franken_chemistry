@@ -32,16 +32,18 @@ thickness give less than 10 or more than 25,000 kg/m³, a temperature below 150 
 surface or counterface that would lie more than 1 m thick on the film, because a wrong unit is the
 likeliest cause of each. A volume in litres stays unnoticed if it gives less than that.
 
-Too few cells make the amounts of a slow substance too small. The answer says that this error is not
-enclosed, but gives no estimate of it. If a cloth lies on the README film from the start, this is what is
-missing after 30 days, compared with the series solution:
+Too few cells make the amounts of a slow substance too small. Each species record reports a 2N
+Richardson spatial grid-error estimate (`grid_error_estimate`, scaling `|q_2N - q_N|` by `4/3`)
+across the initial contact and across the complete history, and `grid_resolved` / `grid_warnings`
+flag any species whose relative transfer error exceeds 1% or whose diffusive penetration length
+`sqrt(D*t)/dx` is below 3 cells, naming a sufficient cell count within the 256-cell cap. This
+remains an estimate, not a certified spatial enclosure. If a cloth lies on the README film from
+the start, this is what is missing after 30 days, compared with the series solution:
 
 | Diffusion coefficient | 8 cells | 16 cells | 32 cells | 64 cells |
 |---|---|---|---|---|
 | 2·10⁻¹⁶ m²/s | 0.5% | 0.1% | 0.03% | 0.01% |
 | 10⁻¹⁷ m²/s | 11% | 2.5% | 0.6% | 0.15% |
-
-To check a history, run it again with twice as many cells. The two answers should agree.
 
 This emits one `fchem.recipe-film-history.v1` JSON record. The complete grammar is available with:
 

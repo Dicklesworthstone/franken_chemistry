@@ -14,10 +14,10 @@ use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::QuantityInput;
 use fchem_rung_meso::film_migration::model::{
     BulkProfile, ExternalFilmBin, FilmBoundary, FilmGeometry, FilmProblem, FilmReservoir,
-    FilmSelection, SelectedCoefficient,
+    FilmSelection, MAX_FILM_CELLS, SelectedCoefficient,
 };
 use fchem_rung_meso::film_migration::solver::{TimeControl, sum};
-use fchem_rung_meso::film_migration::{FilmEvolution, evolve};
+use fchem_rung_meso::film_migration::{FilmEvolution, FilmGridError, evolve};
 use fchem_rung_meso::migration::{
     ConstantDiffusion, Face, FixedDomain, MobileOrigin, MobileSpeciesInventory,
 };
@@ -540,6 +540,50 @@ fn numbers(values: &[f64]) -> String {
     )
 }
 
+pub(crate) fn grid_error_json(error: &FilmGridError) -> String {
+    let length = error
+        .diffusion_length_cells()
+        .map_or_else(|| "null".into(), |v| v.to_string());
+    let recommended = error
+        .recommended_cells()
+        .map_or_else(|| "null".into(), |n| n.to_string());
+    format!(
+        concat!(
+            r#"{{"method":"richardson-2n","refined_cells":{},"bulk_error_kg":{},"substrate_error_kg":{},"top_error_kg":{},"#,
+            r#""face_net_transfer_errors_kg":{},"relative_transfer_error":{},"diffusion_length_cells":{},"resolved":{},"recommended_cells":{}}}"#
+        ),
+        error.refined_cells(),
+        error.bulk_kg(),
+        error.substrate_kg(),
+        error.top_kg(),
+        numbers(&error.face_net_transfers_kg()),
+        error.relative_transfer_error(),
+        length,
+        error.resolved(),
+        recommended,
+    )
+}
+
+pub(crate) fn grid_warning(id: &str, error: &FilmGridError) -> Option<String> {
+    if error.resolved() {
+        return None;
+    }
+    let pct = error.relative_transfer_error() * 100.0;
+    let length = error
+        .diffusion_length_cells()
+        .map_or_else(|| "n/a".into(), |v| format!("{v:.2}"));
+    let advice = match error.recommended_cells() {
+        Some(n) if n > MAX_FILM_CELLS => {
+            format!("needs about {n} cells (exceeds the {MAX_FILM_CELLS}-cell cap)")
+        }
+        Some(n) => format!("use at least {n} cells (limit {MAX_FILM_CELLS})"),
+        None => format!("increase cells (limit {MAX_FILM_CELLS})"),
+    };
+    Some(format!(
+        "{id}: spatial grid error is {pct:.2}% of transfer (sqrt(D*t)/dx = {length}); {advice}"
+    ))
+}
+
 pub fn report(
     arguments: &[String],
     result: &FilmEvolution,
@@ -572,17 +616,25 @@ pub fn report(
             rational(species.maximum_concentration_kg_m3(),"kg/m^3"),
         )
     }).collect::<Vec<_>>().join(",");
+    let mut warnings = Vec::new();
     let rows = result.species().iter().map(|row| {
         let audit = row.audit();
         let initial_total = audit.initial_mass_kg().iter().sum::<f64>();
         let final_total = audit.final_mass_kg().iter().sum::<f64>();
+        let grid = row
+            .grid_error()
+            .expect("initial finite-film solve computes 2N Richardson grid error");
+        if let Some(warning) = grid_warning(row.id(), grid) {
+            warnings.push(string(&warning));
+        }
         format!(concat!(
-            r#"{{"id":{},"initial_cell_masses_kg":{},"final_cell_masses_kg":{},"film_mass_kg":{},"substrate_mass_kg":{},"top_mass_kg":{},"face_net_transfers_kg":{},"#,
+            r#"{{"id":{},"initial_cell_masses_kg":{},"final_cell_masses_kg":{},"film_mass_kg":{},"substrate_mass_kg":{},"top_mass_kg":{},"face_net_transfers_kg":{},"grid_error_estimate":{},"#,
             r#""mass_balance":{{"initial_accounted_mass_kg":{},"final_accounted_mass_kg":{},"residual_kg":{}}},"#,
             r#""numerics":{{"elapsed_s":{},"accepted_steps":{},"attempted_steps":{},"rejected_steps":{},"positivity_rejections":{},"bounds_rejections":{},"error_rejections":{},"mass_balance_rejections":{},"#,
             r#""maximum_accepted_step_s":{},"max_mass_balance_relative_error":{},"max_node_balance_relative_error":{},"accumulated_local_error_estimate_kg":{}}}}}"#),
             string(row.id()), numbers(row.initial_cell_masses_kg()), numbers(row.final_cell_masses_kg()),
             sum(row.final_cell_masses_kg().iter().copied()), row.substrate_mass_kg(), row.top_mass_kg(), numbers(&row.face_net_transfers_kg()),
+            grid_error_json(grid),
             initial_total, final_total, final_total - initial_total,
             audit.elapsed_s(), audit.accepted_steps(), audit.attempted_steps(), audit.rejected_steps(), audit.positivity_rejections(), audit.bounds_rejections(),
             audit.error_rejections(), audit.mass_balance_rejections(), audit.maximum_accepted_step_s(),
@@ -590,16 +642,18 @@ pub fn report(
             audit.accumulated_local_error_estimate_kg(),
         )
     }).collect::<Vec<_>>().join(",");
+    let grid_resolved = result.grid_resolved();
+    let grid_warnings = warnings.join(",");
     Ok(format!(concat!(
         r#"{{"schema":"fchem.film-migration.v1","ok":true,"model_status":"Estimated","authority":"unadmitted","admitted":false,"grants":[],"#,
         r#""model":{{"geometry":"one-dimensional fixed film; cell-centered conservative finite volumes","partition_convention":"K = c_reservoir / c_film at equilibrium; h is the film-side transfer coefficient","#,
-        r#""uncertainty":"explicit selected realization; original material and inventory supports retained but not propagated","numerical_error":"step-doubling local time-error estimate; no certified temporal or spatial enclosure","#,
+        r#""uncertainty":"explicit selected realization; original material and inventory supports retained but not propagated","numerical_error":"step-doubling local time-error estimate and 2N Richardson spatial grid-error estimate; no certified temporal or spatial enclosure","#,
         r#""source_documents_verified":false,"tack_verdict":false,"assumptions":{}}},"#,
         r#""inputs":{{"arguments":{},"film_mass":{},"declared_chemical_sol_mass":{},"feasible_chemical_sol_mass":{},"inventory_source":{},"bins":[{}],"selected_species":[{}],"#,
         r#""geometry":{{"area":{},"thickness":{},"cells":{},"temperature":{},"state":{},"source":{}}},"#,
         r#""fixed_domain":{{"initial_j":{},"j_support":{},"max_relative_strain":{},"relative_error_floor":{},"source":{}}},"#,
         r#""time_control":{{"initial_step_s":{},"max_step_s":{},"min_step_s":{},"relative_tolerance":{},"absolute_tolerance_kg":{},"mass_balance_relative_tolerance":{},"max_attempts":{}}}}},"#,
-        r#""result":{{"duration":{},"face_order":["substrate","top"],"face_transfer_sign":"positive out of film into the face reservoir; negative into film","species":[{}]}}}}"#),
+        r#""result":{{"duration":{},"face_order":["substrate","top"],"face_transfer_sign":"positive out of film into the face reservoir; negative into film","grid_resolved":{},"grid_warnings":[{}],"species":[{}]}}}}"#),
         strings([
             "constant mutual diffusivity at the selected T, concentration and state support",
             "positive declared thermodynamic factor; no unregularized spinodal evolution",
@@ -618,7 +672,7 @@ pub fn report(
         string(geometry.kinematics().source()),
         control.initial_step_s(),control.max_step_s(),control.min_step_s(),control.relative_tolerance(),
         control.absolute_tolerance_kg(),control.mass_balance_relative_tolerance(),control.max_attempts(),
-        rational(result.duration_s(),"s"), rows,
+        rational(result.duration_s(),"s"), grid_resolved, grid_warnings, rows,
     ))
 }
 

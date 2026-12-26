@@ -12,15 +12,24 @@ use fchem_elements::enclosure::rational_enclosure;
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::{InputKind, QuantityInput};
 
+pub use super::model::RetainedBoundaryConditions;
 use super::model::{FilmGeometry, FilmReservoir, SelectedCoefficient};
 use super::run::{face_conductance, numeric};
-use super::solver::{ChainRates, integrate_molar_with_upper_bounds, sum};
+use super::solver::{
+    ChainRates, attempt_budget_advice, integrate_molar_with_upper_bounds, sum,
+    with_attempt_budget_advice,
+};
 pub use super::solver::{MolarChainEvolution, MolarTimeControl};
-pub use super::model::RetainedBoundaryConditions;
 use crate::domain;
 use crate::migration::text_present;
 
 pub const MAX_MOLAR_SPECIES: usize = 64;
+/// Maximum Richardson relative transfer error (`(4/3)|q_2N - q_N| / |q_2N|`)
+/// for a species to be marked spatially resolved on the declared mesh.
+pub const MAX_RESOLVED_RELATIVE_GRID_ERROR: f64 = 0.01;
+/// Minimum diffusive penetration length in cells (`sqrt(D * t) / dx`)
+/// required alongside the Richardson transfer check to mark a species resolved.
+pub const MIN_DIFFUSION_LENGTH_CELLS: f64 = 3.0;
 
 #[path = "molar_history.rs"]
 mod history;
@@ -160,6 +169,26 @@ impl MolarProfile {
             return Err(invalid("initial cell moles must be nonnegative"));
         }
         Ok(profile)
+    }
+
+    /// Split each declared cell into two equal half-cells for the internal 2N
+    /// Richardson grid-error check.
+    pub(crate) fn refined_double(&self) -> Result<Self> {
+        match self {
+            Self::Uniform { total_mol } => Ok(Self::Uniform {
+                total_mol: *total_mol,
+            }),
+            Self::CellAmounts(values) => {
+                let two = Rational::integer(2);
+                let mut refined = Vec::with_capacity(values.len().saturating_mul(2));
+                for amount in values {
+                    let half = amount.checked_div(two)?;
+                    refined.push(half);
+                    refined.push(half);
+                }
+                Ok(Self::CellAmounts(refined))
+            }
+        }
     }
 }
 
@@ -440,12 +469,60 @@ fn validate_transport_values(
     Ok(())
 }
 
+/// Spatial-discretization error estimate from solving one independent species
+/// on both `N` and `2N` cells and scaling `|q_2N - q_N|` by `4/3` (second-order
+/// finite-volume Richardson estimate). This estimates grid error; it is not a
+/// rigorous enclosure or a physical model-error bound.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MolarGridError {
+    refined_cells: usize,
+    bulk_mol: f64,
+    substrate_mol: f64,
+    top_mol: f64,
+    face_net_transfers_mol: [f64; 2],
+    relative_transfer_error: f64,
+    diffusion_length_cells: Option<f64>,
+    resolved: bool,
+    recommended_cells: Option<usize>,
+}
+
+impl MolarGridError {
+    pub fn refined_cells(&self) -> usize {
+        self.refined_cells
+    }
+    pub fn bulk_mol(&self) -> f64 {
+        self.bulk_mol
+    }
+    pub fn substrate_mol(&self) -> f64 {
+        self.substrate_mol
+    }
+    pub fn top_mol(&self) -> f64 {
+        self.top_mol
+    }
+    pub fn face_net_transfers_mol(&self) -> [f64; 2] {
+        self.face_net_transfers_mol
+    }
+    pub fn relative_transfer_error(&self) -> f64 {
+        self.relative_transfer_error
+    }
+    pub fn diffusion_length_cells(&self) -> Option<f64> {
+        self.diffusion_length_cells
+    }
+    pub fn resolved(&self) -> bool {
+        self.resolved
+    }
+    pub fn recommended_cells(&self) -> Option<usize> {
+        self.recommended_cells
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct MolarSpeciesEvolution {
     id: String,
     audit: MolarChainEvolution,
     cell_volume_m3: f64,
     cells: usize,
+    grid_error: Option<MolarGridError>,
 }
 
 impl MolarSpeciesEvolution {
@@ -486,6 +563,9 @@ impl MolarSpeciesEvolution {
     pub fn audit(&self) -> &MolarChainEvolution {
         &self.audit
     }
+    pub fn grid_error(&self) -> Option<&MolarGridError> {
+        self.grid_error.as_ref()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -509,6 +589,11 @@ impl MolarFilmEvolution {
     pub fn species(&self) -> &[MolarSpeciesEvolution] {
         &self.species
     }
+    pub fn grid_resolved(&self) -> bool {
+        self.species
+            .iter()
+            .all(|s| s.grid_error().is_none_or(MolarGridError::resolved))
+    }
     pub fn kinematic_relative_error_floor(&self) -> Rational {
         self.problem.geometry().kinematics().relative_error_bound()
     }
@@ -531,17 +616,20 @@ pub fn evolve_molar(
         return Err(invalid("molar transport duration must be nonnegative"));
     }
     let seconds = numeric(duration_s, "molar transport duration")?;
+    let refined_geometry = problem.geometry().refined_double()?;
     let mut remaining = control.max_attempts();
     let mut evolved = Vec::with_capacity(problem.species.len());
     for input in &problem.species {
-        evolved.push(evolve_species(
-            problem,
+        let mut coarse = evolve_species(problem, input, None, seconds, control, &mut remaining)?;
+        let refined = evolve_species_refined(&refined_geometry, input, seconds, control)?;
+        coarse.grid_error = Some(estimate_grid_error(
+            problem.geometry(),
             input,
-            None,
             seconds,
-            control,
-            &mut remaining,
+            &coarse,
+            &refined,
         )?);
+        evolved.push(coarse);
     }
     Ok(MolarFilmEvolution {
         problem: problem.clone(),
@@ -551,13 +639,99 @@ pub fn evolve_molar(
     })
 }
 
+fn estimate_grid_error(
+    geometry: &FilmGeometry,
+    input: &MolarSpeciesInput,
+    seconds: f64,
+    coarse: &MolarSpeciesEvolution,
+    refined: &MolarSpeciesEvolution,
+) -> Result<MolarGridError> {
+    let richardson = |a: f64, b: f64| (4.0 / 3.0) * (b - a).abs();
+    let bulk_mol = richardson(coarse.bulk_amount_mol(), refined.bulk_amount_mol());
+    let substrate_mol = richardson(
+        coarse.substrate_amount_mol(),
+        refined.substrate_amount_mol(),
+    );
+    let top_mol = richardson(coarse.top_amount_mol(), refined.top_amount_mol());
+    let c_tr = coarse.face_net_transfers_mol();
+    let r_tr = refined.face_net_transfers_mol();
+    let face_net_transfers_mol = [richardson(c_tr[0], r_tr[0]), richardson(c_tr[1], r_tr[1])];
+    let err_transfer = face_net_transfers_mol[0].max(face_net_transfers_mol[1]);
+    let scale = r_tr[0].abs().max(r_tr[1].abs());
+    let relative_transfer_error = if scale > 0.0 {
+        err_transfer / scale
+    } else if err_transfer == 0.0 {
+        0.0
+    } else {
+        1.0
+    };
+    let d_m2_s = numeric(input.diffusivity_m2_s, "molar diffusivity")?;
+    let dx_m = numeric(geometry.cell_width_m(), "cell width")?;
+    let thickness_m = numeric(geometry.thickness_m(), "film thickness")?;
+    let diffusion_length_cells = if d_m2_s > 0.0 && seconds > 0.0 {
+        let len = (d_m2_s * seconds).sqrt() / dx_m;
+        len.is_finite().then_some(len)
+    } else {
+        None
+    };
+    let inactive = seconds == 0.0
+        || d_m2_s == 0.0
+        || (err_transfer == 0.0 && bulk_mol == 0.0 && substrate_mol == 0.0 && top_mol == 0.0);
+    let length_ok = diffusion_length_cells.is_none_or(|len| len >= MIN_DIFFUSION_LENGTH_CELLS);
+    let resolved =
+        inactive || (relative_transfer_error <= MAX_RESOLVED_RELATIVE_GRID_ERROR && length_ok);
+    let recommended_cells = if resolved {
+        None
+    } else {
+        let by_length = if d_m2_s > 0.0 && seconds > 0.0 {
+            let needed =
+                (MIN_DIFFUSION_LENGTH_CELLS * thickness_m / (d_m2_s * seconds).sqrt()).ceil();
+            if needed.is_finite() && needed > 0.0 && needed < (usize::MAX as f64) {
+                needed as usize
+            } else {
+                usize::MAX
+            }
+        } else {
+            geometry.cells()
+        };
+        let by_error = if relative_transfer_error > MAX_RESOLVED_RELATIVE_GRID_ERROR {
+            let needed = ((geometry.cells() as f64)
+                * (relative_transfer_error / MAX_RESOLVED_RELATIVE_GRID_ERROR).sqrt())
+            .ceil();
+            if needed.is_finite() && needed > 0.0 && needed < (usize::MAX as f64) {
+                needed as usize
+            } else {
+                usize::MAX
+            }
+        } else {
+            geometry.cells()
+        };
+        Some(
+            by_length
+                .max(by_error)
+                .max(geometry.cells().saturating_add(1)),
+        )
+    };
+    Ok(MolarGridError {
+        refined_cells: refined.cells,
+        bulk_mol,
+        substrate_mol,
+        top_mol,
+        face_net_transfers_mol,
+        relative_transfer_error,
+        diffusion_length_cells,
+        resolved,
+        recommended_cells,
+    })
+}
+
 // Transport rates and physical cell caps are independent of the historical
 // profile or receiver charge. A history passes its actual numerical amounts.
-fn assemble_transport(
-    problem: &MolarFilmProblem,
+fn assemble_transport_for_geometry(
+    geometry: &FilmGeometry,
     input: &MolarSpeciesInput,
+    refined: bool,
 ) -> Result<(ChainRates, Vec<f64>)> {
-    let geometry = problem.geometry();
     let count = geometry.cells();
     let d = input.diffusivity_m2_s;
     let internal = numeric(
@@ -581,20 +755,31 @@ fn assemble_transport(
         .valid_concentration_mol_m3()
         .hi()
         .checked_mul(geometry.cell_volume_m3())?;
-    Ok((
-        ChainRates::new(forward, reverse)?,
-        vec![rational_enclosure(cell_cap).hi(); count + 2],
-    ))
+    let rates = if refined {
+        ChainRates::new_refined(forward, reverse)?
+    } else {
+        ChainRates::new(forward, reverse)?
+    };
+    Ok((rates, vec![rational_enclosure(cell_cap).hi(); count + 2]))
 }
 
-fn assemble(
+fn assemble_transport(
     problem: &MolarFilmProblem,
     input: &MolarSpeciesInput,
+) -> Result<(ChainRates, Vec<f64>)> {
+    assemble_transport_for_geometry(problem.geometry(), input, false)
+}
+
+fn assemble_for_geometry(
+    geometry: &FilmGeometry,
+    input: &MolarSpeciesInput,
+    profile: &MolarProfile,
+    refined: bool,
 ) -> Result<(ChainRates, Vec<f64>, Vec<f64>)> {
-    let (rates, mut upper) = assemble_transport(problem, input)?;
-    let count = problem.geometry().cells();
+    let (rates, mut upper) = assemble_transport_for_geometry(geometry, input, refined)?;
+    let count = geometry.cells();
     let mut exact = vec![input.substrate.initial_mol()];
-    exact.extend(input.profile.resolve(count)?);
+    exact.extend(profile.resolve(count)?);
     exact.push(input.top.initial_mol());
     let total = exact
         .iter()
@@ -607,6 +792,37 @@ fn assemble(
     upper[0] = receiver_amount_upper(&input.substrate, &input.diffusion, total_upper);
     upper[count + 1] = receiver_amount_upper(&input.top, &input.diffusion, total_upper);
     Ok((rates, initial, upper))
+}
+
+fn assemble(
+    problem: &MolarFilmProblem,
+    input: &MolarSpeciesInput,
+) -> Result<(ChainRates, Vec<f64>, Vec<f64>)> {
+    assemble_for_geometry(problem.geometry(), input, &input.profile, false)
+}
+
+fn evolve_species_refined(
+    refined_geometry: &FilmGeometry,
+    input: &MolarSpeciesInput,
+    seconds: f64,
+    control: &MolarTimeControl,
+) -> Result<MolarSpeciesEvolution> {
+    let profile = input.profile.refined_double()?;
+    let (rates, initial, upper) = assemble_for_geometry(refined_geometry, input, &profile, true)?;
+    let audit = integrate_molar_with_upper_bounds(
+        &rates,
+        &initial,
+        seconds,
+        &control.for_comparison()?,
+        &upper,
+    )?;
+    Ok(MolarSpeciesEvolution {
+        id: input.id.clone(),
+        audit,
+        cell_volume_m3: numeric(refined_geometry.cell_volume_m3(), "cell volume")?,
+        cells: refined_geometry.cells(),
+        grid_error: None,
+    })
 }
 
 // Use the same numerical applicability bound for exact initial declarations,
@@ -687,7 +903,7 @@ fn evolve_species(
     if *remaining == 0 && needs_steps {
         return Err(domain(
             "the molar scenario exhausted its shared attempt budget",
-            "Reduce the requested duration or grid; splitting a history does not reset its cumulative numerical work cap.",
+            &attempt_budget_advice(control.max_attempts()),
         ));
     }
     // Zero-time, empty and immobile species use no attempts. They remain
@@ -698,12 +914,14 @@ fn evolve_species(
         seconds,
         &control.with_attempts((*remaining).max(1))?,
         &upper,
-    )?;
+    )
+    .map_err(|error| with_attempt_budget_advice(error, control.max_attempts()))?;
     *remaining -= audit.attempted_steps();
     Ok(MolarSpeciesEvolution {
         id: input.id.clone(),
         audit,
         cell_volume_m3: numeric(problem.geometry().cell_volume_m3(), "cell volume")?,
         cells: problem.geometry().cells(),
+        grid_error: None,
     })
 }

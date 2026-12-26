@@ -3,7 +3,7 @@
 schema | fchem.molar-film.v1
 run | declared-hydrolysis-then-molar-extraction
 source | synthetic reaction-checkpoint to molar-film control
-geometry | 1 | 1/10000 | 16 | 300 | post-hydrolysis-fixed-film | explicitly supplied synthetic film area, thickness and state
+geometry | 1 | 1/10000 | 64 | 300 | post-hydrolysis-fixed-film | explicitly supplied synthetic film area, thickness and state
 fixed-domain | 1 | 1 | 1 | 0 | fixed current volume throughout this synthetic terminal segment
 duration | 3600
 control | 0.01 | 100 | 1e-9 | 1e-7 | 1e-14 | 1e-12 | 100000

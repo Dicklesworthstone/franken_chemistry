@@ -20,11 +20,36 @@
 use fchem_elements::{Refusal, RefusalCode, Result};
 
 const MAX_NODES: usize = 258;
+const MAX_REFINED_NODES: usize = 514;
 const MAX_ATTEMPTS: u32 = 100_000;
 const MAX_MASS_BALANCE_TOLERANCE: f64 = 1.0e-12;
 
 /// What helps if the balance does not close. The solver has tried shorter steps before it says so.
 pub(crate) const BALANCE_ADVICE: &str = "Raise the balance tolerance if it is below 1e-12. If that is not enough, use fewer cells or a shorter time.";
+
+/// Actionable advice when the attempt budget is exhausted (`fc-bd-001-lvzvy`).
+pub(crate) fn attempt_budget_advice(budget_cap: u32) -> String {
+    if budget_cap < MAX_ATTEMPTS {
+        format!(
+            "Use fewer cells, a shorter time, or more tries (up to a {MAX_ATTEMPTS}-attempt budget; this run allowed {budget_cap})."
+        )
+    } else {
+        format!(
+            "Use fewer cells or a shorter time; the attempt budget is already at its maximum of {MAX_ATTEMPTS}."
+        )
+    }
+}
+
+pub(crate) fn with_attempt_budget_advice(mut error: Refusal, budget_cap: u32) -> Refusal {
+    if error.reason.contains("exhausted")
+        && (error.reason.contains("attempts")
+            || error.reason.contains("work budget")
+            || error.reason.contains("attempt budget"))
+    {
+        error.next_actions = vec![attempt_budget_advice(budget_cap)];
+    }
+    error
+}
 
 fn refusal(reason: impl Into<String>) -> Refusal {
     Refusal::new(
@@ -46,9 +71,17 @@ pub struct ChainRates {
 
 impl ChainRates {
     pub fn new(forward: Vec<f64>, reverse: Vec<f64>) -> Result<Self> {
-        if forward.len() != reverse.len() || forward.len() >= MAX_NODES {
+        Self::build(forward, reverse, MAX_NODES)
+    }
+
+    pub(super) fn new_refined(forward: Vec<f64>, reverse: Vec<f64>) -> Result<Self> {
+        Self::build(forward, reverse, MAX_REFINED_NODES)
+    }
+
+    fn build(forward: Vec<f64>, reverse: Vec<f64>, max_nodes: usize) -> Result<Self> {
+        if forward.len() != reverse.len() || forward.len() >= max_nodes {
             return Err(refusal(format!(
-                "a finite chain requires equal rate-array lengths and 1 to {MAX_NODES} nodes"
+                "a finite chain requires equal rate-array lengths and 1 to {max_nodes} nodes"
             )));
         }
         if forward
@@ -307,6 +340,21 @@ impl MolarTimeControl {
             attempts,
         )
     }
+
+    /// For the run on twice as many cells that only checks the answer. More cells
+    /// need smaller first steps and more tries, and the user chose both limits
+    /// for the answer.
+    pub(super) fn for_comparison(&self) -> Result<Self> {
+        Self::new(
+            self.initial_step_s(),
+            self.max_step_s(),
+            self.min_step_s().min(1.0e-12),
+            self.relative_tolerance(),
+            self.absolute_tolerance_mol(),
+            self.amount_balance_relative_tolerance(),
+            MAX_ATTEMPTS,
+        )
+    }
 }
 
 /// Numerical chain amounts and transfers in mol, with the same conservative
@@ -520,6 +568,95 @@ fn cn_step(rates: &ChainRates, old: &[f64], step_s: f64) -> std::result::Result<
     })
 }
 
+/// Solve `(I - dt Q) m_new = m_old` (L-stable, unconditionally positive Backward Euler)
+/// with one conservative iterative refinement pass so masses and edge transfers close
+/// to the rounding of the masses. Used as a positivity-preserving damping fallback when
+/// Crank--Nicolson hits a negative right-hand side on a depleting stiff chain (`fc-bd-001-lvzvy`).
+fn be_step(rates: &ChainRates, old: &[f64], step_s: f64) -> std::result::Result<Step, Rejection> {
+    if step_s <= 0.0 || !step_s.is_finite() {
+        return Err(Rejection::NonFinite);
+    }
+    let n = rates.node_count();
+    let mut forward = Vec::with_capacity(n - 1);
+    let mut reverse = Vec::with_capacity(n - 1);
+    let mut diagonal = vec![1.0; n];
+    for edge in 0..n - 1 {
+        let f = step_s * rates.forward_s_inv[edge];
+        let r = step_s * rates.reverse_s_inv[edge];
+        if !f.is_finite() || !r.is_finite() {
+            return Err(Rejection::NonFinite);
+        }
+        forward.push(f);
+        reverse.push(r);
+        diagonal[edge] += f;
+        diagonal[edge + 1] += r;
+    }
+    if diagonal.iter().any(|x| !x.is_finite()) {
+        return Err(Rejection::NonFinite);
+    }
+    let mut factors = vec![0.0; n];
+    for node in 1..n {
+        factors[node] = forward[node - 1] / diagonal[node - 1];
+        diagonal[node] -= factors[node] * reverse[node - 1];
+        if !diagonal[node].is_finite() || diagonal[node] <= 0.0 {
+            return Err(Rejection::NonFinite);
+        }
+    }
+    let solve = |mut right: Vec<f64>| {
+        for node in 1..n {
+            right[node] += factors[node] * right[node - 1];
+        }
+        right[n - 1] /= diagonal[n - 1];
+        for node in (0..n - 1).rev() {
+            right[node] = (right[node] + reverse[node] * right[node + 1]) / diagonal[node];
+        }
+        right
+    };
+    let check = |mass: &[f64]| {
+        if mass.iter().any(|x| !x.is_finite()) {
+            return Err(Rejection::NonFinite);
+        }
+        if mass.iter().any(|x| *x < 0.0) {
+            return Err(Rejection::Positivity);
+        }
+        Ok(())
+    };
+    let mut mass = solve(old.to_vec());
+    check(&mass)?;
+    let mut edge_transfers = Vec::with_capacity(n - 1);
+    for edge in 0..n - 1 {
+        let transfer = forward[edge] * mass[edge] - reverse[edge] * mass[edge + 1];
+        if !transfer.is_finite() {
+            return Err(Rejection::NonFinite);
+        }
+        edge_transfers.push(transfer);
+    }
+    let shortfall = (0..n).map(|node| {
+        let incoming = if node > 0 {
+            edge_transfers[node - 1]
+        } else {
+            0.0
+        };
+        let outgoing = edge_transfers.get(node).copied().unwrap_or(0.0);
+        sum([old[node], -mass[node], incoming, -outgoing])
+    });
+    let correction = solve(shortfall.collect());
+    for (amount, more) in mass.iter_mut().zip(&correction) {
+        *amount += more;
+    }
+    check(&mass)?;
+    for (edge, transfer) in edge_transfers.iter_mut().enumerate() {
+        *transfer += forward[edge] * correction[edge] - reverse[edge] * correction[edge + 1];
+        if !transfer.is_finite() {
+            return Err(Rejection::NonFinite);
+        }
+    }
+    Ok(Step {
+        mass_kg: mass,
+        edge_transfers,
+    })
+}
+
 struct Trial {
     full: Step,
     first_half: Step,
@@ -543,6 +680,121 @@ fn trial(
         first_half,
         second_half,
     })
+}
+
+fn trial_be(
+    rates: &ChainRates,
+    old: &[f64],
+    step_s: f64,
+    upper_amount: Option<&[f64]>,
+) -> std::result::Result<Trial, Rejection> {
+    let full = be_step(rates, old, step_s)?;
+    check_upper_bounds(&full.mass_kg, upper_amount)?;
+    let first_half = be_step(rates, old, step_s * 0.5)?;
+    check_upper_bounds(&first_half.mass_kg, upper_amount)?;
+    let second_half = be_step(rates, &first_half.mass_kg, step_s * 0.5)?;
+    check_upper_bounds(&second_half.mass_kg, upper_amount)?;
+    Ok(Trial {
+        full,
+        first_half,
+        second_half,
+    })
+}
+
+struct EvaluatedTrial {
+    final_amount: Vec<f64>,
+    transfers: Vec<CompensatedSum>,
+    error_ratio: f64,
+    local_error: f64,
+    max_mass_residual: f64,
+    max_node_residual: f64,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn evaluate_trial(
+    rates: &ChainRates,
+    initial_amount: &[f64],
+    initial_total: f64,
+    current_amount: &[f64],
+    transfers: &[CompensatedSum],
+    candidate: Trial,
+    error_divisor: f64,
+    control: &TimeControl,
+) -> Result<std::result::Result<EvaluatedTrial, Rejection>> {
+    let mut error_ratio: f64 = 0.0;
+    let mut local_error = CompensatedSum::default();
+    for node in 0..rates.node_count() {
+        let estimate = (candidate.second_half.mass_kg[node] - candidate.full.mass_kg[node]).abs()
+            / error_divisor;
+        let scale = current_amount[node].max(candidate.second_half.mass_kg[node]);
+        let tolerance = control.absolute_tolerance + control.relative_tolerance * scale;
+        if !estimate.is_finite() || !tolerance.is_finite() || tolerance <= 0.0 {
+            return Err(refusal(
+                "the requested local-error scale exceeds the finite numerical domain",
+            ));
+        }
+        error_ratio = error_ratio.max(estimate / tolerance);
+        local_error.add(estimate);
+    }
+    if !local_error.value().is_finite() {
+        return Err(refusal(
+            "the local temporal-error estimate exceeds the finite numerical domain",
+        ));
+    }
+    if error_ratio > 1.0 {
+        return Ok(Err(Rejection::ErrorEstimate));
+    }
+    let mut max_mass_residual: f64 = 0.0;
+    for mass in [
+        &candidate.full.mass_kg,
+        &candidate.first_half.mass_kg,
+        &candidate.second_half.mass_kg,
+    ] {
+        let residual = mass_residual(mass, initial_total);
+        if !residual.is_finite() {
+            max_mass_residual = f64::INFINITY;
+            break;
+        }
+        max_mass_residual = max_mass_residual.max(residual);
+    }
+    let mut next_transfers = transfers.to_vec();
+    for (total, value) in next_transfers
+        .iter_mut()
+        .zip(&candidate.first_half.edge_transfers)
+    {
+        total.add(*value);
+    }
+    let first_node_residual = node_residual(
+        &candidate.first_half.mass_kg,
+        initial_amount,
+        &next_transfers,
+        initial_total,
+    );
+    for (total, value) in next_transfers
+        .iter_mut()
+        .zip(&candidate.second_half.edge_transfers)
+    {
+        total.add(*value);
+    }
+    let max_node_residual = first_node_residual.max(node_residual(
+        &candidate.second_half.mass_kg,
+        initial_amount,
+        &next_transfers,
+        initial_total,
+    ));
+    if max_mass_residual > control.balance_relative_tolerance
+        || max_node_residual > control.balance_relative_tolerance
+    {
+        return Ok(Err(Rejection::MassBalance));
+    }
+    Ok(Ok(EvaluatedTrial {
+        final_amount: candidate.second_half.mass_kg,
+        transfers: next_transfers,
+        error_ratio,
+        local_error: local_error.value(),
+        max_mass_residual,
+        max_node_residual,
+    }))
 }
 
 fn check_upper_bounds(
@@ -753,13 +1005,15 @@ fn integrate_inner(
     let mut next_step = control.initial_step_s;
     while result.elapsed_s < duration_s {
         if result.attempted_steps >= control.max_attempts {
-            return Err(refusal(format!(
+            let mut refused = refusal(format!(
                 "chain integration exhausted {} attempts at {:e} of {duration_s:e} s ({} accepted, {} rejected)",
                 control.max_attempts,
                 result.elapsed_s,
                 result.accepted_steps,
                 result.rejected_steps()
-            )));
+            ));
+            refused.next_actions = vec![attempt_budget_advice(control.max_attempts)];
+            return Err(refused);
         }
         let remaining = duration_s - result.elapsed_s;
         let step = next_step.min(control.max_step_s).min(remaining);
@@ -769,96 +1023,63 @@ fn integrate_inner(
             ));
         }
         result.attempted_steps += 1;
-        let candidate = match trial(rates, &result.final_amount, step, upper_amount) {
-            Ok(candidate) => candidate,
+        let evaluated = match trial(rates, &result.final_amount, step, upper_amount) {
+            Ok(candidate) => evaluate_trial(
+                rates,
+                initial_amount,
+                initial_total,
+                &result.final_amount,
+                &transfers,
+                candidate,
+                3.0,
+                control,
+            )?,
+            Err(Rejection::Positivity) if step * 0.5 >= control.min_step_s => {
+                // Fall back to L-stable two-half-step Backward Euler (order 1, divisor 1.0)
+                // when CN hits a negative RHS on a depleting stiff chain; accept only if it
+                // passes the same upper-bound, local-error, and mass/node-balance gates.
+                match trial_be(rates, &result.final_amount, step, upper_amount) {
+                    Ok(candidate) => match evaluate_trial(
+                        rates,
+                        initial_amount,
+                        initial_total,
+                        &result.final_amount,
+                        &transfers,
+                        candidate,
+                        1.0,
+                        control,
+                    )? {
+                        Ok(accepted) => Ok(accepted),
+                        Err(_) => Err(Rejection::Positivity),
+                    },
+                    Err(_) => Err(Rejection::Positivity),
+                }
+            }
+            Err(rejection) => Err(rejection),
+        };
+        let accepted = match evaluated {
+            Ok(accepted) => accepted,
             Err(rejection) => {
                 next_step = smaller_step(&mut result, step, control, rejection)?;
                 continue;
             }
         };
-        let mut error_ratio: f64 = 0.0;
-        let mut local_error = CompensatedSum::default();
-        for node in 0..rates.node_count() {
-            let estimate =
-                (candidate.second_half.mass_kg[node] - candidate.full.mass_kg[node]).abs() / 3.0;
-            let scale = result.final_amount[node].max(candidate.second_half.mass_kg[node]);
-            let tolerance = control.absolute_tolerance + control.relative_tolerance * scale;
-            if !estimate.is_finite() || !tolerance.is_finite() || tolerance <= 0.0 {
-                return Err(refusal(
-                    "the requested local-error scale exceeds the finite numerical domain",
-                ));
-            }
-            error_ratio = error_ratio.max(estimate / tolerance);
-            local_error.add(estimate);
-        }
-        if !local_error.value().is_finite() {
-            return Err(refusal(
-                "the local temporal-error estimate exceeds the finite numerical domain",
-            ));
-        }
-        if error_ratio > 1.0 {
-            next_step = smaller_step(&mut result, step, control, Rejection::ErrorEstimate)?;
-            continue;
-        }
-        let mut max_mass_residual: f64 = 0.0;
-        for mass in [
-            &candidate.full.mass_kg,
-            &candidate.first_half.mass_kg,
-            &candidate.second_half.mass_kg,
-        ] {
-            let residual = mass_residual(mass, initial_total);
-            if !residual.is_finite() {
-                max_mass_residual = f64::INFINITY;
-                break;
-            }
-            max_mass_residual = max_mass_residual.max(residual);
-        }
-        let mut next_transfers = transfers.clone();
-        for (total, value) in next_transfers
-            .iter_mut()
-            .zip(&candidate.first_half.edge_transfers)
-        {
-            total.add(*value);
-        }
-        let first_node_residual = node_residual(
-            &candidate.first_half.mass_kg,
-            initial_amount,
-            &next_transfers,
-            initial_total,
-        );
-        for (total, value) in next_transfers
-            .iter_mut()
-            .zip(&candidate.second_half.edge_transfers)
-        {
-            total.add(*value);
-        }
-        let max_node_residual = first_node_residual.max(node_residual(
-            &candidate.second_half.mass_kg,
-            initial_amount,
-            &next_transfers,
-            initial_total,
-        ));
-        if max_mass_residual > control.balance_relative_tolerance
-            || max_node_residual > control.balance_relative_tolerance
-        {
-            next_step = smaller_step(&mut result, step, control, Rejection::MassBalance)?;
-            continue;
-        }
-        local_error_sum.add(local_error.value());
+        local_error_sum.add(accepted.local_error);
         if !local_error_sum.value().is_finite() {
             return Err(refusal(
                 "the accumulated local temporal-error estimate exceeds the finite numerical domain",
             ));
         }
-        transfers = next_transfers;
-        result.final_amount = candidate.second_half.mass_kg;
+        transfers = accepted.transfers;
+        result.final_amount = accepted.final_amount;
         result.accepted_steps += 1;
         result.maximum_accepted_step_s = result.maximum_accepted_step_s.max(step);
-        result.max_balance_relative_error =
-            result.max_balance_relative_error.max(max_mass_residual);
+        result.max_balance_relative_error = result
+            .max_balance_relative_error
+            .max(accepted.max_mass_residual);
         result.max_node_balance_relative_error = result
             .max_node_balance_relative_error
-            .max(max_node_residual);
+            .max(accepted.max_node_residual);
         // A final subtraction is exact when the clock is close to the endpoint;
         // bind the accepted final remainder to that declared finite endpoint.
         result.elapsed_s = if step == remaining {
@@ -868,7 +1089,7 @@ fn integrate_inner(
         };
         // Halving on rejection and at most doubling after a small estimate avoid
         // platform-dependent powers in the adaptive controller.
-        next_step = if error_ratio < 0.125 {
+        next_step = if accepted.error_ratio < 0.125 {
             if step >= control.max_step_s * 0.5 {
                 control.max_step_s
             } else {

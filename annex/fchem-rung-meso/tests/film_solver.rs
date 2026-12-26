@@ -316,6 +316,102 @@ fn numerical_controls_and_exhausted_budgets_refuse_without_a_partial_result() {
     assert!(error.reason.contains("negative CN"));
 }
 
+/// Independent cosine series for the retained fraction of a uniform slab with
+/// a sealed face and a perfect sink at the opposite face (`fc-bd-001-lvzvy`).
+fn slab_sink_retained_fraction(fourier: f64) -> f64 {
+    let pi = std::f64::consts::PI;
+    (0..200_u32)
+        .map(|m| {
+            let odd = 2.0 * f64::from(m) + 1.0;
+            let p = odd * 0.5 * pi;
+            8.0 / (pi * pi * odd * odd) * (-p * p * fourier).exp()
+        })
+        .sum()
+}
+
+/// A 50 µm film on 32 cells with D = 1e-12 m²/s emptying into a perfect sink
+/// for 30 days finishes well within 100,000 tries, matches the analytical
+/// series early on, keeps every cell nonnegative, and closes balances to 1e-12.
+#[test]
+fn a_fast_film_emptying_into_a_perfect_sink_finishes_within_100000_tries() {
+    let cells = 32;
+    let thickness_m = 5.0e-5_f64;
+    let d_m2_s = 1.0e-12_f64;
+    let inside = d_m2_s / (thickness_m / cells as f64).powi(2);
+    let mut forward = vec![inside; cells];
+    let mut reverse = vec![inside; cells];
+    forward[cells - 1] = 2.0 * inside;
+    reverse[cells - 1] = 0.0;
+    let rates = ChainRates::new(forward, reverse).unwrap();
+    let mut initial = vec![1.0 / cells as f64; cells];
+    initial.push(0.0);
+    let control =
+        TimeControl::new(1.0, 43_200.0, 1.0e-3, 1.0e-6, 1.0e-12, 1.0e-12, 100_000).unwrap();
+
+    for early_s in [200.0, 1_000.0] {
+        let early = integrate(&rates, &initial, early_s, &control).unwrap();
+        let (sink, film) = early.final_mass_kg().split_last().unwrap();
+        let film_sum: f64 = film.iter().sum();
+        let fourier = d_m2_s * early_s / (thickness_m * thickness_m);
+        let expected_film = slab_sink_retained_fraction(fourier);
+        assert!(
+            (film_sum - expected_film).abs() < 1.0e-3,
+            "t={early_s}s: film={film_sum} expected={expected_film}"
+        );
+        assert!(
+            (sink - (1.0 - expected_film)).abs() < 1.0e-3,
+            "t={early_s}s: sink={sink} expected={}",
+            1.0 - expected_film
+        );
+        assert!(early.max_mass_balance_relative_error() <= 1.0e-12);
+        assert!(early.max_node_balance_relative_error() <= 1.0e-12);
+    }
+
+    let thirty_days = integrate(&rates, &initial, 30.0 * 86_400.0, &control).unwrap();
+    assert!(
+        thirty_days.attempted_steps() <= 100_000,
+        "used {} attempts",
+        thirty_days.attempted_steps()
+    );
+    assert!(thirty_days.final_mass_kg().iter().all(|m| *m >= 0.0));
+    let (sink, film) = thirty_days.final_mass_kg().split_last().unwrap();
+    let film_sum: f64 = film.iter().sum();
+    assert!(film_sum < 1.0e-12, "film still holds {film_sum}");
+    assert!((sink - 1.0).abs() < 1.0e-12, "sink holds {sink}");
+    assert!(
+        thirty_days.max_mass_balance_relative_error() <= 1.0e-12,
+        "mass balance {}",
+        thirty_days.max_mass_balance_relative_error()
+    );
+    assert!(
+        thirty_days.max_node_balance_relative_error() <= 1.0e-12,
+        "node balance {}",
+        thirty_days.max_node_balance_relative_error()
+    );
+}
+
+#[test]
+fn exhausted_attempt_advice_matches_whether_the_limit_is_reached() {
+    let rates = ChainRates::new(vec![1.0], vec![0.0]).unwrap();
+    let below_cap = TimeControl::new(0.001, 0.001, 1.0e-12, 1.0, 1.0, 1.0e-12, 10).unwrap();
+    let err_below = integrate(&rates, &[1.0, 0.0], 1.0, &below_cap).unwrap_err();
+    assert_eq!(err_below.code, RefusalCode::NetworkDomain);
+    let advice_below = &err_below.next_actions[0];
+    assert!(advice_below.contains("fewer cells"), "{advice_below}");
+    assert!(advice_below.contains("shorter time"), "{advice_below}");
+    assert!(advice_below.contains("more tries"), "{advice_below}");
+    assert!(advice_below.contains("100000"), "{advice_below}");
+
+    let at_cap = TimeControl::new(0.001, 0.001, 1.0e-12, 1.0, 1.0, 1.0e-12, 100_000).unwrap();
+    let err_at_cap = integrate(&rates, &[1.0, 0.0], 1_000.0, &at_cap).unwrap_err();
+    assert_eq!(err_at_cap.code, RefusalCode::NetworkDomain);
+    let advice_at_cap = &err_at_cap.next_actions[0];
+    assert!(advice_at_cap.contains("fewer cells"), "{advice_at_cap}");
+    assert!(advice_at_cap.contains("shorter time"), "{advice_at_cap}");
+    assert!(advice_at_cap.contains("100000"), "{advice_at_cap}");
+    assert!(!advice_at_cap.contains("more tries"), "{advice_at_cap}");
+}
+
 fn seeded_next(seed: &mut u64) -> u64 {
     // Fixed xorshift64* generator, seed retained in every failing assertion.
     *seed ^= *seed >> 12;

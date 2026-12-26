@@ -338,3 +338,44 @@ fn molar_absolute_tolerance_and_attempt_budget_are_explicit() {
     assert!(evolve_molar(&model, q("10"), &control).is_err());
     assert!(evolve_molar(&model, q("-1"), &control).is_err());
 }
+
+/// The comparison on twice as many cells needs more tries than the answer itself. They do not count against the limit.
+#[test]
+fn a_limit_that_is_enough_for_the_answer_is_enough_for_its_grid_error() {
+    let film = |cells| {
+        problem(
+            cells,
+            vec![species(
+                MolarProfile::Uniform { total_mol: q("1") },
+                "1",
+                sealed(),
+                partition("1", "0", "1"),
+            )],
+        )
+    };
+    let ask = |cells, first_step, smallest_step, limit| {
+        let control =
+            MolarTimeControl::new(first_step, 0.2, smallest_step, 1e-8, 1e-12, 1e-12, limit)
+                .unwrap();
+        evolve_molar(&film(cells), q("1"), &control)
+    };
+    let run = |cells, limit| ask(cells, 0.001, 1e-12, limit);
+    let tries = |cells| {
+        let done = run(cells, 100_000).unwrap();
+        done.species()[0].audit().attempted_steps()
+    };
+    let (declared, doubled) = (tries(8), tries(16));
+    assert!(
+        doubled > declared,
+        "{doubled} tries on 16 cells, {declared} on 8"
+    );
+    let done = run(8, declared).unwrap();
+    assert_eq!(done.species()[0].grid_error().unwrap().refined_cells(), 16);
+    assert!(run(8, declared - 1).is_err());
+
+    // The same for the smallest step: 16 cells need a smaller first one than 8.
+    let refused = ask(16, 1e-5, 1e-5, 100_000).unwrap_err();
+    assert!(refused.reason.contains("cannot reduce step"), "{refused:?}");
+    let done = ask(8, 1e-5, 1e-5, 100_000).unwrap();
+    assert_eq!(done.species()[0].grid_error().unwrap().refined_cells(), 16);
+}

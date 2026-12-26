@@ -183,8 +183,13 @@ const MIGRATE_HISTORY: Explicits = Explicits {
     population: "the one batch the recipe describes, all of it in one film",
     protocol: "a declared conversion, and for each loose substance one chosen mass and diffusion coefficient; none of them measured",
     regime: "equal reactivity, random A-B bonds, no loops; an even film that neither swells nor reacts, and the declared surroundings on both faces",
-    uncertainty: "the history follows one chosen case, and the ranges from the recipe stand beside it; the errors of the time steps are estimated, those of the grid and of the models are not",
+    uncertainty: "the history follows one chosen case, and the ranges from the recipe stand beside it; local time-step errors and a 2N Richardson spatial grid-error estimate are reported, while the error of the physical model is not estimated",
     stopping_policy: ONCE,
+};
+
+const MIGRATE_FILM: Explicits = Explicits {
+    uncertainty: "exact balances for the ledger; local time-error and 2N Richardson spatial grid-error estimates plus the fixed-domain kinematic floor for film transport; the error of the physical model is not estimated",
+    ..MIGRATE
 };
 
 const CORPUS: Explicits = Explicits {
@@ -1129,13 +1134,19 @@ pub const VERBS: &[Verb] = &[
         stdin: true,
         shows: &[
             "history.result.elapsed",
-            "history.result.species[id, film_mass_kg, substrate_mass_kg, top_mass_kg, wiped_mass_kg, retired_mass_kg]",
+            "history.result.grid_resolved",
+            "history.result.grid_warnings",
+            "history.result.species[id, film_mass_kg, substrate_mass_kg, top_mass_kg, grid_error_estimate.top_error_kg, grid_error_estimate.resolved, wiped_mass_kg, retired_mass_kg]",
             "initial.film_transport.result.duration",
             "initial.film_density",
-            "initial.film_transport.result.species[id, film_mass_kg, substrate_mass_kg, top_mass_kg]",
+            "initial.film_transport.result.grid_resolved",
+            "initial.film_transport.result.grid_warnings",
+            "initial.film_transport.result.species[id, film_mass_kg, substrate_mass_kg, top_mass_kg, grid_error_estimate.top_error_kg, grid_error_estimate.resolved]",
             "film_transport.result.duration",
             "film_density",
-            "film_transport.result.species[id, film_mass_kg, substrate_mass_kg, top_mass_kg]",
+            "film_transport.result.grid_resolved",
+            "film_transport.result.grid_warnings",
+            "film_transport.result.species[id, film_mass_kg, substrate_mass_kg, top_mass_kg, grid_error_estimate.top_error_kg, grid_error_estimate.resolved]",
         ],
         run: c::migrate_recipe_history,
         residuals: None,
@@ -1166,7 +1177,7 @@ pub const VERBS: &[Verb] = &[
         summary: "Carry a booked inventory through a film into its surroundings",
         example: &["--ledger", LEDGER_FILE, "--transport", TRANSPORT_FILE],
         class: ClaimClass::Estimated,
-        explicits: MIGRATE,
+        explicits: MIGRATE_FILM,
         stamp: p::MIGRATE,
         schema: include_str!("../schemas/migrate-film.schema.json"),
         files: &[FileArg::After("--ledger", 1), FileArg::After("--transport", 1)],
@@ -1175,7 +1186,9 @@ pub const VERBS: &[Verb] = &[
             // One exposure ends with a film record. A history ends with a history record, and the film record comes before it.
             "records.last.payload.duration_s",
             "records.last.payload.elapsed_s",
-            "records.last.payload.species[id, selected_d_m2_s, top.kind, top.reservoir, active_top.kind, bulk_mol, substrate_mol, top_mol, wiped_by_face_mol, retired_by_face_mol]",
+            "records.last.payload.grid_resolved",
+            "records.last.payload.grid_warnings",
+            "records.last.payload.species[id, selected_d_m2_s, top.kind, top.reservoir, active_top.kind, bulk_mol, substrate_mol, top_mol, grid_error_estimate.top_error_mol, grid_error_estimate.resolved, wiped_by_face_mol, retired_by_face_mol]",
             "records.last.payload.retained",
             "records.last-1.payload.retained",
             "records.last.payload.numerical_species_balance",

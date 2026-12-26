@@ -299,6 +299,8 @@
               "max_attempts": {"type": ["number", "null"]}
              }
             },
+            "grid_resolved": {"type": ["boolean", "null"]},
+            "grid_warnings": {"type": ["array", "null"], "items": {"type": "string"}},
             "species": {
              "type": ["array", "null"],
              "items": {
@@ -356,6 +358,21 @@
                "substrate_mol": {"type": ["number", "null"]},
                "top_mol": {"type": ["number", "null"]},
                "face_net_transfers_mol": {"type": ["array", "null"], "items": {"type": "number"}},
+               "grid_error_estimate": {
+                "type": ["object", "null"],
+                "properties": {
+                 "method": {"type": ["string", "null"]},
+                 "refined_cells": {"type": ["number", "null"]},
+                 "bulk_error_mol": {"type": ["number", "null"]},
+                 "substrate_error_mol": {"type": ["number", "null"]},
+                 "top_error_mol": {"type": ["number", "null"]},
+                 "face_net_transfer_errors_mol": {"type": ["array", "null"], "items": {"type": "number"}},
+                 "relative_transfer_error": {"type": ["number", "null"]},
+                 "diffusion_length_cells": {"type": ["number", "null"]},
+                 "resolved": {"type": ["boolean", "null"]},
+                 "recommended_cells": {"type": ["number", "null"]}
+                }
+               },
                "numerical_audit": {
                 "type": ["object", "null"],
                 "properties": {

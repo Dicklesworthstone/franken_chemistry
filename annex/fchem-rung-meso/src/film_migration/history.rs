@@ -10,10 +10,17 @@ use std::collections::BTreeMap;
 use fchem_elements::{Rational, Result};
 
 use super::model::{
-    FilmBoundary, FilmProblem, FilmReservoir, RetainedBoundaryConditions, TransportPhase,
+    FilmBoundary, FilmGeometry, FilmProblem, FilmReservoir, RetainedBoundaryConditions,
+    TransportPhase,
 };
-use super::run::{FilmEvolution, SpeciesEvolution, assemble, evolve_species, numeric};
-use super::solver::{BALANCE_ADVICE, CompensatedSum, TimeControl, sum};
+use super::run::{
+    FilmEvolution, FilmGridError, SpeciesEvolution, assemble, assemble_for_geometry,
+    compute_grid_error, evolve_species, evolve_species_refined, numeric,
+};
+use super::solver::{
+    BALANCE_ADVICE, ChainEvolution, CompensatedSum, TimeControl, attempt_budget_advice, sum,
+    with_attempt_budget_advice,
+};
 use crate::domain;
 use crate::migration::{Face, text_present};
 
@@ -31,11 +38,70 @@ pub struct HistorySpecies {
     retired_by_face_kg: [CompensatedSum; 2],
     introduced_by_face_kg: [CompensatedSum; 2],
     initial_accounted_mass_kg: f64,
+    grid_error: FilmGridError,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct RefinedHistorySpecies {
+    current_mass_kg: Vec<f64>,
+    edge_transfers_kg: Vec<CompensatedSum>,
+    wiped_by_face_kg: [CompensatedSum; 2],
+    retired_by_face_kg: [CompensatedSum; 2],
+    introduced_by_face_kg: [CompensatedSum; 2],
+    epoch_dt_d_m2: f64,
+    min_epoch_dt_d_m2: Option<f64>,
+}
+
+impl RefinedHistorySpecies {
+    fn bulk_mass_kg(&self) -> f64 {
+        sum(self.current_mass_kg[1..self.current_mass_kg.len() - 1]
+            .iter()
+            .copied())
+    }
+    fn substrate_mass_kg(&self) -> f64 {
+        self.current_mass_kg[0]
+    }
+    fn top_mass_kg(&self) -> f64 {
+        self.current_mass_kg[self.current_mass_kg.len() - 1]
+    }
+    fn wiped_mass_kg(&self) -> f64 {
+        sum(self.wiped_by_face_kg.map(CompensatedSum::value))
+    }
+    fn retired_mass_kg(&self) -> f64 {
+        sum(self.retired_by_face_kg.map(CompensatedSum::value))
+    }
+    fn face_net_transfers_kg(&self) -> [f64; 2] {
+        [
+            -self.edge_transfers_kg[0].value(),
+            self.edge_transfers_kg[self.edge_transfers_kg.len() - 1].value(),
+        ]
+    }
+    fn finalize_epoch(&mut self) {
+        if self.epoch_dt_d_m2 > 0.0 {
+            self.min_epoch_dt_d_m2 = Some(
+                self.min_epoch_dt_d_m2
+                    .map_or(self.epoch_dt_d_m2, |prev| prev.min(self.epoch_dt_d_m2)),
+            );
+            self.epoch_dt_d_m2 = 0.0;
+        }
+    }
+    fn min_dt_d_m2(&self) -> Option<f64> {
+        let current = (self.epoch_dt_d_m2 > 0.0).then_some(self.epoch_dt_d_m2);
+        match (self.min_epoch_dt_d_m2, current) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (Some(a), None) => Some(a),
+            (None, Some(b)) => Some(b),
+            (None, None) => None,
+        }
+    }
 }
 
 impl HistorySpecies {
     pub fn id(&self) -> &str {
         &self.id
+    }
+    pub fn grid_error(&self) -> &FilmGridError {
+        &self.grid_error
     }
     pub fn cell_masses_kg(&self) -> &[f64] {
         &self.current_mass_kg[1..self.current_mass_kg.len() - 1]
@@ -311,8 +377,10 @@ pub enum FilmEvent {
 pub struct FilmHistory {
     problem: FilmProblem,
     active_problem: FilmProblem,
+    refined_geometry: FilmGeometry,
     elapsed_s: Rational,
     species: Vec<HistorySpecies>,
+    refined_species: Vec<RefinedHistorySpecies>,
     events: Vec<FilmEvent>,
     attempted_steps: u32,
     mass_balance_relative_tolerance: f64,
@@ -322,28 +390,57 @@ pub struct FilmHistory {
 
 impl FilmHistory {
     pub fn new(problem: &FilmProblem) -> Result<Self> {
-        let species = problem
-            .species()
-            .iter()
-            .map(|species| {
-                let (_, initial, _) = assemble(problem, species)?;
-                Ok(HistorySpecies {
-                    id: species.id().to_owned(),
-                    original_mass_kg: initial.clone(),
-                    initial_accounted_mass_kg: sum(initial.iter().copied()),
-                    edge_transfers_kg: vec![CompensatedSum::default(); initial.len() - 1],
-                    current_mass_kg: initial,
-                    wiped_by_face_kg: [CompensatedSum::default(); 2],
-                    retired_by_face_kg: [CompensatedSum::default(); 2],
-                    introduced_by_face_kg: [CompensatedSum::default(); 2],
-                })
-            })
-            .collect::<Result<Vec<_>>>()?;
+        let refined_geometry = problem.geometry().refined_double()?;
+        let refined_cells = refined_geometry.cells();
+        let mut species = Vec::with_capacity(problem.species().len());
+        let mut refined_species = Vec::with_capacity(problem.species().len());
+        for decl in problem.species() {
+            let (_, initial, _) = assemble(problem, decl)?;
+            let (_, refined_initial, _) = assemble_for_geometry(&refined_geometry, decl, true)?;
+            let grid_error = compute_grid_error(
+                problem.geometry(),
+                refined_cells,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                0.0,
+                [0.0, 0.0],
+                [0.0, 0.0],
+                0.0,
+                0.0,
+                None,
+                true,
+            )?;
+            species.push(HistorySpecies {
+                id: decl.id().to_owned(),
+                original_mass_kg: initial.clone(),
+                initial_accounted_mass_kg: sum(initial.iter().copied()),
+                edge_transfers_kg: vec![CompensatedSum::default(); initial.len() - 1],
+                current_mass_kg: initial,
+                wiped_by_face_kg: [CompensatedSum::default(); 2],
+                retired_by_face_kg: [CompensatedSum::default(); 2],
+                introduced_by_face_kg: [CompensatedSum::default(); 2],
+                grid_error,
+            });
+            refined_species.push(RefinedHistorySpecies {
+                edge_transfers_kg: vec![CompensatedSum::default(); refined_initial.len() - 1],
+                current_mass_kg: refined_initial,
+                wiped_by_face_kg: [CompensatedSum::default(); 2],
+                retired_by_face_kg: [CompensatedSum::default(); 2],
+                introduced_by_face_kg: [CompensatedSum::default(); 2],
+                epoch_dt_d_m2: 0.0,
+                min_epoch_dt_d_m2: None,
+            });
+        }
         Ok(Self {
             problem: problem.clone(),
             active_problem: problem.clone(),
+            refined_geometry,
             elapsed_s: Rational::ZERO,
             species,
+            refined_species,
             events: vec![],
             attempted_steps: 0,
             mass_balance_relative_tolerance: 1.0e-12,
@@ -358,12 +455,38 @@ impl FilmHistory {
         let mut result = Self::new(evolution.problem())?;
         result.mass_balance_relative_tolerance =
             evolution.control().mass_balance_relative_tolerance();
+        let seconds = numeric(evolution.duration_s(), "initial evolution duration")?;
+        let mut refined_results = Vec::with_capacity(evolution.species().len());
+        for (species_result, decl) in evolution
+            .species()
+            .iter()
+            .zip(evolution.problem().species())
+        {
+            let refined = match species_result.refined_audit() {
+                Some(audit) => audit.clone(),
+                None => evolve_species_refined(
+                    &result.refined_geometry,
+                    decl,
+                    None,
+                    seconds,
+                    evolution.control(),
+                )?,
+            };
+            refined_results.push(refined);
+        }
         result.accept_advance(
             evolution.duration_s(),
             evolution.control(),
             evolution.species().to_vec(),
+            refined_results,
         )?;
         Ok(result)
+    }
+
+    pub fn grid_resolved(&self) -> bool {
+        self.species
+            .iter()
+            .all(|species| species.grid_error().resolved())
     }
 
     pub fn problem(&self) -> &FilmProblem {
@@ -443,23 +566,77 @@ impl FilmHistory {
         self.elapsed_s.checked_add(duration_s)?;
         let seconds = numeric(duration_s, "history segment duration")?;
         let mut remaining = attempt_budget.min(MAX_HISTORY_ATTEMPTS - self.attempted_steps);
+        let advice_cap = self.attempted_steps.saturating_add(remaining);
         let mut results = Vec::with_capacity(self.species.len());
         for (declaration, state) in self.active_problem.species().iter().zip(&self.species) {
-            results.push(evolve_species(
-                &self.active_problem,
+            results.push(
+                evolve_species(
+                    &self.active_problem,
+                    declaration,
+                    Some(&state.current_mass_kg),
+                    seconds,
+                    control,
+                    &mut remaining,
+                )
+                .map_err(|error| with_attempt_budget_advice(error, advice_cap))?,
+            );
+        }
+        let mut refined_results = Vec::with_capacity(self.species.len());
+        for (declaration, refined_state) in self
+            .active_problem
+            .species()
+            .iter()
+            .zip(&self.refined_species)
+        {
+            refined_results.push(evolve_species_refined(
+                &self.refined_geometry,
                 declaration,
-                Some(&state.current_mass_kg),
+                Some(&refined_state.current_mass_kg),
                 seconds,
                 control,
-                &mut remaining,
             )?);
         }
         let mut next = self.clone();
         next.mass_balance_relative_tolerance = next
             .mass_balance_relative_tolerance
             .min(control.mass_balance_relative_tolerance());
-        next.accept_advance(duration_s, control, results)?;
+        next.accept_advance(duration_s, control, results, refined_results)?;
         Ok(next)
+    }
+
+    fn refresh_grid_errors(&mut self) -> Result<()> {
+        let geometry = self.active_problem.geometry();
+        let refined_cells = self.refined_geometry.cells();
+        for (state, refined) in self.species.iter_mut().zip(&self.refined_species) {
+            let extra_diff = (refined.wiped_mass_kg() - state.wiped_mass_kg())
+                .abs()
+                .max((refined.retired_mass_kg() - state.retired_mass_kg()).abs())
+                .max((refined.top_mass_kg() - state.top_mass_kg()).abs())
+                .max((refined.substrate_mass_kg() - state.substrate_mass_kg()).abs());
+            let extra_scale = refined
+                .wiped_mass_kg()
+                .max(refined.retired_mass_kg())
+                .max(refined.top_mass_kg())
+                .max(refined.substrate_mass_kg());
+            let min_dt_d = refined.min_dt_d_m2();
+            state.grid_error = compute_grid_error(
+                geometry,
+                refined_cells,
+                sum(state.cell_masses_kg().iter().copied()),
+                refined.bulk_mass_kg(),
+                state.substrate_mass_kg(),
+                refined.substrate_mass_kg(),
+                state.top_mass_kg(),
+                refined.top_mass_kg(),
+                state.face_net_transfers_kg(),
+                refined.face_net_transfers_kg(),
+                extra_diff,
+                extra_scale,
+                min_dt_d,
+                min_dt_d.is_none(),
+            )?;
+        }
+        Ok(())
     }
 
     fn accept_advance(
@@ -467,9 +644,17 @@ impl FilmHistory {
         duration_s: Rational,
         control: &TimeControl,
         results: Vec<SpeciesEvolution>,
+        refined_results: Vec<ChainEvolution>,
     ) -> Result<()> {
         self.check_event_budget()?;
-        for (state, result) in self.species.iter_mut().zip(&results) {
+        let seconds = numeric(duration_s, "history segment duration")?;
+        for (((state, refined_state), (result, refined_audit)), decl) in self
+            .species
+            .iter_mut()
+            .zip(&mut self.refined_species)
+            .zip(results.iter().zip(&refined_results))
+            .zip(self.active_problem.species())
+        {
             let audit = result.audit();
             if result.id() != state.id || audit.initial_mass_kg() != state.current_mass_kg {
                 return Err(domain(
@@ -502,6 +687,18 @@ impl FilmHistory {
                 cumulative.add(*transfer);
             }
             state.current_mass_kg = audit.final_mass_kg().to_vec();
+            for (cumulative, transfer) in refined_state
+                .edge_transfers_kg
+                .iter_mut()
+                .zip(refined_audit.edge_transfers_kg())
+            {
+                cumulative.add(*transfer);
+            }
+            refined_state.current_mass_kg = refined_audit.final_mass_kg().to_vec();
+            let d_m2_s = numeric(decl.selection().diffusivity_m2_s, "species diffusivity")?;
+            if d_m2_s > 0.0 && seconds > 0.0 {
+                refined_state.epoch_dt_d_m2 += d_m2_s * seconds;
+            }
             self.attempted_steps = self
                 .attempted_steps
                 .checked_add(audit.attempted_steps())
@@ -515,9 +712,10 @@ impl FilmHistory {
         if self.attempted_steps > MAX_HISTORY_ATTEMPTS {
             return Err(domain(
                 "the finite-film history exhausted its cumulative 100000-attempt budget",
-                "Reduce the history duration or grid; splitting into segments does not reset the work cap.",
+                &attempt_budget_advice(MAX_HISTORY_ATTEMPTS),
             ));
         }
+        self.refresh_grid_errors()?;
         self.audit()?;
         self.events.push(FilmEvent::Advance(FilmAdvance {
             start_time_s: self.elapsed_s,
@@ -583,7 +781,12 @@ impl FilmHistory {
         }
         let mut next = self.clone();
         let mut removed_by_species_kg = BTreeMap::new();
-        for state in &mut next.species {
+        for ((state, refined_state), decl) in next
+            .species
+            .iter_mut()
+            .zip(&mut next.refined_species)
+            .zip(self.active_problem.species())
+        {
             let node = if face_index == 0 {
                 0
             } else {
@@ -593,7 +796,25 @@ impl FilmHistory {
             state.current_mass_kg[node] = remaining;
             state.wiped_by_face_kg[face_index].add(removed);
             removed_by_species_kg.insert(state.id.clone(), removed);
+
+            let refined_node = if face_index == 0 {
+                0
+            } else {
+                refined_state.current_mass_kg.len() - 1
+            };
+            let (refined_remaining, refined_removed) =
+                split_replacement(refined_state.current_mass_kg[refined_node], fraction)?;
+            refined_state.current_mass_kg[refined_node] = refined_remaining;
+            refined_state.wiped_by_face_kg[face_index].add(refined_removed);
+            let boundary = match face {
+                Face::Substrate => &decl.selection().substrate,
+                Face::Top => &decl.selection().top,
+            };
+            if !fraction.is_zero() && !matches!(boundary, FilmBoundary::Sealed { .. }) {
+                refined_state.finalize_epoch();
+            }
         }
+        next.refresh_grid_errors()?;
         next.audit()?;
         next.events
             .push(FilmEvent::ReceiverReplacement(ReceiverReplacement {
@@ -656,7 +877,7 @@ impl FilmHistory {
         };
         let mut next = self.clone();
         let mut retired_by_species_kg = BTreeMap::new();
-        for state in &mut next.species {
+        for (state, refined_state) in next.species.iter_mut().zip(&mut next.refined_species) {
             let node = if face_index == 0 {
                 0
             } else {
@@ -671,8 +892,20 @@ impl FilmHistory {
             state.introduced_by_face_kg[face_index].add(new_mass);
             state.current_mass_kg[node] = new_mass;
             retired_by_species_kg.insert(state.id.clone(), old_mass);
+
+            let refined_node = if face_index == 0 {
+                0
+            } else {
+                refined_state.current_mass_kg.len() - 1
+            };
+            let refined_old = refined_state.current_mass_kg[refined_node];
+            refined_state.retired_by_face_kg[face_index].add(refined_old);
+            refined_state.introduced_by_face_kg[face_index].add(new_mass);
+            refined_state.current_mass_kg[refined_node] = new_mass;
+            refined_state.finalize_epoch();
         }
         next.active_problem = active_problem;
+        next.refresh_grid_errors()?;
         next.audit()?;
         next.events.push(FilmEvent::BoundaryChange(BoundaryChange {
             time_s: self.elapsed_s,
