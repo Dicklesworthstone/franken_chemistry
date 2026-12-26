@@ -10,6 +10,7 @@ use fchem_durability::tack_documents::panel::{
     MAX_PANEL_BYTES, OpenVisit, PanelAnswer, PanelDocuments,
 };
 use fchem_durability::tack_documents::{MAX_DOCUMENT_BYTES, Withdrawal};
+use fchem_durability::tack_panel::TackEndpoint;
 use fchem_durability::{ProbeTackMethod, ProbeTackTrace, TackTraceOrigin};
 use fchem_elements::codec::document_hash;
 use fchem_elements::{Rational, RationalInterval, Refusal};
@@ -95,6 +96,117 @@ fn rounding_helps(refusal: Refusal) -> Refused {
     refused
 }
 
+/// Noise alone stays below this many times its own scatter, even in a trace with the most samples.
+const ABOVE_NOISE: f64 = 5.0;
+/// With fewer samples, their scatter is not known well enough.
+const FEWEST: usize = 20;
+
+/// The standard deviation of the force from one sample to the next. It is taken from the bends between three neighbours, so
+/// a steady rise or fall does not count, and from their median, so a few steep places do not either. Noise that lasts for
+/// many samples is not seen.
+fn scatter(force: &[f64]) -> Option<f64> {
+    if force.len() < FEWEST {
+        return None;
+    }
+    let bends = force.windows(3).map(|f| (f[0] - 2.0 * f[1] + f[2]).abs());
+    let mut bends: Vec<f64> = bends.collect();
+    bends.sort_by(f64::total_cmp);
+    // Half of all normally distributed values lie within 0.6745 standard deviations, and a bend has 1 + 4 + 1 variances.
+    Some(bends[bends.len() / 2] / (0.6745 * 6_f64.sqrt()))
+}
+
+/// Work that was added after the force was first back at the baseline, in percent of all work. The numbers of samples count
+/// from 1.
+struct Tail {
+    at: usize,
+    share: String,
+    /// The same at the upper end of the calibration, if the trace states one.
+    highest: Option<String>,
+    /// How much of the work a cut there loses, and the sample at which that pull has ended.
+    lost: String,
+    ends: usize,
+    samples: usize,
+}
+
+/// What the noise of a trace leaves open. These are numbers to read. Nothing is decided by them.
+struct Noise {
+    /// The highest force in units of the scatter, if noise alone can reach it.
+    peak: Option<String>,
+    tail: Option<Tail>,
+}
+
+fn noise(file: &str, read: &Withdrawal) -> Result<Noise, Refused> {
+    let (trace, bounds) = (&read.trace, read.calibration.as_ref());
+    let or_refuse = |refusal| in_file(file, refusal);
+    let float = |v: Rational| v.numerator() as f64 / v.denominator() as f64;
+    let shown = |value: f64| format!("{value:.1}");
+    let force = trace.samples.iter().map(|s| float(s.tensile_force_n));
+    let force: Vec<f64> = force.collect();
+    let top = force.iter().copied().fold(0.0, f64::max);
+    let peak = scatter(&force)
+        .filter(|scatter| top > 0.0 && top < ABOVE_NOISE * scatter)
+        .map(|scatter| shown(top / scatter));
+    let Some(tail) = trace.free_tail(bounds).map_err(or_refuse)? else {
+        return Ok(Noise { peak, tail: None });
+    };
+    let percent = |part: Rational, whole: Rational| {
+        if whole.is_zero() {
+            return 0.0;
+        }
+        100.0 * (float(part) / float(whole)).min(1.0)
+    };
+    let work = trace.reduce().map_err(or_refuse)?.work_j_m2.hi();
+    let share = percent(tail.work_j_m2.hi(), work);
+    let highest = match bounds {
+        None => None,
+        Some(bounds) => {
+            let whole = trace.reduce_with_calibration(bounds).map_err(or_refuse)?;
+            Some(percent(tail.highest_j_m2, whole.work_j_m2.hi()))
+        }
+    };
+    // Less than 0.1 % is not worth a sentence.
+    let tail = (share.max(highest.unwrap_or(0.0)) >= 0.1).then(|| Tail {
+        at: tail.back_at_sample,
+        share: shown(share),
+        highest: highest.map(shown),
+        lost: shown(percent(tail.pull_j_m2, work)),
+        ends: tail.pull_ends_at_sample,
+        samples: force.len(),
+    });
+    Ok(Noise { peak, tail })
+}
+
+impl Tail {
+    /// For the answer about this one trace.
+    fn of_a_trace(&self) -> String {
+        let Self {
+            at, share, lost, ..
+        } = self;
+        let (line, upper) = match &self.highest {
+            None => ("zero", String::new()),
+            Some(highest) => (
+                "the lowest baseline of the calibration",
+                format!(" ({highest} % at the upper end of `with_calibration`)"),
+            ),
+        };
+        let keep = if self.ends == self.samples {
+            "leave the trace as it is".to_owned()
+        } else {
+            format!("take out only those behind sample {}", self.ends)
+        };
+        format!(
+            "{share} % of the work was added behind sample {at}{upper}, the first one behind the peak with the force back at {line}. If the probe hung free from there on, that is noise: take out the samples behind it. If the film still pulled, {keep}. To tell the two apart, the force below zero can be subtracted, because noise cancels that way: {lost} % of the work are left then. That is about what the first cut would lose of a real pull."
+        )
+    }
+}
+
+/// For the answer about one trace.
+fn of_a_peak(times: &str) -> String {
+    format!(
+        "The highest force is only {times} times the scatter from one sample to the next. Noise alone can reach that, so the peak may be noise and not the film. A more sensitive load cell or a larger probe can tell."
+    )
+}
+
 /// A refusal of the reader, with the file that caused it.
 fn in_file(file: &str, refusal: Refusal) -> Refused {
     let refused = rounding_helps(refusal);
@@ -105,7 +217,8 @@ fn in_file(file: &str, refusal: Refusal) -> Refused {
 }
 
 /// Screen for instrument units in fields that require SI. Values within the supported range can still have wrong units.
-fn in_si_units(file: &str, trace: &ProbeTackTrace) -> Result<(), Refused> {
+fn in_si_units(file: &str, read: &Withdrawal) -> Result<(), Refused> {
+    let trace = &read.trace;
     let method = &trace.method;
     let ratio = Rational::new;
     let (film, area) = (method.film_thickness_m, trace.original_area_m2);
@@ -145,6 +258,17 @@ fn in_si_units(file: &str, trace: &ProbeTackTrace) -> Result<(), Refused> {
             pull = sample.separation_m.checked_sub(first.separation_m)?;
         }
     }
+    // A free probe with much noise looks like a pull that never ends.
+    let tail = trace.free_tail(read.calibration.as_ref()).ok().flatten();
+    let still = tail.map_or_else(String::new, |tail| {
+        format!(
+            " If the probe hung free from sample {} on, that is noise: take out the samples behind it.",
+            tail.back_at_sample
+        )
+    });
+    let still = format!(
+        "`sample=` takes the separation in metres and then the force in newtons: 2 N at 2 mm is `sample=0.002,2`.{still}"
+    );
     let kelvin = method.temperature_k;
     for (wrong, what, fix) in [
         (
@@ -169,7 +293,7 @@ fn in_si_units(file: &str, trace: &ProbeTackTrace) -> Result<(), Refused> {
                 shown(film),
                 shown(pull)
             ),
-            "`sample=` takes the separation in metres and then the force in newtons: 2 N at 2 mm is `sample=0.002,2`.",
+            still.as_str(),
         ),
         (
             stress > Rational::integer(10_000_000),
@@ -346,8 +470,14 @@ pub(crate) fn trace(args: &[String], sources: &Sources) -> Outcome {
             (bounded.nominal, shown, exact)
         }
     };
-    in_si_units(file, trace)?;
+    in_si_units(file, &read)?;
     let location = read.location.as_ref();
+    let noise = noise(file, &read)?;
+    let (peak, tail) = (noise.peak, noise.tail);
+    let (peak, tail) = (
+        peak.map(|times| of_a_peak(&times)),
+        tail.map(|tail| tail.of_a_trace()),
+    );
     let mut limitations = vec![
         "These are the numbers of one recorded pull-off. One specimen says nothing about how others vary.",
         ONE_METHOD,
@@ -363,6 +493,8 @@ pub(crate) fn trace(args: &[String], sources: &Sources) -> Outcome {
     if nominal.max_stress_pa.is_zero() {
         limitations.push("No sample shows tension, so the peak and the work are zero. Tension has to be positive in this file.");
     }
+    limitations.extend(peak.as_deref());
+    limitations.extend(tail.as_deref());
     let work = nominal.work_j_m2;
     let only = (work.lo() == work.hi()).then(|| work.lo());
     if only.is_none() {
@@ -599,6 +731,7 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
     let mut panel = PanelDocuments::new(plan).map_err(|refusal| in_file(schedule, refusal))?;
     let mut held = plan.len();
     let mut filed = Files::new();
+    let (mut noisy, mut weak) = (Vec::new(), Vec::new());
     for file in traces {
         let text = document(file, sources)?;
         held += text.len();
@@ -611,8 +744,25 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
         }
         panel.add(text).map_err(|refusal| in_file(file, refusal))?;
         let read = Withdrawal::parse(text).map_err(|refusal| in_file(file, refusal))?;
-        in_si_units(file, &read.trace)?;
+        in_si_units(file, &read)?;
         tension_is_positive(file, &read.trace)?;
+        // The panel reduces the traces too, but its refusal would not name the file.
+        match &read.calibration {
+            Some(bounds) => read.trace.reduce_with_calibration(bounds).map(|_| ()),
+            None => read.trace.reduce().map(|_| ()),
+        }
+        .map_err(|refusal| in_file(file, refusal))?;
+        let noise = noise(file, &read)?;
+        if let Some(times) = noise.peak {
+            weak.push(format!("{times} times in {file}"));
+        }
+        if let Some(Tail {
+            at, share, highest, ..
+        }) = noise.tail
+        {
+            let share = highest.unwrap_or(share);
+            noisy.push(format!("{share} % in {file} behind sample {at}"));
+        }
         let key = (read.trace.specimen.clone(), read.trace.checkpoint.clone());
         let blake3 = blake3(text);
         filed.insert(key, Filed { file, blake3, read });
@@ -639,6 +789,18 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
             json::string(happened(visit.if_above))
         )
     });
+    let noise = (answer.endpoint == TackEndpoint::WorkPerArea && !noisy.is_empty()).then(|| {
+        format!(
+            "Of the highest work that the calibration allows, a part was added after the force was back at the baseline: {}. If the probe hung free there, that is noise, and it can lift a visit above the limit. `fchem tack trace FILE` says how to tell.",
+            noisy.join(", ")
+        )
+    });
+    let weak = (!weak.is_empty()).then(|| {
+        format!(
+            "The highest force is less than 5 times the scatter from one sample to the next: {}. Noise alone can reach that, so these visits may count noise and not the film. A more sensitive load cell or a larger probe can tell.",
+            weak.join(", ")
+        )
+    });
     let one = filed.values().next();
     let one = one.map_or_else(|| "null".to_owned(), |one| method(&one.read.trace.method));
     let mut limitations = vec![
@@ -652,6 +814,8 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
     if answer.origin == TackTraceOrigin::SyntheticControl {
         limitations.push(SYNTHETIC);
     }
+    limitations.extend(noise.as_deref());
+    limitations.extend(weak.as_deref());
     Ok(format!(
         "{{\"schema\":\"fchem.tack-panel.v1\",\"question\":\"How many of the named specimens had the event, at the named inspections?\",\"event\":{},\"event_means\":{},\"above\":{{\"lo\":{},\"hi\":{}}},\"planned_specimens\":{},\"share\":{{\"lo\":{},\"hi\":{}}},\"next\":{},\"product_verdict\":{},\"product_verdict_because\":{},\"limit\":{{\"observable\":{},\"value\":{},\"unit\":{},\"rule\":\"above means strictly above; a value equal to the limit is not above\",\"source\":{}}},\"horizon_s\":{},\"dwell_s\":{},\"specimens\":[{}],\"visits\":[{}],\"open\":[{}],\"origin\":{},\"exposure_protocol\":{},\"site_sampling_premise\":{},\"method\":{one},\"documents\":[{}],\"limitations\":{}}}",
         json::string(answer.event.name()),

@@ -98,6 +98,179 @@ fn compression_has_zero_sampled_tack_and_truncation_refuses() {
     }
 }
 
+/// fc-bd-001-1wdbh. The areas are triangles with crossings at thirds and halves of a step.
+#[test]
+fn work_after_the_first_return_is_told_apart_and_not_left_out() {
+    let points = [
+        ("0", "-1"),
+        ("1", "2"),
+        ("2", "-1"),
+        ("3", "1"),
+        ("4", "-1"),
+    ];
+    let input = trace(&points);
+    let tail = input.free_tail(None).unwrap().unwrap();
+    assert_eq!(tail.back_at_sample, 3);
+    assert_eq!(tail.work_j_m2, exactly("5000"));
+    assert_eq!(tail.highest_j_m2, q("5000"));
+    // As much lies below zero as above, so nothing is left and the trace can be cut right there.
+    assert_eq!((tail.pull_j_m2, tail.pull_ends_at_sample), (q("0"), 3));
+    assert_eq!(input.reduce().unwrap().work_j_m2, exactly("55000/3"));
+    // Cut there, the rest of the work is what is left.
+    let cut = trace(&points[..3]);
+    assert_eq!(cut.free_tail(None).unwrap(), None);
+    assert_eq!(cut.reduce().unwrap().work_j_m2, exactly("40000/3"));
+    // A free probe that never shows tension again adds nothing, and compression is no return after a pull.
+    let quiet = trace(&[("0", "-1"), ("1", "2"), ("2", "0"), ("3", "-1"), ("4", "0")]);
+    assert_eq!(quiet.free_tail(None).unwrap(), None);
+    // A lobe ahead of the peak belongs to the pull, and one behind it does not cancel.
+    let ahead = trace(&[("0", "0"), ("1", "1"), ("2", "0"), ("3", "2"), ("4", "0")]);
+    assert_eq!(ahead.free_tail(None).unwrap(), None);
+    let behind = trace(&[("0", "0"), ("1", "2"), ("2", "0"), ("3", "1"), ("4", "0")]);
+    let tail = behind.free_tail(None).unwrap().unwrap();
+    assert_eq!(tail.work_j_m2, exactly("10000"));
+    assert_eq!((tail.pull_j_m2, tail.pull_ends_at_sample), (q("10000"), 5));
+    // Afterwards the zero drifts down by as much as the film had pulled. That does not hide the pull.
+    let drift = trace(&[
+        ("0", "0"),
+        ("1", "2"),
+        ("2", "0"),
+        ("3", "1"),
+        ("4", "0"),
+        ("6", "-1"),
+    ]);
+    let tail = drift.free_tail(None).unwrap().unwrap();
+    assert_eq!((tail.pull_j_m2, tail.pull_ends_at_sample), (q("10000"), 5));
+    // A trace that ends above zero is not complete, even if the force was back twice before.
+    assert_eq!(trace(&points[..4]).free_tail(None).unwrap(), None);
+    let mut open = points.to_vec();
+    open.push(("5", "1"));
+    assert_eq!(trace(&open).free_tail(None).unwrap(), None);
+}
+
+#[test]
+fn with_a_calibration_the_tail_begins_at_the_lowest_baseline() {
+    let bounds = TackCalibration {
+        baseline_offset_n: RationalInterval::new(q("-1"), q("0")).unwrap(),
+        force_gain: RationalInterval::new(q("1"), q("2")).unwrap(),
+        separation_gain: exactly("1"),
+        original_area_m2: exactly("1/10000"),
+        source: "analytic control".into(),
+    };
+    let points = [
+        ("0", "-1"),
+        ("1", "2"),
+        ("2", "-1/2"),
+        ("3", "-1"),
+        ("4", "1"),
+        ("5", "-1"),
+        ("6", "-1/2"),
+    ];
+    // Sample 3 is below zero, but not below -1 N. The trace can only end at samples 4 and 6.
+    let refusal = trace(&points).reduce_with_calibration(&bounds).unwrap_err();
+    assert_eq!(refusal.code, RefusalCode::ExtractUndefined);
+    let says = "at sample 4 for the first time and at sample 6 for the last time";
+    assert!(refusal.reason.contains(says), "{}", refusal.reason);
+    let input = trace(&points[..6]);
+    let tail = input.free_tail(Some(&bounds)).unwrap().unwrap();
+    assert_eq!(tail.back_at_sample, 4);
+    // Two triangles of 1 N by half a metre. Raised by 1 N they are one of 2 N by 2 m, and the gain doubles it.
+    assert_eq!(tail.work_j_m2, exactly("5000"));
+    assert_eq!(tail.highest_j_m2, q("40000"));
+    assert_eq!((tail.pull_j_m2, tail.pull_ends_at_sample), (q("0"), 4));
+    let cut = trace(&points[..4]);
+    assert!(cut.reduce_with_calibration(&bounds).is_ok());
+    assert_eq!(cut.free_tail(Some(&bounds)).unwrap(), None);
+    // If no force is at or below zero, narrower bounds do not help.
+    for high in [
+        &[("0", "1"), ("1", "3"), ("2", "1")][..],
+        &[("0", "-1"), ("1", "3"), ("2", "1")],
+    ] {
+        let refusal = trace(high).reduce_with_calibration(&bounds).unwrap_err();
+        let advice = &refusal.next_actions[0];
+        assert!(
+            advice.contains("subtract the force of the free probe"),
+            "{advice}"
+        );
+        assert!(!advice.contains("narrow"), "{advice}");
+    }
+    // The start has to be below it too.
+    let refusal = trace(&[("0", "0"), ("1", "2"), ("2", "-1")])
+        .reduce_with_calibration(&bounds)
+        .unwrap_err();
+    assert!(
+        refusal.reason.contains("omits a tensile onset"),
+        "{}",
+        refusal.reason
+    );
+    assert!(
+        refusal.next_actions[0].contains("narrow `baseline_offset_n`"),
+        "{:?}",
+        refusal.next_actions
+    );
+}
+
+#[test]
+fn each_open_end_says_where_the_trace_can_be_cut() {
+    for (points, says, advises) in [
+        (
+            // Back at samples 3 and 5, and above zero at the end.
+            &[
+                ("0", "0"),
+                ("1", "2"),
+                ("2", "0"),
+                ("3", "1"),
+                ("4", "0"),
+                ("5", "1"),
+            ][..],
+            "the last of 6 samples is above the baseline. The force had come back to it at sample 3 for the first time and at sample 5 for the last time",
+            "take out the samples behind sample 5. The answer then says how much of the work was added behind sample 3",
+        ),
+        (
+            &[("0", "0"), ("1", "2"), ("2", "0"), ("3", "1")],
+            "had come back to it at sample 3",
+            "take out the samples behind sample 3. If the film still pulled",
+        ),
+        (
+            &[("0", "0"), ("1", "2"), ("2", "1")],
+            "No sample behind the peak is at or below it",
+            "Record until the probe hangs free",
+        ),
+        (
+            // The first such sample is named, so nothing of the pull is taken out that need not be.
+            &[
+                ("0", "1"),
+                ("1", "0"),
+                ("2", "1"),
+                ("3", "0"),
+                ("4", "2"),
+                ("5", "0"),
+            ],
+            "omits a tensile onset: the first sample is above the baseline, and sample 2 ahead of the peak is not",
+            "had not begun before sample 2",
+        ),
+        (
+            &[("0", "1"), ("1", "2"), ("2", "1")],
+            "no sample ahead of the peak is at or below it",
+            "subtract the force of the free probe from every sample",
+        ),
+        (
+            &[("0", "1"), ("1", "2"), ("2", "0")],
+            "no sample ahead of the peak is at or below it",
+            "still pressed on, with a force below zero.",
+        ),
+    ] {
+        let refusal = trace(points).reduce().unwrap_err();
+        assert_eq!(refusal.code, RefusalCode::ExtractUndefined);
+        assert!(refusal.reason.contains(says), "{}", refusal.reason);
+        assert!(
+            refusal.next_actions[0].contains(advises),
+            "{:?}",
+            refusal.next_actions
+        );
+    }
+}
+
 #[test]
 fn invalid_method_area_and_missing_context_refuse() {
     let mut input = trace(&[("0", "0"), ("1", "0")]);

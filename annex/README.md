@@ -511,6 +511,15 @@ A trace holds one line per sample, the separation in metres and then the force i
 Tension is positive, so change the signs if your machine writes it as negative. `2.0E-03` is a number too. Convert the
 units of your machine first. To start your own, copy `withdrawal.tack` and replace its lines.
 
+Leave out what the machine recorded after the probe came free. Its force is noise around zero there, and the half above zero
+counts as work. If the readings scatter by 0.05 N (standard deviation), 20 mm of free travel add about 3 J/m² for a probe of
+1 cm², even if the coating hardly sticks. The answer says how much of the work was added after the force was first back at zero,
+and about how much of a real pull a cut there would lose. It also says if the highest force is so close to the noise that noise
+alone can reach it.
+
+The first and the last sample must not be above zero or, if the trace states bounds of the calibration, not above the lowest
+`baseline_offset_n`. If one is, the refusal says at which samples you can cut, or that there is none.
+
 The traces are made up. One of the two specimens was above the limit of 20 J/m² when wet. The second may have been: the
 force calibration leaves its work between 20 and 40 J/m², and nobody measured it dry. So the count is 1 to 2 of 2, and
 the result lists the visits that leave it open.

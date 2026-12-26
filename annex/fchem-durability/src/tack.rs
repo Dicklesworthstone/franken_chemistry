@@ -76,6 +76,23 @@ pub struct TackReduction<'a> {
     pub work_j_m2: RationalInterval,
 }
 
+/// What a trace adds to the work after its force was back at the baseline.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FreeTail {
+    /// The number of the first such sample behind the peak, counted from 1. The trace can end there: its force is not above
+    /// the lowest baseline that the calibration allows.
+    pub back_at_sample: usize,
+    /// Part of [`TackReduction::work_j_m2`].
+    pub work_j_m2: RationalInterval,
+    /// The most that the calibration allows. Without one, the upper end of `work_j_m2`.
+    pub highest_j_m2: Rational,
+    /// What is left if the force below the baseline is subtracted, up to the sample at which that is most. Noise cancels that
+    /// way, and a pull does not. A cut at `back_at_sample` loses about that much of a pull.
+    pub pull_j_m2: Rational,
+    /// The number of the first sample from there on at which the trace can end.
+    pub pull_ends_at_sample: usize,
+}
+
 fn undefined(reason: &str) -> Refusal {
     Refusal::new(
         RefusalCode::ExtractUndefined,
@@ -97,6 +114,17 @@ impl ProbeTackTrace {
     /// at or below the declared zero-force baseline. A segment crossing zero
     /// contributes only its tensile triangle under linear interpolation.
     pub fn reduce(&self) -> Result<TackReduction<'_>> {
+        self.described()?;
+        let (peak, work) = tensile_curve(&self.samples, Rational::ZERO)?;
+        Ok(TackReduction {
+            trace: self,
+            max_stress_pa: peak.checked_div(self.original_area_m2)?,
+            work_j_m2: work.checked_div(RationalInterval::point(self.original_area_m2))?,
+        })
+    }
+
+    /// Whether the method, the sources and the area are given.
+    fn described(&self) -> Result<()> {
         let method = &self.method;
         for (axis, value) in [
             ("probe_material", &method.probe_material),
@@ -134,12 +162,47 @@ impl ProbeTackTrace {
         if self.original_area_m2 <= Rational::ZERO {
             return Err(undefined("original contact area must be strictly positive"));
         }
-        let (peak, work) = tensile_curve(&self.samples, Rational::ZERO)?;
-        Ok(TackReduction {
-            trace: self,
-            max_stress_pa: peak.checked_div(self.original_area_m2)?,
-            work_j_m2: work.checked_div(RationalInterval::point(self.original_area_m2))?,
-        })
+        Ok(())
+    }
+
+    /// The work that was added after the force had first come back to the baseline behind the peak, or `None` if nothing was
+    /// or if the trace is not complete. The force of a probe that hangs free is noise around zero, and its positive half
+    /// counts as work. A second lobe of a real pull looks alike, so [`Self::reduce`] leaves nothing out.
+    pub fn free_tail(&self, calibration: Option<&TackCalibration>) -> Result<Option<FreeTail>> {
+        let lowest = calibration.map_or(Rational::ZERO, |bounds| bounds.baseline_offset_n.lo());
+        let Some((first, last)) = back_at(&self.samples, lowest) else {
+            return Ok(None);
+        };
+        if first == last || last + 1 != self.samples.len() {
+            return Ok(None);
+        }
+        let tail = Self { samples: self.samples[first..].to_vec(), ..self.clone() };
+        let work_j_m2 = tail.reduce()?.work_j_m2;
+        let highest_j_m2 = match calibration {
+            Some(bounds) => tail.reduce_with_calibration(bounds)?.work_j_m2.hi(),
+            None => work_j_m2.hi(),
+        };
+        if highest_j_m2.is_zero() {
+            return Ok(None);
+        }
+        // The highest value on the way, and not the last one: a zero that drifts down would use a real pull up again.
+        let (mut net, mut most, mut end) = (RationalInterval::point(Rational::ZERO), Rational::ZERO, 0);
+        for (at, pair) in tail.samples.windows(2).enumerate() {
+            let sum = pair[0].tensile_force_n.checked_add(pair[1].tensile_force_n)?;
+            let width = pair[1].separation_m.checked_sub(pair[0].separation_m)?;
+            net = add_work(net, sum.checked_div(Rational::integer(2))?.checked_mul(width)?)?;
+            if net.hi() > most {
+                (most, end) = (net.hi(), at + 1);
+            }
+        }
+        end += tail.samples[end..].iter().take_while(|sample| sample.tensile_force_n > lowest).count();
+        Ok(Some(FreeTail {
+            back_at_sample: first + 1,
+            work_j_m2,
+            highest_j_m2,
+            pull_j_m2: most.checked_div(self.original_area_m2)?,
+            pull_ends_at_sample: first + end + 1,
+        }))
     }
 }
 
@@ -184,14 +247,108 @@ fn add_work(sum: RationalInterval, piece: Rational) -> Result<RationalInterval> 
     )
 }
 
+fn peak_at(samples: &[WithdrawalSample]) -> Option<usize> {
+    let peak = samples.iter().map(|sample| sample.tensile_force_n).max()?;
+    samples.iter().position(|sample| sample.tensile_force_n == peak)
+}
+
+/// The first and the last sample behind the peak at which the force is not above the baseline.
+fn back_at(samples: &[WithdrawalSample], baseline_offset_n: Rational) -> Option<(usize, usize)> {
+    let peak = peak_at(samples)?;
+    let back = |sample: &WithdrawalSample| sample.tensile_force_n <= baseline_offset_n;
+    let first = samples[peak..].iter().position(back)?;
+    let last = samples[peak..].iter().rposition(back)?;
+    Some((peak + first, peak + last))
+}
+
+/// How a refusal calls the baseline. With calibration bounds, the curve is reduced for the lowest one too.
+fn named(baseline_offset_n: Rational) -> &'static str {
+    if baseline_offset_n.is_negative() {
+        "the lowest baseline that `baseline_offset_n` allows"
+    } else {
+        "the baseline"
+    }
+}
+
+/// The first sample is above the baseline. The numbers of samples count from 1, and no reading is repeated.
+fn no_onset(samples: &[WithdrawalSample], baseline_offset_n: Rational) -> Refusal {
+    let line = named(baseline_offset_n);
+    let ahead = peak_at(samples).and_then(|peak| {
+        samples[..peak].iter().position(|sample| sample.tensile_force_n <= baseline_offset_n)
+    });
+    let (found, repair) = match ahead {
+        Some(at) => (
+            format!("sample {} ahead of the peak is not", at + 1),
+            format!(
+                "If the pull had not begun before sample {}, take out the samples ahead of it. Otherwise the record has to begin earlier, while the probe is still pressed on.",
+                at + 1
+            ),
+        ),
+        None => (
+            "no sample ahead of the peak is at or below it".to_owned(),
+            if back_at(samples, Rational::ZERO).is_none() {
+                "The record has to begin while the probe is still pressed on. If it does, the whole curve lies too high: subtract the force of the free probe from every sample, and say so in `baseline_source`."
+            } else if baseline_offset_n.is_negative() {
+                "The record has to begin while the probe is still pressed on, with a force below that baseline. Or measure the force of the free probe more closely and narrow `baseline_offset_n`."
+            } else {
+                "The record has to begin while the probe is still pressed on, with a force below zero."
+            }
+            .to_owned(),
+        ),
+    };
+    Refusal::new(
+        RefusalCode::ExtractUndefined,
+        format!("withdrawal omits a tensile onset: the first sample is above {line}, and {found}"),
+        repair,
+    )
+}
+
+/// The last sample is above the baseline.
+fn no_return(samples: &[WithdrawalSample], baseline_offset_n: Rational) -> Refusal {
+    let line = named(baseline_offset_n);
+    let (found, repair) = match back_at(samples, baseline_offset_n) {
+        Some((first, last)) => {
+            let (first, last) = (first + 1, last + 1);
+            let (when, more) = if first == last {
+                (format!("at sample {first}"), String::new())
+            } else {
+                (
+                    format!("at sample {first} for the first time and at sample {last} for the last time"),
+                    format!(" The answer then says how much of the work was added behind sample {first}, and how to tell whether the trace can be cut there."),
+                )
+            };
+            (
+                format!("The force had come back to it {when}"),
+                format!(
+                    "If the probe hung free at the end, take out the samples behind sample {last}.{more} If the film still pulled at the end, record until the probe is free."
+                ),
+            )
+        }
+        None => (
+            "No sample behind the peak is at or below it".to_owned(),
+            if back_at(samples, Rational::ZERO).is_none() {
+                "Record until the probe hangs free. If it did at the end, the whole curve lies too high: subtract the force of the free probe from every sample, and say so in `baseline_source`.".to_owned()
+            } else {
+                "Record until the force is below that baseline. If the probe hung free at the end, measure its force more closely and narrow `baseline_offset_n`.".to_owned()
+            },
+        ),
+    };
+    Refusal::new(
+        RefusalCode::ExtractUndefined,
+        format!("withdrawal omits a return to baseline: the last of {} samples is above {line}. {found}", samples.len()),
+        repair,
+    )
+}
+
 fn tensile_curve(samples: &[WithdrawalSample], baseline_offset_n: Rational) -> Result<(Rational, RationalInterval)> {
     if !(2..=MAX_TACK_SAMPLES).contains(&samples.len()) {
         return Err(undefined("withdrawal requires between 2 and 16384 samples"));
     }
-    if samples[0].tensile_force_n > baseline_offset_n
-        || samples[samples.len() - 1].tensile_force_n > baseline_offset_n
-    {
-        return Err(undefined("withdrawal omits a tensile onset or return to baseline"));
+    if samples[0].tensile_force_n > baseline_offset_n {
+        return Err(no_onset(samples, baseline_offset_n));
+    }
+    if samples[samples.len() - 1].tensile_force_n > baseline_offset_n {
+        return Err(no_return(samples, baseline_offset_n));
     }
     let mut peak = Rational::ZERO;
     let mut work = RationalInterval::point(Rational::ZERO);
@@ -251,7 +408,7 @@ impl ProbeTackTrace {
         &'a self,
         calibration: &'a TackCalibration,
     ) -> Result<TackCalibrationReduction<'a>> {
-        let nominal = self.reduce()?;
+        self.described()?;
         let source = &calibration.source;
         if source.trim().is_empty() || source.len() > 1024 || source.chars().any(char::is_control) {
             return Err(missing("calibration_source"));
@@ -267,8 +424,10 @@ impl ProbeTackTrace {
         {
             return Err(undefined("area support must be positive and contain nominal area, and baseline-offset support must contain zero"));
         }
-        let (peak_low, work_low) = tensile_curve(&self.samples, calibration.baseline_offset_n.hi())?;
+        // The lowest baseline asks most of the two ends, so a refusal names samples that fit all three.
         let (peak_high, work_high) = tensile_curve(&self.samples, calibration.baseline_offset_n.lo())?;
+        let nominal = self.reduce()?;
+        let (peak_low, work_low) = tensile_curve(&self.samples, calibration.baseline_offset_n.hi())?;
         let force_per_area = calibration.force_gain.checked_div(calibration.original_area_m2)?;
         let max_stress_pa = RationalInterval::new(peak_low, peak_high)?.checked_mul(force_per_area)?;
         let work_j_m2 = RationalInterval::new(work_low.lo(), work_high.hi())?

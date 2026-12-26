@@ -254,6 +254,19 @@ rounded outwards, in place of `value`, and `exact.work_j_m2` is `null`. If the d
 states bounds of the calibration, `with_calibration` gives both values with them. Without bounds it is `null`, and a
 limitation says that the error of the instrument is unknown.
 
+The first and the last sample must not be above zero or, with bounds of the calibration, not above the lowest
+`baseline_offset_n`. If one is, the refusal gives the numbers of the samples at which the trace can be cut, or says that there
+is none. Only force above zero counts as work, so the noise of a probe that hangs free adds to it. If the force was back there
+before the last sample, a limitation says behind which sample and how much of the work was added, from 0.1 % on. It also
+gives the highest value that this part reaches with the force below zero subtracted, and the sample at which that pull has
+ended. Noise cancels that way; a pull does not, and neither does a zero that drifts up. A zero that drifts down hides part of
+a pull. If the highest force is less than 5 times the scatter from one sample to the next, and the trace has at least 20
+samples, a limitation says that the peak may be noise. The scatter is the median bend between three neighbours, so noise that
+lasts for many samples is not recognised. A film that pulls for long with less force than that is called possible noise too,
+although its work can be certain.
+`tack panel` gives the share at the upper end of the calibration for each trace, if its limit is one for the work, and the
+second limitation for any limit.
+
 Both verbs screen for possible unit errors and report the field with `FCHEM-PROT-EXTRACT-UNDEFINED`. They refuse a film
 thicker than 1 cm, contact area over 100 cm², travel over 10 cm, peak stress over 10 MPa, speed over 0.5 m/s or a
 temperature outside 150 to 800 K. They also refuse a pull of at least one tenth of peak force beyond 1,000 film

@@ -379,12 +379,12 @@ fn only_complete_tension_counts() {
         (
             "starts under tension",
             "sample=0,1\nsample=0.002,2\nsample=0.005,-1\n",
-            "tensile onset or return",
+            "omits a tensile onset",
         ),
         (
             "ends under tension",
             "sample=0,-2\nsample=0.002,2\n",
-            "tensile onset or return",
+            "omits a return to baseline",
         ),
         ("one sample", "sample=0,-2\n", "between 2 and 16384 samples"),
         (
@@ -540,7 +540,7 @@ fn an_impossible_calibration_is_refused() {
             // With an offset of -1.1 N the last sample still pulls, so the trace ends too early.
             "a trace too short for its offset",
             calibrated("-1.1,0", one, one, area),
-            "tensile onset or return",
+            "omits a return to baseline",
         ),
     ] {
         expect_refusal(case, &[&text], single(&text), undefined, says);
