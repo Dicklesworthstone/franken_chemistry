@@ -24,6 +24,7 @@ pub mod pcm_coupled_inventory;
 pub mod pcm_history;
 pub mod pcm_inventory;
 pub mod pcm_population;
+pub mod touch;
 
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::{InputKind, QuantityInput};

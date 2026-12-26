@@ -1,0 +1,2 @@
+{"args":["meso","touch","--no-such-flag"],"claim_class":"Refused","blake3":"56a21b409353cea0a8da6a744ca722c486542e8f3778638be2e7c793f767d697"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem meso touch --thickness-mm MM --conductivity W_MK --density KG_M3 --heat-capacity J_GK [--pcm-share SHARE --melting ONSET_C END_C --fusion-heat J_G] --start START_C --skin SKIN_C --resistance M2K_W --source TEXT [--seconds SECONDS...]","proposed":true,"what":"unknown option \"--no-such-flag\""}}

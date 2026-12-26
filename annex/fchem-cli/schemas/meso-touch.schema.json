@@ -1,0 +1,105 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/meso-touch.schema.json",
+ "title": "fchem meso touch",
+ "type": "object",
+ "properties": {"command": {"const": ["meso", "touch"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-OVERFLOW", "FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema", "model", "colour", "admitted", "layer", "contact", "source", "after", "most_kj_m2", "limitations"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.meso-touch.v1"},
+       "model": {"type": "string"},
+       "colour": {"const": "Estimated"},
+       "admitted": {"const": false},
+       "layer": {
+        "description": "The values on the command line. The last four are missing for a foam without phase-change material.",
+        "type": "object",
+        "required": ["thickness_mm", "conductivity_w_m_k", "density_kg_m3", "heat_capacity_j_g_k"],
+        "properties": {
+         "thickness_mm": {"type": "number"},
+         "conductivity_w_m_k": {"type": "number"},
+         "density_kg_m3": {"type": "number"},
+         "heat_capacity_j_g_k": {"type": "number"},
+         "pcm_share": {"type": "number"},
+         "melting_onset_c": {"type": "number"},
+         "melting_end_c": {"type": "number"},
+         "fusion_heat_j_g": {"type": "number"}
+        }
+       },
+       "contact": {
+        "type": "object",
+        "required": ["start_c", "skin_c", "resistance_m2_k_w"],
+        "properties": {
+         "start_c": {"type": "number"},
+         "skin_c": {"type": "number"},
+         "resistance_m2_k_w": {"type": "number"}
+        }
+       },
+       "source": {"type": "string"},
+       "after": {
+        "description": "One record for each length of the contact, in the order of the question. The heat counts from the first touch. Heat flow and surface temperature are means over the last tenth of the time. The errors are those of the calculation only. The one of the heat holds for both heats.",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 12,
+        "items": {
+         "type": "object",
+         "required": [
+          "seconds", "heat_kj_m2", "numerical_error_kj_m2", "heat_flow_w_m2", "heat_flow_error_w_m2", "surface_c",
+          "surface_error_c", "cells"
+         ],
+         "properties": {
+          "seconds": {"type": "number"},
+          "heat_kj_m2": {"type": "number"},
+          "numerical_error_kj_m2": {"type": "number"},
+          "if_nothing_melted_kj_m2": {"type": "number"},
+          "melted_share": {"type": "number", "minimum": 0, "maximum": 1},
+          "heat_flow_w_m2": {"type": "number"},
+          "heat_flow_error_w_m2": {"type": "number", "minimum": 0},
+          "surface_c": {"type": "number"},
+          "surface_error_c": {"type": "number", "minimum": 0},
+          "cells": {"type": "integer"}
+         }
+        }
+       },
+       "most_kj_m2": {
+        "description": "The heat that the layer has taken up once all of it is as warm as the skin.",
+        "type": "number"
+       },
+       "limitations": {"type": "array", "items": {"type": "string"}}
+      }
+     }
+    ]
+   }
+  }
+ }
+}

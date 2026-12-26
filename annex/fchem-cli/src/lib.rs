@@ -27,6 +27,7 @@ mod screen;
 mod sources;
 mod structure;
 mod tack;
+mod touch;
 pub mod verbs;
 mod words;
 

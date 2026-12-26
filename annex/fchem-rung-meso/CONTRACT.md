@@ -941,6 +941,30 @@ cargo run --locked --manifest-path annex/Cargo.toml -p fchem-rung-meso --example
   --segments 1000 1 4 --chi 0.3 0.3 0.9 --feed 0.4 0.2 0.4 --source "illustrative values"
 ```
 
+### Heat that one foam layer takes up from skin
+
+`touch::Layer::after` follows the enthalpy of one layer that touches skin of constant temperature through a contact
+resistance. The back is insulated. The heat of fusion is spread evenly between onset and end of melting, without delay, and
+both may be the same temperature. The conductivity and the heat capacity do not change on melting. Explicit steps move heat
+between cells, and the time step is 0.3 of the square of the cell size over the diffusivity. Only the depth that heat can
+reach is divided into cells: eight times `sqrt(diffusivity · time)`.
+
+Cells are halved from that whole depth down to a 1024th until the stated error is below 0.1 % of the heat, or until the next
+cells would take more than 10^8 updates. The error is then larger. If three cell sizes already take too many updates, the
+result is `None`. The arithmetic is `+ − × ÷` and `sqrt` on `f64`.
+
+The stated error has two parts. One is twice the last change between two cell sizes, and at least half of the change before.
+The other counts melted layers that every size has missed: the heat of fusion of one cell, times the share that melts at the
+temperature of the surface, divided by the square root of the number of melted cells, and at most half of it. For a layer
+that has warmed through, the other part is 0.01 % of the heat. Heat flow and surface temperature are means over the last
+tenth of the time, and cells are halved until the heat at its beginning is known as well as that at its end.
+
+`tests/touch.rs` compares the heat with the closed formula for a half-space behind a resistance, with that for perfect
+contact, with Neumann's solutions for a sharp front that melts into a solid at its melting point and into a colder one, and
+with the implicit solver of `docs/delivery/BD-554/slab.py`
+for three foams of FW-77 at 1 and 30 minutes. The stated error covers the difference in every case. Every result is
+`Estimated` and unadmitted: no measured foam has been compared.
+
 ## Species-resolved sink accumulation
 
 `migration::accumulate` evaluates `M_i/A = 2 c_i0 sqrt(D_i t / pi)` for a

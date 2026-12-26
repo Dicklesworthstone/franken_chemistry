@@ -7,7 +7,7 @@ use crate::passport::{self as p, Stamp};
 use crate::sources::Sources;
 use crate::{
     catalog, compare, decide, durability, duty, explain, journey, limits, pack, replay, score,
-    screen, structure, tack,
+    screen, structure, tack, touch,
 };
 
 /// Where a verb's file arguments are. Their contents go into `inputs_blake3`.
@@ -279,6 +279,14 @@ const TOUCH: Explicits = Explicits {
     regime: "the study's grid: 18 to 38 °C and 50 to 250 J/g for contact, freezing at 20 to 28 °C for recharge",
     uncertainty: "the error ranges on the command line; the error of the slab model is not included",
     stopping_policy: ONCE,
+};
+
+const TOUCH_SLAB: Explicits = Explicits {
+    population: "the one layer of foam on the command line",
+    protocol: "heat conduction with melting through one layer, from skin that keeps its temperature, in explicit steps",
+    regime: "a contact resistance that does not change, an insulated back, and melting without delay",
+    uncertainty: "the numerical error of each heat; the errors of the inputs and of the model are not included",
+    stopping_policy: "finer cells until the numerical error is below 0.1 %, or until the next ones would take too many steps",
 };
 
 const TOUCH_JOINT: Explicits = Explicits {
@@ -1049,6 +1057,25 @@ pub const VERBS: &[Verb] = &[
         stdin: false,
         shows: &[],
         run: c::meso_phase_stability,
+        residuals: None,
+    },
+    Verb {
+        path: &["meso", "touch"],
+        usage: touch::USAGE,
+        summary: "How much heat a foam of your own takes up from the skin, and how much of it by melting",
+        example: &[
+            "--thickness-mm", "25", "--conductivity", "0.039", "--density", "118.2", "--heat-capacity", "1.62",
+            "--pcm-share", "0.1", "--melting", "26", "28.6", "--fusion-heat", "150",
+            "--start", "22", "--skin", "34", "--resistance", "0.03", "--source", "invented foam",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: TOUCH_SLAB,
+        stamp: p::TOUCH_SLAB,
+        schema: include_str!("../schemas/meso-touch.schema.json"),
+        files: &[],
+        stdin: false,
+        shows: &["after", "most_kj_m2"],
+        run: touch::touch,
         residuals: None,
     },
     Verb {

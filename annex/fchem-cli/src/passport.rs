@@ -283,6 +283,13 @@ pub const MELTING: Stamp = Stamp {
     ..NETWORK
 };
 
+/// The heat that a layer with the user's own values takes up.
+pub const TOUCH_SLAB: Stamp = Stamp {
+    blockers: &["NoCalibrationRecord{melting-slab}"],
+    promote: &[Step::Lab("PROT-TOUCH-02"), Step::Lab("PROT-DSC-02")],
+    ..NETWORK
+};
+
 pub const TOUCH_CONTACT: Stamp = Stamp {
     value: Some(("verdict", None)),
     form: Some(Form::Ordinal),

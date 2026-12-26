@@ -201,6 +201,39 @@ commands above do not say that. Each may hold for another melting point within t
 - `product_verdict` is always `Indeterminate`, and `--product` is refused with `FCHEM-GYM-THRESHOLD-UNSET`, because the
   owner has set no limit (OPEN-OWN-05, OPEN-OWN-11). A target in a record is only the target of that record.
 
+## The heat that a foam of one's own takes up
+
+`decide touch` reads a table for one assumed foam. `meso touch` calculates a layer with the values on the command line.
+Skin of constant temperature touches it through a contact resistance, its back is insulated, and its phase-change material
+melts evenly between two temperatures. For each length of contact the answer gives:
+
+- `heat_kj_m2`, the heat taken up since the first touch;
+- `if_nothing_melted_kj_m2`, the same for a foam that is alike but whose material does not melt. The difference is what
+  melting adds. A foam without phase-change material has neither this field nor `melted_share`;
+- `numerical_error_kj_m2`, the error of the calculation, for both heats;
+- `melted_share`, which counts what was liquid before the touch;
+- `heat_flow_w_m2` and `surface_c`, the heat flow and the temperature of the foam's surface, each with its error. Both are
+  means over the last tenth of the time, because the calculated flow jumps each time a cell starts to melt.
+
+`most_kj_m2` is the heat that the layer holds once all of it is as warm as the skin.
+
+Cells are halved until the numerical error is below 0.1 % of the heat. The error is twice what the last halving changed, and
+at least half of what the one before changed. Where the surface melts, up to the heat of fusion of half a cell is added,
+because cells that are all thicker than the melted layer miss it alike. For a layer that has warmed through it is 0.01 % of
+the heat instead. In the tests the error covers the distance to three
+closed formulas, to the solver of `docs/delivery/BD-554/slab.py`, and to finer cells. It says nothing about the errors of
+the inputs or of the model. If the next cells would take more than about 10^8 cell updates, the answer stands with a larger
+error. If even three sizes of cells take too many, it is refused as `FCHEM-WK-BUDGET`, and a shorter contact can be
+answered.
+
+A value outside a wide range is refused as `FCHEM-RUNG-OUT-OF-DOMAIN`, because it is most likely in another unit: g/cm³ or
+lb/ft³ for the density, mW/(m K) for the conductivity, J/(kg K) for the heat capacity, metres, centimetres or inches for the
+thickness, percent for the share, J/kg for the heat of fusion, W/(m² K), tog or clo for the resistance, kelvin or °F for a
+temperature. The refusal gives the converted value for each of these units that fits. A slip that stays inside the range is
+not noticed: a thickness of 0.5 cm, 0.5 inches or 0.5 m and more, a density of 5 lb/ft³ or more, a heat capacity in
+cal/(g K), a share of up to 1 %, a heat of fusion in cal/g or kJ/mol, a resistance of up to 2 tog, 2 clo or 2 W/(m² K), and a
+temperature in °F that is possible in °C too.
+
 ## Reading probe-tack traces
 
 Both verbs read recorded pull-offs of PROT-TACK-01 (`fchem_durability::tack_documents`, FW-82). They predict no tack.
@@ -374,8 +407,9 @@ the digest of that version.
   file goes to the library unchanged.
 - A number on the command line that cannot be read is a usage error, exit 1, and the answer names the word. Units, percent
   signs and commas are not read. An exponent is read exactly: `1e-15` is the same number as `1/1000000000000000`. Input
-  files, words with a name or a second number such as `mpcm=215,245`, counts such as `--cells`, and `decide touch` take no
-  exponent for an exact number. In a weighing record the answer names the value and its field, with exit 2.
+  files, words with a name or a second number such as `mpcm=215,245`, counts such as `--cells`, `decide touch` and
+  `meso touch` take no exponent for an exact number. In a weighing record the answer names the value and its field, with
+  exit 2.
 - A weighing record that names another recipe is refused with both identities. The answer does not offer the identity of
   the recipe file at hand, because the batch was not weighed by it.
 - Some commands and the readers of packs and journeys open paths themselves. They get a private copy in the folder for

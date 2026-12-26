@@ -225,6 +225,26 @@ mass of phase-change material.
 The ranges include the largest interpolation discrepancies observed in model checks. The model's error
 against a real foam is unknown. Explore the same examples in the [offline chart](../docs/delivery/FW-73/decision.html).
 
+### How much heat does a foam of my own take up?
+
+The commands above know one assumed foam. This one takes yours. Give its thickness, conductivity and density as they are under
+your weight: a foam pressed to half its thickness is twice as dense. Then come its heat capacity, the phase-change material in
+it, the temperatures and the resistance of the cover. All values here are invented:
+
+```bash
+fchem meso touch --thickness-mm 25 --conductivity 0.039 --density 118.2 --heat-capacity 1.62 \
+  --pcm-share 0.1 --melting 26 28.6 --fusion-heat 150 \
+  --start 22 --skin 34 --resistance 0.03 --source 'invented foam'
+```
+
+After one minute this foam has taken up 8.5 kJ/m², and 6.9 if nothing in it melted. So the phase-change material adds a
+quarter at first touch, when only 7 % of it has melted. After half an hour it is 62.3 instead of 44.5 kJ/m². For a foam without
+such a material leave out `--pcm-share`, `--melting` and `--fusion-heat`.
+
+These are `Estimated` values from [one-dimensional heat conduction](fchem-cli/CONTRACT.md#the-heat-that-a-foam-of-ones-own-takes-up).
+The answer states its numerical error. It cannot know how far your values are off, so repeat the question with the ends of
+their ranges.
+
 ### Can one foam do both?
 
 A foam that melts at a lower temperature takes up more heat while you sit on it, and may not recharge overnight. This
@@ -671,6 +691,7 @@ host math at the existing tolerances. They provide no cross-ISA replay guarantee
 | Conversion-dependent glass transition | `cure_tg` | Sourced DiBenedetto endpoint parameters and a declared single-phase applicability domain |
 | Gel conversion of two ingredients known only by averages | `ambiguity_gel`, `fchem network gel-range` | Every mixture of the declared kinds of molecule with the declared molar-mass and functionality moments; exact bounds, ideal network; one exact group ratio, no water |
 | Whether a mixture stays one phase | `phase_stability`, `migration::{phase_tpd, coexistence}` | Binary or ternary Flory–Huggins feed with declared segment counts and interactions; proves a split or global stability over their ranges, including splits a local spinodal check misses, or refuses `FCHEM-CLM-BOUND-UNPROVEN`; for two components, bounds on both phases and their shares of the volume |
+| Heat that one layer takes up from skin | `touch`, `fchem meso touch` | One layer with melting between two temperatures, constant skin temperature and contact resistance, insulated back; numerical error stated |
 | Conductivity, thermal contact and cellular scaling | `thermal`, `foam_thermal`, `j0_thermal` | Each member preserves its declared regime and refuses unsupported extrapolation |
 | Population recharge and chronological memory | `recharge`, `recharge_history`, `j0_recharge` | Nucleation, finite growth, slow tails and prescribed thermal stages; no invented capsule-integrity estimate |
 | Population crystallization with thermal feedback | `coupled_recharge`, `pcm_coupled::coupled_recharge` | Experimental common-temperature subset with instantaneous or sourced finite linear growth; separate nucleation/growth states, retained cohorts across bath changes, sourced exotherm and sensible capacity, finite bath conductance and numerical energy audit |

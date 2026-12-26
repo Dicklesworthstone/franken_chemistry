@@ -58,6 +58,20 @@ pub(crate) fn explained(path: &[&str]) -> &'static [&'static str] {
             "--source TEXT (required; where the segments and interaction parameters come from)",
             "--max-boxes COUNT (when to give up the search; 1 to 8192, default 8192)",
         ],
+        ["meso", "touch"] => &[
+            "--thickness-mm MM (required; thickness of the foam under the weight on it, 0.5 to 1000)",
+            "--conductivity W_MK (required; thermal conductivity under that weight in W/(m K), 0.001 to 10. Most foams have 0.03 to 0.06)",
+            "--density KG_M3 (required; density of the whole foam with its phase-change material under that weight, in kg/m3, 5 to 25000. A foam pressed to half its thickness is twice as dense)",
+            "--heat-capacity J_GK (required; heat capacity of the whole foam in J/(g K), without the heat of fusion, 0.05 to 15)",
+            "--pcm-share SHARE (mass of the phase-change material per mass of foam, up to 1. Count whole capsules if the heat of fusion is per gram of capsules. Leave out this and the next two options for a foam without such a material)",
+            "--melting ONSET_C END_C (where the material starts and ends to melt on heating, in degC, -100 to 100. Its heat of fusion is spread evenly between the two)",
+            "--fusion-heat J_G (heat of fusion in J per gram of phase-change material, not of foam, up to 3000)",
+            "--start START_C (required; temperature of the whole foam before the touch, in degC, from -100 to just below the skin)",
+            "--skin SKIN_C (required; temperature of the skin during the contact, in degC, up to 50)",
+            "--resistance M2K_W (required; thermal resistance between skin and foam in m2 K/W, such as that of a cover, 0 to 2. 0 is perfect contact, 1 tog is 0.1)",
+            "--source TEXT (required; where the values come from)",
+            "--seconds SECONDS... (up to 12 lengths of the contact, each 0.1 to 604800; default 60 1800 28800)",
+        ],
         ["screen", "melting"] => &[
             "STRUCTURE (required; acid, alcohol or alkane with its number of carbons, such as acid:14, or its SMILES)",
             "--reference STRUCTURE=KELVIN (required, repeatable; measured melting point of a neighbour. One or two are used as given, from more the rule picks two)",
@@ -69,6 +83,7 @@ pub(crate) fn explained(path: &[&str]) -> &'static [&'static str] {
             "--reference-errors K J_G (the same two errors for the reference foam. Without it, the values of the reference count as exact)",
             "--seconds 60|1800|28800 (how long the contact lasts; default 1800)",
             FOAM_MODEL,
+            "`fchem meso touch` calculates the heat that a foam of your own takes up in one contact",
         ],
         ["decide", "touch", "recharge"] => &[
             "MELTING_C FUSION_J_G (required; the middle of the melting range of the foam in degC, and its heat of fusion in J per gram of phase-change material, not of foam)",

@@ -91,6 +91,7 @@ fn original(path: &[&str], args: &[String]) -> Option<(String, u8)> {
         | ["formulate", "limits"]
         | ["explain" | "replay" | "score"]
         | [_, "screen" | "melting"]
+        | ["meso", "touch"]
         | ["compare", _]
         | ["decide", ..] => {
             return None;
