@@ -20,6 +20,7 @@ WORDS = re.compile(r"\b(?:new|novel(?:ty)?|first|unprecedented|breakthrough|pion
                    r"never before|to our knowledge|previously unknown|patentable|claim priority)\b", re.I)
 SCOPES = ("notebook", "readme", "website", "studies", "plan")
 PARAGRAPH = re.compile(r"\n[ \t]*\n")
+INVISIBLE = re.compile(r"[\u200b\u2060\u00ad\ufeff]")
 
 
 def normalize(text):
@@ -28,7 +29,7 @@ def normalize(text):
 
 def priority_words(text):
     # Keep the signed-off passage intact, including word joiners in numeric ranges.
-    return WORDS.findall(re.sub(r"[\u200b\u2060\u00ad\ufeff]", "", text))
+    return WORDS.findall(INVISIBLE.sub("", text))
 
 
 class Page(HTMLParser):
@@ -85,8 +86,11 @@ def passages(name, source):
         page.flush()
         source = "\n\n".join(page.parts)
     for paragraph in PARAGRAPH.split(source):
+        if not paragraph:
+            continue
         value = normalize(paragraph)
-        if WORDS.search(value) or priority_words(value):
+        # Keep the original passage for review. Only joiners can change the second search.
+        if WORDS.search(value) or (INVISIBLE.search(value) and priority_words(value)):
             yield value
 
 

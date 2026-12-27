@@ -514,7 +514,12 @@ def offline_files(coating=COATING):
             raise ValueError(f"no tests discovered under {directory}")
         files.extend(group)
     # Only the synthetic and public examples. No specimen data or blind scoring.
-    for name in ("test_inspections.py", "test_dma.py", "test_hold.py"):
+    for name in ("test_inspections.py", "test_dma.py", "test_hold.py", "test_superpose.py",
+                 "test_shift_laws.py", "test_dma_prediction.py", "test_modulus_bounds.py", "test_permanent.py",
+                 "test_storage_grid.py", "test_recovery.py", "test_firmness.py", "test_cycling.py",
+                 "test_breathe.py", "test_operating_window.py", "test_soft_feel.py", "test_loaded_touch.py",
+                 "test_contact_balance.py", "test_hot_shape.py", "test_paired_tack.py", "test_dry_shear.py",
+                 "test_extraction.py", "test_light_tack.py"):
         path = coating / name
         if not path.is_file():
             raise ValueError(f"missing coating tests in {path}")

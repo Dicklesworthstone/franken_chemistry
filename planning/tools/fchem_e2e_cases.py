@@ -284,6 +284,166 @@ def questions(verbs, later, docs):
     if ("catalog", "query") in verbs:
         cases.extend(documented("catalog", args, verbs) for args in CATALOG[:-1])
         cases.append(Case("catalog", CATALOG[-1], (1,), USAGE, prints=("no property name",)))
+    if ("durability", "retention") in verbs:
+        band = ("durability", "retention", "docs/delivery/FW-82/return-scan.toml", "--between-k")
+        cases.extend([
+            Case("heating-band", (*band, "301", "303"), claim="Estimated", prints=(
+                '"retained_in_band":{"lo":"12/5","hi":"12/5"}',
+                '"change_J_g_original":{"lo":"693/200","hi":"707/200"}')),
+            Case("heating-band", (*band, "299", "301"), claim="Estimated", prints=(
+                '"retained_in_band":{"lo":"4/15","hi":"4/15"}',)),
+            Case("heating-band", (*band, "302", "301"), (2,), "FCHEM-PROT-EXTRACT-UNDEFINED"),
+            Case("heating-band", (*band, "299", "304"), (2,), "FCHEM-PROT-EXTRACT-UNDEFINED"),
+            Case("heating-band", (*band, "301", "303", "--through-k", "302"), (1,), USAGE),
+        ])
+        moving = ("durability", "retention", "docs/examples/split-remelt.toml", "--between-k",
+                  "300.75", "301.75", "--offset-k")
+        cases.extend([
+            Case("thermometer", (*moving, "-0.75", "1.25"), claim="Estimated", prints=(
+                '"change_J_g_original":{"lo":"-1313/200","hi":"707/400"}',
+                '"min_change_offset_K":"1/4"', '"max_change_offset_K":"5/4"')),
+            Case("thermometer", (*moving, "-0.75", "-0.75"), claim="Estimated", prints=(
+                '"change_J_g_original":{"lo":"693/400","hi":"707/400"}',)),
+            Case("thermometer", (*moving, "1", "0"), (1,), USAGE),
+            Case("thermometer", (*moving, "-2", "2"), (2,), "FCHEM-PROT-EXTRACT-UNDEFINED"),
+        ])
+    if ("meso", "melt-window") in verbs:
+        pair = ("meso", "melt-window", "--first", "A", "100", "300", "200", "--second", "B", "100", "320", "200")
+        recipe = (*pair, "--first-share", "0.1", "0.9", "--source", "invented pair", "--kelvin")
+        cases.extend([
+            Case("melt-window", (*recipe, start, stop), claim="Estimated",
+                 prints=(f'"comparison":"{result}"', '"at":"low"'))
+            for start, stop, result in (
+                ("250", "310", "pooled-higher"), ("295", "310", "both-signs"),
+                ("250", "340", "equal"), ("290", "295", "pooled-or-equal"),
+            )
+        ])
+        cases.extend([
+            Case("melt-window", (*recipe, "300", "310"), (2,), "FCHEM-RUNG-OUT-OF-DOMAIN", prints=("PROT-DSC-02",)),
+            Case("melt-window", (*recipe, "310", "300"), (2,), "FCHEM-RUNG-OUT-OF-DOMAIN"),
+            Case("melt-window", (*pair, "--first-share", "0.5", "0.5", "--kelvin", "295", "310"), (1,), USAGE),
+        ])
+    if ("polymer", "inspect") in verbs:
+        inspect = ("polymer", "inspect")
+        desc = "FCHEM-IO-BIGSMILES-DESC"
+        cases.extend([
+            Case("polymer-graph", (*inspect, "psmiles", "[*]CCO[*]"), claim="NoClaim",
+                 prints=('"terminals":null', '"graph":"[<]CCO[>]"', '"atom":4,"element":"O"')),
+            Case("polymer-graph", (*inspect, "bigsmiles", "{[][$]CC[$],[$]CC([$])[$][]}"), claim="NoClaim",
+                 prints=('"site_count":3', '"descriptor":"[$]","partner":"[$]"')),
+            Case("polymer-graph", (*inspect, "bigsmiles", "{[][<]CC[<][]}"), (2,), desc),
+            Case("polymer-graph", (*inspect, "psmiles", "*CC"), (2,), desc),
+            Case("polymer-graph", (*inspect, "psmiles", "*C(C*"), (2,), "FCHEM-IO-SMILES-SYNTAX"),
+            Case("polymer-graph", (*inspect, "psmiles", "*" + "C" * 201 + "*"), (2,), "FCHEM-IO-GRAPH-SIZE-CAP"),
+            Case("polymer-graph", (*inspect, "smiles", "CCO"), (1,), USAGE),
+        ])
+    if ("network", "formed") in verbs:
+        # Same commanded dose and 2% sol limit. Every batch in the first three cases gels, but at 90% the assays matter.
+        recipe = "data/journeys/j-b-01-network/recipes/network.toml"
+        sites = ("--functionality", "polyester_diol=2", "--functionality", "triol=3",
+                 "--functionality", "hdi_trimer=3")
+        formed = ("network", "formed", recipe, *sites)
+        linked = (*formed, "--water-network", "bifunctional-linker", "--conversion")
+        limit = ("--sol-max", "0.02")
+        for p, outcome in [("0.84,0.84", "none"), ("0.90,0.90", "mixed"), ("0.95,1", "all")]:
+            cases.append(Case("formation", (*linked, p, *limit), claim="Estimated",
+                              prints=('"gel":"all"', f'"within_limit":"{outcome}"', f'"verdict":"{outcome}"')))
+        cases.extend([
+            Case("formation", (*linked, "0.6,0.6", "--sol-max", "1"), claim="Estimated",
+                 prints=('"gel":"none"', '"within_limit":"all"', '"verdict":"none"')),
+            Case("formation", (*linked[:2], "-", *linked[3:], "0.95,1"), claim="Estimated",
+                 stdin=(ROOT / recipe).read_bytes(),
+                 prints=('"verdict":"bounds_only"', '"sol_max":null', '"within_limit":null')),
+            Case("formation", (*formed, "--conversion", "0.8,1"), (2,), MISSING, prints=("water",)),
+            Case("formation", (*linked, "0.95"), (2,), UNSTATED, prints=("without a range",)),
+            Case("formation", (*linked, "0.8,1", "--locate-conversion"), (1,), USAGE, prints=("--sol-max",)),
+        ])
+    if ("polymer", "uptake") in verbs:
+        trace = (CLI / "examples/inputs/humidity-step.mass").read_bytes()
+        raw = ("polymer", "uptake", "-")
+        fit = (*raw, "--fit")
+        slow = trace.replace(b"0.000002", b"0.00000001")
+        parts = trace.splitlines(keepends=True)
+        no_reference = b"".join(row for row in parts if not row.startswith(b"equilibrium_"))
+        incompatible = (trace.replace(b"99.995 100.005", b"99.95 100.05")
+                        .replace(b"100.223676 100.227676", b"100.189 100.191")
+                        .replace(b"100.449352 100.453352", b"100.489 100.491"))
+        record = ('"worst_abs_rate_mg_s":"4049/6000000000"', '"late_intervals":2', '"time_s":"56000"')
+        cases.extend([
+            Case("uptake", raw, claim="Estimated", stdin=slow, prints=(*record, '"fit":null', '"meets_rate_limit":false')),
+            Case("uptake", fit, claim="Estimated", stdin=trace,
+                 prints=(*record, '"apparent_mutual_m2_s"', '"initial_kg"', '"equilibrium_kg"', '"unit":"m^2/s"')),
+            Case("uptake", fit, (2,), "FCHEM-PROT-NOT-EQUILIBRATED", stdin=slow,
+                 prints=(*record, '"fit":null', '"meets_rate_limit":false')),
+            Case("uptake", fit, (2,), OUTSIDE, stdin=incompatible,
+                 prints=(*record, '"fit":null', '"meets_rate_limit":true', "no single constant diffusivity")),
+            Case("uptake", fit, (2,), MISSING, stdin=no_reference, prints=(*record, '"fit":null', '"equilibrium":null')),
+            Case("uptake", fit, (1,), USAGE, stdin=trace.replace(b"mass_lo_mg", b"mass_lo_g"),
+                 prints=('"payload":null',)),
+        ])
+    if ("polymer", "solution") in verbs:
+        # Equal Mn, Mw and local threshold. Only the second trace splits.
+        args = ("polymer", "solution", "-", "--segment-g-mol", "100", "--solvent-segments", "1",
+                "--source", "invented solution", "--polymer-volume")
+        first = b"number\nillustrative standard\n100 1\n300 3\n"
+        second = b"number\nillustrative standard\n200 3\n400 1\n"
+        both = ('"local_curvature":"positive"', '"spinodal_chi":"12725/693"', '"mn_g_mol":"250","mw_g_mol":"280"')
+        for raw, outcome, field in ((first, "stable", '"trial":null'), (second, "splits", '"trial_volume"')):
+            cases.append(Case("solution", (*args, "0.01", "--chi", "2.1"), claim="Estimated", stdin=raw,
+                              prints=(f'"verdict":"{outcome}"', field, *both)))
+        cases.extend([
+            Case("solution", (*args, "1/4", "--chi", "1"), claim="Estimated",
+                 stdin=b"weight\nillustrative standard\n100 1\n4000 1\n",
+                 prints=('"verdict":"splits"', '"fixed_shape":"stable"', '"local_curvature":"negative"',
+                         '"mode_share":"40/41"')),
+            Case("solution", (*args, "0.01", "--chi", "0..2.1"), (2,), "FCHEM-CLM-BOUND-UNPROVEN",
+                 stdin=second, prints=("stable at chi", "splits at chi")),
+            Case("solution", (*args, "1", "--chi", "0"), (2,), OUTSIDE, stdin=first),
+            Case("solution", (*args, "0.25", "--chi", "0"), (2,), "FCHEM-IO-MWD-INVALID", stdin=b"weight\n100 2\n200 2"),
+            Case("solution", (*args, "0.01", "--chi", "2..1"), (1,), USAGE, stdin=first),
+        ])
+        phases = (*args, "0.01", "--chi", "2.1", "--phases")
+        cases.extend([
+            Case("solution-phases", phases, claim="Estimated", stdin=first,
+                 prints=('"verdict":"stable"', '"trial":null', *both)),
+            Case("solution-phases", phases, claim="Estimated", stdin=second,
+                 prints=('"verdict":"splits"', '"trial_volume"', '"rich_share"', '"sent_to_rich"',
+                         '"energy_decrease"', *both)),
+            Case("solution-phases", (*args, "0.01", "--chi", "2..3", "--phases"), (1,), USAGE,
+                 stdin=second, prints=("one chi",)),
+            Case("solution-phases", (*phases, "--phases"), (1,), USAGE, stdin=second, prints=("twice",)),
+            Case("solution-phases", (*phases, "--locate-limit", "0.01"), (1,), USAGE,
+                 stdin=second, prints=("cannot be combined",)),
+        ])
+        for raw, low, high in ((first, "1125/512", "2251/1024"), (second, "2087/1024", "261/128")):
+            cases.append(Case("solution-limit", (*args, "0.01", "--chi", "2..2.25", "--locate-limit", "0.001"),
+                              claim="Estimated", stdin=raw,
+                              prints=('"verdict":"bracketed"', f'"stable_through_chi":"{low}"',
+                                      f'"splits_from_chi":"{high}"', '"trial_volume"', '"spinodal_chi":"12725/693"')))
+        cases.extend([
+            Case("solution-limit", (*args, "0.01", "--chi", "0..2", "--locate-limit", "0.001"),
+                 (2,), "FCHEM-CLM-BOUND-UNPROVEN", stdin=second, prints=("remains stable",)),
+            Case("solution-limit", (*args, "0.01", "--chi", "2.1..3", "--locate-limit", "0.001"),
+                 (2,), "FCHEM-CLM-BOUND-UNPROVEN", stdin=second, prints=("already splits",)),
+            Case("solution-limit", (*args, "0.01", "--chi", "2..3", "--locate-limit", "0"),
+                 (1,), USAGE, stdin=first),
+        ])
+    if ("polymer", "mwd") in verbs:
+        trace = ("polymer", "mwd", "-")
+        cases.append(Case("mwd", (*trace, "--below-g-mol", "200"), claim="NoClaim",
+                          stdin=b"weight\npolystyrene\n100 1\n200 1\n",
+                          prints=('"mn":{"lo":"400/3","hi":"400/3"}', '"number_fraction":"2/3"', '"mass_fraction":"1/2"')))
+        against = ("polymer", "mwd", "annex/fchem-cli/examples/inputs/oligomer.gpc", "--against", "-")
+        cases.append(Case("mwd", (*against, "--below-g-mol", "200"), claim="NoClaim",
+                          stdin=b"weight\npolystyrene\n100 2\n1000 10\n",
+                          prints=('"number_fraction":"2/3","mass_fraction":"1/6"', '"order":"crosses"',
+                                  '"order":"first_never_lower"', '"gap":"5/6"')))
+        cases.append(Case("mwd", against, (2,), "FCHEM-IO-MWD-INVALID", stdin=b"number\nanother standard\n100 1",
+                          prints=("different calibration standards",)))
+        for bad in (b"weight\n\n100 1", b"number\n100 1\n200 1", b"weight\n100. 1\n200 1",
+                    b"number\nPS\n2 1", b"weight\nPS\n200 1\n100 1"):
+            cases.append(Case("mwd", trace, (2,), "FCHEM-IO-MWD-INVALID", stdin=bad))
+        cases.append(Case("mwd", trace, (2,), "FCHEM-NUM-OVERFLOW", stdin=b"number\nPS\n100000000000000000000 1"))
     if ("screen", "melting") in verbs:
         # tests/passport.rs compares two saved refusals. tests/screen.rs
         # plants the target itself after five otherwise valid references.

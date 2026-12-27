@@ -215,6 +215,49 @@ def verify_example(argv, envelope):
             "payload.past_errors.0.within_K": 3, "payload.past_errors.0.hits": 18, "payload.past_errors.0.of": 20,
             "payload.past_errors.0.scored_this_structure": True, "payload.exposure.role": "CRYSTAL:even",
         }}, "", envelope)
+    # Each trace is triangular. Half of 40 s times the excess at 20 s gives 100 and
+    # 80 mJ. A per-surviving-gram ratio would be 1. The imposed joint gain cancels.
+    cycling = "docs/examples/pcm-retention.toml"
+    if (len(argv) == 4 and argv[:3] == ["fchem", "durability", "retention"]
+            and argv[3] in (cycling, str(VERBS.parents[3] / cycling))):
+        verify_step({"expect": {
+            "claim_class": "Estimated", "payload.property": "pcm_latent_retention",
+            "payload.admitted": False, "payload.grants": [], "payload.source_documents_verified": False,
+            "payload.origin": "synthetic", "payload.product_verdict": "Indeterminate",
+            "payload.mass_basis": "original", "payload.original_mass_mg": {"lo": "10", "hi": "10"},
+            "payload.gain_mode": "shared", "payload.cycles.0.cycle_index": 0, "payload.cycles.1.cycle_index": 50,
+            "payload.cycles.0.trapezoid_mJ": "100", "payload.cycles.1.trapezoid_mJ": "80",
+            "payload.cycles.0.total_mJ": {"lo": "99", "hi": "101"},
+            "payload.cycles.1.total_mJ": {"lo": "396/5", "hi": "404/5"},
+            "payload.cycles.1.remaining_mass_mg": {"lo": "8", "hi": "8"},
+            "payload.cycles.1.J_g_original": {"lo": "198/25", "hi": "202/25"},
+            "payload.cycles.1.retention": {"lo": "4/5", "hi": "4/5"},
+            "payload.cycles.1.retention_percent": {"lo": "80", "hi": "80"},
+        }}, "", envelope)
+        if len(envelope["payload"]["cycles"]) != 2:
+            raise ValueError("the example has only two acquisitions")
+    if argv == ("fchem meso dsc gf02a heating --pcm-fraction 0.3 --mass-mg 10 --area-mm2 100 "
+                "--rate-k-min 10 --through-k 313.15 --lag-s 30 --gain 1").split():
+        # A 24 s rectangular pulse followed by a 60 s return. Independently, the omitted heat is
+        # 250 (1 - exp(-0.8)) exp(-2) J/g of core. Keep the terminal power and the two mass bases distinct.
+        verify_step({"expect": {
+            "claim_class": "Estimated", "payload.synthetic": True, "payload.admitted": False, "payload.grants": [],
+            "payload.inputs.lag_s": "30", "payload.samples.48.time_s": "120",
+            "payload.reading.omitted_J_g_core": "18.63 to 18.64", "payload.reading.peak_excess_mW": "13.76 to 13.77",
+            "payload.reduction.core_mass_mg": "3", "payload.reduction.sensible_J_g_coupon": "33",
+        }}, "", envelope)
+        reduction = envelope["payload"]["reduction"]
+        for key, target, cap in (("window_J_g_core", "181.368695", 1), ("omitted_J_g_core", "18.631305", "0.00001"),
+                                 ("full_J_g_core", 200, 1), ("latent_J_g_coupon", 60, "0.3"),
+                                 ("total_J_g_coupon", 93, "0.3"), ("latent_J_m2", 6000, 30)):
+            pair = reduction.get(key)
+            if not isinstance(pair, list) or len(pair) != 2 or not all(isinstance(s, str) for s in pair):
+                raise ValueError(f"missing DSC interval for {key}")
+            lo, hi = map(Fraction, pair)
+            # The independent terminal formula above is printed here to the nearest millionth.
+            epsilon = Fraction(1, 2_000_000) if isinstance(target, str) else 0
+            if lo > hi or lo - epsilon > Fraction(target) or hi + epsilon < Fraction(target) or hi - lo > Fraction(cap):
+                raise ValueError(f"DSC {key} missed the analytic heat or exceeded its sampling error")
     verify_touch(argv, envelope)
 
 

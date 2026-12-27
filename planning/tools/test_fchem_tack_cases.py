@@ -58,10 +58,11 @@ def trace_answer(text):
     fields = {name: trace.fields.get(name) for name in (
         "origin", "specimen", "checkpoint", "trace_source", "probe_site", "exposure_protocol", "failure_mode", "residue",
         "baseline_source", "area_source")}
-    ranges = box and {key: trace.range(key) for key in (STRESS, WORK)}
+    ranges = box and {key: trace.reported_range(key) for key in (STRESS, WORK)}
     long = tack.too_long(trace.samples)
     return dict(
         fields, schema="fchem.tack-trace.v1", product_verdict=OPEN, document=dict(file="t", blake3=digest(text)),
+        limitations=["Work rounded outwards"] if trace.rounded_work() else [],
         max_stress=dict(value=millionths(nominal[STRESS]), unit="Pa"),
         work=bounds((nominal[WORK],) * 2, "J/m2") if long else dict(value=millionths(nominal[WORK]), unit="J/m2"),
         exact=dict(max_stress_pa=str(nominal[STRESS]), work_j_m2=None if long else str(nominal[WORK]), with_calibration=box and dict(
@@ -104,6 +105,7 @@ def panel_answer(plan, traces):
                 break
     return dict(
         schema="fchem.tack-panel.v1", product_verdict=OPEN, event=fields["event"],
+        limitations=["Work rounded outwards"] if panel.rounded_work() else [],
         limit=dict(observable=fields["endpoint"], value=str(limit), unit=unit, source=fields["threshold_source"]),
         horizon_s=fields["horizon_s"], dwell_s=fields["dwell_s"] if fields["event"] == "persistent" else None,
         **{name: fields[name] for name in ("origin", "exposure_protocol", "site_sampling_premise")},
@@ -144,6 +146,23 @@ class Curves(unittest.TestCase):
             tried += work > 0
         self.assertGreater(tried, 200)
         note("random curves by two methods", 300, 300, True, with_tension=tried)
+
+    def test_work_may_round_before_the_final_cancellation(self):
+        # Both areas reduce to small fractions. Only one sum fits before cancelling the common factor.
+        exact = F(1336500000000000000000, 1000000000000000009)
+        for half, area in [(False, exact), (True, exact / 2)]:
+            text = tack.crossing_sum(half)
+            samples = read_trace(text).samples
+            self.assertEqual(pull(samples)[1], area)
+            low, high = tack.work_limits(samples)
+            self.assertLessEqual(low, area)
+            self.assertLessEqual(area, high)
+            self.assertEqual(high - low, 0 if half else F(2, 2**53))
+            answer = trace_answer(text)
+            tack.check_trace("t", text, answer, digest)
+            answer["limitations"] = ["Work rounded outwards"] if half else []
+            with self.assertRaisesRegex(ValueError, "work rounding disclosure"):
+                tack.check_trace("t", text, answer, digest)
 
     def test_the_worked_curve_at_all_sixteen_corners(self):
         trace = read_trace(tack.signed())
@@ -294,18 +313,36 @@ class Planted(unittest.TestCase):
             self.assertNotEqual(payload, answer, word)
             self.rejects(check, payload, word)
 
+    def assert_valid_trace_domain(self, trace, name):
+        self.assertGreaterEqual(len(trace.samples), 2, name)
+        for (x, _), (y, _) in zip(trace.samples, trace.samples[1:]):
+            self.assertLess(x, y, name)
+        low_offset = F(0)
+        if trace.box:
+            offsets, forces, travels, areas = trace.box
+            self.assertTrue(offsets[0] <= 0 <= offsets[1], name)
+            self.assertTrue(0 < forces[0] <= 1 <= forces[1], name)
+            self.assertTrue(0 < travels[0] <= 1 <= travels[1], name)
+            self.assertTrue(0 < areas[0] <= F(trace.fields["original_area_m2"]) <= areas[1], name)
+            low_offset = offsets[0]
+        self.assertLessEqual(trace.samples[0][1], low_offset, name)
+        self.assertLessEqual(trace.samples[-1][1], low_offset, name)
+
     def test_every_honest_answer_passes(self):
         answered = refused = 0
         for name, text, code_exit, *_ in tack.trace_questions():
             if code_exit:
                 refused += 1
             else:
+                self.assert_valid_trace_domain(read_trace(text), name)
                 tack.check_trace("t", text, trace_answer(text), digest)
                 answered += 1
         for name, plan, traces, code_exit, code, prints in tack.panel_questions():
             if code_exit:
                 refused += 1
                 continue
+            for file, text in traces.items():
+                self.assert_valid_trace_domain(read_trace(text), f"{name}/{file}")
             answer = panel_answer(plan, traces)
             tack.check_panel("plan", plan, traces, answer, digest)
             for low, high in (map(int, found) for words in prints for found in re.findall(r'"lo":(\d+),"hi":(\d+)', words)):
@@ -313,6 +350,48 @@ class Planted(unittest.TestCase):
             answered += 1
         self.assertGreater(refused, 12)
         note("honest answers", answered, answered, True, refusals_left_to_the_program=refused)
+
+    def test_gain_bands_and_conditioned_counts_are_checked_against_the_original_files(self):
+        plan = tack.PLAN.read_text(encoding="utf-8")
+        traces = {str(path): path.read_text(encoding="utf-8") for path in tack.TRACES}
+        answer = panel_answer(plan, traces)
+        answer["documents"][0]["file"] = str(tack.PLAN)
+        # At gain one B is exactly on the wet limit. Above one it exceeds the limit.
+        # Both cases still admit either answer to the missing dry visit.
+        one, higher = [[1, 0, 0], [2, 1, 0]], [[2, 0, 0], [2, 1, 1]]
+        answer["joint"] = dict(
+            scope="Assume one force gain for every pull. Count a specimen in ever if over at either visit, "
+                  "final if over at the second, both if over at both. Missing readings can fall on either side. "
+                  "The counts say nothing about the time between visits.",
+            force_gain=["1", "2"], order=["ever", "final", "both"], triples=sorted(one + higher),
+            by_gain=[dict(low="1", high="1", include_low=True, include_high=True, triples=one),
+                     dict(low="1", high="2", include_low=False, include_high=True, triples=higher)],
+            questions=[
+                dict(specimen="B", checkpoint="wet", action="resolve gain", decides=[],
+                     if_clear=dict(ever=[1, 2], final=[0, 1], both=[0, 0]),
+                     if_over=dict(ever=[2, 2], final=[0, 1], both=[0, 1])),
+                dict(specimen="B", checkpoint="dry", action="recover visit", decides=["final"],
+                     if_clear=dict(ever=[1, 2], final=[0, 0], both=[0, 0]),
+                     if_over=dict(ever=[2, 2], final=[1, 1], both=[0, 1])),
+            ])
+        args = [*tack.PANEL, str(tack.PLAN), *traces]
+        self.rejects(lambda p: tack.check_tack(args, p, digest), answer, "requested shared gain")
+        tack.check_tack([*args, "--shared-force-gain"], answer, digest)
+
+        def check(payload):
+            tack.check_tack((*tack.PANEL, "--out-receipt", "saved.json", "--shared-force-gain", *args[2:]),
+                            payload, digest)
+
+        self.damaged(check, answer, [
+            ("requested shared gain", lambda p: p.pop("joint")),
+            ("joint scope", lambda p: p["joint"].update(scope="Continuous monitoring")),
+            ("joint gain", lambda p: p["joint"].update(force_gain=["1", "3"])),
+            ("joint order", lambda p: p["joint"]["order"].reverse()),
+            ("joint triples", lambda p: p["joint"]["triples"].append([1, 0, 1])),
+            ("gain bands", lambda p: p["joint"]["by_gain"][1].update(include_low=True)),
+            ("joint questions", lambda p: p["joint"]["questions"][0].update(decides=["ever"])),
+            ("joint questions", lambda p: p["joint"]["questions"][1]["if_over"].update(both=[1, 1])),
+        ])
 
     def test_the_receipt_of_a_command_is_not_one_of_its_traces(self):
         plan, traces = tack.example()
@@ -364,6 +443,162 @@ class Planted(unittest.TestCase):
         ])
         other = swap(text, ("sample=0.002,2", "sample=0.002,2.0"))
         self.rejects(lambda p: tack.check_trace("t", other, p, digest), trace_answer(text), "document")
+
+    def test_rounding_at_only_the_lower_baseline_changes_the_equality_case(self):
+        text = tack.offset_rounding()
+        trace = read_trace(text)
+        self.assertEqual(trace.at()[WORK], 0)
+        self.assertFalse(tack.too_long(trace.samples))
+        low, high = trace.range(WORK)
+        # The triangular portions meet at the middle sample. Only the descent crosses zero.
+        height = F("0.499999999999")
+        true_work = height * (F("0.0000123") + F("0.0000111") * height / F("0.5123456789")) / 2
+        self.assertEqual((low, high), (0, true_work * 10000))
+        bound = trace.reported_range(WORK)[1]
+        self.assertGreater(bound, high)
+        self.assertLess(bound - high, F(20000, 2**53))
+        self.assertEqual((bound / 10000 * 2**53).denominator, 1)
+        self.damaged(lambda p: tack.check_trace("t", text, p, digest), trace_answer(text), [
+            ("rounding disclosure", lambda p: p.update(limitations=[])),
+            ("work with calibration exact", lambda p: p["exact"]["with_calibration"].update(work_j_m2=["0", str(high)])),
+            ("work with calibration exact", lambda p: p["exact"]["with_calibration"].update(work_j_m2=["0", str(bound + 1)])),
+        ])
+        cases = {name: (plan, traces) for name, plan, traces, *_ in tack.panel_questions() if name.startswith("rounded-offset-")}
+        plan, traces = cases["rounded-offset-work"]
+        answer = panel_answer(plan, traces)
+        self.assertEqual(F(answer["limit"]["value"]), high)
+        self.assertEqual(answer["visits"][0]["state"], "open")
+        self.assertEqual(answer["above"], {"lo": 1, "hi": 2})
+        self.damaged(lambda p: tack.check_panel("plan", plan, traces, p, digest), answer, [
+            ("rounding disclosure", lambda p: p.update(limitations=[])),
+            ("A wet state", lambda p: p["visits"][0].update(state="not above")),
+            ("count", lambda p: p["above"].update(hi=1)),
+        ])
+        plan, traces = cases["rounded-offset-stress"]
+        self.damaged(lambda p: tack.check_panel("plan", plan, traces, p, digest), panel_answer(plan, traces), [
+            ("rounding disclosure", lambda p: p.update(limitations=["Work rounded outwards"])),
+        ])
+
+    def test_only_the_nominal_trace_needs_a_disclosure(self):
+        text = tack.nominal_rounding()
+        trace = read_trace(text)
+        self.assert_valid_trace_domain(trace, "rounded-nominal")
+        self.assertTrue(tack.too_long(trace.samples))
+        expected_high = F(10695601852617, 62500000000000)
+        self.assertEqual(trace.calibrated_work(), ((F(0), expected_high), False))
+        self.assertEqual(trace.calibrated_work(), (trace.range(WORK), False))
+        self.damaged(lambda p: tack.check_trace("t", text, p, digest), trace_answer(text), [
+            ("rounding disclosure", lambda p: p.update(limitations=[])),
+        ])
+        plan, traces = tack.example()
+        traces["a-wet.tack"] = text
+        self.damaged(lambda p: tack.check_panel("plan", plan, traces, p, digest), panel_answer(plan, traces), [
+            ("rounding disclosure", lambda p: p.update(limitations=["Work rounded outwards"])),
+        ])
+
+    def test_large_fraction_in_compression_does_not_change_peak_or_add_work(self):
+        for only in (False, True):
+            trace = read_trace(tack.compression_offset(only))
+            self.assert_valid_trace_domain(trace, "compression offset")
+            offset = trace.box[0][0]
+            force = trace.samples[int(only)][1]
+            self.assertLess(force, offset)
+            self.assertFalse(tack.fits_i128(force - offset))
+            if only:
+                self.assertEqual(trace.range(STRESS), (0, 0))
+                self.assertEqual(trace.calibrated_work(), ((0, 0), False))
+            else:
+                self.assertEqual(trace.range(STRESS), (30000, (3 - offset) * 20000))
+                self.assertTrue(trace.calibrated_work()[1])
+
+    def test_short_crossing_encloses_one_long_fraction_in_either_direction(self):
+        h = F("1.0000000000001")
+        piece = h**2 / (2 * (h + 1) * 10**12)
+        self.assertFalse(tack.fits_i128(piece))
+        self.assertEqual(piece.denominator, 400000000000020000000000000000000000000)
+        expected = F(2251799815936, 2**53), F(2251799815938, 2**53)
+        for rising in (False, True):
+            text = tack.short_crossing(rising)
+            trace = read_trace(text)
+            self.assert_valid_trace_domain(trace, "short crossing")
+            peak, work = pull(trace.samples)
+            self.assertEqual(peak, h)
+            self.assertEqual(work, (10**9 + 1) * piece)
+            self.assertEqual(tack.work_limits(trace.samples), expected)
+            self.assertLess(expected[0], work)
+            self.assertGreater(expected[1], work)
+            self.assertTrue(trace.rounded_work())
+            self.assertEqual(trace.range(STRESS), (10000 * h, 20000 * h))
+            (lo, hi), rounded = trace.calibrated_work()
+            self.assertTrue(rounded)
+            self.assertEqual((lo, hi), (10000 * expected[0], 20000 * expected[1]))
+
+    def test_separation_can_cancel_an_oversized_force_product(self):
+        largest = F(2**127 - 1)
+        self.assertFalse(tack.fits_i128(largest * 3))
+        self.assertEqual(tack.scale_work_bound(largest, F(3), F(1, 3), True), (largest, False))
+        with self.assertRaises(OverflowError):
+            tack.scale_work_bound(largest, F(3), F(1), True)
+
+    def test_scaling_overflow_rounds_raw_work_outwards_and_discloses(self):
+        text = tack.scaling_rounding()
+        trace = read_trace(text)
+        self.assert_valid_trace_domain(trace, "rounded-scaling")
+        # Raw work fits 10^24 without integration rounding, while scaling overflows signed i128.
+        raw_work = F(312500015000000225000001, 750000012500000050000000)
+        self.assertEqual(pull(trace.samples)[1], raw_work)
+        self.assertEqual(tack.work_limits(trace.samples), (raw_work, raw_work))
+        self.assertFalse(tack.too_long(trace.samples))
+        self.assertTrue(trace.rounded_work())
+
+        corners = trace.corners()
+        self.assertEqual(len(corners), 16)
+        exact_low, exact_high = min(c[WORK] for c in corners), max(c[WORK] for c in corners)
+        self.assertEqual((exact_low, exact_high), trace.range(WORK))
+        self.assertFalse(tack.fits_i128(exact_low))
+        self.assertFalse(tack.fits_i128(exact_high))
+
+        (low, high), rounded = trace.calibrated_work()
+        self.assertTrue(rounded)
+        self.assertTrue(tack.fits_i128(low) and tack.fits_i128(high))
+        self.assertLess(low, exact_low)
+        self.assertGreater(high, exact_high)
+        scale = 2**53
+        expected_low = F((raw_work * scale).__floor__(), scale) * F("0.99999997")**2 / F("0.0001")
+        expected_high = F((raw_work * scale).__ceil__(), scale) * F("1.00000003")**2 / F("0.0001")
+        self.assertEqual((low, high), (expected_low, expected_high))
+        slack = F(2 * (len(trace.samples) - 1), scale) * F("1.00000003")**2 / F("0.0001")
+        self.assertLessEqual(exact_low - low, slack)
+        self.assertLessEqual(high - exact_high, slack)
+
+        self.damaged(lambda p: tack.check_trace("t", text, p, digest), trace_answer(text), [
+            ("rounding disclosure", lambda p: p.update(limitations=[])),
+            ("work with calibration exact", lambda p: p["exact"]["with_calibration"].update(work_j_m2=[str(exact_low), str(high)])),
+            ("work with calibration exact", lambda p: p["exact"]["with_calibration"].update(work_j_m2=[str(low), str(exact_high)])),
+        ])
+        plan, traces = tack.example()
+        scaling = {**traces, "a-wet.tack": text}
+        self.damaged(lambda p: tack.check_panel("plan", plan, scaling, p, digest), panel_answer(plan, scaling), [
+            ("rounding disclosure", lambda p: p.update(limitations=[])),
+        ])
+        stress_plan = tack.stress(plan)
+        self.damaged(lambda p: tack.check_panel("plan", stress_plan, scaling, p, digest), panel_answer(stress_plan, scaling), [
+            ("rounding disclosure", lambda p: p.update(limitations=["Work rounded outwards"])),
+        ])
+
+        # Unit-gain control scales cleanly without rounding; one-sided gain rounds only the overflowing end.
+        unit = read_trace(tack.scaling_rounding("1,1"))
+        self.assertFalse(unit.rounded_work())
+        self.assertEqual(unit.calibrated_work(), (unit.range(WORK), False))
+        one_sided = read_trace(tack.scaling_rounding("1,1.00000003"))
+        (one_low, one_high), one_rounded = one_sided.calibrated_work()
+        self.assertTrue(one_rounded)
+        self.assertEqual(one_low, one_sided.range(WORK)[0])
+        self.assertEqual(one_high, expected_high)
+        # Scaling that still overflows after 2^-53 rounding preserves OverflowError refusal.
+        huge = F(10**20 + 3, 10**20)
+        with self.assertRaises(OverflowError):
+            tack.scale_work_bound(F(1, 3), huge * 10**4, huge, True)
 
     def test_a_damaged_panel(self):
         plan, traces = tack.example()

@@ -23,7 +23,7 @@ import fchem_joint_cases as joint
 import fchem_tack_cases as tack
 import fchem_score_cases as scoring
 from fchem_session import VERBS, match, verb_table
-from journey_receipt import check_resources, mask_observations
+from journey_receipt import check_log_bindings, check_resources, mask_observations
 from fchem_e2e_cases import (DECISIONS, FORMULA_TEST, MELTING_TABLE, ROBOT_DOCS, ROOT, TOUCH_TABLE, Case, SERVICE, USAGE,
                              comparison_cases, coverage, guides, journey_cases, questions)
 
@@ -162,6 +162,8 @@ def robot_section(page, path):
 
 def source_digests(inputs, verbs):
     digests = {name: file_digest(path) for name, path in inputs.items()}
+    if ("durability", "retention") in verbs:
+        digests["pcm_cycling"] = file_digest(ROOT / "docs/examples/pcm-retention.toml")
     if comparison.EXAMPLES.keys() & verbs.keys():
         digests["compare_checker"] = file_digest(HERE / "fchem_compare.py")
         digests["compare_oracle"] = file_digest(comparison.ORACLE)
@@ -273,24 +275,44 @@ def verb_schema(schema, path=None):
 
 
 def check_journey_log(receipt, lines):
-    """Check all digests over the original, unmasked receipt before comparing repeats."""
-    spec = "b3:" + receipt["spec_hash"]
-    if (not isinstance(lines, list) or len(lines) != 2 + 3 * len(receipt["stages"])
-            or lines[0].get("stage") != "spec-hash" or lines[-1].get("stage") != "receipt"
-            or lines[0]["inputs"] != {"spec_hash": spec}
-            or lines[-1]["inputs"] != {"spec_hash": spec, "receipt": b3(encoded(receipt))}):
-        raise ValueError("journey log does not bind the full receipt and specification")
-    # entry::execute logs the same stage digest for its result, reach and no-stub checks.
-    # staged_cli.rs also recomputes it using Rust's StageRecord debug representation.
-    for index, stage in enumerate(receipt["stages"]):
-        i = 1 + 3 * index
-        name = stage["name"]
-        digest = lines[i]["inputs"]["stage_record"]
-        if ([line.get("stage") for line in lines[i:i + 3]] != [name, "reach/" + name, "no-stub/" + name]
-                or not re.fullmatch("b3:[0-9a-f]{64}", digest)
-                or lines[i]["inputs"] != {"spec_hash": spec, "stage_record": digest}
-                or any(line["inputs"] != {"stage_record": digest} for line in lines[i + 1:i + 3])):
-            raise ValueError("journey log has inconsistent stage digests")
+    """The CLI embeds the receipt as JSON. Restore its canonical bytes before any masking."""
+    check_log_bindings(receipt, lines, b3(encoded(receipt)))
+
+
+def check_journey_payload(payload):
+    """Match what the user sees to the same receipt as the machine-readable log."""
+    receipt = payload["receipt"]
+    check_resources(receipt)
+    check_journey_log(receipt, payload["log"])
+    if (payload["journey"] != receipt["journey"] or payload["profile"] != receipt["profile"]
+            or payload["verdict"] != receipt["verdict"]["colour"] or payload["reasons"] != receipt["verdict"]["reasons"]
+            or len(payload["stages"]) != len(receipt["stages"])):
+        raise ValueError("journey summary differs from receipt")
+    contexts = {c["stage"]: c["context"] for c in receipt["contexts"]}
+    if len(contexts) != len(receipt["contexts"]):
+        raise ValueError("ambiguous journey contexts")
+    summary = []
+    for result, stage in zip(payload["stages"], receipt["stages"]):
+        outcome, name = stage["outcome"], stage["name"]
+        kind = outcome["kind"]
+        if (result["name"] != name or result["owner"] != stage["owner_crate"] or result["outcome"] != kind
+                or result["refusal"] != outcome.get("code") or result["verdict"] != stage["verdict"]["colour"]):
+            raise ValueError(f"journey result differs at {name}")
+        passport = result["passport"]
+        if kind == "Evaluated" and (passport["authority"]["declared"] != stage["claim_colour"]
+                                    or passport["provenance"] != contexts[name]):
+            raise ValueError(f"journey passport differs at {name}")
+        # journey.rs::in_words renders the same refusal or missing dependency for people.
+        detail = ""
+        if kind == "Refused":
+            detail = f" ({outcome['code']})"
+        elif kind == "Absent":
+            detail = f" ({outcome['crate_name']} is not built yet)"
+        elif kind == "Failed":
+            detail = f" ({outcome['error']})"
+        summary.append(f"{name}: {kind}{detail}")
+    if summary != payload["summary"]:
+        raise ValueError("journey summary text differs from receipt")
 
 
 def assess(case, result, args, verbs, later, schemas):
@@ -365,6 +387,9 @@ def assess(case, result, args, verbs, later, schemas):
     if path in schemas and list(path) == record["command"]:
         schemas[path](record, example=case.group == "verb")
     session.verify_example(["fchem", *args], record)
+    if path == ("durability", "retention") and not code and case.group != "verb-help":
+        if record["payload"].get("input_blake3") != file_digest(Path(args[2])):
+            raise ValueError("the melting series digest differs from the supplied file")
     if path == ("catalog", "query") and not code and case.group != "verb-help":
         catalog.check(args, stdout)
     if path in comparison.EXAMPLES and not code and case.group in ("verb", "annex", "root", "shared-lots"):
@@ -383,8 +408,7 @@ def assess(case, result, args, verbs, later, schemas):
         payload = record["payload"]
         if (not code or case.group in ("red-plan", "red-refusal")
                 or isinstance(payload, dict) and "receipt" in payload):
-            check_resources(payload["receipt"])
-            check_journey_log(payload["receipt"], payload["log"])
+            check_journey_payload(payload)
     if case.group == "with-baseline":
         payload = record["payload"]
         if payload["ratchet"]["baseline"]["spec_hash"] != payload["receipt"]["spec_hash"]:

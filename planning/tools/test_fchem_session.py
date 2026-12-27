@@ -20,9 +20,13 @@ GUIDE = (ROOT / "annex/README.md").read_text(encoding="utf-8")
 # The verbs of the examples that follow the first session in the guide.
 EXAMPLES = [
     "replay", "meso foam", *["structure inspect"] * 4, *["formulate recipe"] * 2, "formulate weighed", *["formulate limits"] * 2,
+    "polymer inspect", "polymer inspect", "polymer mwd", *["polymer solution"] * 3, *["polymer uptake"] * 2,
     "screen melting", *["catalog query"] * 2, *["decide touch contact"] * 2,
-    "decide touch recharge", "meso touch", "decide touch joint", "meso foam", "meso coupled-recharge", "meso foam-coupled-recharge",
-    "compare index", "durability screen", "compare sol", "network gel-range", "tack trace", "tack panel", "durability crossing",
+    "decide touch recharge", "meso touch", "meso touch", "decide touch joint", "meso dsc",
+    "durability retention", "durability retention", "meso foam",
+    "meso coupled-recharge", "meso foam-coupled-recharge",
+    "compare index", "durability screen", "compare sol", "network formed", "network gel-range", "tack trace", "tack panel", "durability crossing",
+    "meso melt-window", "meso melt-window",
     "meso phase-stability", "migrate recipe", "migrate recipe-history", "migrate film", "score",
 ]
 
@@ -150,6 +154,54 @@ class FirstSession(unittest.TestCase):
         self.assertTrue(rounds("8793/2000", "4.397"))
         for value in ("439750000000001/100000000000000", "0/0", "1/0", "4.397", "NaN", None, []):
             self.assertFalse(rounds(value, "4.397"))
+
+    def test_retention_uses_one_original_basis_and_a_shared_calibration(self):
+        name = "docs/examples/pcm-retention.toml"
+        fixture = ROOT / "annex/fchem-cli/tests/golden/durability-retention.example.json"
+        meta, result = map(json.loads, fixture.read_text(encoding="utf-8").splitlines())
+        result["claim_class"] = meta["claim_class"]
+        p = result["payload"]
+        verify = SESSION["verify_example"]
+        for path in (name, str(ROOT / name)):
+            argv = ["fchem", "durability", "retention", path]
+            verify(argv, result)
+            for obj, key, bad in (
+                (p, "gain_mode", "per_scan"), (p, "mass_basis", "current"), (p, "admitted", True),
+                (p, "product_verdict", "Satisfied"), (p, "cycles", p["cycles"] * 2),
+                (p["cycles"][1], "total_mJ", p["cycles"][0]["total_mJ"]),
+                (p["cycles"][1], "retention", {"lo": "1", "hi": "1"}),
+                (p["cycles"][1], "retention_percent", {"lo": 80, "hi": 80}),
+            ):
+                previous = obj[key]
+                obj[key] = bad
+                with self.subTest(path=path, key=key), self.assertRaises(ValueError):
+                    verify(argv, result)
+                obj[key] = previous
+
+    def test_scan_example_keeps_the_capture_tail_and_coupon_basis_distinct(self):
+        argv = ("fchem meso dsc gf02a heating --pcm-fraction 0.3 --mass-mg 10 --area-mm2 100 "
+                "--rate-k-min 10 --through-k 313.15 --lag-s 30 --gain 1").split()
+        self.assertIn(argv, SESSION["commands"](GUIDE)[1])
+        heat = dict(core_mass_mg="3", sensible_J_g_coupon="33", window_J_g_core=["181", "181.5"],
+                    omitted_J_g_core=["18.631305", "18.631306"], full_J_g_core=["199.5", "200.5"],
+                    latent_J_g_coupon=["59.85", "60.15"], total_J_g_coupon=["92.85", "93.15"],
+                    latent_J_m2=["5985", "6015"])
+        reading = dict(omitted_J_g_core="18.63 to 18.64", peak_excess_mW="13.76 to 13.77")
+        payload = dict(synthetic=True, admitted=False, grants=[], inputs=dict(lag_s="30"),
+                       samples=[{}] * 48 + [dict(time_s="120")], reading=reading, reduction=heat)
+        reply = dict(claim_class="Estimated", payload=payload)
+        SESSION["verify_example"](argv, reply)
+        for obj, key, bad in (
+            (payload, "synthetic", 1), (payload, "admitted", True), (payload, "samples", []),
+            (heat, "window_J_g_core", ["200", "200"]), (heat, "omitted_J_g_core", ["0", "0"]),
+            (heat, "full_J_g_core", ["0", "400"]), (heat, "latent_J_g_coupon", ["200", "200"]),
+            (heat, "total_J_g_coupon", ["93.1", "92.9"]), (heat, "latent_J_m2", [6000, 6000]),
+        ):
+            old = obj[key]
+            obj[key] = bad
+            with self.subTest(key=key, bad=bad), self.assertRaises(ValueError):
+                SESSION["verify_example"](argv, reply)
+            obj[key] = old
 
     def test_neighbour_example_separates_reference_stress_from_past_errors(self):
         argv = "fchem screen melting acid:14 --reference acid:12=317 --reference acid:16=336".split()

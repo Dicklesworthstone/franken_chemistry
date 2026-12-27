@@ -105,6 +105,16 @@ class Wording(unittest.TestCase):
             with self.subTest(html=html):
                 self.assertEqual(list(review.passages("study.html", html)), expected)
 
+    def test_search_again_only_if_removing_an_invisible_character_can_change_the_result(self):
+        with mock.patch.object(review, "priority_words", wraps=review.priority_words) as search:
+            text = "A newton.\n\n\n\nNot novelists.\n\nfirst\n\nfirst"
+            self.assertEqual(list(review.passages("a.md", text)), ["first", "first"])
+            search.assert_not_called()
+        for mark in "\u200b\u2060\u00ad\ufeff":
+            with self.subTest(mark=repr(mark)):
+                hidden = f"claim pri{mark}ority"
+                self.assertEqual(list(review.passages("a.md", hidden)), [hidden])
+
     def test_emit_log_and_fchem_git_rev_work_in_gitless_export_and_reject_bad_revs(self):
         import json
         import subprocess

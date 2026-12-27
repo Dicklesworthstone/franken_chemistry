@@ -102,11 +102,14 @@ class Examples(unittest.TestCase):
             self.assertEqual(isinstance(work, list), tack.too_long(trace.samples), name)
             low, high = map(F, work if isinstance(work, list) else (work, work))
             self.assertTrue(low <= exact[WORK] <= high and high - low < F(1, 10**6), name)
+            self.assertEqual("rounded outwards" in record.get("work_rounding", ""), trace.rounded_work(), name)
             bounds = record["calibration_support"]
             self.assertEqual(bounds is None, trace.box is None, name)
             if bounds:
                 self.assertEqual(tuple(map(F, bounds["max_stress_pa"])), trace.range(STRESS), name)
-                self.assertEqual(tuple(map(F, bounds["work_j_m2"])), trace.range(WORK), name)
+                limits, rounded = trace.calibrated_work()
+                self.assertEqual(tuple(map(F, bounds["work_j_m2"])), limits, name)
+                self.assertIs(bounds.get("work_rounded", False), rounded, name)
             note(f"probe_tack {name}", "the exact values", "the exact values", True)
 
     def test_every_panel(self):
@@ -116,6 +119,9 @@ class Examples(unittest.TestCase):
             if code:
                 continue
             panel = read_panel(plan, traces)
+            rounded = panel.rounded_work()
+            self.assertIs(record.get("work_rounded", False), rounded, name)
+            self.assertEqual("rounded outwards" in record.get("work_rounding", ""), rounded, name)
             answers = {unit: panel.outcomes(unit) for unit in panel.specimens}
             self.assertEqual([(row["specimen"], row["certain"], row["possible"]) for row in record["specimens"]],
                              [(unit, min(found), max(found)) for unit, found in answers.items()], name)

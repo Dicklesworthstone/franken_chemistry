@@ -7,10 +7,10 @@ and the missing visits leave possible. Work is taken between the points where th
 It reads the plain documents that this module and the examples write. Agreement says that two programs read the same
 documents the same way. It says nothing about how a trace was taken.
 """
-from collections import Counter
 from dataclasses import dataclass
 from fractions import Fraction as F
 from itertools import permutations, product
+from math import lcm
 import json
 from pathlib import Path
 from random import Random
@@ -54,10 +54,64 @@ def pull(samples):
     return max(F(0), *(f for _, f in points)), sum((width * force for width, force in halfway if force > 0), F(0))
 
 
+def exact_prefix(prefix, piece, total):
+    """Can the accumulator add nonnegative areas before cancelling the common factor?"""
+    if not fits_i128(piece) or max(total.numerator, total.denominator) > 10**24:
+        return False
+    # At unlike denominators the unreduced numerator must fit signed i128. At equal denominators
+    # Rational adds magnitudes as u128, which can hold the sum of two nonnegative i128s.
+    if prefix.denominator == piece.denominator:
+        return True
+    common = lcm(prefix.denominator, piece.denominator)
+    return total.numerator * (common // total.denominator) < 2**127
+
+
+def work_limits(samples, offset=F(0)):
+    """Outward bounds on work in N m before applying the positive calibration factors.
+
+    Split each straight segment independently at its zero using pull(). When either running endpoint exceeds the
+    fraction budget, round the prefix and the new segment separately to the 2⁻⁵³ grid. A single rounding of the
+    final integral would miss visits whose threshold falls inside the resulting interval.
+    """
+    low = high = F(0)
+    scale = 2**53
+    points = [(x, force - offset) for x, force in samples]
+    for a, b in zip(points, points[1:]):
+        piece = pull((a, b))[1]
+        ends = low + piece, high + piece
+        if exact_prefix(low, piece, ends[0]) and exact_prefix(high, piece, ends[1]):
+            low, high = ends
+        else:
+            low = F((low * scale).__floor__() + (piece * scale).__floor__(), scale)
+            high = F((high * scale).__ceil__() + (piece * scale).__ceil__(), scale)
+    return low, high
+
+
+def fits_i128(value):
+    return -2**127 <= value.numerator < 2**127 and value.denominator < 2**127
+
+
+def scale_work_bound(raw, force_per_area, separation_gain, up):
+    """Scale one nonnegative work endpoint; round raw work outwards to 2^-53 only on signed i128 overflow."""
+    if raw < 0 or force_per_area <= 0 or separation_gain <= 0:
+        raise ValueError("expected nonnegative work and positive calibration factors")
+    if not (fits_i128(force_per_area) and fits_i128(separation_gain)):
+        raise OverflowError("calibration factor exceeds signed i128")
+    # Only the reduced product matters. The final gain can cancel an oversized prefix.
+    scaled = raw * force_per_area * separation_gain
+    if fits_i128(scaled):
+        return scaled, False
+    scale = 2**53
+    rounded = F((raw * scale).__ceil__() if up else (raw * scale).__floor__(), scale)
+    scaled = rounded * force_per_area * separation_gain
+    if not (fits_i128(rounded) and fits_i128(scaled)):
+        raise OverflowError("scaled work exceeds signed i128")
+    return scaled, rounded != raw
+
+
 def too_long(samples):
-    """Does the work, added up from the first sample on, ever need more digits than the program promises to keep?"""
-    sums = (pull(samples[:i])[1] for i in range(2, len(samples) + 1))
-    return any(max(work.numerator, work.denominator) > 10**24 for work in sums)
+    low, high = work_limits(samples)
+    return low != high
 
 
 @dataclass(frozen=True)
@@ -84,6 +138,27 @@ class Trace:
         """Each error moves both numbers in one direction only, so they are lowest and highest at corners."""
         values = [values[endpoint] for values in self.corners()]
         return min(values), max(values)
+
+    def calibrated_work(self):
+        """The smallest and largest possible work, with a separate bound on numerical rounding at each end."""
+        offsets, forces, travels, areas = self.box
+        intervals = [work_limits(self.samples, offset) for offset in offsets]
+        low, low_scaled = scale_work_bound(intervals[1][0], forces[0] / areas[1], travels[0], False)
+        high, high_scaled = scale_work_bound(intervals[0][1], forces[1] / areas[0], travels[1], True)
+        # Check the result also against all 16 physical corners, without rounding any of their integrals.
+        exact_low, exact_high = self.range(WORK)
+        slack = F(2 * (len(self.samples) - 1), 2**53) * forces[1] * travels[1] / areas[0]
+        if not (0 <= exact_low - low <= slack and 0 <= high - exact_high <= slack):
+            raise ValueError("work enclosure is unsound or wider than the rounding budget")
+        return (low, high), any(a != b for a, b in intervals) or low_scaled or high_scaled
+
+    def reported_range(self, endpoint):
+        if endpoint == WORK:
+            return self.calibrated_work()[0]
+        return self.range(endpoint)
+
+    def rounded_work(self):
+        return too_long(self.samples) or bool(self.box and self.calibrated_work()[1])
 
 
 def read_trace(text):
@@ -115,13 +190,18 @@ class Panel:
     visits: dict  # (specimen, label) -> ("visit", site, reference) or ("missing", reason)
     traces: dict  # reference -> (file, text, trace)
 
+    def rounded_work(self):
+        """A panel uses calibration extremes only, even if the nominal trace rounded."""
+        return self.fields["endpoint"] == WORK and any(
+            trace.calibrated_work()[1] for _, _, trace in self.traces.values())
+
     def filed(self, specimen, label):
         kind, *rest = self.visits[specimen, label]
         return self.traces[rest[1]] if kind == "visit" else None
 
     def range(self, specimen, label):
         filed = self.filed(specimen, label)
-        return filed and filed[2].range(self.fields["endpoint"])
+        return filed and filed[2].reported_range(self.fields["endpoint"])
 
     def states(self, specimen):
         """What each inspection up to the horizon can have been: above the limit, not above it, or both."""
@@ -231,7 +311,7 @@ def check_trace(file, text, payload, digest):
     same("calibration is stated", (bounds is not None, exact["with_calibration"] is not None), (trace.box is not None,) * 2)
     if bounds:
         for name, key, endpoint in (("max_stress", "max_stress_pa", STRESS), ("work", "work_j_m2", WORK)):
-            check_range(f"{name} with calibration", bounds[name], exact["with_calibration"][key], trace.range(endpoint), UNITS[endpoint])
+            check_range(f"{name} with calibration", bounds[name], exact["with_calibration"][key], trace.reported_range(endpoint), UNITS[endpoint])
         same("calibration source", bounds["source"], trace.fields["calibration_source"])
         for name, box in zip((*BOX[:3], "original_area_m2"), trace.box):
             same(name, tuple(map(F, bounds[name])), box)
@@ -241,9 +321,15 @@ def check_trace(file, text, payload, digest):
     same("area", F(payload["original_area_m2"]), F(trace.fields["original_area_m2"]))
     same("samples", payload["samples"], len(trace.samples))
     check_method(payload["method"], trace)
+    check_rounding(payload, long or bool(trace.box and trace.calibrated_work()[1]))
 
 
-def check_panel(plan_file, plan, traces, payload, digest):
+def check_rounding(payload, expected):
+    shown = any("rounded outwards" in line for line in payload["limitations"])
+    same("work rounding disclosure", shown, expected)
+
+
+def check_panel(plan_file, plan, traces, payload, digest, *, shared=False):
     panel = read_panel(plan, traces)
     fields, unit = panel.fields, UNITS[panel.fields["endpoint"]]
     limit, horizon = F(fields["threshold"]), F(fields["horizon_s"])
@@ -284,10 +370,14 @@ def check_panel(plan_file, plan, traces, payload, digest):
     same("documents", [tuple(row[name] for name in ("role", "file", "blake3", "specimen", "checkpoint")) for row in payload["documents"]],
          documents)
     check_method(payload["method"], next(iter(panel.traces.values()))[2])
+    check_rounding(payload, panel.rounded_work())
 
     left = list(panel.open())
     same("open visits", [tuple(row[name] for name in ("specimen", "checkpoint", "state", "if_clear", "if_above")) for row in payload["open"]], left)
     check_next(payload["next"], left, high - low, panel)
+    same("requested shared gain", "joint" in payload, shared)
+    if shared:
+        check_shared(panel, payload["joint"])
 
 
 def check_next(text, left, undecided, panel):
@@ -310,10 +400,18 @@ def check_tack(args, payload, digest):
     def text(name):
         return (ROOT / name).read_text(encoding="utf-8")  # an absolute name stays what it is
 
-    files = args[2:args.index("--out-receipt")] if "--out-receipt" in args else args[2:]
+    files, shared = [], False
+    rest = iter(args[2:])
+    for word in rest:
+        if word == "--out-receipt":
+            next(rest)
+        elif word == "--shared-force-gain":
+            shared = True
+        else:
+            files.append(word)
     if tuple(args[:2]) == TRACE:
         return check_trace(files[0], text(files[0]), payload, digest)
-    return check_panel(files[0], text(files[0]), {name: text(name) for name in files[1:]}, payload, digest)
+    return check_panel(files[0], text(files[0]), {name: text(name) for name in files[1:]}, payload, digest, shared=shared)
 
 
 def swap(text, *pairs):
@@ -416,6 +514,21 @@ def draw_panel(draw):
                       *(f"specimen={name}" for name in specimens), *rows]) + "\n", traces
 
 
+def offset_rounding():
+    """The nominal trace has zero work. Only the lowest possible baseline gives a long fraction."""
+    _, traces = example()
+    head = traces["a-wet.tack"].split("sample=", 1)[0]
+    return head + """sample=0,-0.5
+sample=0.0000123,-0.000000000001
+sample=0.0000234,-0.512345678901
+calibration_source=synthetic baseline uncertainty
+baseline_offset_n=-0.5,0.5
+force_gain=1,1
+separation_gain=1,1
+area_support_m2=0.0001,0.0001
+"""
+
+
 def noisy():
     """One pull with a tail that crosses zero at every sample. No calibration, so only the length of the sum is new."""
     forces = "-0.05 2 -0.0041 0.006 -0.0043 0.0064 -0.0045 0.0068 -0.0059 0.0072 -0.0065 0.0074 -0.0075 0.0076 -0.0081 0.0082 -0.0041"
@@ -426,12 +539,74 @@ def noisy():
 ONLY_FCHEM = {"in-millimetres", "tension-as-negative"}
 
 
+def nominal_rounding():
+    """Zero crossings round only in the nominal trace; both calibration extremes stay exact and complete."""
+    return swap(
+        offset_rounding(),
+        ("0.0000123,-0.000000000001", "0.0000123,0.499999999999"),
+        ("0.0000234,-0.512345678901", "0.0000234,-0.012345678901\nsample=0.0000345,-0.5"),
+    )
+
+
+def compression_offset(only=False):
+    """The shifted compression alone overflows i128. It is below zero at every calibration corner."""
+    _, traces = example()
+    below = "-10000000000000000000/10000000000000000001"
+    return swap(traces["a-wet.tack"],
+                ("sample=0,0", "sample=0," + ("-1" if only else below)),
+                ("sample=0.001,3", "sample=0.001," + (below if only else "3")),
+                ("sample=0.002,0", "sample=0.002,-1"),
+                ("baseline_offset_n=0,0", "baseline_offset_n=-1e-20,0"))
+
+
+def short_crossing(rising=False):
+    """One tensile triangle needs a denominator larger than signed i128, even after reduction."""
+    _, traces = example()
+    peak_at = "0.000000000001" if rising else "0.001"
+    return swap(traces["a-wet.tack"],
+                ("sample=0,0", "sample=0,-1"),
+                ("sample=0.001,3", f"sample={peak_at},1.0000000000001"),
+                ("sample=0.002,0", "sample=0.001000000001,-1"))
+
+
+def scaling_rounding(gains="0.99999997,1.00000003"):
+    """Exact raw work fits 10^24, while scaling by the gains overflows signed i128 and rounds raw work to 2^-53."""
+    _, traces = example()
+    head = traces["a-wet.tack"].split("sample=", 1)[0]
+    return head + f"""sample=0,-50
+sample=0.02,50.000001
+sample=0.04,-100
+calibration_source=synthetic scaling overflow bounds
+baseline_offset_n=0,0
+force_gain={gains}
+separation_gain={gains}
+area_support_m2=0.0001,0.0001
+"""
+
+
+def crossing_sum(half=False):
+    """Two crossings. Halving both distances lets the unreduced sum fit in signed i128."""
+    middle, end = ("0.015", "0.03") if half else ("0.03", "0.06")
+    samples = [("0", "-91818.181818181819"), (middle, "90000"), (end, "-91818.181818181820636363636363636371")]
+    return write_trace(samples, original_area_m2="0.01", film_thickness_m="0.01",
+                       area_source="100 mm square original contact footprint", probe_geometry="100 mm square flat punch")
+
+
 def trace_questions():
     """(name, text, exit, refusal code, words that the answer must show)"""
     yield "signed", signed(), 0, "", ("243/22", "275/4")
     yield "twice-the-travel", write_trace([("0", "-2"), ("0.004", "2"), ("0.010", "-1")], CALIBRATED), 0, "", ()
     yield "two-lobes", write_trace([("0", "-1"), ("0.001", "2"), ("0.002", "-1"), ("0.003", "3"), ("0.004", "3"), ("0.006", "-2")]), 0, "", ()
     yield "noisy-tail", noisy(), 0, "", ("rounded outwards",)
+    yield "sum-before-cancelling", crossing_sum(), 0, "", ("rounded outwards",)
+    yield "half-the-travel", crossing_sum(half=True), 0, "", ()
+    yield "rounded-offset", offset_rounding(), 0, "", ("rounded outwards",)
+    yield "rounded-nominal", nominal_rounding(), 0, "", ("rounded outwards",)
+    yield "rounded-scaling", scaling_rounding(), 0, "", ("rounded outwards",)
+    yield "short-rise", short_crossing(rising=True), 0, "", ("rounded outwards",)
+    yield "short-return", short_crossing(), 0, "", ("rounded outwards",)
+    yield "offset-below-zero", compression_offset(), 0, "", ("rounded outwards",)
+    yield "only-compression", compression_offset(only=True), 0, "", ()
     many = [("0", "0"), ("0.0000123", "1.234567890123"), ("0.0000234", "-0.012345678901")]
     yield "twelve-decimals", write_trace(many), 0, "", ("rounded outwards",)
     yield "never-in-tension", write_trace([("0", "-1"), ("0.001", "-0.5"), ("0.002", "0")]), 0, "", ()
@@ -453,6 +628,21 @@ def panel_questions():
     """(name, schedule, traces, exit, refusal code, words that the answer must show)"""
     plan, traces = example()
     events = ("first", "terminal", "persistent")
+    # At equality an exact upper end would be clear. The upper bound rounded outwards leaves this visit open.
+    changed = {**traces, "a-wet.tack": offset_rounding()}
+    exact = read_trace(changed["a-wet.tack"]).range(WORK)[1]
+    wet = swap(plan, ("horizon_s=20", "horizon_s=10"), ("threshold=20\n", f"threshold={exact}\n"))
+    yield "rounded-offset-work", wet, changed, 0, "", ("rounded outwards", '"above":{"lo":1,"hi":2}')
+    yield "rounded-offset-stress", stress(plan), changed, 0, "", ()
+    yield "unrounded-bounds", plan, {**traces, "a-wet.tack": nominal_rounding()}, 0, "", ()
+    scaling = {**traces, "a-wet.tack": scaling_rounding()}
+    yield "rounded-scaling-work", plan, scaling, 0, "", ("rounded outwards", '"above":{"lo":1,"hi":2}')
+    yield "rounded-scaling-stress", stress(plan), scaling, 0, "", ()
+    short = {**traces, "a-wet.tack": short_crossing()}
+    yield "short-return-work", plan, short, 0, "", ("rounded outwards",)
+    yield "short-return-stress", stress(plan), short, 0, "", ()
+    compressed = {**traces, "a-wet.tack": compression_offset()}
+    yield "offset-below-zero-stress", stress(plan), compressed, 0, "", ()
     for name in events:
         yield f"{name}", event(plan, name), traces, 0, "", ()
         yield f"{name}-stress", event(stress(plan), name), traces, 0, "", ()
@@ -511,6 +701,13 @@ def tack_cases(folder):
     for name, plan, traces, code_exit, code, prints in panel_questions():
         files = panel_files(folder / f"tack-{name}", plan, traces)
         yield Case("tack-refusal" if code else "tack-control", (*PANEL, *files), (code_exit,), code, claim="" if code else "NoClaim", prints=prints)
+        if name.removesuffix("-stress") in COUNTS or name == "limit-40":
+            yield Case("tack-control", (*PANEL, *files, "--shared-force-gain"), (0,), "", claim="NoClaim")
+    plan, traces = example()
+    traces["b-wet.tack"] = swap(traces["b-wet.tack"], ("force_gain=1,2", "force_gain=1,3/2"))
+    files = panel_files(folder / "tack-divergent-gains", plan, traces)
+    yield Case("tack-refusal", (*PANEL, "--shared-force-gain", *files), (2,), NO_SCHEDULE,
+               prints=("different force gain",))
     yield from chain(folder)
 
 
@@ -546,16 +743,90 @@ def one_chain(folder, name, plan, traces, counts):
     yield case(("replay", str(saved)), INCOMPLETE, prints=("b-wet.tack",))
 
 
+def histories(panel, gain):
+    """Enumerate complete histories for these small controls at one exact calibration."""
+    gaps = [key for key, (kind, *_) in panel.visits.items() if kind == "missing"]
+    if len(gaps) > 8:
+        raise ValueError("the exhaustive shared-gain controls allow at most eight missing visits")
+    times = [time for time, _ in panel.checkpoints]
+    limit = F(panel.fields["threshold"])
+    observed = {key: filed[2].at(force=gain)[panel.fields["endpoint"]] > limit
+                for key in panel.visits if (filed := panel.filed(*key))}
+    for filled in product((False, True), repeat=len(gaps)):
+        state = {**observed, **dict(zip(gaps, filled))}
+        paths = [[state[who, label] for _, label in panel.checkpoints] for who in panel.specimens]
+        counts = {event: sum(happens(event, path, times, times[-1] - times[0]) for path in paths)
+                  for event in COUNTS}
+        yield filled, state, counts
+
+
 def shared_gain(panel, gain, event):
     """Counts if all traces share this force gain, by the states of the missing visits."""
-    limit, counts = F(panel.fields["threshold"]), {}
-    gaps = [key for key, (kind, *_) in panel.visits.items() if kind == "missing"]
-    times = [time for time, _ in panel.checkpoints]
-    for filled in product((False, True), repeat=len(gaps)):
-        state = dict(zip(gaps, filled))
-        for specimen, (_, label) in product(panel.specimens, panel.checkpoints):
-            if (specimen, label) not in state:
-                state[specimen, label] = panel.filed(specimen, label)[2].at(force=gain)[panel.fields["endpoint"]] > limit
-        counts[filled] = Counter(
-            happens(event, [state[specimen, label] for _, label in panel.checkpoints], times, F(10)) for specimen in panel.specimens)[True]
-    return counts
+    return {filled: counts[event] for filled, _, counts in histories(panel, gain)}
+
+
+def check_shared(panel, joint):
+    """Test the cut itself and a point inside each band. A tie is clear, never over."""
+    if len(panel.checkpoints) != 2 or not panel.traces:
+        raise ValueError("the shared-gain controls need two checkpoints and observed traces")
+    (start, _), (end, _) = panel.checkpoints
+    same("joint horizon", F(panel.fields["horizon_s"]), end)
+    if panel.fields["event"] == "persistent":
+        same("joint dwell", F(panel.fields["dwell_s"]), end - start)
+    limit = F(panel.fields["threshold"])
+    common, cuts = None, set()
+    for _, _, trace in panel.traces.values():
+        if not trace.box:
+            raise ValueError("a shared force gain needs a calibration")
+        offset, gain, travel, area = trace.box
+        same("fixed calibration axes", (offset, travel, area),
+             ((0, 0), (1, 1), (F(trace.fields["original_area_m2"]),) * 2))
+        calibration = gain, trace.fields["calibration_source"]
+        common = common or calibration
+        same("common gain and source", calibration, common)
+        nominal = trace.at()[panel.fields["endpoint"]]
+        if nominal and gain[0] <= limit / nominal < gain[1]:
+            cuts.add(limit / nominal)
+
+    lo, hi = common[0]
+    order = ["ever", "final", "both"]
+    same("joint order", joint["order"], order)
+    same("joint gain", joint["force_gain"], [str(lo), str(hi)])
+    same("joint scope", joint["scope"], "Assume one force gain for every pull. Count a specimen in ever if over "
+         "at either visit, final if over at the second, both if over at both. Missing readings can fall on either "
+         "side. The counts say nothing about the time between visits.")
+
+    def triples(rows):
+        return [list(t) for t in sorted({tuple(counts[key] for key in COUNTS) for _, _, counts in rows})]
+
+    bands, all_rows, low = [], [], lo
+    for high in sorted(cuts | {hi}):
+        rows = list(histories(panel, high))
+        middle = list(histories(panel, (low + high) / 2))
+        same("history inside gain band", middle, rows)
+        bands.append(dict(low=str(low), high=str(high), include_low=not bands, include_high=True,
+                          triples=triples(rows)))
+        all_rows.extend(rows)
+        low = high
+    same("joint triples", joint["triples"], triples(all_rows))
+    same("gain bands", joint["by_gain"], bands)
+
+    def bounds(rows):
+        result = {}
+        for name, event in zip(order, COUNTS):
+            values = [counts[event] for counts in rows]
+            result[name] = [min(values), max(values)]
+        return result
+
+    questions = []
+    for who, (_, label) in product(panel.specimens, panel.checkpoints):
+        key = who, label
+        answers = [[counts for _, state, counts in all_rows if state[key] == flag] for flag in (False, True)]
+        if not all(answers):
+            continue
+        clear, over = map(bounds, answers)
+        decides = [name for name in order if clear[name][0] == clear[name][1] and over[name][0] == over[name][1]
+                   and clear[name] != over[name]]
+        action = "resolve gain" if panel.filed(*key) else "recover visit"
+        questions.append(dict(specimen=who, checkpoint=label, action=action, if_clear=clear, if_over=over, decides=decides))
+    same("joint questions", joint["questions"], questions)

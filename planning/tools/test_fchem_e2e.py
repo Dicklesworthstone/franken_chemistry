@@ -66,6 +66,15 @@ class Driver(unittest.TestCase):
         reviewed = [examples[name] for name in ordered]
         steps = [json.loads(line)["args"] for line in (e2e.ROOT / e2e.session.TRANSCRIPT).read_text().splitlines()]
         examples.update({
+            "warm": ["durability", "retention", "docs/delivery/FW-82/return-scan.toml", "--between-k", "301", "303"],
+            "psmiles": ["polymer", "inspect", "psmiles", "*CCO*"],
+            "uptake-raw": ["polymer", "uptake", "annex/fchem-cli/examples/inputs/humidity-step.mass"],
+            "longer-tail": ["polymer", "solution", "annex/fchem-cli/examples/inputs/longer-tail.gpc",
+                            "--segment-g-mol", "100", "--solvent-segments", "1", "--polymer-volume", "0.01",
+                            "--chi", "2.1", "--source", "invented solution"],
+            "limit": ["polymer", "solution", "annex/fchem-cli/examples/inputs/longer-tail.gpc",
+                      "--segment-g-mol", "100", "--solvent-segments", "1", "--polymer-volume", "0.01",
+                      "--chi", "2..2.25", "--locate-limit", "0.001", "--source", "invented solution"],
             "glycerol": ["structure", "inspect", "OCC(O)CO"],
             "amine": ["structure", "inspect", "OCCNCCO"],
             "epoxy": ["structure", "inspect", "CC(C)(c1ccc(OCC2CO2)cc1)c1ccc(OCC2CO2)cc1", "--count", "C1OC1"],
@@ -77,7 +86,18 @@ class Driver(unittest.TestCase):
             "limits-lowest": ["formulate", "limits", "annex/fchem-cli/examples/inputs/foam-limits.toml",
                               "--lowest", "cost_per_g"],
             "summary": ["catalog", "query"],
+            "lagged": ("meso dsc gf02a heating --pcm-fraction 0.3 --mass-mg 10 --area-mm2 100 "
+                       "--rate-k-min 10 --through-k 313.15 --lag-s 30 --gain 1").split(),
             "cooler": "decide touch contact 23.5 88 --errors 0.1 1".split(),
+            "pair-contact": ["meso", "touch", "--thickness-mm", "1", "--conductivity", "0.04",
+                             "--density", "100", "--heat-capacity", "1.5", "--pcm-share", "0.3",
+                             "--ideal-pair", "0.8", "--first", "A", "150", "320", "200",
+                             "--second", "B", "150", "295", "200", "--start", "20.85",
+                             "--skin", "36.85", "--resistance", "0.03", "--seconds", "1", "5",
+                             "30", "180", "--source", "invented pair"],
+            **{f"mix-{cold}": ["meso", "melt-window", "--first", "A", "100", "300", "200",
+                                  "--second", "B", "100", "320", "200", "--first-share", "0.1", "0.9",
+                                  "--kelvin", cold, "310", "--source", "invented pair"] for cold in ("250", "295")},
             "blend": ["meso", "phase-stability", "--segments", "1000", "4", "--chi", "0.3", "--feed", "0.6", "0.4",
                       "--source", "made-up polymer and plasticizer"],
             "film": ["migrate", "film", "--ledger", "annex/fchem-durability/examples/inputs/hydrolysis.ledger",
@@ -88,10 +108,13 @@ class Driver(unittest.TestCase):
         examples.update(cases)
         root = "formula-balance formulate-recipe compare-index durability-screen pad-overnight coating-sink"
         annex = ("replay foam-heat structure-inspect glycerol amine epoxy slab-recipe batch-grams slab-weighed formulate-limits limits-lowest "
+                 "psmiles polymer-inspect polymer-mwd polymer-solution longer-tail limit "
+                 "uptake-raw polymer-uptake "
                  "screen-melting summary catalog-query "
-                 "decide-touch-contact cooler decide-touch-recharge meso-touch decide-touch-joint meso-foam "
+                 "decide-touch-contact cooler decide-touch-recharge meso-touch pair-contact decide-touch-joint "
+                 "lagged durability-retention warm meso-foam "
                  "meso-coupled-recharge meso-foam-coupled-recharge compare-index "
-                 "durability-screen compare-sol network-gel-range tack-trace tack-panel durability-crossing blend migrate-recipe migrate-recipe-history film score")
+                 "durability-screen compare-sol network-formed network-gel-range tack-trace tack-panel durability-crossing mix-250 mix-295 blend migrate-recipe migrate-recipe-history film score")
         actual = {}
         for line in check.stdout.splitlines()[1:-1]:
             group, exe, *args = shlex.split(line)
@@ -160,8 +183,132 @@ print(rev, runner.log_path(root, rev).name)
             swapped[a], swapped[b] = swapped[b], swapped[a]
             with self.subTest(swap=group), self.assertRaisesRegex(ValueError, group):
                 e2e.coverage(swapped, self.verbs, self.docs)
-        self.assertEqual([counts[name] for name in ("root", "annex", "transcript", "args")], [6, 40, 6, 5])
+        self.assertEqual([counts[name] for name in ("root", "annex", "transcript", "args")], [6, 53, 6, 5])
         self.assertGreaterEqual(counts["verb"], 28)
+
+    def test_thermometer_uses_an_interior_extreme_and_rejects_clipping(self):
+        sweep, point, order, outside = [c for c in self.cases if c.group == "thermometer"]
+        self.assertEqual(sweep.args[-3:], ("--offset-k", "-0.75", "1.25"))
+        self.assertIn('"min_change_offset_K":"1/4"', sweep.prints)
+        self.assertIn('"change_J_g_original":{"lo":"-1313/200","hi":"707/400"}', sweep.prints)
+        self.assertEqual(point.args[-2:], ("-0.75", "-0.75"))
+        self.assertIn('"change_J_g_original":{"lo":"693/400","hi":"707/400"}', point.prints)
+        self.assertEqual([order.code, outside.code],
+                         ["FCHEM-IO-SCHEMA-INVALID", "FCHEM-PROT-EXTRACT-UNDEFINED"])
+
+    def test_the_heating_band_uses_its_own_original_reference(self):
+        good, cold, order, bounds, flags = [c for c in self.cases if c.group == "heating-band"]
+        self.assertEqual(good.args[-3:], ("--between-k", "301", "303"))
+        self.assertEqual(cold.args[-3:], ("--between-k", "299", "301"))
+        self.assertIn('"change_J_g_original":{"lo":"693/200","hi":"707/200"}', good.prints)
+        self.assertIn('"retained_in_band":{"lo":"4/15","hi":"4/15"}', cold.prints)
+        self.assertEqual([c.code for c in (order, bounds, flags)], [
+            "FCHEM-PROT-EXTRACT-UNDEFINED", "FCHEM-PROT-EXTRACT-UNDEFINED", "FCHEM-IO-SCHEMA-INVALID"])
+
+    def test_water_uptake_only_fits_one_model_to_the_entire_step(self):
+        raw, fit, short, joint, missing, units = [c for c in self.cases if c.group == "uptake"]
+        self.assertEqual((*raw.args, "--fit"), fit.args)
+        self.assertEqual(raw.stdin, short.stdin)
+        self.assertEqual(raw.prints, short.prints)
+        self.assertIn('"apparent_mutual_m2_s"', fit.prints)
+        self.assertNotEqual(joint.stdin, fit.stdin)
+        self.assertIn('"meets_rate_limit":true', joint.prints)
+        self.assertNotIn(b"equilibrium_mg", missing.stdin)
+        self.assertIn(b"mass_lo_g", units.stdin)
+        self.assertEqual([c.code for c in (short, joint, missing, units)], [
+            "FCHEM-PROT-NOT-EQUILIBRATED", "FCHEM-RUNG-OUT-OF-DOMAIN",
+            "FCHEM-ID-MISSING-AXIS", "FCHEM-IO-SCHEMA-INVALID"])
+
+    def test_redistribution_matches_the_two_equal_moment_traces(self):
+        stable, split, local, mixed, volume, trace, order = [c for c in self.cases if c.group == "solution"]
+        self.assertEqual(stable.args, split.args)
+        self.assertNotEqual(stable.stdin, split.stdin)
+        self.assertEqual(stable.prints[2:], split.prints[2:])
+        self.assertEqual(['"verdict":"stable"', '"verdict":"splits"'], [c.prints[0] for c in (stable, split)])
+        self.assertEqual(mixed.stdin, split.stdin)
+        self.assertIn('"mode_share":"40/41"', local.prints)
+        self.assertEqual([case.code for case in (mixed, volume, trace, order)], [
+            "FCHEM-CLM-BOUND-UNPROVEN", "FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-IO-MWD-INVALID", "FCHEM-IO-SCHEMA-INVALID"])
+
+    def test_phase_request_distinguishes_the_trial_and_final_compositions(self):
+        stable, split, interval, repeated, limit = [c for c in self.cases if c.group == "solution-phases"]
+        self.assertEqual(stable.args, split.args)
+        self.assertEqual(split.args[-3:], ("--chi", "2.1", "--phases"))
+        self.assertNotEqual(stable.stdin, split.stdin)
+        self.assertIn('"trial":null', stable.prints)
+        self.assertIn('"trial_volume"', split.prints)
+        self.assertIn('"sent_to_rich"', split.prints)
+        self.assertIn('"energy_decrease"', split.prints)
+        for case in (interval, repeated, limit):
+            self.assertEqual(case.code, "FCHEM-IO-SCHEMA-INVALID")
+
+    def test_the_limit_proves_both_sides_and_retains_the_witness(self):
+        a, b, low, high, bad = [c for c in self.cases if c.group == "solution-limit"]
+        self.assertEqual(a.args, b.args)
+        self.assertEqual(a.args[-4:], ("--chi", "2..2.25", "--locate-limit", "0.001"))
+        self.assertNotEqual(a.stdin, b.stdin)
+        self.assertIn('"stable_through_chi":"1125/512"', a.prints)
+        self.assertIn('"splits_from_chi":"261/128"', b.prints)
+        self.assertEqual(a.prints[3:], b.prints[3:])
+        self.assertIn('"trial_volume"', b.prints)
+        self.assertEqual([case.code for case in (low, high, bad)], [
+            "FCHEM-CLM-BOUND-UNPROVEN", "FCHEM-CLM-BOUND-UNPROVEN", "FCHEM-IO-SCHEMA-INVALID"])
+
+    def test_network_formation_keeps_both_conditions_and_never_defaults_the_limit(self):
+        miss, mixed, met, no_gel, unset, water, point, limit = [c for c in self.cases if c.group == "formation"]
+        self.assertEqual([c.args[-3:] for c in (miss, mixed, met)],
+                         [(p, "--sol-max", "0.02") for p in ("0.84,0.84", "0.90,0.90", "0.95,1")])
+        self.assertEqual(len({c.args[:-3] for c in (miss, mixed, met)}), 1)
+        self.assertEqual([c.prints[-1] for c in (miss, mixed, met)],
+                         ['"verdict":"none"', '"verdict":"mixed"', '"verdict":"all"'])
+        self.assertIn('"within_limit":"all"', no_gel.prints)
+        self.assertIn('"verdict":"none"', no_gel.prints)
+        self.assertNotIn("--sol-max", unset.args)
+        self.assertIn('"verdict":"bounds_only"', unset.prints)
+        self.assertEqual(unset.stdin, (e2e.ROOT / met.args[2]).read_bytes())
+        self.assertEqual([c.code for c in (water, point, limit)], [
+            "FCHEM-ID-MISSING-AXIS", "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-IO-SCHEMA-INVALID"])
+
+    def test_melt_controls_pair_the_recipes_before_comparing(self):
+        rows = [c for c in self.cases if c.group == "melt-window"]
+        self.assertEqual([c.claim for c in rows[:4]], ["Estimated"] * 4)
+        self.assertEqual([c.args[-2:] for c in rows[:4]], [
+            ("250", "310"), ("295", "310"), ("250", "340"), ("290", "295")])
+        self.assertEqual(len({c.args[:-2] for c in rows[:4]}), 1)
+        self.assertEqual([c.prints[0] for c in rows[:4]], [
+            f'"comparison":"{v}"' for v in ("pooled-higher", "both-signs", "equal", "pooled-or-equal")])
+        self.assertEqual([c.code for c in rows[4:]], [
+            "FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-IO-SCHEMA-INVALID"])
+
+    def test_repeat_graphs_cover_both_readers_and_preserve_refusal_codes(self):
+        controls = [case for case in self.cases if case.group == "polymer-graph"]
+        head, branched, *bad = controls
+        self.assertEqual(head.args, ("polymer", "inspect", "psmiles", "[*]CCO[*]"))
+        self.assertIn('"atom":4,"element":"O"', head.prints)
+        self.assertEqual(branched.args[-1], "{[][$]CC[$],[$]CC([$])[$][]}")
+        self.assertIn('"site_count":3', branched.prints)
+        self.assertEqual((head.claim, branched.claim), ("NoClaim", "NoClaim"))
+        self.assertEqual([c.exits for c in bad], [(2,)] * 4 + [(1,)])
+        self.assertEqual([c.code for c in bad], ["FCHEM-IO-BIGSMILES-DESC"] * 2 + [
+            "FCHEM-IO-SMILES-SYNTAX", "FCHEM-IO-GRAPH-SIZE-CAP", "FCHEM-IO-SCHEMA-INVALID"])
+
+    def test_calibrated_trace_controls_include_both_measures_and_real_input_errors(self):
+        controls = [case for case in self.cases if case.group == "mwd"]
+        self.assertEqual(len(controls), 9)
+        weight, compare, mismatch, *bad = controls
+        self.assertEqual(compare.args[:-2], mismatch.args)
+        self.assertEqual(compare.args[-4:], ("--against", "-", "--below-g-mol", "200"))
+        self.assertEqual(compare.claim, "NoClaim")
+        self.assertIn('"order":"crosses"', compare.prints)
+        self.assertIn('"order":"first_never_lower"', compare.prints)
+        self.assertEqual(mismatch.code, "FCHEM-IO-MWD-INVALID")
+        self.assertEqual(weight.args, ("polymer", "mwd", "-", "--below-g-mol", "200"))
+        self.assertEqual(weight.stdin.splitlines(), [b"weight", b"polystyrene", b"100 1", b"200 1"])
+        self.assertEqual(weight.claim, "NoClaim")
+        self.assertIn('"number_fraction":"2/3"', weight.prints)
+        self.assertIn('"mass_fraction":"1/2"', weight.prints)
+        self.assertEqual(len({case.stdin for case in bad}), 6)
+        self.assertEqual([case.code for case in bad], ["FCHEM-IO-MWD-INVALID"] * 5 + ["FCHEM-NUM-OVERFLOW"])
 
     @staticmethod
     def answer(values):
@@ -361,25 +508,106 @@ print(rev, runner.log_path(root, rev).name)
                                  for r in rows), want)
         self.assertEqual(sum(r["plus_minus"] is None for r in rows), 209)
         self.assertTrue(all((r["plus_minus"] is None) == (r["confidence"] is None) for r in rows))
+        self.assertEqual(sum(r["model"] is not None for r in rows), 28)
+        self.assertEqual(sum(group["model_values"] for group in brief["properties"]), 28)
+        self.assertEqual(
+            Counter(r["pack"] for r in rows if r["model"] is not None),
+            Counter({
+                "fchem-pcm-ma11101896": 5,
+                "fchem-pu-polym13081255": 5,
+                "fchem-pu-ijms23147904": 18,
+            }),
+        )
         subset = e2e.catalog.expected(filtered)
         self.assertEqual(e2e.catalog.expected(reversed_options), subset)
         self.assertEqual((subset["values"], len(subset["properties"]), len(subset["sources"])), (18, 2, 1))
-        self.assertEqual({(r["value"], r["unit"], r["plus_minus"]) for r in subset["measurements"]
-                          if r["sample"] == "SUPUR-1"}, {(3900, "mol/m^3", None), (2200, "mol/m^3", None)})
+        self.assertEqual({(r["value"], r["unit"], r["plus_minus"], r["model"]) for r in subset["measurements"]
+                          if r["sample"] == "SUPUR-1"},
+                         {(3900, "mol/m^3", None, "affine elasticity at 10 Hz"),
+                          (2200, "mol/m^3", None, "Flory-Rehner in toluene at 295 K")})
+
+        eq4_args = ["catalog", "query", "--property", "pcm_mass_fraction_dsc_eq4", "--root", str(e2e.ROOT)]
+        eq4 = e2e.catalog.expected(eq4_args)
+        self.assertEqual(len(eq4["measurements"]), 6)
+        self.assertEqual([r["sample"] for r in eq4["measurements"] if r["model"] is None], ["PCM"])
+        self.assertEqual({r["model"] for r in eq4["measurements"] if r["model"] is not None},
+                         {"Eq. 4 DSC enthalpy ratio"})
+        self.assertEqual(eq4["properties"][0]["model_values"], 5)
+        self.assertEqual(eq4["properties"][0]["models"], ["Eq. 4 DSC enthalpy ratio"])
+
+        pe_args = ["catalog", "query", "--pack", "fchem-pcm-polym13121987", "--property", "", "--root", str(e2e.ROOT)]
+        pe = e2e.catalog.expected(pe_args)
+        self.assertTrue(all("model" not in r for r in pe["measurements"]))
+        self.assertTrue(all("model_values" not in g and "models" not in g for g in pe["properties"]))
+        self.assertEqual(len(pe["limitations"]), 3)
 
         def check(args, payload):
             e2e.catalog.check(args, json.dumps({"payload": payload}, default=float))
 
-        for args, payload in ((summary, brief), (detail, all_rows), (filtered, subset)):
+        for args, payload in ((summary, brief), (detail, all_rows), (filtered, subset),
+                              (eq4_args, eq4), (pe_args, pe)):
             check(args, payload)
         with self.assertRaisesRegex(ValueError, "catalog"):
             check(summary, all_rows)
         with self.assertRaisesRegex(ValueError, "catalog"):
             check(filtered, all_rows)
-        missing = next(row for row in subset["measurements"] if row["plus_minus"] is None)
-        missing["plus_minus"] = 0
+
+        # Planted defects: dropped spread, dropped model basis, falsely flagged PCM ref,
+        # wrong summary model_values, and spurious model field on an ordinary unflagged query.
+        bad_spread = deepcopy(subset)
+        next(row for row in bad_spread["measurements"] if row["plus_minus"] is None)["plus_minus"] = 0
         with self.assertRaisesRegex(ValueError, "catalog measurements"):
-            check(filtered, subset)
+            check(filtered, bad_spread)
+        bad_model = deepcopy(subset)
+        bad_model["measurements"][0]["model"] = None
+        with self.assertRaisesRegex(ValueError, "catalog measurements"):
+            check(filtered, bad_model)
+        bad_pcm = deepcopy(eq4)
+        next(row for row in bad_pcm["measurements"] if row["sample"] == "PCM")["model"] = "Eq. 4 DSC enthalpy ratio"
+        with self.assertRaisesRegex(ValueError, "catalog measurements"):
+            check(eq4_args, bad_pcm)
+        bad_count = deepcopy(eq4)
+        bad_count["properties"][0]["model_values"] = 6
+        with self.assertRaisesRegex(ValueError, "catalog properties"):
+            check(eq4_args, bad_count)
+        spurious_model = deepcopy(pe)
+        spurious_model["measurements"][0]["model"] = None
+        with self.assertRaisesRegex(ValueError, "catalog measurements"):
+            check(pe_args, spurious_model)
+
+        # Verify modeled and unmodeled payloads fit the published catalog-query schema and bad model fields fail.
+        common = e2e.CONTRACT["SCHEMA"]
+        fragment = e2e.CONTRACT["verb_schemas"]()[("catalog", "query")]
+        schema = e2e.verb_schema({"$schema": common["$schema"], "title": "fchem catalog query",
+                                  "allOf": [common, fragment]}, ("catalog", "query"))
+        golden = json.loads(e2e.CONTRACT["GOLDEN_PATH"].read_bytes())["golden"]
+        template = next(r for r in golden if r["name"] == "annex_screen_melting")
+
+        def envelope_for(cmd_args, payload):
+            env = deepcopy(template)
+            env.pop("name")
+            env.update(provenance="annex:fchem", command=["catalog", "query"], claim_class="NoClaim",
+                       payload=json.loads(json.dumps(payload, default=float)))
+            env["passport"]["authority"]["declared"] = None
+            env["replay_handle"]["argv"] = ["fchem", *cmd_args]
+            return env
+
+        for args, payload in ((summary, brief), (detail, all_rows), (filtered, subset),
+                              (eq4_args, eq4), (pe_args, pe)):
+            env = envelope_for(args, payload)
+            schema(env, example=False)
+            self.assertEqual(e2e.CONTRACT["validate_envelope"](env, e2e.CODES), [])
+        for field, bad_value in (
+            ("measurements.0.model", 123),
+            ("properties.0.model_values", -1),
+            ("properties.0.models", [123]),
+        ):
+            bad_env = envelope_for(eq4_args, eq4)
+            self.replace_field(bad_env["payload"], field, bad_value)
+            with self.subTest(schema_field=field):
+                self.assertTrue(e2e.CONTRACT["validate_envelope"](bad_env, e2e.CODES))
+                with self.assertRaisesRegex(ValueError, "schema"):
+                    schema(bad_env, example=False)
 
     def test_catalog_rejects_changed_inputs_and_unbound_options(self):
         files = e2e.catalog.tables()
@@ -702,20 +930,42 @@ print(rev, runner.log_path(root, rev).name)
         resources = dict(contract=contract, charges=charges, attempts=attempts,
                          unmetered=["cpu_bandwidth", "logical_partitions", "storage_bytes"])
         budget = dict(wall_ms=6 + extra, attempts=3, retries_charged=True, total_wall_s=60)
-        stages = [dict(name="check", attempts=2, charged_ms=5), dict(name="decide", attempts=1, charged_ms=1 + extra)]
-        receipt = dict(spec_hash=spec, stages=stages, budget_used=budget, resources=resources)
+        shared = dict(owner_crate="fchem-vv", claim_colour=None, admission_policy=None,
+                      verdict=dict(colour="green"), consumed=[dict(crate="fchem-runtime")])
+        stages = [dict(**shared, name="check", attempts=2, charged_ms=5, outcome=dict(kind="Evaluated")),
+                  dict(**shared, name="decide", attempts=1, charged_ms=1 + extra,
+                       outcome=dict(kind="Refused", code="FCHEM-DUR-SERVICE-LIFE"))]
+        receipt = dict(spec_hash=spec, stages=stages, budget_used=budget, resources=resources, git_rev="b" * 40,
+                       journey="J0-touch", profile=None, verdict=dict(colour="green", reasons=[]),
+                       contexts=[dict(stage="check", context=contract["lineage"])], crates_exercised=["fchem-runtime"])
         lineage = contract["lineage"]
-        lines = [dict(stage="spec-hash", inputs=dict(spec_hash=lineage))]
+        event = dict(ts="2026-01-01T00:00:01Z", run="r1", bead="BD-064.02", crate="fchem-vv", git_rev=receipt["git_rev"],
+                     budget=dict(wall_s=60, rss_mib=512, cores=2), elapsed_ms=1, grants=[], colour=None, policy=None)
+        ends = dict(**event, journey=receipt["journey"], profile=None, outcome="Evaluated", refusal=None)
+        lines = [dict(**ends, stage="spec-hash", inputs=dict(spec_hash=lineage))]
         for stage in stages:
             digest = e2e.b3(e2e.encoded(stage))
-            lines.append(dict(stage=stage["name"], inputs=dict(spec_hash=lineage, stage_record=digest)))
-            lines.extend(dict(stage=prefix + stage["name"], inputs=dict(stage_record=digest))
-                         for prefix in ("reach/", "no-stub/"))
-        lines.append(dict(stage="receipt", inputs=dict(spec_hash=lineage, receipt=e2e.b3(e2e.encoded(receipt)))))
+            lines.append(dict(**event, journey=receipt["journey"], stage=stage["name"], verdict="green",
+                              attempts=stage["attempts"], outcome=stage["outcome"]["kind"],
+                              refusal=stage["outcome"].get("code"), inputs=dict(spec_hash=lineage, stage_record=digest)))
+            control = dict(**event, journey=None, journey_id=receipt["journey"], inputs=dict(stage_record=digest),
+                           outcome="PASS", refusal=None)
+            lines.append(dict(**control, stage="reach/" + stage["name"], consumed=1, counted=1))
+            lines.append(dict(**control, stage="no-stub/" + stage["name"]))
+        lines.append(dict(**ends, stage="receipt", verdict="green",
+                          inputs=dict(spec_hash=lineage, receipt=e2e.b3(e2e.encoded(receipt)))))
         # stage_json exposes the decision and passport. Timing belongs only to the receipt.
-        summaries = [dict(name=stage["name"], outcome="Refused", passport=None) for stage in stages]
+        passport = dict(schema="fchem.passport.v1", provenance=lineage, domain="not-applicable", form=None,
+                        policy=None, grants=[], guarantee=None, promote=[], value=None,
+                        authority=dict(declared=None, admitted=None), blockers=["NoAdmissionPath{annex:fchem}"],
+                        properties=dict(numerical="ExactValue", replay="cross-isa"),
+                        selection="exploratory: selection not covered")
+        summaries = [dict(name=stage["name"], owner=stage["owner_crate"], verdict="green",
+                          outcome=stage["outcome"]["kind"], refusal=stage["outcome"].get("code"),
+                          passport=passport if stage["name"] == "check" else None) for stage in stages]
+        words = ["check: Evaluated", "decide: Refused (FCHEM-DUR-SERVICE-LIFE)"]
         payload = dict(schema="fchem.journey-run.v1", journey="J0-touch", profile=None, verdict="green",
-                       reasons=[], summary=[], stages=summaries, receipt=receipt, ratchet={}, log=lines,
+                       reasons=[], summary=words, stages=summaries, receipt=receipt, ratchet={}, log=lines,
                        rights_as_of="2026-01-01", limitations=[], value=12)
         return dict(budget_used={}, payload=payload)
 
@@ -724,7 +974,7 @@ print(rev, runner.log_path(root, rev).name)
         *parts, key = path.split(".")
         for part in parts:
             parent = parent[int(part)] if part.isdigit() else parent[part]
-        parent[key] = value
+        parent[int(key) if key.isdigit() else key] = value
 
     def test_repeat_distinguishes_host_counters_from_resource_policy(self):
         case = Case("verb", ("journey", "run", "J0-touch"))
@@ -757,7 +1007,10 @@ print(rev, runner.log_path(root, rev).name)
             row.update(provenance="annex:fchem", command=["journey", "run"], payload=payload)
             row["replay_handle"]["argv"] = ["fchem", *args]
             if red:
-                payload["verdict"] = "red"
+                payload["verdict"] = payload["log"][-1]["verdict"] = "red"
+                payload["reasons"] = ["decide: unexpected refusal"]
+                payload["receipt"]["verdict"] = dict(colour="red", reasons=payload["reasons"])
+                payload["log"][-1]["inputs"]["receipt"] = e2e.b3(e2e.encoded(payload["receipt"]))
                 question = Case("red-refusal", case.args, (2,), SERVICE)
             else:
                 question = case
@@ -884,6 +1137,20 @@ print(rev, runner.log_path(root, rev).name)
         self.assertFalse((source / unlisted).exists())
         self.assertFalse(any(p.stat().st_mode & 0o222 for p in source.rglob("*")))
 
+    def test_journey_result_and_passport_match_the_logged_receipt(self):
+        base = self.charged_run()["payload"]
+        e2e.check_journey_payload(base)
+        for path, value in (("profile", "real-anchor"), ("journey", "J-B-02"), ("verdict", "red"),
+                            ("reasons", ["unexpected"]), ("summary.1", "decide: Evaluated"),
+                            ("stages.0.owner", "fchem-cli"), ("stages.1.outcome", "Absent"),
+                            ("stages.1.refusal", None), ("stages.0.verdict", "red"),
+                            ("stages.0.passport.authority.declared", "Estimated"),
+                            ("stages.0.passport.provenance", "b3:" + "0" * 64)):
+            payload = deepcopy(base)
+            self.replace_field(payload, path, value)
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "journey"):
+                e2e.check_journey_payload(payload)
+
     def test_journey_log_binds_the_unmasked_receipt(self):
         base = self.charged_run()["payload"]
         e2e.check_journey_log(base["receipt"], base["log"])
@@ -891,6 +1158,9 @@ print(rev, runner.log_path(root, rev).name)
                                   ("log.1.stage", "decide"),
                                   ("log.2.stage", "no-stub/check"),
                                   ("log.7.stage", "spec-hash"),
+                                  ("log.1.run", "r2"), ("log.1.attempts", 1), ("log.2.counted", True),
+                                  ("log.4.refusal", None), ("log.6.outcome", "Unavailable"),
+                                  ("log.7.verdict", "red"), ("log.7.profile", "real-anchor"),
                                   ("log.3.inputs.stage_record", "b3:" + "3" * 64),
                                   ("log.7.inputs.receipt", "b3:" + "1" * 64),
                                   ("receipt.resources.attempts.0.rss_peak_diag", 16384),

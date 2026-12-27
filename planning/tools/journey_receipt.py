@@ -1,8 +1,9 @@
-"""BD-075.07 checks shared by CLI replay and the CLI / xtask journey comparison.
+"""Journey evidence checks shared by CLI replay, the CLI / xtask comparison and the M0 exit reader.
 
-Validate each fresh receipt before masking any host readings. All numbers here are
-run counters. Historical baselines remain the responsibility of the ledger reader.
+Check log bindings against the original receipt. Validate resource counters on fresh
+receipts before masking host readings. Historical baselines can lack these counters.
 """
+from datetime import datetime
 import re
 
 # runner::runtime_profile opens RuntimeProfile::m0 before any stages. ProfileReservations::open
@@ -16,6 +17,103 @@ def uint(number):
     if type(number) is not int or not 0 <= number < 2**64:
         raise ValueError("invalid resource counter")
     return number
+
+
+def check_log_bindings(receipt, lines, receipt_digest):
+    """Bind an entry::execute log before masking. The caller hashes the exact emitted receipt bytes."""
+    try:
+        _check_log(receipt, lines, receipt_digest)
+    except (KeyError, TypeError, ValueError, IndexError, AttributeError) as error:
+        raise ValueError(f"invalid journey log: {error}") from error
+
+
+def _check_log(receipt, lines, receipt_digest):
+    stages = receipt["stages"]
+    if (not isinstance(stages, list) or not stages or not isinstance(lines, list)
+            or len(lines) != 2 + 3 * len(stages)):
+        raise ValueError("expected a header, one result/reach/no-stub triple per stage and a receipt")
+    journey, revision, profile = receipt["journey"], receipt["git_rev"], receipt["profile"]
+    run = lines[0]["run"]
+    spec = "b3:" + receipt["spec_hash"]
+    verdict = receipt["verdict"]["colour"]
+    if (not journey.strip() or not re.fullmatch(r"[0-9a-f]{40}|unrecorded", revision)
+            or not re.fullmatch(r"[^\s\x00-\x1f\x7f]+", run)
+            or not all(re.fullmatch("b3:[0-9a-f]{64}", d) for d in (spec, receipt_digest))
+            or (profile is not None and not profile.strip()) or verdict not in ("green", "neither", "red")):
+        raise ValueError("invalid run identity, address or verdict")
+    common = dict(journey=journey, git_rev=revision, run=run)
+    ends = dict(**common, profile=profile, outcome="Evaluated")
+    _log_row(lines[0], "spec-hash", {"spec_hash": spec}, **ends)
+    _log_row(lines[-1], "receipt", {"spec_hash": spec, "receipt": receipt_digest}, verdict=verdict, **ends)
+
+    exercised = receipt["crates_exercised"]
+    if not isinstance(exercised, list) or not all(isinstance(c, str) for c in exercised):
+        raise ValueError("invalid crates_exercised")
+    exercised = set(exercised)
+    seen = set()
+    for i, stage in enumerate(stages):
+        name = stage["name"]
+        if (not name.strip() or name in seen or name in ("spec-hash", "receipt")
+                or name.startswith(("reach/", "no-stub/"))):
+            raise ValueError(f"invalid or duplicate stage {name}")
+        seen.add(name)
+        row, reach, stub = lines[1 + 3 * i:4 + 3 * i]
+        # Rust recomputes the debug representation of StageRecord. Here we can independently
+        # check that all three rows refer to the same stage and agree with the receipt.
+        digest = row["inputs"]["stage_record"]
+        if not re.fullmatch("b3:[0-9a-f]{64}", digest):
+            raise ValueError(f"invalid stage record for {name}")
+        kind = stage["outcome"]["kind"]
+        code = stage["outcome"].get("code")
+        decision = stage["verdict"]["colour"]
+        if (kind not in ("Evaluated", "Refused", "Indeterminate", "Absent", "Failed")
+                or decision not in ("green", "neither", "red")
+                or (kind == "Refused") != (code is not None)
+                or code is not None and not re.fullmatch(r"FCHEM-[A-Z0-9]+(?:-[A-Z0-9]+)+", code)):
+            raise ValueError(f"invalid stage outcome for {name}")
+        _log_row(row, name, dict(spec_hash=spec, stage_record=digest), **common,
+                 crate=stage["owner_crate"], outcome=kind, refusal=code, colour=stage["claim_colour"],
+                 policy=stage["admission_policy"], verdict=decision, attempts=uint(stage["attempts"]))
+
+        # Count repeated uses, exactly as in entry::execute, not distinct crates.
+        used = stage["consumed"]
+        if not isinstance(used, list) or not all(isinstance(op["crate"], str) for op in used):
+            raise ValueError(f"invalid consumed operations for {name}")
+        counted = sum(op["crate"] in exercised for op in used)
+        control = dict(git_rev=revision, run=run, journey=None, journey_id=journey)
+        _log_row(reach, "reach/" + name, dict(stage_record=digest), **control,
+                 outcome="PASS", consumed=len(used), counted=counted)
+        result = "Unavailable" if kind in ("Absent", "Failed") else "PASS"
+        if result == "PASS" and stub["outcome"] == "FAIL" and decision == verdict == "red":
+            result = "FAIL"
+        _log_row(stub, "no-stub/" + name, dict(stage_record=digest), **control, outcome=result)
+
+
+def _log_row(row, name, inputs, *, crate="fchem-vv", refusal=None, colour=None, policy=None, **fields):
+    """The runner emits no grants. A missing null field differs from an explicit null."""
+    expected = dict(stage=name, crate=crate, inputs=inputs, refusal=refusal, colour=colour, policy=policy,
+                    grants=[], **fields)
+    for key, value in expected.items():
+        if key not in row or type(row[key]) is not type(value) or row[key] != value:
+            raise ValueError(f"{name} differs at {key}")
+    for key in ("journey_id", "profile", "attempts", "consumed", "counted", "verdict"):
+        if key in row and key not in expected:
+            raise ValueError(f"unexpected {key} at {name}")
+    if (not re.fullmatch(r"BD-[0-9]+(?:\.[0-9]+)?", row["bead"])
+            or not re.fullmatch(r"[a-z][a-z0-9_-]*", crate)
+            or colour is not None and not re.fullmatch(r"Verified|Estimated|Validated(?:\(.+\))?", colour)
+            or policy is not None and not re.fullmatch(r"b3:[0-9a-f]{64}", policy)):
+        raise ValueError(f"invalid bead, crate or claim at {name}")
+    stamp = row["ts"]
+    if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)", stamp):
+        raise ValueError(f"invalid timestamp at {name}")
+    datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    uint(row["elapsed_ms"])
+    budget = row["budget"]
+    if (not 1 <= uint(budget["cores"]) <= 8
+            or any(type(budget[k]) not in (int, float) or not 0 <= budget[k] <= cap
+                   for k, cap in (("wall_s", 3600), ("rss_mib", 16384)))):
+        raise ValueError(f"invalid budget at {name}")
 
 
 def check_resources(receipt):
@@ -42,10 +140,17 @@ def check_charges(resources, caps):
     limits = dict(elapsed_wall=caps["wall_ticks"], cpu_entitlement=caps["cores"], threads=caps["cores"],
                   charged_memory=caps["mem_bytes"])
     charges = resources["charges"]
-    if (charges.keys() != units.keys()
-            or resources["unmetered"] != ["cpu_bandwidth", "logical_partitions", "storage_bytes"]):
-        raise ValueError("journey currencies or unmetered fields changed")
+    if not isinstance(charges, dict):
+        raise ValueError("resources.charges must list the journey currencies")
+    if charges.keys() != units.keys():
+        missing = sorted(units.keys() - charges.keys())
+        extra = sorted(charges.keys() - units.keys())
+        raise ValueError(f"journey currencies changed (missing {missing}, extra {extra})")
+    if resources["unmetered"] != ["cpu_bandwidth", "logical_partitions", "storage_bytes"]:
+        raise ValueError("journey unmetered fields changed")
     for name, charge in charges.items():
+        if not isinstance(charge, dict) or "value" not in charge:
+            raise ValueError(f"no charge for {name}")
         value = uint(charge["value"])
         limit = limits.get(name)
         if (charge["unit"] != units[name] or charge["breach"] is not None or charge["period_ticks"] is not None
@@ -123,8 +228,11 @@ def check_attempts(receipt, resources, budget, caps):
     if (charges["cpu_seconds"]["source"] != ("linux-proc-self" if sampled else "declared")
             or charges["cpu_seconds"]["diagnostic"] is not sampled):
         raise ValueError("invalid journey CPU provenance")
-    if (offset != len(attempts) or charges["elapsed_wall"]["value"] != wall or uint(budget["wall_ms"]) != wall
-            or charges["cpu_entitlement"]["value"] != entitlement or charges["threads"]["value"] != WORKERS
+    if uint(budget["wall_ms"]) != wall:
+        raise ValueError(f"journey totals disagree: budget_used.wall_ms is {budget['wall_ms']}, but the attempts cover {wall} ms")
+    if charges["elapsed_wall"]["value"] != wall:
+        raise ValueError(f"journey totals disagree: elapsed_wall is {charges['elapsed_wall']['value']}, but the attempts cover {wall} ms")
+    if (offset != len(attempts) or charges["cpu_entitlement"]["value"] != entitlement or charges["threads"]["value"] != WORKERS
             or charges["kernel_tasks"]["value"] != WORKERS + CONTROL_TASKS
             or charges["cpu_seconds"]["value"] != cpu or charges["processes"]["value"] != int(bool(attempts))
             or charges["cpu_seconds"]["estimated"] != estimated

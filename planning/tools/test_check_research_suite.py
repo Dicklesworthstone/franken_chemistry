@@ -21,12 +21,30 @@ class OfflineDiscovery(unittest.TestCase):
         original = [p for folder in suite.DIRECTORIES for p in (suite.ROOT / folder).glob("test_*.py")]
         coating = suite.ROOT / "docs/delivery/FW-82"
         self.assertCountEqual(paths, original + [coating / "test_inspections.py", coating / "test_dma.py",
-                                                coating / "test_hold.py"])
+                                                coating / "test_hold.py", coating / "test_superpose.py",
+                                                coating / "test_shift_laws.py", coating / "test_dma_prediction.py",
+                                                coating / "test_modulus_bounds.py", coating / "test_permanent.py",
+                                                coating / "test_storage_grid.py", coating / "test_recovery.py",
+                                                coating / "test_firmness.py", coating / "test_cycling.py",
+                                                coating / "test_breathe.py", coating / "test_operating_window.py",
+                                                coating / "test_soft_feel.py", coating / "test_loaded_touch.py",
+                                                coating / "test_contact_balance.py", coating / "test_hot_shape.py",
+                                                coating / "test_paired_tack.py", coating / "test_dry_shear.py",
+                                                coating / "test_extraction.py", coating / "test_light_tack.py"])
         self.assertTrue(set(paths).isdisjoint(suite.phase_suite()))
 
     def test_missing_coating_input_stops_discovery(self):
         with self.assertRaisesRegex(ValueError, "missing coating"):
             suite.offline_files(coating=suite.PHASE)
+
+    def test_missing_coating_measurements_stop_discovery(self):
+        is_file = Path.is_file
+        for name in ("test_paired_tack.py", "test_dry_shear.py", "test_extraction.py", "test_light_tack.py"):
+            missing = suite.COATING / name
+            with self.subTest(name=name), patch.object(Path, "is_file", lambda path: path != missing and is_file(path)):
+                with self.assertRaisesRegex(ValueError, "missing coating tests") as failure:
+                    suite.offline_files()
+                self.assertIn(name, str(failure.exception))
 
     def test_tack_cases_runs_offline_without_skips(self):
         # fc-bd-001-v1t6g: offline discovery must not skip when Rust examples are absent.

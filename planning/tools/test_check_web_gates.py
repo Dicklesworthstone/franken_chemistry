@@ -4,7 +4,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
-from subprocess import CompletedProcess
+from subprocess import CompletedProcess, TimeoutExpired
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check_web_gates as gates
@@ -55,6 +56,17 @@ class WebGates(unittest.TestCase):
         self.assertEqual(diagnostic.read_text(), message)
         with self.assertRaises(FileExistsError):
             gates.run_check(command, os.environ, diagnostic)
+
+    def test_a_timeout_names_the_unfinished_site_and_cannot_count_as_a_rejection(self):
+        volume = os.getenv("BUILD_SSD")
+        work = Path(tempfile.mkdtemp(dir=Path(volume) / "scratch" if volume else None))
+        command = ["bun", "src/check.ts"]
+        for name in ["baseline", *gates.GATES]:
+            log = work / f"{name}.stderr"
+            with self.subTest(site=name), patch.object(gates.subprocess, "run", side_effect=TimeoutExpired(command, 30)):
+                with self.assertRaisesRegex(ValueError, f"{name} site check exceeded 30 s") as failed:
+                    gates.run_check(command, os.environ, log)
+                self.assertIn(str(log), str(failed.exception))
 
     def test_missing_or_ambiguous_plant_site_is_an_error(self):
         for text in (b"", b"aa"):

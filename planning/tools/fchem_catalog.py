@@ -19,6 +19,11 @@ PACKS = {
 }
 UNITS = {"m^-3*kg": "kg/m^3", "m^-3*mol": "mol/m^3", "m^-1*kg*s^-2": "Pa", "m^2*s^-2": "J/kg",
          "m^2*s^-2*K^-1": "J/(kg K)", "m*kg*s^-3*K^-1": "W/(m K)", "m^2*s^-1": "m^2/s"}
+MODEL_LIMITATION = (
+    "model names the reviewed FW-50 calculation behind a derived literature value, and model_values "
+    "counts those rows. Unflagged rows (null, shown as not given in tables) carry no admission and "
+    "may still include other derived observables."
+)
 
 
 def tables(read=SOURCE["read_bytes"]):
@@ -75,24 +80,36 @@ def expected(args):
                 "plus_minus": printed(spread["half_width"]) if spread else None,
                 "confidence": printed(spread["confidence"]) if spread else None,
                 "method": row["method"], "place": row["context"],
+                "model": row["model"],
             })
     if not selected:
         raise ValueError("catalog query should have refused an empty selection")
     selected.sort(key=itemgetter("property", "pack", "value", "sample"))
+    has_model = any(item["model"] is not None for item in selected)
     groups = []
     for (key, name), items in groupby(selected, itemgetter("property", "pack")):
         group = list(items)
         for item in group:
             item["value"] = printed(item["value"])
-        groups.append({"property": key, "pack": name, "values": len(group), "unit": group[0]["unit"],
-                       "lowest": group[0]["value"], "highest": group[-1]["value"]})
+        entry = {"property": key, "pack": name, "values": len(group), "unit": group[0]["unit"],
+                 "lowest": group[0]["value"], "highest": group[-1]["value"]}
+        if has_model:
+            entry["model_values"] = sum(item["model"] is not None for item in group)
+            entry["models"] = sorted({item["model"] for item in group if item["model"] is not None})
+        else:
+            for item in group:
+                del item["model"]
+        groups.append(entry)
     # Only the explanatory notice is common to all queries. No numbers or
     # data fields are taken from the recorded CLI response.
     _, response = EXAMPLE.read_bytes().splitlines()
+    limitations = json.loads(response)["payload"]["limitations"]
+    if has_model:
+        limitations = [*limitations, MODEL_LIMITATION]
     return {
         "schema": "fchem.catalog-query.v1", "pack": pack, "property": prop, "sources": sources,
         "values": len(selected), "properties": groups, "measurements": selected if prop is not None else None,
-        "limitations": json.loads(response)["payload"]["limitations"],
+        "limitations": limitations,
     }
 
 

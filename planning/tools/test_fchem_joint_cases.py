@@ -9,6 +9,7 @@ from fractions import Fraction as F
 from importlib.util import find_spec
 from itertools import combinations, product
 import json
+import math
 import os
 from pathlib import Path
 from random import Random
@@ -25,7 +26,8 @@ from fchem_joint_cases import NO, OPEN, YES, Foams, Outside, Sweep, Table, Value
 
 OLD_GRID = joint.ROOT / "docs/delivery/FW-73/result.json"
 LOG = CaseLog("FCHEM_JOINT_LOG", "joint-oracle", "FW-81.05", dict(
-    table=joint.GRID, scenario=joint.SCENARIO, example=joint.EXAMPLE, old_table=OLD_GRID, checker=Path(joint.__file__), tests=Path(__file__)))
+    table=joint.GRID, scenario=joint.SCENARIO, example=joint.EXAMPLE, old_table=OLD_GRID, checker=Path(joint.__file__),
+    slab=joint.ROOT / "docs/delivery/BD-554/slab.py", layer=joint.ROOT / "docs/delivery/FW-73/accuracy.py", tests=Path(__file__)))
 note, tearDownModule = LOG.note, LOG.write
 
 
@@ -478,12 +480,92 @@ class Planted(unittest.TestCase):
         self.rejects(text, payload, "smallest sets")
 
 
+def check_stage(history, times, start, capacity, heat_capacity):
+    """One insulated layer. Recover the balance in J/m² independently at each forcing knot.
+
+    The column resets its heat ledger at every transfer, but carries its actual temperature and latent inventory.
+    Compare against the preceding stage, not against whatever the new column calls its own starting state.
+    """
+    if not math.isfinite(capacity) or capacity <= 0 or not math.isfinite(heat_capacity) or heat_capacity <= 0:
+        raise ValueError("a positive latent and sensible capacity is required")
+    if not history or len(times) < 2 or times[0] != 0 or any(b <= a for a, b in zip(times, times[1:])):
+        raise ValueError("missing or unordered forcing knots")
+    initial_k, stored = start
+    if not math.isfinite(initial_k) or initial_k <= 0 or not 0 <= stored <= capacity * (1 + 1e-10):
+        raise ValueError("invalid initial state")
+    worst = 0.0
+    for time, row in zip(times, history, strict=True):
+        foam = row["layers"]["foam"]
+        inventory, mean = float(foam["inventory_J_m2"]), float(foam["mean_K"])
+        if row["time_s"] != time or not math.isfinite(time):
+            raise ValueError("a forcing knot is missing or out of order")
+        if not math.isclose(foam["full_transition_J_m2"], capacity, rel_tol=1e-10):
+            raise ValueError(f"at {time} s the latent capacity differs from the mass of PCM times its heat of fusion")
+        if not 0 <= inventory <= capacity * (1 + 1e-10) or not math.isfinite(mean) or mean <= 0:
+            raise ValueError(f"invalid heat inventory or temperature at {time} s")
+        if time == 0 and (abs(inventory - stored) > 1e-7 or abs(mean - initial_k) > 1e-9):
+            raise ValueError("the stage did not carry the preceding inventory and temperature")
+        latent, sensible = inventory - stored, (mean - initial_k) * heat_capacity
+        for ledger in (row, foam):
+            errors = (ledger["residual_J_m2"], ledger["rear_J_m2"], ledger["front_J_m2"] - sensible - latent,
+                      ledger["transition_J_m2"] - latent, ledger["sensible_J_m2"] - sensible)
+            if any(not math.isfinite(error) or abs(error) >= 1e-2 for error in errors):
+                raise ValueError(f"energy balance disagrees at {time} s: {errors} J/m²")
+            worst = max(worst, *(abs(float(error)) for error in errors))
+    return (mean, inventory), worst
+
+
+class StageBalance(unittest.TestCase):
+    """A layer already storing 10 J/m² takes 2 J/m² per kelvin and melts by another 3 J/m² per step."""
+
+    def test_carry_capacity_and_conservation_at_every_knot(self):
+        history = []
+        for i in range(3):
+            ledger = dict(front_J_m2=5*i, rear_J_m2=0, sensible_J_m2=2*i, transition_J_m2=3*i, residual_J_m2=0)
+            foam = dict(ledger, mean_K=295+i, inventory_J_m2=10+3*i, full_transition_J_m2=20)
+            history.append(dict(ledger, time_s=i, layers={"foam": foam}))
+
+        def check(rows, capacity=20):
+            return check_stage(rows, [0, 1, 2], (295, 10), capacity, 2)
+
+        self.assertEqual(check(history), ((297, 16), 0))
+        with self.assertRaises(ValueError):
+            check(history, 0)
+        with self.assertRaises(ValueError):
+            check(history[::2])
+        scaled = deepcopy(history)
+        for row in scaled:
+            for field in ("inventory_J_m2", "full_transition_J_m2"):
+                row["layers"]["foam"][field] *= 2
+        with self.assertRaisesRegex(ValueError, "latent capacity"):
+            check(scaled)
+        for i, layer, key, wrong in [
+            (0, True, "inventory_J_m2", 0), (0, True, "mean_K", 296),
+            (1, True, "inventory_J_m2", math.nan), (1, True, "mean_K", 295),
+            (1, False, "residual_J_m2", 1), (1, False, "front_J_m2", 4),
+            (1, True, "transition_J_m2", 5), (1, False, "sensible_J_m2", 4),
+            (2, True, "rear_J_m2", 1), (2, False, "time_s", 3),
+        ]:
+            damaged = deepcopy(history)
+            row = damaged[i]["layers"]["foam"] if layer else damaged[i]
+            row[key] = wrong
+            with self.subTest(i=i, layer=layer, key=key), self.assertRaises(ValueError):
+                check(damaged)
+
+
 def two_contacts(job):
     """Heat into one layer in each of two contacts of 1800 s, with 8 h in the room between them, and the worst energy error."""
     tm, fusion, shift, cells = job
     model = runpy.run_path(str(joint.ROOT / "docs/delivery/FW-73/accuracy.py"), run_name="accuracy")
     scene, slab = model["flatten"](tomllib.loads(joint.SCENARIO.read_text(encoding="utf-8"))), model["slab"]
     kelvin, before, heats, shares, residual = 273.15, None, [], [], 0.0
+    mass = scene["foam.thickness_m"] * scene["foam.density_kg_m3"]
+    capacity = mass * scene["foam.pcm_mass_fraction"] * fusion * 1000  # kg/m² × J/g → J/m²
+    heat_capacity = mass * scene["foam.specific_heat_J_kgK"]
+    # All three exposed fixtures start below the melting interval, with no heat of fusion stored.
+    if 22.0 >= tm - scene["foam.melting_width_K"] / 2:
+        raise ValueError("the two-contact control assumes an initially solid foam")
+    start = (22 + kelvin, 0.0)
     skin = [[t, 34 + kelvin, 34 + kelvin] for t in model["knots"]([1800])]
     room = [[t, 22 + kelvin, 22 + kelvin] for t in (0.0, 28800.0)]
     for forcing, resistance in ((skin, 0.03), (room, 0.10), (skin, 0.03)):
@@ -491,11 +573,11 @@ def two_contacts(job):
         column = slab["Column"]([spec], None)
         if before is not None:
             column.carry(before, ["foam"])
-        end = slab["drive"](column, forcing, 60.0)["history"][-1]
-        foam = end["layers"]["foam"]
-        heats.append(float(end["front_J_m2"]) / 1e3)
-        shares.append(float(foam["inventory_J_m2"] / foam["full_transition_J_m2"]))
-        residual = max(residual, abs(float(end["residual_J_m2"])))
+        history = slab["drive"](column, forcing, 60.0)["history"]
+        start, worst = check_stage(history, [knot[0] for knot in forcing], start, capacity, heat_capacity)
+        heats.append(float(history[-1]["front_J_m2"]) / 1e3)
+        shares.append(start[1] / capacity)
+        residual = max(residual, worst)
         before = column
     return heats[0], heats[2], shares, residual
 
@@ -510,15 +592,17 @@ class Restart(unittest.TestCase):
         with ProcessPoolExecutor(min(3, os.cpu_count() or 1)) as pool:
             found = dict(zip(jobs, pool.map(two_contacts, jobs)))
         for cells in (100, 200):
-            first, second, _, _ = found[*old, cells]
+            first, second, old_shares, old_residual = found[*old, cells]
             for foam, expected in ((same, 0.459), (deep, -6.023)):
                 one, two, shares, residual = found[*foam, cells]
+                recharge = abs(shares[1] - 0.432) <= 0.005 if foam == deep else shares[1] < 1e-6
+                passed = abs(one - first - 0.459) < 0.01 and abs(two - second - expected) < 0.01 and recharge
                 note(f"two contacts, {foam[2]:g} K, {cells} cells", [0.459, expected], [round(one - first, 3), round(two - second, 3)],
-                     abs(two - second - expected) < 0.01, inventory=shares, residual_J_m2=residual)
+                     passed, inventory=shares, reference_inventory=old_shares, residual_J_m2=residual, reference_residual_J_m2=old_residual)
                 self.assertAlmostEqual(one - first, 0.459, delta=0.01)
                 self.assertAlmostEqual(two - second, expected, delta=0.01)
-                self.assertTrue(all(0 <= share <= 1 for share in shares), shares)
-                self.assertLess(residual, 1e-2)
+                self.assertTrue(all(0 <= share <= 1 for share in shares + old_shares), (shares, old_shares))
+                self.assertLess(max(residual, old_residual), 1e-2)
             # The rest leaves 43 % of the deeper one's capacity molten, so the second contact has less to melt.
             self.assertAlmostEqual(found[*deep, cells][2][1], 0.432, delta=0.005)
             self.assertLess(found[*same, cells][2][1], 1e-6)

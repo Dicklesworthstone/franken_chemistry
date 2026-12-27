@@ -49,8 +49,12 @@ def run_check(command, env, diagnostic):
     # Bun's piped stderr has ended at byte 512, partway through the rejection.
     # Keep a fresh regular file per process, outside the site being checked.
     with diagnostic.open("x+", encoding="utf-8") as log:
-        result = subprocess.run(command, cwd=ROOT / "web", env=env, stdout=subprocess.PIPE,
-                                stderr=log, text=True, timeout=30, check=False)
+        try:
+            result = subprocess.run(command, cwd=ROOT / "web", env=env, stdout=subprocess.PIPE,
+                                    stderr=log, text=True, timeout=30, check=False)
+        except subprocess.TimeoutExpired as error:
+            raise ValueError(f"{diagnostic.stem} site check exceeded {error.timeout} s. "
+                             f"Diagnostic file: {diagnostic}") from error
         log.seek(0)
         result.stderr = log.read()
         return result
