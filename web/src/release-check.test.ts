@@ -323,6 +323,48 @@ describe("fc-bd-001-glhim release-check", () => {
     const rIso = evaluateReleaseObservation(baseObs({ module_bytes: null, module_sha256: app.expected_wasm_sha256, module_asset_hash_computed: localAssetHash, saved_probe: pIso }), app);
     expect(rIso.decision).toBe("changed_behavior_at_known_release");
     expect(rIso.evidence.status).toBe("mismatch");
+
+    // 7. Downgraded admission colour ONLY on 2-pass H2O or 1-pass [2]H2O -> changed_behavior_at_known_release
+    for (const [key, passes] of [["h2o_admit", 2], ["isotope_admit", 1]] as const) {
+      const pCol = cloneProbe(localProbe);
+      expect(pCol[key].json.colour).toBe("Verified");
+      expect(pCol[key].json.effective_passes).toBe(passes);
+      pCol[key].json.colour = "Estimated";
+      const rCol = evaluateReleaseObservation(baseObs({ module_bytes: null, module_sha256: app.expected_wasm_sha256, module_asset_hash_computed: localAssetHash, saved_probe: pCol }), app);
+      expect(rCol.decision).toBe("changed_behavior_at_known_release");
+      expect(rCol.identity.status).toBe("match");
+      expect(rCol.arithmetic.status).toBe("match");
+      expect(rCol.evidence.status).toBe("mismatch");
+    }
+  });
+
+  test("saved-probe completeness and schema defects fail evidence while arithmetic matches", () => {
+    const app = approval();
+    expect(localProbe.invalid_refusals.leading_zero?.json.code).not.toBe("FCHEM-WK-UNAVAILABLE");
+    const cases: [string, (p: EngineProbeSummary) => void][] = [
+      ["null checker row", (p) => { (p.h2o_admit.json.independent_checks as unknown[])[1] = null; }],
+      ["missing extra admit", (p) => { delete p.extra_admits["C9H6N2O2"]; }],
+      ["missing wide denial", (p) => { delete p.denials.wide; }],
+      ["empty invalid_refusals", (p) => { p.invalid_refusals = {}; }],
+      ["wrong leading_zero code", (p) => { p.invalid_refusals.leading_zero!.json.code = "FCHEM-WK-UNAVAILABLE"; }],
+      ["missing pu_dry_refusal", (p) => { delete (p.aux_replies as Partial<EngineProbeSummary["aux_replies"]>).pu_dry_refusal; }],
+    ];
+    for (const [label, mutate] of cases) {
+      const probe = cloneProbe(localProbe);
+      mutate(probe);
+      const res = evaluateReleaseObservation(
+        baseObs({
+          module_bytes: null,
+          module_sha256: app.expected_wasm_sha256,
+          module_asset_hash_computed: localAssetHash,
+          saved_probe: probe,
+        }),
+        app,
+      );
+      expect(res.decision, label).toBe("changed_behavior_at_known_release");
+      expect(res.evidence.status, label).toBe("mismatch");
+      expect(res.arithmetic.status, label).toBe("match");
+    }
   });
 
   test("cold and warm loopback HTTP fetch captures cache metadata and proves parity", async () => {

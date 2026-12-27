@@ -10,7 +10,7 @@
  *     and `#fig-molecules` (OCC/CCO sameness + C1CC refusal).
  *  3. Cross-pair stale-cached page and current page pairings in BOTH orders with fresh browser contexts.
  *  4. Matching filename with altered bytes, missing approval (indeterminate), evidence-only drift, and
- *     the saved 23 Dec historical response fixture (explicitly recorded without simulating a missing binary).
+ *     a synthetic missing-evidence control derived from the current preview.
  */
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
@@ -21,11 +21,10 @@ import {
   extractEngineMetaTags,
   loadApprovalFromRepo,
   observeHttpReadOnly,
-  sha256Hex,
 } from "../src/release-check";
 import {
   appendMc011Section56Log,
-  buildHistoricalDec23SavedFourteenCallFixture,
+  projectMissingCheckerEvidence,
   compareFourteenCallBundles,
   runFourteenCallAbiProbe,
   verifyFourteenCallInvariants,
@@ -142,7 +141,7 @@ function logCase(opts: Parameters<typeof appendMc011Section56Log>[1]) {
 }
 
 describe("fc-bd-001-mc011 mixed-version browser & 14-call ABI replay", () => {
-  test("cold and warm browser replay, live UI controls, 14-call ABI, cross-pairs in both orders, and saved historical witness", async () => {
+  test("cold and warm browser replay, live UI controls, 14-call ABI, cross-pairs in both orders, and synthetic checker loss", async () => {
     if (!existsSync(join(outDir, "index.html"))) {
       throw Error(`Build preview before running browser replay (missing ${join(outDir, "index.html")})`);
     }
@@ -396,36 +395,34 @@ describe("fc-bd-001-mc011 mixed-version browser & 14-call ABI replay", () => {
       });
 
       // =========================================================================
-      // ARM 4: Saved 23 Dec historical response fixture (never claims live parity)
+      // ARM 4: Drop evidence from the current replies. No older module was run.
       // =========================================================================
       const t4 = performance.now();
-      const histSaved = buildHistoricalDec23SavedFourteenCallFixture(abiBundle);
-      const histCmp = compareFourteenCallBundles(histSaved, abiBundle);
-      expect(histCmp.byte_identical_count).toBe(13);
-      expect(histCmp.numeric_match).toBe(true);
-      expect(histCmp.evidence_match).toBe(false);
-      expect(histCmp.manifest_match).toBe(false);
+      const projected = projectMissingCheckerEvidence(abiBundle);
+      const projectionCmp = compareFourteenCallBundles(projected, abiBundle);
+      expect(projectionCmp.byte_identical_count).toBe(13);
+      expect(projectionCmp.numeric_match).toBe(true);
+      expect(projectionCmp.evidence_match).toBe(false);
+      expect(projectionCmp.manifest_match).toBe(false);
       logCase({
         repoRoot: repo,
-        stage: "saved-historical-dec23-fixture",
-        command: "compareFourteenCallBundles(historicalSaved, currentPreview)",
+        stage: "synthetic-missing-checker-evidence",
+        command: "compareFourteenCallBundles(projected, currentPreview)",
         expected: "13-of-14-byte-identical,numeric=true,evidence=false,manifest=false",
-        actual: `${histCmp.byte_identical_count}-of-14-byte-identical,numeric=${histCmp.numeric_match},evidence=${histCmp.evidence_match},manifest=${histCmp.manifest_match}`,
+        actual: `${projectionCmp.byte_identical_count}-of-14-byte-identical,numeric=${projectionCmp.numeric_match},evidence=${projectionCmp.evidence_match},manifest=${projectionCmp.manifest_match}`,
         firstDiff: null,
         exitCode: 0,
         elapsedMs: performance.now() - t4,
-        servedUrls: ["saved-fixture://frankenchemistry.com/assets/engine-990a9c1a8c.wasm"],
-        contextualReleaseId: "historical-public-2026-12-23",
-        renderedClass: "saved-data-only",
-        rawClass: "13-identical-1-missing-checkers",
-        manifestDecision: "absent",
+        servedUrls: [],
+        contextualReleaseId: null,
+        renderedClass: "synthetic-control",
+        rawClass: "13-unchanged-1-missing-checkers",
+        manifestDecision: "removed-in-projection",
         wasmRequestCount: 0,
-        cacheCondition: "saved-fixture-no-binary-executed",
-        abiProbeCounts: { total: 14, denials: 4, manifest_separate: 1 },
-        skippedCases: ["historical-older-executable-browser-replay: approved older binary unavailable locally; preserved as saved data without executing unrecognized bytes"],
-        extraInputs: {
-          current_wasm_sha256_b3: `b3:${sha256Hex(abiBundle.wasm_sha256)}`,
-        },
+        cacheCondition: "synthetic-from-current-preview",
+        abiProbeCounts: { total: 0, denials: 0, manifest_separate: 0 },
+        skippedCases: ["historical browser replay skipped because no approved older executable is available locally"],
+        sourceWasm: obsCold.module_bytes,
       });
     } finally {
       if (browser) await browser.close();

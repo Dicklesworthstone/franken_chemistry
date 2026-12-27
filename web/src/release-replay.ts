@@ -12,11 +12,7 @@ import { type WasmManifest, readBuildManifest } from "./check-wasm";
 import { type Answer, type Engine, wrap } from "./figures/engine";
 import { massChecks } from "./figures/receipt";
 import { ADMIT_SUBMIT, admitText, weighText } from "./figures/shared";
-import {
-  HISTORICAL_PUBLIC_DEC23_WITNESS,
-  type ReleaseDecision,
-  sha256Hex,
-} from "./release-check";
+import { type ReleaseDecision, sha256Hex } from "./release-check";
 
 export const REPLAY_SCHEMA = "fchem.web-release-replay.v1";
 
@@ -159,6 +155,70 @@ export function runFourteenCallAbiProbe(wasmBytes: Uint8Array, repoRoot: string)
   };
 }
 
+const EXPECTED_CALLS: ReadonlyMap<string, ProbeKind> = new Map<string, ProbeKind>([
+  ["balance_propane", "balance"], ["balance_ambiguous_c_co_co2", "balance"],
+  ["balance_impossible_h2_h2o", "balance"], ["smiles_occ", "smiles"],
+  ["smiles_cco", "smiles"], ["smiles_c1cc", "smiles"], ["recipe_2k_pu_a", "recipe"],
+  ["weigh_060", "weigh"], ["weigh_061", "weigh"],
+  ...EXPECTED_H2O_MODES.map(mode => [`admit_h2o_${mode}`, "admit"] as const),
+]);
+
+// A bundle cannot serve as its own specification. Audit each side before
+// matching replies by id, including when the two sides came from one source.
+function inventory(
+  bundle: FourteenCallReplayBundle,
+  side: string,
+  reject: (id: string, reason: string, evidenceOnly?: boolean) => void,
+) {
+  const byId = new Map<string, RawAbiProbeEntry>();
+  const entries = Array.isArray(bundle.entries) ? bundle.entries : [];
+  for (const entry of entries) {
+    if (!entry || typeof entry.id !== "string") {
+      reject("inventory", `missing call id in ${side} bundle`);
+      continue;
+    }
+    const { id, line, raw_sha256 } = entry;
+    if (!EXPECTED_CALLS.has(id)) {
+      reject(id, `unexpected call in ${side} bundle`);
+      continue;
+    }
+    if (byId.has(id)) {
+      reject(id, `duplicate call in ${side} bundle`);
+      continue;
+    }
+    if (!entry.json || typeof entry.json !== "object" || Array.isArray(entry.json) ||
+        typeof line !== "string" || typeof entry.input_summary !== "string") {
+      reject(id, `malformed call in ${side} bundle`);
+      continue;
+    }
+    byId.set(id, entry);
+    if (entry.kind !== EXPECTED_CALLS.get(id)) reject(id, `wrong call kind in ${side} bundle`);
+    if (sha256Hex(line) !== raw_sha256) reject(id, `${side} reply digest mismatch`, true);
+    try {
+      if (JSON.stringify(JSON.parse(line)) !== JSON.stringify(entry.json)) {
+        reject(id, `${side} response disagrees with its raw reply`);
+      }
+    } catch {
+      reject(id, `invalid raw reply in ${side} bundle`);
+    }
+  }
+  for (const id of EXPECTED_CALLS.keys()) {
+    if (!byId.has(id)) reject(id, `missing from ${side} bundle`);
+  }
+  if (bundle.schema !== REPLAY_SCHEMA || bundle.zero_imports !== true ||
+      bundle.abi_call_count !== EXPECTED_CALLS.size || entries.length !== EXPECTED_CALLS.size ||
+      bundle.manifest_probe_count !== 1 || bundle.admit_denial_count !== 4) {
+    reject("inventory", `invalid schema, imports or probe totals in ${side} bundle`);
+  }
+  const counts = { balance: 3, smiles: 3, recipe: 1, weigh: 2, admit: 5 };
+  for (const kind of Object.keys(counts) as ProbeKind[]) {
+    if (bundle.counts_by_kind?.[kind] !== counts[kind]) {
+      reject("inventory", `expected ${counts[kind]} ${kind} calls in ${side} bundle`);
+    }
+  }
+  return byId;
+}
+
 /**
  * Independently verify every mathematical, identity, conflict, refusal, and receipt invariant across
  * the 14 raw ABI replies. Returns an array of problem descriptions (empty = all 14 invariants pass).
@@ -168,20 +228,7 @@ export function verifyFourteenCallInvariants(
   opts: { requireCheckerEvidence: boolean; requireManifest: boolean },
 ): string[] {
   const problems: string[] = [];
-  if (bundle.abi_call_count !== 14 || bundle.entries.length !== 14) {
-    problems.push(`expected exactly 14 raw ABI entries, got ${bundle.entries.length}`);
-  }
-  if (bundle.manifest_probe_count !== 1) {
-    problems.push(`manifest probe must be counted separately (expected 1, got ${bundle.manifest_probe_count})`);
-  }
-  if (bundle.counts_by_kind.balance !== 3) problems.push(`expected 3 balance calls, got ${bundle.counts_by_kind.balance}`);
-  if (bundle.counts_by_kind.smiles !== 3) problems.push(`expected 3 SMILES calls, got ${bundle.counts_by_kind.smiles}`);
-  if (bundle.counts_by_kind.recipe !== 1) problems.push(`expected 1 recipe call, got ${bundle.counts_by_kind.recipe}`);
-  if (bundle.counts_by_kind.weigh !== 2) problems.push(`expected 2 weighing calls, got ${bundle.counts_by_kind.weigh}`);
-  if (bundle.counts_by_kind.admit !== 5) problems.push(`expected 5 admit calls, got ${bundle.counts_by_kind.admit}`);
-  if (bundle.admit_denial_count !== 4) problems.push(`expected 4 admit denials, got ${bundle.admit_denial_count}`);
-
-  const byId = new Map(bundle.entries.map((e) => [e.id, e]));
+  const byId = inventory(bundle, "submitted", (id, reason) => problems.push(`${id}: ${reason}`));
 
   // 1-3 Balances
   const prop = byId.get("balance_propane");
@@ -277,48 +324,52 @@ export function compareFourteenCallBundles(
   expected: FourteenCallReplayBundle,
 ): EvidenceComparisonResult {
   const reasons: string[] = [];
-  const differingEntries: string[] = [];
+  const differingEntries = new Set<string>();
   let numericMatch = true;
   let evidenceMatch = true;
   let byteIdenticalCount = 0;
 
-  const obsMap = new Map(observed.entries.map((e) => [e.id, e]));
-  for (const exp of expected.entries) {
+  function reject(id: string, reason: string, evidenceOnly = false) {
+    if (!evidenceOnly) numericMatch = false;
+    evidenceMatch = false;
+    differingEntries.add(id);
+    reasons.push(`${id}: ${reason}`);
+  }
+
+  const obsMap = inventory(observed, "observed", reject);
+  const expMap = inventory(expected, "expected", reject);
+  for (const exp of expMap.values()) {
     const obs = obsMap.get(exp.id);
-    if (!obs) {
-      numericMatch = false;
-      evidenceMatch = false;
-      differingEntries.push(exp.id);
-      reasons.push(`${exp.id}: missing from observed bundle`);
-      continue;
+    if (!obs) continue;
+    // Equal reply bytes say nothing about the request or the ABI status.
+    if (obs.line === exp.line) byteIdenticalCount++;
+    else differingEntries.add(exp.id);
+    if (obs.kind !== exp.kind || obs.input_summary !== exp.input_summary) {
+      reject(exp.id, "probe kind or input mismatch");
     }
-    if (obs.raw_sha256 === exp.raw_sha256) {
-      byteIdenticalCount++;
-      continue;
-    }
-    differingEntries.push(exp.id);
     if (obs.status !== exp.status || obs.json.ok !== exp.json.ok || obs.json.code !== exp.json.code) {
-      numericMatch = false;
-      reasons.push(`${exp.id}: status/code mismatch (observed status=${obs.status} code=${String(obs.json.code)} vs expected status=${exp.status} code=${String(exp.json.code)})`);
+      reject(exp.id, "status/code mismatch");
     }
     if (exp.id === "admit_h2o_honest") {
-      const obsAdm = JSON.stringify(obs.json.admitted ?? null);
-      const expAdm = JSON.stringify(exp.json.admitted ?? null);
-      if (obsAdm !== expAdm) {
+      // Keep authority and checker provenance separate from the result, without
+      // discarding any other fields added to an admission response.
+      const { colour, receipt, effective_passes, independent_checks, ...result } = obs.json;
+      const { colour: oldColour, receipt: oldReceipt, effective_passes: oldPasses,
+        independent_checks: oldChecks, ...expectedResult } = exp.json;
+      if (JSON.stringify(result) !== JSON.stringify(expectedResult)) {
         numericMatch = false;
-        reasons.push(`admit_h2o_honest: water bounds differ (${obsAdm} vs ${expAdm})`);
+        reasons.push("admit_h2o_honest: water bounds or response payload mismatch");
       }
-      if (obs.json.receipt !== exp.json.receipt) {
-        evidenceMatch = false;
-        reasons.push(`admit_h2o_honest: full receipt body mismatch (${String(obs.json.receipt)} vs ${String(exp.json.receipt)})`);
-      }
-      if (obs.json.effective_passes !== exp.json.effective_passes) {
-        evidenceMatch = false;
-        reasons.push(`admit_h2o_honest: effective_passes mismatch (${String(obs.json.effective_passes)} vs ${String(exp.json.effective_passes)})`);
-      }
-      if (JSON.stringify(obs.json.independent_checks ?? null) !== JSON.stringify(exp.json.independent_checks ?? null)) {
-        evidenceMatch = false;
-        reasons.push("admit_h2o_honest: independent_checks provenance mismatch (missing records, altered checker ID, or changed digests)");
+      for (const [label, current, prior] of [
+        ["admission colour", colour, oldColour],
+        ["full receipt body", receipt, oldReceipt],
+        ["effective_passes", effective_passes, oldPasses],
+        ["independent_checks", independent_checks, oldChecks],
+      ] as const) {
+        if (JSON.stringify(current) !== JSON.stringify(prior)) {
+          evidenceMatch = false;
+          reasons.push(`admit_h2o_honest: ${label} mismatch`);
+        }
       }
     } else if (JSON.stringify(obs.json) !== JSON.stringify(exp.json)) {
       numericMatch = false;
@@ -336,25 +387,22 @@ export function compareFourteenCallBundles(
     numeric_match: numericMatch,
     evidence_match: evidenceMatch,
     byte_identical_count: byteIdenticalCount,
-    total_entries: expected.entries.length,
+    total_entries: expected.entries?.length ?? 0,
     manifest_match: manifestMatch,
-    differing_entries: differingEntries,
+    differing_entries: [...differingEntries],
     first_diff: reasons[0] ?? null,
     reasons,
   };
 }
 
 /**
- * Construct the saved-data historical 23 Dec public 14-call response fixture:
- * 13 of 14 raw replies byte-identical to current preview; ONLY `admit_h2o_honest` omits
- * `independent_checks` and `effective_passes`; `build_manifest` is null.
- * Preserved purely as saved observation data — never claimed as live browser parity!
+ * Synthetic negative control derived from the current module. Preserve its source digest.
+ * No observations from an older executable are available in this projection.
  */
-export function buildHistoricalDec23SavedFourteenCallFixture(
+export function projectMissingCheckerEvidence(
   current: FourteenCallReplayBundle,
 ): FourteenCallReplayBundle {
   const cloned: FourteenCallReplayBundle = structuredClone(current);
-  cloned.wasm_sha256 = HISTORICAL_PUBLIC_DEC23_WITNESS.wasm_sha256;
   cloned.build_manifest = null;
   for (const e of cloned.entries) {
     if (e.id === "admit_h2o_honest") {
@@ -388,7 +436,7 @@ export function appendMc011Section56Log(
     cacheCondition: string;
     abiProbeCounts: { total: number; denials: number; manifest_separate: number };
     skippedCases?: string[];
-    extraInputs?: Record<string, string>;
+    sourceWasm?: Uint8Array;
     overwrite?: boolean;
   },
 ): void {
@@ -406,7 +454,7 @@ export function appendMc011Section56Log(
   const inputs: Record<string, string> = {
     release_replay_ts: b3(readFileSync(join(opts.repoRoot, "web/src/release-replay.ts"))),
     release_check_ts: b3(readFileSync(join(opts.repoRoot, "web/src/release-check.ts"))),
-    ...(opts.extraInputs ?? {}),
+    ...(opts.sourceWasm ? { source_wasm: b3(opts.sourceWasm) } : {}),
   };
   const row = {
     ts,

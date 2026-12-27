@@ -438,6 +438,13 @@ export function extractPagePassesAttrs(html: string): string[] {
   return out;
 }
 
+const EXTRA_FORMULAS = ["C9H6N2O2", "C6H12O6", "C2H6O2", "CuSO4·5H2O"];
+const DENIAL_MODES = ADMIT_SUBMIT.slice(1).map(([mode]) => mode);
+const INVALID_FORMULAS = {
+  unknown_element: ["Xx2O", "FCHEM-ID-UNKNOWN-ELEMENT"],
+  leading_zero: ["C02", "FCHEM-ID-FORMULA-SYNTAX"],
+} as const;
+
 /** Run a bounded, zero-import probe of raw WebAssembly exports (no JS compatibility shims). */
 export function probeWasmModule(bytes: Uint8Array): EngineProbeSummary {
   const mod = new WebAssembly.Module(new Uint8Array(bytes));
@@ -455,17 +462,17 @@ export function probeWasmModule(bytes: Uint8Array): EngineProbeSummary {
   const h2oAdmit = engine.admit(admitText("H2O", "honest"));
   const isotopeAdmit = engine.admit(admitText("[2]H2O", "honest"));
   const extraAdmits: Record<string, Answer> = {};
-  for (const formula of ["C9H6N2O2", "C6H12O6", "C2H6O2", "CuSO4·5H2O"]) {
+  for (const formula of EXTRA_FORMULAS) {
     extraAdmits[formula] = engine.admit(admitText(formula, "honest"));
   }
   const denials: Record<string, Answer> = {};
-  for (const [mode] of ADMIT_SUBMIT.slice(1)) {
+  for (const mode of DENIAL_MODES) {
     denials[mode] = engine.admit(admitText("H2O", mode));
   }
-  const invalidRefusals: Record<string, Answer> = {
-    unknown_element: engine.admit(admitText("Xx2O", "honest")),
-    leading_zero: engine.admit(admitText("C02", "honest")),
-  };
+  const invalidRefusals: Record<string, Answer> = {};
+  for (const [kind, [formula]] of Object.entries(INVALID_FORMULAS)) {
+    invalidRefusals[kind] = engine.admit(admitText(formula, "honest"));
+  }
   const auxReplies = {
     pu_default: engine.pu(foamArgs(FOAM.water, FOAM.index, "tdi")),
     pu_dry_refusal: engine.pu(foamArgs(null, FOAM.index, "tdi")),
@@ -488,7 +495,18 @@ export function probeWasmModule(bytes: Uint8Array): EngineProbeSummary {
   };
 }
 
+function hasReply(answer: Answer | undefined): answer is Answer {
+  return !!answer && !!answer.json && typeof answer.json === "object" && !Array.isArray(answer.json);
+}
+
+function cleanRefusal(answer: Answer | undefined, code: string): boolean {
+  return hasReply(answer) && answer.status === 2 && answer.json.ok === false && answer.json.code === code &&
+    answer.json.colour !== "Verified" &&
+    !["receipt", "independent_checks", "effective_passes"].some((k) => Object.hasOwn(answer.json, k));
+}
+
 function checkNumericBounds(answer: Answer, minLo: number, maxHi: number): { ok: boolean; bounds: { lo: number; hi: number } | null; reason?: string } {
+  if (!hasReply(answer)) return { ok: false, bounds: null, reason: "missing or malformed reply" };
   if (answer.status !== 0 || answer.json.ok !== true) {
     return { ok: false, bounds: null, reason: `status=${answer.status}, ok=${String(answer.json.ok)}` };
   }
@@ -512,6 +530,9 @@ function validateScopeCheckers(
   opts: { isIsotope: boolean },
 ): { ok: boolean; passes: number | null; xcheckOutcome: string | null; receiptId: string | null; reasons: string[] } {
   const reasons: string[] = [];
+  if (!hasReply(answer)) {
+    return { ok: false, passes: null, xcheckOutcome: null, receiptId: null, reasons: ["missing or malformed reply"] };
+  }
   if (answer.status !== 0 || answer.json.ok !== true) {
     return { ok: false, passes: null, xcheckOutcome: null, receiptId: null, reasons: [`admission did not succeed (status=${answer.status})`] };
   }
@@ -520,8 +541,10 @@ function validateScopeCheckers(
     reasons.push(`missing or placeholder receipt ID (${String(receiptRaw)})`);
   }
   const rows = answer.json.independent_checks;
-  if (!Array.isArray(rows) || rows.length !== 2) {
-    reasons.push(`independent_checks missing or count != 2 (got ${Array.isArray(rows) ? rows.length : typeof rows})`);
+  if (!Array.isArray(rows) || rows.length !== 2 ||
+      !rows[0] || typeof rows[0] !== "object" || Array.isArray(rows[0]) ||
+      !rows[1] || typeof rows[1] !== "object" || Array.isArray(rows[1])) {
+    reasons.push("independent_checks must contain two checker records");
     return {
       ok: false,
       passes: typeof answer.json.effective_passes === "number" ? answer.json.effective_passes : null,
@@ -838,7 +861,16 @@ export function evaluateReleaseObservation(
       if (seenReceipts.has(isoReceiptId)) evReasons.push("isotope control reused H2O receipt ID");
       seenReceipts.add(isoReceiptId);
     }
-    for (const [formula, ans] of Object.entries(probe.extra_admits)) {
+    // Iterate the required controls, not just whatever survived in a saved observation.
+    for (const formula of Object.keys(probe.extra_admits ?? {})) {
+      if (!EXTRA_FORMULAS.includes(formula)) evReasons.push(`unexpected admission control ${formula}`);
+    }
+    for (const formula of EXTRA_FORMULAS) {
+      const ans = probe.extra_admits?.[formula];
+      if (!hasReply(ans)) {
+        evReasons.push(`${formula}: missing or malformed admission control`);
+        continue;
+      }
       const fEv = validateScopeCheckers(ans, approval.expected_scope, { isIsotope: false });
       evReasons.push(...fEv.reasons.map((r) => `${formula}: ${r}`));
       if (isRealReceiptId(fEv.receiptId)) {
@@ -848,30 +880,33 @@ export function evaluateReleaseObservation(
     }
     uniqueReceiptCount = seenReceipts.size;
 
-    for (const [mode, ans] of Object.entries(probe.denials)) {
-      const hasLeak = ["receipt", "independent_checks", "effective_passes"].some((k) => Object.hasOwn(ans.json, k)) ||
-        ans.json.colour === "Verified" || ans.json.ok === true;
-      if (ans.status !== 2 || ans.json.code !== "FCHEM-CLM-VERIFIER-DENY" || hasLeak) {
+    for (const mode of Object.keys(probe.denials ?? {})) {
+      if (!DENIAL_MODES.includes(mode)) {
         denialsClean = false;
-        evReasons.push(`forged variant ${mode}: expected clean FCHEM-CLM-VERIFIER-DENY without receipt/badge (got status=${ans.status}, code=${String(ans.json.code)})`);
+        evReasons.push(`unexpected denial control ${mode}`);
       }
     }
-    for (const [kind, ans] of Object.entries(probe.invalid_refusals)) {
-      const hasLeak = ["receipt", "independent_checks", "effective_passes"].some((k) => Object.hasOwn(ans.json, k)) ||
-        ans.json.colour === "Verified" || ans.json.ok === true;
-      if (ans.status !== 2 || hasLeak) {
+    for (const kind of Object.keys(probe.invalid_refusals ?? {})) {
+      if (!Object.hasOwn(INVALID_FORMULAS, kind)) {
         invalidRefusalsClean = false;
-        evReasons.push(`invalid formula ${kind}: refusal leaked receipt or non-refusal status=${ans.status}`);
+        evReasons.push(`unexpected invalid formula control ${kind}`);
       }
     }
-    if (probe.aux_replies.pu_dry_refusal) {
-      const dry = probe.aux_replies.pu_dry_refusal;
-      const hasLeak = ["receipt", "independent_checks", "effective_passes"].some((k) => Object.hasOwn(dry.json, k)) ||
-        dry.json.colour === "Verified" || dry.json.ok === true;
-      if (dry.status !== 2 || dry.json.code !== "FCHEM-ID-MISSING-AXIS" || hasLeak) {
+    for (const mode of DENIAL_MODES) {
+      if (!cleanRefusal(probe.denials?.[mode], "FCHEM-CLM-VERIFIER-DENY")) {
         denialsClean = false;
-        evReasons.push(`dry-foam water refusal failed: expected FCHEM-ID-MISSING-AXIS without receipt (got status=${dry.status}, code=${String(dry.json.code)})`);
+        evReasons.push(`forged variant ${mode}: expected clean FCHEM-CLM-VERIFIER-DENY without receipt/badge`);
       }
+    }
+    for (const [kind, [, code]] of Object.entries(INVALID_FORMULAS)) {
+      if (!cleanRefusal(probe.invalid_refusals?.[kind], code)) {
+        invalidRefusalsClean = false;
+        evReasons.push(`invalid formula ${kind}: expected clean ${code} without receipt/badge`);
+      }
+    }
+    if (!cleanRefusal(probe.aux_replies?.pu_dry_refusal, "FCHEM-ID-MISSING-AXIS")) {
+      denialsClean = false;
+      evReasons.push("dry-foam water refusal failed: expected FCHEM-ID-MISSING-AXIS without receipt");
     }
   } else {
     evReasons.push("probe unavailable");
@@ -881,7 +916,7 @@ export function evaluateReleaseObservation(
 
   // 4. Display / rendered-HTML coherence evaluation.
   const displayReasons: string[] = [];
-  const renderedH2oHtml = probe && probe.h2o_admit.json.ok === true ? receiptHtml(probe.h2o_admit.json) : null;
+  const renderedH2oHtml = probe && hasReply(probe.h2o_admit) && probe.h2o_admit.json.ok === true ? receiptHtml(probe.h2o_admit.json) : null;
   if (renderedH2oHtml && renderedH2oHtml.includes("check-missing")) {
     displayReasons.push("receiptHtml(H2O) reports unreadable checker evidence");
   }

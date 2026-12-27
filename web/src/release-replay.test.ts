@@ -1,7 +1,7 @@
 /**
  * Unit and metamorphic tests for fc-bd-001-mc011 (`web/src/release-replay.ts`):
  * 14-call raw ABI inventory, evidence-only drift (checker ID & receipt body with shared prefix),
- * 23 Dec saved-field historical fixture (13/14 byte-identical, honest H2O + manifest absent),
+ * Synthetic omission of checker fields from the current module's reply and removal of its manifest,
  * and full 2x2 coherent / cross-pair / altered-bytes / missing-approval version matrix.
  */
 import { describe, expect, test } from "bun:test";
@@ -16,7 +16,7 @@ import {
   type EngineProbeSummary,
 } from "./release-check";
 import {
-  buildHistoricalDec23SavedFourteenCallFixture,
+  projectMissingCheckerEvidence,
   compareFourteenCallBundles,
   runFourteenCallAbiProbe,
   verifyFourteenCallInvariants,
@@ -31,7 +31,7 @@ const localApproval = loadApprovalFromRepo(repo, {
   sourceRev: "c2fe160ab97b2c9269f9cd597e2097f9c2371da0",
 });
 const currentBundle = runFourteenCallAbiProbe(localWasmBytes, repo);
-const historicalSavedBundle = buildHistoricalDec23SavedFourteenCallFixture(currentBundle);
+const projectedBundle = projectMissingCheckerEvidence(currentBundle);
 const localProbe = probeWasmModule(localWasmBytes);
 
 describe("fc-bd-001-mc011 14-call ABI replay and evidence matrix", () => {
@@ -63,23 +63,22 @@ describe("fc-bd-001-mc011 14-call ABI replay and evidence matrix", () => {
     expect(selfCmp.first_diff).toBeNull();
   });
 
-  test("historical 23 Dec saved-field fixture: 13 of 14 replies byte-identical, only honest H2O & manifest differ", () => {
-    // Passes relative to its OWN older declaration (manifest/checkers not required)!
-    const oldProblems = verifyFourteenCallInvariants(historicalSavedBundle, {
+  test("synthetic loss of checker fields and manifest leaves the source digest and arithmetic unchanged", () => {
+    expect(projectedBundle.wasm_sha256).toBe(currentBundle.wasm_sha256);
+    expect(projectedBundle.wasm_sha256).not.toBe(HISTORICAL_PUBLIC_DEC23_WITNESS.wasm_sha256);
+    const relaxedProblems = verifyFourteenCallInvariants(projectedBundle, {
       requireCheckerEvidence: false,
       requireManifest: false,
     });
-    expect(oldProblems).toEqual([]);
+    expect(relaxedProblems).toEqual([]);
 
-    // Fails relative to the CURRENT declaration requiring 2-pass evidence + manifest!
-    const asCurrentProblems = verifyFourteenCallInvariants(historicalSavedBundle, {
+    const asCurrentProblems = verifyFourteenCallInvariants(projectedBundle, {
       requireCheckerEvidence: true,
       requireManifest: true,
     });
     expect(asCurrentProblems.length).toBeGreaterThanOrEqual(2);
 
-    // Direct 14-call comparison proves 13/14 byte-identical, numeric_match=true, evidence_match=false, manifest_match=false!
-    const cmp = compareFourteenCallBundles(historicalSavedBundle, currentBundle);
+    const cmp = compareFourteenCallBundles(projectedBundle, currentBundle);
     expect(cmp.byte_identical_count).toBe(13);
     expect(cmp.differing_entries).toEqual(["admit_h2o_honest"]);
     expect(cmp.numeric_match).toBe(true);
@@ -121,6 +120,82 @@ describe("fc-bd-001-mc011 14-call ABI replay and evidence matrix", () => {
     expect(cmpReceipt.numeric_match).toBe(true);
     expect(cmpReceipt.evidence_match).toBe(false);
     expect(cmpReceipt.first_diff).toContain("full receipt body mismatch");
+  });
+
+  test("admit_h2o_honest authority downgrade and duplicate or extra calls fail comparison", () => {
+    for (const recomputeHash of [true, false]) {
+      const altered = structuredClone(currentBundle);
+      const hon = altered.entries.find((e) => e.id === "admit_h2o_honest")!;
+      expect(hon.json.colour).toBe("Verified");
+      hon.json.colour = "Estimated";
+      hon.line = JSON.stringify(hon.json);
+      if (recomputeHash) hon.raw_sha256 = sha256Hex(hon.line);
+      const cmp = compareFourteenCallBundles(altered, currentBundle);
+      expect(cmp.numeric_match).toBe(true);
+      expect(cmp.evidence_match).toBe(false);
+      expect(cmp.first_diff).toContain("admit_h2o_honest");
+    }
+
+    const dup = structuredClone(currentBundle);
+    const first = structuredClone(dup.entries[0]!);
+    dup.entries.push(first);
+    dup.abi_call_count = dup.entries.length;
+    const cmpDup = compareFourteenCallBundles(dup, currentBundle);
+    expect(cmpDup.numeric_match).toBe(false);
+    expect(cmpDup.evidence_match).toBe(false);
+    expect(cmpDup.first_diff).toContain(first.id);
+
+    const extra = structuredClone(currentBundle);
+    const extraEntry = { ...structuredClone(extra.entries[0]!), id: "extra_unexpected_probe" };
+    extra.entries.push(extraEntry);
+    extra.abi_call_count = extra.entries.length;
+    const cmpExtra = compareFourteenCallBundles(extra, currentBundle);
+    expect(cmpExtra.numeric_match).toBe(false);
+    expect(cmpExtra.evidence_match).toBe(false);
+    expect(cmpExtra.first_diff).toContain(extraEntry.id);
+  });
+
+  test("digest-only drift and parsed-payload tampering without raw line change fail comparison", () => {
+    const badDigest = structuredClone(currentBundle);
+    const first = badDigest.entries[0]!;
+    first.raw_sha256 = first.raw_sha256.slice(0, -1) + (first.raw_sha256.endsWith("0") ? "1" : "0");
+    const cmpDigest = compareFourteenCallBundles(badDigest, currentBundle);
+    expect(cmpDigest.byte_identical_count).toBe(14);
+    expect(cmpDigest.numeric_match).toBe(true);
+    expect(cmpDigest.evidence_match).toBe(false);
+    expect(cmpDigest.differing_entries).toContain(first.id);
+    expect(cmpDigest.first_diff).toContain(`${first.id}: observed reply digest mismatch`);
+
+    const splitPayload = structuredClone(currentBundle);
+    const hon = splitPayload.entries.find((e) => e.id === "admit_h2o_honest")!;
+    hon.json.colour = "Estimated";
+    const cmpPayload = compareFourteenCallBundles(splitPayload, currentBundle);
+    expect(cmpPayload.byte_identical_count).toBe(14);
+    expect(cmpPayload.numeric_match).toBe(false);
+    expect(cmpPayload.evidence_match).toBe(false);
+    expect(cmpPayload.differing_entries).toContain("admit_h2o_honest");
+    expect(cmpPayload.first_diff).toContain("admit_h2o_honest: observed response disagrees with its raw reply");
+  });
+
+  test("symmetric corruption in both bundles fails invariants and self-comparison", () => {
+    const strict = { requireCheckerEvidence: true, requireManifest: true };
+    expect(verifyFourteenCallInvariants(currentBundle, strict)).toEqual([]);
+    expect(compareFourteenCallBundles(currentBundle, currentBundle).evidence_match).toBe(true);
+    const cases: [string, (b: typeof currentBundle) => void][] = [
+      ["stale digest", (b) => { const e = b.entries[0]!; e.raw_sha256 = e.raw_sha256.slice(0, -1) + (e.raw_sha256.endsWith("0") ? "1" : "0"); }],
+      ["null json", (b) => { Object.assign(b.entries[0]!, { line: "null", json: JSON.parse("null"), raw_sha256: sha256Hex("null") }); }],
+      ["bad line", (b) => { b.entries[0]!.line = "{not json"; }],
+      ["mismatched counts_by_kind", (b) => { b.counts_by_kind.balance = 2; }],
+      ["unknown replacement id", (b) => { b.entries[0]!.id = "unknown_probe"; }],
+    ];
+    for (const [label, mutate] of cases) {
+      const bad = structuredClone(currentBundle);
+      mutate(bad);
+      expect(verifyFourteenCallInvariants(bad, strict).length, label).toBeGreaterThan(0);
+      const cmp = compareFourteenCallBundles(bad, bad);
+      expect(cmp.evidence_match, label).toBe(false);
+      expect(cmp.first_diff, label).toBeTruthy();
+    }
   });
 
   test("version matrix: coherent current, coherent old, both cross-pairs, matching filename with altered bytes, missing approval", () => {
