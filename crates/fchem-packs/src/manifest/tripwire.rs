@@ -556,7 +556,12 @@ impl TripwireManifest {
                     pack_id: pack_id.clone(),
                     measurement_event_id: record.event,
                     polymer_family: pack_id.family().to_owned(),
-                    protocol_key: format!("{method}::{property}"),
+                    // Only admitted rows have a two-key protocol. Reports can
+                    // reword the raw method, but cannot create another protocol.
+                    protocol_key: format!(
+                        "{}::{property}",
+                        record.reported_protocol.as_deref().unwrap_or(method)
+                    ),
                     tier: pack.rights.tier,
                     origin,
                     curation: record.curation,
@@ -708,6 +713,7 @@ pub struct TripwireCounts {
 struct ClaimRecord {
     event: String,
     reported_specimen: Option<(SourceWorkId, Specimen)>,
+    reported_protocol: Option<String>,
     mvc_uncertainty: Option<UncertaintyStatus>,
     curation: CurationStatus,
     audit: AuditStatus,
@@ -719,11 +725,26 @@ impl ClaimRecord {
         Self {
             event,
             reported_specimen: None,
+            reported_protocol: None,
             mvc_uncertainty: None,
             curation: CurationStatus::Unadmitted,
             audit: AuditStatus::Unaudited,
         }
     }
+}
+
+/// The shared part of two measurement events. Do not join different
+/// temperatures, pressure units or histories because their table labels
+/// happen to match. A specimen, replicate or citation is not a protocol.
+fn reported_protocol(reading: &TwoKeyExtraction) -> String {
+    let fields = reading.event.fields();
+    let mut key = fchem_claim::refs::measurement::codec::Encoder::new();
+    key.str_field("fchem.tripwire-protocol.v1");
+    key.str_field(&fields.property);
+    key.str_field(&fields.method);
+    key.field(&fields.conditions);
+    key.field(&fields.history);
+    format!("b3:{}", hex(&b3(&key.finish())))
 }
 
 /// The claims the records in [`RECORDS_DIR`] admit. An MVC row admits its claim only if its reported occurrence is a
@@ -801,6 +822,7 @@ fn admitted_claims(
             ClaimRecord {
                 event: event.clone(),
                 mvc_uncertainty: Some(row.uncertainty),
+                reported_protocol: Some(reported_protocol(reading)),
                 reported_specimen: Some((
                     reading.event.lineage(),
                     reading.event.fields().specimen.clone(),
@@ -1295,7 +1317,7 @@ pub fn evaluate_tripwire(
 /// - a malformed count receipt or a gate, trigger, kill or warning inconsistent with the counts;
 /// - `KILL-DATA-03` and `KILL-WEDGE-09` carrying unequal status or fire-kind values (must be one event);
 /// - any fired kill carrying `Continue` or an empty fallback text;
-/// - any kill carrying `Disproven`;
+/// - a scientific conclusion other than `Inconclusive` for the portfolio decision;
 /// - `UnmeasuredKilled` carrying `Pending`, `NotApplicable`, `Superseded`, `CriterionMet`, or `CriterionNotMet`;
 /// - an unrun count (`counts == None`) carrying `CriterionMet`.
 pub fn validate_tripwire_evaluation(eval: &TripwireEvaluation) -> Result<()> {

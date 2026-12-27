@@ -10,8 +10,8 @@ mod support;
 use fchem_packs::emit::{emit, material_tsv, place};
 use fchem_packs::identity::curation::{Curator, Pair, ReadingKind, TwoKeyExtraction};
 use fchem_packs::identity::{
-    EventFields, PhysicalMeasurementEvent, Reading, SourceF64, SourceWork, Specimen, SpecimenId,
-    WorkType,
+    EventFields, ExposureHistoryId, PhysicalMeasurementEvent, Reading, SourceF64, SourceWork,
+    Specimen, SpecimenId, WorkType,
 };
 use fchem_packs::licence::LicenseTier;
 use fchem_packs::licence::map::LicenceMap;
@@ -1412,6 +1412,97 @@ fn bd_124_04_one_specimen_under_two_labels_is_not_two_formulations() {
     }
 }
 
+/// Same raw observation method and compiled property do not pair two formulations when curated
+/// protocol method, conditions, or exposure history disagree.
+#[test]
+fn bd_124_04_curated_protocol_fields_gate_matched_pairs() {
+    const A: &str = "fchem-pu-proto-a";
+    const B: &str = "fchem-pu-proto-b";
+    let ws = scratch("bd124-04-curated-protocol");
+    let chemdb = ws.join("data/chemdb");
+
+    for (id, specimen, value) in [(A, "foam-a", "305"), (B, "foam-b", "306")] {
+        let mut files = tsv(
+            id,
+            &format!("citation of {id}"),
+            "CC-BY-4.0",
+            &[Scalar::new("contact_temperature", value, "K").stated("1", "K")],
+        );
+        let src = files.files.get_mut("properties.tsv").unwrap();
+        *src = String::from_utf8(src.clone())
+            .unwrap()
+            .replace("specimen 0", specimen)
+            .into_bytes();
+        let pack = material_tsv::read(&files).unwrap();
+        let req = request(id, pack, measured(1), LicenseTier::OpenRedistributable);
+        place(&emit(&req).unwrap(), &chemdb).unwrap();
+    }
+    let corpus = SealedCorpus::scan(&chemdb, Partition::Root).unwrap();
+    corpus.write_seal_file().unwrap();
+
+    let id_a = Specimen::Identified(SpecimenId::from_full_bytes([1; 32]));
+    let id_b = Specimen::Identified(SpecimenId::from_full_bytes([2; 32]));
+    let pair = |work: &str, spec: &Specimen, ticks, tweak: fn(&mut EventFields)| {
+        ["curator-a", "curator-b"].map(|c| {
+            let mut r = blind_reading(c, work, "placeholder", "Tc", ticks);
+            let mut fields = r.event.fields().clone();
+            fields.specimen = spec.clone();
+            tweak(&mut fields);
+            r.event = PhysicalMeasurementEvent::new(fields).unwrap();
+            r
+        })
+    };
+
+    let base_a = pair("work-a", &id_a, 305, |_| {});
+    type ProtocolChange = fn(&mut EventFields);
+    let cases: [(&str, ProtocolChange, usize); 4] = [
+        ("matched", |_| {}, 1),
+        ("diff-method", |f| f.method = "DSC-10Kmin".to_owned(), 0),
+        (
+            "diff-condition",
+            |f| {
+                f.conditions.insert(
+                    "pressure".to_owned(),
+                    Reading {
+                        value: SourceF64::new(200_000.0).unwrap(),
+                        unit: "Pa".to_owned(),
+                    },
+                );
+            },
+            0,
+        ),
+        (
+            "diff-history",
+            |f| f.history = Some(ExposureHistoryId::from_full_bytes([7; 32])),
+            0,
+        ),
+    ];
+
+    for (case, tweak_b, expected) in cases {
+        let pair_b = pair("work-b", &id_b, 306, tweak_b);
+        write_records(
+            &ws,
+            corpus.digest,
+            &[(A, "claim-1", base_a.clone()), (B, "claim-1", pair_b)],
+        );
+        let manifest = TripwireManifest::scan_workspace_chemdb(&ws).unwrap();
+        assert_eq!(manifest.formulations.len(), 2, "{case}");
+        assert!(
+            manifest.formulations.iter().all(|f| {
+                matches!(f.curation, CurationStatus::AdmittedTwoKey { .. })
+                    && matches!(f.audit, AuditStatus::Audited { .. })
+                    && f.uncertainty == UncertaintyStatus::Stated
+            }),
+            "{case}"
+        );
+        assert_eq!(
+            count_tripwire(&manifest).matched_formulation_pairs,
+            expected,
+            "{case}"
+        );
+    }
+}
+
 /// "Contact or effusivity" is the registry's `contact` family, whatever instrument a source names.
 #[test]
 fn bd_124_04_contact_keys_are_the_registrys_contact_family() {
@@ -1500,8 +1591,14 @@ fn bd_124_02_invalid_or_mismatched_counts_refuse_and_block() {
     let green = evaluate_tripwire(Some(synthetic_counts(5, 1)), UnmeasuredReason::NoManifest);
     validate_tripwire_evaluation(&green).unwrap();
 
-    let variants: [(&str, fn(&mut TripwireCounts)); 3] = [
+    type Mutation = fn(&mut TripwireCounts);
+    let variants: [(&str, Mutation); 6] = [
         ("bad-digest", |c| c.manifest_digest_b3 = "b3:bad".to_owned()),
+        ("empty-digest", |c| c.manifest_digest_b3.clear()),
+        ("uppercase", |c| {
+            c.manifest_digest_b3 = format!("b3:{}", "A".repeat(64))
+        }),
+        ("blank-event", |c| c.counted_pcm_events[0] = " ".into()),
         ("duplicate-event", |c| {
             c.counted_pcm_events[1] = c.counted_pcm_events[0].clone();
         }),
@@ -1512,7 +1609,11 @@ fn bd_124_02_invalid_or_mismatched_counts_refuse_and_block() {
         mutate(&mut broken);
         let blocked = evaluate_tripwire(Some(broken.clone()), UnmeasuredReason::NoManifest);
         assert!(blocked.counts.is_none(), "{case}");
-        assert_eq!(blocked.kill_data_03.fire_kind, KillFireKind::UnmeasuredKilled, "{case}");
+        assert_eq!(
+            blocked.kill_data_03.fire_kind,
+            KillFireKind::UnmeasuredKilled,
+            "{case}"
+        );
         assert_eq!(
             blocked.kill_data_03.status.test_disposition,
             TestDisposition::OperationallyBlocked,
@@ -1523,8 +1624,18 @@ fn bd_124_02_invalid_or_mismatched_counts_refuse_and_block() {
         forged.counts = Some(broken);
         assert!(validate_tripwire_evaluation(&forged).is_err(), "{case}");
     }
+    let mut mismatched = green.clone();
+    mismatched.pm3_fired = true;
+    assert!(validate_tripwire_evaluation(&mismatched).is_err());
+    let mut mismatched = green.clone();
+    mismatched.g_data_18.scientific_conclusion = ScientificConclusion::Confirmed;
+    assert!(validate_tripwire_evaluation(&mismatched).is_err());
     let mut mismatched = green;
-    mismatched.counts.as_mut().unwrap().matched_formulation_pairs = 0;
+    mismatched
+        .counts
+        .as_mut()
+        .unwrap()
+        .matched_formulation_pairs = 0;
     assert!(validate_tripwire_evaluation(&mismatched).is_err());
 }
 
