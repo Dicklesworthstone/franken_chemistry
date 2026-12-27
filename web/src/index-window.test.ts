@@ -104,6 +104,49 @@ test("a single admissible reading keeps its nonzero error allowance and stays in
   expect(zero).toContain("rounded down · ±0.000000 g");
 });
 
+test("spacing refusals distinguish a reached interval with insufficient margin from a true grid miss", () => {
+  const marginAction = "A display step reaches the interval but leaves too little margin for the stated error. Check a finer spacing and its total error.";
+  const skippedAction = "The display skips the whole interval. Check a finer spacing and its total error.";
+
+  const boundary = indexWindow(engine, recipe, ["100", "119.13156164", "5.618345172", "0.01"]);
+  expect(boundary.status).toBe(0);
+  expect((boundary.json as IndexReport).window).toMatchObject({
+    reason: "spacing", count: "0", first: null, last: null,
+    at_least_g: "120037190824/2897430515", at_most_g: "1404586293/31250000",
+    max_grid_error_g: "0", action: marginAction,
+  });
+  const boundaryHtml = windowView(boundary);
+  expect(boundaryHtml).toContain(marginAction);
+  expect(boundaryHtml).toContain("rounded down · ±0.000000 g");
+  expect(boundaryHtml).not.toContain("skips the whole interval");
+  expect(ask(["100", "119.13156164", "5.618345172", "0"]).window).toMatchObject({
+    reason: null, count: "1",
+    first: { g: "1404586293/31250000" }, last: { g: "1404586293/31250000" },
+    max_grid_error_g: "0",
+  });
+
+  const tight = indexWindow(engine, recipe, ["100", "109.810373", "0.01", "0.000000278"]);
+  expect(tight.status).toBe(0);
+  expect((tight.json as IndexReport).window).toMatchObject({
+    reason: "spacing", count: "0", first: null, last: null,
+    max_grid_error_g: "1034229789/3722861301250000", action: marginAction,
+  });
+  const tightHtml = windowView(tight);
+  expect(tightHtml).toContain(marginAction);
+  expect(tightHtml).toContain("rounded down · ±0.000000277 g");
+  expect(tightHtml).not.toContain("skips the whole interval");
+
+  const missed = indexWindow(engine, recipe, ["100", "110", "1", "0"]);
+  expect(missed.status).toBe(0);
+  expect((missed.json as IndexReport).window).toMatchObject({
+    reason: "spacing", count: "0", first: null, last: null,
+    max_grid_error_g: null, action: skippedAction,
+  });
+  const missedHtml = windowView(missed);
+  expect(missedHtml).toContain(skippedAction);
+  expect(missedHtml).not.toContain("Largest error allowance on this grid");
+});
+
 test("equality is inclusive and tick counts retain digits beyond binary64", () => {
   const at = (l: string, h: string, q: string, e: string) => ask([l, h, q, e], single).window;
   expect(at("100","100","1","0")).toMatchObject({count:"1", max_grid_error_g:"0", first:{g:"100"}, last:{g:"100"}});
@@ -174,4 +217,24 @@ test("empty display windows mark empty and fail closed on zero count while posit
   const broken = structuredClone(indexWindow(engine, recipe, usual));
   (broken.json as IndexReport).window.count = "0";
   expect(windowView(broken)).toContain('<strong id="indications" data-window="empty">No display value</strong>');
+});
+
+test("the displayed allowance stays on the right side of a trillionth of a gram", () => {
+  const error = "0.000000000001";
+  for (const [step, count, allowance] of [
+    ["41.428841935145", "0", "30957987/115897220600000000000"],
+    ["41.428841935146", "1", "367138019/289743051500000000000"],
+  ] as const) {
+    const answer = indexWindow(engine, recipe, ["100", "110", step, error]);
+    expect(answer.status).toBe(0);
+    expect((answer.json as IndexReport).window).toMatchObject({
+      reason: count === "0" ? "spacing" : null, count, max_grid_error_g: allowance,
+    });
+    const shown = /rounded down · ±([0-9.]+) g/.exec(windowView(answer));
+    expect(shown).not.toBeNull();
+    const [n, d] = exactOf(shown![1]!);
+    const [a, b] = exactOf(allowance);
+    expect(n > 0n && n * b <= a * d).toBe(true);
+    expect(count === "0" ? n * 10n ** 12n < d : n * 10n ** 12n > d).toBe(true);
+  }
 });

@@ -73,22 +73,26 @@ function isPlainElementBracket(b: string): boolean {
   return !!m && ELEMENTS.has(m[1]!);
 }
 
+const ringEdge = (a: number, b: number) => a < b ? `${a}:${b}` : `${b}:${a}`;
+
 /** Single lexical scan of a species stem (without a terminal `-<digit>`), shared by classification and ring checks. */
 function scanStem(stem: string) {
   let outside = "";
   const brackets: string[] = [];
   let aromatic = false, inorganic = false, groupCount = false, shortRing = false;
-  let endsWithAtom = false, badParens = false, dot = false;
+  let canCloseRing = false, badParens = false, dot = false;
   const symbols = new Set<string>();
   const open = new Map<string, number>();
   const ringBonds = new Set<string>();
   const parents: number[] = [];
   let atoms = 0, prevAtom = 0, lastParent = 0;
-  const pushAtom = () => {
+  let junction = false;
+  const pushAtom = (canJoin = true) => {
+    junction = canJoin;
     lastParent = dot ? 0 : prevAtom;
     prevAtom = ++atoms;
     dot = false;
-    endsWithAtom = true;
+    canCloseRing = true;
   };
   for (let i = 0; i < stem.length; i++) {
     const c = stem[i]!;
@@ -99,14 +103,14 @@ function scanStem(stem: string) {
         else if (stem[end] === "]") depth--;
         end++;
       }
-      if (depth !== 0) { outside += stem.slice(i); endsWithAtom = false; break; }
+      if (depth !== 0) { outside += stem.slice(i); canCloseRing = false; break; }
       const raw = stem.slice(i, end);
       const inner = raw.slice(1, -1);
       if (inner.includes("[")) brackets.push(inner);
       for (const m of raw.matchAll(/\[([^\[\]]*)\]/g)) brackets.push(m[1]!);
       outside += " ";
       if (SMILES_BRACKET.test(inner)) pushAtom();
-      else endsWithAtom = false;
+      else canCloseRing = false;
       i = end - 1;
     } else {
       outside += c;
@@ -115,28 +119,39 @@ function scanStem(stem: string) {
         const symbol = ELEMENTS.has(pair) ? pair : c;
         if (!ORGANIC.has(symbol)) inorganic = true;
         symbols.add(symbol);
-        pushAtom();
+        // Two closing bonds plus the incoming bond need a third neighbour.
+        // A bare O or halogen cannot do that (e.g. the ion O3SC2SO3-2).
+        pushAtom(!["O", "F", "Cl", "Br", "I"].includes(symbol));
         if (symbol.length === 2) outside += stem[++i]!;
-      } else if (c >= "0" && c <= "9") {
-        endsWithAtom = false;
-        if (outside[outside.length - 2] === ")" && (c >= "2" || (c === "1" && (stem[i + 1] ?? "") >= "0" && (stem[i + 1] ?? "") <= "9"))) {
+      } else if ((c >= "0" && c <= "9") || (c === "%" && /^\d{2}$/.test(stem.slice(i + 1, i + 3)))) {
+        canCloseRing = false;
+        if (c !== "%" && outside[outside.length - 2] === ")" && (c >= "2" || (c === "1" && (stem[i + 1] ?? "") >= "0" && (stem[i + 1] ?? "") <= "9"))) {
           groupCount = true;
           while (i + 1 < stem.length && stem[i + 1]! >= "0" && stem[i + 1]! <= "9") outside += stem[++i]!;
           continue;
         }
-        const start = open.get(c);
-        if (start === undefined) open.set(c, prevAtom);
+        // %10 names one ring. %01 and 1 name the same ring.
+        let label = c;
+        if (c === "%") {
+          const digits = stem.slice(i + 1, i + 3);
+          label = String(Number(digits));
+          outside += digits;
+          i += 2;
+        }
+        const start = open.get(label);
+        if (start === undefined) open.set(label, prevAtom);
         else {
-          const edge = `${Math.min(start, prevAtom)}:${Math.max(start, prevAtom)}`;
+          const edge = ringEdge(start, prevAtom);
           if (prevAtom === start || lastParent === start || ringBonds.has(edge)) shortRing = true;
           ringBonds.add(edge);
-          open.delete(c);
+          open.delete(label);
+          canCloseRing = junction;
         }
       } else if (AROMATIC.has(c)) {
         aromatic = true;
         pushAtom();
       } else {
-        endsWithAtom = false;
+        canCloseRing = false;
         if (c === "(") { if (!prevAtom) badParens = true; parents.push(prevAtom); }
         else if (c === ")") { const p = parents.pop(); if (p === undefined) badParens = true; prevAtom = p ?? 0; }
         else if (c === ".") dot = true;
@@ -148,28 +163,34 @@ function scanStem(stem: string) {
   const hasSmilesBracket = brackets.some((b) => /[A-Za-z*]/.test(b) && !isFormulaBracket(b) && !isPlainElementBracket(b));
   const hasPlainBracket = brackets.some(isPlainElementBracket);
   return {
-    outside, aromatic, inorganic, groupCount, shortRing, symbols, open, atoms, prevAtom, lastParent,
-    endsWithAtom, badParens: badParens || parents.length > 0, hasClosedRing: ringBonds.size > 0,
+    outside, aromatic, inorganic, groupCount, shortRing, symbols, open, ringBonds, atoms, prevAtom, lastParent,
+    canCloseRing, junction, badParens: badParens || parents.length > 0, hasClosedRing: ringBonds.size > 0,
     hasIsotopeBracket, hasFormulaBracket, hasSmilesBracket, hasPlainBracket,
   };
 }
 
-function closesSingleBondRing(scan: ReturnType<typeof scanStem>, stem: string, digit: string): boolean {
-  const start = scan.open.get(digit);
-  return (
-    start !== undefined && scan.open.size === 1 && scan.endsWithAtom &&
-    start !== scan.prevAtom && start !== scan.lastParent &&
-    !scan.badParens && !scan.groupCount && !scan.shortRing && !scan.inorganic &&
-    !scan.hasFormulaBracket && !scan.hasIsotopeBracket &&
-    !/[·•]/.test(stem) && !/H/.test(scan.outside) && !FORMULA_SCRIPT.test(scan.outside)
-  );
+// After a single bond each digit closes a separate ring, as in C1CC2CC-12.
+const ringTail = (s: string) => /(?<=[^-\s])-(\d+)$/.exec(s);
+function closesRings(scan: ReturnType<typeof scanStem>, stem: string, digits: string): boolean {
+  if (!scan.canCloseRing || scan.open.size !== digits.length || (digits.length > 1 && !scan.junction) ||
+      scan.badParens || scan.groupCount || scan.shortRing || scan.inorganic || scan.hasFormulaBracket ||
+      scan.hasIsotopeBracket || /[·•]/.test(stem) || /H/.test(scan.outside) || FORMULA_SCRIPT.test(scan.outside)) return false;
+  const starts = new Set<number>();
+  for (const digit of digits) {
+    const start = scan.open.get(digit);
+    if (!start || start === scan.prevAtom || start === scan.lastParent || starts.has(start) ||
+        scan.ringBonds.has(ringEdge(start, scan.prevAtom))) return false;
+    starts.add(start);
+  }
+  return true;
 }
 
 /** Group the original formula without re-counting its elements. The final minus now follows a group,
  * so it cannot close a ring. Keep explicit SMILES bonds, isotope atoms and aromatic marks out of the hint. */
-function ringIonSpelling(stem: string, digit: string): string | undefined {
-  if (digit === "0" || !/^(?:[A-Z][a-z]?|[0-9()[\]])+$/.test(stem) || /\[\d|(?:^|\D)0/.test(stem)) return;
-  return `(${stem})-${digit}`;
+function ringIonSpelling(stem: string, digits: string): string | undefined {
+  if (digits === "0" || !/^(?:[A-Z][a-z]?|[0-9()[\]])+$/.test(stem) || /\[\d|(?:^|\D)0/.test(stem)) return;
+  if ([...stem.matchAll(/[A-Z][a-z]?/g)].some(m => !ELEMENTS.has(m[0]))) return;
+  return `(${stem})-${digits}`;
 }
 
 /** A digitless formula whose elements are all in the SMILES organic subset and each appears once (CO, NO, C, COS). */
@@ -303,8 +324,9 @@ export function plainSpelling(input: string): string | undefined {
   // the stem is an unambiguous organic formula (CO1, NO1, C1), preserve an unambiguous anion spelling when a
   // pasted anion overlaps a ring-closing single bond (C₂NO²⁻ -> (C2NO)-2), and withhold an offer otherwise.
   if (plain !== cleaned && detect(plain).kind === "smiles") {
-    if (FORMULA_SCRIPT.test(cleaned) && plain.length > 2 && /[^-\s]-[0-9]$/.test(plain)) {
-      const ion = ringIonSpelling(plain.slice(0, -2), plain.at(-1)!);
+    const tail = ringTail(plain);
+    if (FORMULA_SCRIPT.test(cleaned) && tail) {
+      const ion = ringIonSpelling(plain.slice(0, tail.index), tail[1]!);
       return ion && ion !== typed ? ion : undefined;
     }
     if (!isUniqueOrganicFormula(plain)) return;
@@ -410,21 +432,22 @@ export function detect(input: string): Detected {
 function classifySingle(text: string, note: string | undefined): Detected {
   const formula = (): Detected => ({ kind: "formula", ...NONE(), note });
   const smiles = (): Detected => ({ kind: "smiles", ...NONE(), note });
-  // Trailing +, Unicode minus, bare -, or multi-digit -nn cannot close a SMILES ring.
-  if (/\S(?:[+\u2212]\d*|-(?:\d{2,})?)$/.test(text)) return formula();
-  const tailDigit = text.length > 2 && /[^-\s]-[0-9]$/.test(text) ? text.at(-1) : undefined;
-  const stem = tailDigit !== undefined ? text.slice(0, -2) : text;
+  if (/\S(?:[+\u2212]\d*|-)$/.test(text)) return formula();
+  const tail = ringTail(text);
+  const stem = tail ? text.slice(0, tail.index) : text;
   const scan = scanStem(stem);
-  if (tailDigit !== undefined) {
-    if (closesSingleBondRing(scan, stem, tailDigit)) {
-      const ion = ringIonSpelling(stem, tailDigit);
+  if (tail) {
+    const digits = tail[1]!;
+    if (closesRings(scan, stem, digits)) {
+      const ion = ringIonSpelling(stem, digits);
+      const bonds = digits.length === 1 ? "a SMILES ring bond" : "SMILES ring bonds";
       return {
         ...smiles(),
-        note: note ?? (ion ? `Reading -${tailDigit} as a SMILES ring bond. For the ion formula, write ${ion}.` : undefined),
+        note: note ?? (ion ? `Reading -${digits} as ${bonds}. For the ion formula, write ${ion}.` : undefined),
       };
     }
     // Keep malformed bracket-atom rings such as [CH2]1[CH2]-1 or C1CC[CH2]-2 in SMILES, not formula ions.
-    if (!(stem.endsWith("]") && scan.open.size > 0)) return formula();
+    if (digits.length > 1 || !stem.endsWith("]") || !scan.open.size) return formula();
   }
   if (/[·•]/.test(text) || /H/.test(scan.outside) || scan.hasIsotopeBracket) return formula();
   const { outside, aromatic, inorganic, groupCount, shortRing, symbols, open, atoms } = scan;

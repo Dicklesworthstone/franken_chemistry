@@ -120,15 +120,51 @@ test("the installed module refuses broken pairings, missing tails, and impossibl
 
 test("a single reported enthalpy, an unpaired trace and feed alone are distinct results", () => {
   const only = record.split("[article.latent.repeat]")[0]!;
-  const fromTrace = batchView(run(only));
+  const single = run(only);
+  const slot = (core(single) as { capsule_slot: string }).capsule_slot;
+  expect(slot.trim()).toBeTruthy();
+  const fromTrace = batchView(single);
   expect(fromTrace).toContain("2,117.22–2,454.3 J");
   expect(fromTrace).toContain("One scan only");
   const reported = batchView(run(only.split("[article.latent.dsc.trace]")[0] + 'enthalpy = "180"\n'));
   expect(reported).toContain("2,160–2,430 J");
   expect(reported).toContain("No original trace");
+  for (const view of [fromTrace, reported]) {
+    expect(view).toContain(`Retained slot ${slot} · full transition`);
+    expect(view).toContain(`covers only the retained capsule slot ${slot}`);
+    expect(view).toContain("does not include any other capsule slots");
+    expect(view).toContain("<h3>Scan · cycle");
+    expect(view).not.toContain("<h3>Reference");
+    expect(view).not.toContain("These two scans");
+  }
   const bare = batchView(run(only.split("[article]")[0]!));
   expect(bare).toContain("No finished article");
   for (const view of [fromTrace, reported, bare]) expect(view).not.toContain('id="ratio"');
+});
+
+test("the retained slot stays legible even when both rosters agree on an unusual key", () => {
+  function renamed(slot: string) {
+    const altered = structuredClone(answer);
+    const data = altered.json as {
+      slots: { slot: string }[];
+      article: { retained: { slot: string }[]; latent_capacity: { capsule_slot: string } };
+    };
+    for (const rows of [data.slots, data.article.retained])
+      rows.find(r => r.slot === "mpcm")!.slot = slot;
+    data.article.latent_capacity.capsule_slot = slot;
+    return batchView(altered);
+  }
+  for (const bad of ["\u200b", "\u2060", "\u2800", "\u0308", "mp\u202ecm", "x\u0085", "α".repeat(257)])
+    expect(() => renamed(bad)).toThrow("retained capsule slot");
+  expect(renamed("α1")).toContain("Retained slot α1 ·");
+  expect(renamed("café")).toContain("Retained slot café ·");
+  expect(renamed("cafe\u0301")).toContain("Retained slot &quot;cafe\\u0301&quot; ·");
+  expect(renamed("mp\u2800")).toContain("Retained slot &quot;mp\\u2800&quot; ·");
+  expect(renamed("α🧪  p")).toContain("Retained slot &quot;\\u03b1\\ud83e\\uddea\\u0020\\u0020p&quot; ·");
+  expect(renamed("mp cm")).toContain("Retained slot mp cm ·");
+  expect(renamed("mp  cm")).toContain("Retained slot &quot;mp\\u0020\\u0020cm&quot; ·");
+  expect(renamed("mpcm ")).toContain("Retained slot &quot;mpcm\\u0020&quot; ·");
+  expect(renamed('"mpcm\\u0020"')).not.toContain("Retained slot &quot;mpcm\\u0020&quot; ·");
 });
 
 test("record text cannot add markup or smuggle a second document, invalid responses fail closed", () => {
@@ -142,6 +178,23 @@ test("record text cannot add markup or smuggle a second document, invalid respon
   expect(() => batchView(altered)).toThrow("units");
   values.grants = ["verified"];
   expect(() => batchView(altered)).toThrow("authority");
+  type FeedJson = {
+    slots?: { slot: string }[];
+    article: { retained?: { slot: string }[]; latent_capacity: { capsule_slot: unknown } };
+  };
+  for (const mutate of [
+    (j: FeedJson) => { j.slots = []; },
+    (j: FeedJson) => { j.article.retained = []; },
+    (j: FeedJson) => { j.slots = [...(j.slots ?? []), { slot: String(j.article.latent_capacity.capsule_slot) }]; },
+    (j: FeedJson) => { j.article.retained = [...(j.article.retained ?? []), { slot: String(j.article.latent_capacity.capsule_slot) }]; },
+    (j: FeedJson) => { j.article.latent_capacity.capsule_slot = " "; },
+    (j: FeedJson) => { j.article.latent_capacity.capsule_slot = `${String(j.article.latent_capacity.capsule_slot)}\n`; },
+    (j: FeedJson) => { j.article.latent_capacity.capsule_slot = "other_slot"; },
+  ]) {
+    const tampered = structuredClone(answer);
+    mutate(tampered.json as FeedJson);
+    expect(() => batchView(tampered)).toThrow("retained capsule slot");
+  }
   for (const bad of ["", "\0", "%%RECORD%%", "a\r\n%%ARGS%%\r\nb", "\u001f", "\udc00", "π".repeat(fileLimit / 2 + 1)]) {
     expect(() => weighingText(bad, record)).toThrow();
     expect(() => weighingText(recipe, bad)).toThrow();

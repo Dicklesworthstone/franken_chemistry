@@ -104,9 +104,16 @@ function retainedSlot(slot: unknown, feed?: Slots, retained?: Slots) {
   // A slot in the original feed need not remain in the finished article.
   const namedOnce = (rows?: Slots) =>
     Array.isArray(rows) && rows.filter(row => row && typeof row === "object" && row.slot === slot).length === 1;
-  if (typeof slot !== "string" || !slot.trim() || /[\x00-\x1f\x7f]/.test(slot) ||
-      !namedOnce(feed) || !namedOnce(retained))
+  if (typeof slot !== "string" || !/[^\p{Z}\p{M}\u2800]/u.test(slot) ||
+      /[\p{Cc}\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}]/u.test(slot) ||
+      new TextEncoder().encode(slot).length > 512 || !namedOnce(feed) || !namedOnce(retained))
     throw Error("Unexpected retained capsule slot on the supplied article.");
+  // HTML collapses whitespace and fonts can render distinct Unicode keys
+  // identically. Keep the original UTF-16 units visible in ambiguous names.
+  // Quote keys starting with a quote too, so they cannot mimic this notation.
+  if (slot.normalize("NFC") !== slot || slot.trim() !== slot || /  |[^\S ]|\u2800|^"/u.test(slot)) {
+    return JSON.stringify(slot).replace(/[^\x21-\x7e]/g, c => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+  }
   return slot;
 }
 

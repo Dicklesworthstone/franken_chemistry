@@ -243,8 +243,13 @@ test("ring-closing single bonds stay neutral SMILES rings with a visible ion cho
     ["C1CO-1", "C1CO1", "H4C2O", "C2O-", "-1"],
     ["C1CC(O)C-1", "C1CC(O)C1", "H8C4O", "C4O-", "-1"],
     ["C2NO-2", "C1NO1", "H3CNO", "C2NO-2", "-2"],
+    ["C1CC2CC1-2", "C1CC2CC12", "H8C5", "C6-2", "-2"],
+    ["C2CC3CC2-3", "C1CC2CC12", "H8C5", "C9-3", "-3"],
+    ["C1CC2CC-12", "C1CC2CC12", "H8C5", "C6-12", "-12"],
+    ["C1CC2C[CH]-12", "C1CC2CC12", "H8C5", "HC6-12", "-12"],
+    ["C1C2C3CCC-123", "C1C2C3CCC123", "H8C6", "C9-123", "-123"],
   ] as const) {
-    const ionSpelling = `(${input.slice(0, -2)})${ionCharge}`;
+    const ionSpelling = `(${input.slice(0, -ionCharge.length)})${ionCharge}`;
     const detected = detect(input);
     expect(detected.kind, input).toBe("smiles");
     expect(detected.note, input).toContain(ionSpelling);
@@ -273,6 +278,8 @@ test("ring-closing single bonds stay neutral SMILES rings with a visible ion cho
   }
 
   // Pasted anion whose plain spelling overlaps a ring-closing single bond still offers the unambiguous formula.
+  expect(ask(e, "C₁CC₂CC¹²⁻").offer).toBe("(C1CC2CC)-12");
+  expect(detect("C1CcC-1").note).toBeUndefined();
   const pastedC2NO = ask(e, "C₂NO²⁻");
   expect(pastedC2NO).toMatchObject({ kind: "formula", ok: false, offer: "(C2NO)-2" });
   expect(ask(e, pastedC2NO.offer!).json?.canonical).toBe("C2NO-2");
@@ -286,6 +293,11 @@ test("ring-closing single bonds stay neutral SMILES rings with a visible ion cho
     ["C0CC-0", "C1CC1", "H6C3"],
     ["[13CH2]1[13CH2][13CH2]-1", "[13CH2]1[13CH2][13CH2]1", "H6[13]C3"],
     ["[NH2+]1CCC-1", "[NH2+]1CCC1", "H8C3N+"],
+    ["C%01CC-1", "C1CC1", "H6C3"],
+    ["C%10CC%10C1CC-1", "C1CC1C2CC2", "H10C6"],
+    ["C%11CC%11C2CC-2", "C1CC1C2CC2", "H10C6"],
+    ["C1CC%10CCC%10-1", "C1CC2CCC21", "H10C6"],
+    ["C1CC2CC-1-2", "C1CC2CC12", "H8C5"],
   ] as const) {
     const detected = detect(input);
     expect(detected.kind, input).toBe("smiles");
@@ -314,6 +326,11 @@ test("ring-closing single bonds stay neutral SMILES rings with a visible ion cho
     ["O3SCF2CF2CF2SO3-2", "C3O6F6S2-2", "-2"],
     ["O3SC2SO3-2", "C2O6S2-2", "-2"],
     ["S2O3-2", "O3S2-2", "-2"],
+    ["C12CC1-2", "C14-2", "-2"],
+    ["C1CC2CO1-2", "C5O-2", "-2"],
+    ["C12CC-12", "C14-12", "-12"],
+    ["C1CC2CC-11", "C6-11", "-11"],
+    ["C1CC2CO-12", "C5O-12", "-12"],
     ["N2O2-2", "N2O2-2", "-2"],
     ["C4O4-2", "C4O4-2", "-2"],
     ["SO4-2", "O4S-2", "-2"],

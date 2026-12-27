@@ -54,8 +54,10 @@ function solve(mass: Fraction, index: Quantity, band: ReturnType<typeof limits>)
   const max = room[0] < 0n ? null : room;
   if (cmp(error, half(span)) > 0n)
     return failure("error", "Even a continuous display cannot absorb this much error. Check the total uncertainty or the assay bounds.", max);
-  if (!max || cmp(error, max) > 0n)
-    return failure("spacing", "The display skips the whole interval. Check a finer spacing and its total error.", max);
+  if (!max)
+    return failure("spacing", "The display skips the whole interval. Check a finer spacing and its total error.", null);
+  if (cmp(error, max) > 0n)
+    return failure("spacing", "A display step reaches the interval but leaves too little margin for the stated error. Check a finer spacing and its total error.", max);
 
   const [p, q] = over(plus(lower, error), step);
   const [r, s] = over(minus(upper, error), step);
