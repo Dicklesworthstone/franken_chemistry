@@ -212,6 +212,11 @@ fn with_a_calibration_the_tail_begins_at_the_lowest_baseline() {
     let says = "at sample 4 for the first time and at sample 6 for the last time";
     assert!(refusal.reason.contains(says), "{}", refusal.reason);
     let input = trace(&points[..6]);
+    let mut incomplete = input.clone();
+    incomplete.samples[0].tensile_force_n = q("0");
+    assert!(incomplete.reduce().is_ok());
+    assert!(incomplete.reduce_with_calibration(&bounds).is_err());
+    assert_eq!(incomplete.free_tail(Some(&bounds)).unwrap(), None);
     let tail = input.free_tail(Some(&bounds)).unwrap().unwrap();
     assert_eq!(tail.back_at_sample, 4);
     // Two triangles of 1 N by half a metre. Raised by 1 N they are one of 2 N by 2 m, and the gain doubles it.
@@ -794,5 +799,47 @@ fn positive_end_samples_never_advise_narrowing_baseline_offset() {
         zero_end.next_actions[0].contains("narrow `baseline_offset_n`"),
         "{:?}",
         zero_end.next_actions
+    );
+}
+
+#[test]
+fn free_tail_rejects_incomplete_onset_and_non_increasing_prefix() {
+    let no_onset = trace(&[("0", "1"), ("1", "2"), ("2", "0"), ("3", "1"), ("4", "0")]);
+    assert_eq!(
+        no_onset.reduce().unwrap_err().code,
+        RefusalCode::ExtractUndefined
+    );
+    assert_eq!(no_onset.free_tail(None).unwrap(), None);
+
+    let non_increasing = trace(&[("1", "0"), ("1", "2"), ("2", "0"), ("3", "1"), ("4", "0")]);
+    assert_eq!(
+        non_increasing.reduce().unwrap_err().code,
+        RefusalCode::ExtractUndefined
+    );
+    assert_eq!(
+        non_increasing.free_tail(None).unwrap_err().code,
+        RefusalCode::ExtractUndefined
+    );
+
+    let complete = trace(&[("0", "0"), ("1", "2"), ("2", "0"), ("3", "1"), ("4", "0")]);
+    assert!(complete.reduce().is_ok());
+    let tail = complete.free_tail(None).unwrap().unwrap();
+    assert_eq!((tail.back_at_sample, tail.work_j_m2), (3, exactly("10000")));
+
+    // No free-tail report from a short valid suffix of a trace above the sample cap.
+    let mut overlong = complete;
+    overlong.samples = (0..=MAX_TACK_SAMPLES)
+        .map(|i| WithdrawalSample {
+            separation_m: Rational::new(i as i128, 1).unwrap(),
+            tensile_force_n: match MAX_TACK_SAMPLES - i {
+                3 => q("2"),
+                1 => q("1"),
+                _ => Rational::ZERO,
+            },
+        })
+        .collect();
+    assert_eq!(
+        overlong.free_tail(None).unwrap_err().code,
+        RefusalCode::ExtractUndefined
     );
 }

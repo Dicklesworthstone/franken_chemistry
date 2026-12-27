@@ -424,6 +424,63 @@ fn a_trace_in_the_units_of_the_machine_is_refused() {
         ran.line
     );
     lines.push(ran.line);
+    // Panel pull-length refusal adds free-tail cut advice only when the prefix before the tail is sound.
+    let wet = "sample=0,0\nsample=0.001,3\nsample=0.002,0\n";
+    let cut =
+        "If the probe hung free from sample 3 on, that is noise: take out the samples behind it.";
+    for (label, pull_rows, expects_cut) in [
+        (
+            "units-panel-tail-valid",
+            "sample=0,0\nsample=0.001,3\nsample=0.002,0\nsample=0.006,0.4\nsample=0.007,0\n",
+            true,
+        ),
+        (
+            "units-panel-tail-no-onset",
+            "sample=0,1\nsample=0.001,3\nsample=0.002,0\nsample=0.006,0.4\nsample=0.007,0\n",
+            false,
+        ),
+        (
+            "units-panel-tail-repeated-sep",
+            "sample=0,0\nsample=0.001,3\nsample=0.001,0\nsample=0.006,0.4\nsample=0.007,0\n",
+            false,
+        ),
+    ] {
+        let mut panel = Panel::new(label);
+        for (name, _) in TRACES {
+            panel = panel.edit(name, film, "film_thickness_m=1/200000");
+        }
+        let paths = panel.edit("a-wet.tack", wet, pull_rows).paths();
+        let ran = tack(
+            "panel",
+            &paths.iter().map(String::as_str).collect::<Vec<_>>(),
+        );
+        assert_eq!(
+            (ran.exit, ran.code()),
+            (2, UNDEFINED),
+            "{label}: {}",
+            ran.line
+        );
+        claims_nothing_more(&ran);
+        let what = ran.text("refusal.what").unwrap();
+        assert!(
+            what.starts_with(&paths[1])
+                && what.contains("m thick and still pulls at 0.006 m")
+                && what.ends_with("takes for a tack test"),
+            "{label}: {what}"
+        );
+        let fix = ran.text("refusal.fix").unwrap();
+        assert!(
+            fix.starts_with("Check the unit.") && fix.contains("sample="),
+            "{label}: {fix}"
+        );
+        assert_eq!(fix.contains(cut), expects_cut, "{label}: {fix}");
+        assert_eq!(
+            fix.contains("If the probe hung free"),
+            expects_cut,
+            "{label}: {fix}"
+        );
+        lines.push(ran.line);
+    }
     assert_valid(&lines);
 }
 

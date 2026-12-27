@@ -173,12 +173,30 @@ impl ProbeTackTrace {
     /// or if the trace is not complete. The force of a probe that hangs free is noise around zero, and its positive half
     /// counts as work. A second lobe of a real pull looks alike, so [`Self::reduce`] leaves nothing out.
     pub fn free_tail(&self, calibration: Option<&TackCalibration>) -> Result<Option<FreeTail>> {
+        if self.samples.len() > MAX_TACK_SAMPLES {
+            return Err(undefined("withdrawal requires between 2 and 16384 samples"));
+        }
         let lowest = calibration.map_or(Rational::ZERO, |bounds| bounds.baseline_offset_n.lo());
+        if self
+            .samples
+            .first()
+            .is_none_or(|sample| sample.tensile_force_n > lowest)
+        {
+            return Ok(None);
+        }
         let Some((first, last)) = back_at(&self.samples, lowest) else {
             return Ok(None);
         };
         if first == last || last + 1 != self.samples.len() {
             return Ok(None);
+        }
+        // The tail reduction checks only the suffix. Its first point also
+        // closes the preceding pull, including the step into that point.
+        if self.samples[..=first]
+            .windows(2)
+            .any(|ab| ab[1].separation_m <= ab[0].separation_m)
+        {
+            return Err(undefined("withdrawal separation must increase strictly"));
         }
         let tail = Self { samples: self.samples[first..].to_vec(), ..self.clone() };
         let work_j_m2 = tail.reduce()?.work_j_m2;
