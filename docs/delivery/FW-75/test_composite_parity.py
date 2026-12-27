@@ -10,7 +10,6 @@ import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
 import unittest
 
 HERE = Path(__file__).resolve().parent
@@ -74,7 +73,7 @@ class TestFW7510CompositeParity(unittest.TestCase):
     def test_cli_end_to_end_and_section_56_log(self) -> None:
         if not cp.DEFAULT_XTASK.is_file():
             self.skipTest(f"xtask unavailable at {cp.DEFAULT_XTASK}")
-        with tempfile.TemporaryDirectory() as td:
+        with cp.bc.staged_fixture("fchem-fw75-10-log-") as td:
             log_path = Path(td) / "fw75_10_log.jsonl"
             p = subprocess.run(
                 [
@@ -89,7 +88,10 @@ class TestFW7510CompositeParity(unittest.TestCase):
                 ],
                 capture_output=True,
                 text=True,
-                timeout=180,
+                # One invocation exercises 27 cases including full Rust
+                # and Python reviews on separate read-only exports. Leave
+                # room for those subprocesses within the one-hour run cap.
+                timeout=2160,
             )
             self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
             payload = cp.bc.loads_strict(p.stdout, "parity_stdout")

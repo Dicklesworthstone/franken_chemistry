@@ -2,7 +2,7 @@
 """Measure the G-WEDGE-00 exit at one revision and write docs/delivery/G-WEDGE-00.md from what was measured.
 BD-075.01 to .09; plan §37.5, §50.0, §53.0 rule 4, §54.0 rules 2 to 5 and 7, §54.2.
 
-    exit_record.py draft REV [--require-exact-commit]  print the record for candidate REV
+    exit_record.py draft REV [--evidence-rev COMMIT] [--require-exact-commit]  print the record for candidate REV
     exit_record.py check [--require-exact-commit]      compare the committed record with the evidence, at the commit that adds it
     exit_record.py tests REV LOG...       print tests.json: the outcomes of the named tests in `cargo test` logs of REV
     exit_record.py log                    one log line per OPEN item: is it in the committed record, word for word?
@@ -13,6 +13,12 @@ tests.json. The packages are fchem-admit, fchem-packs, fchem-registry, fchem-run
 cargo skips the tests named here), and fchem-polymer with FCHEM_POLYMETRIX_15210035 set and `-- --nocapture`. File the
 output of `xtask loc --no-git-churn --json` there too, as loc.json. The row 4, build-time and gate records keep their own paths. Then
 run `draft REV > docs/delivery/G-WEDGE-00.md`.
+
+The default evidence revision is REV. Use --evidence-rev to include later committed logs that name REV.
+Use --candidate-index FILE for a FW-75 handoff, --branch single-isa|dual-isa to pin an ISA branch, and
+--xtask-bin FILE or FCHEM_XTASK_BIN for the compiled xtask. An unavailable verifier blocks the exit.
+Use draft --json for the same nine rows, gate dispositions, checked leaves, digests and blockers.
+The same binary must support ci --list --json. A partial lane cannot satisfy a merge check.
 
 `draft` and `check` exit 0 when the exit holds, 3 when it is recorded as blocked, and 1 when the committed text is not
 what the evidence gives. No status is typed by hand: each one is worked out from a value read out of the candidate's
@@ -25,23 +31,28 @@ tests what its name says.
 """
 from __future__ import annotations
 
+import argparse
 import copy
 import datetime
+import functools
 import importlib.util
 import io
 import json
 import os
 import pathlib
 import re
+import runpy
 import subprocess
 import sys
 import tarfile
-import tempfile
 import time
 import tomllib
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[2]
+journey_checks = runpy.run_path(str(ROOT / "planning/tools/journey_receipt.py"))
+check_resources = journey_checks["check_resources"]
+check_log_bindings = journey_checks["check_log_bindings"]
 RECORD = "docs/delivery/G-WEDGE-00.md"
 PLAN = "COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md"
 MET, MISS, PENDING, NA = "CriterionMet", "CriterionNotMet", "Pending", "NotApplicable"
@@ -92,6 +103,9 @@ MINT = ["kver::only_the_recomputed_interval_admits", "kver::caller_intervals_mod
 ROUND_TRIP = ["matdb_pack_round_trip::matdb_pack_round_trip_honest_arm_replays_bit_identically",
               "matdb_pack_round_trip::matdb_pack_round_trip_planted_reordered_map_is_caught"]
 PARSE = "polymetrix_full::polymetrix_full_set_two_runs"
+PARSE_PIN = "crates/fchem-polymer/tests/fixtures/polymetrix_15210035.pin.toml"
+PARSE_ROWS = 7_367  # BD-039, DOI 10.5281/zenodo.15210035
+PARSE_FILE = "fe04efa1deaf6a71107c53072d2819506a70ae5b9c2b216aa2df7d4865e10940"
 # G-SUB-08's in-process half (BD-030). Its battery runs in the nightly lane, so the merge lane's log never holds it.
 ENVELOPE = [f"g_sub_08_in_process::g_sub_08_{t}" for t in (
     "planted_a_9_thread_pool_is_refused", "honest_an_8_thread_pool_runs",
@@ -168,14 +182,31 @@ def stale(f: dict, *names: str) -> str:
 
 
 def lane(f: dict, *checks: str) -> tuple[list[str], list[str]]:
-    """The stages of these merge-lane checks that did not pass, and the checks that did not run."""
+    """Only an explicit stage failure is a measured miss. Missing or unavailable work cannot pass."""
     stages, failed, absent = f["merge"]["stages"], [], []
     for c in checks:
         mine = {s: o for s, o in stages.items() if s == f"ci/{c}" or s.startswith(f"ci/{c}/")}
-        failed += [s for s, o in mine.items() if o != "PASS"]
+        failed += [s for s, o in mine.items() if o == "FAIL"]
+        absent += [s for s, o in mine.items() if o not in ("PASS", "FAIL")]
         if f"ci/{c}" not in mine:
             absent.append(c)
     return failed, absent
+
+
+def merge_problem(f: dict) -> str:
+    """An entire lane is required. Never convert an unrelated failure into a local kill."""
+    merge = f["merge"]
+    result = merge.get("coverage") or {}
+    if reason := result.get("error"):
+        return reason
+    if result.get("candidate") != f["candidate"] or result.get("log_b3") != merge["digest"]:
+        return "no merge inventory bound to the candidate and log"
+    for key in ("missing", "unexpected", "differences", "failed", "unavailable"):
+        if entries := result.get(key):
+            return f"merge {key}: {entries[0]}" + (f" (+{len(entries) - 1} more)" if len(entries) > 1 else "")
+    if result.get("complete") is not True or result.get("filed") is not True or result.get("outcome") != "PASS":
+        return "no complete passing merge lane with filed receipts"
+    return ""
 
 
 def by_lane(f: dict, key, value: str, *checks: str) -> Line:
@@ -184,7 +215,11 @@ def by_lane(f: dict, key, value: str, *checks: str) -> Line:
     failed, absent = lane(f, *checks)
     if failed:
         return Line(key, value, MISS, "failed: " + ", ".join(failed))
-    return Line(key, value, PENDING, "did not run: " + ", ".join(absent)) if absent else Line(key, value, MET)
+    if absent:
+        return Line(key, "not measured", PENDING, "did not run: " + ", ".join(absent))
+    if why := merge_problem(f):
+        return Line(key, "not measured", PENDING, why)
+    return Line(key, value, MET)
 
 
 def by_tests(f: dict, key, value: str, names: list[str]) -> Line:
@@ -229,20 +264,70 @@ def row2(f):
     return out
 
 
+def _parse_problem(p: dict) -> str:
+    """The denominator belongs to the pinned release, never to the surviving rows."""
+    if (any(type(p[k]) is not int or p[k] < 0 for k in ("records", "parsed", "refused", "panicked", "untyped"))
+            or p["records"] != PARSE_ROWS):
+        return f"expected nonnegative integer counts for all {PARSE_ROWS:,} PolyMetriX records"
+    if p["panicked"]:
+        return "a panic"
+    if (p["untyped"] or p["parsed"] + p["refused"] != p["records"]
+            or any(not re.fullmatch(r"FCHEM-IO-[A-Z0-9]+(?:-[A-Z0-9]+)*", code) or type(n) is not int or n <= 0
+                   for code, n in p["codes"].items())
+            or sum(p["codes"].values()) != p["refused"]):
+        return "a structure that did not parse has no typed refusal"
+    digests = p["digests"]
+    if len(digests) != 2 or not all(isinstance(x, str) and re.fullmatch("[0-9a-f]{64}", x) for x in digests):
+        return "expected two complete parse run digests"
+    if digests[0] != digests[1]:
+        return "the two runs differ"
+    return ""
+
+
+def _parse_evidence(p: dict, pin: dict, pin_digest: str) -> dict:
+    """Check the candidate's release pin and the two filed run logs without loading the dataset."""
+    v, d, ref = p["value"], p["determinism"], p["input"]
+    result = dict(codes={c: n["count"] for c, n in v["refused_by_code"].items()},
+                  digests=[d["run_digest_run1"], d["run_digest_run2"]],
+                  **{k: v[k] for k in ("records", "parsed", "refused", "panicked", "untyped")})
+    if (p.get("gate") != "G-WEDGE-00" or type(p.get("row")) is not int or p["row"] != 4
+            or p.get("bead") != "BD-039.05" or p.get("working_tree") != "clean"
+            or pin.get("doi") != "10.5281/zenodo.15210035" or pin.get("blake3") != PARSE_FILE
+            or type(pin.get("row_count")) is not int or pin["row_count"] != PARSE_ROWS
+            or ref.get("pin_record") != PARSE_PIN or ref.get("pin_record_blake3") != pin_digest.removeprefix("b3:")
+            or ref.get("pin_verdict") != "Evaluated"
+            or any(ref.get(k) != pin[k] for k in ("doi", "md5", "size_bytes", "blake3"))):
+        result["problem"] = "the parse evidence does not identify the clean candidate and its PolyMetriX pin"
+    elif not _parse_problem(result):
+        names = ["bd039_05_run1.jsonl", "bd039_05_run2.jsonl"]
+        logs = [a for a in p.get("artefact", []) if a.get("log") in names]
+        if (sorted(a["log"] for a in logs) != names
+                or any(type(a.get("lines")) is not int or a["lines"] != PARSE_ROWS
+                       or not re.fullmatch("[0-9a-f]{64}", str(a.get("blake3", ""))) for a in logs)
+                or d.get("first_differing_index") != "none"
+                or type(v.get("shortfall")) is not int or v["shortfall"] != v["refused"]
+                or v.get("target_disposition") != ("missed" if v["refused"] else "met")
+                or v.get("typed_count") != f"PASS: {v['parsed']} parsed + {v['refused']} refused = {PARSE_ROWS}"):
+            result["problem"] = "the two parse logs or the recorded disposition contradict the row counts"
+    return result
+
+
 def row4(f):
     p = f.get("parse")
     if why := stale(f, "parse"):
         return Line(4, "not measured", PENDING, why)
+    if p.get("problem"):
+        return Line(4, "not measured", PENDING, p["problem"])
+    if why := _parse_problem(p):
+        return Line(4, "invalid parse evidence", MISS, why)
     value = f"{p['parsed']:,} of {p['records']:,} parsed, {p['refused']:,} typed refusals, {p['panicked']} panics"
-    if p["digests"][0] != p["digests"][1] or p["panicked"]:
-        return Line(4, value, MISS, "the two runs differ" if not p["panicked"] else "a panic")
-    typed = sum(n for code, n in p["codes"].items() if code.startswith("FCHEM-IO-"))
-    if p["untyped"] or p["parsed"] + p["refused"] != p["records"] or typed != p["refused"]:
-        return Line(4, value, MISS, "a structure that did not parse has no typed refusal")
     ran = by_tests(f, 4, value, [PARSE])
     if ran.disposition != MET or p["parsed"] == p["records"]:
         return ran
-    return Line(4, value, MISS, "", f"target miss recorded: {p['parsed'] / p['records']:.1%} parsed, not 100 %")
+    rate = p["parsed"] / p["records"]
+    # One refused row in this release still rounds to 100.0% at one decimal.
+    shown = f"{rate:.2%}" if f"{rate:.1%}" == "100.0%" else f"{rate:.1%}"
+    return Line(4, value, MISS, "", f"target miss recorded: {shown} parsed, not 100 %")
 
 
 def week2(f) -> tuple[str, str]:
@@ -261,6 +346,46 @@ def week2(f) -> tuple[str, str]:
     return form, ""
 
 
+# The literal recorded on a fired kill by xtask/src/ci/build_time.rs (ADR-012).
+AMENDED_FALLBACK = "KILL-SUB-01's lift of fs-qty; L3 stays in the worker; never in-process consumption of Cx-bearing crates"
+
+
+def build_disagreement(b: dict) -> str:
+    """The full incremental workspace time, including xtask, decides the band (BD-069.06)."""
+    ms = b["value_ms"]
+    if type(ms) is not int or not 0 <= ms < 2**64:
+        return "value_ms must be a nonnegative integer in milliseconds"
+    if "xtask_drag" in b:
+        drag = b["xtask_drag"]
+        keys = ("full_workspace_ms", "exclude_xtask_ms", "xtask_delta_ms")
+        if not isinstance(drag, dict) or any(type(drag.get(k)) is not int or not 0 <= drag[k] < 2**64 for k in keys):
+            return "invalid xtask_drag timings"
+        if ms != drag["full_workspace_ms"]:
+            return "value_ms differs from xtask_drag.full_workspace_ms"
+        if drag["xtask_delta_ms"] != max(0, ms - drag["exclude_xtask_ms"]):
+            return "xtask_delta_ms disagrees with the two workspace timings"
+    if "status" in b:
+        return "the build record merges the three status fields"
+    if "kill_wedge_01" in b:
+        kill = b["kill_wedge_01"]
+        band = "TARGET-MET" if ms <= 60_000 else "TARGET-MISS" if ms <= 90_000 else "MEASURED-MISS"
+        if (not isinstance(kill, dict) or kill.get("kill_id") != "KILL-WEDGE-01" or "status" in kill
+                or kill.get("test_disposition") != (MET if ms <= 60_000 else MISS)
+                or kill.get("portfolio_action") != ("Stop" if ms > 90_000 else "Continue")
+                or kill.get("scientific_conclusion") != "Inconclusive"
+                or kill.get("fired", ms > 90_000) is not (ms > 90_000)
+                or kill.get("band", band) != band):
+            return "KILL-WEDGE-01 disagrees with the full workspace time"
+        fallback = kill.get("fallback")
+        if kill.get("fired") is True and (not isinstance(fallback, str) or AMENDED_FALLBACK not in fallback):
+            return "KILL-WEDGE-01 fired without its amended fallback"
+        if kill.get("fired") is False and fallback is not None:
+            return "KILL-WEDGE-01 did not fire but records a fallback"
+    if "outcome_log" in b and b["outcome_log"] != ("PASS" if ms <= 60_000 else "FAIL"):
+        return "outcome_log disagrees with the full workspace time"
+    return ""
+
+
 def row5(f):
     form, wrong = week2(f)
     if wrong:
@@ -268,8 +393,10 @@ def row5(f):
     b = f.get("build")
     if why := stale(f, "build"):
         return Line(5, "not measured", PENDING, why)
-    if not isinstance(b["value_ms"], (int, float)):
+    if b["value_ms"] is None:
         return Line(5, "not measured", PENDING, "the build record holds no value")
+    if wrong := build_disagreement(b):
+        return Line(5, "inconsistent build record", PENDING, wrong)
     s = b["value_ms"] / 1000
     value = f"{s:.1f} s incremental test build; week 2: {form}"
     if form != "not fired" or s > 90:
@@ -320,19 +447,13 @@ def row9(f):
 # ---- the live interop checks (BD-075.07) -------------------------------------------------------------------------------
 
 def uncharged(receipt: dict) -> str:
-    """What a journey receipt's resource record lacks, or nothing. Whether its figures agree is for the receipt's own
-    reader (`JourneyReceipt::check_resources`), which the check's two tests run."""
-    r = receipt.get("resources") or {}
-    lineage = (r.get("contract") or {}).get("lineage")
-    if not lineage:
+    """Reconcile the actual candidate receipt. The named Rust tests run on their own receipts."""
+    if not receipt.get("resources"):
         return "no ResourceContract"
-    if lineage != "b3:" + receipt["spec_hash"]:
-        return "charged to another lineage than its spec_hash"
-    if missing := [c for c in CURRENCIES if "value" not in (r.get("charges") or {}).get(c, {})]:
-        return "no charge for " + ", ".join(missing)
-    charged = [a.get("stage") for a in r.get("attempts") or []]
-    if missing := [s["name"] for s in receipt["stages"] if charged.count(s["name"]) != s["attempts"]]:
-        return "attempts not charged in " + ", ".join(missing)
+    try:
+        check_resources(receipt)
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as error:
+        return f"invalid resource accounting: {error}"
     return ""
 
 
@@ -350,6 +471,20 @@ def interop(f: dict) -> list[Line]:
 # ---- gates, kills, deferrals, blockers, claims -------------------------------------------------------------------------
 
 def _receipt_gate_line(f: dict, gate: str) -> Line:
+    if (check := f.get("verification")) and (gate == "G-RUNG-01" or gate.startswith("G-VV-CG")):
+        key = "G-RUNG-01/round-trip" if gate == "G-RUNG-01" else gate
+        if "error" in check:
+            return Line(gate, "unverified", check["rung"], "see candidate verification")
+        leaf = check["leaves"][key]
+        basis = leaf["receipt"]
+        g = f["gates"][gate]
+        source = str(g["commit"])[:12]
+        if leaf["disposition"] != MET:
+            why = leaf["reason"] or "gate evidence did not qualify"
+            return Line(gate, f"{basis} at {source}: {why}" if source else f"{basis}: {why}",
+                        leaf["disposition"], why)
+        rule = "exact revision" if basis == "exact" else f"reusable digest from {source}"
+        return Line(gate, f"planted caught, honest passes ({g['date']}, {rule})", MET)
     g = f["gates"].get(gate)
     if not g:
         return Line(gate, "no record", PENDING, "no record of it in docs/delivery")
@@ -369,6 +504,8 @@ def _g_rung_01_line(f: dict) -> Line:
     """Composite G-RUNG-01 evaluator (§13.5, §50.2; twin of xtask check_gates::evaluate_g_rung_01).
     CriterionMet iff all 5 component gates AND the BD-036 round-trip receipt are CriterionMet;
     a fresh top-level round-trip receipt never overrides a stale or failing component."""
+    if (check := f.get("verification")) and "error" in check:
+        return Line("G-RUNG-01", "unverified", check["rung"], "see candidate verification")
     rt = _receipt_gate_line(f, "G-RUNG-01")
     comps = [(cid, gate_line(f, cid)) for cid in G_RUNG_01_COMPONENTS]
     inputs = [*comps, ("G-RUNG-01/round-trip", rt)]
@@ -378,6 +515,10 @@ def _g_rung_01_line(f: dict) -> Line:
         names = ", ".join(name for name, _ in bad)
         details = "; ".join(f"{name}: {x.why or x.value}" for name, x in bad)
         return Line("G-RUNG-01", f"failed via {names}", MISS, f"§13.5 composite failed ({details})")
+    if check and check["rung"] == MISS:
+        why = next((x["detail"] for x in check["findings"] if x["area"] == "bundle"
+                    and x["rule"] not in ("g-rung-01-not-met", "g-rung-01-false-pass")), "explicit bundle failure")
+        return Line("G-RUNG-01", "rejected", MISS, str(why)[:300])
     if wait := [(name, x) for name, x in inputs if x.disposition != MET]:
         if len(wait) == 1 and wait[0][0] == "G-RUNG-01/round-trip":
             return rt
@@ -471,7 +612,7 @@ def claims_over(f: dict) -> list[str]:
         name = f"{r['subject_family']}/{r['qoi']}"
         if r["implementation_status"] != "implemented" and r["gate"] != "green":
             continue
-        if r["determinism"] == "cross-isa":
+        if r["determinism"] == "cross-isa" and f.get("verification", {}).get("branch", "single-isa") == "single-isa":
             bad.append(f"{name} claims cross-isa on the single-ISA branch")
         if "validated" in str(r["declared_color"]).lower():
             bad.append(f"{name} claims Validated")
@@ -599,9 +740,15 @@ def review(f: dict) -> list[str]:
 
 def reasons(f: dict) -> list[str]:
     """Everything that stops the exit."""
-    out = [f"row {x.key}: {x.why}" for x in rows(f) if x.blocks]
+    out = list(f.get("inventory_problems", []))
+    out += [f"row {x.key}: {x.why}" for x in rows(f) if x.blocks]
     out += [f"{x.key}: {x.why or x.form}" for x in (kill_line(f, k) for k in KILLS) if x.blocks]
-    out += [f"{x.key}: {x.why}" for x in (gate_line(f, g) for g in [*ACCEPTANCE, *OUTSIDE, *(f"G-VV-{c}" for c in CG)]) if x.blocks]
+    if "error" in f.get("verification", {}):
+        out.append("G-RUNG-01 and all 29 verification gates: see candidate verification")
+    else:
+        out.extend(f.get("verification", {}).get("problems", []))
+    out += [f"{x.key}: {x.why}" for x in (gate_line(f, g) for g in [*ACCEPTANCE, *OUTSIDE, *(f"G-VV-{c}" for c in CG)])
+            if x.blocks and x.why != "see candidate verification"]
     out += [f"interop check {x.key}: {x.why}" for x in interop(f) if x.blocks]
     plan = by_lane(f, "xtask plan check", "", "plan-check")
     out += [f"{plan.key}: {plan.why}"] if plan.blocks else []
@@ -614,6 +761,94 @@ def table(head: str, body: list[list]) -> list[str]:
     cells = lambda r: "| " + " | ".join(str(c).replace("|", "\\|").replace("\n", " ") for c in r) + " |"
     names = head.split(" | ")
     return [cells(names), "|" + "---|" * len(names), *map(cells, body), ""]
+
+
+def gate_basis(f: dict) -> list[str]:
+    """Provenance and the sixth input, kept apart from the qualified gate list."""
+    check = f.get("verification")
+    if not check:
+        return []
+    out = ["## Candidate verification", "", f"Evidence revision `{f['evidence_rev']}`.", ""]
+    if merge := f.get("merge"):
+        result = merge.get("coverage") or {}
+        if "directions" in result:
+            planted, honest = (result["directions"][d] for d in ("planted", "honest"))
+            out += [
+                f"Merge lane `{result['outcome']}` across {result['checks']} registered checks. "
+                f"Observed {result['observed']} of {result['expected']} stages. "
+                f"Passing controls included {planted[0]} of {planted[1]} planted and {honest[0]} of {honest[1]} honest.",
+                f"CI registry `{result['registry_b3']}`, lane log `{result['log_b3']}`.", "",
+            ]
+            for stage, receipt in result["receipts"].items():
+                for code in sorted(set(receipt["refusals"].values())):
+                    refused = ", ".join(k for k, v in receipt["refusals"].items() if v == code)
+                    out += [f"`{stage}` recorded `{code}` for {refused}. These stages refused the operation.", ""]
+        if why := merge_problem(f):
+            out += [why, ""]
+    if "error" in check:
+        return out + [check["error"], ""]
+    trip = _receipt_gate_line(f, "G-RUNG-01")
+    counts = {k: sum(x["receipt"] == k for x in check["leaves"].values()) for k in ("exact", "carried")}
+    qualified = sum(gate_line(f, "G-VV-" + c).disposition == MET for c in CG)
+    battery = check.get("batteries")
+    mode = "exact commit required" if check["exact"] else "digest reuse permitted"
+    store = f"handoff index `{check['index']}`" if check["index"] else "tracked receipts"
+    out += [
+        f"Verifier `{check['verifier']}`, branch `{check['branch']}`, strict M0, {mode}, {store}.",
+        f"Registry `{check['inputs']['fchem_claims']}`, comparison base `{check['base']}`.",
+        f"Lock `{check['inputs']['cargo_lock']}`, declarations `{check['inputs']['gate_inputs']}`.",
+        "",
+        f"Of 30 receipt checks, {counts['exact']} are exact and {counts['carried']} carried. "
+        f"{qualified} of {len(CG)} verification gates qualify.",
+        f"The BD-036 round trip is {trip.disposition} ({trip.value}).",
+        (f"check-chem-claims found green batteries for {len(battery['green'])} of {battery['rows']} claim rows."
+         if battery else "Claim batteries could not be checked."),
+        "",
+    ]
+    return out
+
+
+def _gate_record(f: dict, gate: str) -> dict | None:
+    if gate in LANE_GATES:
+        return f.get("merge")
+    if gate in TEST_GATES:
+        return f.get("tests")
+    return f["gates"].get(gate)
+
+
+def _basis(f: dict, gate: str, row: Line) -> str:
+    if row.disposition != MET:
+        return "deferred" if not row.blocks else "rejected"
+    if gate in WEEK1:
+        return "week one"
+    if gate in LANE_GATES:
+        return "exact (merge)"
+    if gate in TEST_GATES:
+        return "exact (tests)"
+    names = [gate, *G_RUNG_01_COMPONENTS] if gate == "G-RUNG-01" else [gate]
+    return "carried" if any(f["gates"].get(name, {}).get("carried") for name in names) else "exact"
+
+
+def draft_json(f: dict) -> dict:
+    """The same decisions that produce the human record. A cited digest is not a pass."""
+    check = f["verification"]
+
+    def decision(line: Line) -> dict:
+        return {"disposition": line.disposition, "why": line.why, "blocks": line.blocks,
+                "scientific_conclusion": "Inconclusive", "portfolio_action": line.action}
+
+    gates = {}
+    for gate in [*ACCEPTANCE, *OUTSIDE, *(f"G-VV-{c}" for c in CG)]:
+        record = _gate_record(f, gate) or {}
+        line = gate_line(f, gate)
+        gates[gate] = decision(line) | {"basis": _basis(f, gate, line), "b3": record.get("digest"), "path": record.get("path")}
+    return {
+        "schema": "fchem.m0-draft.v1", "candidate": f["candidate"], "evidence_rev": f["evidence_rev"],
+        "verification": {k: value for k, value in check.items() if k not in ("registry", "gates")},
+        "merge": (f.get("merge") or {}).get("coverage"),
+        "rows": {line.key: decision(line) for line in rows(f)}, "gates": gates,
+        "green": sorted(g for g, d in gates.items() if d["disposition"] == MET), "blockers": reasons(f),
+    }
 
 
 def render(f: dict) -> str:
@@ -639,14 +874,18 @@ def render(f: dict) -> str:
     out += ["## Live checks between M0 branches (BD-075.07)", ""]
     out += table("Check | Compares | Test disposition | Scientific conclusion | Portfolio action | Value",
                  [[x.key, INTEROP[x.key][0], *status(x), x.value] for x in interop(f)])
-    record = lambda g: f.get("merge") if g in LANE_GATES else f.get("tests") if g in TEST_GATES else f["gates"].get(g)
     cite = lambda e: f"`{e['path']}` `{e['digest']}`" if e else "—"
-    gate = lambda g: [g + (f" ({QUALIFIER[g]})" if g in QUALIFIER else ""), *status(gate_line(f, g)), gate_line(f, g).value, cite(record(g))]
-    head = "Gate | Test disposition | Scientific conclusion | Portfolio action | Value | Record"
+    def gate(g):
+        line = gate_line(f, g)
+        label = g + (f" ({QUALIFIER[g]})" if g in QUALIFIER else "")
+        return [label, *status(line), _basis(f, g, line), line.value, cite(_gate_record(f, g))]
+
+    head = "Gate | Test disposition | Scientific conclusion | Portfolio action | Basis | Value | Record"
     out += ["## Gates outside the wedge rows", ""] + table(head, [gate(g) for g in OUTSIDE])
     out += ["## Other gates due at M0 (plan §50, §54.2)", ""] + table(head, [gate(g) for g in ACCEPTANCE])
     out += ["## The 29 verification gates (plan §48.14)", ""] + table(head, [gate(f"G-VV-{g}") for g in CG])
     out += ["## Deferred, not live", ""] + table("Arm | Owner | Date | What would make it live", [[d.get("arm", ""), d.get("owner", ""), dated(d.get("date", "")), d.get("acquisition", "")] for d in f["deferrals"]])
+    out += gate_basis(f)
     files = {n: f[n] for n in ("week1", "merge", "tests", "parse", "build", "week2", "search_record", "loc") if f.get(n)} | f["journeys"]
     out += ["## Evidence for the rows", ""] + table("File | BLAKE3 | Commit | Date", [[f"`{e['path']}`", f"`{e['digest']}`", f"`{e['commit']}`", e["date"]] for e in files.values()])
     out += review(f) + ["## What stops the exit", "", *(f"- {s}" for s in stops), *([] if stops else ["Nothing."]), ""]
@@ -660,17 +899,65 @@ def words(text: str) -> list[str]:
 
 # ---- reading the evidence ----------------------------------------------------------------------------------------------
 
+def _parse_run_passed(report: str) -> bool:
+    """A comparison from a neighbouring test binary cannot qualify a skipped full parse."""
+    lines = [_strict_json_loads(x, "row 4 parse") for x in report.partition("\ntest result:")[0].splitlines()
+             if x.startswith("{") and ("g-wedge-00-row4-compare" in x or "g-wedge-00-row4-summary" in x)]
+    summaries = [r for r in lines if r.get("stage") == "g-wedge-00-row4-summary"]
+    comparisons = [r for r in lines if r.get("stage") == "g-wedge-00-row4-compare"]
+    if len(summaries) != 2 or len(comparisons) != 1:
+        return False
+    check = comparisons[0]
+    if any(r.get("outcome") != "PASS" or r.get("bead") != "BD-039.05" or r.get("crate") != "fchem-polymer"
+           or not isinstance(r.get("inputs"), dict) or r["inputs"].get("file") != "b3:" + PARSE_FILE for r in [*summaries, check]):
+        return False
+    if "first_differing_index" not in check or check["first_differing_index"] is not None:
+        return False
+    if check.get("run1") == check.get("run2") or check.get("run1_log_blake3") == check.get("run2_log_blake3"):
+        return False
+    inputs = check["inputs"]
+    digests = [inputs.get(key) for key in ("run1", "run2")]
+    if any(not isinstance(d, str) or not re.fullmatch("b3:[0-9a-f]{64}", d) for d in digests):
+        return False
+    fields = ("records", "parsed", "refused", "panicked", "untyped", "refused_by_code")
+    for key, summary in zip(("run1", "run2"), summaries, strict=True):
+        if (not isinstance(summary.get("run"), str) or not summary["run"] or summary["run"] != check.get(key)
+                or summary.get("run_digest") != inputs[key] or summary.get("parse_floor_met") is not True
+                or not isinstance(summary.get("log_blake3"), str)
+                or not re.fullmatch("b3:[0-9a-f]{64}", summary["log_blake3"])
+                or summary["log_blake3"] != check.get(key + "_log_blake3")
+                or not isinstance(summary.get("refused_by_code"), dict)
+                or any(summary.get(k) != summaries[0].get(k) for k in fields)):
+            return False
+        counts = {k: summary.get(k) for k in fields}
+        if _parse_problem(dict(counts, digests=[d[3:] for d in digests], codes=summary["refused_by_code"])):
+            return False
+        parsed, refused = counts["parsed"], counts["refused"]
+        if (summary.get("typed_count") != f"PASS: {parsed} parsed + {refused} refused = {PARSE_ROWS}"
+                or summary.get("target") != ("missed" if refused else "met")
+                or type(summary.get("shortfall")) is not int or summary["shortfall"] != refused):
+            return False
+    return True
+
+
 def cargo_outcomes(log: str) -> dict[str, str]:
     """`target::test` to its outcome, from the log of one `cargo test` run. The worse outcome wins when a name occurs twice."""
     out, rank = {}, {"ok": 0, "ignored": 1, "FAILED": 2}
+    parse_reports = []
     for target, report in index("cargo_log").runs(log):
+        if target == PARSE.split("::")[0]:
+            parse_reports.append(report)
         for m in re.finditer(r"^test (\S+)(?: - should panic)? \.\.\. (ok|FAILED|ignored)", report, re.M):
             key = f"{target}::{m[1]}"
             out[key] = max(out.get(key, "ok"), m[2], key=rank.get)
-    # Without its data file the parse test passes and proves nothing, so its own comparison line has to be in the log.
-    runs = [json.loads(x) for x in log.splitlines() if x.startswith("{") and '"stage":"g-wedge-00-row4-compare"' in x]
-    if out.get(PARSE) == "ok" and not (runs and all(r["outcome"] == "PASS" and r["inputs"]["run1"] == r["inputs"]["run2"] for r in runs)):
-        out[PARSE] = "no data file, or run without --nocapture"
+    if out.get(PARSE) == "ok":
+        if len(parse_reports) != 1 or not _parse_run_passed(parse_reports[0]):
+            out[PARSE] = "missing or inconsistent pinned parse summaries and comparison"
+    elif not parse_reports:
+        # Reject ambiguous JSON even when the supplied fragment has no test header.
+        for x in log.splitlines():
+            if x.startswith("{") and "g-wedge-00-row4-compare" in x:
+                _strict_json_loads(x, "row 4 parse comparison")
     return out
 
 
@@ -696,24 +983,45 @@ def index(name: str = "verify_index"):
     return module
 
 
-def _clean_git_env(git_dir: pathlib.Path | None = None, work_tree: pathlib.Path | None = None) -> dict[str, str]:
-    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
-    if git_dir is not None:
-        env["GIT_DIR"] = str(git_dir.resolve())
-    if work_tree is not None:
-        env["GIT_WORK_TREE"] = str(work_tree.resolve())
-        env["GIT_OPTIONAL_LOCKS"] = "0"
-    return env
+def _clean_git_env() -> dict[str, str]:
+    return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")} | {"GIT_OPTIONAL_LOCKS": "0"}
 
 
-def git(*args: str) -> bytes:
+def git(*args: str, input_bytes: bytes | None = None) -> bytes:
     return subprocess.run(
         ["git", "-C", str(ROOT), *args],
         env=_clean_git_env(),
+        input=input_bytes,
         capture_output=True,
         check=True,
         timeout=120,
     ).stdout
+
+
+def _batch_blobs(names: list[str]) -> dict[str, bytes]:
+    """Read immutable revision:path blobs in order. Keep newlines in paths out of the batch protocol."""
+    safe = [name for name in names if "\n" not in name and "\r" not in name]
+    if not safe:
+        return {}
+    data = git("cat-file", "--batch", input_bytes="".join(name+"\n" for name in safe).encode())
+    return _split_blobs(safe, data)
+
+
+def _split_blobs(names: list[str], data: bytes) -> dict[str, bytes]:
+    src = io.BytesIO(data)
+    found = {}
+    for name in names:
+        header = re.fullmatch(rb"[0-9a-f]{40} blob ([0-9]+)\n", src.readline())
+        if not header:
+            raise ValueError(f"missing or invalid Git blob for {name}")
+        size = int(header[1])
+        raw = src.read(size)
+        if len(raw) != size or src.read(1) != b"\n":
+            raise ValueError(f"truncated Git blob for {name}")
+        found[name] = raw
+    if src.read(1):
+        raise ValueError("unexpected trailing Git object")
+    return found
 
 
 def _strict_json_loads(text: str, label: str = "json"):
@@ -724,170 +1032,137 @@ def _strict_json_loads(text: str, label: str = "json"):
                 raise ValueError(f"{label}: duplicate JSON key {k!r}")
             out[k] = v
         return out
-    return json.loads(text, object_pairs_hook=no_dups)
+    def bad_number(token):
+        raise ValueError(f"{label}: invalid JSON number {token}")
+
+    return json.loads(text, object_pairs_hook=no_dups, parse_constant=bad_number)
 
 
-def _safe_bundle_path(rel: str, root: pathlib.Path, label: str) -> pathlib.Path:
-    if not rel or "\x00" in rel or rel.startswith("/") or "\\" in rel:
-        raise ValueError(f"{label}: unsafe path {rel!r}")
-    parts = pathlib.PurePosixPath(rel).parts
-    if any(p in ("", ".", "..") for p in parts):
-        raise ValueError(f"{label}: path escape {rel!r}")
-    root_res = root.resolve()
-    cur = root_res
-    for part in parts:
-        cur = cur / part
-        if cur.is_symlink():
-            raise ValueError(f"{label}: symlink rejected {rel!r}")
-    res = cur.resolve()
-    res.relative_to(root_res)
-    return res
+def delivery_files(review: str) -> set[str]:
+    """Files and directories a blocker can cite in the committed review tree."""
+    listed = git("ls-tree", "-rz", "--name-only", review, "--", "docs/delivery")
+    files = {p.decode() for p in listed.split(b"\0") if p}
+    folders = {str(pathlib.PurePosixPath(p).parent) for p in files}
+    return files | folders | {p + "/" for p in folders}
 
 
-def _verify_bound_receipt(
-    *,
-    vi,
-    gate_id: str,
-    ref: str,
-    expected_artefact_digest: str | None,
-    rev: str,
-    require_exact_commit: bool,
-    view_dir: pathlib.Path,
-    bodies_dir: pathlib.Path,
-    history_dir: pathlib.Path,
-    decls: dict,
-    file_cache: dict[str, str],
-) -> tuple[dict | None, str | None, str | None, bool, str | None]:
-    """Resolve and verify a receipt body & scope even when revision == rev.
+def revision(ref: str) -> str:
+    return git("rev-parse", "--verify", "--end-of-options", ref + "^{commit}").decode().strip()
 
-    Returns `(rc, actual_b3, resolved_ref, carried_ok, error_reason)`.
-    """
+
+def _inventory(rev: str) -> set[str]:
+    return {p.decode() for p in git("ls-tree", "-rz", "--name-only", rev).split(b"\0") if p}
+
+
+def _merge_stages(log: str, lines: list[dict]) -> tuple[str, dict]:
+    revisions = {x["git_rev"] for x in lines}
+    stages = {x["stage"]: x["outcome"] for x in lines}
+    if len(revisions) != 1 or len(stages) != len(lines):
+        raise ValueError(f"{log} has mixed revisions, duplicate stages or no records")
+    return lines[0]["git_rev"], stages
+
+
+def _journey_specs(rev: str, folder: str, vi) -> list[str]:
+    prefix = f"data/journeys/{folder}"
+    with tarfile.open(fileobj=io.BytesIO(git("archive", rev, prefix))) as tar:
+        files = {m.name.removeprefix(prefix + "/"): tar.extractfile(m).read() for m in tar if m.isfile()}
+    return spec_hashes(files, vi.b3_bytes)
+
+
+def _journey_filing(receipt, address, hashes):
+    return {"digest": address, "journey": receipt["journey"], "profile": receipt.get("profile", "missing"),
+            "revision": receipt["git_rev"], "phase": receipt.get("phase"), "verdict": receipt["verdict"]["colour"],
+            "spec": receipt["spec_hash"], "current": receipt["spec_hash"] in hashes,
+            "accounted": not uncharged(receipt),
+            "refusals": {s["name"]: s["outcome"].get("code") for s in receipt["stages"]
+                         if s["outcome"]["kind"] == "Refused"}}
+
+
+def _read_journey(rev: str, name: str, raw: bytes, log: bytes, address: str, spec: dict) -> dict:
+    """Read one immutable pair. The receipt and its log cannot supply their own stage schedule."""
     try:
-        if ref.startswith("ledger:b3:"):
-            hex64 = ref.removeprefix("ledger:b3:")
-            if not re.fullmatch(r"[0-9a-f]{64}", hex64):
-                return None, None, ref, False, f"malformed ledger ref {ref!r}"
-            bp = _safe_bundle_path(hex64, bodies_dir, ref)
-            if not bp.is_file():
-                return None, None, ref, False, f"missing body in bundle store: {ref}"
-            raw = bp.read_bytes()
-            actual_b3 = vi.b3_bytes(raw)
-            if actual_b3 != f"b3:{hex64}":
-                return None, actual_b3, ref, False, f"body digest mismatch for {ref}: actual {actual_b3}"
-        elif ref.startswith("receipt:"):
-            rel = ref.removeprefix("receipt:")
-            rp = _safe_bundle_path(rel, view_dir, ref)
-            if not rp.is_file():
-                return None, None, ref, False, f"missing in-view receipt: {ref}"
-            raw = rp.read_bytes()
-            actual_b3 = vi.b3_bytes(raw)
-        else:
-            return None, None, ref, False, f"unsupported receipt ref {ref!r}"
+        receipt = _strict_json_loads(raw.decode(), name)
+        if receipt["git_rev"] != rev or receipt["journey"] != name.split("/")[2]:
+            raise ValueError("wrong journey or revision")
+        if (receipt["schema"] != "fchem.journey-receipt.v1" or receipt["journey"] != spec["id"]
+                or receipt["profile"] not in (spec.get("profiles") or [None])):
+            raise ValueError("wrong receipt schema, specification or profile")
+        suffix = "." + receipt["profile"] if receipt["profile"] else ""
+        if name.split("/")[-1] != f"{receipt['spec_hash']}{suffix}.{rev[:12]}.json":
+            raise ValueError("path disagrees with the specification, profile or revision")
 
-        if expected_artefact_digest and expected_artefact_digest != actual_b3:
-            return None, actual_b3, ref, False, f"artefact_digest {expected_artefact_digest} != body {actual_b3}"
-        rc = _strict_json_loads(raw.decode("utf-8"), ref)
-        if not isinstance(rc, dict):
-            return None, actual_b3, ref, False, "receipt body must be a JSON object"
-        if rc.get("schema") != vi.RECEIPT_SCHEMA or rc.get("digest_version") != vi.DIGEST_VERSION:
-            return rc, actual_b3, ref, False, "invalid receipt schema or digest_version"
-        if rc.get("gate") != gate_id or rc.get("row") != gate_id:
-            return rc, actual_b3, ref, False, f"receipt scope mismatch: gate={rc.get('gate')!r}, row={rc.get('row')!r}"
-        outcomes = rc.get("outcomes") or {}
-        if outcomes.get("planted") not in ("FAIL", "CAUGHT") or outcomes.get("honest") != "PASS":
-            return rc, actual_b3, ref, False, f"invalid receipt outcomes: {outcomes!r}"
-        decl = decls.get(gate_id)
-        if decl is None:
-            return rc, actual_b3, ref, False, f"gate {gate_id} has no declaration in {vi.GATE_INPUTS_PATH}"
-        env = rc.get("env") or {}
-        for k, want in decl["env"].items():
-            if env.get(k) != want:
-                return rc, actual_b3, ref, False, f"env {k}={env.get(k)!r} != {want!r}"
-        obs = rc.get("observed_reads") or []
-        if not obs or not all(vi._covers(decl, p) for p in obs):
-            return rc, actual_b3, ref, False, "observed_reads empty or outside declared inputs"
-        rc_rev = rc.get("revision")
-        if not isinstance(rc_rev, str) or not re.fullmatch(r"[0-9a-f]{40}", rc_rev):
-            return rc, actual_b3, ref, False, f"invalid receipt revision {rc_rev!r}"
-        # For an older receipt under exact-commit mode, it is immediately stale (Pending) without recomputing full digests
-        # (unless it was explicitly bound via ledger:b3:, in which case we still check full body/digests).
-        if rc_rev != rev and require_exact_commit and ref.startswith("receipt:"):
-            return rc, actual_b3, ref, False, None
-        is_carried = False
-        if rc_rev != rev:
-            anc = subprocess.run(
-                ["git", "-C", str(view_dir), "merge-base", "--is-ancestor", rc_rev, rev],
-                env=_clean_git_env(history_dir, view_dir),
-                capture_output=True,
-                check=False,
-                timeout=60,
-            )
-            if anc.returncode != 0:
-                return rc, actual_b3, ref, False, f"revision {rc_rev} is not an ancestor of {rev} in exported history"
-            is_carried = not require_exact_commit
-        live = vi.compute_exec_digests(view_dir, decl, file_cache)
-        if any((rc.get("digests") or {}).get(g) != live[g] for g in vi.GROUPS):
-            return rc, actual_b3, ref, False, "fchem-exec-input-v1 digest mismatch"
-        if vi.undeclared_build_inputs(view_dir, decl):
-            return rc, actual_b3, ref, False, "undeclared build inputs"
-        return rc, actual_b3, ref, is_carried, None
-    except (ValueError, OSError, KeyError, UnicodeDecodeError) as exc:
-        return None, None, ref, False, str(exc)
+        def stages(doc):
+            return [(s["name"], s["owner_crate"]) for s in doc["stages"]]
+
+        if stages(receipt) != stages(spec):
+            raise ValueError("receipt stages or owners differ from the candidate")
+        # Split on LF only. Reject blank records and preserve U+2028 inside JSON strings.
+        events = log.removesuffix(b"\n").split(b"\n") if log else []
+        lines = [_strict_json_loads(line.decode(), f"{name}l:{i}") for i, line in enumerate(events, 1)]
+        check_log_bindings(receipt, lines, address)
+        return receipt
+    except (KeyError, TypeError, ValueError, IndexError, RecursionError) as error:
+        raise ValueError(f"invalid journey filing {name}: {error}") from error
 
 
-def carried(vi, rev: str, receipts: dict[str, str]) -> set[str]:
-    """The gates whose receipt from an earlier revision counts for `rev`. `receipts` maps a gate to its receipt's path."""
-    def is_older(path: str) -> bool:
-        ran = json.loads((ROOT / path).read_text(encoding="utf-8"))["revision"]
-        return ran != rev and subprocess.run(["git", "-C", str(ROOT), "merge-base", "--is-ancestor", ran, rev],
-                                             capture_output=True).returncode == 0
-
-    older = {g: p for g, p in receipts.items() if is_older(p)}
-    if not older:
-        return set()
-    # The whole tree, so that a file which a gate compiles without declaring it is found too.
-    with tempfile.TemporaryDirectory(prefix="fchem-exit-", dir=os.environ.get("BIG_SCRATCH")) as d:
-        tree = pathlib.Path(d)
-        with tarfile.open(fileobj=io.BytesIO(git("archive", rev))) as tar:
-            tar.extractall(tree, filter="data")
-        decls = vi.parse_gate_inputs(tree / vi.GATE_INPUTS_PATH)
-        same = lambda p: (tree / p).is_file() and (tree / p).read_bytes() == (ROOT / p).read_bytes()
-        files: dict[str, str] = {}
-        return {g for g, p in older.items() if same(p) and vi._verify_reusable_receipt(tree, g, f"receipt:{p}", rev, decls, files)}
+def gather(rev: str, *, require_exact_commit: bool = False, candidate_index: pathlib.Path | None = None,
+           evidence_rev: str | None = None, branch: str | None = None, xtask: pathlib.Path | None = None) -> dict:
+    return candidate_reader(rev, evidence_rev=evidence_rev)(
+        require_exact_commit=require_exact_commit, candidate_index=candidate_index, branch=branch, xtask=xtask)
 
 
-def gather(rev: str, *, require_exact_commit: bool = False, candidate_index: pathlib.Path | None = None) -> dict:
+def candidate_reader(rev: str, *, evidence_rev: str | None = None):
+    """Read immutable Git evidence once for a group of drafts of the same candidate.
+
+    Only the resolved commits are shared. Reopen and check the entire handoff,
+    verifier, receipt store and both CLI reports on every call.
+    """
     vi = index()
-    bundle_dir = view_dir = bodies_dir = history_dir = idx_doc = None
-    if candidate_index is not None:
-        idx_doc = _strict_json_loads(candidate_index.read_text(encoding="utf-8"), str(candidate_index))
-        bundle_dir = candidate_index.parent.resolve()
-        layout = idx_doc.get("layout") or {}
-        view_dir = _safe_bundle_path(str(layout.get("view_rel", "view")), bundle_dir, "view_rel")
-        bodies_dir = _safe_bundle_path(str(layout.get("bodies_rel", "bodies")), bundle_dir, "bodies_rel")
-        history_dir = _safe_bundle_path(str(layout.get("history_rel", "history")), bundle_dir, "history_rel")
-        rev = idx_doc["candidate_rev"] if rev == idx_doc["candidate_rev"] else git("rev-parse", "--verify", rev + "^{commit}").decode().strip()
-        if rev != idx_doc["candidate_rev"]:
-            raise ValueError(f"candidate_index candidate_rev {idx_doc['candidate_rev']} != requested {rev}")
-    else:
-        rev = git("rev-parse", "--verify", rev + "^{commit}").decode().strip()
+    rev = revision(rev)
+    evidence = revision(evidence_rev) if evidence_rev else rev
+    if evidence != rev:
+        git("merge-base", "--is-ancestor", rev, evidence)
+    tracked = _inventory(rev)
+    filed = _inventory(evidence) if evidence != rev else tracked
+
+    # Only explicitly named measurement records can be filed later. A later
+    # checkout never changes the candidate's inputs, issue ledger or policy.
+    def filing(path: str) -> str:
+        if (path.startswith(("docs/delivery/BD-075/", "ledger/journeys/"))
+                or path in {"docs/delivery/G-WEDGE-00-row4.parse.toml", "docs/delivery/BD-069/build_time_record.json"}
+                or (path.endswith("/gate_evidence.json") and not path.startswith("docs/delivery/BD-016/"))):
+            return evidence
+        return rev
+
+    gate_paths = sorted(p for p in filed if re.fullmatch(r"docs/delivery/BD-[^/]+/gate_evidence\.json", p))
+    blobs = _batch_blobs([f"{filing(path)}:{path}" for path in gate_paths])
 
     def at(path: str, r: str = rev) -> bytes:
-        if view_dir is not None and r == rev and (view_dir / path).is_file():
-            return (view_dir / path).read_bytes()
-        return git("show", f"{r}:{path}")
+        key = f"{r}:{path}"
+        if key not in blobs:
+            blobs[key] = git("show", key)
+        return blobs[key]
 
-    toml = lambda path, r=rev: tomllib.loads(at(path, r).decode())
+    def record(path: str) -> bytes:
+        return at(path, filing(path))
+
+    @functools.cache
+    def digest(path: str) -> str:
+        return vi.b3_bytes(record(path))
 
     def source(path: str, commit: str, date: str, **more) -> dict:
-        return {"path": path, "digest": vi.b3_file(ROOT / path), "commit": commit, "date": date[:10], **more}
+        return {"path": path, "digest": digest(path), "commit": commit, "date": date[:10], **more}
 
-    load = lambda path: json.loads((ROOT / path).read_text(encoding="utf-8"))
-    exists = lambda path: (ROOT / path).is_file()
+    def log_lines(path):
+        return [_strict_json_loads(line, path) for line in record(path).decode().splitlines() if line.strip()]
+
+    toml = lambda path, r=rev: tomllib.loads(at(path, r).decode())
+    load = lambda path: _strict_json_loads(record(path).decode(), path)
+    exists = lambda path: path in filed
     asupersync = lambda r: sum(p["name"] == "asupersync" for p in toml("Cargo.lock", r)["package"])
     spec = {r["id"]: r for r in toml("plan/spec/phase_tables.toml")["phase_table"]}["M0"]
     criteria = next(o["rows"] for o in spec["summary_obligations"] if o["gate_id"] == "G-WEDGE-00")[:9]
-    f: dict = {"candidate": rev, "require_exact_commit": require_exact_commit,
+    f: dict = {"candidate": rev, "evidence_rev": evidence, "inventory_problems": [],
                "criteria": [re.sub(r"^Row \d: ", "", c) for c in criteria]}
     f["toolchain"] = toml("rust-toolchain.toml")["toolchain"]["channel"]
 
@@ -901,33 +1176,39 @@ def gather(rev: str, *, require_exact_commit: bool = False, candidate_index: pat
 
     # A run of the whole lane registers every check; `--only` runs are partial and are never a verdict.
     f["locks"] = {rev: asupersync(rev)}
-    own = ROOT / "docs/delivery/BD-075/merge.jsonl"
-    for log in [*sorted((ROOT / "ledger/ci").glob("merge.*.jsonl")), *([own] if own.is_file() else [])]:
-        lines = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines() if x.strip()]
-        stages = {x["stage"]: x["outcome"] for x in lines}
-        ran = lines[0]["git_rev"]
-        if "ci/registry/check-substrate" not in stages or not re.fullmatch("[0-9a-f]{40}", ran):
+    own = "docs/delivery/BD-075/merge.jsonl"
+    merge_lines = None
+    for log in [*sorted(p for p in tracked if re.fullmatch(r"ledger/ci/merge\.[^/]+\.jsonl", p)), *([own] if exists(own) else [])]:
+        try:
+            lines = log_lines(log)
+            ran, stages = _merge_stages(log, lines)
+        except (KeyError, TypeError, ValueError) as error:
+            f["inventory_problems"].append(f"invalid merge log {log}: {error}")
             continue
-        f["locks"][ran] = asupersync(ran)
+        if not isinstance(ran, str) or not re.fullmatch("[0-9a-f]{40}", ran):
+            continue
+        if "ci/registry/check-substrate" in stages:
+            f["locks"][ran] = asupersync(ran)
         if ran == rev and log == own:
-            f["merge"] = source(str(log.relative_to(ROOT)), ran, lines[0]["ts"], stages=stages)
+            f["merge"] = source(log, ran, lines[0]["ts"], stages=stages)
+            merge_lines = lines
 
     path = "docs/delivery/BD-075/tests.json"
     if exists(path):
         t = load(path)
         f["tests"] = source(path, t["commit"], t["date"], outcomes=t["outcomes"])
     path = "docs/delivery/G-WEDGE-00-row4.parse.toml"
-    p = tomllib.loads((ROOT / path).read_text(encoding="utf-8"))
-    v, d = p["value"], p["determinism"]
-    f["parse"] = source(path, p["commit"], p["date"], codes={c: n["count"] for c, n in v["refused_by_code"].items()},
-                        digests=[d["run_digest_run1"], d["run_digest_run2"]], **{k: v[k] for k in ("records", "parsed", "refused", "panicked", "untyped")})
+    p = tomllib.loads(record(path).decode())
+    f["parse"] = source(path, p["commit"], p["date"],
+                        **_parse_evidence(p, toml(PARSE_PIN), digest(PARSE_PIN)))
     path = "docs/delivery/BD-069/build_time_record.json"
     b = load(path)
-    f["build"] = source(path, b["commit"], b["date"], value_ms=b.get("value_ms"))
+    f["build"] = source(path, b["commit"], b["date"], value_ms=b.get("value_ms"), kill_wedge_01=b.get("kill_wedge_01"),
+                        **{key: b[key] for key in ("xtask_drag", "outcome_log", "status") if key in b})
     path = "docs/delivery/BD-192/week2_record.json"
     w = load(path)
-    versions = git("log", "--format=%H", "--", path).decode().split()
-    f["week2"] = source(path, w["commit"], w["date"], kill=w["kill_wedge_01"], versions=[json.loads(at(path, r))["kill_wedge_01"] for r in versions])
+    versions = git("log", "--format=%H", rev, "--", path).decode().split()
+    f["week2"] = source(path, w["commit"], w["date"], kill=w["kill_wedge_01"], versions=[_strict_json_loads(at(path, r), path)["kill_wedge_01"] for r in versions])
 
     path = "docs/delivery/BD-075/loc.json"
     if exists(path):
@@ -936,126 +1217,66 @@ def gather(rev: str, *, require_exact_commit: bool = False, candidate_index: pat
     f["date"] = git("show", "-s", "--format=%cs", rev).decode().strip()
     f["open"] = toml("plan/spec/open_items.toml")["open_item"]
     f["adrs"] = {r["id"]: r["title"] for v in toml("plan/spec/adrs.toml").values() if isinstance(v, list) for r in v}
-    f["receipts"] = {}
-    for r in sorted((ROOT / "ledger/journeys").glob(f"*/*.{rev[:12]}.json")):
-        got = json.loads(r.read_text(encoding="utf-8"))
-        f["receipts"][str(r.relative_to(ROOT / "ledger/journeys"))] = {
-            "crates": got["crates_exercised"], "outputs": [[s["name"], s["owner_crate"], s["outcome"]["kind"], s["claim_colour"]] for s in got["stages"]]}
+    f["receipts"], f["journeys"], folders = {}, {}, {}
+    filed_journeys = {}
 
-    f["journeys"], folders = {}, {}
+    @functools.cache
+    def current_specs(journey):
+        return _journey_specs(rev, folders[journey], vi)
+
     for x in next(v for v in toml("data/journeys/INDEX.toml").values() if isinstance(v, list)):
         folders[x["id"]] = x["dir"]
-    for j in ("J-B-01", "J-B-02"):
-        for r in sorted((ROOT / "ledger/journeys" / j).glob(f"*.{rev[:12]}.json")):
-            got = json.loads(r.read_text(encoding="utf-8"))
-            with tarfile.open(fileobj=io.BytesIO(git("archive", rev, f"data/journeys/{folders[j]}"))) as tar:
-                files = {m.name.removeprefix(f"data/journeys/{folders[j]}/"): tar.extractfile(m).read() for m in tar if m.isfile()}
-            f["journeys"][j] = source(str(r.relative_to(ROOT)), got["git_rev"], git("show", "-s", "--format=%cs", rev).decode().strip(),
-                                      spec_hash=got["spec_hash"], spec_now=spec_hashes(files, vi.b3_bytes), verdict=got["verdict"]["colour"], uncharged=uncharged(got),
-                                      stages={s["name"]: s["outcome"]["kind"] for s in got["stages"]})
+    for path in sorted(p for p in filed if re.fullmatch(r"ledger/journeys/[^/]+/[^/]+\." + rev[:12] + r"\.json", p)):
+        j = path.split("/")[2]
+        if j not in folders:
+            f["inventory_problems"].append(f"unknown journey {j}")
+            continue
+        try:
+            journey_spec = toml(f"data/journeys/{folders[j]}/journey.toml")
+            got = _read_journey(rev, path, record(path), record(path + "l") if exists(path + "l") else b"",
+                                digest(path), journey_spec)
+        except ValueError as error:
+            f["inventory_problems"].append(str(error))
+            continue
+        if merge_lines is not None:
+            filed_journeys[path] = _journey_filing(got, digest(path), current_specs(j))
+        f["receipts"][path.removeprefix("ledger/journeys/")] = {
+            "crates": got["crates_exercised"], "outputs": [[s["name"], s["owner_crate"], s["outcome"]["kind"], s["claim_colour"]] for s in got["stages"]]}
+        if j not in ("J-B-01", "J-B-02"):
+            continue
+        if j in f["journeys"]:
+            f["inventory_problems"].append(f"ambiguous {j} receipts")
+            continue
+        f["journeys"][j] = source(path, got["git_rev"], f["date"],
+                                  spec_hash=got["spec_hash"], spec_now=current_specs(j), verdict=got["verdict"]["colour"],
+                                  uncharged=uncharged(got), stages={s["name"]: s["outcome"]["kind"] for s in got["stages"]})
 
     f["crates"] = [m.split("/")[1] for m in toml("Cargo.toml")["workspace"]["members"] if m.startswith("crates/")]
     m0 = next(r for r in toml("registries/schedule.toml")["row"] if r["id"] == "M0")
     f["scheduled"], f["closed"] = [c["name"] for c in m0["crates"]], m0["closed"]
     recorded = re.search(r"OWNER_RULING_PACKET\.md`\s*\(BLAKE3\s*`([0-9a-f]{64})`,\s*sent\s*(\d{4}-\d\d-\d\d)", at(PLAN).decode())
-    f["packet"] = {"digest": vi.b3_file(ROOT / "docs/delivery/OWNER_RULING_PACKET.md").removeprefix("b3:"), "recorded": recorded[1], "sent": recorded[2]}
+    f["packet"] = {"digest": vi.b3_bytes(at("docs/delivery/OWNER_RULING_PACKET.md")).removeprefix("b3:"), "recorded": recorded[1], "sent": recorded[2]}
     path = "docs/delivery/G-DATA-17.toml"
-    s = tomllib.loads((ROOT / path).read_text(encoding="utf-8"))
+    s = toml(path)
     f["searches"] = {n: s["value"][k]["hits"] for k, n in (("a", "PU series"), ("b", "PCM composites")) if k in s["value"]}
     f["search_record"] = source(path, s["commit"], s["date"])
 
     f["gates"] = {k: source(week1_path, v["commit"], v["date"], planted=v["planted"]["outcome"], honest=v["honest"]["outcome"])
                   for week1_path in ["docs/delivery/BD-016/gate_evidence.json"] for k, v in week1.items()}
-    controls = (ROOT / "docs/delivery/BD-073.closeout.jsonl").read_text(encoding="utf-8")
+    controls = at("docs/delivery/BD-073.closeout.jsonl").decode()
     caught, planned = re.search(r"check controls: (\d+)/(\d+) caught", controls).groups()
     f["gates"]["G-DATA-17"] = f["search_record"] | {"planted": "CAUGHT" if caught == planned else "PASS",
                                                     "honest": "PASS" if "check honest record: pass" in controls else "FAIL"}
-    for e in sorted((ROOT / "docs/delivery").glob("BD-*/gate_evidence.json")):
-        doc = json.loads(e.read_text(encoding="utf-8"))
+    for e in gate_paths:
+        doc = load(e)
         for g in doc.get("gates") or [] if doc.get("schema") == "fchem.gate-arm-record.v1" else []:
-            new = source(str(e.relative_to(ROOT)), doc["commit"], doc["date"], planted=g["planted_outcome"], honest=g["honest_outcome"])
+            new = source(e, doc["commit"], doc["date"], planted=g["planted_outcome"], honest=g["honest_outcome"])
             if g["gate_id"] not in f["gates"] or new["commit"] == rev:
                 f["gates"][g["gate_id"]] = new
-    if candidate_index is not None and view_dir is not None and bodies_dir is not None and history_dir is not None:
-        claims_bytes = (view_dir / "fchem-claims.json").read_bytes()
-        if vi.b3_bytes(vi.project_bytes("fchem-claims.json", claims_bytes)) != idx_doc["digests"]["claims_projection_b3"]:
-            raise ValueError("candidate view fchem-claims.json projection digest does not match candidate_index")
-        registry = _strict_json_loads(claims_bytes.decode("utf-8"), "view/fchem-claims.json")
-        f["claims"] = registry["rows"]
-        decls = vi.parse_gate_inputs(view_dir / vi.GATE_INPUTS_PATH)
-        file_cache: dict[str, str] = {}
-        for g, e in registry["gate_evidence"].items():
-            if not isinstance(e, dict):
-                continue
-            ref = str(e.get("last_run") or "")
-            if g == "G-RUNG-01":
-                comps = e.get("components")
-                comps_bad = (
-                    not isinstance(comps, list)
-                    or len(comps) != len(G_RUNG_01_COMPONENTS)
-                    or sorted(str(c) for c in comps) != sorted(G_RUNG_01_COMPONENTS)
-                )
-                rt = e.get("round_trip") if isinstance(e.get("round_trip"), dict) else {}
-                explicit_fail = (
-                    e.get("outcome") in ("FAIL", "CriterionNotMet")
-                    or e.get("honest_outcome") == "FAIL"
-                    or e.get("planted_outcome") == "PASS"
-                    or rt.get("outcome") in ("FAIL", "CriterionNotMet")
-                    or rt.get("honest_outcome") == "FAIL"
-                    or rt.get("planted_outcome") == "PASS"
-                )
-                if comps_bad or explicit_fail:
-                    why_tag = "INVALID(malformed G-RUNG-01 components)" if comps_bad else "FAIL"
-                    f["gates"][g] = {"path": ref or "G-RUNG-01", "digest": str(e.get("artefact_digest") or ""),
-                                     "commit": str(e.get("commit") or rev), "date": str(e.get("date") or "")[:10],
-                                     "planted": why_tag, "honest": "FAIL", "carried": False}
-                    continue
-                ref = str(rt.get("last_run") or ref)
-                art_dig = rt.get("artefact_digest") or e.get("artefact_digest")
-                date_str = str(rt.get("date") or e.get("date") or "")[:10]
-            else:
-                if (
-                    e.get("outcome") in ("FAIL", "CriterionNotMet")
-                    or e.get("honest_outcome") == "FAIL"
-                    or e.get("planted_outcome") == "PASS"
-                ):
-                    f["gates"][g] = {"path": ref or g, "digest": str(e.get("artefact_digest") or ""),
-                                     "commit": str(e.get("commit") or rev), "date": str(e.get("date") or "")[:10],
-                                     "planted": str(e.get("planted_outcome") or "FAIL"), "honest": "FAIL", "carried": False}
-                    continue
-                art_dig = e.get("artefact_digest")
-                date_str = str(e.get("date") or "")[:10]
-            if not ref:
-                continue
-            rc, actual_b3, resolved_ref, is_carried, err = _verify_bound_receipt(
-                vi=vi,
-                gate_id=g,
-                ref=ref,
-                expected_artefact_digest=art_dig,
-                rev=rev,
-                require_exact_commit=require_exact_commit,
-                view_dir=view_dir,
-                bodies_dir=bodies_dir,
-                history_dir=history_dir,
-                decls=decls,
-                file_cache=file_cache,
-            )
-            if err is not None:
-                f["gates"][g] = {"path": resolved_ref or ref, "digest": actual_b3 or "", "commit": rev,
-                                 "date": date_str, "planted": f"INVALID({err})", "honest": "FAIL", "carried": False}
-            elif rc is not None:
-                f["gates"][g] = {"path": resolved_ref, "digest": actual_b3, "commit": rc["revision"],
-                                 "date": date_str, "planted": rc["outcomes"]["planted"],
-                                 "honest": rc["outcomes"]["honest"], "carried": is_carried}
-    else:
-        registry = load("fchem-claims.json")
-        f["claims"] = registry["rows"]
-        refs = {g: ref for g, e in registry["gate_evidence"].items() if (ref := str(e.get("last_run") or "").removeprefix("receipt:")) and exists(ref)}
-        reused = set() if require_exact_commit else carried(vi, rev, refs)
-        for g, ref in refs.items():
-            got = load(ref)
-            f["gates"][g] = source(ref, got["revision"], registry["gate_evidence"][g]["date"], planted=got["outcomes"]["planted"],
-                                   honest=got["outcomes"]["honest"], carried=g in reused)
+    keys = {f"G-VV-{c}" for c in CG}
+    # Never let a raw arm record stand in for one of the 30 verified inputs.
+    for name in keys | {"G-RUNG-01"}:
+        f["gates"].pop(name, None)
     spec_gates = toml("plan/spec/gates.toml")["gate"]
     f["due"] = [g["id"] for g in spec_gates if re.match(r"M0\b|Commit 1\b|Week 1\b", g["phase"]) or re.search(r"from M0\b", g["phase"])]
     staging = toml("crates/fchem-vv/registers/g_vv_staging.toml")
@@ -1067,17 +1288,18 @@ def gather(rev: str, *, require_exact_commit: bool = False, candidate_index: pat
             f["pd"].setdefault("G-VV-" + gate.removeprefix("G-VV-"), []).extend(int(n) for n in re.findall(r"PD-(\d+)", json.dumps(x)))
     f["kills"] = {k["id"]: k for k in toml("plan/spec/kills.toml")["kill"] if k["id"] in KILLS}
 
-    beads = [json.loads(x) for x in (ROOT / ".beads/issues.jsonl").read_text(encoding="utf-8").splitlines() if x.strip()]
+    beads = log_lines(".beads/issues.jsonl")
     epics = {m[1]: r for r in beads if r["issue_type"] == "epic" and (m := re.match(r"BD-(\d{3})\b(?!\.)", r["title"]))}
     f["blockers"] = {b: {"status": epics[b]["status"], "reason": epics[b].get("close_reason")} for b in BLOCKERS if b in epics}
     # BD-123 records the month-3 branch; its ADR names the state.
     state = re.search(r"§34\.2 state \d", at("docs/adr/ADR-128-pu-series-scope.md").decode())[0]
     f["branch"] = f"ADR-128, {state}" if epics["123"]["status"] == "closed" else ""
     f["owners"] = {f"BD-{b}": r["status"] for b, r in epics.items()}
-    f["files"] = set(git("ls-files", "docs/delivery").decode().splitlines())
-    f["files"] |= {str(pathlib.PurePosixPath(p).parent) for p in f["files"]} | {str(pathlib.PurePosixPath(p).parent) + "/" for p in f["files"]}
-    isa = dict(re.findall(r"^\| (arm|owner|date|acquisition) \| (.+?) \|$", (ROOT / "docs/delivery/SINGLE_ISA_BRANCH.md").read_text(encoding="utf-8"), re.M))
-    build = tomllib.loads((ROOT / "docs/delivery/BD-003.07/g_sub_100_build_arm.toml").read_text(encoding="utf-8"))
+    # A later filing can support an already recorded closure, never close an
+    # issue on the candidate's behalf. Ignore the working index entirely.
+    f["files"] = delivery_files(evidence)
+    isa = dict(re.findall(r"^\| (arm|owner|date|acquisition) \| (.+?) \|$", at("docs/delivery/SINGLE_ISA_BRANCH.md").decode(), re.M))
+    build = toml("docs/delivery/BD-003.07/g_sub_100_build_arm.toml")
     f["build_arm"] = build["status"]
     f["deferrals"] = [
         {"arm": "G-SUB-100, build arm", "owner": "operator (OPEN-SUB-100), BD-606", "date": "M1", "acquisition": build["acquisition"]},
@@ -1086,7 +1308,48 @@ def gather(rev: str, *, require_exact_commit: bool = False, candidate_index: pat
         {"arm": "G-SUB-08, process half; G-SUB-09", "owner": "BD-183, BD-606, BD-607", "date": "M1",
          "acquisition": "a child-process watchdog and a qualified host class (§42.6, §46.3)"},
     ]
-    return f
+    base = f
+    report = runpy.run_path(str(HERE / "gate_report.py"))
+    commit_inputs = report["CommitInputs"](vi, git, rev)
+    mc = index("merge_coverage")
+
+    @functools.cache
+    def merge_inputs():
+        return digest(mc.REGISTRY), mc.schedule(toml)
+
+    def read(*, require_exact_commit: bool = False, candidate_index: pathlib.Path | None = None,
+             branch: str | None = None, xtask: pathlib.Path | None = None) -> dict:
+        f = copy.deepcopy(base)
+        f["require_exact_commit"] = require_exact_commit
+        try:
+            checked = report["verify"](vi, git, rev, candidate_index, branch, require_exact_commit,
+                                       keys, G_RUNG_01_COMPONENTS, xtask, source=commit_inputs)
+        except report["ERRORS"] as error:
+            # No fallback to last_run, date, an outer PASS, or a second digest implementation.
+            why = "M0 verification unavailable: " + report["_brief"](error)
+            disposition = MISS if isinstance(error, ValueError) else PENDING
+            checked = {"error": why, "rung": disposition, "leaves": {}, "problems": [why]}
+            f["claims"] = load("fchem-claims.json")["rows"]
+        else:
+            f["claims"] = checked["registry"]["rows"]
+            f["gates"].update(checked["gates"])
+            f["require_exact_commit"] = checked["exact"]
+        f["verification"] = checked
+        if merge_lines is not None:
+            # A broken receipt handoff cannot hide a lane failure. Conversely,
+            # an unavailable inventory cannot erase independent gate results.
+            try:
+                registry_b3, planned = merge_inputs()
+                binary = xtask or report["_bindings"]().DEFAULT_XTASK_BIN
+                inv = mc.inventory(binary, registry_b3, vi, _strict_json_loads, _clean_git_env(), checked.get("verifier"))
+                coverage = mc.reconcile(inv, rev, merge_lines, planned, receipts=filed_journeys)
+            except report["ERRORS"] as error:
+                coverage = {"error": "merge inventory unavailable: " + report["_brief"](error),
+                            "candidate": rev, "outcome": "Unavailable", "complete": False}
+            f["merge"]["coverage"] = coverage | {"log_b3": f["merge"]["digest"]}
+        return f
+
+    return read
 
 
 # ---- planted mistakes --------------------------------------------------------------------------------------------------
@@ -1101,9 +1364,12 @@ def honest() -> dict:
     return {
         "candidate": rev, "criteria": ["on nightly-2026-08-31", *(f"criterion {n}" for n in range(2, 10))],
         "toolchain": "nightly-2026-08-31", "week1": src("w1", outcome="PASS", toolchain="nightly-2026-08-31"),
-        "pins": {"week1": [1], "now": [1]}, "locks": {rev: 1}, "merge": src("m", stages=stages),
+        "pins": {"week1": [1], "now": [1]}, "locks": {rev: 1},
+        "merge": src("m", stages=stages, coverage=dict(candidate=rev, log_b3="b3:" + "0" * 64,
+                                                       outcome="PASS", complete=True, filed=True)),
         "tests": src("t", outcomes={n: "ok" for n in NAMED_TESTS}),
-        "parse": src("p", codes={}, digests=["d", "d"], records=100, parsed=100, refused=0, panicked=0, untyped=0),
+        "parse": src("p", codes={}, digests=["d"*64]*2, records=PARSE_ROWS, parsed=PARSE_ROWS,
+                     refused=0, panicked=0, untyped=0),
         "build": src("b", value_ms=60_000), "week2": src("w2", kill=week, versions=[copy.deepcopy(week)]), "build_arm": "Unavailable",
         "journeys": {"J-B-01": receipt("j1"), "J-B-02": receipt("j2")},
         "crates": ["a", "b"], "scheduled": ["a", "b"], "closed": "yes",
@@ -1166,11 +1432,17 @@ def self_test() -> int:
     case("a replay that was skipped", lambda f: f["tests"]["outcomes"].update({ROUND_TRIP[0]: "ignored"}), "row 3: did not run")
     # row 4
     row = lambda n: lambda f: rows(f)[n - 1]
-    miss = lambda codes, **m: lambda f: f["parse"].update({"parsed": 99, "refused": 1, "codes": codes} | m)
-    case("99 % parsed, the rest refused by type", miss({"FCHEM-IO-X": 1}), None, row(4), (MISS, "Continue", True))
+    miss = lambda codes, **m: lambda f: f["parse"].update({"parsed": PARSE_ROWS - 1, "refused": 1, "codes": codes} | m)
+    case("one typed refusal in the full file", miss({"FCHEM-IO-X": 1}), None, row(4), (MISS, "Continue", True))
+    for total in (0, 7239, PARSE_ROWS + 1):
+        case(f"wrong denominator {total}", both(put("parse/records", total), put("parse/parsed", total)),
+             "row 4: expected nonnegative")
+    case("negative number refused", miss({"FCHEM-IO-X": -1}, refused=-1, parsed=PARSE_ROWS + 1),
+         "row 4: expected nonnegative")
+    case("blank comparison", put("parse/digests", ["", ""]), "row 4: expected two complete")
     case("a refusal with no type", miss({}, untyped=1), "row 4: a structure")
     case("a refusal with another type", miss({"FCHEM-ID-X": 1}), "row 4: a structure")
-    case("two parse runs that differ", put("parse/digests", ["d", "e"]), "row 4: the two runs differ")
+    case("two parse runs that differ", put("parse/digests", ["d"*64, "e"*64]), "row 4: the two runs differ")
     case("a panic", put("parse/panicked", 1), "row 4: a panic")
     # row 5 and KILL-WEDGE-01
     kill = lambda k: lambda f: kill_line(f, k)
@@ -1180,6 +1452,25 @@ def self_test() -> int:
     case("91 s", put("build/value_ms", 91_000), None, row(5), (MISS, "Stop", True))
     case("91 s fires the kill", put("build/value_ms", 91_000), None, kill("KILL-WEDGE-01"), (MISS, "Stop", True))
     case("no build time", put("build/value_ms", None), "row 5: the build record holds no value")
+    for invalid in (True, -1, 1.5, 2**64):
+        case(f"invalid build milliseconds {invalid}", put("build/value_ms", invalid), "row 5: value_ms")
+    drag = dict(full_workspace_ms=95_000, exclude_xtask_ms=35_000, xtask_delta_ms=60_000)
+    timing = put("build/xtask_drag", drag)
+    case("exclude xtask reported as full", both(timing, put("build/value_ms", 35_000)), "row 5: value_ms differs",
+         kill("KILL-WEDGE-01"), (PENDING, "Continue", False))
+    full = both(timing, put("build/value_ms", 95_000))
+    case("full timing fires the kill", full, None, kill("KILL-WEDGE-01"), (MISS, "Stop", True))
+    case("wrong drag", both(full, put("build/xtask_drag", drag | {"xtask_delta_ms": 0})), "row 5: xtask_delta_ms")
+    case("no full timing", both(full, put("build/xtask_drag", {})), "row 5: invalid xtask_drag")
+    case("wrong build outcome", both(full, put("build/outcome_log", "PASS")), "row 5: outcome_log")
+    outcome = dict(kill_id="KILL-WEDGE-01", band="MEASURED-MISS", fired=True, test_disposition=MISS,
+                   scientific_conclusion="Inconclusive", portfolio_action="Stop", fallback=AMENDED_FALLBACK)
+    case("honest build outcome", both(full, put("build/kill_wedge_01", outcome)), None, row(5), (MISS, "Stop", True))
+    case("kill suppressed", both(full, put("build/kill_wedge_01", outcome | {"fired": False})), "row 5: KILL-WEDGE-01")
+    case("missing fallback", both(full, put("build/kill_wedge_01", outcome | {"fallback": None})), "without its amended fallback")
+    met = outcome | dict(band="TARGET-MET", test_disposition=MET, fired=False, portfolio_action="Continue")
+    case("unfired build with fallback", put("build/kill_wedge_01", met), "did not fire but records a fallback")
+    case("merged build status", put("build/status", "PASS"), "merges the three status fields")
     fired = lambda **m: {"fired": True, "scientific_conclusion": "Inconclusive", "portfolio_action": "Stop"} | m
     week = lambda k: both(put("week2/kill", k), put("week2/versions", [copy.deepcopy(k)]))
     unmeasured = fired(kill_kind="UNMEASURED-KILLED", test_disposition="Unavailable")
@@ -1325,24 +1616,33 @@ def self_test() -> int:
     case("no code sizes", put("loc", None), "phase review: no loc evidence")
     case("old code sizes", put("loc/commit", old), "phase review: docs/delivery/l is bound to")
 
-    # a receipt's resource record
-    def charged(**m) -> dict:
-        whole = {"contract": {"lineage": "b3:s"}, "charges": {c: {"value": 0} for c in CURRENCIES}, "attempts": [{"stage": "a"}, {"stage": "a"}]}
-        return {"spec_hash": "s", "stages": [{"name": "a", "attempts": 2}], "resources": whole | m}
-
-    same("a complete record", uncharged(charged()), "")
+    # Use the accounting from a recorded run as a control, never as candidate evidence.
+    fixture = ROOT / "ledger/journeys/J-A-01" / (
+        "0574049214ba0aa44f2fbd0db90e9b1b02d991e42829a4777dc00dfe9a515a93.known-answer.e9bd4caca70f.json")
+    charged = json.loads(fixture.read_text(encoding="utf-8"))
+    same("a complete record", uncharged(charged), "")
     same("no record", uncharged({"spec_hash": "s", "stages": []}), "no ResourceContract")
-    same("another lineage", uncharged(charged(contract={"lineage": "b3:t"})), "charged to another lineage than its spec_hash")
-    for c in CURRENCIES:
-        same(f"no {c}", uncharged(charged(charges={k: {"value": 0} for k in CURRENCIES if k != c})), f"no charge for {c}")
-    same("an uncharged retry", uncharged(charged(attempts=[{"stage": "a"}])), "attempts not charged in a")
+    for path, value in [
+        ("resources/contract/lineage", "b3:" + "0" * 64),
+        ("resources/attempts", charged["resources"]["attempts"][:-1]),
+        ("budget_used/wall_ms", charged["budget_used"]["wall_ms"] + 1),
+        ("budget_used/retries_charged", False),
+        *((f"resources/charges/{currency}", ...) for currency in CURRENCIES),
+    ]:
+        changed = copy.deepcopy(charged)
+        put(path, value)(changed)
+        problem = uncharged(changed)
+        if path.startswith("resources/charges/") or path == "budget_used/wall_ms":
+            same(f"diagnoses {path}", path.rsplit("/", 1)[1] in problem, True)
+        case(f"incorrect {path}", put("journeys/J-B-01/uncharged", problem),
+             "interop check 3: the J-B-01 receipt: invalid resource accounting")
 
     # the text: only what the evidence gives is accepted
     f = honest()
     miss({"FCHEM-IO-X": 1})(f)
     text = render(f)
     same("a fallback is not written as a pass", re.findall(r"^\| 4 .*", text, re.M)[0].count(MET), 0)
-    same("it says which fallback", "target miss recorded: 99.0% parsed" in text, True)
+    same("it says which fallback", "target miss recorded: 99.99% parsed" in text, True)
     same("three status fields on every row", all(r.count("Inconclusive") == 1 for r in re.findall(r"^\| \d \| (?!complete|not).*", text, re.M)), True)
     same("the committed text", verdict(f, text), 0)
     same("a miss retyped as a pass", verdict(f, text.replace(MISS, MET)), 1)
@@ -1383,11 +1683,34 @@ def self_test() -> int:
     same("a report cut short", refused(log.removesuffix(end("ok", 1))), True)
     same("two runs in one log", refused(log + docs + log), True)
     parse = "     Running tests/polymetrix_full.rs (target/debug/deps/polymetrix_full-0123456789abcdef)\nrunning 1 test\n"
-    line = '{"stage":"g-wedge-00-row4-compare","inputs":{"file":"b3:0","run1":"b3:aa","run2":"b3:aa"},"outcome":"PASS"}\n'
+    scope = dict(bead="BD-039.05", crate="fchem-polymer", outcome="PASS")
+    file_b3, run_b3 = "b3:" + PARSE_FILE, "b3:" + "a"*64
+    summary = dict(scope, stage="g-wedge-00-row4-summary", inputs={"file": file_b3},
+                   target="met", shortfall=0, typed_count=f"PASS: {PARSE_ROWS} parsed + 0 refused = {PARSE_ROWS}",
+                   records=PARSE_ROWS, parsed=PARSE_ROWS, refused=0, panicked=0, untyped=0,
+                   refused_by_code={}, run_digest=run_b3, parse_floor_met=True)
+    a = dict(summary, run="one", log_blake3="b3:" + "1"*64)
+    b = dict(summary, run="two", log_blake3="b3:" + "2"*64)
+    compare = dict(scope, stage="g-wedge-00-row4-compare", run1=a["run"], run2=b["run"],
+                   inputs=dict(file=file_b3, run1=run_b3, run2=run_b3), first_differing_index=None,
+                   run1_log_blake3=a["log_blake3"], run2_log_blake3=b["log_blake3"])
     done = "test polymetrix_full_set_two_runs ... ok\n" + end("ok", 1)
-    same("the parse test with its data", cargo_outcomes(parse + line + done)[PARSE], "ok")
-    same("the parse test without its data", cargo_outcomes(parse + done)[PARSE] == "ok", False)
-    same("two parse runs that differ", cargo_outcomes(parse + line.replace('run2":"b3:aa', 'run2":"b3:ab') + done)[PARSE] == "ok", False)
+    def qualified(*lines):
+        body = "".join(json.dumps(r) + "\n" for r in lines)
+        return cargo_outcomes(parse + body + done)[PARSE] == "ok"
+
+    same("the parse test with its data", qualified(a, b, compare), True)
+    same("the parse test without its data", qualified(), False)
+    same("two parse runs that differ", qualified(a, b, dict(compare, inputs=dict(compare["inputs"], run2="b3:"+"3"*64))), False)
+    same("missing first run", qualified(b, compare), False)
+    same("wrong input", qualified(a, dict(b, inputs={"file": run_b3}), compare), False)
+    same("shortened second run", qualified(a, dict(b, records=1, parsed=1), compare), False)
+    same("two comparison lines", qualified(a, b, compare, compare), False)
+    same("inconsistent typed count", qualified(a, dict(b, typed_count="FAIL"), compare), False)
+    other = parse.replace("polymetrix_full", "different_binary")
+    foreign = other + "".join(json.dumps(r) + "\n" for r in (a, b, compare)) + done
+    same("comparison from another binary", cargo_outcomes(foreign + parse + done)[PARSE] == "ok", False)
+    same("reused log", qualified(a, b, dict(compare, run2_log_blake3=a["log_blake3"])), False)
     same("a deadline that names a phase", dated("M1; closed_by: ADR-001"), "M1 (months 2–6); closed_by: ADR-001")
     same("a deadline that names the first phase", dated("M0"), "M0 (months 0–2)")
     same("a deadline that states its month", dated("Month 12 (M2 exit)"), "Month 12 (M2 exit)")
@@ -1416,52 +1739,57 @@ def verdict(f: dict, text: str) -> int:
     return 3 if reasons(f) else 0
 
 
+def _review_command(action, rest):
+    parser = argparse.ArgumentParser(prog=f"exit_record.py {action}")
+    if action == "draft":
+        parser.add_argument("rev")
+        parser.add_argument("--json", action="store_true")
+    parser.add_argument("--candidate-index", type=pathlib.Path)
+    parser.add_argument("--evidence-rev")
+    parser.add_argument("--branch", choices=("single-isa", "dual-isa"))
+    parser.add_argument("--xtask-bin", type=pathlib.Path)
+    parser.add_argument("--require-exact-commit", action="store_true")
+    args = parser.parse_args(rest)
+    evidence = args.evidence_rev
+    if action == "draft":
+        rev = args.rev
+    else:
+        text = (ROOT / RECORD).read_text(encoding="utf-8")
+        candidate = re.search(r"Candidate `([0-9a-f]{40})`", text)
+        if not candidate:
+            raise ValueError("missing candidate revision in exit record")
+        rev = candidate[1]
+        if not evidence:
+            bound = re.search(r"Evidence revision `([0-9a-f]{40})`", text)
+            evidence = bound[1] if bound else git("log", "-1", "--format=%H", "--", RECORD).decode().strip()
+    f = gather(rev, require_exact_commit=args.require_exact_commit, candidate_index=args.candidate_index,
+               evidence_rev=evidence, branch=args.branch, xtask=args.xtask_bin)
+    if action == "draft":
+        print(json.dumps(draft_json(f), sort_keys=True) if args.json else render(f))
+        return 3 if reasons(f) else 0
+    if action == "log":
+        lines = list(open_log(f, text))
+        print("\n".join(json.dumps(x, ensure_ascii=False) for x in lines))
+        return 0 if all(x["outcome"] == "PASS" for x in lines) else 1
+    got = verdict(f, text.removesuffix("\n"))
+    print({0: "the exit holds", 1: f"{RECORD} is not what the evidence gives", 3: "the exit is blocked:"}[got])
+    if got == 3:
+        print("\n".join(f"  {r}" for r in reasons(f)))
+    if got == 1 and "error" in f["verification"]:
+        print(f["verification"]["error"], file=sys.stderr)
+    return got
+
+
 def main() -> int:
     match sys.argv[1:]:
         case ["--test"]:
             return self_test()
-        case ["draft", *rest] if rest:
-            rev = None
-            req_exact = False
-            cand_idx = None
-            i = 0
-            while i < len(rest):
-                tok = rest[i]
-                if tok == "--require-exact-commit":
-                    req_exact = True
-                    i += 1
-                elif tok == "--candidate-index" and i + 1 < len(rest):
-                    cand_idx = pathlib.Path(rest[i + 1])
-                    i += 2
-                elif not tok.startswith("-") and rev is None:
-                    rev = tok
-                    i += 1
-                else:
-                    print(__doc__)
-                    return 2
-            if rev is None:
-                print(__doc__)
-                return 2
-            f = gather(rev, require_exact_commit=req_exact, candidate_index=cand_idx)
-            print(render(f))
-            return 3 if reasons(f) else 0
-        case ["check"]:
-            text = (ROOT / RECORD).read_text(encoding="utf-8")
-            got = verdict(f := gather(re.search(r"Candidate `([0-9a-f]{40})`", text)[1]), text.removesuffix("\n"))
-            print({0: "the exit holds", 1: f"{RECORD} is not what the evidence gives", 3: "the exit is blocked:"}[got])
-            print("\n".join(f"  {r}" for r in reasons(f)) if got == 3 else "", end="\n" if got == 3 else "")
-            return got
-        case ["check", "--require-exact-commit"]:
-            text = (ROOT / RECORD).read_text(encoding="utf-8")
-            got = verdict(f := gather(re.search(r"Candidate `([0-9a-f]{40})`", text)[1], require_exact_commit=True), text.removesuffix("\n"))
-            print({0: "the exit holds", 1: f"{RECORD} is not what the evidence gives", 3: "the exit is blocked:"}[got])
-            print("\n".join(f"  {r}" for r in reasons(f)) if got == 3 else "", end="\n" if got == 3 else "")
-            return got
-        case ["log"]:
-            text = (ROOT / RECORD).read_text(encoding="utf-8")
-            lines = list(open_log(gather(re.search(r"Candidate `([0-9a-f]{40})`", text)[1]), text))
-            print("\n".join(json.dumps(x, ensure_ascii=False) for x in lines))
-            return 0 if all(x["outcome"] == "PASS" for x in lines) else 1
+        case ["draft" | "check" | "log" as action, *rest]:
+            try:
+                return _review_command(action, rest)
+            except (OSError, KeyError, IndexError, ValueError, TypeError, RuntimeError, subprocess.SubprocessError) as error:
+                print("exit_record: " + " ".join(str(error).split())[:350], file=sys.stderr)
+                return 1
         case ["tests", rev, *logs] if logs:
             vi, seen, taken = index(), {}, []
             for p in map(pathlib.Path, logs):

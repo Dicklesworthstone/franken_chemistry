@@ -149,6 +149,7 @@ def b3_bytes(data: bytes) -> str:
         input=data,
         capture_output=True,
         check=True,
+        timeout=120,
     )
     return "b3:" + proc.stdout.decode("ascii").strip()
 
@@ -157,7 +158,7 @@ def b3_file(path: pathlib.Path) -> str:
     bin_path = _b3_bin()
     if bin_path is None:
         return "b3:" + _b3_pure_hex(path.read_bytes())
-    out = subprocess.check_output([bin_path, "--no-names", str(path)], text=True)
+    out = subprocess.check_output([bin_path, "--no-names", str(path)], text=True, timeout=120)
     return "b3:" + out.strip()
 
 
@@ -329,6 +330,7 @@ def _batch_b3_files(repo_root: pathlib.Path, rel_paths: list[str], cache: dict[s
         out = subprocess.check_output(
             [bin_path, "--no-names", *[str(repo_root / r) for r in chunk]],
             text=True,
+            timeout=120,
         )
         hashes = [line.strip() for line in out.splitlines() if line.strip()]
         if len(hashes) != len(chunk):
@@ -337,48 +339,85 @@ def _batch_b3_files(repo_root: pathlib.Path, rel_paths: list[str], cache: dict[s
             cache[r] = "b3:" + h
 
 
+class InputSnapshot:
+    """Files shared by declarations in ONE immutable export and one verification.
+
+    A new verification must construct a fresh snapshot. The dependency
+    graph and include paths are properties of the export. Coverage,
+    environment and receipt checks still apply to each declaration.
+    """
+
+    def __init__(self, root: pathlib.Path, file_cache: dict[str, str] | None = None):
+        self.root = root
+        self.hashes = file_cache if file_cache is not None else {}
+        self.paths: dict[str, list[str]] = {}
+        self.groups: dict[bytes, str] = {}
+        self.includes: dict[str, set[str]] = {}
+        self.graph = None
+
+    def _paths(self, rel: str) -> list[str]:
+        if rel in self.paths:
+            return self.paths[rel]
+        p = self.root / rel.rstrip("/")
+        if rel.endswith("/") and p.is_dir():
+            files = sorted(q.relative_to(self.root).as_posix() for q in p.rglob("*") if q.is_file())
+        elif not rel.endswith("/") and p.is_file():
+            files = [rel]
+        else:
+            raise FileNotFoundError(f"declared input {rel} does not resolve")
+        self.paths[rel] = [f for f in files if "receipts" not in f.split("/")]
+        return self.paths[rel]
+
+    def digests(self, decl: dict) -> dict[str, str]:
+        expanded = [(role, self._paths(rel)) for role, rel in decl["inputs"]]
+        _batch_b3_files(self.root, sorted({f for _, files in expanded for f in files}), self.hashes)
+        lines = {g: set() for g in GROUPS}
+        for role, files in expanded:
+            lines[ROLE_TO_GROUP[role]].update(f"{role}\t{f}\t{self.hashes[f]}" for f in files)
+        out = {}
+        for group, entries in lines.items():
+            # Intern only byte-identical group inputs, including the version,
+            # group name and each role, path and digest in canonical order.
+            data = (f"{DIGEST_VERSION}\n{group}\n" + "\n".join(sorted(entries)) + "\n").encode("utf-8")
+            if data not in self.groups:
+                self.groups[data] = b3_bytes(data)
+            out[group] = self.groups[data]
+        return out
+
+    def undeclared(self, decl: dict) -> set[str]:
+        if self.graph is None:
+            self.graph = _workspace_graph(self.root)
+        dirs, deps = self.graph
+        sources = [p for role, p in decl["inputs"] if role == "source"]
+        queue = [n for n, d in dirs.items() if any(p.startswith(d) or (p.endswith("/") and d.startswith(p)) for p in sources)]
+        compiled: set[str] = set()
+        while queue:
+            name = queue.pop()
+            if name in dirs and name not in compiled:
+                compiled.add(name)
+                queue += deps[name]
+        missing: set[str] = set()
+        for d in (dirs[n] for n in compiled):
+            if not any(p.endswith("/") and d.startswith(p) for _, p in decl["inputs"]):
+                missing.add(d)
+            if d not in self.includes:
+                self.includes[d] = _external_paths(self.root, d)
+            for rel in self.includes[d]:
+                if not _covers(decl, rel) and (self.root / rel).is_file():
+                    missing.add(rel)
+        return missing
+
+
 def compute_exec_digests(
     repo_root: pathlib.Path,
     decl: dict,
     file_cache: dict[str, str] | None = None,
 ) -> dict[str, str]:
     """Bit-identical Python mirror of `xtask/src/check_chem_claims/receipts.rs::compute_digests`."""
-    cache = file_cache if file_cache is not None else {}
-    expanded: list[tuple[str, str, list[str]]] = []
-    all_files: list[str] = []
-    for role, rel in decl["inputs"]:
-        group = ROLE_TO_GROUP[role]
-        p = repo_root / rel.rstrip("/")
-        if rel.endswith("/"):
-            if not p.is_dir():
-                raise FileNotFoundError(f"declared input {rel} does not resolve")
-            files = sorted(
-                q.relative_to(repo_root).as_posix()
-                for q in p.rglob("*")
-                if q.is_file()
-            )
-        elif p.is_file():
-            files = [rel]
-        else:
-            raise FileNotFoundError(f"declared input {rel} does not resolve")
-        kept = [f for f in files if "receipts" not in f.split("/")]
-        expanded.append((group, role, kept))
-        all_files.extend(kept)
-    _batch_b3_files(repo_root, sorted(set(all_files)), cache)
-    lines_by_group: dict[str, list[str]] = {g: [] for g in GROUPS}
-    for group, role, kept in expanded:
-        for f in kept:
-            lines_by_group[group].append(f"{role}\t{f}\t{cache[f]}")
-    out = {}
-    for g in GROUPS:
-        uniq = sorted(set(lines_by_group[g]))
-        payload = f"{DIGEST_VERSION}\n{g}\n" + "\n".join(uniq) + "\n"
-        out[g] = b3_bytes(payload.encode("utf-8"))
-    return out
+    return InputSnapshot(repo_root, file_cache).digests(decl)
 
 
-def undeclared_build_inputs(repo_root: pathlib.Path, decl: dict) -> set[str]:
-    """What the gate compiles but does not declare; twin of `check_gates::exec_inputs::undeclared_build_inputs`."""
+def _workspace_graph(repo_root: pathlib.Path):
     load = lambda p: tomllib.loads((repo_root / p / "Cargo.toml").read_text(encoding="utf-8"))
     root = load(".")
     ws_deps = root["workspace"].get("dependencies", {})
@@ -394,44 +433,42 @@ def undeclared_build_inputs(repo_root: pathlib.Path, decl: dict) -> set[str]:
                     if isinstance(spec, dict) and spec.get("workspace") is True:
                         spec = {**(ws_deps[key] if isinstance(ws_deps[key], dict) else {}), **spec}
                     deps[name].add(spec.get("package", key) if isinstance(spec, dict) else key)
-    sources = [p for role, p in decl["inputs"] if role == "source"]
-    queue = [n for n, d in dirs.items() if any(p.startswith(d) or (p.endswith("/") and d.startswith(p)) for p in sources)]
-    compiled: set[str] = set()
-    while queue:
-        name = queue.pop()
-        if name in dirs and name not in compiled:
-            compiled.add(name)
-            queue += deps[name]
-    missing: set[str] = set()
-    for d in (dirs[n] for n in compiled):
-        if not any(p.endswith("/") and d.startswith(p) for _, p in decl["inputs"]):
-            missing.add(d)
-        for f in sorted((repo_root / d).rglob("*.rs")):
-            text = f.read_text(encoding="utf-8")
-            for m in re.finditer(r"include!|include_str!|include_bytes!|#\[path", text):
-                literals = text[m.start():].split('"', 4)[1::2]
-                manifest_relative = literals[:1] == ["CARGO_MANIFEST_DIR"]
-                if len(literals) <= manifest_relative:
-                    continue
-                base = repo_root / d if manifest_relative else f.parent
-                target = pathlib.Path(os.path.normpath(f"{base}/{literals[manifest_relative].lstrip('/')}"))
-                # Match Rust's filter order. A marker in prose can capture pages of
-                # unrelated text. Only probe a path if it could be an undeclared input.
-                if not target.is_relative_to(repo_root):
-                    continue
-                rel = target.relative_to(repo_root).as_posix()
-                if not rel.startswith(d) and not _covers(decl, rel) and target.is_file():
-                    missing.add(rel)
-    return missing
+    return dirs, deps
+
+
+def _external_paths(repo_root: pathlib.Path, d: str) -> set[str]:
+    paths = set()
+    for f in sorted((repo_root / d).rglob("*.rs")):
+        text = f.read_text(encoding="utf-8")
+        for m in re.finditer(r"include!|include_str!|include_bytes!|#\[path", text):
+            literals = text[m.start():].split('"', 4)[1::2]
+            manifest_relative = literals[:1] == ["CARGO_MANIFEST_DIR"]
+            if len(literals) <= manifest_relative:
+                continue
+            base = repo_root / d if manifest_relative else f.parent
+            target = pathlib.Path(os.path.normpath(f"{base}/{literals[manifest_relative].lstrip('/')}"))
+            # Match Rust's filter order. A marker in prose can capture pages of
+            # unrelated text. Only probe a path if it could be an undeclared input.
+            if not target.is_relative_to(repo_root):
+                continue
+            rel = target.relative_to(repo_root).as_posix()
+            if not rel.startswith(d):
+                paths.add(rel)
+    return paths
+
+
+def undeclared_build_inputs(repo_root: pathlib.Path, decl: dict) -> set[str]:
+    """What the gate compiles but does not declare; twin of `check_gates::exec_inputs::undeclared_build_inputs`."""
+    return InputSnapshot(repo_root).undeclared(decl)
 
 
 def dump_exec_inputs(repo_root: pathlib.Path) -> dict:
     decls = parse_gate_inputs(repo_root / GATE_INPUTS_PATH)
-    cache: dict[str, str] = {}
+    snapshot = InputSnapshot(repo_root)
     gates = {}
     for gid in sorted(decls.keys()):
         gates[gid] = {
-            "digests": compute_exec_digests(repo_root, decls[gid], file_cache=cache),
+            "digests": snapshot.digests(decls[gid]),
             "env": {k: decls[gid]["env"][k] for k in sorted(decls[gid]["env"].keys())},
         }
     return {
@@ -478,6 +515,7 @@ def _verify_reusable_receipt(
             ["git", "-C", str(repo_root), "merge-base", "--is-ancestor", rc["revision"], expected_commit],
             capture_output=True,
             check=False,
+            timeout=120,
         )
         if res.returncode != 0:
             return False
@@ -621,7 +659,7 @@ def verify_index(
 class TestDeliveryIndexArms(unittest.TestCase):
     def _make_scratch(self):
         td = pathlib.Path(tempfile.mkdtemp(prefix="fchem_bd074_01_"))
-        self.addCleanup(lambda: shutil.rmtree(td, ignore_errors=True))
+        # Keep the small synthetic fixtures in the caller's scratch directory for inspection.
         (td / "docs/delivery/records").mkdir(parents=True)
         art = td / "docs/delivery/sample_artefact.json"
         art.write_text('{"ok":true}\n')
@@ -749,9 +787,24 @@ class TestDeliveryIndexArms(unittest.TestCase):
         for name in expected:
             (td / name).write_bytes(b"")
         decl = {"inputs": [("source", "crates/demo/")], "env": {}}
+        snapshot = InputSnapshot(td)
+        self.assertEqual(snapshot.undeclared(decl), expected)
+        before = snapshot.digests(decl)
         self.assertEqual(undeclared_build_inputs(td, decl), expected)
         decl["inputs"].extend(("fixture", name) for name in sorted(expected))
         self.assertEqual(undeclared_build_inputs(td, decl), set())
+        self.assertEqual(snapshot.undeclared(decl), set())
+        complete = snapshot.digests(decl)
+        self.assertEqual(complete, compute_exec_digests(td, decl))
+        self.assertNotEqual(complete["fixture"], before["fixture"])
+        self.assertEqual(complete["dependency"], before["dependency"])
+        # A narrower declaration must still catch every missing input,
+        # even when these paths were already seen under a larger one.
+        narrow = {"inputs": decl["inputs"][:1]}
+        self.assertEqual(snapshot.undeclared(narrow), expected)
+        self.assertEqual(snapshot.digests(narrow), before)
+        (td / "data.txt").write_bytes(b"x")
+        self.assertNotEqual(InputSnapshot(td).digests(decl)["fixture"], complete["fixture"])
 
     def test_exec_input_v1_reuse_and_one_byte_invalidation(self):
         td, old_rev, art_b3 = self._make_scratch()
@@ -844,7 +897,9 @@ def main():
         print(json.dumps(dump_exec_inputs(root), separators=(",", ":")))
         sys.exit(0)
 
-    commit = args.commit or subprocess.check_output(["git", "-C", str(root), "rev-parse", "HEAD"], text=True).strip()
+    commit = args.commit or subprocess.check_output(
+        ["git", "-C", str(root), "rev-parse", "HEAD"], text=True, timeout=120
+    ).strip()
     ok, findings, checked = verify_index(root, args.index, commit, require_exact_commit=args.require_exact_commit)
     if args.log:
         now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -877,4 +932,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except subprocess.TimeoutExpired as exc:
+        sys.exit(f"FAIL delivery index: {pathlib.Path(exc.cmd[0]).name} exceeded {exc.timeout}s")

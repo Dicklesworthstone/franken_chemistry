@@ -28,6 +28,7 @@ import json
 import random
 import re
 import subprocess
+import sys
 import tempfile
 import time
 import tomllib
@@ -37,6 +38,9 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 FW78_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(FW78_DIR))
+from seal import commitment_error, valid_lead_id, validate_unit_label  # noqa: E402
+
 INVENTORY_PATH = FW78_DIR / "inventory.toml"
 SCHEMA_PATH = FW78_DIR / "forecast_schema.json"
 FORECASTS_DIR = FW78_DIR / "forecasts"
@@ -46,6 +50,13 @@ CODE_SCORE_REPRESENTATION = "FCHEM-GYM-SCORE-REPRESENTATION"
 CODE_SCORING_TARGET = "FCHEM-GYM-SCORING-TARGET"
 
 # §10.2 exact representation -> permitted proper scoring rules.
+# Use the closed v1 prediction shapes. In particular, the weight overrides
+# supported by synthetic paired designs are not fields of a sealed arm.
+PREDICTION_FIELDS = {
+    variant["properties"]["kind"]["const"]: frozenset(variant["properties"])
+    for variant in json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))["properties"]["prediction"]["oneOf"]
+}
+
 PROPER_RULES_BY_KIND: dict[str, frozenset[str]] = {
     "QuantileGrid": frozenset({"WeightedIntervalScore", "WeightedPinballLoss"}),
     "Distribution": frozenset({"CRPS", "LogScore"}),
@@ -183,10 +194,12 @@ def validate_body(
     # Prediction representation + §10.2 propriety check.
     pred = body["prediction"]
     rule = body["scoring_rule"]
-    if not isinstance(pred, dict) or pred.get("kind") not in PROPER_RULES_BY_KIND:
+    if not isinstance(pred, dict) or not isinstance(pred.get("kind"), str) or pred["kind"] not in PROPER_RULES_BY_KIND:
         errors.append(f"invalid prediction.kind: {pred!r}")
     else:
         kind = pred["kind"]
+        if unknown := pred.keys() - PREDICTION_FIELDS[kind]:
+            errors.append(f"unexpected {kind} prediction fields: {sorted(unknown)}")
         allowed_rules = PROPER_RULES_BY_KIND[kind]
         if rule not in allowed_rules:
             errors.append(
@@ -254,14 +267,8 @@ def validate_body(
             errors.append("missingness.excluded_if_author_omits must be non-empty list")
 
     # Commitment (§27.3).
-    comm = body["commitment"]
-    if not isinstance(comm, dict):
-        errors.append("commitment must be object")
-    else:
-        if comm.get("label") != "Estimated, sealed-scored (unwitnessed)":
-            errors.append(f"unexpected commitment.label: {comm.get('label')!r}")
-        if comm.get("witness_status") not in ("unwitnessed", "external_timestamp"):
-            errors.append(f"invalid witness_status: {comm.get('witness_status')!r}")
+    if error := commitment_error(body):
+        errors.append(error)
 
     # Resolution & inventory cross-check + exposure completeness check (planted defect #3).
     eid = body["entry_id"]
@@ -275,11 +282,16 @@ def validate_body(
         if not isinstance(res, dict):
             errors.append("resolution must be object")
         else:
-            if res.get("lead_id") != inv_entry["lead_id"]:
+            if not valid_lead_id(res.get("lead_id")):
+                errors.append(f"invalid resolution.lead_id for {eid}")
+            elif res["lead_id"] != inv_entry["lead_id"]:
                 errors.append(f"resolution.lead_id mismatch for {eid}")
             if res.get("method_key") != inv_entry["method_key"]:
                 errors.append(f"resolution.method_key mismatch for {eid}")
-            if res.get("unit") != inv_entry["unit"]:
+            _, unit_error = validate_unit_label(res.get("unit"))
+            if unit_error:
+                errors.append(f"invalid resolution.unit for {eid} ({unit_error})")
+            elif res["unit"] != inv_entry["unit"]:
                 errors.append(f"resolution.unit mismatch for {eid}")
             if not B3_RE.match(str(res.get("report_seal", ""))):
                 errors.append(f"resolution.report_seal invalid for {eid}")
@@ -431,6 +443,49 @@ class TestFW7802Forecasts(unittest.TestCase):
         cls.schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
         cls.bodies = load_forecasts(FORECASTS_DIR)
         cls.inv_entries = {e["entry_id"]: e for e in cls.inventory["entry"]}
+
+    def test_matching_invisible_suffix_in_inventory_and_resolution_is_invalid(self) -> None:
+        unit = "K\u3164"
+        inventory = {eid: {**entry, "unit": unit} for eid, entry in self.inv_entries.items()}
+        for name, (body, raw) in self.bodies.items():
+            with self.subTest(file=name):
+                self.assertEqual(validate_body(body, self.inv_entries, raw), [])
+                changed = {**body, "resolution": {**body["resolution"], "unit": unit}}
+                errors = validate_body(changed, inventory, canonical_bytes(changed))
+                self.assertTrue(any("invalid resolution.unit" in e for e in errors), errors)
+
+    def test_matching_padded_lead_is_invalid_even_when_inventory_agrees(self) -> None:
+        for name, (body, _) in self.bodies.items():
+            with self.subTest(file=name):
+                eid = body["entry_id"]
+                lead = body["resolution"]["lead_id"] + "\u200b"
+                changed = {**body, "resolution": {**body["resolution"], "lead_id": lead}}
+                inventory = {eid: {**self.inv_entries[eid], "lead_id": lead}}
+                errors = validate_body(changed, inventory, canonical_bytes(changed))
+                self.assertTrue(any("invalid resolution.lead_id" in e for e in errors), errors)
+
+    def test_registration_rejects_a_pre_access_claim_that_contradicts_its_fields(self) -> None:
+        body, _ = next(iter(self.bodies.values()))
+        for key, value in (
+            ("mode", "ExternalTimeWitness"),
+            ("mode", "PostAccess"),
+            ("requests_status_at_forecast", "REPLIED"),
+            ("witness_status", "verified"),
+            ("label", "Validated"),
+        ):
+            with self.subTest(key=key, value=value):
+                changed = {**body, "commitment": {**body["commitment"], key: value}}
+                errors = validate_body(changed, self.inv_entries, canonical_bytes(changed))
+                self.assertTrue(any(f"commitment.{key}" in e for e in errors), errors)
+
+    def test_reject_undeclared_weights_and_fields_from_another_arm_kind(self) -> None:
+        for kind, extra in (("QuantileGrid", "lo"), ("Interval", "levels")):
+            original = next(b for b, _ in self.bodies.values() if b["prediction"]["kind"] == kind)
+            for key, value in (("weights", {"median": "1/2", "pairs": ["1/20", "1/4"]}), (extra, "0")):
+                with self.subTest(kind=kind, key=key):
+                    changed = {**original, "prediction": {**original["prediction"], key: value}}
+                    errors = validate_body(changed, self.inv_entries, canonical_bytes(changed))
+                    self.assertTrue(any(f"unexpected {kind} prediction" in e and key in e for e in errors), errors)
 
     def test_honest_committed_set_passes_schema_propriety_and_companions(self) -> None:
         self.assertGreater(len(self.bodies), 0, "no forecast JSON files found in forecasts/")

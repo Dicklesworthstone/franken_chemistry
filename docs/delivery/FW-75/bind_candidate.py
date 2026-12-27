@@ -15,6 +15,7 @@ older material or external stores, and never promotes a partial selection to str
 from __future__ import annotations
 
 import argparse
+import contextlib
 import importlib.util
 import io
 import json
@@ -26,6 +27,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import tempfile
 import tomllib
 from typing import Any
 
@@ -81,8 +83,11 @@ def loads_strict(text: str, label: str = "json") -> Any:
             out[k] = v
         return out
 
+    def bad_number(token):
+        raise ValueError(f"{label}: invalid JSON number {token}")
+
     try:
-        return json.loads(text, object_pairs_hook=no_dups)
+        return json.loads(text, object_pairs_hook=no_dups, parse_constant=bad_number)
     except json.JSONDecodeError as exc:
         raise ValueError(f"{label}: invalid JSON: {exc}") from exc
 
@@ -113,7 +118,9 @@ def git_run(repo: pathlib.Path, args: list[str], *, env: dict[str, str] | None =
         ["git", "-C", str(repo), *args],
         input=input_bytes,
         capture_output=True,
-        env=env,
+        # Callers that inspect an export pass its history explicitly. Otherwise
+        # consult the named repository even under an enclosing lane's GIT_DIR.
+        env=env if env is not None else {k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
         check=False,
         timeout=120,
     )
@@ -148,10 +155,28 @@ def export_readonly_history(repo: pathlib.Path, rev: str, dest_history: pathlib.
     _chmod_readonly_tree(dest_history)
 
 
+def staging_dir(prefix: str) -> pathlib.Path:
+    """An isolated, non-checkout source export retained for inspection."""
+    stage = REPO_ROOT.parent / ".release-staging"
+    stage.mkdir(exist_ok=True)
+    return pathlib.Path(tempfile.mkdtemp(prefix=prefix, dir=stage))
+
+
+@contextlib.contextmanager
+def staged_fixture(prefix: str):
+    root = staging_dir(prefix)
+    try:
+        yield root
+    finally:
+        _chmod_readonly_tree(root)
+
+
 def _chmod_readonly_tree(root: pathlib.Path) -> None:
     for folder, _, files in os.walk(root, topdown=False):
         for name in files:
-            os.chmod(os.path.join(folder, name), 0o444)
+            path = os.path.join(folder, name)
+            if not os.path.islink(path):
+                os.chmod(path, 0o444)
         os.chmod(folder, 0o555)
 
 
@@ -446,15 +471,12 @@ def build_bundle(
         prep = ag.prepare_record(prep_tree, orig_claims_text, joined, act_rev, vi, ref_mode="ledger")
     else:
         # Prepare receipts against act_rev's exported tree, then bind them onto candidate claims.
-        act_tmp = dest_dir / "_act_tree"
-        _export_candidate_tree(repo_root, act_rev, act_tmp)
-        try:
+        with staged_fixture("fchem-fw75-activation-") as act_tmp:
+            _export_candidate_tree(repo_root, act_rev, act_tmp)
             act_claims_bytes = (act_tmp / CLAIMS_REL).read_bytes()
             if vi.project_bytes(CLAIMS_REL, orig_claims_text.encode("utf-8")) != vi.project_bytes(CLAIMS_REL, act_claims_bytes):
                 raise ValueError(f"projected claims changed between {act_rev} and {rev}")
             prep = ag.prepare_record(act_tmp, orig_claims_text, joined, act_rev, vi, ref_mode="ledger")
-        finally:
-            shutil.rmtree(act_tmp, ignore_errors=True)
 
     # Write content-addressed body store (`bodies/<hex64>`).
     for hex64, body_text in sorted(prep["bodies_by_hex"].items()):
@@ -697,10 +719,8 @@ def _verify_single_receipt(
     view_dir: pathlib.Path,
     history_env: dict[str, str],
     decls: dict[str, dict],
-    file_cache: dict[str, str],
+    inputs,
     vi,
-    digest_cache: dict[str, dict[str, str]] | None = None,
-    undeclared_cache: dict[str, set[str]] | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """Verify receipt body, scope, outcomes, env, observed_reads, ancestry, and all 5 digest groups."""
     if expected_artefact_digest and expected_artefact_digest != actual_b3:
@@ -740,12 +760,9 @@ def _verify_single_receipt(
     outside = [p for p in obs if not vi._covers(decl, p)]
     if outside:
         raise ValueError(f"{expected_gate}: observed_reads outside declared inputs: {outside[:3]}")
-    if undeclared_cache is not None and expected_gate in undeclared_cache:
-        missing_build = undeclared_cache[expected_gate]
-    else:
-        missing_build = vi.undeclared_build_inputs(view_dir, decl)
-        if undeclared_cache is not None:
-            undeclared_cache[expected_gate] = missing_build
+    if inputs.root != view_dir:
+        raise ValueError("execution inputs belong to a different export")
+    missing_build = inputs.undeclared(decl)
     if missing_build:
         raise ValueError(f"{expected_gate}: undeclared build inputs: {sorted(missing_build)[:3]}")
 
@@ -770,12 +787,7 @@ def _verify_single_receipt(
         freshness = "digest_reuse"
 
     # Always verify all 5 execution-input digest groups EVEN when rc_rev == candidate_rev!
-    if digest_cache is not None and expected_gate in digest_cache:
-        live = digest_cache[expected_gate]
-    else:
-        live = vi.compute_exec_digests(view_dir, decl, file_cache)
-        if digest_cache is not None:
-            digest_cache[expected_gate] = live
+    live = inputs.digests(decl)
     rc_digests = rc.get("digests") or {}
     for g in vi.GROUPS:
         if rc_digests.get(g) != live[g]:
@@ -783,6 +795,63 @@ def _verify_single_receipt(
                 f"{expected_gate}: digest group {g!r} mismatch (receipt={rc_digests.get(g)} vs live={live[g]})"
             )
     return freshness, rc
+
+
+def check_bindings(idx: dict, registry: dict, reqs: dict) -> None:
+    """Bind a handoff to its cited subjects. Only the consumers can qualify a receipt."""
+    def match(test, key):
+        if not test:
+            raise ValueError(f"candidate index binding mismatch for {key}")
+
+    def binding(key, entry, gate, row, scope, cell=None):
+        digest = entry["b3"]
+        match((entry["gate"], entry["row"], entry["scope"]) == (gate, row, scope), key)
+        match(B3_RE.fullmatch(digest) and entry["ref"] == f"ledger:{digest}", key)
+        if cell is not None:
+            match(cell.get("last_run") == entry["ref"], key)
+            if scope != "claim_row":
+                match(cell.get("artefact_digest") == digest, key)
+
+    selected = idx["bindings"]
+    gates = selected["gates"]
+    evidence = registry["gate_evidence"]
+    bundle = "G-RUNG-01"
+    for gate, entry in gates.items():
+        match(gate in reqs["declared_gates"], gate)
+        scope = ("m0_bundle" if gate == bundle else "m0_gate") if gate in evidence else "claim_only"
+        binding(gate, entry, gate, gate, scope, evidence.get(gate))
+    for gate, cell in evidence.items():
+        if str(cell.get("last_run")).startswith("ledger:"):
+            match(gate in gates, gate)
+    trip = selected["round_trip"]
+    if bundle in gates:
+        key = bundle + "/round_trip"
+        match(isinstance(trip, dict), key)
+        binding(key, trip, bundle, bundle, "m0_round_trip", evidence[bundle]["round_trip"])
+        match(trip["ref"] == gates[bundle]["ref"] and
+              sorted(trip["components"]) == sorted(G_RUNG_01_COMPONENTS), key)
+    else:
+        match(trip is None, bundle)
+
+    cells = selected["claim_rows"]
+    expected = set()
+    for row in registry["rows"]:
+        if row["implementation_status"] != "implemented":
+            continue
+        row_key = "/".join(row[k] for k in ("subject_family", "numerical_image", "qoi"))
+        for gate in row["gate_battery"]:
+            key = row["qoi"] + "/" + gate
+            cell = row["gate_evidence"][gate]
+            if idx["strict_m0_eligible"] or str(cell.get("last_run")).startswith("ledger:"):
+                match(key in cells and gate in gates, key)
+                binding(key, cells[key], gate, row_key, "claim_row", cell)
+                expected.add(key)
+    match(set(cells) == expected, "claim_rows")
+    missing = sorted(set(reqs["required_union"]) - set(gates))
+    match(selected["missing_required"] == missing, "missing_required")
+    eligible = not missing and len(cells) == reqs["row_binding_count"]
+    match(idx["strict_m0_eligible"] is eligible, "strict_m0_eligible")
+    match(idx["selection_mode"] == ("complete_strict_attempt" if eligible else "diagnostic_partial"), "selection_mode")
 
 
 def verify_bundle(
@@ -819,8 +888,13 @@ def verify_bundle(
     candidate_rev = str(idx.get("candidate_rev") or "")
     if not HEX40_RE.match(candidate_rev):
         fail("index", "candidate_rev", f"invalid candidate_rev {candidate_rev!r}")
-    policy = policy_override or str(idx.get("policy") or "reuse")
-    branch = branch_override or str(idx.get("branch") or "single-isa")
+    policy = policy_override or idx.get("policy")
+    branch = branch_override or idx.get("branch")
+    if (idx.get("policy") not in ("reuse", "exact") or policy not in ("reuse", "exact")
+            or (idx["policy"] == "exact" and policy == "reuse")):
+        fail("index", "policy", "unknown or weakened verification policy")
+    if branch not in ("single-isa", "dual-isa") or branch != idx.get("branch"):
+        fail("index", "branch", "unknown or mismatched verification branch")
 
     layout = idx.get("layout") or {}
     try:
@@ -885,15 +959,23 @@ def verify_bundle(
         fail("claims", CLAIMS_REL, str(exc))
         return {"ok": False, "findings": findings, "first_failure": findings[0]}
 
+    if vi.b3_bytes(view_claims_bytes) != idx.get("digests", {}).get("view_claims_b3"):
+        fail("index", CLAIMS_REL, "activated claims differ from the indexed registry")
+    try:
+        check_bindings(idx, view_claims, reqs)
+    except ValueError as exc:
+        fail("index", "bindings", str(exc))
+    except (AttributeError, KeyError, TypeError) as exc:
+        fail("index", "bindings", f"malformed handoff: {exc}")
+        return {"ok": False, "findings": findings, "first_failure": findings[0]}
+
     # Verify all 12 ungated (unimplemented) rows stayed untouched (never promoted to green).
     for row in view_claims.get("rows", []):
         if row.get("implementation_status") != "implemented" and row.get("gate") == "green":
             fail("claims", str(row.get("qoi")), "unimplemented quantity falsely marked green")
 
     # Verify every selected standalone gate, nested round_trip, and claim-row receipt body + scope + 5 digests.
-    file_cache: dict[str, str] = {}
-    digest_cache: dict[str, dict[str, str]] = {}
-    undeclared_cache: dict[str, set[str]] = {}
+    inputs = vi.InputSnapshot(view_dir)
     resolved_bytes_map: dict[str, dict[str, str]] = {}
     gate_statuses: dict[str, str] = {}
 
@@ -922,10 +1004,8 @@ def verify_bundle(
                 view_dir=view_dir,
                 history_env=history_env,
                 decls=decls,
-                file_cache=file_cache,
+                inputs=inputs,
                 vi=vi,
-                digest_cache=digest_cache,
-                undeclared_cache=undeclared_cache,
             )
             # Check G-VV-CG5-02 dual-isa branch rule.
             if gid == "G-VV-CG5-02" and branch == "dual-isa":
@@ -966,10 +1046,8 @@ def verify_bundle(
                         view_dir=view_dir,
                         history_env=history_env,
                         decls=decls,
-                        file_cache=file_cache,
+                        inputs=inputs,
                         vi=vi,
-                        digest_cache=digest_cache,
-                        undeclared_cache=undeclared_cache,
                     )
                     resolved_bytes_map["bundle:G-RUNG-01/round_trip"] = {
                         "ref": rt_ref,
@@ -1035,10 +1113,8 @@ def verify_bundle(
                 view_dir=view_dir,
                 history_env=history_env,
                 decls=decls,
-                file_cache=file_cache,
+                inputs=inputs,
                 vi=vi,
-                digest_cache=digest_cache,
-                undeclared_cache=undeclared_cache,
             )
             if rc.get("tested_subject") != family or rc.get("target_subject") != family:
                 raise ValueError(f"subject mismatch in receipt {qoi}/{gid}: {rc.get('tested_subject')!r}/{rc.get('target_subject')!r} != {family!r}")
@@ -1048,6 +1124,8 @@ def verify_bundle(
 
     # Strict M0 rejects partial selections cleanly.
     missing_req = sorted(set(reqs["required_union"]) - set(selected_gates))
+    if strict_m0 and not idx.get("strict_m0_eligible"):
+        fail("strict-m0", "eligibility", "diagnostic partial selection cannot satisfy strict M0")
     if strict_m0 and missing_req:
         fail("strict-m0", "selection_scope", f"partial selection cannot satisfy strict M0; missing {len(missing_req)} required gates: {missing_req[:5]}")
 
@@ -1182,16 +1260,31 @@ def verify_bundle(
             candidate_rev,
             "--candidate-index",
             str(index_path),
+            "--json",
+            "--xtask-bin",
+            str(xtask_bin.resolve()),
+            "--branch",
+            branch,
         ]
         if policy == "exact":
             er_cmd.append("--require-exact-commit")
-        p_er = subprocess.run(er_cmd, env=history_env, capture_output=True, text=True, check=False, timeout=180)
-        # Extract which exact b3 digests exit_record cited for each gate in the rendered record.
+        # The script resolves its source revision in the repository. It gives
+        # xtask the handoff's own history only for checks over the export.
+        er_env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        p_er = subprocess.run(er_cmd, env=er_env, capture_output=True, text=True, check=False, timeout=600)
         cited_digests = {}
-        for line in p_er.stdout.splitlines():
-            m = re.match(r"^\|\s*(G-[A-Z0-9-]+)(?:\s+\([^)]+\))?\s*\|\s*([^|]+?)\s*\|.*`(b3:[0-9a-f]{64})`", line)
-            if m:
-                cited_digests[m.group(1)] = {"disposition": m.group(2).strip(), "b3": m.group(3)}
+        try:
+            draft = loads_strict(p_er.stdout, "exit-record")
+            stamp = draft["verification"]
+            if (draft["schema"] != "fchem.m0-draft.v1" or draft["candidate"] != candidate_rev
+                    or stamp.get("verifier") != vi.b3_file(xtask_bin)
+                    or stamp.get("index") != vi.b3_file(index_path) or stamp.get("branch") != branch
+                    or stamp.get("exact") is not (policy == "exact")):
+                fail("exit-record", "identity", stamp.get("error", "verifier or candidate binding mismatch"))
+            else:
+                cited_digests = {gate: d for gate, d in draft["gates"].items() if d.get("b3")}
+        except (KeyError, OSError, ValueError, TypeError, AttributeError) as exc:
+            fail("exit-record", "report", f"invalid exit report: {str(exc)[:200]}")
         consumers["exit_record"] = {
             "command": er_cmd,
             "exit_code": p_er.returncode,
@@ -1205,13 +1298,17 @@ def verify_bundle(
             if not gid.startswith("gate:"):
                 continue
             gate_name = gid.removeprefix("gate:")
-            if gate_name in ge_map and gate_name in cited_digests:
-                if cited_digests[gate_name]["b3"] != binfo["b3"]:
-                    fail(
-                        "exit-record",
-                        gate_name,
-                        f"exit_record cited {cited_digests[gate_name]['b3']} != bound body {binfo['b3']}",
-                    )
+            if gate_name not in ge_map:  # claim-only gates are checked by check-chem-claims
+                continue
+            cited = cited_digests.get(gate_name)
+            if cited is None or cited["b3"] != binfo["b3"]:
+                fail("exit-record", gate_name, f"missing or wrong bound receipt (expected {binfo['b3']})")
+                continue
+            cg_report = consumers["check_gates"].get("report") or {}
+            disposition = (cg_report.get("g_rung_01") if gate_name == "G-RUNG-01" else
+                           cg_report.get("leaves", {}).get(gate_name, {}).get("disposition"))
+            if cited["disposition"] != disposition:
+                fail("exit-record", gate_name, f"reported {cited['disposition']}, check-gates gave {disposition}")
 
     return {
         "schema": "fchem-candidate-verification-v1",

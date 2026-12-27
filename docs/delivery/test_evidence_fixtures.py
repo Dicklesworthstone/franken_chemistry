@@ -109,6 +109,101 @@ class Envelopes(unittest.TestCase):
             with self.subTest(schema=schema):
                 self.assertTrue(cli["verb_errors"](dict(answer, payload=dict(answer["payload"], schema=schema))))
 
+    def test_layout_selectors_that_do_not_repeat_types(self):
+        # The earlier touch schema used required/properties/items without
+        # restating the object and array types declared by the parent.
+        row = {"required": ["uptake"], "not": {"anyOf": [
+            {"required": ["melted"]}, {"required": ["plain_heat"]}]}}
+        layout = {
+            "type": "object",
+            "properties": {"after": {"type": "array", "items": {"type": "object"}}},
+            "if": {"required": ["scan"]},
+            "then": {"properties": {"after": {"items": row}}},
+            "else": {"properties": {"after": {"items": {"not": {"required": ["uptake"]}}}}},
+        }
+
+        def errors(payload):
+            return list(cli["fields"]["field_errors"](layout, payload, "payload"))
+
+        self.assertFalse(errors({"after": [{"melted": 1}]}))
+        self.assertFalse(errors({"scan": {}, "after": [{"uptake": 1}]}))
+        for extra in ("melted", "plain_heat"):
+            issue = errors({"scan": {}, "after": [{"uptake": 1}, {"uptake": 2, extra: 0}]})
+            self.assertEqual(issue, ["payload.after[1] has a forbidden combination of fields"])
+        self.assertTrue(errors({"after": [{"uptake": 1}]}))
+        self.assertTrue(errors({"scan": {}, "after": [{}]}))
+        self.assertTrue(errors({"scan": {}, "after": ["wrong type"]}))
+        self.assertTrue(errors({"after": "wrong type"}))
+        # Conditions need not have a type or a schema object on either branch.
+        for value, ok in (({"source": "measured"}, True), ({"source": "invented"}, False)):
+            rule = {"if": {"properties": {"source": {"const": "measured"}}}, "then": True, "else": False}
+            self.assertEqual(not list(cli["fields"]["field_errors"](rule, value, "payload")), ok)
+
+    def test_scan_and_uniform_melting_cannot_be_combined(self):
+        golden = HERE.parents[1] / "annex/fchem-cli/tests/golden/meso-touch.example.json"
+        env = dict(json.loads(golden.read_text().splitlines()[1]), provenance="annex:fchem",
+                   command=["meso", "touch"], claim_class="Estimated")
+
+        def errors(payload):
+            return cli["verb_errors"](dict(env, payload=payload))
+
+        old = env["payload"]
+        self.assertEqual(errors(old), [])
+        layer = dict(old["layer"])
+        melting = ("pcm_share", "melting_onset_c", "melting_end_c", "fusion_heat_j_g")
+        for key in melting:
+            layer.pop(key)
+        uniform = ("melted_share", "if_nothing_melted_kj_m2")
+        plain = [{k: v for k, v in row.items() if k not in uniform} for row in old["after"]]
+        self.assertEqual(errors(dict(old, layer=layer, after=plain)), [])
+        self.assertTrue(errors(dict(old, layer=layer)))
+        self.assertTrue(errors(dict(old, after=plain)))
+        for key in melting:
+            incomplete = dict(old["layer"])
+            incomplete.pop(key)
+            with self.subTest(missing=key):
+                self.assertTrue(errors(dict(old, layer=incomplete)))
+        area = dict(if_no_scan_kj_m2=1, scan_heat_share=0.5, scan_uptake_kj_m2=2)
+        rows = [dict(row, **area) for row in plain]
+        for key, value in area.items():
+            with self.subTest(orphan=key):
+                self.assertTrue(errors(dict(old, layer=layer, after=[dict(plain[0], **{key: value})])))
+        scan = dict(input_blake3="b3:"+"2"*64, origin="synthetic", specimen="foam-17",
+                    capsule_state="in foam", cycle_index=50, scan_id="second", history="synthetic",
+                    scan_rate_k_min="6", window_k=dict(lo="299", hi="303"),
+                    sign_convention="endotherm-positive", baseline_method="linear", reduction_source="synthetic",
+                    gain_mode="shared", gain_source="synthetic", recorded_mass_source="reference weighing",
+                    gain="1", gain_support=dict(lo="1", hi="1"), mass_mg="8", mass_basis="assumed",
+                    mass_support_mg=None, original_mass_mg=dict(lo="10", hi="10"), heat_j_g_current="10",
+                    start_share=0, skin_share=1, available_kj_m2=3, assumption="instantaneous heating",
+                    source_documents_verified=False)
+        scanned = dict(old, layer=layer, scan=scan, after=rows)
+        self.assertEqual(errors(scanned), [])
+        support = dict(lo="8", hi="8")
+        measured = dict(scan, mass_basis="remaining", mass_support_mg=support)
+        self.assertEqual(errors(dict(scanned, scan=measured)), [])
+        original = dict(measured, cycle_index=0, mass_basis="original", mass_mg="10",
+                        mass_support_mg=scan["original_mass_mg"])
+        self.assertEqual(errors(dict(scanned, scan=original)), [])
+        for bad in (dict(original, cycle_index=1), dict(measured, cycle_index=0), dict(scan, cycle_index=0)):
+            with self.subTest(cycle=bad["cycle_index"], basis=bad["mass_basis"]):
+                self.assertTrue(errors(dict(scanned, scan=bad)))
+        for key in melting:
+            with self.subTest(field=key):
+                self.assertTrue(errors(dict(scanned, layer=dict(layer, **{key: old["layer"][key]}))))
+        for key in uniform + tuple(area):
+            with self.subTest(field=key):
+                bad = deepcopy(scanned)
+                last = bad["after"][-1]
+                if key in uniform:
+                    last[key] = 0
+                else:
+                    last.pop(key)
+                self.assertTrue(any("payload.after[" in message for message in errors(bad)))
+        for bad in (dict(scan, mass_support_mg=support), dict(measured, mass_support_mg=None)):
+            with self.subTest(basis=bad["mass_basis"]):
+                self.assertTrue(any("mass_support_mg" in e for e in errors(dict(scanned, scan=bad))))
+
     def test_refusal_requires_boolean_proposed_flag(self):
         case = deepcopy(next(e for e in envelopes if e["claim_class"] == "Refused"))
         case.pop("name")

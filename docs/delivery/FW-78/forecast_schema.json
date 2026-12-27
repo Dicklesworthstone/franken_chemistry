@@ -305,6 +305,8 @@
         "requests_status_at_forecast",
         "witness_status"
       ],
+      "if": {"properties": {"mode": {"const": "ExternalTimeWitness"}}},
+      "then": {"properties": {"witness_status": {"const": "external_timestamp"}}},
       "properties": {
         "mode": {
           "type": "string",

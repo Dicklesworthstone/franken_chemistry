@@ -3,19 +3,20 @@
 
 Exercises the real `activate_gates.prepare_record` / `row_receipts`, `bind_candidate.py`,
 `target/local/debug/xtask check-gates`, `target/local/debug/xtask check-chem-claims`, and
-`docs/delivery/BD-075/exit_record.py` against read-only SSD bundles exported from immutable commits
+`docs/delivery/BD-075/exit_record.py` against read-only bundles exported from immutable commits
 (zero active-checkout mutation, zero clones/worktrees, zero campaigns dispatched).
 """
 
 from __future__ import annotations
 
+import copy
 import json
 import os
 import pathlib
+import runpy
 import shutil
 import subprocess
 import sys
-import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -32,16 +33,6 @@ FIVE_IDS = ("G-DATA-15", "G-ID-92", "G-VV-CG0-04", "G-VV-CG3-11", "G-VV-CG5-01")
 
 def _resolve_rev(prefix: str) -> str:
     return bc.git_run(REPO_ROOT, ["rev-parse", "--verify", f"{prefix}^{{commit}}"]).decode().strip()
-
-
-def _ssd_root() -> pathlib.Path:
-    for env_key in ("BUILD_SSD", "BIG_SCRATCH"):
-        val = os.environ.get(env_key)
-        if val and pathlib.Path(val).is_dir():
-            return pathlib.Path(val)
-    if pathlib.Path("/Volumes/SANDISK_SSD").is_dir():
-        return pathlib.Path("/Volumes/SANDISK_SSD")
-    return pathlib.Path(tempfile.gettempdir())
 
 
 def _build_synthetic_activation(
@@ -110,6 +101,22 @@ def _build_synthetic_activation(
     }
 
 
+class ReviewEvidence(unittest.TestCase):
+    def test_blocker_citation_follows_the_review_commit_across_an_actual_closure(self) -> None:
+        # The current index cannot represent both sides. Neither check changes it.
+        exit_record = runpy.run_path(str(REPO_ROOT / "docs/delivery/BD-075/exit_record.py"))
+        path = "docs/delivery/BD-561/bd_561_08_close_out.jsonl"
+        filed = "d592012ef5fc99d55901131a7841dea33fc5b05d"
+        before = "48e2a74b4b9cb044cd4a25fe326a3320428f287f"
+        facts = exit_record["honest"]()
+        facts["blockers"]["561"]["reason"] = f"See {path}."
+        for review, present in ((before, False), (filed, True)):
+            facts["files"] = exit_record["delivery_files"](review) | {"docs/delivery/ok.json"}
+            self.assertEqual(path in facts["files"], present)
+            missing = f"BD-561 was closed on {path}, which does not exist"
+            self.assertEqual(exit_record["blockers"](facts), [] if present else [missing])
+
+
 class TestFW7511BindCandidate(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -118,8 +125,7 @@ class TestFW7511BindCandidate(unittest.TestCase):
         cls.reuse_head_rev = _resolve_rev(REUSE_HEAD_REV)
         cls.reuse_rev = _resolve_rev(REUSE_BASE_REV)
         cls.hist_rev = _resolve_rev(HIST_REV)
-        cls.ssd = _ssd_root()
-        cls.work = pathlib.Path(tempfile.mkdtemp(prefix="fw75_11_suite_", dir=str(cls.ssd)))
+        cls.work = bc.staging_dir("fchem-fw75-11-")
         # Export one shared read-only reference tree for c2fe160a and reuse_rev (to build synthetic activations fast).
         cls.hist_tree = cls.work / "ref_hist_tree"
         cls.reuse_tree = cls.work / "ref_reuse_tree"
@@ -128,14 +134,11 @@ class TestFW7511BindCandidate(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls) -> None:
-        bc.chmod_writable_tree(cls.work)
-        shutil.rmtree(cls.work, ignore_errors=True)
+        bc._chmod_readonly_tree(cls.work)
 
     def _fresh_dir(self, name: str) -> pathlib.Path:
         p = self.work / name
-        if p.exists():
-            bc.chmod_writable_tree(p)
-            shutil.rmtree(p)
+        self.assertFalse(p.exists(), f"fixture name reused: {name}")
         return p
 
     def test_01_dynamic_requirements_and_1024_subset_census(self) -> None:
@@ -300,6 +303,27 @@ class TestFW7511BindCandidate(unittest.TestCase):
         self.assertEqual(idx_exact["selection_mode"], "complete_strict_attempt")
         self.assertTrue(idx_exact["strict_m0_eligible"])
         self.assertEqual(len(idx_exact["bindings"]["claim_rows"]), 24)
+        registry = bc.loads_strict((b_exact / "view" / bc.CLAIMS_REL).read_text(), "activated")
+        requirements = bc.derive_requirements(b_exact / "view")
+        bc.check_bindings(idx_exact, registry, requirements)
+        # Every selected path, including the nested trip, must bind its own
+        # subject and digest. No need to duplicate the source tree to test it.
+        for family in ("gates", "claim_rows", "round_trip"):
+            cells = idx_exact["bindings"][family]
+            for name in (cells if family != "round_trip" else [None]):
+                for field in ("gate", "row", "scope", "ref", "b3", None):
+                    item = copy.deepcopy(idx_exact)
+                    changed = item["bindings"][family]
+                    with self.subTest(family=family, name=name, field=field):
+                        if field:
+                            cell = changed[name] if name else changed
+                            cell[field] = "wrong"
+                        elif name:
+                            del changed[name]
+                        else:
+                            item["bindings"][family] = None
+                        with self.assertRaisesRegex(ValueError, "binding mismatch"):
+                            bc.check_bindings(item, registry, requirements)
         rep_exact = bc.verify_bundle(b_exact, policy_override="exact", strict_m0=True, run_consumers=True)
         self.assertTrue(rep_exact["ok"], rep_exact["findings"])
         self.assertEqual(rep_exact["consumers"]["check_gates"]["exit_code"], 0)
@@ -353,9 +377,13 @@ class TestFW7511BindCandidate(unittest.TestCase):
             policy="exact",
         )
 
-        def clone_writable(tag: str) -> pathlib.Path:
+        def clone_writable(tag: str, *, omit: str | None = None) -> pathlib.Path:
             dst = self._fresh_dir(f"planted_{tag}")
-            shutil.copytree(clean_b, dst)
+
+            def excluded(folder, names):
+                return [n for n in names if (pathlib.Path(folder) / n).relative_to(clean_b).as_posix() == omit]
+
+            shutil.copytree(clean_b, dst, ignore=excluded)
             bc.chmod_writable_tree(dst)
             return dst
 
@@ -414,22 +442,19 @@ class TestFW7511BindCandidate(unittest.TestCase):
         self.assertTrue(any("body digest mismatch" in f["reason"] for f in r3["findings"]), r3["findings"])
 
         # Plant 4: Missing body in this bundle stays missing (even though clean_b's store has it!).
-        p4 = clone_writable("missing_body")
-        (p4 / "bodies" / orig_hex).unlink()
+        p4 = clone_writable("missing_body", omit="bodies/" + orig_hex)
         r4 = bc.verify_bundle(p4, run_consumers=False)
         self.assertFalse(r4["ok"])
         self.assertTrue(any("missing body in bundle store" in f["reason"] for f in r4["findings"]), r4["findings"])
 
-        # Plant 5: Missing graph file (gate_inputs.toml removed from view).
-        p5 = clone_writable("missing_graph")
-        (p5 / "view" / bc.GATE_INPUTS_REL).unlink()
+        # Plant 5: Missing graph file.
+        p5 = clone_writable("missing_graph", omit="view/" + bc.GATE_INPUTS_REL)
         r5 = bc.verify_bundle(p5, run_consumers=False)
         self.assertFalse(r5["ok"])
         self.assertTrue(any("missing required candidate graph" in f["reason"] for f in r5["findings"]), r5["findings"])
 
         # Plant 6: Invalid history view.
-        p6 = clone_writable("invalid_history")
-        shutil.rmtree(p6 / "history")
+        p6 = clone_writable("invalid_history", omit="history")
         r6 = bc.verify_bundle(p6, run_consumers=False)
         self.assertFalse(r6["ok"])
         self.assertFalse(r6["history_valid"])
@@ -515,7 +540,10 @@ class TestFW7511BindCandidate(unittest.TestCase):
         # Plant 10: Stale declared input (1-byte edit to declared source file in view).
         p11 = clone_writable("stale_digest_group")
         target_rs = p11 / "view/crates/fchem-formulation/src/lib.rs"
-        target_rs.write_text(target_rs.read_text(encoding="utf-8") + "\n// 1-byte mutation\n", encoding="utf-8")
+        initial = target_rs.read_bytes()
+        with target_rs.open("ab") as out:
+            out.write(b"\n")
+        self.assertEqual(target_rs.read_bytes(), initial + b"\n")
         r11 = bc.verify_bundle(p11, run_consumers=False)
         self.assertFalse(r11["ok"])
         self.assertTrue(any("digest group" in f["reason"] for f in r11["findings"]), r11["findings"])

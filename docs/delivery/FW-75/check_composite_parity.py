@@ -14,6 +14,7 @@ Standard library only; run with `python3 -I`.
 from __future__ import annotations
 
 import argparse
+import contextlib
 from collections import Counter
 import copy
 from datetime import datetime, timezone
@@ -28,7 +29,6 @@ import shutil
 import subprocess
 import sys
 import tarfile
-import tempfile
 import time
 
 HERE = Path(__file__).resolve().parent
@@ -277,9 +277,7 @@ def _build_synthetic_workspace(dst: Path, er, *, target_rev: str = CANDIDATE_SHA
     }
     claims["gate_evidence"] = ev
     (dst / "fchem-claims.json").write_text(json.dumps(claims, indent=2) + "\n", encoding="utf-8")
-    # `--strict-m0` refuses a directory without Git history. These records name their commit exactly, so an empty
-    # history is enough: no case relies on ancestry.
-    bc.git_run(dst, ["init", "-q"], env=_env_without_git())
+    # Record-only fixtures use exact commits. They need no checkout or history.
     return claims
 
 
@@ -353,14 +351,12 @@ def run_synthetic_cli_challenges(er, xtask_bin: Path) -> list[dict]:
         expected_six: tuple[str | None, ...],
         *,
         strict_m0: bool = True,
-        require_exact_commit: bool = False,
+        require_exact_commit: bool = True,
         expect_rust_exit_nonzero: bool = False,
         expect_python_reason_substr: str = "",
     ) -> None:
         t0 = time.monotonic()
-        ssd_dir = "/Volumes/SANDISK_SSD" if Path("/Volumes/SANDISK_SSD").is_dir() else None
-        with tempfile.TemporaryDirectory(prefix="fchem-fw75-10-", dir=ssd_dir) as td:
-            ws = Path(td)
+        with bc.staged_fixture("fchem-fw75-10-") as ws:
             claims = _build_synthetic_workspace(ws, er, target_rev=CANDIDATE_SHA)
             mutate_claims(claims, ws)
             (ws / "fchem-claims.json").write_text(json.dumps(claims, indent=2) + "\n", encoding="utf-8")
@@ -425,7 +421,7 @@ def run_synthetic_cli_challenges(er, xtask_bin: Path) -> list[dict]:
     for idx, gid in enumerate(keys):
         six = list(("CriterionMet",) * 6)
         six[idx] = "Pending"
-        substr = f"{gid}:" if gid != "G-RUNG-01" else "G-RUNG-01: its record is bound to"
+        substr = f"{gid}:" if gid != "G-RUNG-01" else "G-RUNG-01: exact-commit required"
         run_case(
             f"synthetic/single-stale/{gid}",
             lambda c, _w, g=gid: _set_leaf_field(c, g, "commit", OLD_SHA),
@@ -494,6 +490,41 @@ def run_synthetic_cli_challenges(er, xtask_bin: Path) -> list[dict]:
     return results
 
 
+def _receipt_counts(exp: Path, rev: str, git_env: dict, claims: dict) -> tuple[dict, bool]:
+    """Use the handoff verifier's two outcome vocabularies, row scopes and history."""
+    decls = vi.parse_gate_inputs(exp / vi.GATE_INPUTS_PATH)
+    inputs = vi.InputSnapshot(exp)
+
+    def fresh(gate, cell, row=None):
+        ref = cell.get("last_run", "")
+        if not ref.startswith("receipt:"):
+            return False
+        key = "/".join(row[k] for k in ("subject_family", "numerical_image", "qoi")) if row else gate
+        try:
+            raw, digest, _ = bc._resolve_receipt_body(ref, exp, exp, vi)
+            _, receipt = bc._verify_single_receipt(
+                raw=raw, actual_b3=digest, expected_gate=gate, expected_row=key,
+                expected_artefact_digest=cell.get("artefact_digest"), candidate_rev=rev, policy="reuse",
+                is_claim_row=row is not None, view_dir=exp, history_env=git_env, decls=decls, inputs=inputs, vi=vi,
+            )
+        except (OSError, ValueError):
+            return False
+        if row is None:
+            return cell.get("commit") == receipt["revision"] and cell.get("artefact_digest") == digest
+        return receipt.get("tested_subject") == receipt.get("target_subject") == row["subject_family"]
+
+    green = [r for r in claims["rows"] if r.get("gate") == "green"]
+    cells = [[fresh(gate, row["gate_evidence"].get(gate, {}), row) for gate in row["gate_battery"]]
+             for row in green]
+    trip = claims["gate_evidence"].get("G-RUNG-01", {}).get("round_trip") or {}
+    return {
+        "green_rows": len(green),
+        "fully_fresh_rows": sum(bool(row) and all(row) for row in cells),
+        "fresh_row_receipts": sum(sum(row) for row in cells),
+        "total_row_receipts": sum(map(len, cells)),
+    }, fresh("G-RUNG-01", trip)
+
+
 def run_candidate_export_check(
     er, xtask_bin: Path, rev: str, *, run_rust_reuse_on_full_export: bool = True
 ) -> list[dict]:
@@ -503,9 +534,7 @@ def run_candidate_export_check(
     full_rev = bc.git_run(ROOT, ["rev-parse", "--verify", f"{rev}^{{commit}}"]).decode().strip()
     out: list[dict] = []
 
-    ssd_dir = "/Volumes/SANDISK_SSD" if Path("/Volumes/SANDISK_SSD").is_dir() else None
-    with tempfile.TemporaryDirectory(prefix="fchem-fw75-10-exp-", dir=ssd_dir) as td:
-        root_td = Path(td)
+    with bc.staged_fixture("fchem-fw75-10-exp-") as root_td:
         exp = root_td / "view"
         hist = root_td / "history"
         bc._export_candidate_tree(ROOT, full_rev, exp)
@@ -514,31 +543,7 @@ def run_candidate_export_check(
 
         # Claim-row battery audit on the exported tree (separate denominator from standalone gates).
         claims = bc.loads_strict((exp / "fchem-claims.json").read_text(encoding="utf-8"), "exp/fchem-claims.json")
-        decls = vi.parse_gate_inputs(exp / vi.GATE_INPUTS_PATH)
-        file_cache: dict[str, str] = {}
-        green_rows = [r for r in claims["rows"] if r.get("gate") == "green"]
-        row_receipt_total = 0
-        row_receipt_fresh = 0
-        rows_fully_fresh = 0
-        for row in green_rows:
-            ge = row.get("gate_evidence") or {}
-            row_all_ok = bool(ge)
-            for gid, entry in ge.items():
-                row_receipt_total += 1
-                lr = entry.get("last_run") or ""
-                if lr.startswith("receipt:") and vi._verify_reusable_receipt(exp, gid, lr, full_rev, decls, file_cache):
-                    row_receipt_fresh += 1
-                else:
-                    row_all_ok = False
-            if row_all_ok:
-                rows_fully_fresh += 1
-
-        # Raw round-trip receipt freshness (separate from composite G-RUNG-01!).
-        rt_ref = (claims.get("gate_evidence", {}).get("G-RUNG-01") or {}).get("last_run") or ""
-        raw_rt_reusable = bool(
-            rt_ref.startswith("receipt:")
-            and vi._verify_reusable_receipt(exp, "G-RUNG-01", rt_ref, full_rev, decls, file_cache)
-        )
+        row_counts, raw_rt_reusable = _receipt_counts(exp, full_rev, git_env, claims)
 
         for mode_name, exact in (("reusable-digest", False), ("exact-commit", True)):
             t0 = time.monotonic()
@@ -550,7 +555,7 @@ def run_candidate_export_check(
             else:
                 rc, rust_json, cmd = 0, None, ["skipped:debug-xtask-full-export-reuse"]
 
-            f = er.gather(full_rev, require_exact_commit=exact)
+            f = er.gather(full_rev, require_exact_commit=exact, xtask=xtask_bin)
             py_m0 = {f"G-VV-{c}": er.gate_line(f, f"G-VV-{c}").disposition for c in er.CG}
             py_met = sum(v == er.MET for v in py_m0.values())
             py_pending = sum(v == er.PENDING for v in py_m0.values())
@@ -569,7 +574,14 @@ def run_candidate_export_check(
             g_rung_in_green = "G-RUNG-01" in green_section
 
             diffs: list[str] = []
+            verified = f["verification"]
+            if "error" in verified or not verified.get("batteries"):
+                diffs.append(verified.get("error", "missing canonical claim counts"))
+            elif verified["batteries"]["ok"] and len(verified["batteries"]["green"]) != row_counts["fully_fresh_rows"]:
+                diffs.append("green battery count differs from the independently verified quantity receipts")
             if rust_json is not None:
+                if rust_json["leaves"] != verified["leaves"]:
+                    diffs.append("leaf status changed between consumers")
                 if rust_json["g_rung_01"] != oracle:
                     diffs.append(f"rust g_rung_01={rust_json['g_rung_01']} != oracle {oracle}")
                 if rust_json["m0_met"] != py_met:
@@ -607,18 +619,12 @@ def run_candidate_export_check(
                         "pending": py_pending,
                         "not_met": py_not_met,
                     },
-                    "claim_rows_separate": {
-                        "green_rows": len(green_rows),
-                        "fully_fresh_rows": rows_fully_fresh,
-                        "fresh_row_receipts": row_receipt_fresh,
-                        "total_row_receipts": row_receipt_total,
-                    },
+                    "claim_rows_separate": row_counts,
                     "first_diff": diffs[0] if diffs else None,
                     "ok": len(diffs) == 0,
                     "elapsed_ms": max(1, round(1000 * (time.monotonic() - t0))),
                 }
             )
-        bc.chmod_writable_tree(root_td)
     return out
 
 
@@ -671,10 +677,9 @@ def run_fw75_11_handoff_composite_challenges(er, xtask_bin: Path, rev: str) -> l
     absent ancestry + exact carry refusal, and stale body at exact SHA tag)."""
     full_rev = bc.git_run(ROOT, ["rev-parse", "--verify", f"{rev}^{{commit}}"]).decode().strip()
     out: list[dict] = []
-    ssd_dir = "/Volumes/SANDISK_SSD" if Path("/Volumes/SANDISK_SSD").is_dir() else None
-    with tempfile.TemporaryDirectory(prefix="fchem-fw75-10-ho-", dir=ssd_dir) as td:
-        root_td = Path(td)
-        try:
+    root_td = bc.staging_dir("fchem-fw75-10-ho-")
+    try:
+        with contextlib.chdir(root_td):
             ref_tree = root_td / "ref_tree"
             bc._export_candidate_tree(ROOT, full_rev, ref_tree)
             act_path = root_td / "six_leaf_act.json"
@@ -695,6 +700,16 @@ def run_fw75_11_handoff_composite_challenges(er, xtask_bin: Path, rev: str) -> l
                 bc.chmod_writable_tree(dst)
                 return dst
 
+            def plant(bundle: Path, registry: dict) -> None:
+                # Keep the synthetic handoff internally indexed so a stale index
+                # cannot hide which component the verifier actually rejected.
+                path = bundle / "view" / bc.CLAIMS_REL
+                path.write_text(json.dumps(registry, indent=2) + "\n", encoding="utf-8")
+                ix = bundle / "candidate_index.json"
+                index = bc.loads_strict(ix.read_text(encoding="utf-8"), "mutation index")
+                index["digests"]["view_claims_b3"] = vi.b3_file(path)
+                ix.write_text(json.dumps(index, indent=2) + "\n", encoding="utf-8")
+
             def eval_consumers(bdir: Path, *, target: str = full_rev, exact: bool = True):
                 bc_rep = bc.verify_bundle(
                     bdir, policy_override="exact" if exact else "reuse", strict_m0=False, run_consumers=False
@@ -709,7 +724,7 @@ def run_fw75_11_handoff_composite_challenges(er, xtask_bin: Path, rev: str) -> l
                     receipt_store=bdir / "bodies",
                     env=git_env,
                 )
-                f_er = er.gather(target, require_exact_commit=exact, candidate_index=bdir / "candidate_index.json")
+                f_er = er.gather(target, require_exact_commit=exact, xtask=xtask_bin, candidate_index=bdir / "candidate_index.json")
                 py_disp = er.gate_line(f_er, "G-RUNG-01").disposition
                 return bc_rep, (cg_rc, cg_json, cg_cmd), py_disp
 
@@ -748,7 +763,7 @@ def run_fw75_11_handoff_composite_challenges(er, xtask_bin: Path, rev: str) -> l
             cl2 = bc.loads_strict((b2 / "view" / bc.CLAIMS_REL).read_text(encoding="utf-8"), "cl2")
             cl2["gate_evidence"]["G-VV-CG0-04"]["outcome"] = "FAIL"
             cl2["gate_evidence"]["G-VV-CG0-04"]["honest_outcome"] = "FAIL"
-            (b2 / "view" / bc.CLAIMS_REL).write_text(json.dumps(cl2, indent=2) + "\n", encoding="utf-8")
+            plant(b2, cl2)
             bc_2, (rc_2, cg_2, cmd_2), py_2 = eval_consumers(b2)
             diffs_2: list[str] = []
             if bc_2["ok"]:
@@ -781,7 +796,7 @@ def run_fw75_11_handoff_composite_challenges(er, xtask_bin: Path, rev: str) -> l
             cl3 = bc.loads_strict((b3 / "view" / bc.CLAIMS_REL).read_text(encoding="utf-8"), "cl3")
             cl3["gate_evidence"]["G-RUNG-01"]["round_trip"]["artefact_digest"] = bad_rt_b3
             cl3["gate_evidence"]["G-RUNG-01"]["round_trip"]["last_run"] = f"ledger:{bad_rt_b3}"
-            (b3 / "view" / bc.CLAIMS_REL).write_text(json.dumps(cl3, indent=2) + "\n", encoding="utf-8")
+            plant(b3, cl3)
             bc_3, (rc_3, cg_3, cmd_3), py_3 = eval_consumers(b3)
             diffs_3: list[str] = []
             if bc_3["ok"]:
@@ -811,7 +826,7 @@ def run_fw75_11_handoff_composite_challenges(er, xtask_bin: Path, rev: str) -> l
                 bm = clone_bundle(label)
                 clm = bc.loads_strict((bm / "view" / bc.CLAIMS_REL).read_text(encoding="utf-8"), label)
                 clm["gate_evidence"]["G-RUNG-01"]["components"] = bad_comps
-                (bm / "view" / bc.CLAIMS_REL).write_text(json.dumps(clm, indent=2) + "\n", encoding="utf-8")
+                plant(bm, clm)
                 bc_m, (rc_m, cg_m, cmd_m), py_m = eval_consumers(bm)
                 diffs_m: list[str] = []
                 if bc_m["ok"]:
@@ -852,9 +867,7 @@ def run_fw75_11_handoff_composite_challenges(er, xtask_bin: Path, rev: str) -> l
             bc_ok_reuse, (rc_ok_r, cg_ok_r, cmd_r), py_ok_r = eval_consumers(b_reuse, target=REUSE_HEAD_REV, exact=False)
             bc_exact_refuse, (rc_ex_r, cg_ex_r, _), py_ex_r = eval_consumers(b_reuse, target=REUSE_HEAD_REV, exact=True)
             b_no_hist = root_td / "reuse_no_history"
-            shutil.copytree(b_reuse, b_no_hist)
-            bc.chmod_writable_tree(b_no_hist)
-            shutil.rmtree(b_no_hist / "history")
+            shutil.copytree(b_reuse, b_no_hist, ignore=shutil.ignore_patterns("history"))
             bc_no_hist = bc.verify_bundle(b_no_hist, policy_override="reuse", strict_m0=False, run_consumers=False)
             diffs_6: list[str] = []
             if not bc_ok_reuse["ok"] or cg_ok_r.get("g_rung_01") != "CriterionMet" or py_ok_r != "CriterionMet":
@@ -891,7 +904,7 @@ def run_fw75_11_handoff_composite_challenges(er, xtask_bin: Path, rev: str) -> l
             cl7 = bc.loads_strict((b7 / "view" / bc.CLAIMS_REL).read_text(encoding="utf-8"), "cl7")
             cl7["gate_evidence"]["G-VV-CG0-04"]["artefact_digest"] = bad_04_b3
             cl7["gate_evidence"]["G-VV-CG0-04"]["last_run"] = f"ledger:{bad_04_b3}"
-            (b7 / "view" / bc.CLAIMS_REL).write_text(json.dumps(cl7, indent=2) + "\n", encoding="utf-8")
+            plant(b7, cl7)
             bc_7, (rc_7, cg_7, cmd_7), py_7 = eval_consumers(b7)
             diffs_7: list[str] = []
             if bc_7["ok"]:
@@ -911,8 +924,8 @@ def run_fw75_11_handoff_composite_challenges(er, xtask_bin: Path, rev: str) -> l
                 "ok": len(diffs_7) == 0,
                 "elapsed_ms": max(1, round(1000 * (time.monotonic() - t0))),
             })
-        finally:
-            bc.chmod_writable_tree(root_td)
+    finally:
+        bc._chmod_readonly_tree(root_td)
     return out
 
 
@@ -970,6 +983,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--log", type=Path, default=None, help="Write §56.0 JSONL log here")
     parser.add_argument("--json", action="store_true", help="Emit JSON report")
     args = parser.parse_args(argv)
+    args.xtask = args.xtask.resolve()
 
     er = load_exit_record()
     git_rev = bc.git_run(ROOT, ["rev-parse", "--verify", f"{args.rev}^{{commit}}"]).decode().strip()

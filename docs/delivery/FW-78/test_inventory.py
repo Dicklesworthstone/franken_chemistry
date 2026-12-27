@@ -33,6 +33,9 @@ import unittest
 from pathlib import Path
 from typing import Any
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from seal import validate_unit_label  # noqa: E402
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 INVENTORY_PATH = Path(__file__).resolve().parent / "inventory.toml"
 LOG_PATH = Path(__file__).resolve().parent / "log.jsonl"
@@ -234,7 +237,10 @@ def validate_inventory(doc: dict[str, Any], repo_root: Path = REPO_ROOT) -> list
         else:
             lead_counts[lead_id] += 1
 
-        for req in ("name", "unit", "conditions", "specimen", "model"):
+        _, unit_error = validate_unit_label(entry.get("unit"))
+        if unit_error:
+            errors.append(f"{eid}: invalid unit ({unit_error})")
+        for req in ("name", "conditions", "specimen", "model"):
             val = entry.get(req)
             if not isinstance(val, str) or not val.strip():
                 errors.append(f"{eid}: missing or blank required field '{req}'")
@@ -382,6 +388,12 @@ class TestFW7801Inventory(unittest.TestCase):
         models = [e["model"] for e in self.doc["entry"]]
         self.assertIn("none", models)
         self.assertTrue(any(m != "none" for m in models))
+
+    def test_invisible_unit_filler_in_inventory(self) -> None:
+        mutated = copy.deepcopy(self.doc)
+        mutated["entry"][0]["unit"] = "K\u3164"
+        errors = validate_inventory(mutated)
+        self.assertTrue(any("invalid unit" in e for e in errors), errors)
 
     def test_planted_defect_missing_exposure_field_fails(self) -> None:
         mutated = copy.deepcopy(self.doc)

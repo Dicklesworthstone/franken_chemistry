@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from fractions import Fraction
 import functools
 import json
@@ -34,7 +34,7 @@ import seal as fw78_seal  # noqa: E402
 import verify_index as vi  # noqa: E402
 
 SPEC_SCHEMA = "fchem.fw78-comparison-spec.v2"
-CHECKER_VERSION = "2.0.0"
+CHECKER_VERSION = "2.1.0"
 DEFAULT_SPEC_PATH = HERE / "comparison_spec.toml"
 DEFAULT_INVENTORY_PATH = HERE / "inventory.toml"
 DEFAULT_SEAL_PATH = HERE / "SEAL.toml"
@@ -53,6 +53,12 @@ PINNED_FS_EPROC_COMMIT = "dca8bbb841e4f1303660983800cd6b8f6343fa16"
 
 B3_DIGEST_RE = re.compile(r"^b3:[0-9a-f]{64}$")
 NONFINITE_TOKENS = frozenset({"nan", "+nan", "-nan", "inf", "+inf", "-inf", "infinity", "+infinity", "-infinity"})
+
+# Direct FW-78 quantities follow the observation convention of fchem score
+# (annex/fchem-cli/src/score.rs). Energies per mass and stresses may be signed.
+NONNEGATIVE_OBSERVATION_UNITS = frozenset({
+    "K", "kg/m^3", "g/cm^3", "mol/m^3", "W/(m*K)", "W/(m K)", "J/(kg*K)", "J/(kg K)", "s",
+})
 
 PROPER_RULES_BY_KIND: dict[str, str] = {
     "Interval": "IntervalWinklerScore",
@@ -113,26 +119,126 @@ def _parse_fraction(val: Any, field: str) -> Fraction:
     return frac
 
 
+_EPOCH_UTC = datetime(1970, 1, 1, tzinfo=timezone.utc)
+_UtcPoint = tuple[int, Fraction]
+_UtcBounds = tuple[_UtcPoint, _UtcPoint, bool]
+
+
+def _format_subsec_decimal(subsec: Fraction) -> str:
+    """Format an exact base-10 fractional second in (0, 1) without float or microsecond truncation."""
+    if subsec <= 0:
+        return ""
+    num, den = subsec.numerator, subsec.denominator
+    p2 = 0
+    rem = den
+    while rem % 2 == 0:
+        rem //= 2
+        p2 += 1
+    p5 = 0
+    while rem % 5 == 0:
+        rem //= 5
+        p5 += 1
+    if rem != 1:
+        raise ValueError(f"non-terminating decimal subsecond: {subsec!r}")
+    digits = max(p2, p5)
+    scaled = num * (10**digits) // den
+    return f"{scaled:0{digits}d}".rstrip("0")
+
+
+def _parse_utc_interval(ts: Any) -> tuple[str, _UtcBounds] | None:
+    """Parse canonical ISO-8601/RFC 3339 UTC timestamp or UTC date into `(canonical_str, bounds)`.
+
+    Matches `seal._parse_utc_bounds`:
+      - Zoned instant (`YYYY-MM-DD[Tt]HH:MM:SS(.frac)?(Z|z|±HH:MM[:SS])`) -> `[t, t]` (`end_inclusive=True`)
+      - UTC calendar date (`YYYY-MM-DD`) -> `[d 00:00:00Z, (d+1) 00:00:00Z)` (`end_inclusive=False`)
+
+    Rejects booleans, None, non-ASCII text, leading/trailing/internal whitespace, unpadded components
+    (e.g. `2026-2-01T00:00:00Z` or `2026-12-22T9:00:00Z`), naive datetimes without a zone, and invalid dates.
+    """
+    if isinstance(ts, bool) or ts is None:
+        return None
+    if isinstance(ts, datetime):
+        if ts.tzinfo is None:
+            return None
+        s = ts.isoformat()
+    elif isinstance(ts, date):
+        s = ts.isoformat()
+    elif isinstance(ts, str):
+        if not ts or ts != ts.strip() or not ts.isascii() or any(ch.isspace() for ch in ts):
+            return None
+        s = ts
+    else:
+        return None
+
+    try:
+        bounds = fw78_seal._parse_utc_bounds(s)
+        if bounds is None:
+            return None
+        (lo_sec, lo_sub), _, end_inc = bounds
+        dt_utc = _EPOCH_UTC + timedelta(seconds=lo_sec)
+    except (ValueError, OverflowError):
+        return None
+
+    if not end_inc:
+        return dt_utc.strftime("%Y-%m-%d"), bounds
+    base = dt_utc.strftime("%Y-%m-%dT%H:%M:%S")
+    frac = _format_subsec_decimal(lo_sub)
+    return (f"{base}.{frac}Z" if frac else f"{base}Z"), bounds
+
+
+def _bounds_strictly_after(later: _UtcBounds, earlier: _UtcBounds) -> bool:
+    """True iff every instant in `later` is strictly after every instant in `earlier` (matches `seal.py`)."""
+    later_lo, _, _ = later
+    _, earlier_hi, earlier_end_inc = earlier
+    return later_lo > earlier_hi if earlier_end_inc else later_lo >= earlier_hi
+
+
+def _bounds_at_or_after(later: _UtcBounds, earlier: _UtcBounds) -> bool:
+    """True iff every instant in `later` is at or after every instant in `earlier`."""
+    later_lo, _, _ = later
+    _, earlier_hi, _ = earlier
+    return later_lo >= earlier_hi
+
+
+def _effective_cutoff(*items: tuple[str, _UtcBounds] | None) -> tuple[str, _UtcBounds] | None:
+    """Return the dominant (most restrictive) upper-bound cutoff among valid seal/witness intervals."""
+    valid = [item for item in items if item is not None]
+    if not valid:
+        return None
+    return max(valid, key=lambda item: (item[1][1], 1 if item[1][2] else 0))
+
+
 def _parse_iso(ts: Any) -> str:
-    """Validate and normalize ISO-8601 date or UTC timestamp for fail-closed ordering."""
+    """Validate and normalize a canonical ISO-8601/RFC 3339 UTC timestamp or UTC date."""
     if isinstance(ts, bool) or ts is None:
         return ""
-    s = str(ts).strip()
-    if not s:
+    if isinstance(ts, str) and not ts:
         return ""
-    if "T" not in s and len(s) == 10:
-        datetime.strptime(s, "%Y-%m-%d")
-        return f"{s}T00:00:00Z"
-    datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ")
-    return s
+    parsed = _parse_utc_interval(ts)
+    if parsed is None:
+        raise ValueError(f"invalid or noncanonical ISO-8601 UTC timestamp: {ts!r}")
+    return parsed[0]
 
 
 def _safe_parse_iso(ts: Any) -> tuple[str, bool]:
-    try:
-        norm = _parse_iso(ts)
-        return norm, bool(norm)
-    except ValueError:
+    parsed = _parse_utc_interval(ts)
+    if parsed is None:
         return "", False
+    return parsed[0], True
+
+
+def _nonblank(value: Any) -> bool:
+    """A registered reference must be text. JSON false and null are not references."""
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _field_names(value: Any) -> set[str] | None:
+    if not isinstance(value, list) or not all(_nonblank(name) for name in value):
+        return None
+    return set(value)
+
+
+_validate_unit_label = fw78_seal.validate_unit_label
 
 
 def _canonical_json_bytes(obj: Any) -> bytes:
@@ -361,9 +467,9 @@ def score_prediction_registered(prediction: dict[str, Any], registered_rule: str
         )
     if kind == "Interval":
         return winkler_interval_score(
-            _parse_fraction(prediction["lo"], "lo"),
-            _parse_fraction(prediction["hi"], "hi"),
-            _parse_fraction(prediction["level"], "level"),
+            _parse_fraction(prediction.get("lo"), "lo"),
+            _parse_fraction(prediction.get("hi"), "hi"),
+            _parse_fraction(prediction.get("level"), "level"),
             y,
         )
     levels, values, weights_spec = _validate_wis_grid(prediction)
@@ -382,6 +488,7 @@ def prove_support_bound(
     m_rule: str,
     r_rule: str,
     declared_support_bound: Any,
+    design_unit: Any = None,
     design_loss_level: Any = None,
     design_loss_levels: Any = None,
     design_loss_weights: Any = None,
@@ -417,7 +524,7 @@ def prove_support_bound(
         "details": details,
     }
 
-    if model_pred is None or ref_pred is None:
+    if not isinstance(model_pred, dict) or not isinstance(ref_pred, dict):
         return proof_out
     if not m_rule or m_rule != r_rule:
         return proof_out
@@ -425,6 +532,67 @@ def prove_support_bound(
         return proof_out
     if PROPER_RULES_BY_KIND.get(str(ref_pred.get("kind"))) != r_rule:
         return proof_out
+
+    # Verify prediction-arm units are valid unpadded strings matching each other (and design_unit if given).
+    m_unit, m_uerr = _validate_unit_label(model_pred.get("unit"))
+    r_unit, r_uerr = _validate_unit_label(ref_pred.get("unit"))
+    if m_uerr is not None:
+        refusals.append(
+            make_refusal(
+                "FCHEM-GYM-SCORING-TARGET",
+                reason=f"model prediction unit {model_pred.get('unit')!r} is invalid ({m_uerr})",
+                remedy="declare an exact non-empty unpadded physical unit on model_prediction matching the design unit",
+                comparison_key=comparison_key,
+            )
+        )
+        details.append({"detail_kind": "invalid_prediction_unit", "message": f"model: {model_pred.get('unit')!r}"})
+    if r_uerr is not None:
+        refusals.append(
+            make_refusal(
+                "FCHEM-GYM-SCORING-TARGET",
+                reason=f"reference prediction unit {ref_pred.get('unit')!r} is invalid ({r_uerr})",
+                remedy="declare an exact non-empty unpadded physical unit on reference_prediction matching the design unit",
+                comparison_key=comparison_key,
+            )
+        )
+        details.append({"detail_kind": "invalid_prediction_unit", "message": f"reference: {ref_pred.get('unit')!r}"})
+    if m_uerr is not None or r_uerr is not None:
+        return proof_out
+    if m_unit != r_unit:
+        refusals.append(
+            make_refusal(
+                "FCHEM-GYM-SCORING-TARGET",
+                reason=f"incompatible prediction arm units: model {m_unit!r} != reference {r_unit!r}",
+                remedy="express both model_prediction and reference_prediction in the exact registered design unit before comparison",
+                comparison_key=comparison_key,
+            )
+        )
+        details.append({"detail_kind": "prediction_unit_mismatch", "message": f"model={m_unit!r} != ref={r_unit!r}"})
+        return proof_out
+    if design_unit is not None:
+        d_unit, d_uerr = _validate_unit_label(design_unit)
+        if d_uerr is not None:
+            refusals.append(
+                make_refusal(
+                    "FCHEM-GYM-SCORING-TARGET",
+                    reason=f"design unit {design_unit!r} is invalid ({d_uerr})",
+                    remedy="register an exact non-empty unpadded physical unit on the comparison design",
+                    comparison_key=comparison_key,
+                )
+            )
+            details.append({"detail_kind": "invalid_design_unit", "message": repr(design_unit)})
+            return proof_out
+        if m_unit != d_unit:
+            refusals.append(
+                make_refusal(
+                    "FCHEM-GYM-SCORING-TARGET",
+                    reason=f"prediction arm unit {m_unit!r} contradicts registered design unit {d_unit!r}",
+                    remedy="align model_prediction and reference_prediction units with the registered design unit",
+                    comparison_key=comparison_key,
+                )
+            )
+            details.append({"detail_kind": "prediction_design_unit_mismatch", "message": f"arms={m_unit!r} != design={d_unit!r}"})
+            return proof_out
 
     # Parse and check declared support bound first (finite & strictly positive).
     sb, sb_err = _parse_finite_fraction(declared_support_bound, "support_bound")
@@ -467,7 +635,7 @@ def prove_support_bound(
             return proof_out
         y_min, err_min = _parse_finite_fraction(observation_support.get("min"), "observation_support.min")
         y_max, err_max = _parse_finite_fraction(observation_support.get("max"), "observation_support.max")
-        supp_proof = str(observation_support.get("proof", "")).strip()
+        supp_proof = observation_support.get("proof")
         if err_min == "nonfinite" or err_max == "nonfinite":
             refusals.append(
                 make_refusal(
@@ -479,7 +647,7 @@ def prove_support_bound(
             )
             details.append({"detail_kind": "observation_support_nonfinite", "message": repr(observation_support)})
             return proof_out
-        if y_min is None or y_max is None or y_max < y_min or not supp_proof:
+        if y_min is None or y_max is None or y_max < y_min or not _nonblank(supp_proof):
             refusals.append(
                 make_refusal(
                     "FCHEM-CLM-BOUND-UNPROVEN",
@@ -557,13 +725,22 @@ def prove_support_bound(
         try:
             m_lvls, m_vals, m_w = _validate_wis_grid(model_pred)
             r_lvls, r_vals, r_w = _validate_wis_grid(ref_pred)
+            # Validate optional design declarations before inspecting observations.
+            # Descriptive scores still use the intact arm-specific declarations.
+            want_lvls, want_w = m_lvls, m_w
+            if design_loss_levels is not None:
+                if not isinstance(design_loss_levels, list):
+                    raise ValueError("loss_levels must be a list of quantile levels")
+                want_lvls = [_parse_fraction(x, "loss_levels") for x in design_loss_levels]
+            if design_loss_weights is not None:
+                _, _, want_w = _validate_wis_grid({**model_pred, "weights": design_loss_weights})
         except ValueError as exc:
-            code = "FCHEM-NUM-NONFINITE" if "non-finite" in str(exc) else "FCHEM-GYM-SCORE-REPRESENTATION"
+            code = "FCHEM-NUM-NONFINITE" if str(exc).startswith("non-finite value for ") else "FCHEM-GYM-SCORE-REPRESENTATION"
             refusals.append(
                 make_refusal(
                     code,
                     reason=f"invalid QuantileGrid representation: {exc}",
-                    remedy="register symmetric strictly increasing quantile levels with nondecreasing finite values",
+                    remedy="register symmetric strictly increasing quantile levels with nondecreasing finite values and positive WIS weights",
                     comparison_key=comparison_key,
                 )
             )
@@ -583,19 +760,17 @@ def prove_support_bound(
             )
             details.append({"detail_kind": "unequal_quantile_grids", "message": "model_levels != ref_levels"})
             return proof_out
-        if design_loss_levels is not None:
-            want_lvls = [_parse_fraction(x, "loss_levels") for x in design_loss_levels]
-            if m_lvls != want_lvls:
-                refusals.append(
-                    make_refusal(
-                        "FCHEM-GYM-SCORE-REPRESENTATION",
-                        reason="arm quantile levels do not match design loss_levels",
-                        remedy="align model, reference, and design quantile levels identically",
-                        comparison_key=comparison_key,
-                    )
+        if m_lvls != want_lvls:
+            refusals.append(
+                make_refusal(
+                    "FCHEM-GYM-SCORE-REPRESENTATION",
+                    reason="arm quantile levels do not match design loss_levels",
+                    remedy="align model, reference, and design quantile levels identically",
+                    comparison_key=comparison_key,
                 )
-                details.append({"detail_kind": "design_grid_mismatch", "message": "arm_levels != design.loss_levels"})
-                return proof_out
+            )
+            details.append({"detail_kind": "design_grid_mismatch", "message": "arm_levels != design.loss_levels"})
+            return proof_out
         if m_w != r_w:
             refusals.append(
                 make_refusal(
@@ -607,21 +782,17 @@ def prove_support_bound(
             )
             details.append({"detail_kind": "unequal_wis_weights", "message": "model_weights != ref_weights"})
             return proof_out
-        if design_loss_weights is not None:
-            _, _, want_w = _validate_wis_grid(
-                {"levels": [str(x) for x in m_lvls], "values": [str(x) for x in m_vals], "weights": design_loss_weights}
-            )
-            if m_w != want_w:
-                refusals.append(
-                    make_refusal(
-                        "FCHEM-GYM-SCORE-REPRESENTATION",
-                        reason="arm WIS weights do not match design loss_weights",
-                        remedy="align model, reference, and design WIS weights identically",
-                        comparison_key=comparison_key,
-                    )
+        if m_w != want_w:
+            refusals.append(
+                make_refusal(
+                    "FCHEM-GYM-SCORE-REPRESENTATION",
+                    reason="arm WIS weights do not match design loss_weights",
+                    remedy="align model, reference, and design WIS weights identically",
+                    comparison_key=comparison_key,
                 )
-                details.append({"detail_kind": "design_weights_mismatch", "message": "arm_weights != design.loss_weights"})
-                return proof_out
+            )
+            details.append({"detail_kind": "design_weights_mismatch", "message": "arm_weights != design.loss_weights"})
+            return proof_out
         raw_knots.update(m_vals)
         raw_knots.update(r_vals)
     else:
@@ -704,6 +875,7 @@ def validate_witness_record(
     comparison_key: str,
     urgency: str = "blocking_before_update",
     category: str = "invalid_design",
+    seal_witness_ts: str | None = None,
     acquisition_ts: str | None = None,
     first_access_ts: str | None = None,
     receipt_ts: str | None = None,
@@ -782,9 +954,15 @@ def validate_witness_record(
             {"detail_kind": f"mismatched_{kind_label}_synthetic_flag", "message": f"witness={syn} != design={expected_synthetic}"}
         )
 
+    sealed_parsed = _parse_utc_interval(sealed_at) if sealed_at else None
+    seal_witness_parsed = _parse_utc_interval(seal_witness_ts) if seal_witness_ts else None
+    acq_parsed = _parse_utc_interval(acquisition_ts) if acquisition_ts else None
+    access_parsed = _parse_utc_interval(first_access_ts) if first_access_ts else None
+    receipt_parsed = _parse_utc_interval(receipt_ts) if receipt_ts else None
+
     if kind_label == "seal_witness":
-        w_ts, ok_w = _safe_parse_iso(witness.get("witnessed_at"))
-        if not ok_w:
+        w_parsed = _parse_utc_interval(witness.get("witnessed_at"))
+        if w_parsed is None:
             refusals.append(
                 make_refusal(
                     "FCHEM-CLM-NO-TIME-WITNESS",
@@ -796,21 +974,34 @@ def validate_witness_record(
                 )
             )
             details.append({"detail_kind": "invalid_seal_witness_ts", "message": repr(witness.get("witnessed_at"))})
-        elif sealed_at and w_ts < sealed_at:
+        elif sealed_at and sealed_parsed is None:
+            refusals.append(
+                make_refusal(
+                    "FCHEM-CLM-NO-TIME-WITNESS",
+                    reason=f"invalid or noncanonical ISO-8601 UTC sealed_at timestamp: {sealed_at!r}",
+                    remedy="record a valid canonical UTC sealed_at timestamp bound to a structured seal_witness",
+                    comparison_key=comparison_key,
+                    urgency=urgency,
+                    category=category,
+                )
+            )
+            details.append({"detail_kind": "invalid_sealed_at", "message": repr(sealed_at)})
+        elif sealed_parsed is not None and _bounds_strictly_after(sealed_parsed[1], w_parsed[1]):
+            w_ts = w_parsed[0]
             refusals.append(
                 make_refusal(
                     "FCHEM-CLM-SEAL-AFTER-ACQUISITION",
-                    reason=f"seal_witness.witnessed_at ({w_ts}) precedes sealed_at ({sealed_at})",
+                    reason=f"seal_witness.witnessed_at ({w_ts}) precedes sealed_at ({sealed_parsed[0]})",
                     remedy="supply a valid witness timestamp at or after sealed_at",
                     comparison_key=comparison_key,
                     urgency=urgency,
                     category=category,
                 )
             )
-            details.append({"detail_kind": "seal_witness_before_seal", "message": f"{w_ts} < {sealed_at}"})
+            details.append({"detail_kind": "seal_witness_before_seal", "message": f"{w_ts} < {sealed_parsed[0]}"})
     elif kind_label == "blinded_archive_witness":
-        rel_ts, ok_r = _safe_parse_iso(witness.get("release_ts"))
-        if not ok_r:
+        rel_parsed = _parse_utc_interval(witness.get("release_ts"))
+        if rel_parsed is None:
             refusals.append(
                 make_refusal(
                     "FCHEM-CLM-NO-TIME-WITNESS",
@@ -823,54 +1014,82 @@ def validate_witness_record(
             )
             details.append({"detail_kind": "invalid_blinded_release_ts", "message": repr(witness.get("release_ts"))})
         else:
-            if sealed_at and rel_ts <= sealed_at:
+            rel_ts, rel_bounds = rel_parsed
+            for arg_name, raw_arg, parsed_arg in (
+                ("sealed_at", sealed_at, sealed_parsed),
+                ("seal_witness_ts", seal_witness_ts, seal_witness_parsed),
+                ("acquisition_ts", acquisition_ts, acq_parsed),
+                ("first_access_ts", first_access_ts, access_parsed),
+                ("receipt_ts", receipt_ts, receipt_parsed),
+            ):
+                if raw_arg and parsed_arg is None:
+                    refusals.append(
+                        make_refusal(
+                            "FCHEM-CLM-NO-TIME-WITNESS",
+                            reason=f"invalid or noncanonical ISO-8601 UTC timestamp for {arg_name}: {raw_arg!r}",
+                            remedy=f"supply a valid canonical UTC timestamp for {arg_name}",
+                            comparison_key=comparison_key,
+                            urgency=urgency,
+                            category=category,
+                        )
+                    )
+                    details.append({"detail_kind": f"invalid_{arg_name}", "message": repr(raw_arg)})
+            effective_cutoff = _effective_cutoff(sealed_parsed, seal_witness_parsed)
+            if effective_cutoff is not None and not _bounds_strictly_after(rel_bounds, effective_cutoff[1]):
+                eff_ts = effective_cutoff[0]
+                s_disp = sealed_parsed[0] if sealed_parsed is not None else "none"
+                w_disp = seal_witness_parsed[0] if seal_witness_parsed is not None else "none"
                 refusals.append(
                     make_refusal(
                         "FCHEM-GYM-PRESEAL-INGEST",
-                        reason=f"blinded_archive_witness.release_ts ({rel_ts}) is not strictly after sealed_at ({sealed_at})",
-                        remedy="historical records released before sealing cannot score a sealed forecast",
+                        reason=(
+                            f"blinded_archive_witness.release_ts ({rel_ts}) is not strictly after "
+                            f"effective witnessed seal cutoff ({eff_ts}; sealed_at={s_disp}, "
+                            f"witnessed_at={w_disp})"
+                        ),
+                        remedy="historical records released at/before the witnessed seal cutoff cannot score a sealed forecast",
                         comparison_key=comparison_key,
                         urgency=urgency,
                         category=category,
                     )
                 )
-                details.append({"detail_kind": "preseal_blinded_release", "message": f"{rel_ts} <= {sealed_at}"})
-            if acquisition_ts and rel_ts < acquisition_ts:
+                details.append({"detail_kind": "preseal_blinded_release", "message": f"{rel_ts} <= {eff_ts}"})
+            if acq_parsed is not None and _bounds_strictly_after(acq_parsed[1], rel_bounds):
                 refusals.append(
                     make_refusal(
                         "FCHEM-CLM-SEAL-AFTER-ACQUISITION",
-                        reason=f"blinded_archive_witness.release_ts ({rel_ts}) precedes acquisition_ts ({acquisition_ts})",
+                        reason=f"blinded_archive_witness.release_ts ({rel_ts}) precedes acquisition_ts ({acq_parsed[0]})",
                         remedy="fix impossible archive release chronology",
                         comparison_key=comparison_key,
                         urgency=urgency,
                         category=category,
                     )
                 )
-                details.append({"detail_kind": "release_before_acquisition", "message": f"{rel_ts} < {acquisition_ts}"})
-            if first_access_ts and first_access_ts < rel_ts:
+                details.append({"detail_kind": "release_before_acquisition", "message": f"{rel_ts} < {acq_parsed[0]}"})
+            if access_parsed is not None and not _bounds_at_or_after(access_parsed[1], rel_bounds):
                 refusals.append(
                     make_refusal(
                         "FCHEM-GYM-PRESEAL-INGEST",
-                        reason=f"first_access_ts ({first_access_ts}) precedes custodian release_ts ({rel_ts})",
+                        reason=f"first_access_ts ({access_parsed[0]}) precedes custodian release_ts ({rel_ts})",
                         remedy="first access cannot occur prior to blinded-archive custodian release",
                         comparison_key=comparison_key,
                         urgency=urgency,
                         category=category,
                     )
                 )
-                details.append({"detail_kind": "access_before_release", "message": f"{first_access_ts} < {rel_ts}"})
-            if receipt_ts and receipt_ts < rel_ts:
+                details.append({"detail_kind": "access_before_release", "message": f"{access_parsed[0]} < {rel_ts}"})
+            if receipt_parsed is not None and not _bounds_at_or_after(receipt_parsed[1], rel_bounds):
                 refusals.append(
                     make_refusal(
                         "FCHEM-GYM-PRESEAL-INGEST",
-                        reason=f"receipt_ts ({receipt_ts}) precedes custodian release_ts ({rel_ts})",
+                        reason=f"receipt_ts ({receipt_parsed[0]}) precedes custodian release_ts ({rel_ts})",
                         remedy="receipt cannot occur prior to blinded-archive custodian release",
                         comparison_key=comparison_key,
                         urgency=urgency,
                         category=category,
                     )
                 )
-                details.append({"detail_kind": "receipt_before_release", "message": f"{receipt_ts} < {rel_ts}"})
+                details.append({"detail_kind": "receipt_before_release", "message": f"{receipt_parsed[0]} < {rel_ts}"})
 
     return len(refusals) == 0, refusals, details
 
@@ -885,7 +1104,7 @@ def validate_frozen_roster(
 
     # 1. Explicit non-empty authorization.
     auth = design.get("authorization")
-    if not isinstance(auth, dict) or not str(auth.get("scope", "")).strip() or not str(auth.get("registration_id", "")).strip():
+    if not isinstance(auth, dict) or not all(_nonblank(auth.get(key)) for key in ("scope", "registration_id")):
         refusals.append(
             make_refusal(
                 "FCHEM-GYM-DESIGN-INELIGIBLE",
@@ -984,6 +1203,17 @@ def validate_frozen_roster(
             )
             details.append({"detail_kind": "malformed_group_entry", "message": repr(gid)})
             continue
+        if gid != gid.strip():
+            refusals.append(
+                make_refusal(
+                    "FCHEM-ID-SOURCE-AMBIGUOUS",
+                    reason=f"group ID {gid!r} has leading or trailing whitespace",
+                    remedy="register exact unpadded dependence group IDs in roster.groups",
+                    comparison_key=comparison_key,
+                )
+            )
+            details.append({"detail_kind": "padded_group_id", "message": repr(gid)})
+            continue
         src = str(gmeta.get("source_cluster_id", "")).strip()
         if not src:
             refusals.append(
@@ -1044,6 +1274,17 @@ def validate_frozen_roster(
             )
             details.append({"detail_kind": "malformed_specimen_entry", "message": repr(sid)})
             continue
+        if sid != sid.strip():
+            refusals.append(
+                make_refusal(
+                    "FCHEM-ID-SOURCE-AMBIGUOUS",
+                    reason=f"canonical specimen ID {sid!r} has leading or trailing whitespace",
+                    remedy="register exact unpadded canonical specimen IDs in roster.specimens",
+                    comparison_key=comparison_key,
+                )
+            )
+            details.append({"detail_kind": "padded_specimen_id", "message": repr(sid)})
+            continue
         gid = str(smeta.get("dependence_group_id", "")).strip()
         src = str(smeta.get("source_cluster_id", "")).strip()
         role = str(smeta.get("role", "")).strip()
@@ -1103,9 +1344,18 @@ def validate_frozen_roster(
         group_info[gid]["specimens"].append(sid)
 
         for alias in smeta.get("aliases") or ():
-            a = str(alias).strip()
-            if not a:
+            if not isinstance(alias, str) or not alias.strip() or alias != alias.strip():
+                refusals.append(
+                    make_refusal(
+                        "FCHEM-ID-SOURCE-AMBIGUOUS",
+                        reason=f"specimen {sid!r} alias {alias!r} must be a non-empty unpadded string",
+                        remedy="register exact non-empty unpadded specimen aliases",
+                        comparison_key=comparison_key,
+                    )
+                )
+                details.append({"detail_kind": "invalid_or_padded_specimen_alias", "message": f"{sid}: {alias!r}"})
                 continue
+            a = alias
             if a in canonical_ids and a != sid:
                 refusals.append(
                     make_refusal(
@@ -1146,6 +1396,17 @@ def validate_frozen_roster(
             details.append({"detail_kind": "malformed_events_map", "message": type(events_raw).__name__})
         else:
             for eid, emeta in events_raw.items():
+                if not isinstance(eid, str) or not eid.strip() or eid != eid.strip():
+                    refusals.append(
+                        make_refusal(
+                            "FCHEM-ID-SOURCE-AMBIGUOUS",
+                            reason=f"event ID {eid!r} must be a non-empty unpadded string",
+                            remedy="register exact non-empty unpadded event IDs in roster.events",
+                            comparison_key=comparison_key,
+                        )
+                    )
+                    details.append({"detail_kind": "invalid_or_padded_event_id", "message": repr(eid)})
+                    continue
                 if not isinstance(emeta, dict):
                     refusals.append(
                         make_refusal(
@@ -1157,7 +1418,19 @@ def validate_frozen_roster(
                     )
                     details.append({"detail_kind": "malformed_event_entry", "message": repr(eid)})
                     continue
-                esid = str(emeta.get("specimen_id", "")).strip()
+                raw_esid = emeta.get("specimen_id")
+                if isinstance(raw_esid, str) and raw_esid != raw_esid.strip():
+                    refusals.append(
+                        make_refusal(
+                            "FCHEM-ID-SOURCE-AMBIGUOUS",
+                            reason=f"event {eid!r} specimen_id {raw_esid!r} has leading or trailing whitespace",
+                            remedy="reference exact unpadded specimen IDs in roster.events",
+                            comparison_key=comparison_key,
+                        )
+                    )
+                    details.append({"detail_kind": "padded_event_specimen_id", "message": f"{eid}: {raw_esid!r}"})
+                    continue
+                esid = str(raw_esid if raw_esid is not None else "").strip()
                 esid = alias_to_specimen.get(esid, esid)
                 egid = str(emeta.get("dependence_group_id", "")).strip()
                 esrc = str(emeta.get("source_cluster_id", "")).strip()
@@ -1210,6 +1483,10 @@ def validate_frozen_roster(
                 continue
             source_alias_to_cluster[str(sa)] = sc_str
 
+    events_by_specimen: dict[str, list[str]] = defaultdict(list)
+    for eid, erec in event_info.items():
+        events_by_specimen[erec["specimen_id"]].append(eid)
+
     resolved = {
         "roster_digest": actual_digest,
         "group_completion_rule": completion_rule,
@@ -1218,6 +1495,7 @@ def validate_frozen_roster(
         "alias_to_specimen": alias_to_specimen,
         "source_to_group": source_to_group,
         "events": event_info,
+        "events_by_specimen": {sid: sorted(eids) for sid, eids in events_by_specimen.items()},
         "has_explicit_events": isinstance(events_raw, dict) and len(events_raw) > 0,
         "source_alias_to_cluster": source_alias_to_cluster,
     }
@@ -1848,12 +2126,12 @@ def evaluate_registered_comparison(
     """
     refusals: list[dict[str, Any]] = []
     eligibility_details: list[dict[str, str]] = []
-    cid = str(design.get("comparison_id", "unknown"))
+    cid = design.get("comparison_id") if _nonblank(design.get("comparison_id")) else "unknown"
     model_pred = design.get("model_prediction")
     ref_pred = design.get("reference_prediction")
     m_rule = str(design.get("model_scoring_rule", ""))
     r_rule = str(design.get("reference_scoring_rule", ""))
-    target_class = str(design.get("target_class", "IndependentEndpoint"))
+    target_class = design.get("target_class")
 
     # Modality & synthetic status (never inferred from user booleans alone).
     evidence_basis = str(design.get("evidence_basis", "unknown"))
@@ -1885,7 +2163,31 @@ def evaluate_registered_comparison(
             eligibility_details.append({"detail_kind": "synthetic_flag_contradiction", "message": evidence_basis})
 
     # 1. Design-level arm, lineage, target, and parameter checks.
-    if model_pred is None:
+    # Missing fields on both sides must not count as a successful match.
+    required_fields = _field_names(design.get("required_conditioning_fields", []))
+    ebh_family_size = design.get("ebh_family_size", 1)
+    invalid = [key for key in ("comparison_id", "method_key", "protocol_id") if not _nonblank(design.get(key))]
+    if "pressure_band" in design and not _nonblank(design["pressure_band"]):
+        invalid.append("pressure_band")
+    if required_fields is None:
+        invalid.append("required_conditioning_fields")
+        required_fields = set()
+    if type(ebh_family_size) is not int or ebh_family_size < 1:
+        invalid.append("ebh_family_size")
+        ebh_family_size = 1  # Only to render the zero-update diagnostics of a refused design.
+    if invalid:
+        refusals.append(
+            make_refusal(
+                "FCHEM-GYM-DESIGN-INELIGIBLE",
+                reason=f"missing or malformed registration fields: {', '.join(invalid)}",
+                remedy="register nonempty identifiers, conditioning names as a list and a positive integer family size",
+                comparison_key=cid,
+            )
+        )
+        eligibility_details.append({"detail_kind": "invalid_registration_fields", "message": ", ".join(invalid)})
+
+    if not isinstance(model_pred, dict):
+        model_pred = None
         refusals.append(
             make_refusal(
                 "FCHEM-GYM-DESIGN-INELIGIBLE",
@@ -1895,7 +2197,8 @@ def evaluate_registered_comparison(
             )
         )
         eligibility_details.append({"detail_kind": "missing_model_arm", "message": "model_prediction is None"})
-    if ref_pred is None:
+    if not isinstance(ref_pred, dict):
+        ref_pred = None
         refusals.append(
             make_refusal(
                 "FCHEM-GYM-NULL-MISSING",
@@ -1927,6 +2230,16 @@ def evaluate_registered_comparison(
             )
         )
         eligibility_details.append({"detail_kind": "circular_indirect_target", "message": target_class})
+    elif target_class != "IndependentEndpoint":
+        refusals.append(
+            make_refusal(
+                "FCHEM-GYM-SCORING-TARGET",
+                reason=f"target_class={target_class!r} does not identify an independent endpoint",
+                remedy="register an explicit IndependentEndpoint before scoring a direct comparison",
+                comparison_key=cid,
+            )
+        )
+        eligibility_details.append({"detail_kind": "unknown_target_class", "message": repr(target_class)})
 
     # Loss rule compatibility checks.
     common_rule = bool(m_rule) and (m_rule == r_rule)
@@ -1962,6 +2275,19 @@ def evaluate_registered_comparison(
             )
             eligibility_details.append({"detail_kind": "improper_reference_rule", "message": f"{ref_pred.get('kind')} vs {r_rule}"})
 
+    # Design-level unit validation (and prediction-arm unit checks even when scoring rules differ).
+    design_unit, design_uerr = _validate_unit_label(design.get("unit"))
+    if design_uerr is not None:
+        refusals.append(
+            make_refusal(
+                "FCHEM-GYM-SCORING-TARGET",
+                reason=f"design unit {design.get('unit')!r} is invalid ({design_uerr})",
+                remedy="register an exact non-empty unpadded physical unit on the comparison design",
+                comparison_key=cid,
+            )
+        )
+        eligibility_details.append({"detail_kind": "invalid_design_unit", "message": repr(design.get("unit"))})
+
     # Analytical support-bound proof (runs BEFORE any observation is inspected!).
     bound_proof = prove_support_bound(
         model_pred=model_pred,
@@ -1969,6 +2295,7 @@ def evaluate_registered_comparison(
         m_rule=m_rule,
         r_rule=r_rule,
         declared_support_bound=design.get("support_bound"),
+        design_unit=design.get("unit"),
         design_loss_level=design.get("loss_level"),
         design_loss_levels=design.get("loss_levels"),
         design_loss_weights=design.get("loss_weights"),
@@ -1978,6 +2305,58 @@ def evaluate_registered_comparison(
     refusals.extend(bound_proof["refusals"])
     eligibility_details.extend(bound_proof["details"])
     support_bound, _ = _parse_finite_fraction(design.get("support_bound"), "support_bound")
+
+    # When prove_support_bound returned early (missing arm or mismatched/improper rules), still check arm units.
+    arms_checked_in_proof = (
+        model_pred is not None
+        and ref_pred is not None
+        and common_rule
+        and PROPER_RULES_BY_KIND.get(str(model_pred.get("kind"))) == m_rule
+        and PROPER_RULES_BY_KIND.get(str(ref_pred.get("kind"))) == r_rule
+    )
+    if not arms_checked_in_proof:
+        arm_units: dict[str, str] = {}
+        for arm_label, pred in (("model", model_pred), ("reference", ref_pred)):
+            if not isinstance(pred, dict):
+                continue
+            p_unit, p_uerr = _validate_unit_label(pred.get("unit"))
+            if p_uerr is not None:
+                refusals.append(
+                    make_refusal(
+                        "FCHEM-GYM-SCORING-TARGET",
+                        reason=f"{arm_label} prediction unit {pred.get('unit')!r} is invalid ({p_uerr})",
+                        remedy=f"declare an exact non-empty unpadded physical unit on {arm_label}_prediction matching the design unit",
+                        comparison_key=cid,
+                    )
+                )
+                eligibility_details.append({"detail_kind": "invalid_prediction_unit", "message": f"{arm_label}: {pred.get('unit')!r}"})
+            else:
+                assert p_unit is not None
+                arm_units[arm_label] = p_unit
+                if design_unit is not None and p_unit != design_unit:
+                    refusals.append(
+                        make_refusal(
+                            "FCHEM-GYM-SCORING-TARGET",
+                            reason=f"{arm_label} prediction unit {p_unit!r} contradicts registered design unit {design_unit!r}",
+                            remedy=f"align {arm_label}_prediction unit with the registered design unit",
+                            comparison_key=cid,
+                        )
+                    )
+                    eligibility_details.append(
+                        {"detail_kind": "prediction_design_unit_mismatch", "message": f"{arm_label}={p_unit!r} != design={design_unit!r}"}
+                    )
+        if "model" in arm_units and "reference" in arm_units and arm_units["model"] != arm_units["reference"]:
+            refusals.append(
+                make_refusal(
+                    "FCHEM-GYM-SCORING-TARGET",
+                    reason=f"incompatible prediction arm units: model {arm_units['model']!r} != reference {arm_units['reference']!r}",
+                    remedy="express both model_prediction and reference_prediction in the exact registered design unit before comparison",
+                    comparison_key=cid,
+                )
+            )
+            eligibility_details.append(
+                {"detail_kind": "prediction_unit_mismatch", "message": f"model={arm_units['model']!r} != ref={arm_units['reference']!r}"}
+            )
 
     # Alpha & diagnostic bet fraction checks.
     alpha, err_a = _parse_finite_fraction(design.get("alpha", DEFAULT_ALPHA), "alpha")
@@ -2008,8 +2387,9 @@ def evaluate_registered_comparison(
         bet_fraction = DEFAULT_BET_FRACTION
 
     # Seal timestamp & structured seal witness check.
-    sealed_at, ok_seal_ts = _safe_parse_iso(design.get("sealed_at"))
-    if not ok_seal_ts:
+    sealed_parsed = _parse_utc_interval(design.get("sealed_at"))
+    sealed_at = sealed_parsed[0] if sealed_parsed is not None else ""
+    if sealed_parsed is None:
         refusals.append(
             make_refusal(
                 "FCHEM-CLM-NO-TIME-WITNESS",
@@ -2029,9 +2409,14 @@ def evaluate_registered_comparison(
         )
         refusals.extend(sw_refs)
         eligibility_details.extend(sw_dets)
-    seal_witness_ts = ""
-    if isinstance(design.get("seal_witness"), dict):
-        seal_witness_ts, _ = _safe_parse_iso(design["seal_witness"].get("witnessed_at"))
+    seal_witness_parsed = (
+        _parse_utc_interval(design["seal_witness"].get("witnessed_at"))
+        if isinstance(design.get("seal_witness"), dict)
+        else None
+    )
+    seal_witness_ts = seal_witness_parsed[0] if seal_witness_parsed is not None else ""
+    effective_seal = _effective_cutoff(sealed_parsed, seal_witness_parsed)
+    effective_seal_ts = effective_seal[0] if effective_seal is not None else ""
 
     # Frozen joint roster & authorization validation.
     resolved_roster, r_refs, r_dets = validate_frozen_roster(design, cid)
@@ -2041,7 +2426,6 @@ def evaluate_registered_comparison(
     design_valid = len(refusals) == 0
 
     # 2. Validate observations & resolve uniquely against the frozen joint roster (order-invariant!).
-    required_fields = set(design.get("required_conditioning_fields") or ())
     obs_bounds_pair: tuple[Fraction, Fraction] | None = None
     if bound_proof["observation_support_bounds"] is not None:
         obs_bounds_pair = (
@@ -2050,12 +2434,12 @@ def evaluate_registered_comparison(
         )
 
     def _obs_sort_key(o: dict[str, Any]) -> tuple[str, str, str, str, str, str]:
-        raw_sid = str(o.get("specimen_id", ""))
+        raw_sid = str(o.get("specimen_id", "") or "").strip()
         canon_sid = resolved_roster["alias_to_specimen"].get(raw_sid, raw_sid) if resolved_roster else raw_sid
         return (
-            str(o.get("dependence_group_id", "")),
+            str(o.get("dependence_group_id", "") or "").strip(),
             canon_sid,
-            str(o.get("event_id", "")),
+            str(o.get("event_id", "") or "").strip(),
             str(o.get("value", "")),
             str(o.get("acquisition_ts", "")),
             str(o.get("receipt_ts", "")),
@@ -2067,6 +2451,7 @@ def evaluate_registered_comparison(
     valid_by_group: dict[str, list[dict[str, Any]]] = defaultdict(list)
     descriptive_by_group: dict[str, list[Fraction]] = defaultdict(list)
     seen_values_by_spec_event: dict[tuple[str, str], Fraction] = {}
+    seen_events_by_specimen: dict[str, dict[str, set[Fraction]]] = defaultdict(lambda: defaultdict(set))
     seen_groups_by_specimen: dict[str, set[str]] = defaultdict(set)
 
     for idx, obs in enumerate(canon_obs):
@@ -2086,12 +2471,17 @@ def evaluate_registered_comparison(
                 )
             )
             o_details.append({"detail_kind": "method_key_mismatch", "message": repr(obs.get("method_key"))})
-        if obs.get("unit") != design.get("unit"):
+        obs_unit, obs_uerr = _validate_unit_label(obs.get("unit"))
+        if obs_uerr is not None or obs_unit != design.get("unit"):
             o_refusals.append(
                 make_refusal(
                     "FCHEM-GYM-SCORING-TARGET",
-                    reason=f"unit {obs.get('unit')!r} != {design.get('unit')!r}",
-                    remedy="convert or match units to the registered unit before scoring",
+                    reason=(
+                        f"unit {obs.get('unit')!r} is invalid ({obs_uerr})"
+                        if obs_uerr is not None
+                        else f"unit {obs.get('unit')!r} != {design.get('unit')!r}"
+                    ),
+                    remedy="convert or match units to the registered unpadded unit before scoring",
                     comparison_key=cid,
                     urgency="observation_excluded",
                     category="invalid_observation",
@@ -2122,9 +2512,24 @@ def evaluate_registered_comparison(
                 )
             )
             o_details.append({"detail_kind": "protocol_id_mismatch", "message": repr(obs.get("protocol_id"))})
+        # These checks establish whether a value measures the forecast target.
+        # Timing, missingness and roster checks below govern sequential use.
+        same_target = not o_refusals
 
-        present_cond = set(obs.get("conditioning_fields_present") or ())
-        if missing_cond := sorted(required_fields - present_cond):
+        present_cond = _field_names(obs.get("conditioning_fields_present", []))
+        if present_cond is None:
+            o_refusals.append(
+                make_refusal(
+                    "FCHEM-GYM-CENSORED-SCOPE",
+                    reason="conditioning_fields_present is not a list of field names",
+                    remedy="list the recorded conditioning fields for each observation",
+                    comparison_key=cid,
+                    urgency="observation_excluded",
+                    category="invalid_observation",
+                )
+            )
+            o_details.append({"detail_kind": "invalid_conditioning_fields", "message": "expected a list of names"})
+        elif missing_cond := sorted(required_fields - present_cond):
             o_refusals.append(
                 make_refusal(
                     "FCHEM-GYM-CENSORED-SCOPE",
@@ -2179,11 +2584,26 @@ def evaluate_registered_comparison(
             )
             o_details.append({"detail_kind": "observation_outside_declared_support", "message": _fraction_str(y_val)})
 
+        # Retain the original value in descriptive summaries. Only the eligibility
+        # check folds internal whitespace, never the exact arm/observation unit match.
+        if y_val is not None and y_val < 0 and obs_unit and " ".join(obs_unit.split()) in NONNEGATIVE_OBSERVATION_UNITS:
+            o_refusals.append(
+                make_refusal(
+                    "FCHEM-GYM-SCORING-TARGET",
+                    reason=f"negative observation {_fraction_str(y_val)} {obs_unit} for a nonnegative quantity",
+                    remedy="verify the recorded sign and physical unit against the measurement before scoring",
+                    comparison_key=cid,
+                    urgency="observation_excluded",
+                    category="invalid_observation",
+                )
+            )
+            o_details.append({"detail_kind": "negative_observation", "message": f"{_fraction_str(y_val)} {obs_unit}"})
+
         # Chronology & witness validation.
-        acq_ts, ok_acq = _safe_parse_iso(obs.get("acquisition_ts"))
-        access_ts, ok_acc = _safe_parse_iso(obs.get("first_access_ts"))
-        receipt_ts, ok_rec = _safe_parse_iso(obs.get("receipt_ts"))
-        if not (ok_acq and ok_acc and ok_rec):
+        acq_parsed = _parse_utc_interval(obs.get("acquisition_ts"))
+        access_parsed = _parse_utc_interval(obs.get("first_access_ts"))
+        receipt_parsed = _parse_utc_interval(obs.get("receipt_ts"))
+        if acq_parsed is None or access_parsed is None or receipt_parsed is None:
             o_refusals.append(
                 make_refusal(
                     "FCHEM-CLM-NO-TIME-WITNESS",
@@ -2196,7 +2616,10 @@ def evaluate_registered_comparison(
             )
             o_details.append({"detail_kind": "missing_or_invalid_timestamps", "message": "acquisition/access/receipt"})
         else:
-            if acq_ts > access_ts or acq_ts > receipt_ts:
+            acq_ts, acq_bounds = acq_parsed
+            access_ts, access_bounds = access_parsed
+            receipt_ts, receipt_bounds = receipt_parsed
+            if _bounds_strictly_after(acq_bounds, access_bounds) or _bounds_strictly_after(acq_bounds, receipt_bounds):
                 o_refusals.append(
                     make_refusal(
                         "FCHEM-CLM-SEAL-AFTER-ACQUISITION",
@@ -2213,39 +2636,58 @@ def evaluate_registered_comparison(
                 o_details.append(
                     {"detail_kind": "impossible_chronology", "message": f"acq={acq_ts}, access={access_ts}, receipt={receipt_ts}"}
                 )
-            if sealed_at:
-                if access_ts <= sealed_at or receipt_ts <= sealed_at:
+            if effective_seal is not None:
+                effective_seal_bounds = effective_seal[1]
+                if not _bounds_strictly_after(access_bounds, effective_seal_bounds) or not _bounds_strictly_after(
+                    receipt_bounds, effective_seal_bounds
+                ):
                     o_refusals.append(
                         make_refusal(
                             "FCHEM-GYM-PRESEAL-INGEST",
-                            reason=f"first_access_ts ({access_ts}) or receipt_ts ({receipt_ts}) is not strictly after sealed_at ({sealed_at})",
-                            remedy="observations accessed or received at/before the seal cannot score a sealed forecast",
+                            reason=(
+                                f"first_access_ts ({access_ts}) or receipt_ts ({receipt_ts}) is not strictly after "
+                                f"effective witnessed seal cutoff ({effective_seal_ts}; sealed_at={sealed_at or 'none'}, "
+                                f"witnessed_at={seal_witness_ts or 'none'})"
+                            ),
+                            remedy="observations accessed or received at/before the witnessed seal cutoff cannot score a sealed forecast",
                             comparison_key=cid,
                             urgency="blocking_before_update",
                             category="invalid_observation",
                         )
                     )
-                    o_details.append({"detail_kind": "preseal_access_or_receipt", "message": f"access={access_ts}, receipt={receipt_ts}, seal={sealed_at}"})
+                    o_details.append(
+                        {
+                            "detail_kind": "preseal_access_or_receipt",
+                            "message": f"access={access_ts}, receipt={receipt_ts}, cutoff={effective_seal_ts}",
+                        }
+                    )
                 if chronology_mode == "prospective":
-                    if acq_ts <= sealed_at or (seal_witness_ts and acq_ts <= seal_witness_ts):
+                    if not _bounds_strictly_after(acq_bounds, effective_seal_bounds):
                         o_refusals.append(
                             make_refusal(
                                 "FCHEM-CLM-SEAL-AFTER-ACQUISITION",
-                                reason=f"prospective modality requires acquisition_ts ({acq_ts}) strictly after sealed_at ({sealed_at}) and seal witness",
-                                remedy="use a fresh prospective acquisition after sealing or a qualified blinded-archive witness",
+                                reason=(
+                                    f"prospective modality requires acquisition_ts ({acq_ts}) strictly after "
+                                    f"effective witnessed seal cutoff ({effective_seal_ts}; sealed_at={sealed_at or 'none'}, "
+                                    f"witnessed_at={seal_witness_ts or 'none'})"
+                                ),
+                                remedy="use a fresh prospective acquisition after sealing and external witness, or a qualified blinded-archive witness",
                                 comparison_key=cid,
                                 urgency="blocking_before_update",
                                 category="invalid_observation",
                             )
                         )
-                        o_details.append({"detail_kind": "prospective_preseal_acquisition", "message": f"acq={acq_ts}, seal={sealed_at}"})
+                        o_details.append(
+                            {"detail_kind": "prospective_preseal_acquisition", "message": f"acq={acq_ts}, cutoff={effective_seal_ts}"}
+                        )
                 elif chronology_mode == "blinded_archive":
-                    if acq_ts <= sealed_at:
+                    if not _bounds_strictly_after(acq_bounds, effective_seal_bounds):
                         _, baw_refs, baw_dets = validate_witness_record(
                             obs.get("blinded_archive_witness"),
                             expected_synthetic=is_synthetic,
                             kind_label="blinded_archive_witness",
                             sealed_at=sealed_at,
+                            seal_witness_ts=seal_witness_ts,
                             comparison_key=cid,
                             urgency="blocking_before_update",
                             category="invalid_observation",
@@ -2255,24 +2697,50 @@ def evaluate_registered_comparison(
                         )
                         o_refusals.extend(baw_refs)
                         o_details.extend(baw_dets)
-                elif acq_ts <= sealed_at:
+                elif not _bounds_strictly_after(acq_bounds, effective_seal_bounds):
                     o_refusals.append(
                         make_refusal(
                             "FCHEM-CLM-NO-TIME-WITNESS",
-                            reason="historical measurement acquired at/before seal without qualified blinded-archive modality",
+                            reason="historical measurement acquired at/before effective witnessed seal cutoff without qualified blinded-archive modality",
                             remedy="supply a qualifying blinded-archive witness under blinded_archive_qualified modality",
                             comparison_key=cid,
                             urgency="blocking_before_update",
                             category="invalid_observation",
                         )
                     )
-                    o_details.append({"detail_kind": "unwitnessed_historical_observation", "message": f"acq={acq_ts} <= seal={sealed_at}"})
+                    o_details.append({"detail_kind": "unwitnessed_historical_observation", "message": f"acq={acq_ts} <= cutoff={effective_seal_ts}"})
 
         # Frozen joint roster resolution (specimen, alias, group, source_cluster, source_alias, event, revision).
-        raw_sid = str(obs.get("specimen_id", "")).strip()
-        obs_dg = str(obs.get("dependence_group_id", "")).strip()
+        raw_sid_in = obs.get("specimen_id")
+        raw_dg_in = obs.get("dependence_group_id")
+        raw_sid = str(raw_sid_in if raw_sid_in is not None else "").strip()
+        obs_dg = str(raw_dg_in if raw_dg_in is not None else "").strip()
         canon_sid = raw_sid
         resolved_dg = obs_dg or "unassigned"
+        if isinstance(raw_sid_in, str) and raw_sid and raw_sid_in != raw_sid:
+            o_refusals.append(
+                make_refusal(
+                    "FCHEM-ID-SOURCE-AMBIGUOUS",
+                    reason=f"specimen_id {raw_sid_in!r} has leading or trailing whitespace",
+                    remedy="supply exact unpadded canonical specimen_id or registered alias",
+                    comparison_key=cid,
+                    urgency="blocking_before_update",
+                    category="invalid_observation",
+                )
+            )
+            o_details.append({"detail_kind": "padded_specimen_id", "message": repr(raw_sid_in)})
+        if isinstance(raw_dg_in, str) and obs_dg and raw_dg_in != obs_dg:
+            o_refusals.append(
+                make_refusal(
+                    "FCHEM-ID-SOURCE-AMBIGUOUS",
+                    reason=f"dependence_group_id {raw_dg_in!r} has leading or trailing whitespace",
+                    remedy="supply exact unpadded dependence_group_id from the frozen roster",
+                    comparison_key=cid,
+                    urgency="blocking_before_update",
+                    category="invalid_observation",
+                )
+            )
+            o_details.append({"detail_kind": "padded_dependence_group_id", "message": repr(raw_dg_in)})
 
         if resolved_roster is not None:
             canon_sid = resolved_roster["alias_to_specimen"].get(raw_sid, raw_sid)
@@ -2380,15 +2848,28 @@ def evaluate_registered_comparison(
                         o_details.append({"detail_kind": "source_alias_cluster_mismatch", "message": f"{sa}->{mapped_src} != {expected_src}"})
 
                 if "event_id" in obs and obs["event_id"] is not None:
-                    eid_val = str(obs["event_id"]).strip()
-                    if resolved_roster["has_explicit_events"]:
+                    raw_eid = obs["event_id"]
+                    if not isinstance(raw_eid, str) or not raw_eid.strip() or raw_eid != raw_eid.strip():
+                        o_refusals.append(
+                            make_refusal(
+                                "FCHEM-ID-SOURCE-AMBIGUOUS",
+                                reason=f"event_id {raw_eid!r} must be a non-empty unpadded string",
+                                remedy="supply a registered unpadded event_id from roster.events",
+                                comparison_key=cid,
+                                urgency="blocking_before_update",
+                                category="invalid_observation",
+                            )
+                        )
+                        o_details.append({"detail_kind": "invalid_or_padded_event_id", "message": repr(raw_eid)})
+                    else:
+                        eid_val = raw_eid
                         erec = resolved_roster["events"].get(eid_val)
                         if erec is None:
                             o_refusals.append(
                                 make_refusal(
                                     "FCHEM-ID-SOURCE-AMBIGUOUS",
                                     reason=f"unregistered event_id {eid_val!r}",
-                                    remedy="register all expected event IDs in roster.events",
+                                    remedy="register all expected replicate event IDs in roster.events before scoring",
                                     comparison_key=cid,
                                     urgency="blocking_before_update",
                                     category="invalid_observation",
@@ -2407,6 +2888,25 @@ def evaluate_registered_comparison(
                                 )
                             )
                             o_details.append({"detail_kind": "event_specimen_mismatch", "message": f"{eid_val} vs {canon_sid}/{expected_dg}"})
+                else:
+                    reg_events = resolved_roster["events_by_specimen"].get(canon_sid, ())
+                    if len(reg_events) > 1:
+                        o_refusals.append(
+                            make_refusal(
+                                "FCHEM-ID-SOURCE-AMBIGUOUS",
+                                reason=(
+                                    f"specimen {canon_sid!r} has multiple registered replicate events "
+                                    f"{list(reg_events)}; observations must declare event_id"
+                                ),
+                                remedy="supply the registered event_id for every replicate reading of a multi-event specimen",
+                                comparison_key=cid,
+                                urgency="blocking_before_update",
+                                category="invalid_observation",
+                            )
+                        )
+                        o_details.append(
+                            {"detail_kind": "ambiguous_omitted_event_id", "message": f"{canon_sid}: {list(reg_events)}"}
+                        )
 
                 if "revision" in obs and obs["revision"] is not None and srec["allowed_revisions"] is not None:
                     rev_val = str(obs["revision"]).strip()
@@ -2425,7 +2925,9 @@ def evaluate_registered_comparison(
 
         # Conflicting repeated results check on the same (canonical_specimen, event_id).
         if y_val is not None and canon_sid:
-            ev_key = (canon_sid, str(obs.get("event_id", "") or "").strip())
+            ev_tag = str(obs.get("event_id", "") or "").strip()
+            ev_key = (canon_sid, ev_tag)
+            seen_events_by_specimen[canon_sid][ev_tag].add(y_val)
             if ev_key in seen_values_by_spec_event and seen_values_by_spec_event[ev_key] != y_val:
                 o_refusals.append(
                     make_refusal(
@@ -2449,8 +2951,7 @@ def evaluate_registered_comparison(
             else:
                 seen_values_by_spec_event[ev_key] = y_val
 
-        # Preserve descriptive values whenever parseable (even if design or timing is ineligible!).
-        if y_val is not None:
+        if y_val is not None and same_target:
             descriptive_by_group[resolved_dg].append(y_val)
 
         if o_refusals:
@@ -2477,11 +2978,53 @@ def evaluate_registered_comparison(
                 }
             )
 
-    # 3. Compute descriptive scores (always preserved on parseable observations, NEVER sequential evidence!).
+    # Order-invariant check: a canonical specimen cannot mix event-tagged and untagged readings.
+    for canon_sid, ev_map in sorted(seen_events_by_specimen.items()):
+        tagged_keys = sorted(k for k in ev_map if k)
+        if "" in ev_map and tagged_keys:
+            refusals.append(
+                make_refusal(
+                    "FCHEM-ID-SOURCE-AMBIGUOUS",
+                    reason=(
+                        f"specimen {canon_sid!r} mixes event-tagged readings ({tagged_keys}) "
+                        f"with untagged readings; cannot deduplicate or reconcile event identity"
+                    ),
+                    remedy="supply registered event_id consistently across all readings of the specimen",
+                    comparison_key=cid,
+                    urgency="blocking_before_update",
+                    category="invalid_observation",
+                )
+            )
+            eligibility_details.append(
+                {"detail_kind": "mixed_tagged_and_untagged_events", "message": f"{canon_sid}: {tagged_keys}"}
+            )
+            all_vals = set().union(*ev_map.values())
+            if len(all_vals) > 1:
+                sorted_vals = sorted(_fraction_str(v) for v in all_vals)
+                refusals.append(
+                    make_refusal(
+                        "FCHEM-ID-HISTORY-MISMATCH",
+                        reason=(
+                            f"conflicting repeated results for specimen {canon_sid!r} across tagged "
+                            f"({tagged_keys}) and untagged readings: {sorted_vals}"
+                        ),
+                        remedy="reconcile conflicting repeated readings or register distinct replicate event IDs before scoring",
+                        comparison_key=cid,
+                        urgency="blocking_before_update",
+                        category="invalid_observation",
+                    )
+                )
+                eligibility_details.append(
+                    {"detail_kind": "conflicting_repeated_result", "message": f"{canon_sid}: {sorted_vals}"}
+                )
+
+    # 3. Ineligible timing can still be described. Never subtract unlike physical units.
     descriptive_scores: list[dict[str, Any]] = []
-    if model_pred is not None and ref_pred is not None:
-        m90 = extract_descriptive_90_interval(model_pred)
-        r90 = extract_descriptive_90_interval(ref_pred)
+    if design_unit is not None and model_pred is not None and ref_pred is not None:
+        model_matches = model_pred.get("unit") == design_unit
+        reference_matches = ref_pred.get("unit") == design_unit
+        m90 = extract_descriptive_90_interval(model_pred) if model_matches else None
+        r90 = extract_descriptive_90_interval(ref_pred) if reference_matches else None
         for dg in sorted(descriptive_by_group.keys()):
             ys = descriptive_by_group[dg]
             if not ys:
@@ -2498,13 +3041,13 @@ def evaluate_registered_comparison(
                 desc_entry["level"] = "9/10"
                 desc_entry["model_winkler_90"] = _fraction_str(m_desc)
                 desc_entry["reference_winkler_90"] = _fraction_str(r_desc)
-            if PROPER_RULES_BY_KIND.get(str(model_pred.get("kind"))) == m_rule:
+            if model_matches and PROPER_RULES_BY_KIND.get(str(model_pred.get("kind"))) == m_rule:
                 try:
                     ms = sum((score_prediction_registered(model_pred, m_rule, y) for y in ys), Fraction(0)) / len(ys)
                     desc_entry["model_registered_score"] = _fraction_str(ms)
                 except ValueError:
                     pass
-            if PROPER_RULES_BY_KIND.get(str(ref_pred.get("kind"))) == r_rule:
+            if reference_matches and PROPER_RULES_BY_KIND.get(str(ref_pred.get("kind"))) == r_rule:
                 try:
                     rs = sum((score_prediction_registered(ref_pred, r_rule, y) for y in ys), Fraction(0)) / len(ys)
                     desc_entry["reference_registered_score"] = _fraction_str(rs)
@@ -2609,7 +3152,6 @@ def evaluate_registered_comparison(
 
     eligible = can_update and len(refusals) == 0 and len(group_updates) > 0
     effective_groups = len(group_updates) if eligible else 0
-    ebh_family_size = int(design.get("ebh_family_size", 1))
     ceilings = attainable_e_ceilings(
         effective_groups,
         alpha=alpha,
@@ -2679,36 +3221,64 @@ def evaluate_registered_comparison(
 # ---------------------------------------------------------------------------
 
 
-def verify_spec_file(spec_path: Path = DEFAULT_SPEC_PATH) -> tuple[bool, list[str], dict[str, Any]]:
-    """Recompute the register from immutable inputs and verify `comparison_spec.toml` and §29.6 code compliance."""
-    reg = build_comparison_register()
-    errors: list[str] = []
-    if not spec_path.is_file():
-        return False, [f"missing comparison spec: {spec_path}"], reg
-    with spec_path.open("rb") as fh:
-        doc = tomllib.load(fh)
-    if doc.get("schema") != SPEC_SCHEMA:
-        errors.append(f"unexpected schema: {doc.get('schema')!r} != {SPEC_SCHEMA!r}")
-    if doc.get("original_bodies_registered_sequential_comparison") is not False:
-        errors.append("must declare original_bodies_registered_sequential_comparison = false")
-    for k, want in reg["bindings"].items():
-        if doc.get("bindings", {}).get(k) != want:
-            errors.append(f"binding mismatch on {k}: file={doc.get('bindings', {}).get(k)!r} != live={want!r}")
-    for k, want in reg["reconciliation"].items():
-        if doc.get("reconciliation", {}).get(k) != want:
-            errors.append(f"reconciliation mismatch on {k}: file={doc.get('reconciliation', {}).get(k)!r} != live={want!r}")
-    if len(doc.get("quantity", [])) != len(reg["quantities"]):
-        errors.append(f"quantity count mismatch: {len(doc.get('quantity', []))} != {len(reg['quantities'])}")
-    if len(doc.get("comparison", [])) != len(reg["comparisons"]):
-        errors.append(f"comparison count mismatch: {len(doc.get('comparison', []))} != {len(reg['comparisons'])}")
+def _spec_difference(actual: Any, expected: Any, path: str = "spec") -> str | None:
+    """Return the first changed field, distinguishing TOML booleans, integers and floats."""
+    if type(actual) is not type(expected):
+        return path
+    if isinstance(expected, dict):
+        for key, value in expected.items():
+            if key not in actual:
+                return f"{path}.{key}"
+            if difference := _spec_difference(actual[key], value, f"{path}.{key}"):
+                return difference
+        for key in actual:
+            if key not in expected:
+                return f"{path}.{key}"
+    elif isinstance(expected, list):
+        if len(actual) != len(expected):
+            return f"{path} length"
+        for i, (got, want) in enumerate(zip(actual, expected)):
+            if difference := _spec_difference(got, want, f"{path}[{i}]"):
+                return difference
+    elif actual != expected:
+        return path
+    return None
 
-    # Verify every FCHEM-* code in comparison_spec.toml exists in §29.6 catalogue.
-    raw_text = spec_path.read_text(encoding="utf-8")
+
+def _spec_errors(raw: bytes, reg: dict[str, Any]) -> list[str]:
+    try:
+        raw_text = raw.decode("utf-8")
+        doc = tomllib.loads(raw_text)
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError, RecursionError) as exc:
+        return [f"invalid comparison spec: {exc}"]
+
+    # The committed 2.0.0 register and the current renderer use the same v2 layout.
+    # Only the producer version may differ. Derive every decision from the inputs.
+    expected = tomllib.loads(render_spec_toml(reg))
+    if doc.get("checker_version") == "2.0.0":
+        expected["checker_version"] = "2.0.0"
+    errors: list[str] = []
+    if difference := _spec_difference(doc, expected):
+        errors.append(f"comparison spec disagrees with immutable inputs at {difference}")
     for tok in sorted(set(re.findall(r"FCHEM-[A-Z0-9-]+", raw_text))):
         if resolve_catalogue_code(tok) is None:
             errors.append(f"uncatalogued refusal code in spec: {tok}")
+    return errors
 
-    return len(errors) == 0, errors, reg
+
+def _read_checked_spec(spec_path: Path) -> tuple[list[str], dict[str, Any], bytes | None]:
+    reg = build_comparison_register()
+    try:
+        raw = spec_path.read_bytes()
+    except OSError as exc:
+        return [f"cannot read comparison spec: {exc}"], reg, None
+    return _spec_errors(raw, reg), reg, raw
+
+
+def verify_spec_file(spec_path: Path = DEFAULT_SPEC_PATH) -> tuple[bool, list[str], dict[str, Any]]:
+    """Check every recorded decision against the register and the §29.6 catalogue."""
+    errors, reg, _ = _read_checked_spec(spec_path)
+    return not errors, errors, reg
 
 
 def emit_section56_log(
@@ -3071,7 +3641,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {args.out} ({spec_b3})")
         return 0
 
-    ok, errors, reg = verify_spec_file(args.spec)
+    errors, reg, spec_bytes = _read_checked_spec(args.spec)
+    ok = not errors
     elapsed = max(1, round(1000 * (time.monotonic() - t0)))
     log_cases: list[dict[str, Any]] = [
         {
@@ -3099,11 +3670,11 @@ def main(argv: list[str] | None = None) -> int:
         synth = run_synthetic_family_suite(reg["bindings"]["merkle_log_root"])
         log_cases.extend(synth)
         ok = ok and all(c["ok"] for c in synth)
-    if args.log is not None and args.spec.is_file():
+    if args.log is not None and spec_bytes is not None:
         emit_section56_log(
             args.log,
             cases=log_cases,
-            spec_digest=vi.b3_file(args.spec),
+            spec_digest=vi.b3_bytes(spec_bytes),
             checker_digest=vi.b3_file(Path(__file__).resolve()),
             seal_digest=reg["bindings"]["seal_digest"],
             catalogue_digest=cat["digest"],

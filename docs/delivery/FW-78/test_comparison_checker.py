@@ -323,6 +323,93 @@ class TestFW7811ComparisonChecker(unittest.TestCase):
         self.assertIn("FCHEM-CLM-NO-TIME-WITNESS", [r["code"] for r in r_ba_forged["refusals"]])
         self.assertEqual(len(r_ba_forged["descriptive_scores"]), 1)
 
+    def test_negative_absolute_observations_never_earn_updates(self) -> None:
+        def evaluate(unit, value):
+            design = _synthetic_honest_design(reversed_intervals=True)
+            design["unit"] = design["model_prediction"]["unit"] = design["reference_prediction"]["unit"] = unit
+            rows = [_obs(f"dg-lab-{i}", f"spec-{i}", value, unit=unit) for i in range(1, 10)]
+            return cc.evaluate_registered_comparison(design, rows)
+
+        for unit in ("K", "kg/m^3", "g/cm^3", "mol/m^3", "W/(m*K)", "W/(m  K)", "W/(m\u00a0K)", "J/(kg*K)", "J/(kg K)", "s"):
+            with self.subTest(unit=unit):
+                rejected = evaluate(unit, "-105")
+                self.assertFalse(rejected["eligible_for_sequential"])
+                self.assertEqual(rejected["group_updates"], [])
+                self.assertEqual(rejected["e_value_fixed_bet"], "1")
+                self.assertEqual(rejected["e_value_predictable"], "1")
+                self.assertEqual(rejected["raw_observation_count"], 9)
+                self.assertEqual(len(rejected["descriptive_scores"]), 9)
+                self.assertIn("FCHEM-GYM-SCORING-TARGET", {r["code"] for r in rejected["refusals"]})
+        self.assertFalse(evaluate("kg/m^3", "-1/100000000000000000000000")["eligible_for_sequential"])
+        for unit in (
+            "K\x07", "K\x9f", "K\u200b", "K\u202e", "K\ufeff", "J/(kg\tK)",
+            "K\u034f", "K\u115f", "K\u1160", "K\u17b4", "K\u17b5", "K\u180b", "K\u180f",
+            "K\u2800", "K\u3164", "K\ufe0f", "K\uffa0", "K\U000e0100", "K\U000e01ef",
+            "kg/m\u034f^3",
+        ):
+            with self.subTest(unit=unit):
+                rejected = evaluate(unit, "-105")
+                self.assertFalse(rejected["design_valid"])
+                self.assertFalse(rejected["eligible_for_sequential"])
+                self.assertEqual(rejected["group_updates"], [])
+                self.assertEqual(rejected["e_value_fixed_bet"], "1")
+                self.assertEqual(rejected["e_value_predictable"], "1")
+                self.assertIn("FCHEM-GYM-SCORING-TARGET", {r["code"] for r in rejected["refusals"]})
+        for unit, value in (("kg/m^3", "-0.0"), ("K", "310"), ("K", "0"), ("Pa", "-105"),
+                            ("J/kg", "-105"), ("°C", "-105"), ("µm", "0"), ("J/(kg K)", "0"), ("W/(m\u00a0K)", "0")):
+            with self.subTest(unit=unit, value=value):
+                control = evaluate(unit, value)
+                self.assertEqual(control["distinct_dependence_groups"], 9)
+                self.assertEqual(Fraction(control["e_value_fixed_bet"]), Fraction(7, 4) ** 9)
+
+    def test_registration_types_and_null_support_cannot_credit_nine_groups(self) -> None:
+        design = _synthetic_honest_design(support_bound="16")
+        rows = [_obs(f"dg-lab-{i}", f"spec-{i}", "300") for i in range(1, 10)]
+
+        def check_refused(candidate, expected, observations=rows):
+            result = cc.evaluate_registered_comparison(candidate, observations)
+            self.assertFalse(result["eligible_for_sequential"])
+            self.assertEqual(result["raw_observation_count"], 9)
+            self.assertEqual(result["distinct_dependence_groups"], 0)
+            self.assertEqual(result["group_updates"], [])
+            self.assertEqual(result["e_value_fixed_bet"], "1")
+            self.assertEqual(result["e_value_predictable"], "1")
+            self.assertIn(expected, {r["code"] for r in result["refusals"]})
+
+        # A singleton allows 16 instead of 144 only with a registered support reference.
+        check_refused(design, "FCHEM-CLM-BOUND-UNPROVEN")
+        for value in (None, False, 123, [], {}, " "):
+            with self.subTest(proof=value):
+                support = {"min": "300", "max": "300", "proof": value}
+                check_refused(dict(design, observation_support=support), "FCHEM-CLM-BOUND-UNPROVEN")
+        design["observation_support"] = {"min": "300", "max": "300", "proof": "synthetic://singleton"}
+        control = cc.evaluate_registered_comparison(design, rows)
+        self.assertEqual(control["distinct_dependence_groups"], 9)
+        self.assertEqual(Fraction(control["e_value_fixed_bet"]), Fraction(7, 4) ** 9)
+
+        for key in ("scope", "registration_id"):
+            for value in (None, False, {}, []):
+                with self.subTest(key=key, value=value):
+                    auth = {**design["authorization"], key: value}
+                    check_refused(dict(design, authorization=auth), "FCHEM-GYM-DESIGN-INELIGIBLE")
+        for target in (None, "Unclassified", "IndirectUnderModel ", []):
+            with self.subTest(target=target):
+                check_refused(dict(design, target_class=target), "FCHEM-GYM-SCORING-TARGET")
+        check_refused({k: v for k, v in design.items() if k != "target_class"}, "FCHEM-GYM-SCORING-TARGET")
+        check_refused(dict(design, target_class="IndirectUnderModel"), "FCHEM-DATA-CIRCULAR-TARGET")
+        for key in ("comparison_id", "method_key", "protocol_id", "pressure_band"):
+            with self.subTest(key=key):
+                check_refused({**design, key: None}, "FCHEM-GYM-DESIGN-INELIGIBLE", [{**r, key: None} for r in rows])
+        for size in (False, True, None, 0, -1, "1", 1.5):
+            with self.subTest(size=size):
+                check_refused(dict(design, ebh_family_size=size), "FCHEM-GYM-DESIGN-INELIGIBLE")
+        check_refused(dict(design, model_prediction=[]), "FCHEM-GYM-DESIGN-INELIGIBLE")
+        check_refused(dict(design, reference_prediction=False), "FCHEM-GYM-NULL-MISSING")
+        for fields in (None, "ab", [["scan_rate_k_min"]], {"scan_rate_k_min": False, "recipe_mass_basis": False}):
+            with self.subTest(fields=fields):
+                check_refused(dict(design, required_conditioning_fields=fields), "FCHEM-GYM-DESIGN-INELIGIBLE")
+                check_refused(design, "FCHEM-GYM-CENSORED-SCOPE", [dict(r, conditioning_fields_present=fields) for r in rows])
+
     def test_property_nine_copy_cross_group_swap_gives_no_gain_and_honest_control_progresses(self) -> None:
         # Exact FW-78.11 property test: reversed intervals ([290,310] vs [298,302]), support=144, y=310 K -> d=+144.
         design = _synthetic_honest_design(reversed_intervals=True, support_bound="144", n_groups=9)
@@ -384,6 +471,60 @@ class TestFW7811ComparisonChecker(unittest.TestCase):
             self.assertEqual(got["e_value_fixed_bet"], r_base["e_value_fixed_bet"])
             self.assertEqual(got["e_value_predictable"], r_base["e_value_predictable"])
             self.assertGreater(got["collapsed_within_group_rows"], 0)
+
+    def test_malformed_score_inputs_refuse_without_losing_valid_descriptions(self) -> None:
+        rows = [_obs("dg-lab-1", "spec-1", "300")]
+
+        def refused(design, code="FCHEM-GYM-SCORE-REPRESENTATION"):
+            result = cc.evaluate_registered_comparison(design, rows)
+            self.assertFalse(result["design_valid"])
+            self.assertFalse(result["eligible_for_sequential"])
+            self.assertIn(code, {r["code"] for r in result["refusals"]})
+            self.assertEqual(result["raw_observation_count"], 1)
+            self.assertEqual(result["distinct_dependence_groups"], 0)
+            self.assertEqual(result["group_updates"], [])
+            self.assertEqual((result["e_value_fixed_bet"], result["e_value_predictable"]), ("1", "1"))
+            self.assertEqual(len(result["descriptive_scores"]), 1)
+            return result["descriptive_scores"][0]
+
+        base = _synthetic_honest_design(n_groups=2)
+        control = cc.evaluate_registered_comparison(base, rows)
+        self.assertEqual(control["e_value_fixed_bet"], "13/12")
+        for arm, sibling in (("model", "reference"), ("reference", "model")):
+            for key in ("lo", "hi", "level"):
+                with self.subTest(arm=arm, missing=key):
+                    design = copy.deepcopy(base)
+                    design[f"{arm}_prediction"].pop(key)
+                    desc = refused(design)
+                    self.assertNotIn(f"{arm}_registered_score", desc)
+                    score = f"{sibling}_registered_score"
+                    self.assertEqual(desc[score], control["descriptive_scores"][0][score])
+
+        grid = {"kind": "QuantileGrid", "levels": ["0.05", "0.5", "0.95"], "unit": "K"}
+        base.pop("loss_level")
+        base.update(
+            model_scoring_rule="WeightedIntervalScore",
+            reference_scoring_rule="WeightedIntervalScore",
+            model_prediction={**grid, "values": ["295", "300", "305"]},
+            reference_prediction={**grid, "values": ["290", "300", "310"]},
+            support_bound="3",
+            loss_levels=grid["levels"],
+            loss_weights={"median": "1/2", "pairs": ["1/20"], "denominator": "3/2"},
+        )
+        control = cc.evaluate_registered_comparison(base, rows)
+        self.assertEqual(control["e_value_fixed_bet"], "13/12")
+        for field, values in (
+            ("loss_levels", (7, "0.5", {"0.05": 0, "0.5": 0, "0.95": 0}, ["0.05", "bad", "0.95"])),
+            ("loss_weights", ([], {}, {"median": "0", "pairs": ["1/20"]}, {"median": "1/2", "pairs": []},
+                              {**base["loss_weights"], "denominator": "0"})),
+        ):
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    self.assertEqual(refused({**base, field: value}), control["descriptive_scores"][0])
+        for invalid in ({"loss_levels": ["0.05", "NaN", "0.95"]},
+                        {"loss_weights": {**base["loss_weights"], "pairs": ["inf"]}}):
+            desc = refused({**base, **invalid}, "FCHEM-NUM-NONFINITE")
+            self.assertEqual(desc, control["descriptive_scores"][0])
 
     def test_gate_arms_planted_defects_wis_grids_aliases_and_conflicting_repeats(self) -> None:
         base_d = _synthetic_honest_design(support_bound="144")
@@ -467,6 +608,551 @@ class TestFW7811ComparisonChecker(unittest.TestCase):
             self.assertFalse(res["eligible_for_sequential"])
             self.assertIn(want_code, [r["code"] for r in res["refusals"]])
 
+    def test_duplicate_event_identity_and_lawful_repeated_measurements(self) -> None:
+        # Reversed [290, 310] vs [298, 302] K, support_bound=144, bet=3/4:
+        # d(303.5) = +14, d(298) = -16, d(310) = +144.
+        d = _synthetic_honest_design(reversed_intervals=True, support_bound="144", n_groups=2)
+
+        # 1. Conflicting repeat hidden by omitting event_id on one row -> REFUSED (in both orders!).
+        conflict_pair = [
+            _obs("dg-lab-1", "spec-1", "298", event_id="evt-1"),
+            _obs("dg-lab-1", "spec-1", "310"),
+        ]
+        for rows in (conflict_pair, list(reversed(conflict_pair))):
+            r_conf = cc.evaluate_registered_comparison(d, rows, expected_merkle_root=d["merkle_log_root"])
+            self.assertFalse(r_conf["eligible_for_sequential"])
+            self.assertEqual(r_conf["e_value_fixed_bet"], "1")
+            codes = {r["code"] for r in r_conf["refusals"]}
+            self.assertIn("FCHEM-ID-SOURCE-AMBIGUOUS", codes)
+            self.assertIn("FCHEM-ID-HISTORY-MISMATCH", codes)
+
+        # 2. Same-value duplicate omitting event_id must NOT double-weight spec-1 to flip loss (-1) into win (+4)!
+        honest_two = [
+            _obs("dg-lab-1", "spec-1", "303.5", event_id="evt-1"),
+            _obs("dg-lab-1", "spec-1b", "298", event_id="evt-1b"),
+        ]
+        r_honest_two = cc.evaluate_registered_comparison(d, honest_two, expected_merkle_root=d["merkle_log_root"])
+        self.assertTrue(r_honest_two["eligible_for_sequential"])
+        self.assertEqual(r_honest_two["group_updates"][0]["group_mean_diff"], "-1")
+        self.assertEqual(r_honest_two["e_value_fixed_bet"], "191/192")
+
+        r_mixed_dup = cc.evaluate_registered_comparison(
+            d,
+            honest_two + [_obs("dg-lab-1", "spec-1", "303.5")],
+            expected_merkle_root=d["merkle_log_root"],
+        )
+        self.assertFalse(r_mixed_dup["eligible_for_sequential"])
+        self.assertEqual(r_mixed_dup["e_value_fixed_bet"], "1")
+        self.assertIn("FCHEM-ID-SOURCE-AMBIGUOUS", [r["code"] for r in r_mixed_dup["refusals"]])
+
+        # 3. Omitting roster.events must NOT permit fabricated event_ids to bypass dedup or conflict checks!
+        d_no_ev = copy.deepcopy(d)
+        del d_no_ev["roster"]["events"]
+        d_no_ev["roster_digest"] = cc.compute_roster_digest(d_no_ev["roster"])
+        spam_obs = [_obs("dg-lab-1", "spec-1", "303.5", event_id=f"rep-{k}") for k in range(1, 6)] + [
+            _obs("dg-lab-1", "spec-1b", "298", event_id="rep-b")
+        ]
+        r_spam = cc.evaluate_registered_comparison(d_no_ev, spam_obs, expected_merkle_root=d_no_ev["merkle_log_root"])
+        self.assertFalse(r_spam["eligible_for_sequential"])
+        self.assertEqual(r_spam["e_value_fixed_bet"], "1")
+        self.assertIn("FCHEM-ID-SOURCE-AMBIGUOUS", [r["code"] for r in r_spam["refusals"]])
+
+        # Honest control without roster.events: untagged readings + alias reprint still deduplicate cleanly!
+        r_no_ev_ok = cc.evaluate_registered_comparison(
+            d_no_ev,
+            [
+                _obs("dg-lab-1", "spec-1", "303.5", source_file="f1.csv"),
+                _obs("dg-lab-1", "spec-alias-1", "303.5", source_file="f2.csv"),
+                _obs("dg-lab-1", "spec-1b", "298", source_file="f3.csv"),
+            ],
+            expected_merkle_root=d_no_ev["merkle_log_root"],
+        )
+        self.assertTrue(r_no_ev_ok["eligible_for_sequential"])
+        self.assertEqual(r_no_ev_ok["distinct_dependence_groups"], 1)
+        self.assertEqual(r_no_ev_ok["group_updates"][0]["unique_readings_in_group"], 2)
+        self.assertEqual(r_no_ev_ok["group_updates"][0]["group_mean_diff"], "-1")
+        self.assertEqual(r_no_ev_ok["e_value_fixed_bet"], "191/192")
+
+        # 4. Lawful repeated measurements: two pre-registered replicate events on ONE specimen in ONE group.
+        d_rep = copy.deepcopy(d)
+        d_rep["roster"]["events"]["evt-1-rep2"] = {
+            "specimen_id": "spec-1",
+            "dependence_group_id": "dg-lab-1",
+            "source_cluster_id": "src-lab-1",
+            "role": "evaluation_specimen",
+        }
+        d_rep["roster_digest"] = cc.compute_roster_digest(d_rep["roster"])
+        lawful_reps = [
+            _obs("dg-lab-1", "spec-1", "303.5", event_id="evt-1", source_file="run1.csv"),
+            _obs("dg-lab-1", "spec-alias-1", "303.5", event_id="evt-1", source_file="run1_reprint.csv"),
+            _obs("dg-lab-1", "spec-1", "298", event_id="evt-1-rep2", source_file="run2.csv"),
+        ]
+        r_lawful = cc.evaluate_registered_comparison(d_rep, lawful_reps, expected_merkle_root=d_rep["merkle_log_root"])
+        self.assertTrue(r_lawful["eligible_for_sequential"])
+        self.assertEqual(r_lawful["distinct_dependence_groups"], 1)
+        self.assertEqual(r_lawful["group_updates"][0]["raw_rows_in_group"], 3)
+        self.assertEqual(r_lawful["group_updates"][0]["unique_readings_in_group"], 2)
+        self.assertEqual(r_lawful["group_updates"][0]["group_mean_diff"], "-1")
+        self.assertEqual(r_lawful["e_value_fixed_bet"], "191/192")
+        self.assertEqual(r_lawful["e_value_predictable"], "1")
+
+        # Omitting event_id on a multi-event specimen is ambiguous -> REFUSED!
+        r_omit_multi = cc.evaluate_registered_comparison(
+            d_rep,
+            [_obs("dg-lab-1", "spec-1", "303.5")],
+            expected_merkle_root=d_rep["merkle_log_root"],
+        )
+        self.assertFalse(r_omit_multi["eligible_for_sequential"])
+        self.assertIn("FCHEM-ID-SOURCE-AMBIGUOUS", [r["code"] for r in r_omit_multi["refusals"]])
+
+        # Conflicting repeat on the same registered event via registered alias -> REFUSED!
+        r_alias_conf = cc.evaluate_registered_comparison(
+            d_rep,
+            [
+                _obs("dg-lab-1", "spec-1", "303.5", event_id="evt-1"),
+                _obs("dg-lab-1", "spec-alias-1", "298", event_id="evt-1"),
+            ],
+            expected_merkle_root=d_rep["merkle_log_root"],
+        )
+        self.assertFalse(r_alias_conf["eligible_for_sequential"])
+        self.assertIn("FCHEM-ID-HISTORY-MISMATCH", [r["code"] for r in r_alias_conf["refusals"]])
+
+        # Padded specimen_id / event_id in observations or frozen roster -> REFUSED!
+        for bad_obs in (
+            _obs("dg-lab-1", "spec-1 ", "303.5", event_id="evt-1"),
+            _obs("dg-lab-1", "spec-1", "303.5", event_id="evt-1 "),
+        ):
+            r_pad = cc.evaluate_registered_comparison(d, [bad_obs], expected_merkle_root=d["merkle_log_root"])
+            self.assertFalse(r_pad["eligible_for_sequential"])
+            self.assertIn("FCHEM-ID-SOURCE-AMBIGUOUS", [r["code"] for r in r_pad["refusals"]])
+
+        d_pad_roster = copy.deepcopy(d)
+        d_pad_roster["roster"]["specimens"][" spec-1 "] = copy.deepcopy(d_pad_roster["roster"]["specimens"]["spec-1"])
+        d_pad_roster["roster_digest"] = cc.compute_roster_digest(d_pad_roster["roster"])
+        r_pad_roster = cc.evaluate_registered_comparison(d_pad_roster, [], expected_merkle_root=d_pad_roster["merkle_log_root"])
+        self.assertFalse(r_pad_roster["design_valid"])
+        self.assertIn("FCHEM-ID-SOURCE-AMBIGUOUS", [r["code"] for r in r_pad_roster["refusals"]])
+
+    def test_descriptive_means_only_use_comparable_measurements(self) -> None:
+        design = _synthetic_honest_design(n_groups=2)
+        control = _obs("dg-lab-1", "spec-1", "300", event_id="evt-1")
+        expected = cc.evaluate_registered_comparison(design, [control])["descriptive_scores"]
+        self.assertEqual(expected[0]["model_registered_score"], "4")
+        self.assertEqual(expected[0]["reference_registered_score"], "20")
+        other = _obs("dg-lab-1", "spec-1b", "27", event_id="evt-1b")
+        for change in ({"unit": "degC"}, {"unit": " K"}, {"unit": "K\x00"}, {"method_key": "other"},
+                       {"protocol_id": "other"}, {"pressure_band": "other"}):
+            rejected = {**other, **change}
+            for rows in ([rejected], [control, rejected], [rejected, control]):
+                with self.subTest(change=change, first=rows[0]["specimen_id"], count=len(rows)):
+                    result = cc.evaluate_registered_comparison(design, rows)
+                    self.assertEqual(result["raw_observation_count"], len(rows))
+                    self.assertIn("FCHEM-GYM-SCORING-TARGET", [r["code"] for r in result["refusals"]])
+                    self.assertFalse(result["eligible_for_sequential"])
+                    self.assertEqual(result["group_updates"], [])
+                    self.assertEqual(result["e_value_fixed_bet"], "1")
+                    self.assertEqual(result["descriptive_scores"], expected if len(rows) == 2 else [])
+
+    def test_incompatible_and_padded_prediction_arm_units_refused(self) -> None:
+        # Honest control: matching K across design, both arms, and observation passes cleanly.
+        d_ok = _synthetic_honest_design(support_bound="144", n_groups=2)
+        obs_ok = [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1")]
+        r_ok = cc.evaluate_registered_comparison(d_ok, obs_ok, expected_merkle_root=d_ok["merkle_log_root"])
+        self.assertTrue(r_ok["design_valid"])
+        self.assertTrue(r_ok["eligible_for_sequential"])
+        self.assertEqual(r_ok["support_bound_proof"]["proved_min_support_bound"], "144")
+
+        # 1. Cross-unit arms: model in K ([298, 302]), reference in degC ([25, 29]) -> REFUSED before outcome!
+        d_cross = _synthetic_honest_design(support_bound="5500", n_groups=2)
+        d_cross["reference_prediction"] = {"kind": "Interval", "level": "0.90", "lo": "25", "hi": "29", "unit": "degC"}
+        r_cross = cc.evaluate_registered_comparison(d_cross, obs_ok, expected_merkle_root=d_cross["merkle_log_root"])
+        self.assertFalse(r_cross["design_valid"])
+        self.assertFalse(r_cross["eligible_for_sequential"])
+        self.assertEqual(r_cross["e_value_fixed_bet"], "1")
+        self.assertIsNone(r_cross["support_bound_proof"]["proved_min_support_bound"])
+        self.assertIn("FCHEM-GYM-SCORING-TARGET", [r["code"] for r in r_cross["refusals"]])
+        desc = r_cross["descriptive_scores"][0]
+        self.assertEqual(desc["model_registered_score"], "4")
+        self.assertNotIn("reference_registered_score", desc)
+        self.assertNotIn("model_winkler_90", desc)
+        self.assertNotIn("reference_winkler_90", desc)
+
+        # 2. Both arms in degC while design and observations are in K -> REFUSED!
+        d_both_c = _synthetic_honest_design(support_bound="144", n_groups=2)
+        d_both_c["model_prediction"]["unit"] = "degC"
+        d_both_c["reference_prediction"]["unit"] = "degC"
+        r_both_c = cc.evaluate_registered_comparison(d_both_c, obs_ok, expected_merkle_root=d_both_c["merkle_log_root"])
+        self.assertFalse(r_both_c["design_valid"])
+        self.assertFalse(r_both_c["eligible_for_sequential"])
+        self.assertEqual(r_both_c["e_value_fixed_bet"], "1")
+        self.assertIn("FCHEM-GYM-SCORING-TARGET", [r["code"] for r in r_both_c["refusals"]])
+        self.assertEqual(r_both_c["descriptive_scores"], [])
+
+        # 3. Missing unit on prediction arm -> REFUSED!
+        d_no_u = _synthetic_honest_design(support_bound="144", n_groups=2)
+        del d_no_u["model_prediction"]["unit"]
+        r_no_u = cc.evaluate_registered_comparison(d_no_u, obs_ok, expected_merkle_root=d_no_u["merkle_log_root"])
+        self.assertFalse(r_no_u["design_valid"])
+        self.assertIn("FCHEM-GYM-SCORING-TARGET", [r["code"] for r in r_no_u["refusals"]])
+
+        # 4. Identical padded unit "K " on design, both arms, and observation -> REFUSED!
+        d_pad_u = _synthetic_honest_design(support_bound="144", n_groups=2)
+        d_pad_u["unit"] = "K "
+        d_pad_u["model_prediction"]["unit"] = "K "
+        d_pad_u["reference_prediction"]["unit"] = "K "
+        obs_pad_u = [_obs("dg-lab-1", "spec-1", "300", unit="K ", event_id="evt-1")]
+        r_pad_u = cc.evaluate_registered_comparison(d_pad_u, obs_pad_u, expected_merkle_root=d_pad_u["merkle_log_root"])
+        self.assertFalse(r_pad_u["design_valid"])
+        self.assertFalse(r_pad_u["eligible_for_sequential"])
+        self.assertEqual(r_pad_u["e_value_fixed_bet"], "1")
+        self.assertIn("FCHEM-GYM-SCORING-TARGET", [r["code"] for r in r_pad_u["refusals"]])
+
+        # 5. Direct prove_support_bound check catches QuantileGrid arm unit mismatch too!
+        p_wis_mismatch = cc.prove_support_bound(
+            model_pred={"kind": "QuantileGrid", "levels": ["0.05", "0.5", "0.95"], "values": ["290", "300", "310"], "unit": "K"},
+            ref_pred={"kind": "QuantileGrid", "levels": ["0.05", "0.5", "0.95"], "values": ["17", "27", "37"], "unit": "degC"},
+            m_rule="WeightedIntervalScore",
+            r_rule="WeightedIntervalScore",
+            declared_support_bound="1000",
+            design_unit="K",
+            comparison_key="unit-test-wis",
+        )
+        self.assertFalse(p_wis_mismatch["ok"])
+        self.assertIn("FCHEM-GYM-SCORING-TARGET", [r["code"] for r in p_wis_mismatch["refusals"]])
+
+        # Standalone prove_support_bound also refuses a padded design_unit.
+        p_pad_design = cc.prove_support_bound(
+            model_pred=d_ok["model_prediction"],
+            ref_pred=d_ok["reference_prediction"],
+            m_rule="IntervalWinklerScore",
+            r_rule="IntervalWinklerScore",
+            declared_support_bound="144",
+            design_unit="K ",
+            comparison_key="unit-test-pad-design",
+        )
+        self.assertFalse(p_pad_design["ok"])
+        self.assertIn("FCHEM-GYM-SCORING-TARGET", [r["code"] for r in p_pad_design["refusals"]])
+
+    def test_effective_witnessed_cutoff_across_access_receipt_prospective_and_archive(self) -> None:
+        # Self-declared sealed_at is backdated well before the external witness cutoff:
+        # sealed_at = 2026-12-20T10:00:00Z, witnessed_at = 2026-12-22T10:33:00Z -> effective cutoff = 2026-12-22T10:33:00Z.
+        sealed_at = "2026-12-20T10:00:00Z"
+        cutoff = "2026-12-22T10:33:00Z"
+        after_1s = "2026-12-22T10:33:01Z"
+
+        # 1. Prospective modality: acquisition, first_access, and receipt must all be strictly after witnessed_at.
+        d_prosp = _synthetic_honest_design(n_groups=2, evidence_basis="synthetic_prospective_witnessed")
+        d_prosp["sealed_at"] = sealed_at
+        d_prosp["seal_witness"] = cc.make_synthetic_seal_witness(witnessed_at=cutoff)
+
+        # Equality at witnessed_at for prospective acquisition -> REFUSED FCHEM-CLM-SEAL-AFTER-ACQUISITION!
+        obs_prosp_eq = _obs(
+            "dg-lab-1", "spec-1", "300", event_id="evt-1",
+            acquisition_ts=cutoff, first_access_ts=after_1s, receipt_ts=after_1s,
+        )
+        r_prosp_eq = cc.evaluate_registered_comparison(d_prosp, [obs_prosp_eq], expected_merkle_root=d_prosp["merkle_log_root"])
+        self.assertFalse(r_prosp_eq["eligible_for_sequential"])
+        self.assertEqual(r_prosp_eq["e_value_fixed_bet"], "1")
+        self.assertIn("FCHEM-CLM-SEAL-AFTER-ACQUISITION", [r["code"] for r in r_prosp_eq["refusals"]])
+
+        # Honest control (+1 s strictly after witnessed_at) -> ACCEPTED!
+        obs_prosp_ok = _obs(
+            "dg-lab-1", "spec-1", "300", event_id="evt-1",
+            acquisition_ts=after_1s, first_access_ts=after_1s, receipt_ts=after_1s,
+        )
+        r_prosp_ok = cc.evaluate_registered_comparison(d_prosp, [obs_prosp_ok], expected_merkle_root=d_prosp["merkle_log_root"])
+        self.assertTrue(r_prosp_ok["eligible_for_sequential"])
+        self.assertEqual(r_prosp_ok["distinct_dependence_groups"], 1)
+
+        # 2. BlindedArchive modality: archive release, first_access, receipt, and witness gate all enforce witnessed_at.
+        d_ba = _synthetic_honest_design(n_groups=2, evidence_basis="synthetic_blinded_archive_qualified")
+        d_ba["sealed_at"] = sealed_at
+        d_ba["seal_witness"] = cc.make_synthetic_seal_witness(witnessed_at=cutoff)
+
+        # (a) Archive release between sealed_at and witnessed_at (pre-witness) -> REFUSED FCHEM-GYM-PRESEAL-INGEST!
+        obs_rel_pre = _obs(
+            "dg-lab-1", "spec-1", "300", event_id="evt-1",
+            acquisition_ts="2023-05-01T00:00:00Z",
+            first_access_ts="2026-12-23T00:00:00Z",
+            receipt_ts="2026-12-23T00:05:00Z",
+            blinded_archive_witness=cc.make_synthetic_blinded_archive_witness(release_ts="2026-12-21T00:00:00Z"),
+        )
+        r_rel_pre = cc.evaluate_registered_comparison(d_ba, [obs_rel_pre], expected_merkle_root=d_ba["merkle_log_root"])
+        self.assertFalse(r_rel_pre["eligible_for_sequential"])
+        self.assertEqual(r_rel_pre["e_value_fixed_bet"], "1")
+        self.assertIn("FCHEM-GYM-PRESEAL-INGEST", [r["code"] for r in r_rel_pre["refusals"]])
+
+        # (b) Archive release == witnessed_at (exact equality) -> REFUSED FCHEM-GYM-PRESEAL-INGEST!
+        obs_rel_eq = _obs(
+            "dg-lab-1", "spec-1", "300", event_id="evt-1",
+            acquisition_ts="2023-05-01T00:00:00Z",
+            first_access_ts=after_1s,
+            receipt_ts=after_1s,
+            blinded_archive_witness=cc.make_synthetic_blinded_archive_witness(release_ts=cutoff),
+        )
+        r_rel_eq = cc.evaluate_registered_comparison(d_ba, [obs_rel_eq], expected_merkle_root=d_ba["merkle_log_root"])
+        self.assertFalse(r_rel_eq["eligible_for_sequential"])
+        self.assertIn("FCHEM-GYM-PRESEAL-INGEST", [r["code"] for r in r_rel_eq["refusals"]])
+
+        # (c) First access == witnessed_at (even though > sealed_at) -> REFUSED FCHEM-GYM-PRESEAL-INGEST!
+        obs_acc_eq = _obs(
+            "dg-lab-1", "spec-1", "300", event_id="evt-1",
+            acquisition_ts="2023-05-01T00:00:00Z",
+            first_access_ts=cutoff,
+            receipt_ts=after_1s,
+            blinded_archive_witness=cc.make_synthetic_blinded_archive_witness(release_ts=after_1s),
+        )
+        r_acc_eq = cc.evaluate_registered_comparison(d_ba, [obs_acc_eq], expected_merkle_root=d_ba["merkle_log_root"])
+        self.assertFalse(r_acc_eq["eligible_for_sequential"])
+        self.assertIn("FCHEM-GYM-PRESEAL-INGEST", [r["code"] for r in r_acc_eq["refusals"]])
+
+        # (d) Receipt == witnessed_at (even though > sealed_at) -> REFUSED FCHEM-GYM-PRESEAL-INGEST!
+        obs_rec_eq = _obs(
+            "dg-lab-1", "spec-1", "300", event_id="evt-1",
+            acquisition_ts="2023-05-01T00:00:00Z",
+            first_access_ts=after_1s,
+            receipt_ts=cutoff,
+            blinded_archive_witness=cc.make_synthetic_blinded_archive_witness(release_ts=after_1s),
+        )
+        r_rec_eq = cc.evaluate_registered_comparison(d_ba, [obs_rec_eq], expected_merkle_root=d_ba["merkle_log_root"])
+        self.assertFalse(r_rec_eq["eligible_for_sequential"])
+        self.assertIn("FCHEM-GYM-PRESEAL-INGEST", [r["code"] for r in r_rec_eq["refusals"]])
+
+        # (e) Acquisition between sealed_at and witnessed_at (or == witnessed_at) with NO blinded_archive_witness -> REFUSED!
+        for acq_between in ("2026-12-21T00:00:00Z", cutoff):
+            obs_no_baw = _obs(
+                "dg-lab-1", "spec-1", "300", event_id="evt-1",
+                acquisition_ts=acq_between,
+                first_access_ts=after_1s,
+                receipt_ts=after_1s,
+            )
+            r_no_baw = cc.evaluate_registered_comparison(d_ba, [obs_no_baw], expected_merkle_root=d_ba["merkle_log_root"])
+            self.assertFalse(r_no_baw["eligible_for_sequential"])
+            self.assertIn("FCHEM-CLM-NO-TIME-WITNESS", [r["code"] for r in r_no_baw["refusals"]])
+
+        # (f) Honest BlindedArchive control: release, first_access, and receipt all +1 s after witnessed_at -> ACCEPTED!
+        obs_ba_ok = _obs(
+            "dg-lab-1", "spec-1", "300", event_id="evt-1",
+            acquisition_ts="2023-05-01T00:00:00Z",
+            first_access_ts=after_1s,
+            receipt_ts=after_1s,
+            blinded_archive_witness=cc.make_synthetic_blinded_archive_witness(release_ts=after_1s),
+        )
+        r_ba_ok = cc.evaluate_registered_comparison(d_ba, [obs_ba_ok], expected_merkle_root=d_ba["merkle_log_root"])
+        self.assertTrue(r_ba_ok["eligible_for_sequential"])
+        self.assertEqual(r_ba_ok["distinct_dependence_groups"], 1)
+
+        # (g) Honest BlindedArchive post-witness acquisition (+1 s after witnessed_at, no archive witness needed) -> ACCEPTED!
+        obs_ba_post_acq = _obs(
+            "dg-lab-1", "spec-1", "300", event_id="evt-1",
+            acquisition_ts=after_1s,
+            first_access_ts=after_1s,
+            receipt_ts=after_1s,
+        )
+        r_ba_post = cc.evaluate_registered_comparison(d_ba, [obs_ba_post_acq], expected_merkle_root=d_ba["merkle_log_root"])
+        self.assertTrue(r_ba_post["eligible_for_sequential"])
+
+        # 3. Date-only semantics match seal.py UTC day intervals [d 00:00:00Z, (d+1) 00:00:00Z):
+        #    same-day equality refused, unambiguous next day accepted.
+        d_date = _synthetic_honest_design(n_groups=2, evidence_basis="synthetic_prospective_witnessed")
+        d_date["sealed_at"] = "2026-12-20"
+        d_date["seal_witness"] = cc.make_synthetic_seal_witness(witnessed_at="2026-12-22")
+        r_date_eq = cc.evaluate_registered_comparison(
+            d_date,
+            [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1", acquisition_ts="2026-12-22", first_access_ts="2026-12-23", receipt_ts="2026-12-23")],
+            expected_merkle_root=d_date["merkle_log_root"],
+        )
+        self.assertFalse(r_date_eq["eligible_for_sequential"])
+        self.assertIn("FCHEM-CLM-SEAL-AFTER-ACQUISITION", [r["code"] for r in r_date_eq["refusals"]])
+        r_date_ok = cc.evaluate_registered_comparison(
+            d_date,
+            [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1", acquisition_ts="2026-12-23", first_access_ts="2026-12-23", receipt_ts="2026-12-23")],
+            expected_merkle_root=d_date["merkle_log_root"],
+        )
+        self.assertTrue(r_date_ok["eligible_for_sequential"])
+
+    def test_timestamp_canonical_utc_intervals_offsets_and_noncanonical_refusals(self) -> None:
+        d = _synthetic_honest_design(n_groups=2, evidence_basis="synthetic_prospective_witnessed")
+
+        # 1. Noncanonical unpadded, padded-whitespace, naive, non-ASCII, and invalid timestamps MUST be refused
+        #    (prevents lexicographic inversion such as "2026-2-01T00:00:00Z" > "2026-12-22T10:33:00Z").
+        for bad_ts in (
+            "2026-2-01T00:00:00Z",
+            "2026-12-22T9:00:00Z",
+            "2026-12-9T00:00:00Z",
+            "2026-12-22T10:9:00Z",
+            "2026-12-22T10:33:9Z",
+            "2026-2-01",
+            " 2026-12-25T12:00:00Z",
+            "2026-12-25T12:00:00Z ",
+            "2026-12-25 12:00:00Z",
+            "2026-12-25T12:00:00",
+            "2026-02-29T00:00:00Z",
+            "٢٠٢٦-١٢-٢٥T12:00:00Z",
+        ):
+            r_obs_bad = cc.evaluate_registered_comparison(
+                d,
+                [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1", acquisition_ts=bad_ts, first_access_ts=bad_ts, receipt_ts=bad_ts)],
+                expected_merkle_root=d["merkle_log_root"],
+            )
+            self.assertFalse(r_obs_bad["eligible_for_sequential"], f"obs accepted {bad_ts!r}")
+            self.assertEqual(r_obs_bad["e_value_fixed_bet"], "1")
+            self.assertIn("FCHEM-CLM-NO-TIME-WITNESS", [r["code"] for r in r_obs_bad["refusals"]])
+
+        # Unpadded seal_at / seal_witness.witnessed_at / blinded_archive_witness.release_ts are also refused.
+        d_bad_seal = copy.deepcopy(d)
+        d_bad_seal["sealed_at"] = "2026-2-01T00:00:00Z"
+        r_bad_seal = cc.evaluate_registered_comparison(d_bad_seal, [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1")], expected_merkle_root=d["merkle_log_root"])
+        self.assertFalse(r_bad_seal["design_valid"])
+        self.assertIn("FCHEM-CLM-NO-TIME-WITNESS", [r["code"] for r in r_bad_seal["refusals"]])
+
+        d_bad_wit = copy.deepcopy(d)
+        d_bad_wit["seal_witness"] = cc.make_synthetic_seal_witness(witnessed_at="2026-2-01T00:00:00Z")
+        r_bad_wit = cc.evaluate_registered_comparison(d_bad_wit, [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1")], expected_merkle_root=d["merkle_log_root"])
+        self.assertFalse(r_bad_wit["design_valid"])
+        self.assertIn("FCHEM-CLM-NO-TIME-WITNESS", [r["code"] for r in r_bad_wit["refusals"]])
+
+        d_ba_bad_rel = _synthetic_honest_design(n_groups=2, evidence_basis="synthetic_blinded_archive_qualified")
+        r_bad_rel = cc.evaluate_registered_comparison(
+            d_ba_bad_rel,
+            [
+                _obs(
+                    "dg-lab-1", "spec-1", "300", event_id="evt-1",
+                    acquisition_ts="2023-05-01T00:00:00Z",
+                    first_access_ts="2026-12-26T12:00:00Z",
+                    receipt_ts="2026-12-26T12:05:00Z",
+                    blinded_archive_witness=cc.make_synthetic_blinded_archive_witness(release_ts="2026-2-01T00:00:00Z"),
+                )
+            ],
+            expected_merkle_root=d_ba_bad_rel["merkle_log_root"],
+        )
+        self.assertFalse(r_bad_rel["eligible_for_sequential"])
+        self.assertIn("FCHEM-CLM-NO-TIME-WITNESS", [r["code"] for r in r_bad_rel["refusals"]])
+
+        # Zero-padded pre-seal controls refuse with preseal/acquisition chronology codes.
+        for pre_ts in ("2026-02-01T00:00:00Z", "2026-12-22T09:00:00Z"):
+            r_pre = cc.evaluate_registered_comparison(
+                d,
+                [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1", acquisition_ts=pre_ts, first_access_ts=pre_ts, receipt_ts=pre_ts)],
+                expected_merkle_root=d["merkle_log_root"],
+            )
+            self.assertFalse(r_pre["eligible_for_sequential"])
+            self.assertEqual(r_pre["e_value_fixed_bet"], "1")
+            codes = {r["code"] for r in r_pre["refusals"]}
+            self.assertIn("FCHEM-GYM-PRESEAL-INGEST", codes)
+            self.assertIn("FCHEM-CLM-SEAL-AFTER-ACQUISITION", codes)
+
+        # 2. Date-only seal cutoff [2026-12-22T00:00:00Z, 2026-12-23T00:00:00Z) fails closed on same-day instants
+        #    and accepts unambiguous next-day instants/dates (matching seal.py intervals).
+        d_day = _synthetic_honest_design(n_groups=2, evidence_basis="synthetic_prospective_witnessed")
+        d_day["sealed_at"] = "2026-12-22"
+        d_day["seal_witness"] = cc.make_synthetic_seal_witness(witnessed_at="2026-12-22")
+        for same_day_ts in ("2026-12-22T00:00:01Z", "2026-12-22T23:59:59.500Z", "2026-12-23T01:00:00+05:00"):
+            r_same = cc.evaluate_registered_comparison(
+                d_day,
+                [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1", acquisition_ts=same_day_ts, first_access_ts=same_day_ts, receipt_ts=same_day_ts)],
+                expected_merkle_root=d_day["merkle_log_root"],
+            )
+            self.assertFalse(r_same["eligible_for_sequential"], f"same-day {same_day_ts!r} bypassed date-only seal")
+            self.assertEqual(r_same["e_value_fixed_bet"], "1")
+            codes = {r["code"] for r in r_same["refusals"]}
+            self.assertIn("FCHEM-GYM-PRESEAL-INGEST", codes)
+            self.assertIn("FCHEM-CLM-SEAL-AFTER-ACQUISITION", codes)
+
+        for next_day_ts in ("2026-12-23T00:00:00Z", "2026-12-22T23:00:00-05:00", "2026-12-23"):
+            r_next = cc.evaluate_registered_comparison(
+                d_day,
+                [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1", acquisition_ts=next_day_ts, first_access_ts=next_day_ts, receipt_ts=next_day_ts)],
+                expected_merkle_root=d_day["merkle_log_root"],
+            )
+            self.assertTrue(r_next["eligible_for_sequential"], f"unambiguous next-day {next_day_ts!r} rejected: {r_next['refusals']}")
+
+        # Instant seal cutoff vs date-only observation: same-day date-only refused, next-day date-only accepted.
+        r_day_vs_inst_bad = cc.evaluate_registered_comparison(
+            d,
+            [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1", acquisition_ts="2026-12-22", first_access_ts="2026-12-22", receipt_ts="2026-12-22")],
+            expected_merkle_root=d["merkle_log_root"],
+        )
+        self.assertFalse(r_day_vs_inst_bad["eligible_for_sequential"])
+        r_day_vs_inst_ok = cc.evaluate_registered_comparison(
+            d,
+            [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1", acquisition_ts="2026-12-23", first_access_ts="2026-12-23", receipt_ts="2026-12-23")],
+            expected_merkle_root=d["merkle_log_root"],
+        )
+        self.assertTrue(r_day_vs_inst_ok["eligible_for_sequential"])
+
+        # 3. BlindedArchive date-only interval boundaries: ambiguous same-day release/access fails closed,
+        #    unambiguous ordering passes cleanly.
+        d_ba_day = _synthetic_honest_design(n_groups=2, evidence_basis="synthetic_blinded_archive_qualified")
+        d_ba_day["sealed_at"] = "2026-12-22"
+        d_ba_day["seal_witness"] = cc.make_synthetic_seal_witness(witnessed_at="2026-12-22")
+
+        # Same-day acquisition without archive witness fails closed against date-only seal.
+        r_ba_no_wit = cc.evaluate_registered_comparison(
+            d_ba_day,
+            [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1", acquisition_ts="2026-12-22T12:00:00Z", first_access_ts="2026-12-23", receipt_ts="2026-12-23")],
+            expected_merkle_root=d_ba_day["merkle_log_root"],
+        )
+        self.assertFalse(r_ba_no_wit["eligible_for_sequential"])
+        self.assertIn("FCHEM-CLM-NO-TIME-WITNESS", [r["code"] for r in r_ba_no_wit["refusals"]])
+
+        # Ambiguous release vs seal or release vs access fails closed; unambiguous next-day or midnight release passes.
+        for rel_ts, acc_ts, rec_ts, want_ok in (
+            ("2026-12-22T23:59:59Z", "2026-12-23", "2026-12-23", False),
+            ("2026-12-23", "2026-12-23T00:01:00Z", "2026-12-23T00:02:00Z", False),
+            ("2026-12-23T11:00:00Z", "2026-12-23", "2026-12-23", False),
+            ("2026-12-23", "2026-12-24", "2026-12-24", True),
+            ("2026-12-23T00:00:00Z", "2026-12-23", "2026-12-23", True),
+        ):
+            r_ba = cc.evaluate_registered_comparison(
+                d_ba_day,
+                [
+                    _obs(
+                        "dg-lab-1", "spec-1", "300", event_id="evt-1",
+                        acquisition_ts="2023-05-01",
+                        first_access_ts=acc_ts,
+                        receipt_ts=rec_ts,
+                        blinded_archive_witness=cc.make_synthetic_blinded_archive_witness(release_ts=rel_ts),
+                    )
+                ],
+                expected_merkle_root=d_ba_day["merkle_log_root"],
+            )
+            self.assertEqual(r_ba["eligible_for_sequential"], want_ok, f"rel={rel_ts}, acc={acc_ts}: {r_ba['refusals']}")
+            if not want_ok:
+                self.assertIn("FCHEM-GYM-PRESEAL-INGEST", [r["code"] for r in r_ba["refusals"]])
+
+        # 4. Explicit UTC offsets and sub-microsecond fractional seconds compare by exact UTC instant.
+        d_off = _synthetic_honest_design(n_groups=2, evidence_basis="synthetic_prospective_witnessed")
+        d_off["sealed_at"] = "2026-12-22T15:32:33+05:00"  # 10:32:33Z
+        d_off["seal_witness"] = cc.make_synthetic_seal_witness(witnessed_at="2026-12-22T15:33:00+05:00")  # 10:33:00Z
+        r_off_eq = cc.evaluate_registered_comparison(
+            d_off,
+            [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1", acquisition_ts="2026-12-22T10:33:00Z", first_access_ts="2026-12-22T10:33:00Z", receipt_ts="2026-12-22T10:33:00Z")],
+            expected_merkle_root=d_off["merkle_log_root"],
+        )
+        self.assertFalse(r_off_eq["eligible_for_sequential"])
+        r_off_ok = cc.evaluate_registered_comparison(
+            d_off,
+            [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1", acquisition_ts="2026-12-22T05:33:01-05:00", first_access_ts="2026-12-22T05:33:01-05:00", receipt_ts="2026-12-22T05:33:01-05:00")],
+            expected_merkle_root=d_off["merkle_log_root"],
+        )
+        self.assertTrue(r_off_ok["eligible_for_sequential"])
+
+        d_frac = _synthetic_honest_design(n_groups=2, evidence_basis="synthetic_prospective_witnessed")
+        d_frac["seal_witness"] = cc.make_synthetic_seal_witness(witnessed_at="2026-12-22T10:33:00.0000002Z")
+        for obs_ts, want_ok in (
+            ("2026-12-22T10:33:00Z", False),
+            ("2026-12-22T10:33:00.0000001Z", False),
+            ("2026-12-22T10:33:00.0000002Z", False),
+            ("2026-12-22T10:33:00.0000003Z", True),
+        ):
+            r_frac = cc.evaluate_registered_comparison(
+                d_frac,
+                [_obs("dg-lab-1", "spec-1", "300", event_id="evt-1", acquisition_ts=obs_ts, first_access_ts=obs_ts, receipt_ts=obs_ts)],
+                expected_merkle_root=d_frac["merkle_log_root"],
+            )
+            self.assertEqual(r_frac["eligible_for_sequential"], want_ok, f"frac {obs_ts!r}: {r_frac['refusals']}")
+
     def test_catalogue_compliance_zero_uncatalogued_codes_in_code_and_register(self) -> None:
         cat = cc.load_refusal_catalogue()
         self.assertGreaterEqual(len(cat["canonical"]), 200)
@@ -505,6 +1191,32 @@ class TestFW7811ComparisonChecker(unittest.TestCase):
                 self.assertTrue(r["urgency"])
             for d in comp["eligibility_details"]:
                 self.assertNotRegex(d["detail_kind"], r"FCHEM-")
+
+    def test_spec_requires_the_actual_decisions_and_exact_toml_types(self) -> None:
+        reg = cc.build_comparison_register()
+        source = cc.render_spec_toml(reg)
+        self.assertEqual(cc._spec_errors(cc.DEFAULT_SPEC_PATH.read_bytes(), reg), [])
+        self.assertEqual(cc._spec_errors(("# extra comment\n" + source).encode(), reg), [])
+
+        for before, after, field in (
+            ("sequential_eligible = false", "sequential_eligible = true", "comparison[0].sequential_eligible"),
+            ("registered_by_original_bodies = false", "registered_by_original_bodies = 0", "registered_by_original_bodies"),
+            ("raw_score_subtraction_allowed = false", "raw_score_subtraction_allowed = true", "raw_score_subtraction_allowed"),
+            ('target_class = "IndirectUnderModel"', 'target_class = "IndependentEndpoint"', "target_class"),
+            ('witness_status = "unwitnessed"', 'witness_status = "external_timestamp"', "witness_status"),
+            ("distinct_dependence_groups = 1", "distinct_dependence_groups = true", "distinct_dependence_groups"),
+            ("[[comparison]]", "[[unrecognized]]", "comparison length"),
+            ("[bindings]", 'extra_authority = true\n[bindings]', "extra_authority"),
+            (f'checker_version = "{cc.CHECKER_VERSION}"', 'checker_version = "99.0.0"', "checker_version"),
+        ):
+            with self.subTest(field=field):
+                self.assertIn(before, source)
+                changed = source.replace(before, after, 1)
+                errors = cc._spec_errors(changed.encode(), reg)
+                self.assertTrue(errors)
+                self.assertIn(field, errors[0])
+        for invalid in (b"[[comparison", b"\xff"):
+            self.assertIn("invalid comparison spec", cc._spec_errors(invalid, reg)[0])
 
     def test_end_to_end_immutability_cli_and_section_56_log(self) -> None:
         immut = [

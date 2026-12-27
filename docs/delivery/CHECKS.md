@@ -46,7 +46,7 @@ subcommand is undocumented or omits any of the five required fields.
 
 ### `check-durability-horizon`
 
-- **Command & enforces:** `cargo xtask check-durability-horizon` — enforces the DUR4 cohort enrollment horizon (`on_test_month <= 36 - H`), refusing out-of-horizon entries with `FCHEM-DUR-OUT-OF-HORIZON` and excluding them from the denominator while emitting no durability claim.
+- **Command & enforces:** `cargo xtask check-durability-horizon --roster PATH` — enforces the DUR4 cohort enrollment horizon (`on_test_month <= 36 - H`), refusing out-of-horizon entries with `FCHEM-DUR-OUT-OF-HORIZON` and excluding them from the denominator while emitting no durability claim.
 - **IDs:** `§9.6`, `§29.6`, `OPEN-OWN-08`, `FCHEM-DUR-OUT-OF-HORIZON`
 - **Planted defect:** roster entry enrolled past `month 36 - H` (e.g., `on_test_month = 13` for `H = 24`, or `on_test_month = 1` for `H = 36`) refused with `FCHEM-DUR-OUT-OF-HORIZON` and excluded from the denominator (`xtask/tests/bd_139_03_dur4_horizon.rs`).
 - **Honest control:** roster entries enrolled on or before `month 36 - H` (including the exact boundary `12` for `H = 24` and `0` for `H = 36`) accepted into the denominator (`xtask/tests/bd_139_03_dur4_horizon.rs`).
@@ -62,7 +62,7 @@ subcommand is undocumented or omits any of the five required fields.
 
 ### `journey`
 
-- **Command & enforces:** `cargo xtask journey [--check-schema] [--lint] | run <ID>` — validates `data/journeys/` schema, enforces `INV-WEDGE-01` identifier and constant-and-branch lints, and executes one journey to emit a `JourneyReceipt` and §56.0 log.
+- **Command & enforces:** `cargo xtask journey (--check-schema | --lint)` or `cargo xtask journey run <ID>` — validates `data/journeys/` schema, enforces `INV-WEDGE-01` identifier and constant-and-branch lints, and executes one journey to emit a `JourneyReceipt` and §56.0 log.
 - **IDs:** `INV-WEDGE-01`, `INV-SUB-05`, `PD-455`, `§37.0`, `D-002`, `INV-WEDGE-03`
 - **Planted defect:** six invalid journey-schema fixtures (`bd_018_03_check_schema_rejects_all_six_defects_with_file_field_rule`), `PD-455` constant-and-branch and `cfg(softtouch)` wedge leaks (`bd_018_05_pd_455_arm1_*`, `bd_018_05_pd_455_arm2_*`, `xtask/tests/g_inv_wedge_01_journeys.rs`), and stub/wrong-layer targets (`xtask/tests/journey_target.rs`).
 - **Honest control:** committed `data/journeys/` tree with scientific morphology names (`bd_018_03_check_schema_accepts_real_tree_and_honest_metadata`) and end-to-end fixture journey `J-Z-01` exercising `Evaluated`, `Refused`, and `Absent` stages (`xtask/tests/journey_e2e.rs`).
@@ -94,11 +94,11 @@ subcommand is undocumented or omits any of the five required fields.
 
 ### `check-corpus-licenses`
 
-- **Command & enforces:** `cargo xtask check-corpus-licenses` — enforces the corpus licence firewall across `data/chemdb/`, `quarantine/`, and the tracked tree (live checks (1)–(8) plus fail-closed hooks (9)–(10)).
-- **IDs:** `G-DATA-06`, `NL-04`, `NL-05`
-- **Planted defect:** every planted corpus-firewall violation (NIST SRD / NC / ND / unverified payloads in tracked tree, computed values entering measured corpus, digest tampering) rejected 100% (`planted_arms_are_rejected_100_percent`, `xtask/tests/g_data_06.rs`).
-- **Honest control:** licence-clean baseline corpus passes live checks (1)–(8) while keeping hooks (9)–(10) non-passing (`honest_baseline_passes_every_live_check_and_never_passes_9_and_10`, `xtask/tests/check_corpus_licenses.rs`).
-- **Owning bead:** `BD-054`.
+- **Command & enforces:** `cargo xtask check-corpus-licenses` checks `data/chemdb/`, `quarantine/` and tracked files. With `data/chemreg/rights/` present it also checks retained packs and declared uses against rights records (9) and scans published outputs for restricted evidence (10).
+- **IDs:** `G-DATA-06`, `G-DATA-93`, `NL-04`, `NL-05`, `KILL-DATA-90`
+- **Planted defect:** `planted_arms_are_rejected_100_percent` rejects the corpus violations in `xtask/tests/g_data_06.rs`. A frozen pack trips check (9) even without a declared journey use (`frozen_populated_pack_blocks_without_declared_use_while_locator_only_source_passes`, `xtask/tests/g_data_93_hooks.rs`).
+- **Honest control:** `real_workspace_runs_checks_9_and_10_live_and_passes` checks the populated workspace. Without a rights directory the baseline exercises checks (1)–(8) and reports (9)–(10) as inactive (`honest_baseline_passes_every_live_check_and_never_passes_9_and_10`, `xtask/tests/check_corpus_licenses.rs`).
+- **Owning bead:** `BD-054` and `BD-550`.
 
 ### `check-log`
 
@@ -218,7 +218,7 @@ subcommand is undocumented or omits any of the five required fields.
 - **IDs:** `DR-X2-10`, `ADR-014`, `ADR-017`
 - **Planted defect:** rank strings replacing verbatim `L1`–`L5` levels (`level_arm_rank_strings_fail_l1_to_l5_pass`) and M-phase notation used as month (`notation_arm_m_phase_as_month_fails_month_and_week_pass`, `xtask/tests/maturity_arms.rs`).
 - **Honest control:** verbatim `L1`–`L5` maturity levels and explicit month/week calendar fields (`xtask/tests/maturity_arms.rs`).
-- **README words (BD-074.05):** this command does not read `README.md`. `web/src/readme-status.ts` does, in `web-gates` of every merge lane: a rank word, a missing item of the seven in §0.2, or a claims-row count that differs from `fchem-claims.json` fails (`web/src/readme-status.test.ts`).
+- **README words (BD-074.05):** `--rules level` also checks the root `README.md` for `L3-RANK` and `L4-COUPON`. The level arm tests both on separate copies and keeps the original as its control. In `web-gates`, `web/src/readme-status.ts` checks the seven items of §0.2, named implementation claims, and counts against `fchem-claims.json` and `G-WEDGE-00.md` (`web/src/readme-status.test.ts`).
 - **Owning bead:** `BD-024`.
 
 ### `build-time`

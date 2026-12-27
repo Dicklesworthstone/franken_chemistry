@@ -1,7 +1,8 @@
 """Dependency-free field checks for the frozen FW-51 and FW-53 fixtures.
 
 Only the shape and scalar constraints in these schemas are handled here.
-The callers own conditional rules (including FW-51's allOf) and scientific checks.
+Verb payloads can switch between object layouts with if/then/else.
+The callers own FW-51's allOf and scientific checks.
 """
 import json
 import math
@@ -38,25 +39,31 @@ def number(value):
 
 def field_errors(schema, value, path):
     """Yield errors at the offending fields without dereferencing malformed children."""
+    if schema is True:
+        return
+    if schema is False:
+        yield f"{path} is not allowed"
+        return
+    if "not" in schema and not any(field_errors(schema["not"], value, path)):
+        yield f"{path} has a forbidden combination of fields"
     if "const" in schema:
         expected = schema["const"]
         if type(value) is not type(expected) or value != expected:
             yield f"{path} must equal {expected!r}"
-        return
     if "enum" in schema:
         if value not in schema["enum"]:
             yield f"{path} must be one of {schema['enum']}"
-        return
     if "anyOf" in schema:
         # One kind has to fit. The nearest one says what is wrong.
         yield from min((list(field_errors(kind, value, path)) for kind in schema["anyOf"]), key=len)
-        return
-    types = schema["type"]
+    # Selectors often specify only required/properties or items. The
+    # enclosing layout checks the type, the selector adds constraints.
+    types = schema.get("type", ())
     if isinstance(types, str):
         types = [types]
     if value is None and "null" in types:
         return
-    if not any({
+    if types and not any({
         "string": isinstance(value, str), "boolean": isinstance(value, bool),
         "array": isinstance(value, list), "object": isinstance(value, dict),
         "number": number(value), "integer": type(value) is int, "null": False,
@@ -64,6 +71,10 @@ def field_errors(schema, value, path):
         yield f"{path} must have type {types}"
         return
 
+    if "if" in schema:
+        branch = "else" if any(field_errors(schema["if"], value, path)) else "then"
+        if branch in schema:
+            yield from field_errors(schema[branch], value, path)
     if isinstance(value, dict):
         if len(value) < schema.get("minProperties", 0):
             yield f"{path} has too few entries"
