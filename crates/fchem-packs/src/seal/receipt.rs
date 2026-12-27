@@ -77,6 +77,19 @@ impl Receipt {
         };
         let corpus = get("corpus")?;
         let not_live = get("not_live")?;
+        // The v1 writer lists only the optional hooks and CI record, in report order.
+        if !matches!(
+            not_live,
+            "-" | "9"
+                | "10"
+                | "ci-record"
+                | "9,10"
+                | "9,ci-record"
+                | "10,ci-record"
+                | "9,10,ci-record"
+        ) {
+            return Err(refused(format!("invalid not_live slots {not_live:?}")));
+        }
         if get("verdict")? == "PASS" && get("findings")? != "0" {
             return Err(refused("a PASS receipt must report zero findings"));
         }

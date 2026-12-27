@@ -65,6 +65,46 @@ fn sealed_copy(name: &str) -> std::path::PathBuf {
     ws
 }
 
+#[test]
+fn receipt_lists_only_optional_slots_in_report_order() {
+    let green = receipt_text("PASS", &[0x51; 32], 0);
+    let with = |slots: &str| green.replace("9,10,ci-record", slots);
+    for slots in [
+        "-",
+        "9",
+        "10",
+        "ci-record",
+        "9,10",
+        "9,ci-record",
+        "10,ci-record",
+        "9,10,ci-record",
+    ] {
+        let parsed = receipt::Receipt::parse(&with(slots)).expect("v1 optional slots");
+        if slots == "-" {
+            assert!(parsed.not_live.is_empty());
+        } else {
+            assert_eq!(parsed.not_live.join(","), slots);
+        }
+    }
+    for slots in [
+        "8",
+        "unknown",
+        "9,9",
+        "10,9",
+        "9,",
+        "9,,10",
+        " 9",
+        "10 ",
+        "-,ci-record",
+    ] {
+        assert_eq!(
+            receipt::Receipt::parse(&with(slots)).unwrap_err().rule,
+            Rule::LicenceReceipt,
+            "{slots:?}"
+        );
+    }
+}
+
 fn receipt_text(verdict: &str, corpus: &[u8; 32], findings: u64) -> String {
     format!(
         "{RECEIPT_SCHEMA}\nverdict\t{verdict}\ncorpus\t{}\nfindings\t{findings}\nnot_live\t9,10,ci-record\n",
@@ -223,6 +263,14 @@ fn planted_licence_check_failure_writes_no_seal() {
         (
             "missing-slots",
             receipt_text("PASS", &now, 0).replace("not_live\t9,10,ci-record", "not_live\t"),
+        ),
+        (
+            "mandatory-slot",
+            receipt_text("PASS", &now, 0).replace("9,10,ci-record", "8"),
+        ),
+        (
+            "duplicate-slot",
+            receipt_text("PASS", &now, 0).replace("9,10,ci-record", "9,9"),
         ),
         ("stale-corpus", receipt_text("PASS", &stale_corpus, 0)),
         (
