@@ -346,7 +346,7 @@ subcommand is undocumented or omits any of the five required fields.
 
 ### `check-status-fields`
 
-- **Command & enforces:** `cargo xtask check-status-fields [--workspace-root PATH] [--allowlist PATH] [--log PATH]` — flags public status fields, mutable status setters, and input status keys that are assigned directly rather than derived from verified evidence (`registries/status_fields_allowlist.toml`).
+- **Command & enforces:** `cargo xtask check-status-fields [--workspace-root PATH] [--allowlist PATH] [--log PATH]` — flags public status fields, mutable status setters, and input status keys that are assigned directly rather than derived from verified evidence (`registries/status_fields.toml`).
 - **IDs:** `FW-56`, `CGR-06`, `§56.0`
 - **Planted defect:** planted public `verified` field (`planted_pub_field`) and assigned `compatible` input key (`planted_key_read`) fail with `FindingKind::Field` / `FindingKind::KeyRead` (`fw_56_03_planted_assigned_statuses_fail_and_a_computed_one_passes`, `xtask/tests/fw_56_03_status_fields.rs`).
 - **Honest control:** private computed getter fixture (`honest_private_getter`) and live workspace pass cleanly and append a §56.0 log row (`fw_56_03_honest_workspace_passes_and_appends_56_0_row`, `xtask/tests/fw_56_03_status_fields.rs`).
@@ -354,7 +354,7 @@ subcommand is undocumented or omits any of the five required fields.
 
 ### `check-test-liveness`
 
-- **Command & enforces:** `cargo xtask check-test-liveness [--workspace-root PATH] [--allowlist PATH] [--log PATH]` — flags dead tests with no assertion (`NoCheck`), constant/self-equality tautologies (`Tautology`), unbeaded `#[ignore]` attributes (`Ignored`), and production placeholders (`Placeholder`) against `registries/test_liveness_allowlist.toml`.
+- **Command & enforces:** `cargo xtask check-test-liveness [--workspace-root PATH] [--allowlist PATH] [--log PATH]` — flags dead tests with no assertion (`NoCheck`), constant/self-equality tautologies (`Tautology`), unbeaded `#[ignore]` attributes (`Ignored`), and production placeholders (`Placeholder`) against `registries/test_liveness.toml`.
 - **IDs:** `FW-60`, `CGR-06`, `§56.0`
 - **Planted defect:** planted production placeholders (`later`, `never`), dead tests (`computes_and_discards`, `returns_ok_with_nothing_to_fail`), tautologies (`asserts_a_constant`, `compares_a_value_with_itself`), and unbeaded `#[ignore]` fail closed (`fw_60_04_planted_dead_tests_and_placeholders_fail_and_honest_ones_pass`, `xtask/tests/fw_60_04_test_liveness.rs`).
 - **Honest control:** live workspace and honest test fixture (`helper`, `should_panic`, `Result`) pass cleanly and append a §56.0 log row (`fw_60_04_planted_dead_tests_and_placeholders_fail_and_honest_ones_pass`, `xtask/tests/fw_60_04_test_liveness.rs`).
