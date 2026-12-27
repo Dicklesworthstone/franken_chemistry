@@ -79,12 +79,21 @@ fn random_estimand(rng: &mut Rng) -> Estimand {
     Estimand::new(quantity, scale, history, operator, condition)
 }
 
-fn dsc_estimand(convention: &str, impl_id: &str, rate_k_min: f64, cal: CalibrationStatus) -> Estimand {
+fn dsc_estimand(
+    convention: &str,
+    impl_id: &str,
+    rate_k_min: f64,
+    cal: CalibrationStatus,
+) -> Estimand {
     Estimand::new(
         QuantityKind::AbsoluteTemperature,
         PopulationScale::Specimen,
-        InterventionSpec::new("iso11357_2nd_heat", "as_received", CheckpointClass::Conditioned)
-            .unwrap(),
+        InterventionSpec::new(
+            "iso11357_2nd_heat",
+            "as_received",
+            CheckpointClass::Conditioned,
+        )
+        .unwrap(),
         MeasurementOperatorRef::new(
             format!("op:dsc:{convention}"),
             MethodFamily::Dsc,
@@ -136,8 +145,18 @@ fn bd_454_01_estimand_and_protocol_transfer_construct_refuse_unlisted_and_1000_r
         );
     }
 
-    let e_a = dsc_estimand("dsc_half_step", "impl:ta-q2000-v1", 10.0, CalibrationStatus::Calibrated);
-    let e_b = dsc_estimand("dsc_half_step", "impl:ta-q2000-v2", 10.0, CalibrationStatus::Calibrated);
+    let e_a = dsc_estimand(
+        "dsc_half_step",
+        "impl:ta-q2000-v1",
+        10.0,
+        CalibrationStatus::Calibrated,
+    );
+    let e_b = dsc_estimand(
+        "dsc_half_step",
+        "impl:ta-q2000-v2",
+        10.0,
+        CalibrationStatus::Calibrated,
+    );
     // Operator held strictly as MeasurementOperatorRef (no dereference into MeasurementModel).
     assert_eq!(e_a.operator.operator_id, "op:dsc:dsc_half_step");
 
@@ -297,8 +316,16 @@ fn bd_454_01_estimand_and_protocol_transfer_construct_refuse_unlisted_and_1000_r
         let decoded1: Estimand = codec::decode(&bytes1)
             .unwrap_or_else(|err| panic!("Estimand round-trip failed at case {i} seed {s}: {err}"));
         assert_eq!(decoded1, e1, "case {i} seed {s}");
-        assert_eq!(codec::encode(&decoded1), bytes1, "canonical bytes case {i} seed {s}");
-        assert_eq!(Id::of(&decoded1), e1.digest(), "id stable case {i} seed {s}");
+        assert_eq!(
+            codec::encode(&decoded1),
+            bytes1,
+            "canonical bytes case {i} seed {s}"
+        );
+        assert_eq!(
+            Id::of(&decoded1),
+            e1.digest(),
+            "id stable case {i} seed {s}"
+        );
 
         let mut e2 = random_estimand(&mut rng);
         if e2.digest() == e1.digest() {
@@ -339,7 +366,11 @@ fn bd_454_01_estimand_and_protocol_transfer_construct_refuse_unlisted_and_1000_r
             panic!("ProtocolTransfer round-trip failed at case {i} seed {s}: {err}")
         });
         assert_eq!(xdec, xfer, "xfer case {i} seed {s}");
-        assert_eq!(codec::encode(&xdec), xbytes, "xfer canonical bytes case {i} seed {s}");
+        assert_eq!(
+            codec::encode(&xdec),
+            xbytes,
+            "xfer canonical bytes case {i} seed {s}"
+        );
     }
 
     emit_bd454(
@@ -357,7 +388,12 @@ fn bd_454_01_estimand_and_protocol_transfer_construct_refuse_unlisted_and_1000_r
 #[test]
 fn bd_454_02_estimand_digest_hashed_into_keys_order_independent_and_1000_injective() {
     let started = Instant::now();
-    let base = dsc_estimand("dsc_half_step", "impl:dsc-v1", 10.0, CalibrationStatus::Calibrated);
+    let base = dsc_estimand(
+        "dsc_half_step",
+        "impl:dsc-v1",
+        10.0,
+        CalibrationStatus::Calibrated,
+    );
     let d_base = estimand_digest(&base);
 
     // Order-independence of target condition axes.
@@ -463,7 +499,11 @@ fn bd_454_02_estimand_digest_hashed_into_keys_order_independent_and_1000_injecti
             e.operator.clone(),
             TargetCondition::from_axes(rev_axes).unwrap(),
         );
-        assert_eq!(estimand_digest(&e_rev), d, "order drift at case {i} seed {s}");
+        assert_eq!(
+            estimand_digest(&e_rev),
+            d,
+            "order drift at case {i} seed {s}"
+        );
     }
 
     emit_bd454(
@@ -483,9 +523,24 @@ fn bd_454_02_estimand_digest_hashed_into_keys_order_independent_and_1000_injecti
 fn bd_454_03_comparable_verdicts_cross_method_legacy_anchor_heating_rate_and_budget_uncertainty() {
     let started = Instant::now();
     let empty = TransferRegistry::new();
-    let dsc_mid = dsc_estimand("dsc_half_step", "impl:ta-v1", 10.0, CalibrationStatus::Calibrated);
-    let dsc_onset = dsc_estimand("dsc_extrapolated_onset", "impl:ta-v1", 10.0, CalibrationStatus::Calibrated);
-    let dsc_mid_v2 = dsc_estimand("dsc_half_step", "impl:ta-v2", 10.0, CalibrationStatus::Calibrated);
+    let dsc_mid = dsc_estimand(
+        "dsc_half_step",
+        "impl:ta-v1",
+        10.0,
+        CalibrationStatus::Calibrated,
+    );
+    let dsc_onset = dsc_estimand(
+        "dsc_extrapolated_onset",
+        "impl:ta-v1",
+        10.0,
+        CalibrationStatus::Calibrated,
+    );
+    let dsc_mid_v2 = dsc_estimand(
+        "dsc_half_step",
+        "impl:ta-v2",
+        10.0,
+        CalibrationStatus::Calibrated,
+    );
     let dma_tan = Estimand::new(
         QuantityKind::AbsoluteTemperature,
         PopulationScale::Specimen,
@@ -541,8 +596,18 @@ fn bd_454_03_comparable_verdicts_cross_method_legacy_anchor_heating_rate_and_bud
     }
 
     // Out-of-domain heating rate (50 K/min outside [5, 20]) refuses transfer!
-    let dsc_fast = dsc_estimand("dsc_half_step", "impl:ta-v1", 50.0, CalibrationStatus::Calibrated);
-    let dsc_fast_v2 = dsc_estimand("dsc_half_step", "impl:ta-v2", 50.0, CalibrationStatus::Calibrated);
+    let dsc_fast = dsc_estimand(
+        "dsc_half_step",
+        "impl:ta-v1",
+        50.0,
+        CalibrationStatus::Calibrated,
+    );
+    let dsc_fast_v2 = dsc_estimand(
+        "dsc_half_step",
+        "impl:ta-v2",
+        50.0,
+        CalibrationStatus::Calibrated,
+    );
     let xfer_oob = ProtocolTransfer::new(
         EstimandOrImpl::Estimand(dsc_fast.digest()),
         EstimandOrImpl::Estimand(dsc_fast_v2.digest()),
@@ -588,39 +653,24 @@ fn bd_454_03_comparable_verdicts_cross_method_legacy_anchor_heating_rate_and_bud
     let q_legacy = KeyQuery::new(LEGACY_TG);
 
     let err_legacy = check_comparable_for_use(
-        &keys,
-        &q_legacy,
-        &q_valid,
-        &dsc_mid,
-        &dsc_mid,
-        &transfers,
-        true,
+        &keys, &q_legacy, &q_valid, &dsc_mid, &dsc_mid, &transfers, true,
     )
     .expect_err("legacy key must never anchor");
     assert_eq!(err_legacy.code(), Some(RefusalCode::EstimandMismatch));
 
     // MethodKey (tg_dsc_onset) cannot serve as anchor when require_anchor_a = true.
     let err_method_anchor = check_comparable_for_use(
-        &keys,
-        &q_onset,
-        &q_onset,
-        &dsc_onset,
-        &dsc_onset,
-        &transfers,
-        true,
+        &keys, &q_onset, &q_onset, &dsc_onset, &dsc_onset, &transfers, true,
     )
     .expect_err("MethodKey tg_dsc_onset cannot serve as AnchorKey");
-    assert_eq!(err_method_anchor.code(), Some(RefusalCode::EstimandMismatch));
+    assert_eq!(
+        err_method_anchor.code(),
+        Some(RefusalCode::EstimandMismatch)
+    );
 
     // PD-176 convention spoofing: tg_dsc_onset paired with dsc_half_step estimand refuses!
     let err_pd176_spoof = check_comparable_for_use(
-        &keys,
-        &q_valid,
-        &q_onset,
-        &dsc_mid,
-        &dsc_mid,
-        &transfers,
-        true,
+        &keys, &q_valid, &q_onset, &dsc_mid, &dsc_mid, &transfers, true,
     )
     .expect_err("tg_dsc_onset paired with dsc_half_step estimand must refuse");
     assert_eq!(err_pd176_spoof.code(), Some(RefusalCode::EstimandMismatch));
@@ -642,13 +692,7 @@ fn bd_454_03_comparable_verdicts_cross_method_legacy_anchor_heating_rate_and_bud
 
     // Legacy key on right side paired with DSC estimand refuses!
     let err_legacy_right = check_comparable_for_use(
-        &keys,
-        &q_valid,
-        &q_legacy,
-        &dsc_mid,
-        &dsc_mid,
-        &transfers,
-        true,
+        &keys, &q_valid, &q_legacy, &dsc_mid, &dsc_mid, &transfers, true,
     )
     .expect_err("LEGACY_TG paired with DSC estimand must refuse");
     assert_eq!(err_legacy_right.code(), Some(RefusalCode::EstimandMismatch));
@@ -664,7 +708,10 @@ fn bd_454_03_comparable_verdicts_cross_method_legacy_anchor_heating_rate_and_bud
         true,
     )
     .expect_err("heating_rate 50 vs estimand 10 must refuse");
-    assert_eq!(err_axis_mismatch.code(), Some(RefusalCode::EstimandMismatch));
+    assert_eq!(
+        err_axis_mismatch.code(),
+        Some(RefusalCode::EstimandMismatch)
+    );
 
     let err_unknown_axis = check_comparable_for_use(
         &keys,
@@ -682,11 +729,18 @@ fn bd_454_03_comparable_verdicts_cross_method_legacy_anchor_heating_rate_and_bud
     let mut dsc_with_temp = dsc_mid.clone();
     dsc_with_temp.condition = dsc_with_temp
         .condition
-        .with_axis("temperature", ConditionAxis::interval(250.0, 350.0).unwrap())
+        .with_axis(
+            "temperature",
+            ConditionAxis::interval(250.0, 350.0).unwrap(),
+        )
         .unwrap();
-    let q_inverted_temp = q_valid
-        .clone()
-        .with("temperature", AxisState::Stated { lo: 320.0, hi: 280.0 });
+    let q_inverted_temp = q_valid.clone().with(
+        "temperature",
+        AxisState::Stated {
+            lo: 320.0,
+            hi: 280.0,
+        },
+    );
     let err_inverted = check_comparable_for_use(
         &keys,
         &q_inverted_temp,
@@ -700,26 +754,14 @@ fn bd_454_03_comparable_verdicts_cross_method_legacy_anchor_heating_rate_and_bud
     assert_eq!(err_inverted.code(), Some(RefusalCode::EstimandMismatch));
 
     let err_rate = check_comparable_for_use(
-        &keys,
-        &q_no_rate,
-        &q_valid,
-        &dsc_mid,
-        &dsc_mid,
-        &transfers,
-        true,
+        &keys, &q_no_rate, &q_valid, &dsc_mid, &dsc_mid, &transfers, true,
     )
     .expect_err("missing heating_rate must refuse FCHEM-ID-MISSING-AXIS");
     assert_eq!(err_rate.code(), Some(RefusalCode::MissingAxis));
 
     // Spoofed key/estimand method mismatch (DSC key paired with DMA estimand) MUST refuse!
     let err_spoof = check_comparable_for_use(
-        &keys,
-        &q_valid,
-        &q_valid,
-        &dma_tan,
-        &dsc_mid,
-        &transfers,
-        true,
+        &keys, &q_valid, &q_valid, &dma_tan, &dsc_mid, &transfers, true,
     )
     .expect_err("DSC query paired with DMA estimand must refuse FCHEM-ID-ESTIMAND-MISMATCH");
     assert_eq!(err_spoof.code(), Some(RefusalCode::EstimandMismatch));
@@ -741,7 +783,10 @@ fn bd_454_03_comparable_verdicts_cross_method_legacy_anchor_heating_rate_and_bud
             .input("dsc_midpoint", dsc_mid.digest_b3())
             .input("dsc_onset", dsc_onset.digest_b3())
             .input("dma_tan_delta", dma_tan.digest_b3())
-            .extra("transfer_uncertainty", json_str("transfer:ta-v1-to-v2:offset_sd")),
+            .extra(
+                "transfer_uncertainty",
+                json_str("transfer:ta-v1-to-v2:offset_sd"),
+            ),
     );
 }
 
@@ -751,7 +796,12 @@ fn bd_454_03_comparable_verdicts_cross_method_legacy_anchor_heating_rate_and_bud
 #[test]
 fn bd_454_04_source_ambiguous_planted_two_source_selector_and_1000_permutation_property() {
     let started = Instant::now();
-    let est = dsc_estimand("dsc_half_step", "impl:ta-v1", 10.0, CalibrationStatus::Calibrated);
+    let est = dsc_estimand(
+        "dsc_half_step",
+        "impl:ta-v1",
+        10.0,
+        CalibrationStatus::Calibrated,
+    );
     let c1 = EligibleCard::new("card:lab-alpha-001", est.clone(), true).unwrap();
     let c2 = EligibleCard::new("card:lab-beta-002", est.clone(), true).unwrap();
     let c_inelig = EligibleCard::new("card:unverified-003", est.clone(), false).unwrap();
@@ -849,12 +899,16 @@ fn bd_454_04_source_ambiguous_planted_two_source_selector_and_1000_permutation_p
     }
 
     emit_bd454(
-        &LogLine::check("BD-454.04", "source-ambiguous-selection-and-1000-perm", started)
-            .input("seed", format!("seed:{seed}"))
-            .input("cases", b3(&cases.to_le_bytes()))
-            .input("estimand", est.digest_b3())
-            .extra("case_count", cases.to_string())
-            .extra("refusal_tested", json_str("FCHEM-ID-SOURCE-AMBIGUOUS")),
+        &LogLine::check(
+            "BD-454.04",
+            "source-ambiguous-selection-and-1000-perm",
+            started,
+        )
+        .input("seed", format!("seed:{seed}"))
+        .input("cases", b3(&cases.to_le_bytes()))
+        .input("estimand", est.digest_b3())
+        .extra("case_count", cases.to_string())
+        .extra("refusal_tested", json_str("FCHEM-ID-SOURCE-AMBIGUOUS")),
     );
 }
 
@@ -864,8 +918,13 @@ fn bd_454_04_source_ambiguous_planted_two_source_selector_and_1000_permutation_p
 #[test]
 fn bd_454_05_joint_support_planted_marginal_only_and_1000_marginal_addition_property() {
     let started = Instant::now();
-    let est_id = dsc_estimand("dsc_half_step", "impl:ta-v1", 10.0, CalibrationStatus::Calibrated)
-        .digest();
+    let est_id = dsc_estimand(
+        "dsc_half_step",
+        "impl:ta-v1",
+        10.0,
+        CalibrationStatus::Calibrated,
+    )
+    .digest();
 
     let query = JointSupportQuery::new(
         est_id,
@@ -913,8 +972,7 @@ fn bd_454_05_joint_support_planted_marginal_only_and_1000_marginal_addition_prop
     )
     .unwrap();
     let records = [marg_1, marg_2, marg_3, joint];
-    let ok = check_joint_support(&query, &records)
-        .expect("single joint record satisfies query");
+    let ok = check_joint_support(&query, &records).expect("single joint record satisfies query");
     assert_eq!(ok.len(), 1);
     assert_eq!(ok[0].record_id, "rec:joint-full");
 
@@ -939,8 +997,14 @@ fn bd_454_05_joint_support_planted_marginal_only_and_1000_marginal_addition_prop
         record_id: "rec:forged-inf".to_owned(),
         estimand: est_id,
         covered_axes: BTreeMap::from([
-            ("heating_rate".to_owned(), (f64::NEG_INFINITY, f64::INFINITY)),
-            ("relative_humidity".to_owned(), (f64::NEG_INFINITY, f64::INFINITY)),
+            (
+                "heating_rate".to_owned(),
+                (f64::NEG_INFINITY, f64::INFINITY),
+            ),
+            (
+                "relative_humidity".to_owned(),
+                (f64::NEG_INFINITY, f64::INFINITY),
+            ),
             ("temperature".to_owned(), (f64::NEG_INFINITY, f64::INFINITY)),
         ]),
     };
@@ -982,9 +1046,7 @@ fn bd_454_05_joint_support_planted_marginal_only_and_1000_marginal_addition_prop
                     covered.insert(ax.clone(), (val - 5.0, val + 5.0));
                 }
             }
-            recs.push(
-                SupportRecord::new(format!("rec:marg:{i}:{m}"), est_id, covered).unwrap(),
-            );
+            recs.push(SupportRecord::new(format!("rec:marg:{i}:{m}"), est_id, covered).unwrap());
         }
         let res = check_joint_support(&q, &recs);
         assert_eq!(
@@ -1002,4 +1064,114 @@ fn bd_454_05_joint_support_planted_marginal_only_and_1000_marginal_addition_prop
             .extra("case_count", cases.to_string())
             .extra("refusal_tested", json_str("FCHEM-ID-JOINT-SUPPORT")),
     );
+}
+
+#[test]
+fn registry_build_and_comparable_reject_unvalidated_estimands_omitted_stated_axes_and_neg_zero_unknown()
+ {
+    // 1. KeyRegistry::build must validate attached Estimands (catching invalid struct literals).
+    let mut bad_est = dsc_estimand(
+        "dsc_half_step",
+        "impl:ta-v1",
+        10.0,
+        CalibrationStatus::Calibrated,
+    );
+    bad_est.operator.operator_id = "bad operator id with spaces".to_owned();
+    let bad_entry = KeyEntry::new(
+        "tg_dsc_custom",
+        MethodFamily::Dsc,
+        "DSC half-step",
+        &["heating_rate"],
+        AnchorRole::MethodKey,
+    )
+    .with_estimand(bad_est);
+    KeyRegistry::build(vec![bad_entry], &[])
+        .expect_err("KeyRegistry::build must refuse an attached Estimand that fails validate()");
+
+    // 2. check_comparable_for_use must refuse when a query omits a ConditionAxis::Stated axis
+    //    required by its paired Estimand (not only when explicitly marked Unknown).
+    let keys = KeyRegistry::tg();
+    let transfers = TransferRegistry::new();
+    let mut dsc_with_temp = dsc_estimand(
+        "dsc_half_step",
+        "impl:ta-v1",
+        10.0,
+        CalibrationStatus::Calibrated,
+    );
+    dsc_with_temp.condition = dsc_with_temp
+        .condition
+        .with_axis(
+            "temperature",
+            ConditionAxis::interval(250.0, 350.0).unwrap(),
+        )
+        .unwrap();
+    let q_omits_temp = KeyQuery::new("tg_dsc_midpoint")
+        .stated("heating_rate", 10.0)
+        .stated("cooling_rate", 10.0)
+        .unknown("thermal_history")
+        .unknown("specimen_mass");
+    let q_with_temp = q_omits_temp.clone().stated("temperature", 300.0);
+
+    let err_omit_left = check_comparable_for_use(
+        &keys,
+        &q_omits_temp,
+        &q_with_temp,
+        &dsc_with_temp,
+        &dsc_with_temp,
+        &transfers,
+        true,
+    )
+    .expect_err("omitting a stated estimand condition axis on left query must refuse");
+    assert_eq!(err_omit_left.code(), Some(RefusalCode::EstimandMismatch));
+
+    let err_omit_right = check_comparable_for_use(
+        &keys,
+        &q_with_temp,
+        &q_omits_temp,
+        &dsc_with_temp,
+        &dsc_with_temp,
+        &transfers,
+        true,
+    )
+    .expect_err("omitting a stated estimand condition axis on right query must refuse");
+    assert_eq!(err_omit_right.code(), Some(RefusalCode::EstimandMismatch));
+
+    assert!(
+        check_comparable_for_use(
+            &keys,
+            &q_with_temp,
+            &q_with_temp,
+            &dsc_with_temp,
+            &dsc_with_temp,
+            &transfers,
+            true,
+        )
+        .expect("supplying the stated condition axis on both queries passes")
+        .is_none()
+    );
+
+    // 3. KeyQuery::from_validity must recognize (-0.0, 0.0) on *_known as AxisState::Unknown.
+    let mut bounds = BTreeMap::new();
+    bounds.insert("heating_rate".to_owned(), (10.0, 10.0));
+    bounds.insert("heating_rate_known".to_owned(), (-0.0, 0.0));
+    bounds.insert("cooling_rate".to_owned(), (10.0, 10.0));
+    bounds.insert("thermal_history_known".to_owned(), (0.0, -0.0));
+    bounds.insert("specimen_mass_known".to_owned(), (-0.0, -0.0));
+    let q_neg_zero = KeyQuery::from_validity("tg_dsc_midpoint", &bounds);
+    assert_eq!(
+        q_neg_zero.axes().get("heating_rate"),
+        Some(&AxisState::Unknown)
+    );
+    assert_eq!(
+        q_neg_zero.axes().get("thermal_history"),
+        Some(&AxisState::Unknown)
+    );
+    assert_eq!(
+        q_neg_zero.axes().get("specimen_mass"),
+        Some(&AxisState::Unknown)
+    );
+    let err = keys
+        .check_query(&q_neg_zero)
+        .expect_err("(-0.0, 0.0) heating_rate_known must trigger OPEN-ID-01 refusal");
+    assert_eq!(err.code(), Some(RefusalCode::MissingAxis));
 }

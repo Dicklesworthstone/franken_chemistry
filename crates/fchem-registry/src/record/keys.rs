@@ -305,10 +305,9 @@ fn default_tg_estimand(name: &str, method: MethodFamily, axes: &[&str]) -> Estim
         calibration,
     )
     .expect("canonical §8.2 operator ref");
-    let condition = TargetCondition::from_axes(
-        axes.iter().map(|&axis| (axis, ConditionAxis::Unknown)),
-    )
-    .expect("canonical §8.2 axes");
+    let condition =
+        TargetCondition::from_axes(axes.iter().map(|&axis| (axis, ConditionAxis::Unknown)))
+            .expect("canonical §8.2 axes");
     Estimand::new(
         QuantityKind::AbsoluteTemperature,
         PopulationScale::Specimen,
@@ -389,15 +388,16 @@ impl KeyRegistry {
                     )));
                 }
             }
-            if let Some(est) = &entry.estimand
-                && est.operator.method_family != entry.method
-            {
-                return Err(Error::rejected(format!(
-                    "key {:?} declares method `{}` but attached Estimand has operator method `{}`",
-                    entry.name,
-                    entry.method.as_str(),
-                    est.operator.method_family.as_str()
-                )));
+            if let Some(est) = &entry.estimand {
+                est.validate()?;
+                if est.operator.method_family != entry.method {
+                    return Err(Error::rejected(format!(
+                        "key {:?} declares method `{}` but attached Estimand has operator method `{}`",
+                        entry.name,
+                        entry.method.as_str(),
+                        est.operator.method_family.as_str()
+                    )));
+                }
             }
             let name = entry.name.clone();
             if map.insert(name.clone(), entry).is_some() {
@@ -589,8 +589,8 @@ impl KeyQuery {
         }
         for (axis, (lo, hi)) in bounds {
             if let Some(base) = axis.strip_suffix(KNOWN_SUFFIX)
-                && lo.to_bits() == 0f64.to_bits()
-                && hi.to_bits() == 0f64.to_bits()
+                && *lo == 0.0
+                && *hi == 0.0
             {
                 axes.insert(base.to_owned(), AxisState::Unknown);
             }

@@ -64,11 +64,9 @@ impl TransferRegistry {
                 id.display()
             )));
         }
-        if self
-            .transfers
-            .values()
-            .any(|t| t.from == transfer.from && t.to == transfer.to && t.version == transfer.version)
-        {
+        if self.transfers.values().any(|t| {
+            t.from == transfer.from && t.to == transfer.to && t.version == transfer.version
+        }) {
             return Err(Error::rejected(
                 "conflicting ProtocolTransfer already registered for (from, to, version)",
             ));
@@ -115,11 +113,7 @@ impl TransferRegistry {
 ///    (INV-ID-04).
 /// 5. Any other convention or estimand mismatch (including PD-176 DSC midpoint relabelled as onset)
 ///    returns `Incomparable(FCHEM-ID-ESTIMAND-MISMATCH)`.
-pub fn comparable(
-    a: &Estimand,
-    b: &Estimand,
-    transfers: &TransferRegistry,
-) -> Comparability {
+pub fn comparable(a: &Estimand, b: &Estimand, transfers: &TransferRegistry) -> Comparability {
     if let Err(err) = a.validate() {
         return Comparability::Incomparable(IncomparableReason::new(
             RefusalCode::EstimandMismatch,
@@ -282,6 +276,20 @@ pub fn check_comparable_for_use(
                         .into());
                     }
                 }
+            }
+        }
+        for (axis, e_state) in estimand.condition.axes() {
+            if matches!(e_state, ConditionAxis::Stated { .. })
+                && !matches!(query.axes().get(axis), Some(AxisState::Stated { .. }))
+            {
+                return Err(Refusal::new(
+                    RefusalCode::EstimandMismatch,
+                    format!(
+                        "{side} query omits required stated axis `{axis}` declared on estimand condition"
+                    ),
+                    "Supply the measured axis value matching the Estimand's declared TargetCondition.",
+                )
+                .into());
             }
         }
     }
@@ -547,7 +555,11 @@ impl SupportRecord {
 
     /// True iff this single record is valid and jointly covers every finite `(axis, value)` in
     /// non-empty `requested_axes` (fail-closed on empty queries or non-finite bounds).
-    pub fn jointly_covers(&self, estimand: EstimandId, requested_axes: &BTreeMap<String, f64>) -> bool {
+    pub fn jointly_covers(
+        &self,
+        estimand: EstimandId,
+        requested_axes: &BTreeMap<String, f64>,
+    ) -> bool {
         if self.estimand != estimand || requested_axes.is_empty() || self.validate().is_err() {
             return false;
         }
