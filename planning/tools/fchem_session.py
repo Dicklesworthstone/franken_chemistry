@@ -200,8 +200,280 @@ def verify_step(step, stdout, envelope):
                 raise ValueError(f"{path}: expected {want!r}, got {value!r}")
 
 
+def verify_cell_melting(envelope):
+    verify_step({"expect": {
+        "claim_class": "Estimated", "payload.schema": "fchem.screen-cell-fusion.v1",
+        "payload.origin": "synthetic", "payload.pressure_Pa": "100000", "payload.molecules_per_cell": 1,
+        "payload.tm_K.lo": "334.835614", "payload.tm_K.hi": "334.835615",
+        "payload.possible_last.0.crystal": "alpha", "payload.earlier": [],
+        "payload.possible_last.0.delta_V_cm3_mol": {"lo": "0", "hi": "0"},
+        "payload.possible_last.0.dTm_dP_K_MPa": {"lo": "0", "hi": "0"},
+    }}, "", envelope)
+    result = envelope["payload"]
+    forms = result["possible_last"]
+    heat = result["fusion_J_mol"]
+    # x + 2x² = 1 at melting. Each liquid level has probability 1/2, giving 0.03 eV.
+    exact = Fraction("0.03") * Fraction("1.602176634e-19") * Fraction("6.02214076e23")
+    lo, hi = Fraction(heat["lo"]), Fraction(heat["hi"])
+    if (len(forms) != 1 or forms[0]["tm_K"] != result["tm_K"] or forms[0]["fusion_J_mol"] != heat
+            or not lo <= exact <= hi or hi - lo > Fraction("0.0001")):
+        raise ValueError("the liquid doublet must enclose the fusion heat of 0.03 eV per molecule")
+
+
+def verify_cell_recipe(envelope):
+    verify_step({"expect": {
+        "claim_class": "Estimated", "payload.schema": "fchem.screen-cell-liquidus.v1",
+        "payload.origin": "synthetic", "payload.pressure_Pa": "100000", "payload.total_parts": 100,
+        "payload.target_K": "199", "payload.at_target": "supported",
+        "payload.best_liquidus_K.lo": "198.167464", "payload.best_liquidus_K.hi": "198.167465",
+    }}, "", envelope)
+    result = envelope["payload"]
+    cells = [(c["smiles"], c["molecules_per_cell"]) for c in result["cells"]]
+    rows = [(r["smiles"], r["parts"], r["sufficient_cap"], r["necessary_cap"], r["possible_last"])
+            for r in result["recipe"]]
+    if (result["recipe_liquidus_K"] != result["best_liquidus_K"]
+            or sorted(cells) != [("CCCO", 2), ("CCO", 1)]
+            or sorted(rows) != [("CCCO", 62, 62, 62, ["alpha"]), ("CCO", 38, 38, 38, [])]):
+        raise ValueError("the two cell sizes require a 38/62 mole split with only the second crystal last")
+
+
+def verify_regular_liquid(envelope):
+    verify_step({"expect": {
+        "claim_class": "Estimated", "payload.schema": "fchem.screen-liquidus.v1",
+        "payload.origin": "synthetic", "payload.pressure_Pa": "101325", "payload.total_parts": 100,
+        "payload.target_K": "278", "payload.at_target": "excluded", "payload.fractions.state": "partial",
+        "payload.best_liquidus_K.lo": "283.48286", "payload.best_liquidus_K.hi": "283.482861",
+        "payload.liquid_interaction_J_mol": {"lo": "2000", "hi": "2000"},
+    }}, "", envelope)
+    result = envelope["payload"]
+    if (result["recipe_liquidus_K"] != result["best_liquidus_K"]
+            or any(row["sufficient_cap"] != 59 or row["necessary_cap"] != 59 or
+                   row["possible_last"] != (["alpha"] if row["smiles"] == "CCC(=O)O" else [])
+                   for row in result["recipe"])):
+        raise ValueError("only the second ingredient saturates in the regular solution at 278 K")
+    # At 278 K solve 12000 - 40T + RT ln s + 2000(1-s)^2 = 0. L = 30/(1-s).
+    verify_balance(result, {"CC(=O)O": (30, 30), "CCC(=O)O": (70, "43.4368553758102065")},
+                   "0.734368553758102065")
+
+
+def verify_heating(envelope):
+    """All pure feeds stay solid. Each mole transferred to liquid takes 12000 J."""
+    verify_phase_amounts(envelope)
+    p = envelope["payload"]
+    h = p["heating"]
+    zero = {"lo": "0", "hi": "0"}
+    if (h["start_K"] != "210" or h["initial_liquid_mole_fraction"] != zero
+            or h["final_liquid_mole_fraction"] != p["fractions"]["liquid_mole_fraction"]
+            or h["separate_J_mol"] != zero or h["mixing_change_J_mol"] != zero
+            or h["comparison"] != "pooled-higher"):
+        raise ValueError("check the 210 to 235 K interval, its liquid fractions and pure solid control")
+    expected = 12000 * Fraction("0.48285407289089721")
+    for name in ("pooled_J_mol", "gain_J_mol"):
+        lo, hi = (Fraction(h[name][k]) for k in ("lo", "hi"))
+        if not lo <= expected <= hi or hi - lo > Fraction("0.00001"):
+            raise ValueError(f"{name} must enclose 12000 times the fraction that melted")
+
+
+def verify_weighing(envelope):
+    """Four formula masses from the normal-material intervals at 10/30/30/30 mole portions."""
+    verify_heating(envelope)
+    batch = envelope["payload"]["batch"]
+    expected = {
+        "CC(=O)O": ("7.404610801", "7.406246995"),
+        "CCC(=O)O": ("27.402915906", "27.407941951"),
+        "CCCC(=O)O": ("32.591737525", "32.597404888"),
+        "CC(C)C(=O)O": ("32.591737525", "32.597404888"),
+    }
+
+    def edges(bounds, reference):
+        for side, value in zip(("lo", "hi"), reference):
+            if abs(Fraction(bounds[side]) - Fraction(value)) > Fraction("0.0000001"):
+                raise ValueError(f"check the {side} mass or heat bound near {value}")
+
+    if batch["programmed_total_g"] != "100" or len(batch["ingredients"]) != len(expected):
+        raise ValueError("weigh all four ingredients of the 100 g charge")
+    edges(batch["mean_molar_mass_g_mol"], ("81.086539959", "81.096910211"))
+    for row in batch["ingredients"]:
+        if row["smiles"] not in expected or "NormalTerrestrial" not in row["conditions"]:
+            raise ValueError("weigh each unlabelled ingredient once under the ordinary atomic weights")
+        edges(row["grams"], expected.pop(row["smiles"]))
+    heat = batch["heating"]
+    for field in ("pooled_J_g", "gain_J_g"):
+        edges(heat[field], ("71.448454197", "71.457591822"))
+    for field in ("separate_J_g", "mixing_change_J_g"):
+        if heat[field] != {"lo": "0", "hi": "0"}:
+            raise ValueError("the separate solid feed and ideal mixing term both take zero heat")
+
+def verify_solidus(envelope):
+    """The first drop in the four-component example is equimolar."""
+    verify_phase_amounts(envelope)
+    result = envelope["payload"]
+    if result["recipe_liquidus_K"] != result["best_liquidus_K"]:
+        raise ValueError("the selected example must attain the stated liquidus")
+    report = result["solidus"]
+    # First = 12000/(40 + R ln 4). Last = 12000/(40 - R ln 0.3).
+    if (report["temperature_K"] != {"lo": "232.890809", "hi": "232.89081"}
+            or report["melting_span_K"] != {"lo": "7.059343", "hi": "7.059345"}):
+        raise ValueError("check first melt and the difference to the last melt")
+    rows = report["first_liquid"]
+    if [r["smiles"] for r in rows] != [r["smiles"] for r in result["recipe"]]:
+        raise ValueError("the first liquid must include each ingredient in recipe order")
+    # Each saturation is 1/4. Ten portions of the first compound run out
+    # at 10/(100 * 1/4) = 2/5 of the charge.
+    for b, x in [(r["mole_fraction"], Fraction(1, 4)) for r in rows] + [
+            (report["max_liquid_mole_fraction"], Fraction(2, 5))]:
+        lo, hi = Fraction(b["lo"]), Fraction(b["hi"])
+        if not lo <= x <= hi or hi - lo > Fraction("0.0000001"):
+            raise ValueError(f"expected tight first melt bounds around {x}")
+
+
+def verify_phase_amounts(envelope):
+    verify_step({"expect": {
+        "claim_class": "Estimated", "payload.schema": "fchem.screen-liquidus.v1",
+        "payload.origin": "synthetic", "payload.pressure_Pa": "101325", "payload.total_parts": 100,
+        "payload.target_K": "235", "payload.at_target": "excluded", "payload.fractions.state": "partial",
+        "payload.best_liquidus_K.lo": "239.950153", "payload.best_liquidus_K.hi": "239.950154",
+    }}, "", envelope)
+    # At 235 K, L = 10/(1 - 3s) where s = exp((40 - 12000/235)/R).
+    expected = {s: (30, "12.76180242969657382") for s in ("CCC(=O)O", "CCCC(=O)O", "CC(C)C(=O)O")}
+    expected["CC(=O)O"] = (10, 10)
+    verify_balance(envelope["payload"], expected, "0.48285407289089721")
+
+
+def verify_balance(result, expected, fraction):
+    split = result["fractions"]
+    rows = result["recipe"]
+    amounts = split["amounts"]
+    if (len(rows) != len(expected) or len(amounts) != len(expected)
+            or {r["smiles"] for r in rows} != set(expected)):
+        raise ValueError("the partial melt requires every distinct ingredient")
+
+    def bounds(span, exact):
+        lo, hi = Fraction(span["lo"]), Fraction(span["hi"])
+        if lo < 0 or not lo <= exact <= hi or hi - lo > Fraction("0.00000001"):
+            raise ValueError(f"expected tight bounds around {exact} in the phase balance")
+        return lo, hi
+
+    bounds(split["liquid_mole_fraction"], Fraction(fraction))
+    for row, amount in zip(rows, amounts):
+        feed, dissolved = expected[row["smiles"]]
+        if row["smiles"] != amount["smiles"] or row["parts"] != feed:
+            raise ValueError("the amounts must follow the chosen recipe")
+        liquid = Fraction(dissolved)
+        low, high = bounds(amount["liquid_parts"], liquid)
+        minimum, maximum = bounds(amount["solid_parts"], feed - liquid)
+        if low + maximum != feed or high + minimum != feed:
+            raise ValueError("liquid and solid amounts must account for each ingredient exactly")
+
+
 def verify_example(argv, envelope):
     """Check the worked examples in both the walkthrough and the full CLI run."""
+    standard = "annex/fchem-cli/examples/inputs/standard-kda.gpc"
+    if (argv[:3] == ["fchem", "polymer", "mwd"] and argv[4:] == ["--below-g-mol", "1000"]
+            and argv[3] in (standard, str(VERBS.parents[3] / standard))):
+        verify_step({"expect": {
+            "claim_class": "NoClaim", "payload.basis": "weight", "payload.unit": "g/mol",
+            "payload.calibration": "PS", "payload.slices": 5,
+            "payload.mn": {"lo": "2400000/73", "hi": "2400000/73"},
+            "payload.mw": {"lo": "192500/3", "hi": "192500/3"},
+            "payload.dispersity": {"lo": "5621/2880", "hi": "5621/2880"},
+            "payload.below": {"cutoff_g_mol": "1000", "number_fraction": "0", "mass_fraction": "0"},
+        }}, "", envelope)
+    if argv[:3] == ["fchem", "meso", "melt-recipes"] and argv[3:] == [
+        "--first", "A", "100", "300", "200", "--second", "B", "100", "320", "200",
+        "--batch-g", "100", "--step-g", "1", "--error-g", "0.5", "--window", "250", "310", "110",
+        "--window", "310", "330", "65", "--source", "invented pair",
+    ]:
+        # The two narrow intervals are for different physical constructions.
+        verify_step({"expect": {"claim_class": "Estimated", "payload.batch_steps": 100,
+                                "payload.bands.1.example.first_g": "13", "payload.bands.1.example.second_g": "87"}},
+                    "", envelope)
+        labels = [(row.get("low"), row.get("high"), row.get("pooled"), row.get("separate"))
+                  for row in envelope["payload"]["bands"] if isinstance(row, dict)]
+        miss = "can-miss"
+        if len(envelope["payload"]["bands"]) != 5 or labels != [
+            (1, 12, miss, miss), (13, 14, "covers", miss), (15, 55, miss, miss),
+            (56, 67, miss, "covers"), (68, 99, miss, miss),
+        ]:
+            raise ValueError("melting heat bands changed for the 100 g batch")
+    if argv == [
+        "fchem", "screen", "fusion", "annex/fchem-cli/examples/inputs/two-solids.json",
+        "--origin", "synthetic", "--source", "invented phases",
+    ]:
+        verify_step({"expect": {
+            "claim_class": "Estimated", "payload.origin": "synthetic", "payload.pressure_Pa": "101325",
+            "payload.tm_K.lo": "312.5", "payload.tm_K.hi": "312.5",
+            "payload.fusion_J_mol.lo": "7500", "payload.fusion_J_mol.hi": "7500",
+            "payload.possible_last.0.crystal": "beta", "payload.earlier.0": "alpha",
+        }}, "", envelope)
+        if len(envelope["payload"]["possible_last"]) != 1:
+            raise ValueError("only beta can melt last in the two-crystal example")
+    if argv == [
+        "fchem", "screen", "liquidus", "annex/fchem-cli/examples/inputs/four-solids.json",
+        "--origin", "synthetic", "--source", "invented mixture",
+    ]:
+        verify_step({"expect": {
+            "claim_class": "Estimated", "payload.origin": "synthetic", "payload.pressure_Pa": "101325",
+            "payload.total_parts": 100, "payload.target_K": "235", "payload.at_target": "supported",
+            "payload.best_liquidus_K.lo": "232.890809", "payload.best_liquidus_K.hi": "232.89081",
+        }}, "", envelope)
+        result = envelope["payload"]
+        recipe = result["recipe"]
+        if (result["recipe_liquidus_K"] != result["best_liquidus_K"] or len(recipe) != 4
+                or {c["smiles"] for c in recipe} != {"CC(=O)O", "CCC(=O)O", "CCCC(=O)O", "CC(C)C(=O)O"}
+                or any((c["parts"], c["sufficient_cap"], c["necessary_cap"], c["possible_last"])
+                       != (25, 26, 26, ["alpha"]) for c in recipe)):
+            raise ValueError("the four-component recipe needs four equal shares and four possible last crystals")
+
+    if argv == [
+        "fchem", "screen", "fusion", "annex/fchem-cli/examples/inputs/levels.json",
+        "--origin", "synthetic", "--source", "invented cells",
+    ]:
+        verify_cell_melting(envelope)
+    if argv == [
+        "fchem", "screen", "liquidus", "annex/fchem-cli/examples/inputs/level-mixture.json",
+        "--origin", "synthetic", "--source", "invented cells",
+    ]:
+        verify_cell_recipe(envelope)
+    partial = [
+        "fchem", "screen", "liquidus", "annex/fchem-cli/examples/inputs/partial-melt.json",
+        "--origin", "synthetic", "--source", "invented mixture", "--fractions",
+    ]
+    if argv == partial:
+        verify_phase_amounts(envelope)
+    if argv == partial + ["--heat-from", "210K"]:
+        verify_heating(envelope)
+    if argv == partial + ["--heat-from", "210K", "--batch-g", "100"]:
+        verify_weighing(envelope)
+    if argv == partial + ["--solidus"]:
+        verify_solidus(envelope)
+    if argv == [
+        "fchem", "screen", "liquidus", "annex/fchem-cli/examples/inputs/regular-liquid.json",
+        "--origin", "synthetic", "--source", "invented regular liquid", "--fractions",
+    ]:
+        verify_regular_liquid(envelope)
+    if argv[:3] == ["fchem", "screen", "virial"]:
+        # Values in cm³/mol and K from the independent integration of the issued grids.
+        examples = {
+            ("N#N", "--kelvin", "400"): ("N2", -2.29535603, 418.71334864, 3.93884479, 7.01299744,
+                                        "sensitive to basis or orientation rule"),
+            ("[H][H]", "--kelvin", "30"): ("H2", -55.22061814, 72.18700356, -32.63046334, -51.09989210,
+                                           "negative across MP2 controls"),
+        }
+        if tuple(argv[3:]) in examples:
+            name, b2, boyle, basis, mean, sign = examples[tuple(argv[3:])]
+            verify_step({"expect": {
+                "claim_class": "Estimated", "payload.target.formula": name, "payload.T_K": int(argv[-1]),
+                "payload.sensitivity.sign": sign, "payload.hf.Boyle_K": None,
+            }}, "", envelope)
+            for panel, key, expected in (
+                ("primary", "B2_cm3_mol", b2), ("primary", "Boyle_K", boyle),
+                ("basis", "B2_cm3_mol", basis), ("sensitivity", "mean_energy_first_B2_cm3_mol", mean),
+            ):
+                row = envelope["payload"].get(panel)
+                value = row.get(key) if isinstance(row, dict) else None
+                if not (type(value) in (float, int) and abs(value - expected) <= 5e-9):
+                    raise ValueError(f"{name} {panel}.{key} missed the dimer reference")
     if argv == ["fchem", "screen", "melting", "acid:14", "--reference", "acid:12=317", "--reference", "acid:16=336"]:
         # The stress range only moves the inputs. The model errors belong to an earlier panel.
         verify_step({"expect": {

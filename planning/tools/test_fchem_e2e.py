@@ -68,7 +68,25 @@ class Driver(unittest.TestCase):
         examples.update({
             "warm": ["durability", "retention", "docs/delivery/FW-82/return-scan.toml", "--between-k", "301", "303"],
             "psmiles": ["polymer", "inspect", "psmiles", "*CCO*"],
+            "standard-kda": ["polymer", "mwd", "annex/fchem-cli/examples/inputs/standard-kda.gpc",
+                             "--below-g-mol", "1000"],
             "uptake-raw": ["polymer", "uptake", "annex/fchem-cli/examples/inputs/humidity-step.mass"],
+            "h2-virial": ["screen", "virial", "[H][H]", "--kelvin", "30"],
+            "phase-fractions": ["screen", "liquidus", "annex/fchem-cli/examples/inputs/partial-melt.json",
+                                "--origin", "synthetic", "--source", "invented mixture", "--fractions"],
+            "solidus": ["screen", "liquidus", "annex/fchem-cli/examples/inputs/partial-melt.json",
+                        "--origin", "synthetic", "--source", "invented mixture", "--fractions", "--solidus"],
+            "heating": ["screen", "liquidus", "annex/fchem-cli/examples/inputs/partial-melt.json",
+                        "--origin", "synthetic", "--source", "invented mixture", "--fractions", "--heat-from", "210K"],
+            "weighing": ["screen", "liquidus", "annex/fchem-cli/examples/inputs/partial-melt.json",
+                         "--origin", "synthetic", "--source", "invented mixture", "--fractions", "--heat-from", "210K",
+                         "--batch-g", "100"],
+            "regular-liquid": ["screen", "liquidus", "annex/fchem-cli/examples/inputs/regular-liquid.json",
+                               "--origin", "synthetic", "--source", "invented regular liquid", "--fractions"],
+            "cell-fusion": ["screen", "fusion", "annex/fchem-cli/examples/inputs/levels.json",
+                            "--origin", "synthetic", "--source", "invented cells"],
+            "cell-liquidus": ["screen", "liquidus", "annex/fchem-cli/examples/inputs/level-mixture.json",
+                              "--origin", "synthetic", "--source", "invented cells"],
             "longer-tail": ["polymer", "solution", "annex/fchem-cli/examples/inputs/longer-tail.gpc",
                             "--segment-g-mol", "100", "--solvent-segments", "1", "--polymer-volume", "0.01",
                             "--chi", "2.1", "--source", "invented solution"],
@@ -108,13 +126,14 @@ class Driver(unittest.TestCase):
         examples.update(cases)
         root = "formula-balance formulate-recipe compare-index durability-screen pad-overnight coating-sink"
         annex = ("replay foam-heat structure-inspect glycerol amine epoxy slab-recipe batch-grams slab-weighed formulate-limits limits-lowest "
-                 "psmiles polymer-inspect polymer-mwd polymer-solution longer-tail limit "
+                 "psmiles polymer-inspect polymer-mwd standard-kda polymer-solution longer-tail limit "
                  "uptake-raw polymer-uptake "
-                 "screen-melting summary catalog-query "
+                 "screen-melting screen-virial h2-virial screen-fusion screen-liquidus phase-fractions solidus heating weighing regular-liquid cell-fusion cell-liquidus "
+                 "summary catalog-query "
                  "decide-touch-contact cooler decide-touch-recharge meso-touch pair-contact decide-touch-joint "
                  "lagged durability-retention warm meso-foam "
                  "meso-coupled-recharge meso-foam-coupled-recharge compare-index "
-                 "durability-screen compare-sol network-formed network-gel-range tack-trace tack-panel durability-crossing mix-250 mix-295 blend migrate-recipe migrate-recipe-history film score")
+                 "durability-screen compare-sol network-formed network-gel-range tack-trace tack-panel durability-crossing mix-250 mix-295 meso-melt-recipes blend migrate-recipe migrate-recipe-history film score")
         actual = {}
         for line in check.stdout.splitlines()[1:-1]:
             group, exe, *args = shlex.split(line)
@@ -183,7 +202,7 @@ print(rev, runner.log_path(root, rev).name)
             swapped[a], swapped[b] = swapped[b], swapped[a]
             with self.subTest(swap=group), self.assertRaisesRegex(ValueError, group):
                 e2e.coverage(swapped, self.verbs, self.docs)
-        self.assertEqual([counts[name] for name in ("root", "annex", "transcript", "args")], [6, 53, 6, 5])
+        self.assertEqual([counts[name] for name in ("root", "annex", "transcript", "args")], [6, 68, 6, 5])
         self.assertGreaterEqual(counts["verb"], 28)
 
     def test_thermometer_uses_an_interior_extreme_and_rejects_clipping(self):
@@ -205,6 +224,115 @@ print(rev, runner.log_path(root, rev).name)
         self.assertEqual([c.code for c in (order, bounds, flags)], [
             "FCHEM-PROT-EXTRACT-UNDEFINED", "FCHEM-PROT-EXTRACT-UNDEFINED", "FCHEM-IO-SCHEMA-INVALID"])
 
+    def test_regular_liquid_cases_vary_one_coefficient_and_check_stability(self):
+        positive, negative, both, split, reverse, short = [c for c in self.cases if c.group == "regular-liquid"]
+        for case, w in [(positive, [2000, 2000]), (negative, [-2000, -2000]), (both, [-2000, 2000]),
+                        (split, [0, 3400]), (reverse, [-12000, 0]), (short, [-5])]:
+            expected = json.loads(positive.stdin)
+            expected["inputs"]["liquid_interaction_J_mol"] = w
+            self.assertEqual(json.loads(case.stdin), expected)
+            self.assertEqual(case.args[-1], "--fractions")
+        self.assertEqual([c.prints[1] for c in (positive, negative, both)],
+                         ['"state":"partial"', '"state":"liquid"', '"state":"unresolved"'])
+        self.assertEqual([c.code for c in (split, reverse, short)],
+                         ["FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-RUNG-OUT-OF-DOMAIN", e2e.USAGE])
+
+    def test_solidus_distinguishes_first_liquid_from_inventory_and_last_melt(self):
+        first, both, cell, regular, clipped, repeated = [c for c in self.cases if c.group == "solidus"]
+        self.assertEqual(first.args[-1], "--solidus")
+        self.assertEqual(both.args, first.args + ("--fractions",))
+        self.assertEqual(first.stdin, both.stdin)
+        self.assertIn('"state":"partial"', both.prints)
+        self.assertIn(b'"molecules_per_cell": 2', cell.stdin)
+        self.assertIn(b'"liquid_interaction_J_mol": [2000, 2000]', regular.stdin)
+        self.assertEqual(clipped.stdin.count(b"[235, 350]"), 4)
+        self.assertEqual(clipped.stdin.count(b"[2600, 2600]"), 4)
+        self.assertEqual((clipped.exits, clipped.code), ((2,), "FCHEM-RUNG-OUT-OF-DOMAIN"))
+        self.assertEqual(repeated.args, first.args + ("--solidus",))
+        self.assertEqual((repeated.exits, repeated.code), ((1,), e2e.USAGE))
+
+    def test_heating_keeps_the_same_charge_for_both_directions_of_the_contrast(self):
+        early, late, regular, cells, empty, unit = [c for c in self.cases if c.group == "heating"]
+        self.assertEqual(early.args[-4:], ("--fractions", "--solidus", "--heat-from", "210K"))
+        self.assertEqual(late.stdin, early.stdin.replace(b"235", b"310"))
+        self.assertIn('"comparison":"pooled-higher"', early.prints)
+        self.assertIn('"comparison":"separate-higher"', late.prints)
+        self.assertIn(b'"liquid_interaction_J_mol"', regular.stdin)
+        self.assertIn(b'"molecules_per_cell"', cells.stdin)
+        self.assertEqual((empty.stdin, empty.args), (early.stdin, late.args))
+        self.assertEqual((empty.exits, empty.code), ((2,), "FCHEM-RUNG-OUT-OF-DOMAIN"))
+        self.assertEqual((unit.args[-1], unit.exits, unit.code), ("210", (1,), e2e.USAGE))
+
+    def test_weighing_changes_the_isotope_or_heating_window_one_at_a_time(self):
+        base, labelled, cell, late, twice, empty = [c for c in self.cases if c.group == "weighing"]
+        self.assertEqual(base.args, labelled.args)
+        self.assertEqual(labelled.stdin, base.stdin.replace(b"CC(=O)O", b"[13CH3]C(=O)O", 1))
+        self.assertIn("[13]Cx1", labelled.prints)
+        self.assertEqual(late.stdin, base.stdin.replace(b"235", b"310"))
+        self.assertEqual(late.args, cell.args + ("--heat-from", "235K"))
+        self.assertIn(b'"molecules_per_cell"', cell.stdin)
+        self.assertEqual(twice.args, cell.args + ("--batch-g", "50"))
+        self.assertEqual(empty.args[-2:], ("--batch-g", "0"))
+        for refusal in (twice, empty):
+            self.assertEqual((refusal.exits, refusal.code), ((1,), e2e.USAGE))
+
+    def test_phase_fractions_cover_three_states_uncertainty_and_duplicate_switches(self):
+        partial, cold, hot, wide, invalid = [c for c in self.cases if c.group == "phase-fractions"]
+        self.assertIn(b'"parts": [0, 10]', partial.stdin)
+        self.assertIn(b'"target_K": 230', cold.stdin)
+        self.assertIn(b'"target_K": 240', hot.stdin)
+        self.assertEqual(wide.stdin.count(b"[3800, 4200]"), 4)
+        self.assertEqual([c.prints[0] for c in (partial, cold, hot, wide)], [
+            '"state":"partial"', '"state":"solid"', '"state":"liquid"', '"state":"unresolved"'])
+        self.assertEqual(partial.args[-1], "--fractions")
+        self.assertEqual(invalid.args, partial.args + ("--fractions",))
+        self.assertEqual((invalid.exits, invalid.code), ((1,), e2e.USAGE))
+
+    def test_cell_examples_cover_bad_levels_pressure_and_an_impossible_allocation(self):
+        pure, bad, cut = [c for c in self.cases if c.group == "cell-fusion"]
+        mix, cold, mismatch = [c for c in self.cases if c.group == "cell-liquidus"]
+        self.assertIn(b'"degeneracy": 2', pure.stdin)
+        self.assertIn(b'"degeneracy": 0', bad.stdin)
+        self.assertIn(b"[100, 300]", cut.stdin)
+        self.assertEqual([bad.code, cut.code, mismatch.code],
+                         ["FCHEM-IO-SCHEMA-INVALID", "FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-RUNG-OUT-OF-DOMAIN"])
+        self.assertEqual(mismatch.stdin.count(b"100001"), 1)
+        self.assertIn(b'"target_K": 199', mix.stdin)
+        self.assertIn(b'"target_K": 197', cold.stdin)
+        self.assertEqual([mix.prints[0], cold.prints[0]], ['"at_target":"supported"', '"at_target":"excluded"'])
+
+    def test_liquidus_examples_distinguish_unsupported_and_uncertain_targets(self):
+        ok, cold, wide, alias, fractional, bad = [c for c in self.cases if c.group == "liquidus"]
+        self.assertIn(b'"target_K": 235', ok.stdin)
+        self.assertIn(b'"target_K": 230', cold.stdin)
+        self.assertEqual(wide.stdin.count(b"[3800, 4200]"), 4)
+        self.assertEqual([c.prints[0] for c in (ok, cold, wide)], [
+            '"at_target":"supported"', '"at_target":"excluded"', '"at_target":"unresolved"'])
+        self.assertIn(b"OC(=O)C", alias.stdin)
+        self.assertIn(b"[0, 1.5]", fractional.stdin)
+        self.assertEqual([c.exits for c in (alias, fractional, bad)], [(2,), (1,), (1,)])
+
+    def test_last_crystal_heat_keeps_ties_and_unresolved_states_separate(self):
+        single, tied, unbracketed, duplicate, usage = [c for c in self.cases if c.group == "fusion"]
+        self.assertEqual(single.args, tied.args)
+        self.assertIn(b"[500, 500]", single.stdin)
+        self.assertIn(b"[750, 750]", tied.stdin)
+        self.assertIn('"fusion_J_mol":{"lo":"7500","hi":"12000"}', tied.prints)
+        self.assertIn(b"[250, 275]", unbracketed.stdin)
+        self.assertEqual(unbracketed.code, "FCHEM-RUNG-OUT-OF-DOMAIN")
+        self.assertEqual(duplicate.stdin.count(b'"alpha":'), 2)
+        self.assertEqual([duplicate.exits, usage.exits], [(1,), (1,)])
+
+    def test_virial_controls_cover_graph_computation_and_input_refusals(self):
+        trials = [c for c in self.cases if c.group == "virial"]
+        self.assertEqual([c.code for c in trials], ["", "", ""] + ["FCHEM-RUNG-OUT-OF-DOMAIN"] * 3
+                         + ["FCHEM-IO-SCHEMA-INVALID"])
+        self.assertEqual([c.args[2] for c in trials[:2]], ["[N]#[N]", "[H]-[H]"])
+        self.assertIn('"sign":"unresolved at radial precision"', trials[2].prints)
+        self.assertEqual(trials[3].args[2], "[2H][2H]")
+        self.assertEqual(trials[5].args[-1], "19.999999999999999999")
+        self.assertEqual(trials[-1].exits, (1,))
+
     def test_water_uptake_only_fits_one_model_to_the_entire_step(self):
         raw, fit, short, joint, missing, units = [c for c in self.cases if c.group == "uptake"]
         self.assertEqual((*raw.args, "--fit"), fit.args)
@@ -218,6 +346,17 @@ print(rev, runner.log_path(root, rev).name)
         self.assertEqual([c.code for c in (short, joint, missing, units)], [
             "FCHEM-PROT-NOT-EQUILIBRATED", "FCHEM-RUNG-OUT-OF-DOMAIN",
             "FCHEM-ID-MISSING-AXIS", "FCHEM-IO-SCHEMA-INVALID"])
+
+    def test_uptake_separates_unit_confirmation_and_terminal_space_from_gaps(self):
+        padded, cold, slip, gap = [c for c in self.cases if c.group == "uptake-input"]
+        self.assertEqual(padded.args, slip.args)
+        self.assertEqual(cold.args, gap.args)
+        self.assertEqual(padded.args, (*cold.args, "--fit"))
+        self.assertTrue(padded.stdin.endswith(b"\r\n \t\n"))
+        self.assertEqual(cold.stdin, slip.stdin.replace(b"temperature_k 25\n", b"temperature_k 25K\n"))
+        self.assertIn("25 °C is 298.15 K.", slip.prints)
+        self.assertEqual(gap.stdin.splitlines()[15], b"")
+        self.assertEqual([c.code for c in (slip, gap)], ["FCHEM-IO-SCHEMA-INVALID"] * 2)
 
     def test_redistribution_matches_the_two_equal_moment_traces(self):
         stable, split, local, mixed, volume, trace, order = [c for c in self.cases if c.group == "solution"]
@@ -269,6 +408,44 @@ print(rev, runner.log_path(root, rev).name)
         self.assertEqual([c.code for c in (water, point, limit)], [
             "FCHEM-ID-MISSING-AXIS", "FCHEM-CLM-UNSTATED-UNCERTAINTY", "FCHEM-IO-SCHEMA-INVALID"])
 
+    def test_melt_kelvin_confirmations_are_per_value(self):
+        ambiguous, cold, later = [c for c in self.cases if c.group == "melt-kelvin"]
+        self.assertEqual(ambiguous.args[-2:], ("20", "35"))
+        self.assertEqual(cold.args[-2:], ("20K", "35K"))
+        self.assertEqual(cold.claim, "Estimated")
+        self.assertIn('"comparison":"equal"', cold.prints)
+        self.assertEqual(later.args.count("--window"), 3)
+        self.assertEqual((ambiguous.code, later.code), (e2e.USAGE, e2e.USAGE))
+        self.assertIn("--window #3", later.prints)
+        for case in (ambiguous, later):
+            self.assertIn("20 °C is 293.15 K", case.prints)
+            self.assertIn("35 °C is 308.15 K", case.prints)
+
+    def test_melt_scales_control_one_reversal_and_two_other_commands(self):
+        reference, slipped, confirmed, target, contact = [c for c in self.cases if c.group == "melt-scales"]
+        self.assertEqual([c.args[6] for c in (reference, slipped, confirmed)], ["200", "200000", "200000J/g"])
+        for case in (slipped, confirmed):
+            self.assertEqual(case.args[:6] + case.args[7:], reference.args[:6] + reference.args[7:])
+        self.assertIn('"comparison":"separate-higher"', reference.prints)
+        self.assertIn('"comparison":"pooled-higher"', confirmed.prints)
+        self.assertEqual((confirmed.claim, reference.claim), ("Estimated", "Estimated"))
+        self.assertEqual(target.args[-4:], ("--window", "310", "330", "65000"))
+        self.assertEqual(contact.args[contact.args.index("--second") + 2], "0.15")
+        for case in (slipped, target, contact):
+            self.assertEqual((case.exits, case.code), ((1,), e2e.USAGE))
+            self.assertTrue(any("kg" in part for part in case.prints))
+
+    def test_weighing_controls_share_one_tolerance_across_every_window(self):
+        a, b, interior, *bad = [case for case in self.cases if case.group == "melt-recipes"]
+        self.assertEqual(a.args[:-9], b.args[:-9])
+        self.assertEqual(a.args[-8:], b.args[-8:])
+        self.assertEqual((a.args[-9], b.args[-9]), ("0.5", "2"))
+        self.assertIn('"low":13,"high":14,', a.prints[0])
+        self.assertIn('"low":57,"high":65,', b.prints[0])
+        self.assertEqual(interior.args[-5:], ("10", "--window", "285", "301", "10"))
+        self.assertIn('"low":48,"high":77,"pooled":"can-miss"', interior.prints[0])
+        self.assertEqual([c.code for c in bad], ["FCHEM-RUNG-OUT-OF-DOMAIN"] * 2 + ["FCHEM-IO-SCHEMA-INVALID"] * 2)
+
     def test_melt_controls_pair_the_recipes_before_comparing(self):
         rows = [c for c in self.cases if c.group == "melt-window"]
         self.assertEqual([c.claim for c in rows[:4]], ["Estimated"] * 4)
@@ -291,6 +468,18 @@ print(rev, runner.log_path(root, rev).name)
         self.assertEqual([c.exits for c in bad], [(2,)] * 4 + [(1,)])
         self.assertEqual([c.code for c in bad], ["FCHEM-IO-BIGSMILES-DESC"] * 2 + [
             "FCHEM-IO-SMILES-SYNTAX", "FCHEM-IO-GRAPH-SIZE-CAP", "FCHEM-IO-SCHEMA-INVALID"])
+
+    def test_mwd_units_compare_the_same_curve_after_converting_each_input(self):
+        one, two, unrecognized, low, huge = [case for case in self.cases if case.group == "mwd-units"]
+        self.assertEqual(one.stdin, (e2e.ROOT / two.args[2]).read_bytes())
+        self.assertEqual(one.stdin.splitlines()[0], b"weight kDa")
+        self.assertEqual(two.stdin.splitlines()[0], b"weight g/mol")
+        self.assertEqual(one.args[-2:], ("--below-g-mol", "1000"))
+        self.assertEqual(two.args[-4:], ("--against", "-", "--below-g-mol", "20000"))
+        self.assertIn('"number_fraction":"20/73","mass_fraction":"1/12"', two.prints)
+        self.assertIn('"mass":{"order":"equal"}', two.prints)
+        self.assertEqual([x.code for x in (unrecognized, low, huge)],
+                         ["FCHEM-IO-MWD-INVALID"] * 2 + ["FCHEM-NUM-OVERFLOW"])
 
     def test_calibrated_trace_controls_include_both_measures_and_real_input_errors(self):
         controls = [case for case in self.cases if case.group == "mwd"]

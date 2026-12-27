@@ -20,13 +20,15 @@ GUIDE = (ROOT / "annex/README.md").read_text(encoding="utf-8")
 # The verbs of the examples that follow the first session in the guide.
 EXAMPLES = [
     "replay", "meso foam", *["structure inspect"] * 4, *["formulate recipe"] * 2, "formulate weighed", *["formulate limits"] * 2,
-    "polymer inspect", "polymer inspect", "polymer mwd", *["polymer solution"] * 3, *["polymer uptake"] * 2,
-    "screen melting", *["catalog query"] * 2, *["decide touch contact"] * 2,
+    *["polymer inspect"] * 2, *["polymer mwd"] * 2, *["polymer solution"] * 3, *["polymer uptake"] * 2,
+    "screen melting", "screen virial", "screen virial", "screen fusion",
+    *["screen liquidus"] * 6, "screen fusion", "screen liquidus",
+    *["catalog query"] * 2, *["decide touch contact"] * 2,
     "decide touch recharge", "meso touch", "meso touch", "decide touch joint", "meso dsc",
     "durability retention", "durability retention", "meso foam",
     "meso coupled-recharge", "meso foam-coupled-recharge",
     "compare index", "durability screen", "compare sol", "network formed", "network gel-range", "tack trace", "tack panel", "durability crossing",
-    "meso melt-window", "meso melt-window",
+    "meso melt-window", "meso melt-window", "meso melt-recipes",
     "meso phase-stability", "migrate recipe", "migrate recipe-history", "migrate film", "score",
 ]
 
@@ -155,6 +157,22 @@ class FirstSession(unittest.TestCase):
         for value in ("439750000000001/100000000000000", "0/0", "1/0", "4.397", "NaN", None, []):
             self.assertFalse(rounds(value, "4.397"))
 
+    def test_trace_example_catches_a_lost_or_doubled_unit_even_at_the_same_dispersity(self):
+        path = "annex/fchem-cli/examples/inputs/standard-kda.gpc"
+        below = dict(cutoff_g_mol="1000", number_fraction="0", mass_fraction="0")
+        p = dict(basis="weight", unit="g/mol", calibration="PS", slices=5, below=below,
+                 mn=dict(lo="2400000/73", hi="2400000/73"), mw=dict(lo="192500/3", hi="192500/3"),
+                 dispersity=dict(lo="5621/2880", hi="5621/2880"))
+        for name in (path, str(ROOT / path)):
+            argv = ["fchem", "polymer", "mwd", name, "--below-g-mol", "1000"]
+            verify = SESSION["verify_example"]
+            verify(argv, dict(claim_class="NoClaim", payload=p))
+            for key, bad in (("mn", dict(lo="2400/73", hi="2400/73")),
+                             ("mw", dict(lo="192500000/3", hi="192500000/3")),
+                             ("below", dict(below, mass_fraction="1")), ("unit", "kDa")):
+                with self.assertRaisesRegex(ValueError, key):
+                    verify(argv, dict(claim_class="NoClaim", payload={**p, key: bad}))
+
     def test_retention_uses_one_original_basis_and_a_shared_calibration(self):
         name = "docs/examples/pcm-retention.toml"
         fixture = ROOT / "annex/fchem-cli/tests/golden/durability-retention.example.json"
@@ -202,6 +220,246 @@ class FirstSession(unittest.TestCase):
             with self.subTest(key=key, bad=bad), self.assertRaises(ValueError):
                 SESSION["verify_example"](argv, reply)
             obj[key] = old
+
+    def test_scale_example_cannot_extend_either_qualifying_range(self):
+        calls = SESSION["commands"](GUIDE)[1]
+        argv, = [a for a in calls if a[:3] == ["fchem", "meso", "melt-recipes"]]
+        miss = "can-miss"
+        bands = [dict(low=lo, high=hi, pooled=p, separate=s) for lo, hi, p, s in (
+            (1, 12, miss, miss), (13, 14, "covers", miss), (15, 55, miss, miss),
+            (56, 67, miss, "covers"), (68, 99, miss, miss))]
+        bands[1]["example"] = dict(first_g="13", second_g="87")
+        answer = dict(claim_class="Estimated", payload=dict(batch_steps=100, bands=bands))
+        SESSION["verify_example"](argv, answer)
+        for row, key, val in [(1, "low", 12), (1, "high", 15), (3, "high", 68), (3, "pooled", "covers")]:
+            original = bands[row][key]
+            bands[row][key] = val
+            with self.assertRaisesRegex(ValueError, "bands changed"):
+                SESSION["verify_example"](argv, answer)
+            bands[row][key] = original
+
+    def test_regular_liquid_example_checks_the_interaction_and_the_saturating_species(self):
+        argv = ["fchem", "screen", "liquidus", "annex/fchem-cli/examples/inputs/regular-liquid.json",
+                "--origin", "synthetic", "--source", "invented regular liquid", "--fractions"]
+        self.assertIn(argv, SESSION["commands"](GUIDE)[1])
+        a, b = "CC(=O)O", "CCC(=O)O"
+        recipe = [dict(smiles=s, parts=k, possible_last=last, sufficient_cap=59, necessary_cap=59)
+                  for s, k, last in [(b, 70, ["alpha"]), (a, 30, [])]]
+        amounts = [dict(smiles=b, liquid_parts=dict(lo="43.436855375", hi="43.436855376"),
+                        solid_parts=dict(lo="26.563144624", hi="26.563144625")),
+                   dict(smiles=a, liquid_parts=dict(lo="30", hi="30"), solid_parts=dict(lo="0", hi="0"))]
+        fraction = dict(lo="0.734368553", hi="0.734368554")
+        report = dict(state="partial", amounts=amounts, liquid_mole_fraction=fraction)
+        window = dict(lo="283.48286", hi="283.482861")
+        w = dict(lo="2000", hi="2000")
+        payload = dict(schema="fchem.screen-liquidus.v1", origin="synthetic", pressure_Pa="101325", total_parts=100,
+                       target_K="278", at_target="excluded", best_liquidus_K=window, recipe_liquidus_K=window.copy(),
+                       liquid_interaction_J_mol=w, recipe=recipe, fractions=report)
+        answer = dict(claim_class="Estimated", payload=payload)
+        SESSION["verify_example"](argv, answer)
+        for row, key, wrong in (
+            (payload, "at_target", "supported"), (report, "state", "liquid"), (w, "lo", "0"), (w, "hi", "2500"),
+            (recipe[0], "possible_last", []), (recipe[1], "sufficient_cap", 60), (recipe[0], "necessary_cap", 61),
+            (payload["recipe_liquidus_K"], "hi", "300"), (recipe[1], "parts", 29), (fraction, "hi", "0.734368553"),
+            (amounts[0]["solid_parts"], "lo", "26.563144623"), (amounts[1], "smiles", b),
+        ):
+            old = row[key]
+            row[key] = wrong
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                SESSION["verify_example"](argv, answer)
+            row[key] = old
+
+    def test_phase_fractions_require_matching_ingredients_and_balanced_endpoints(self):
+        argv = ["fchem", "screen", "liquidus", "annex/fchem-cli/examples/inputs/partial-melt.json",
+                "--origin", "synthetic", "--source", "invented mixture", "--fractions"]
+        self.assertIn(argv, SESSION["commands"](GUIDE)[1])
+        names = ["CC(=O)O", "CCC(=O)O", "CCCC(=O)O", "CC(C)C(=O)O"]
+        recipe = [dict(smiles=s, parts=30 if i else 10) for i, s in enumerate(names)]
+        amounts = [dict(smiles=names[0], liquid_parts=dict(lo="10", hi="10"), solid_parts=dict(lo="0", hi="0"))]
+        for s in names[1:]:
+            amounts.append(dict(smiles=s, liquid_parts=dict(lo="12.761802429", hi="12.761802430"),
+                                solid_parts=dict(lo="17.238197570", hi="17.238197571")))
+        fraction = dict(lo="0.482854072", hi="0.482854073")
+        report = dict(state="partial", amounts=amounts, liquid_mole_fraction=fraction)
+        payload = dict(schema="fchem.screen-liquidus.v1", origin="synthetic", pressure_Pa="101325", total_parts=100,
+                       target_K="235", at_target="excluded", best_liquidus_K=dict(lo="239.950153", hi="239.950154"),
+                       recipe=recipe, fractions=report)
+        answer = dict(claim_class="Estimated", payload=payload)
+        SESSION["verify_example"](argv, answer)
+        for row, key, wrong in (
+            (payload, "at_target", "supported"), (report, "state", "liquid"), (report, "amounts", amounts[:-1]),
+            (amounts[2], "smiles", names[1]), (recipe[0], "parts", 15), (fraction, "lo", "0.482854073"),
+            (fraction, "hi", "0.5"), (amounts[1]["solid_parts"], "lo", "17.238197569"),
+            (amounts[3]["liquid_parts"], "lo", "12.761802428"), (amounts[0]["solid_parts"], "lo", "-0.000000001"),
+        ):
+            old = row[key]
+            row[key] = wrong
+            with self.subTest(key=key), self.assertRaises(ValueError):
+                SESSION["verify_example"](argv, answer)
+            row[key] = old
+
+        heated = argv + ["--heat-from", "210K"]
+        self.assertIn(heated, SESSION["commands"](GUIDE)[1])
+        heat = dict(start_K="210", initial_liquid_mole_fraction=dict(lo="0", hi="0"),
+                    final_liquid_mole_fraction=fraction.copy(), comparison="pooled-higher",
+                    pooled_J_mol=dict(lo="5794.248874", hi="5794.248875"), separate_J_mol=dict(lo="0", hi="0"),
+                    gain_J_mol=dict(lo="5794.248874", hi="5794.248875"), mixing_change_J_mol=dict(lo="0", hi="0"))
+        heated_answer = dict(answer, payload=dict(payload, heating=heat))
+        SESSION["verify_example"](heated, heated_answer)
+        for row, key, wrong in (
+            (heat, "comparison", "unresolved"), (heat, "start_K", "211"),
+            (heat["initial_liquid_mole_fraction"], "hi", "0.01"),
+            (heat["final_liquid_mole_fraction"], "hi", "0.5"),
+            (heat["gain_J_mol"], "hi", "5794.248874"), (heat["pooled_J_mol"], "lo", "5794.24"),
+            (heat["separate_J_mol"], "lo", "1"), (heat["mixing_change_J_mol"], "hi", "1"),
+        ):
+            old = row[key]
+            row[key] = wrong
+            with self.subTest(heating=key), self.assertRaises(ValueError):
+                SESSION["verify_example"](heated, heated_answer)
+            row[key] = old
+
+        weighed = heated + ["--batch-g", "100"]
+        self.assertIn(weighed, SESSION["commands"](GUIDE)[1])
+        weights = [("7.40461080", "7.40624700"), ("27.4029159", "27.40794196")] + [("32.59173752", "32.59740489")] * 2
+        feeds = [dict(smiles=s, grams=dict(lo=lo, hi=hi), conditions="NormalTerrestrial")
+                 for s, (lo, hi) in zip(names, weights)]
+        per_gram = {k: dict(lo="71.44845419", hi="71.45759183") for k in ("gain_J_g", "pooled_J_g")}
+        per_gram.update({k: dict(lo="0", hi="0") for k in ("separate_J_g", "mixing_change_J_g")})
+        batch = dict(programmed_total_g="100", mean_molar_mass_g_mol=dict(lo="81.08653995", hi="81.09691022"),
+                     ingredients=feeds, heating=per_gram)
+        weighed_answer = dict(answer, payload=dict(payload, heating=heat, batch=batch))
+        SESSION["verify_example"](weighed, weighed_answer)
+        for row, key, wrong in (
+            (batch, "programmed_total_g", "99"), (batch, "ingredients", feeds[:-1]),
+            (feeds[1], "smiles", names[0]), (feeds[0]["grams"], "hi", "10"), (feeds[2], "conditions", "enriched"),
+            (batch["mean_molar_mass_g_mol"], "lo", "81"), (per_gram["gain_J_g"], "hi", "5794"),
+            (per_gram["pooled_J_g"], "lo", "71.4"), (per_gram["separate_J_g"], "hi", "1"),
+        ):
+            old = row[key]
+            row[key] = wrong
+            with self.subTest(weighing=key), self.assertRaises(ValueError):
+                SESSION["verify_example"](weighed, weighed_answer)
+            row[key] = old
+
+        combined = argv + ["--solidus"]
+        self.assertIn(combined, SESSION["commands"](GUIDE)[1])
+        rows = [dict(smiles=s, mole_fraction=dict(lo="0.24999999", hi="0.25000001")) for s in names]
+        solidus = dict(temperature_K=dict(lo="232.890809", hi="232.89081"),
+                       melting_span_K=dict(lo="7.059343", hi="7.059345"),
+                       first_liquid=rows, max_liquid_mole_fraction=dict(lo="0.39999999", hi="0.40000001"))
+        payload.update(solidus=solidus, recipe_liquidus_K=payload["best_liquidus_K"].copy())
+        SESSION["verify_example"](combined, answer)
+        for row, key, wrong in (
+            (solidus["temperature_K"], "hi", "239"), (solidus["melting_span_K"], "lo", "0"),
+            (payload["recipe_liquidus_K"], "lo", "232.890809"), (solidus, "first_liquid", rows[:-1]),
+            (solidus, "first_liquid", rows[::-1]), (rows[1]["mole_fraction"], "lo", "0.26"),
+            (rows[0]["mole_fraction"], "hi", "0.4"), (solidus["max_liquid_mole_fraction"], "hi", "0.3"),
+            (solidus["max_liquid_mole_fraction"], "lo", "0"), (fraction, "lo", "0.5"),
+        ):
+            old = row[key]
+            row[key] = wrong
+            with self.subTest(solidus=key), self.assertRaises(ValueError):
+                SESSION["verify_example"](combined, answer)
+            row[key] = old
+
+    def test_cell_examples_bind_heat_volume_cell_sizes_and_mole_portions(self):
+        args = ["--origin", "synthetic", "--source", "invented cells"]
+        pure = ["fchem", "screen", "fusion", "annex/fchem-cli/examples/inputs/levels.json", *args]
+        mixed = ["fchem", "screen", "liquidus", "annex/fchem-cli/examples/inputs/level-mixture.json", *args]
+        for argv in (pure, mixed):
+            self.assertIn(argv, SESSION["commands"](GUIDE)[1])
+        zero = dict(lo="0", hi="0")
+        heat = dict(lo="2894.55996", hi="2894.55997")
+        tm = dict(lo="334.835614", hi="334.835615")
+        form = dict(crystal="alpha", tm_K=tm, fusion_J_mol=heat, delta_V_cm3_mol=zero, dTm_dP_K_MPa=zero.copy())
+        solid = dict(schema="fchem.screen-cell-fusion.v1", origin="synthetic", pressure_Pa="100000",
+                     molecules_per_cell=1, tm_K=tm, fusion_J_mol=heat, earlier=[], possible_last=[form])
+        window = dict(lo="198.167464", hi="198.167465")
+        cells = [dict(smiles="CCO", molecules_per_cell=1), dict(smiles="CCCO", molecules_per_cell=2)]
+        recipe = [dict(smiles="CCO", parts=38, sufficient_cap=38, necessary_cap=38, possible_last=[]),
+                  dict(smiles="CCCO", parts=62, sufficient_cap=62, necessary_cap=62, possible_last=["alpha"])]
+        blend = dict(schema="fchem.screen-cell-liquidus.v1", origin="synthetic", pressure_Pa="100000",
+                     target_K="199", at_target="supported", total_parts=100, cells=cells, recipe=recipe,
+                     best_liquidus_K=window, recipe_liquidus_K=window.copy())
+        for argv, data, changes in (
+            (pure, solid, [(heat, "hi", "2894.559963"), (heat, "lo", "2800"), (solid, "molecules_per_cell", 2),
+                           (zero, "lo", "-1"), (form["dTm_dP_K_MPa"], "hi", "4"), (form, "crystal", "beta")]),
+            (mixed, blend, [(cells[1], "molecules_per_cell", 1), (recipe[0], "parts", 50),
+                            (recipe[0], "possible_last", ["alpha"]), (recipe[1], "sufficient_cap", 61),
+                            (blend, "target_K", "197"), (blend["recipe_liquidus_K"], "hi", "199")]),
+        ):
+            answer = dict(claim_class="Estimated", payload=data)
+            SESSION["verify_example"](argv, answer)
+            for record, key, bad in changes:
+                old = record[key]
+                record[key] = bad
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    SESSION["verify_example"](argv, answer)
+                record[key] = old
+
+    def test_liquidus_recipe_needs_every_distinct_ingredient_and_the_target_caps(self):
+        argv = ["fchem", "screen", "liquidus", "annex/fchem-cli/examples/inputs/four-solids.json",
+                "--origin", "synthetic", "--source", "invented mixture"]
+        self.assertIn(argv, SESSION["commands"](GUIDE)[1])
+        window = dict(lo="232.890809", hi="232.89081")
+        recipe = [dict(smiles=s, parts=25, sufficient_cap=26, necessary_cap=26, possible_last=["alpha"])
+                  for s in ("CC(=O)O", "CCC(=O)O", "CCCC(=O)O", "CC(C)C(=O)O")]
+        payload = dict(origin="synthetic", pressure_Pa="101325", total_parts=100, target_K="235",
+                       at_target="supported", best_liquidus_K=window, recipe_liquidus_K=window.copy(), recipe=recipe)
+        answer = dict(claim_class="Estimated", payload=payload)
+        SESSION["verify_example"](argv, answer)
+        for record, field, wrong in (
+            (payload, "at_target", "excluded"), (payload, "target_K", "230"), (payload, "recipe", recipe[:-1]),
+            (recipe[1], "smiles", recipe[0]["smiles"]), (recipe[2], "parts", 24), (recipe[0], "necessary_cap", 29),
+            (recipe[3], "possible_last", []), (payload["recipe_liquidus_K"], "hi", "300"),
+        ):
+            old = record[field]
+            record[field] = wrong
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                SESSION["verify_example"](argv, answer)
+            record[field] = old
+
+    def test_last_crystal_is_not_the_first_crossing(self):
+        argv = ["fchem", "screen", "fusion", "annex/fchem-cli/examples/inputs/two-solids.json",
+                "--origin", "synthetic", "--source", "invented phases"]
+        self.assertIn(argv, SESSION["commands"](GUIDE)[1])
+        payload = dict(origin="synthetic", pressure_Pa="101325", tm_K=dict(lo="312.5", hi="312.5"),
+                       fusion_J_mol=dict(lo="7500", hi="7500"), earlier=["alpha"],
+                       possible_last=[dict(crystal="beta")])
+        answer = dict(claim_class="Estimated", payload=payload)
+        SESSION["verify_example"](argv, answer)
+        for record, field, wrong in (
+            (payload, "origin", "measured"), (payload["tm_K"], "hi", "300"),
+            (payload["fusion_J_mol"], "lo", "12000"), (payload["possible_last"][0], "crystal", "alpha"),
+            (payload, "possible_last", [dict(crystal="beta"), dict(crystal="alpha")]),
+        ):
+            old = record[field]
+            record[field] = wrong
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                SESSION["verify_example"](argv, answer)
+            record[field] = old
+
+    def test_virial_example_keeps_the_sign_change_and_the_two_temperatures_distinct(self):
+        argv = ["fchem", "screen", "virial", "N#N", "--kelvin", "400"]
+        self.assertIn(argv, SESSION["commands"](GUIDE)[1])
+        primary = dict(B2_cm3_mol=-2.2953560296, Boyle_K=418.7133486401)
+        basis = dict(B2_cm3_mol=3.9388447919)
+        sensitivity = dict(sign="sensitive to basis or orientation rule", mean_energy_first_B2_cm3_mol=7.01299744487)
+        payload = dict(target=dict(formula="N2"), T_K=400, primary=primary, basis=basis,
+                       sensitivity=sensitivity, hf=dict(Boyle_K=None))
+        response = dict(claim_class="Estimated", payload=payload)
+        SESSION["verify_example"](argv, response)
+        for record, field, wrong in (
+            (primary, "Boyle_K", 400), (primary, "B2_cm3_mol", 2.295356), (basis, "B2_cm3_mol", -2.295356),
+            (sensitivity, "sign", "negative across MP2 controls"), (sensitivity, "mean_energy_first_B2_cm3_mol", True),
+            (payload, "primary", None), (payload["hf"], "Boyle_K", 418.71),
+        ):
+            old = record[field]
+            record[field] = wrong
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                SESSION["verify_example"](argv, response)
+            record[field] = old
 
     def test_neighbour_example_separates_reference_stress_from_past_errors(self):
         argv = "fchem screen melting acid:14 --reference acid:12=317 --reference acid:16=336".split()

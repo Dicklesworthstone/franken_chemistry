@@ -323,6 +323,50 @@ def questions(verbs, later, docs):
             Case("melt-window", (*recipe, "310", "300"), (2,), "FCHEM-RUNG-OUT-OF-DOMAIN"),
             Case("melt-window", (*pair, "--first-share", "0.5", "0.5", "--kelvin", "295", "310"), (1,), USAGE),
         ])
+        cases.extend([
+            Case("melt-kelvin", (*recipe, "20", "35"), (1,), USAGE,
+                 prints=("20 °C is 293.15 K", "35 °C is 308.15 K")),
+            Case("melt-kelvin", (*recipe, "20K", "35K"), claim="Estimated",
+                 prints=('"cold_k":"20"', '"hot_k":"35"', '"comparison":"equal"')),
+        ])
+        for heat, code, claim, markers in (
+            ("200", "", "Estimated", ('"comparison":"separate-higher"',)),
+            ("200000", USAGE, "", ("--first heat", "200000 J/kg is 200 J/g")),
+            ("200000J/g", "", "Estimated", ('"fusion_j_g":"200000"', '"comparison":"pooled-higher"')),
+        ):
+            cases.append(Case("melt-scales", (*pair[:6], heat, *pair[7:], "--first-share", "0.5", "0.5",
+                                              "--source", "invented pair", "--kelvin", "295", "310"),
+                              (1,) if code else (0,), code, claim, prints=markers))
+    if ("meso", "melt-recipes") in verbs:
+        scale = ("meso", "melt-recipes", "--first", "A", "100", "300", "200",
+                 "--second", "B", "100", "320", "200", "--batch-g", "100",
+                 "--source", "invented pair", "--step-g", "1", "--error-g")
+        both = ("--window", "250", "310", "110", "--window", "310", "330", "65")
+        cases.extend([
+            Case("melt-recipes", (*scale, "0.5", *both), claim="Estimated", prints=(
+                '"low":13,"high":14,"pooled":"covers","separate":"can-miss"',
+                '"low":56,"high":67,"pooled":"can-miss","separate":"covers"')),
+            Case("melt-recipes", (*scale, "2", *both), claim="Estimated", prints=(
+                '"low":57,"high":65,"pooled":"can-miss","separate":"covers"',)),
+            Case("melt-recipes", (*scale, "10", "--window", "285", "301", "10"), claim="Estimated", prints=(
+                '"low":48,"high":77,"pooled":"can-miss","separate":"covers"',)),
+            Case("melt-recipes", (*scale, "50", *both), (2,), "FCHEM-RUNG-OUT-OF-DOMAIN", prints=("PROT-DSC-02",)),
+            Case("melt-recipes", (*scale, "1", *both, "--window", "305", "300", "0"),
+                 (2,), "FCHEM-RUNG-OUT-OF-DOMAIN"),
+            Case("melt-recipes", (*scale, "1", *both, "--error-g", "0"), (1,), USAGE),
+            Case("melt-recipes", (*scale, "1"), (1,), USAGE),
+        ])
+        cases.append(Case("melt-kelvin", (*scale, "1", *both, "--window", "20", "35", "10"),
+                          (1,), USAGE, prints=("--window #3", "20 °C is 293.15 K", "35 °C is 308.15 K")))
+        cases.append(Case("melt-scales", (*scale, "1", *both[:-1], "65000"), (1,), USAGE,
+                          prints=("--window #2 minimum", "65000 J/kg is 65 J/g")))
+    if ("meso", "touch") in verbs:
+        cases.append(Case("melt-scales", (
+            "meso", "touch", "--thickness-mm", "1", "--conductivity", "0.04", "--density", "100",
+            "--heat-capacity", "1.5", "--start", "20.85", "--skin", "36.85", "--resistance", "0.03",
+            "--source", "invented pair", "--pcm-share", "0.3", "--ideal-pair", "0.8",
+            "--first", "A", "150", "320", "200", "--second", "B", "0.15", "295", "200", "--seconds", "1"),
+            (1,), USAGE, prints=("--second molar", "0.15 kg/mol is 150 g/mol")))
     if ("polymer", "inspect") in verbs:
         inspect = ("polymer", "inspect")
         desc = "FCHEM-IO-BIGSMILES-DESC"
@@ -380,6 +424,16 @@ def questions(verbs, later, docs):
             Case("uptake", fit, (2,), MISSING, stdin=no_reference, prints=(*record, '"fit":null', '"equilibrium":null')),
             Case("uptake", fit, (1,), USAGE, stdin=trace.replace(b"mass_lo_mg", b"mass_lo_g"),
                  prints=('"payload":null',)),
+        ])
+        cases.extend([
+            Case("uptake-input", fit, claim="Estimated", stdin=trace.replace(b"\n", b"\r\n") + b"\r\n \t\n",
+                 prints=(*record, '"temperature_k":"298.15"', '"apparent_mutual_m2_s"')),
+            Case("uptake-input", raw, claim="Estimated", stdin=trace.replace(b"298.15", b"25K"),
+                 prints=(*record, '"temperature_k":"25"', '"fit":null')),
+            Case("uptake-input", fit, (1,), USAGE, stdin=trace.replace(b"298.15", b"25"),
+                 prints=("temperature_k", "25 °C is 298.15 K.", "25K", '"payload":null')),
+            Case("uptake-input", raw, (1,), USAGE, stdin=trace.replace(b"25 100.223676", b"\n25 100.223676"),
+                 prints=("empty line 16 inside", '"payload":null')),
         ])
     if ("polymer", "solution") in verbs:
         # Equal Mn, Mw and local threshold. Only the second trace splits.
@@ -444,6 +498,152 @@ def questions(verbs, later, docs):
                     b"number\nPS\n2 1", b"weight\nPS\n200 1\n100 1"):
             cases.append(Case("mwd", trace, (2,), "FCHEM-IO-MWD-INVALID", stdin=bad))
         cases.append(Case("mwd", trace, (2,), "FCHEM-NUM-OVERFLOW", stdin=b"number\nPS\n100000000000000000000 1"))
+        standard = (CLI / "examples/inputs/standard-kda.gpc").read_bytes()
+        grams = b"weight g/mol\nPS\n10000 1\n20000 3\n50000 4\n100000 3\n200000 1\n"
+        cases.extend([
+            Case("mwd-units", (*trace, "--below-g-mol", "1000"), claim="NoClaim", stdin=standard,
+                 prints=('"mn":{"lo":"2400000/73","hi":"2400000/73"}', '"number_fraction":"0","mass_fraction":"0"')),
+            Case("mwd-units", ("polymer", "mwd", "annex/fchem-cli/examples/inputs/standard-kda.gpc",
+                               "--against", "-", "--below-g-mol", "20000"),
+                 claim="NoClaim", stdin=grams,
+                 prints=('"number_fraction":"20/73","mass_fraction":"1/12"', '"number":{"order":"equal"}',
+                         '"mass":{"order":"equal"}')),
+            Case("mwd-units", trace, (2,), "FCHEM-IO-MWD-INVALID", stdin=b"weight log10(M)\nPS\n10 1"),
+            Case("mwd-units", trace, (2,), "FCHEM-IO-MWD-INVALID", stdin=b"weight kg/mol\nPS\n0.009 0\n0.1 1",
+                 prints=("9 g/mol", "already been converted")),
+            Case("mwd-units", trace, (2,), "FCHEM-NUM-OVERFLOW",
+                 stdin=f"number kDa\nPS\n{2**127 - 1} 1".encode()),
+        ])
+    if ("screen", "fusion") in verbs:
+        states = (CLI / "examples/inputs/levels.json").read_bytes()
+        args = ("screen", "fusion", "-", "--origin", "synthetic", "--source", "invented cells")
+        cases.extend((
+            Case("cell-fusion", args, claim="Estimated", stdin=states,
+                 prints=('"schema":"fchem.screen-cell-fusion.v1"', '"lo":"334.835614"', '"crystal":"alpha"')),
+            Case("cell-fusion", args, (1,), USAGE, stdin=states.replace(b'"degeneracy": 2', b'"degeneracy": 0')),
+            Case("cell-fusion", args, (2,), OUTSIDE, stdin=states.replace(b"[100, 480]", b"[100, 300]")),
+        ))
+    if ("screen", "liquidus") in verbs:
+        cells = (CLI / "examples/inputs/level-mixture.json").read_bytes()
+        args = ("screen", "liquidus", "-", "--origin", "synthetic", "--source", "invented cells")
+        cases.extend((
+            Case("cell-liquidus", args, claim="Estimated", stdin=cells,
+                 prints=('"at_target":"supported"', '"parts":38', '"parts":62', '"molecules_per_cell":2')),
+            Case("cell-liquidus", args, claim="Estimated", stdin=cells.replace(b"199", b"197"),
+                 prints=('"at_target":"excluded"', '"necessary_cap":37', '"necessary_cap":61')),
+            Case("cell-liquidus", args, (2,), OUTSIDE, stdin=cells.replace(b"100000", b"100001", 1)),
+        ))
+        mix = (CLI / "examples/inputs/four-solids.json").read_bytes()
+        args = ("screen", "liquidus", "-", "--origin", "synthetic", "--source", "invented mixture")
+        cases.extend((
+            Case("liquidus", args, claim="Estimated", stdin=mix,
+                 prints=('"at_target":"supported"', '"parts":25', '"sufficient_cap":26')),
+            Case("liquidus", args, claim="Estimated", stdin=mix.replace(b"235", b"230"),
+                 prints=('"at_target":"excluded"', '"necessary_cap":23')),
+            Case("liquidus", args, claim="Estimated", stdin=mix.replace(b"[4000, 4000]", b"[3800, 4200]"),
+                 prints=('"at_target":"unresolved"', '"sufficient_cap":23', '"necessary_cap":29')),
+            Case("liquidus", args, (2,), OUTSIDE, stdin=mix.replace(b"CCC(=O)O", b"OC(=O)C", 1)),
+            Case("liquidus", args, (1,), USAGE, stdin=mix.replace(b"[0, 100]", b"[0, 1.5]", 1)),
+            Case("liquidus", (*args, "--mass"), (1,), USAGE),
+        ))
+        partial = (CLI / "examples/inputs/partial-melt.json").read_bytes()
+        fractions = (*args, "--fractions")
+        cases.extend((
+            Case("phase-fractions", fractions, claim="Estimated", stdin=partial,
+                 prints=('"state":"partial"', '"at_target":"excluded"', '"liquid_mole_fraction":{"lo":"0.48285407')),
+            Case("phase-fractions", fractions, claim="Estimated", stdin=partial.replace(b"235", b"230"),
+                 prints=('"state":"solid"', '"liquid_mole_fraction":{"lo":"0","hi":"0"}')),
+            Case("phase-fractions", fractions, claim="Estimated", stdin=partial.replace(b"235", b"240"),
+                 prints=('"state":"liquid"', '"liquid_mole_fraction":{"lo":"1","hi":"1"}')),
+            Case("phase-fractions", fractions, claim="Estimated", stdin=mix.replace(b"[4000, 4000]", b"[3800, 4200]"),
+                 prints=('"state":"unresolved"', '"liquid_mole_fraction":{"lo":"0","hi":"1"}')),
+            Case("phase-fractions", (*fractions, "--fractions"), (1,), USAGE),
+        ))
+        regular = (CLI / "examples/inputs/regular-liquid.json").read_bytes()
+        first = (*args, "--solidus")
+        clipped = partial.replace(b"[200, 350]", b"[235, 350]").replace(b"[4000, 4000]", b"[2600, 2600]")
+        cases.extend((
+            Case("solidus", first, claim="Estimated", stdin=partial, prints=(
+                '"temperature_K":{"lo":"232.890809","hi":"232.89081"}',
+                '"melting_span_K":{"lo":"7.059343","hi":"7.059345"}', '"first_liquid":[')),
+            Case("solidus", (*first, "--fractions"), claim="Estimated", stdin=partial,
+                 prints=('"max_liquid_mole_fraction":{"lo":"0.399999', '"state":"partial"')),
+            Case("solidus", first, claim="Estimated", stdin=cells,
+                 prints=('"temperature_K":{"lo":"197.631526"', '"molecules_per_cell":2')),
+            Case("solidus", first, claim="Estimated", stdin=regular,
+                 prints=('"temperature_K":{"lo":"273.145554"', '"liquid_interaction_J_mol":{"lo":"2000"')),
+            Case("solidus", first, (2,), OUTSIDE, stdin=clipped, prints=("first melt", "lower temperatures")),
+            Case("solidus", (*first, "--solidus"), (1,), USAGE),
+        ))
+        heat = (*args, "--heat-from")
+        cases.extend((
+            Case("heating", (*fractions, "--solidus", "--heat-from", "210K"), claim="Estimated", stdin=partial,
+                 prints=('"start_K":"210"', '"gain_J_mol":{"lo":"5794.24887', '"comparison":"pooled-higher"',
+                         '"state":"partial"', '"first_liquid":[')),
+            Case("heating", (*heat, "235K"), claim="Estimated", stdin=partial.replace(b"235", b"310"),
+                 prints=('"gain_J_mol":{"lo":"-5794.24887', '"comparison":"separate-higher"')),
+            Case("heating", (*heat, "210K"), claim="Estimated", stdin=regular.replace(b"278", b"320"),
+                 prints=('"mixing_change_J_mol":{"lo":"420","hi":"420"}', '"pooled_J_mol":{"lo":"12420"')),
+            Case("heating", (*heat, "180K"), claim="Estimated", stdin=cells,
+                 prints=('"start_K":"180"', '"molecules_per_cell":2', '"mixing_change_J_mol":{"lo":"0"')),
+            Case("heating", (*heat, "235K"), (2,), OUTSIDE, stdin=partial,
+                 prints=("heating must start", "below the target")),
+            Case("heating", (*heat, "210"), (1,), USAGE, prints=("K suffix", "--heat-from 210K")),
+        ))
+        batch = (*args, "--batch-g", "100")
+        cases.extend((
+            Case("weighing", (*batch, "--heat-from", "210K"), claim="Estimated", stdin=partial,
+                 prints=('"programmed_total_g":"100"', '"grams":{"lo":"7.4046', '"gain_J_g":{"lo":"71.4484')),
+            Case("weighing", (*batch, "--heat-from", "210K"), claim="Estimated",
+                 stdin=partial.replace(b"CC(=O)O", b"[13CH3]C(=O)O", 1),
+                 prints=("[13]Cx1", "AME2020", '"grams":{"lo":"7.5179', '"gain_J_g":{"lo":"71.3611')),
+            Case("weighing", batch, claim="Estimated", stdin=cells,
+                 prints=('"programmed_total_g":"100"', '"molecules_per_cell":2', '"grams":{"lo":"31.')),
+            Case("weighing", (*batch, "--heat-from", "235K"), claim="Estimated", stdin=partial.replace(b"235", b"310"),
+                 prints=('"gain_J_g":{"lo":"-71.4575', '"comparison":"separate-higher"')),
+            Case("weighing", (*batch, "--batch-g", "50"), (1,), USAGE),
+            Case("weighing", (*args, "--batch-g", "0"), (1,), USAGE, prints=("above zero",)),
+        ))
+
+        args = ("screen", "liquidus", "-", "--origin", "synthetic", "--source", "invented regular liquid", "--fractions")
+        cases.extend((
+            Case("regular-liquid", args, claim="Estimated", stdin=regular,
+                 prints=('"at_target":"excluded"', '"state":"partial"', '"liquid_mole_fraction":{"lo":"0.73436855')),
+            Case("regular-liquid", args, claim="Estimated", stdin=regular.replace(b"[2000, 2000]", b"[-2000, -2000]"),
+                 prints=('"at_target":"supported"', '"state":"liquid"', '"liquid_interaction_J_mol":{"lo":"-2000"')),
+            Case("regular-liquid", args, claim="Estimated", stdin=regular.replace(b"[2000, 2000]", b"[-2000, 2000]"),
+                 prints=('"at_target":"unresolved"', '"state":"unresolved"', '"sufficient_cap":59', '"necessary_cap":72')),
+            Case("regular-liquid", args, (2,), OUTSIDE, stdin=regular.replace(b"[2000, 2000]", b"[0, 3400]")),
+            Case("regular-liquid", args, (2,), OUTSIDE, stdin=regular.replace(b"[2000, 2000]", b"[-12000, 0]")),
+            Case("regular-liquid", args, (1,), USAGE, stdin=regular.replace(b"[2000, 2000]", b"[-5]")),
+        ))
+
+    if ("screen", "fusion") in verbs:
+        phase = (CLI / "examples/inputs/two-solids.json").read_bytes()
+        args = ("screen", "fusion", "-", "--origin", "synthetic", "--source", "invented phases")
+        cases.extend((
+            Case("fusion", args, claim="Estimated", stdin=phase,
+                 prints=('"tm_K":{"lo":"312.5","hi":"312.5"}', '"earlier":["alpha"]', '"crystal":"beta"')),
+            Case("fusion", args, claim="Estimated", stdin=phase.replace(b"[500, 500]", b"[750, 750]"),
+                 prints=('"tm_K":{"lo":"300","hi":"300"}', '"fusion_J_mol":{"lo":"7500","hi":"12000"}')),
+            Case("fusion", args, (2,), OUTSIDE, stdin=phase.replace(b"[250, 450]", b"[250, 275]")),
+            Case("fusion", args, (1,), USAGE, stdin=phase.replace(b'"beta":', b'"alpha":')),
+            Case("fusion", (*args, "--origin", "measured"), (1,), USAGE),
+        ))
+    if ("screen", "virial") in verbs:
+        trial = ("screen", "virial")
+        cases.extend((
+            Case("virial", (*trial, "[N]#[N]", "--kelvin", "400"), claim="Estimated",
+                 prints=('"formula":"N2"', '"sign":"sensitive to basis or orientation rule"', '"Boyle_K":null')),
+            Case("virial", (*trial, "[H]-[H]", "--kelvin", "30"), claim="Estimated",
+                 prints=('"formula":"H2"', '"sign":"negative across MP2 controls"')),
+            Case("virial", (*trial, "N#N", "--kelvin", "418.7133486400867"), claim="Estimated",
+                 prints=('"sign":"unresolved at radial precision"',)),
+            Case("virial", (*trial, "[2H][2H]", "--kelvin", "30"), (2,), OUTSIDE),
+            Case("virial", (*trial, "NN", "--kelvin", "300"), (2,), OUTSIDE),
+            Case("virial", (*trial, "N#N", "--kelvin", "19.999999999999999999"), (2,), OUTSIDE),
+            Case("virial", (*trial, "N#N", "--kelvin", "20", "--kelvin", "30"), (1,), USAGE),
+        ))
     if ("screen", "melting") in verbs:
         # tests/passport.rs compares two saved refusals. tests/screen.rs
         # plants the target itself after five otherwise valid references.
