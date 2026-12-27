@@ -9,6 +9,7 @@
 //! run time.
 
 mod exact;
+pub(crate) mod formed;
 mod sol;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -159,6 +160,11 @@ fn core(refusal: &Refusal) -> Refused {
     Refused::typed(refusal.code.as_str(), refusal.reason.clone(), fix)
 }
 
+fn at_recipe(label: &str, mut error: Refused) -> Refused {
+    error.what = format!("recipe {label}: {}", error.what);
+    error
+}
+
 pub(crate) fn of_recipe(label: &str, refusal: &FormulationRefusal) -> Refused {
     Refused::typed(
         refusal.code.as_str(),
@@ -220,6 +226,7 @@ impl Recipe {
                 "Declare target_index with its value, count_water and, where it applies, count_amines.",
             ));
         };
+        crate::batch::check_dose(&self.decl).map_err(|e| at_recipe(label, e))?;
         self.water_eq = balance.water_equivalents.lo();
         for slot in &self.decl.slots {
             let grams = self.compiled.spec.amounts()[&slot.name];
@@ -269,6 +276,7 @@ impl Recipe {
     /// Collect the heat each capsule slot stores.
     fn capsules(mut self, side: usize, heats: &[Heat]) -> Result<Self, Refused> {
         let label = LABELS[side];
+        crate::batch::check_feed(&self.decl).map_err(|e| at_recipe(label, e))?;
         for slot in &self.decl.slots {
             let grams = self.compiled.spec.amounts()[&slot.name];
             if slot.slot.role() != Role::PcmCapsule || grams.is_zero() {
@@ -1386,9 +1394,31 @@ fn functionalities(
             }
         }
         if !used {
+            let mut slots = BTreeSet::new();
+            for side in [0, 1] {
+                if only.is_none_or(|s| s == side) {
+                    slots.extend(recipes[side].slots_with_assays());
+                }
+            }
+            let near: Vec<&str> = slots
+                .iter()
+                .copied()
+                .filter(|known| crate::distance(slot, known) <= 2)
+                .collect();
+            let fix = if !near.is_empty() {
+                format!("Did you mean {}?", near.join(" or "))
+            } else if slots.is_empty() {
+                "Neither recipe has an isocyanate or active-hydrogen assay.".to_owned()
+            } else {
+                let slots: Vec<&str> = slots.into_iter().collect();
+                format!(
+                    "Name a slot with an isocyanate or active-hydrogen assay: {}.",
+                    slots.join(", ")
+                )
+            };
             return Err(Refused::usage(
                 format!("--functionality names {slot:?}, which has no reactive-group assay"),
-                "Name an isocyanate or active-hydrogen slot.",
+                fix,
             ));
         }
     }

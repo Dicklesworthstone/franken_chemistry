@@ -1,0 +1,336 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/polymer-uptake.schema.json",
+ "title": "fchem polymer uptake",
+ "type": "object",
+ "properties": {"command":{"const":["polymer","uptake"]}},
+ "if": {"properties":{"claim_class":{"const":"Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-BOUND-UNPROVEN",
+       "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-NOT-EQUILIBRATED",
+       "FCHEM-RUNG-DIFFUSION-KIND",
+       "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {"type":"null"},
+     {
+      "type": "object",
+      "required": [
+       "schema",
+       "origin",
+       "specimen",
+       "source",
+       "temperature_k",
+       "initial_rh",
+       "final_rh",
+       "thickness_um",
+       "exposed_faces",
+       "readings",
+       "change_mg",
+       "late_start_s",
+       "late_intervals",
+       "max_abs_rate_mg_s",
+       "worst_abs_rate_mg_s",
+       "meets_rate_limit",
+       "reading",
+       "equilibrium",
+       "model",
+       "fit",
+       "limits"
+      ],
+      "properties": {
+       "schema": {"const":"fchem.polymer-uptake.v1"},
+       "origin": {"enum":["synthetic","user-supplied"]},
+       "specimen": {"type":"string","minLength":1},
+       "source": {"type":"string","minLength":1},
+       "temperature_k": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+       "initial_rh": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+       "final_rh": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+       "thickness_um": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+         "hi": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"}
+        },
+        "additionalProperties": false
+       },
+       "exposed_faces": {"type":"integer","minimum":1,"maximum":2},
+       "readings": {
+        "type": "array",
+        "minItems": 4,
+        "maxItems": 64,
+        "items": {
+         "type": "object",
+         "required": ["time_s","mass_mg"],
+         "properties": {
+          "time_s": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+          "mass_mg": {
+           "type": "object",
+           "required": ["lo","hi"],
+           "properties": {
+            "lo": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+            "hi": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"}
+           },
+           "additionalProperties": false
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "change_mg": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^-?[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+         "hi": {"type":"string","pattern":"^-?[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"}
+        },
+        "additionalProperties": false
+       },
+       "late_start_s": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+       "late_intervals": {"type":"integer","minimum":2,"maximum":62},
+       "max_abs_rate_mg_s": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+       "worst_abs_rate_mg_s": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+       "meets_rate_limit": {"type":"boolean"},
+       "reading": {"type":"string","minLength":1},
+       "equilibrium": {
+        "anyOf": [
+         {"type":"null"},
+         {
+          "type": "object",
+          "required": ["mass_mg","source"],
+          "properties": {
+           "mass_mg": {
+            "type": "object",
+            "required": ["lo","hi"],
+            "properties": {
+             "lo": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+             "hi": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"}
+            },
+            "additionalProperties": false
+           },
+           "source": {"type":"string","minLength":1}
+          },
+          "additionalProperties": false
+         }
+        ]
+       },
+       "model": {
+        "anyOf": [
+         {"type":"null"},
+         {"const":"fixed-slab uniform-start constant-surface fick-mutual polymer mass-per-current-volume"}
+        ]
+       },
+       "fit": {"type":"null"},
+       "limits": {"type":"string","minLength":1}
+      },
+      "additionalProperties": false
+     }
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "The help for this command",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema":{"const":"fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema",
+       "origin",
+       "specimen",
+       "source",
+       "temperature_k",
+       "initial_rh",
+       "final_rh",
+       "thickness_um",
+       "exposed_faces",
+       "readings",
+       "change_mg",
+       "late_start_s",
+       "late_intervals",
+       "max_abs_rate_mg_s",
+       "worst_abs_rate_mg_s",
+       "meets_rate_limit",
+       "reading",
+       "equilibrium",
+       "model",
+       "fit",
+       "limits"
+      ],
+      "properties": {
+       "schema": {"const":"fchem.polymer-uptake.v1"},
+       "origin": {"enum":["synthetic","user-supplied"]},
+       "specimen": {"type":"string","minLength":1},
+       "source": {"type":"string","minLength":1},
+       "temperature_k": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+       "initial_rh": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+       "final_rh": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+       "thickness_um": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+         "hi": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"}
+        },
+        "additionalProperties": false
+       },
+       "exposed_faces": {"type":"integer","minimum":1,"maximum":2},
+       "readings": {
+        "type": "array",
+        "minItems": 4,
+        "maxItems": 64,
+        "items": {
+         "type": "object",
+         "required": ["time_s","mass_mg"],
+         "properties": {
+          "time_s": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+          "mass_mg": {
+           "type": "object",
+           "required": ["lo","hi"],
+           "properties": {
+            "lo": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+            "hi": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"}
+           },
+           "additionalProperties": false
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "change_mg": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^-?[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+         "hi": {"type":"string","pattern":"^-?[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"}
+        },
+        "additionalProperties": false
+       },
+       "late_start_s": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+       "late_intervals": {"type":"integer","minimum":2,"maximum":62},
+       "max_abs_rate_mg_s": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+       "worst_abs_rate_mg_s": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+       "meets_rate_limit": {"type":"boolean"},
+       "reading": {"type":"string","minLength":1},
+       "equilibrium": {
+        "anyOf": [
+         {"type":"null"},
+         {
+          "type": "object",
+          "required": ["mass_mg","source"],
+          "properties": {
+           "mass_mg": {
+            "type": "object",
+            "required": ["lo","hi"],
+            "properties": {
+             "lo": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+             "hi": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"}
+            },
+            "additionalProperties": false
+           },
+           "source": {"type":"string","minLength":1}
+          },
+          "additionalProperties": false
+         }
+        ]
+       },
+       "model": {
+        "anyOf": [
+         {"type":"null"},
+         {"const":"fixed-slab uniform-start constant-surface fick-mutual polymer mass-per-current-volume"}
+        ]
+       },
+       "fit": {
+        "anyOf": [
+         {"type":"null"},
+         {
+          "type": "object",
+          "required": ["rate_per_s","apparent_mutual_m2_s","slow","fast","cells","scope"],
+          "properties": {
+           "rate_per_s": {
+            "type": "object",
+            "required": ["lo","hi","unit"],
+            "properties": {
+             "lo": {"type":"number","exclusiveMinimum":0},
+             "hi": {"type":"number","exclusiveMinimum":0},
+             "unit": {"const":"1/s"}
+            },
+            "additionalProperties": false
+           },
+           "apparent_mutual_m2_s": {
+            "type": "object",
+            "required": ["lo","hi","unit"],
+            "properties": {
+             "lo": {"type":"number","exclusiveMinimum":0},
+             "hi": {"type":"number","exclusiveMinimum":0},
+             "unit": {"const":"m^2/s"}
+            },
+            "additionalProperties": false
+           },
+           "slow": {
+            "type": "object",
+            "required": ["rate_per_s","initial_kg","equilibrium_kg"],
+            "properties": {
+             "rate_per_s": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+             "initial_kg": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+             "equilibrium_kg": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"}
+            },
+            "additionalProperties": false
+           },
+           "fast": {
+            "type": "object",
+            "required": ["rate_per_s","initial_kg","equilibrium_kg"],
+            "properties": {
+             "rate_per_s": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+             "initial_kg": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"},
+             "equilibrium_kg": {"type":"string","pattern":"^[0-9]+(\\.[0-9]+|/[1-9][0-9]*)?$"}
+            },
+            "additionalProperties": false
+           },
+           "cells": {"type":"integer","minimum":1,"maximum":4096},
+           "scope": {"type":"string","minLength":1}
+          },
+          "additionalProperties": false
+         }
+        ]
+       },
+       "limits": {"type":"string","minLength":1}
+      },
+      "additionalProperties": false,
+      "if": {"properties":{"fit":{"type":"object"}}},
+      "then": {
+       "properties": {
+        "meets_rate_limit": {"const":true},
+        "model": {"const":"fixed-slab uniform-start constant-surface fick-mutual polymer mass-per-current-volume"},
+        "equilibrium": {"type":"object"}
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

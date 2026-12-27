@@ -1893,3 +1893,62 @@ fn the_guide_names_files_that_a_panel_takes() {
         assert!(words.contains(says), "{says}: {words}");
     }
 }
+
+#[test]
+fn scientific_number_slips_and_extreme_factors_keep_line_and_positive_advice() {
+    let file = "b-wet.tack";
+    let mut said = Vec::new();
+    for (case, old, new, what) in [
+        (
+            "reversed scientific area bounds",
+            "area_support_m2=0.0001,0.0001",
+            "area_support_m2=2e-4,1e-4",
+            "`area_support_m2=2e-4,1e-4` on line 31, which is not a lower number, a comma and a higher number",
+        ),
+        (
+            "out of range scientific exponent",
+            "original_area_m2=1/10000",
+            "original_area_m2=1e31",
+            "`original_area_m2=1e31` on line 9, which is not a plain number",
+        ),
+        (
+            "fraction with scientific exponent",
+            "original_area_m2=1/10000",
+            "original_area_m2=1/2e3",
+            "`original_area_m2=1/2e3` on line 9, which is not a plain number",
+        ),
+    ] {
+        let mut panel = Panel::shipped();
+        panel.swap(file, old, new);
+        for ran in [panel.ask(case), Panel::alone(case, file)] {
+            assert_eq!((ran.exit, ran.code()), (2, UNDEFINED), "{case}: {}", ran.line);
+            let reason = ran.text("refusal.what").unwrap();
+            assert!(reason.contains(what), "{case}: {reason}");
+            said.push(ran.line);
+        }
+    }
+
+    // Extreme off-centre gain whose lo/midpoint floors to 0 at six decimals must suggest a positive exact bound.
+    let mut panel = Panel::shipped();
+    panel.swap(file, "force_gain=1,2", "force_gain=0.0000001,0.5");
+    for ran in [
+        panel.ask("extreme off-centre gain"),
+        Panel::alone("extreme off-centre gain", file),
+    ] {
+        assert_eq!((ran.exit, ran.code()), (2, UNDEFINED), "{}", ran.line);
+        let fix = ran.text("refusal.fix").unwrap();
+        assert!(
+            fix.contains("by 0.25000005, and write `force_gain=2/5000001,2`.")
+                && !fix.contains("force_gain=0,"),
+            "{fix}"
+        );
+        said.push(ran.line);
+    }
+    panel.swap(file, "force_gain=0.0000001,0.5", "force_gain=2/5000001,2");
+    panel.swap(file, "sample=0.001,2", "sample=0.001,0.5000001");
+    let cured = panel.ask("extreme off-centre gain cured");
+    assert_eq!(cured.exit, 0, "{}", cured.line);
+    said.push(cured.line);
+
+    assert_valid(&said);
+}

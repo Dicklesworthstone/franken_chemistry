@@ -1,0 +1,2 @@
+{"args":["durability","retention","--no-such-flag"],"claim_class":"Refused","blake3":"632c897c8cbb00e18d602f88fe10e6a8e96012078fe9f08b5cf00844b4eba7b3"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem durability retention FILE|- [--through-k TEMPERATURE | --between-k LOW HIGH [--offset-k MIN MAX]]","proposed":true,"what":"unknown argument --no-such-flag"}}

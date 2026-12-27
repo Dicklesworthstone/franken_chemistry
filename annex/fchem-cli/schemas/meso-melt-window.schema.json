@@ -1,0 +1,359 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/meso-melt-window.schema.json",
+ "title": "fchem meso melt-window",
+ "type": "object",
+ "properties": {"command": {"const":["meso","melt-window"]}},
+ "if": {"properties": {"claim_class":{"const":"Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type":"null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const":"fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "comparison", "gain_j_g", "pooled_j_g", "separate_j_g", "inputs", "witnesses", "limitations"],
+      "properties": {
+       "schema": {"const": "fchem.melt-window.v1"},
+       "comparison": {
+        "enum": [
+         "pooled-higher",
+         "separate-higher",
+         "both-signs",
+         "equal",
+         "pooled-or-equal",
+         "separate-or-equal",
+         "unresolved"
+        ]
+       },
+       "gain_j_g": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["min", "max"],
+        "properties": {
+         "min": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type":"number"}, "hi": {"type":"number"}, "unit": {"const":"J/g"}}
+         },
+         "max": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type":"number"}, "hi": {"type":"number"}, "unit": {"const":"J/g"}}
+         }
+        }
+       },
+       "pooled_j_g": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["min", "max"],
+        "properties": {
+         "min": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type":"number","minimum":0}, "hi": {"type":"number","minimum":0}, "unit": {"const":"J/g"}}
+         },
+         "max": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type":"number","minimum":0}, "hi": {"type":"number","minimum":0}, "unit": {"const":"J/g"}}
+         }
+        }
+       },
+       "separate_j_g": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["min", "max"],
+        "properties": {
+         "min": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type":"number","minimum":0}, "hi": {"type":"number","minimum":0}, "unit": {"const":"J/g"}}
+         },
+         "max": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lo", "hi", "unit"],
+          "properties": {"lo": {"type":"number","minimum":0}, "hi": {"type":"number","minimum":0}, "unit": {"const":"J/g"}}
+         }
+        }
+       },
+       "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["first", "second", "first_share", "cold_k", "hot_k", "source"],
+        "properties": {
+         "first": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "g_mol", "melting_k", "fusion_j_g"],
+          "properties": {
+           "name": {"type": "string", "minLength": 1},
+           "g_mol": {"type": "string", "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$", "not": {"const":"0"}},
+           "melting_k": {"type": "string", "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$", "not": {"const":"0"}},
+           "fusion_j_g": {"type": "string", "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$", "not": {"const":"0"}}
+          }
+         },
+         "second": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "g_mol", "melting_k", "fusion_j_g"],
+          "properties": {
+           "name": {"type": "string", "minLength": 1},
+           "g_mol": {"type": "string", "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$", "not": {"const":"0"}},
+           "melting_k": {"type": "string", "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$", "not": {"const":"0"}},
+           "fusion_j_g": {"type": "string", "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$", "not": {"const":"0"}}
+          }
+         },
+         "first_share": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["lo", "hi"],
+          "properties": {
+           "lo": {"type": "string", "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"},
+           "hi": {"type": "string", "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"}
+          }
+         },
+         "cold_k": {"type": "string", "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$", "not": {"const":"0"}},
+         "hot_k": {"type": "string", "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$", "not": {"const":"0"}},
+         "source": {"type": "string", "minLength": 1}
+        }
+       },
+       "witnesses": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 6,
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": ["at", "first_share", "cold", "hot", "pooled_j_g", "separate_j_g", "gain_j_g"],
+         "properties": {
+          "at": {"enum": ["low","high","cold-first","cold-second","hot-first","hot-second"]},
+          "first_share": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": ["lo", "hi", "unit"],
+           "properties": {
+            "lo": {"type": "number", "minimum": 0, "maximum": 1},
+            "hi": {"type": "number", "minimum": 0, "maximum": 1},
+            "unit": {"const": "1"}
+           }
+          },
+          "cold": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": ["liquid", "first_liquid", "second_liquid", "separate_liquid"],
+           "properties": {
+            "liquid": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number", "minimum": 0, "maximum": 1},
+              "hi": {"type": "number", "minimum": 0, "maximum": 1},
+              "unit": {"const": "1"}
+             }
+            },
+            "first_liquid": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number", "minimum": 0, "maximum": 1},
+              "hi": {"type": "number", "minimum": 0, "maximum": 1},
+              "unit": {"const": "1"}
+             }
+            },
+            "second_liquid": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number", "minimum": 0, "maximum": 1},
+              "hi": {"type": "number", "minimum": 0, "maximum": 1},
+              "unit": {"const": "1"}
+             }
+            },
+            "separate_liquid": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number", "minimum": 0, "maximum": 1},
+              "hi": {"type": "number", "minimum": 0, "maximum": 1},
+              "unit": {"const": "1"}
+             }
+            }
+           }
+          },
+          "hot": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": ["liquid", "first_liquid", "second_liquid", "separate_liquid"],
+           "properties": {
+            "liquid": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number", "minimum": 0, "maximum": 1},
+              "hi": {"type": "number", "minimum": 0, "maximum": 1},
+              "unit": {"const": "1"}
+             }
+            },
+            "first_liquid": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number", "minimum": 0, "maximum": 1},
+              "hi": {"type": "number", "minimum": 0, "maximum": 1},
+              "unit": {"const": "1"}
+             }
+            },
+            "second_liquid": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number", "minimum": 0, "maximum": 1},
+              "hi": {"type": "number", "minimum": 0, "maximum": 1},
+              "unit": {"const": "1"}
+             }
+            },
+            "separate_liquid": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": ["lo", "hi", "unit"],
+             "properties": {
+              "lo": {"type": "number", "minimum": 0, "maximum": 1},
+              "hi": {"type": "number", "minimum": 0, "maximum": 1},
+              "unit": {"const": "1"}
+             }
+            }
+           }
+          },
+          "pooled_j_g": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": ["lo", "hi", "unit"],
+           "properties": {"lo": {"type":"number","minimum":0}, "hi": {"type":"number","minimum":0}, "unit": {"const":"J/g"}}
+          },
+          "separate_j_g": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": ["lo", "hi", "unit"],
+           "properties": {"lo": {"type":"number","minimum":0}, "hi": {"type":"number","minimum":0}, "unit": {"const":"J/g"}}
+          },
+          "gain_j_g": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": ["lo", "hi", "unit"],
+           "properties": {"lo": {"type":"number"}, "hi": {"type":"number"}, "unit": {"const":"J/g"}}
+          }
+         }
+        }
+       },
+       "limitations": {
+        "const": [
+         "Gain is mixed minus separate in J/g of the two feeds at the same recipe. Heat already taken up by the cold endpoint is unavailable.",
+         "One ideal liquid, pure crystals, constant heats of fusion and fixed pressure. Liquid amounts are mass fractions of the whole charge.",
+         "The sweep covers the stated mass fractions. Bounds include numerical rounding. Pure properties are held fixed and model error is unknown.",
+         "No sensible heat, shell, kinetics, cooling or recharge. Compare matched heating scans and phase fractions before choosing a construction."
+        ]
+       }
+      },
+      "if": {"properties": {"comparison":{"const":"pooled-higher"}}},
+      "then": {"properties": {"gain_j_g":{"properties":{"min":{"properties":{"lo":{"exclusiveMinimum":0}}}}}}},
+      "else": {
+       "if": {"properties": {"comparison":{"const":"separate-higher"}}},
+       "then": {"properties": {"gain_j_g":{"properties":{"max":{"properties":{"hi":{"exclusiveMaximum":0}}}}}}},
+       "else": {
+        "if": {"properties": {"comparison":{"const":"both-signs"}}},
+        "then": {
+         "properties": {
+          "gain_j_g": {
+           "properties": {
+            "min": {"properties": {"hi":{"exclusiveMaximum":0}}},
+            "max": {"properties": {"lo":{"exclusiveMinimum":0}}}
+           }
+          }
+         }
+        },
+        "else": {
+         "if": {"properties": {"comparison":{"const":"equal"}}},
+         "then": {
+          "properties": {
+           "gain_j_g": {
+            "properties": {
+             "min": {"properties": {"lo":{"minimum":0,"maximum":0},"hi":{"minimum":0,"maximum":0}}},
+             "max": {"properties": {"lo":{"minimum":0,"maximum":0},"hi":{"minimum":0,"maximum":0}}}
+            }
+           }
+          }
+         },
+         "else": {
+          "if": {"properties": {"comparison":{"const":"pooled-or-equal"}}},
+          "then": {
+           "properties": {
+            "gain_j_g": {
+             "properties": {
+              "min": {"properties": {"lo":{"minimum":0,"maximum":0}}},
+              "max": {"properties": {"lo":{"exclusiveMinimum":0}}}
+             }
+            }
+           }
+          },
+          "else": {
+           "if": {"properties": {"comparison":{"const":"separate-or-equal"}}},
+           "then": {
+            "properties": {
+             "gain_j_g": {
+              "properties": {
+               "min": {"properties": {"hi":{"exclusiveMaximum":0}}},
+               "max": {"properties": {"hi":{"minimum":0,"maximum":0}}}
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

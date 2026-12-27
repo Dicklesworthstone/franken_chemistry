@@ -1,0 +1,280 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/meso-dsc.schema.json",
+ "title": "fchem meso dsc",
+ "type": "object",
+ "properties": {"command": {"const": ["meso", "dsc"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY",
+       "FCHEM-DATA-COMPOSITION-ENCLOSURE",
+       "FCHEM-ID-COMPOSITION-UNCLOSED",
+       "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-NONFINITE",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-OUT-OF-BOX",
+       "FCHEM-PROT-RATE-EXTRAPOLATION",
+       "FCHEM-PROT-SUPERCOOL-UNMODELLED",
+       "FCHEM-PROT-TAIL-UNBOUNDED",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema",
+       "ok",
+       "model_status",
+       "authority",
+       "synthetic",
+       "admitted",
+       "grants",
+       "inputs",
+       "reading",
+       "reduction",
+       "samples",
+       "scope",
+       "assumptions"
+      ],
+      "properties": {
+       "schema": {"const": "fchem.virtual-dsc.v1"},
+       "ok": {"const": true},
+       "model_status": {"const": "Estimated"},
+       "authority": {"const": "unadmitted"},
+       "synthetic": {"const": true},
+       "admitted": {"const": false},
+       "grants": {"const": []},
+       "inputs": {
+        "type": "object",
+        "required": [
+         "card",
+         "direction",
+         "pcm_mass_fraction",
+         "matrix_mass_fraction",
+         "mass_mg",
+         "area_mm2",
+         "rate_K_min",
+         "through_K",
+         "lag_s",
+         "gain"
+        ],
+        "properties": {
+         "card": {"const": "GF-02a"},
+         "direction": {"const": "heating"},
+         "pcm_mass_fraction": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+         "matrix_mass_fraction": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+         "mass_mg": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+         "area_mm2": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+         "rate_K_min": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+         "through_K": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+         "lag_s": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+         "gain": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"}
+        },
+        "additionalProperties": false
+       },
+       "reading": {
+        "type": "object",
+        "required": [
+         "onset_10pct_K",
+         "peak_K",
+         "peak_excess_mW",
+         "window_J_g_core",
+         "omitted_J_g_core",
+         "full_J_g_core",
+         "latent_J_g_coupon",
+         "sensible_J_g_coupon",
+         "total_J_g_coupon",
+         "latent_mJ",
+         "latent_J_m2"
+        ],
+        "properties": {
+         "onset_10pct_K": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}( to [0-9]+\\.[0-9]{2})?$"},
+         "peak_K": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}( to [0-9]+\\.[0-9]{2})?$"},
+         "peak_excess_mW": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}( to [0-9]+\\.[0-9]{2})?$"},
+         "window_J_g_core": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}( to [0-9]+\\.[0-9]{2})?$"},
+         "omitted_J_g_core": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}( to [0-9]+\\.[0-9]{2})?$"},
+         "full_J_g_core": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}( to [0-9]+\\.[0-9]{2})?$"},
+         "latent_J_g_coupon": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}( to [0-9]+\\.[0-9]{2})?$"},
+         "sensible_J_g_coupon": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}( to [0-9]+\\.[0-9]{2})?$"},
+         "total_J_g_coupon": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}( to [0-9]+\\.[0-9]{2})?$"},
+         "latent_mJ": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}( to [0-9]+\\.[0-9]{2})?$"},
+         "latent_J_m2": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}( to [0-9]+\\.[0-9]{2})?$"}
+        },
+        "additionalProperties": false
+       },
+       "reduction": {
+        "type": "object",
+        "required": [
+         "core_mass_mg",
+         "correction_gain",
+         "window_correction_mJ",
+         "terminal_correction_mW",
+         "trapezoid_mJ",
+         "full_indicated_mJ",
+         "window_J_g_core",
+         "omitted_J_g_core",
+         "full_J_g_core",
+         "latent_J_g_coupon",
+         "sensible_J_g_coupon",
+         "total_J_g_coupon",
+         "latent_mJ",
+         "latent_J_m2",
+         "onset_10pct_K",
+         "peak_K",
+         "peak_excess_mW"
+        ],
+        "properties": {
+         "core_mass_mg": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+         "correction_gain": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+         "window_correction_mJ": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "terminal_correction_mW": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "trapezoid_mJ": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+         "full_indicated_mJ": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "window_J_g_core": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "omitted_J_g_core": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "full_J_g_core": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "latent_J_g_coupon": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "sensible_J_g_coupon": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+         "total_J_g_coupon": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "latent_mJ": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "latent_J_m2": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "onset_10pct_K": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "peak_K": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+          "minItems": 2,
+          "maxItems": 2
+         },
+         "peak_excess_mW": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+          "minItems": 2,
+          "maxItems": 2
+         }
+        },
+        "additionalProperties": false
+       },
+       "samples": {
+        "anyOf": [
+         {
+          "type": "array",
+          "minItems": 33,
+          "maxItems": 33,
+          "items": {
+           "type": "object",
+           "required": ["time_s", "temperature_K", "indicated_mW", "baseline_mW"],
+           "properties": {
+            "time_s": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+            "temperature_K": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+            "indicated_mW": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+            "baseline_mW": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"}
+           },
+           "additionalProperties": false
+          }
+         },
+         {
+          "type": "array",
+          "minItems": 49,
+          "maxItems": 49,
+          "items": {
+           "type": "object",
+           "required": ["time_s", "temperature_K", "indicated_mW", "baseline_mW"],
+           "properties": {
+            "time_s": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+            "temperature_K": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+            "indicated_mW": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"},
+            "baseline_mW": {"type": "string", "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"}
+           },
+           "additionalProperties": false
+          }
+         }
+        ]
+       },
+       "scope": {"type": "string", "minLength": 1},
+       "assumptions": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 4, "maxItems": 4}
+      },
+      "additionalProperties": false
+     }
+    ]
+   }
+  }
+ }
+}

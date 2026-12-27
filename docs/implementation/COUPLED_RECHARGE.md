@@ -8,7 +8,7 @@ partially grown cohorts and crystallization-energy inventory persist across ever
 stage.
 
 This is an **Estimated, unadmitted, common-temperature subset**, with declared
-instantaneous or fixed-duration linear growth per class, of plan §16.8 and
+instantaneous or linear growth per class in physical or reference time, of plan §16.8 and
 FW-29.05–.06. It supplies no measured evidence or scientific grant and does not
 close those beads. The existing prescribed-history population keeps its
 thermal-reduction refusals. A declaration of rapid internal relaxation is an
@@ -116,6 +116,50 @@ capsules are still growing; the uncrystallized material within those growing
 capsules is about 0.097209 of the original class inventory. These are computed
 synthetic controls from the declared convolution, not material measurements.
 
+## Let temperature set the growth speed
+
+A class can take 75 seconds to finish at 300 K and grow faster at 295 K. Give its linear duration
+in **reference seconds** and declare a separate growth clock. For a reference temperature `Tref`
+and a positive scale `θ`, the clock advances by `du = exp((Tref − T)/θ) dt`. Nucleation still uses
+its own temperature law in physical seconds. An instantaneous class cannot take a clock.
+
+Start with the [two weighed articles](../examples/counted-pad.args) and change just four lines in
+a local argument file. Replace the two `--class-growth` lines and insert the two clock declarations
+below. On the `--stage` lines change both duration entries for `adiabatic` to 45 and both for
+`cooled` to 35. Keep the bath temperatures and conductances unchanged.
+
+```text
+--class-growth large linear 75 75 illustrative 'SYNTHETIC reference time' 280 320
+--class-growth small linear 124 124 illustrative 'SYNTHETIC reference time' 280 320
+--growth-clock large 300 300 illustrative 'SYNTHETIC Tref' 5 5 illustrative 'SYNTHETIC scale' 'SYNTHETIC slower when warmer'
+--growth-clock small 297 297 illustrative 'SYNTHETIC Tref' 7 7 illustrative 'SYNTHETIC scale' 'SYNTHETIC slower when warmer'
+```
+
+Save the result as `clocks.args`. Run from the repository root with a fresh response path.
+
+```sh
+fchem --args clocks.args > clocks.json
+D=docs/delivery/BD-554
+python3 -IB "$D/exposure.py" duty clocks.json "$D/counted/reheat.json" 28 --flux-step 1
+```
+
+The two histories start at 295 K, with no earlier nuclei. After 80 s the large class in article
+`a` has accumulated about 209.92 reference seconds. Even its oldest small capsules have seen only
+103.80 of the required 124 seconds. The respective crystallized fractions are about 0.60148 and
+0.00388. Each carries half the **cooling** heat. Their shares of the next full melting scan are
+one quarter and three quarters, so using the average crystallized fraction for the next use would
+overstate the available heat.
+
+An independent time integration checks this example. Write `Zᵢ` for the accumulated hazard of
+class `i` and `τᵢ` for its duration. Find the earlier physical time `s` where
+`uᵢ(s) = max(0, uᵢ(t) − τᵢ)`. The fraction currently growing is `exp(−Zᵢ(s)) − exp(−Zᵢ(t))`.
+Multiplying it by `(duᵢ/dt)/τᵢ` gives the crystallization rate. Integrate this delay equation with
+the common energy balance, locating `s` on the earlier clock trajectory. The 50 g article has
+500 J/K sensible capacity and 850 J total cooling heat. Its final temperature is about 295.14783 K
+with prescribed contact at 290 K. An isolated 250 J/K receiver initially at 290 K connected only
+for the last 35 s gives about 295.17139 K for the article and 290.68525 K for the receiver.
+Both are synthetic model checks.
+
 ## Physical state and energy basis
 
 Each class retains its radius and the separate volume, surface and nucleant
@@ -137,17 +181,19 @@ The initially fully remelted population has survival `S_p = 1`. The equations ar
 C\dot T=G(T_b-T)+\sum_p Q_p\dot X_p.
 \]
 
-Instantaneous growth gives `X_p = 1 - S_p`. For a finite duration `τ_p`, each
-nucleated capsule instead has growth kernel `g_p(a) = min(a/τ_p, 1)` at age `a`:
+Instantaneous growth gives `X_p = 1 − S_p`. For a finite duration `τ_p`, each
+nucleated capsule follows `g_p(a) = min(a/τ_p, 1)` at age `a` on its own clock.
+The convolution over physical birth times is
 
 \[
 X_p(t)=\int_0^t \lambda_p(T(s))S_p(s)\,
-              g_p(t-s)\,ds.
+              g_p(u_p(t)-u_p(s))\,ds.
 \]
 
-The same constant `τ_p` applies throughout its declared temperature domain;
-temperature-dependent growth durations require a different model. The kernel
-retains the nucleation history needed by this convolution across bath changes.
+With no growth clock declaration, `u_p(t) = t`. With an exponential clock, `τ_p`
+stays constant in reference seconds while the time to completion in physical
+seconds depends on the whole temperature history since birth. The kernel
+retains the history needed by this convolution across bath changes.
 Releasing all a capsule's heat at nucleation would change both its state and
 the later temperature-dependent hazards.
 
@@ -157,7 +203,8 @@ class basis:
 | JSON field | Meaning |
 |---|---|
 | `survival` | Fraction of capsules that have never nucleated. |
-| `nucleated_growing_fraction` | Fraction of capsules that have nucleated but have not completed growth; for the fixed-duration law, `S(max(0,t−τ)) − S(t)`. |
+| `effective_growth_time_s` | Accumulated reference seconds for linear growth, or null for instantaneous growth. |
+| `nucleated_growing_fraction` | Fraction nucleated but unfinished, `S(s) − S(t)` at the earlier physical time defined above. |
 | `nucleated_uncrystallized_fraction` | Remaining uncrystallized inventory in growing capsules, divided by the original class inventory. |
 | `crystallized_fraction` | Actual crystallized inventory `X`; it is smaller than `1 − survival` during finite growth. |
 | `uncrystallized_fraction` | `survival + nucleated_uncrystallized_fraction`, equal to `1 − X`. |
@@ -248,6 +295,16 @@ their age-dependent release, including cohorts born in earlier stages. The
 coupled scalar solve uses that release in the same thermal balance. Stable
 `expm1` expressions retain tiny crystallized fractions and late surviving tails.
 
+When growth speed depends on temperature, a trial release can change how far existing nuclei
+advance. Each trial then revisits their history. Write `R(L)` for the release calculated from the
+midpoint temperature associated with `L`. With positive temperature scales, a larger `L` raises
+that temperature and can only slow nucleation and growth. Hence `R` is nonincreasing. Given a
+bracket around the fixed point, the value of `R` at the low end predicts an upper endpoint and
+vice versa. The solver tries such a value only strictly inside the bracket and on the side that
+would cut the bracket at least in half. Each trial still pays the full work cost and must satisfy
+the original residual test to be accepted. The computed sign of `L − R(L)` determines which end
+to move. A poor prediction or an unexpected sign returns the search to bisection.
+
 The boundary heat is independently integrated from the bath flux. Each trial
 checks both step and cumulative first-law residuals:
 
@@ -325,6 +382,6 @@ retention, composition of derived specimen values, shadow-input refusal and
 JSON escaping.
 
 These are numerical and interface controls. Full core/shell/matrix coupling,
-admitted interface resistance, temperature-dependent growth, experimental
+admitted interface resistance, growth laws beyond this linear kernel and exponential clock, experimental
 calibration, model discrepancy and the complete FW-29/G-RUNG-61 gates remain
 open.

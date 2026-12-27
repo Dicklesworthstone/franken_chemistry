@@ -44,7 +44,7 @@
       "required": ["schema", "claim_class", "refused"],
       "properties": {
        "schema": {"const": "fchem.explain.v1"},
-       "claim_class": {"type": "string"},
+       "claim_class": {"enum": ["NoClaim", "Estimated"]},
        "refused": {"const": false}
       }
      },
@@ -54,7 +54,7 @@
       "required": ["schema", "claim_class", "refused", "code", "what", "fix", "catalogue"],
       "properties": {
        "schema": {"const": "fchem.explain.v1"},
-       "claim_class": {"type": "string"},
+       "claim_class": {"const": "Refused"},
        "refused": {"const": true},
        "code": {"type": "string"},
        "what": {"type": ["string", "null"]},

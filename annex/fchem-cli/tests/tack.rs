@@ -526,9 +526,10 @@ fn a_trace_with_the_sign_turned_round_is_refused() {
     assert_valid(&lines);
 }
 
-/// Machines export up to 17 digits. Two hundred such samples no longer fit an exact calculation, and the advice works.
+/// Machine precision can force outward rounding even in a wholly tensile trace.
 #[test]
-fn a_trace_with_too_many_digits_is_told_to_round() {
+fn a_long_trace_keeps_the_work_and_its_calibrated_range() {
+    use fchem_elements::Rational;
     let dir = scratch("digits");
     let samples = |decimals: usize| -> String {
         let cut = |digits: String| digits[..decimals.min(digits.len())].to_owned();
@@ -543,20 +544,99 @@ fn a_trace_with_too_many_digits_is_told_to_round() {
     let one = "sample=0,-2\nsample=0.002,2\nsample=0.005,-1\n";
     let wet = "sample=0,0\nsample=0.001,3\nsample=0.002,0\n";
     let mut lines = Vec::new();
-    for (decimals, exit) in [(21, 2), (8, 0)] {
-        let text = swap(SINGLE, one, &samples(decimals));
+    // Independent exact trapezoidal sums: Σ (x₂−x₁)(y₁+y₂) × 5000 for 1 cm².
+    // The wet visit uses the same trace with one shared force gain in [1, 2].
+    for (decimals, reference, peak, shown, visit) in [
+        (
+            21,
+            "193264740705592759666682863654054047/10000000000000000000000000000000000",
+            "98994949366116657/10000000000000",
+            r#"{"lo":19.326474,"hi":19.326475,"unit":"J/m2"}"#,
+            "A wet 19.326474 38.652949 open",
+        ),
+        (
+            8,
+            "38652931193481/2000000000000",
+            "98994949/10000",
+            r#"{"value":19.326465,"unit":"J/m2"}"#,
+            "A wet 19.326465 38.652932 open",
+        ),
+    ] {
+        let points = samples(decimals);
+        let text = swap(SINGLE, one, &points);
         let file = save(&dir, &format!("{decimals}.tack"), &text);
-        let panel = Panel::new(&format!("digits-{decimals}"));
-        let panel = panel.edit("a-wet.tack", wet, &samples(decimals));
-        for ran in [tack("trace", &[&file]), panel.ask()] {
-            assert_eq!(ran.exit, exit, "{}", ran.line);
-            if exit == 2 {
-                assert_eq!(ran.code(), "FCHEM-NUM-OVERFLOW");
-                let fix = ran.text("refusal.fix").unwrap();
-                assert!(fix.contains("eight decimals"), "{fix}");
-            }
-            lines.push(ran.line);
+        let trace = tack("trace", &[&file]);
+        let panel = Panel::new(&format!("digits-{decimals}"))
+            .edit("a-wet.tack", wet, &points)
+            .ask();
+        for ran in [&trace, &panel] {
+            assert_eq!(ran.exit, 0, "{}", ran.line);
+            claims_nothing_more(ran);
+            assert_eq!(ran.line.contains("rounded outwards"), decimals == 21);
         }
+        assert_eq!(trace.text("payload.exact.max_stress_pa"), Some(peak));
+        let exact = if decimals == 21 {
+            Value::Null
+        } else {
+            Value::Text(reference.to_owned())
+        };
+        assert_eq!(trace.payload().at("exact.work_j_m2"), Some(&exact));
+        assert_eq!(
+            trace.payload().get("work"),
+            Some(&Value::parse(shown).unwrap())
+        );
+        let visits = rows(
+            &panel,
+            "visits",
+            &["specimen", "checkpoint", "lo", "hi", "state"],
+        );
+        assert_eq!(visits.split("; ").next(), Some(visit));
+        let end = |path| panel.text(path).unwrap().parse::<Rational>().unwrap();
+        let lo = end("payload.visits.0.exact.0");
+        let hi = end("payload.visits.0.exact.1");
+        let work = reference.parse::<Rational>().unwrap();
+        let twice = work.checked_mul(Rational::integer(2)).unwrap();
+        assert!(lo <= work && hi >= twice);
+        assert_eq!((lo, hi) == (work, twice), decimals == 8);
+        lines.extend([trace.line, panel.line]);
+    }
+    assert_valid(&lines);
+}
+
+/// The second width has coprime endpoint denominators whose product exceeds i128.
+#[test]
+fn a_trace_with_too_many_digits_is_told_to_round() {
+    let dir = scratch("long-width");
+    let one = "sample=0,-2\nsample=0.002,2\nsample=0.005,-1\n";
+    let wet = "sample=0,0\nsample=0.001,3\nsample=0.002,0\n";
+    let long = "sample=0,0\nsample=1000000000000000000/999999999999999999999,2\nsample=2000000000000000000/1000000000000000000001,0\n";
+    let short = "sample=0,0\nsample=0.001,2\nsample=0.002,0\n";
+    let mut lines = Vec::new();
+    for (name, points) in [("original", long), ("rounded", short)] {
+        let file = save(&dir, &format!("{name}.tack"), &swap(SINGLE, one, points));
+        let panel = Panel::new(&format!("width-{name}")).edit("a-wet.tack", wet, points);
+        let trace = tack("trace", &[&file]);
+        let visits = panel.ask();
+        for ran in [&trace, &visits] {
+            claims_nothing_more(ran);
+            if points == long {
+                assert_eq!(
+                    (ran.exit, ran.code()),
+                    (2, "FCHEM-NUM-OVERFLOW"),
+                    "{}",
+                    ran.line
+                );
+                assert!(ran.text("refusal.fix").unwrap().contains("eight decimals"));
+            } else {
+                assert_eq!(ran.exit, 0, "{}", ran.line);
+            }
+        }
+        if points == short {
+            assert_eq!(trace.text("payload.exact.work_j_m2"), Some("20"));
+            assert_eq!(visits.text("payload.visits.0.exact.0"), Some("20"));
+            assert_eq!(visits.text("payload.visits.0.exact.1"), Some("40"));
+        }
+        lines.extend([trace.line, visits.line]);
     }
     assert_valid(&lines);
 }
@@ -1219,4 +1299,809 @@ fn panel_refuses_nonpositive_area_and_film_thickness_with_file_and_extract_code(
         assert!(fix.contains(field), "{label}: {fix}");
         assert_valid(&[ran.line]);
     }
+}
+
+/// fc-bd-001-4ngaf: a relative humidity in percent was refused only as an invalid field, and in a panel as method axes
+/// that disagree.
+#[test]
+fn a_relative_humidity_in_percent_is_refused_and_named() {
+    let dir = scratch("humidity");
+    let mut lines = Vec::new();
+    let half = "relative_humidity=1/2";
+    let percent = "relative_humidity=50";
+    let file = save(&dir, "percent.tack", &swap(SINGLE, half, percent));
+    let ran = tack("trace", &[&file]);
+    assert_eq!((ran.exit, ran.code()), (2, UNDEFINED), "{}", ran.line);
+    let what = ran.text("refusal.what").unwrap();
+    assert!(what.contains("the relative humidity is 50"), "{what}");
+    assert!(
+        ran.text("refusal.fix").unwrap().contains("50 % is 0.5"),
+        "{}",
+        ran.line
+    );
+    lines.push(ran.line);
+    for fraction in ["relative_humidity=0.5", "relative_humidity=1"] {
+        let file = save(&dir, "fraction.tack", &swap(SINGLE, half, fraction));
+        let ran = tack("trace", &[&file]);
+        assert_eq!(ran.exit, 0, "{fraction}: {}", ran.line);
+        lines.push(ran.line);
+    }
+    // One trace of a panel in percent, so that its method axes differ from the others, and then all of them.
+    let one = Panel::new("humidity-one").edit("b-wet.tack", half, percent);
+    let mut all = Panel::new("humidity-all");
+    for (name, _) in TRACES {
+        all = all.edit(name, half, percent);
+    }
+    for panel in [one, all] {
+        let ran = panel.ask();
+        assert_eq!((ran.exit, ran.code()), (2, UNDEFINED), "{}", ran.line);
+        let what = ran.text("refusal.what").unwrap();
+        assert!(
+            what.contains(".tack: the relative humidity is 50"),
+            "{what}"
+        );
+        assert!(
+            ran.text("refusal.fix").unwrap().contains("50 % is 0.5"),
+            "{}",
+            ran.line
+        );
+        lines.push(ran.line);
+    }
+    assert_valid(&lines);
+}
+
+/// fc-bd-001-3a80p: calibrated area, travel, loaded pull and peak tensile stress obey the same SI caps as nominal
+/// values across `tack trace`, independent `tack panel` and `--shared-force-gain`.
+#[test]
+fn calibrated_bounds_obey_the_supported_tack_ranges() {
+    let dir = scratch("cal-bounds");
+    let mut lines = Vec::new();
+    let assert_out_of_range = |ran: &Ran, file: &str, field: &str, detail: &str| {
+        assert_eq!(
+            (ran.exit, ran.code()),
+            (2, UNDEFINED),
+            "{detail}: {}",
+            ran.line
+        );
+        claims_nothing_more(ran);
+        let what = ran.text("refusal.what").unwrap();
+        assert!(
+            what.starts_with(file)
+                && what.contains(detail)
+                && what.ends_with("takes for a tack test"),
+            "{detail}: {what}"
+        );
+        let fix = ran.text("refusal.fix").unwrap();
+        assert!(
+            fix.starts_with("Check the unit.")
+                && fix.contains(field)
+                && fix.contains("no answer for it"),
+            "{detail}: {fix}"
+        );
+    };
+    let ask_panel = |panel: &Panel, shared: bool| {
+        let paths = panel.paths();
+        let ran = {
+            let mut args: Vec<&str> = paths.iter().map(String::as_str).collect();
+            if shared {
+                args.push("--shared-force-gain");
+            }
+            tack("panel", &args)
+        };
+        (ran, paths)
+    };
+    let with_cal = |base: &str, offset: &str, force: &str, sep: &str, area: &str| {
+        format!(
+            "{base}calibration_source=synthetic bounds\nbaseline_offset_n={offset}\nforce_gain={force}\nseparation_gain={sep}\narea_support_m2={area}\n"
+        )
+    };
+
+    // Original independent examples stay green in trace, independent panel and shared-force-gain modes.
+    let single_file = save(&dir, "orig-single.tack", SINGLE);
+    let single_ok = tack("trace", &[&single_file]);
+    assert_eq!(single_ok.exit, 0, "{}", single_ok.line);
+    assert_eq!(single_ok.text("payload.exact.max_stress_pa"), Some("20000"));
+    assert_eq!(single_ok.text("payload.exact.work_j_m2"), Some("30"));
+    claims_nothing_more(&single_ok);
+    lines.push(single_ok.line);
+
+    let orig_panel = Panel::new("cal-orig");
+    let (indep_ok, _) = ask_panel(&orig_panel, false);
+    assert_eq!(indep_ok.exit, 0, "{}", indep_ok.line);
+    assert_eq!(
+        counted(&indep_ok),
+        "1 to 2 of 2 | B wet open yes; B dry open yes"
+    );
+    claims_nothing_more(&indep_ok);
+    let (shared_ok, _) = ask_panel(&orig_panel, true);
+    assert_eq!(shared_ok.exit, 0, "{}", shared_ok.line);
+    assert!(shared_ok.payload().get("joint").is_some());
+    claims_nothing_more(&shared_ok);
+    lines.extend([indep_ok.line, shared_ok.line]);
+
+    // Legitimate multi-axis calibration uncertainty stays accepted in trace and panel.
+    let legit_panel = Panel::new("cal-legit")
+        .edit(
+            "a-wet.tack",
+            "sample=0,0\nsample=0.001,3\nsample=0.002,0\n",
+            "sample=0,-1\nsample=0.001,3\nsample=0.002,-1\n",
+        )
+        .edit(
+            "a-wet.tack",
+            "baseline_offset_n=0,0",
+            "baseline_offset_n=-0.5,0.5",
+        )
+        .edit("a-wet.tack", "force_gain=1,2", "force_gain=0.9,1.1")
+        .edit(
+            "a-wet.tack",
+            "separation_gain=1,1",
+            "separation_gain=0.9,1.1",
+        )
+        .edit(
+            "a-wet.tack",
+            "area_support_m2=0.0001,0.0001",
+            "area_support_m2=0.00009,0.00011",
+        );
+    let (legit_ran, legit_paths) = ask_panel(&legit_panel, false);
+    assert_eq!(legit_ran.exit, 0, "{}", legit_ran.line);
+    claims_nothing_more(&legit_ran);
+    let legit_trace = tack("trace", &[&legit_paths[1]]);
+    assert_eq!(legit_trace.exit, 0, "{}", legit_trace.line);
+    claims_nothing_more(&legit_trace);
+    lines.extend([legit_ran.line, legit_trace.line]);
+
+    // 1. Calibrated area: exact 0.01 m² cap passes; just beyond (including exact fraction) and 105 mm²-as-m² refuse.
+    let area_at = Panel::new("cal-area-at").edit(
+        "a-wet.tack",
+        "area_support_m2=0.0001,0.0001",
+        "area_support_m2=0.0001,0.01",
+    );
+    let (ran, paths) = ask_panel(&area_at, false);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    claims_nothing_more(&ran);
+    let trace_at = tack("trace", &[&paths[1]]);
+    assert_eq!(trace_at.exit, 0, "{}", trace_at.line);
+    lines.extend([ran.line, trace_at.line]);
+
+    let tiny_over_area = "10000000000000001/1000000000000000000";
+    for (name, upper, detail) in [
+        ("cal-area-tiny", tiny_over_area, tiny_over_area),
+        ("cal-area-105", "105", "105 m²"),
+    ] {
+        let panel = Panel::new(name).edit(
+            "a-wet.tack",
+            "area_support_m2=0.0001,0.0001",
+            &format!("area_support_m2=0.0001,{upper}"),
+        );
+        let (indep, paths) = ask_panel(&panel, false);
+        assert_out_of_range(&indep, &paths[1], "area_support_m2", detail);
+        let (shared, _) = ask_panel(&panel, true);
+        assert_out_of_range(&shared, &paths[1], "area_support_m2", detail);
+        let one = tack("trace", &[&paths[1]]);
+        assert_out_of_range(&one, &paths[1], "area_support_m2", detail);
+        lines.extend([indep.line, shared.line, one.line]);
+    }
+
+    // Post-horizon trace with out-of-range calibrated area is still refused.
+    let post_horizon = Panel::new("cal-post-horizon")
+        .edit("panel.exposure", "horizon_s=20", "horizon_s=10")
+        .edit(
+            "a-dry.tack",
+            "area_support_m2=0.0001,0.0001",
+            "area_support_m2=0.0001,105",
+        );
+    let (ran, paths) = ask_panel(&post_horizon, false);
+    assert_out_of_range(&ran, &paths[2], "area_support_m2", "105 m²");
+    lines.push(ran.line);
+
+    // 2. Calibrated travel: exact 0.1 m cap passes; just beyond refuses in trace and panel.
+    let travel_at = save(
+        &dir,
+        "travel-at.tack",
+        &with_cal(SINGLE, "0,0", "1,1", "1,20", "0.0001,0.0001"),
+    );
+    let ran = tack("trace", &[&travel_at]);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    lines.push(ran.line);
+
+    let travel_over = save(
+        &dir,
+        "travel-over.tack",
+        &with_cal(SINGLE, "0,0", "1,1", "1,2001/100", "0.0001,0.0001"),
+    );
+    let ran = tack("trace", &[&travel_over]);
+    assert_out_of_range(&ran, &travel_over, "separation_gain", "0.10005 m");
+    lines.push(ran.line);
+
+    let panel_travel_at = Panel::new("cal-travel-at").edit(
+        "a-wet.tack",
+        "separation_gain=1,1",
+        "separation_gain=1,50",
+    );
+    let (ran, _) = ask_panel(&panel_travel_at, false);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    lines.push(ran.line);
+
+    let panel_travel_over = Panel::new("cal-travel-over").edit(
+        "a-wet.tack",
+        "separation_gain=1,1",
+        "separation_gain=1,5001/100",
+    );
+    for shared in [false, true] {
+        let (ran, paths) = ask_panel(&panel_travel_over, shared);
+        assert_out_of_range(&ran, &paths[1], "separation_gain", "0.10002 m");
+        lines.push(ran.line);
+    }
+
+    // 3. Calibrated loaded pull: tested via separation_gain and via negative baseline_offset_n.lo.
+    let thin = swap(
+        SINGLE,
+        "film_thickness_m=1/10000",
+        "film_thickness_m=1/200000",
+    );
+    let pull_at = save(
+        &dir,
+        "pull-sep-at.tack",
+        &with_cal(&thin, "0,0", "1,1", "1,5/2", "0.0001,0.0001"),
+    );
+    let ran = tack("trace", &[&pull_at]);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    lines.push(ran.line);
+
+    let pull_over = save(
+        &dir,
+        "pull-sep-over.tack",
+        &with_cal(&thin, "0,0", "1,1", "1,2501/1000", "0.0001,0.0001"),
+    );
+    let ran = tack("trace", &[&pull_over]);
+    assert_out_of_range(&ran, &pull_over, "separation_gain", "0.005002 m");
+    lines.push(ran.line);
+
+    // At 0.006 m (> 1000 * 5 µm = 0.005 m), sample force is -1/5 N while peak is 2 N.
+    // Pulling condition 9*b <= 10*(-1/5) - 2 = -4 triggers at b <= -4/9; positive offset never widens pull.
+    let offset_pull_base = swap(
+        &thin,
+        "sample=0,-2\nsample=0.002,2\nsample=0.005,-1\n",
+        "sample=0,-2\nsample=0.002,2\nsample=0.006,-1/5\nsample=0.01,-2\n",
+    );
+    for (name, offset) in [
+        ("pull-pos-offset.tack", "0,1/2"),
+        ("pull-neg-just-in.tack", "-3991/9000,0"),
+    ] {
+        let file = save(
+            &dir,
+            name,
+            &with_cal(&offset_pull_base, offset, "1,1", "1,1", "0.0001,0.0001"),
+        );
+        let ran = tack("trace", &[&file]);
+        assert_eq!(ran.exit, 0, "{name}: {}", ran.line);
+        lines.push(ran.line);
+    }
+    let pull_neg_over = save(
+        &dir,
+        "pull-neg-over.tack",
+        &with_cal(&offset_pull_base, "-4/9,0", "1,1", "1,1", "0.0001,0.0001"),
+    );
+    let ran = tack("trace", &[&pull_neg_over]);
+    assert_out_of_range(&ran, &pull_neg_over, "baseline_offset_n", "0.006 m");
+    lines.push(ran.line);
+
+    let mut panel_pull = Panel::new("cal-pull-panel");
+    for (name, _) in TRACES {
+        panel_pull = panel_pull.edit(
+            name,
+            "film_thickness_m=1/10000",
+            "film_thickness_m=1/200000",
+        );
+    }
+    let panel_pull_at = panel_pull.edit("a-wet.tack", "separation_gain=1,1", "separation_gain=1,5");
+    let (ran, _) = ask_panel(&panel_pull_at, false);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    lines.push(ran.line);
+
+    let mut panel_pull_over = Panel::new("cal-pull-panel-over");
+    for (name, _) in TRACES {
+        panel_pull_over = panel_pull_over.edit(
+            name,
+            "film_thickness_m=1/10000",
+            "film_thickness_m=1/200000",
+        );
+    }
+    let panel_pull_over = panel_pull_over.edit(
+        "a-wet.tack",
+        "separation_gain=1,1",
+        "separation_gain=1,501/100",
+    );
+    for shared in [false, true] {
+        let (ran, paths) = ask_panel(&panel_pull_over, shared);
+        assert_out_of_range(&ran, &paths[1], "separation_gain", "0.00501 m");
+        lines.push(ran.line);
+    }
+
+    // 4. Calibrated peak tensile stress: via force_gain (independent + shared), area_support_m2.lo, and offset sign.
+    let mut gain_at = Panel::new("cal-gain-at");
+    let mut gain_over = Panel::new("cal-gain-over");
+    for (name, _) in TRACES {
+        gain_at = gain_at.edit(name, "force_gain=1,2", "force_gain=1,1000/3");
+        gain_over = gain_over.edit(name, "force_gain=1,2", "force_gain=1,1001/3");
+    }
+    let (ran_indep, _) = ask_panel(&gain_at, false);
+    let (ran_shared, paths_at) = ask_panel(&gain_at, true);
+    let ran_trace = tack("trace", &[&paths_at[1]]);
+    for ran in [&ran_indep, &ran_shared, &ran_trace] {
+        assert_eq!(ran.exit, 0, "{}", ran.line);
+        claims_nothing_more(ran);
+    }
+    assert!(ran_shared.payload().get("joint").is_some());
+    lines.extend([ran_indep.line, ran_shared.line, ran_trace.line]);
+
+    let (ran_indep, paths_over) = ask_panel(&gain_over, false);
+    let (ran_shared, _) = ask_panel(&gain_over, true);
+    let ran_trace = tack("trace", &[&paths_over[1]]);
+    for ran in [&ran_indep, &ran_shared, &ran_trace] {
+        assert_out_of_range(ran, &paths_over[1], "force_gain", "10010000 Pa");
+    }
+    lines.extend([ran_indep.line, ran_shared.line, ran_trace.line]);
+
+    // Lower area bound pushing stress to/past 10 MPa under event=terminal (control: A=no, above 0..1).
+    let term_at = Panel::new("cal-area-lo-at")
+        .edit("panel.exposure", "event=first", "event=terminal")
+        .edit(
+            "a-dry.tack",
+            "area_support_m2=0.0001,0.0001",
+            "area_support_m2=1/5000000,0.0001",
+        );
+    let (ran, _) = ask_panel(&term_at, false);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    lines.push(ran.line);
+
+    let term_over = Panel::new("cal-area-lo-over")
+        .edit("panel.exposure", "event=first", "event=terminal")
+        .edit(
+            "a-dry.tack",
+            "area_support_m2=0.0001,0.0001",
+            "area_support_m2=1/5000001,0.0001",
+        );
+    let (ran, paths) = ask_panel(&term_over, false);
+    assert_out_of_range(&ran, &paths[2], "area_support_m2", "10000002 Pa");
+    lines.push(ran.line);
+
+    // Offset sign: positive baseline offset REDUCES tension and is never treated as tensile stress;
+    // negative baseline offset increases tension and obeys the exact 10 MPa cap; pure compression stays 0 Pa.
+    let pos_panel = Panel::new("cal-pos-offset").edit(
+        "a-wet.tack",
+        "baseline_offset_n=0,0",
+        "baseline_offset_n=0,2000",
+    );
+    let (ran, paths) = ask_panel(&pos_panel, false);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    assert_eq!(
+        counted(&ran),
+        "0 to 2 of 2 | A wet no yes; B wet open yes; B dry open yes"
+    );
+    let pos_trace = tack("trace", &[&paths[1]]);
+    assert_eq!(pos_trace.exit, 0, "{}", pos_trace.line);
+    assert_eq!(
+        pos_trace.payload().at("exact.with_calibration.work_j_m2"),
+        Some(&Value::parse(r#"["0","60"]"#).unwrap())
+    );
+    lines.extend([ran.line, pos_trace.line]);
+
+    let samples = "sample=0,-2\nsample=0.002,2\nsample=0.005,-1\n";
+    let neg_at = save(
+        &dir,
+        "neg-offset-at.tack",
+        &with_cal(
+            &swap(
+                SINGLE,
+                samples,
+                "sample=0,-997\nsample=0.001,3\nsample=0.002,-997\n",
+            ),
+            "-997,0",
+            "1,1",
+            "1,1",
+            "0.0001,0.0001",
+        ),
+    );
+    let ran = tack("trace", &[&neg_at]);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    assert_eq!(
+        ran.payload().at("exact.with_calibration.max_stress_pa"),
+        Some(&Value::parse(r#"["30000","10000000"]"#).unwrap())
+    );
+    lines.push(ran.line);
+
+    let neg_over = save(
+        &dir,
+        "neg-offset-over.tack",
+        &with_cal(
+            &swap(
+                SINGLE,
+                samples,
+                "sample=0,-998\nsample=0.001,3\nsample=0.002,-998\n",
+            ),
+            "-998,0",
+            "1,1",
+            "1,1",
+            "0.0001,0.0001",
+        ),
+    );
+    let ran = tack("trace", &[&neg_over]);
+    assert_out_of_range(&ran, &neg_over, "baseline_offset_n", "10010000 Pa");
+    lines.push(ran.line);
+
+    // Pure compression stays zero tensile stress across the calibration box.
+    let pure_comp = save(
+        &dir,
+        "pure-compression.tack",
+        &with_cal(
+            &swap(
+                SINGLE,
+                samples,
+                "sample=0,-2000\nsample=0.001,-1500\nsample=0.002,-2000\n",
+            ),
+            "-1000,0",
+            "1,1",
+            "1,1",
+            "0.0001,0.0001",
+        ),
+    );
+    let ran = tack("trace", &[&pure_comp]);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    assert_eq!(ran.text("payload.exact.max_stress_pa"), Some("0"));
+    assert_eq!(
+        ran.payload().at("exact.with_calibration.max_stress_pa"),
+        Some(&Value::parse(r#"["0","0"]"#).unwrap())
+    );
+    lines.push(ran.line);
+
+    // Zero-crossing only at offset.lo: nominally compressive, tensile at offset.lo.
+    let cross_base = swap(
+        SINGLE,
+        samples,
+        "sample=0,-2000\nsample=0.001,-500\nsample=0.002,-2000\n",
+    );
+    let cross_at = save(
+        &dir,
+        "cross-at.tack",
+        &with_cal(&cross_base, "-1500,0", "1,1", "1,1", "0.0001,0.0001"),
+    );
+    let ran = tack("trace", &[&cross_at]);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    assert_eq!(ran.text("payload.exact.max_stress_pa"), Some("0"));
+    assert_eq!(
+        ran.payload().at("exact.with_calibration.max_stress_pa"),
+        Some(&Value::parse(r#"["0","10000000"]"#).unwrap())
+    );
+    lines.push(ran.line);
+
+    let cross_over = save(
+        &dir,
+        "cross-over.tack",
+        &with_cal(&cross_base, "-1501,0", "1,1", "1,1", "0.0001,0.0001"),
+    );
+    let ran = tack("trace", &[&cross_over]);
+    assert_out_of_range(&ran, &cross_over, "baseline_offset_n", "10010000 Pa");
+    lines.push(ran.line);
+
+    // 5. Existing invalid-calibration error precedence is preserved in both trace and panel.
+    for (name, old, new, expected_reason) in [
+        (
+            "inv-area-zero",
+            "area_support_m2=0.0001,0.0001",
+            "area_support_m2=0,105",
+            "`area_support_m2=0,105`, and an area is larger than 0",
+        ),
+        (
+            "inv-area-disjoint",
+            "area_support_m2=0.0001,0.0001",
+            "area_support_m2=0.0002,105",
+            "`area_support_m2=0.0002,105`, and `original_area_m2=0.0001` is not between them",
+        ),
+        (
+            "inv-force-gain",
+            "force_gain=1,2",
+            "force_gain=2,10000",
+            "`force_gain=2,10000`, and 1 is not between them",
+        ),
+        (
+            "inv-sep-gain",
+            "separation_gain=1,1",
+            "separation_gain=2,100",
+            "`separation_gain=2,100`, and 1 is not between them",
+        ),
+        (
+            "inv-offset-no-zero",
+            "baseline_offset_n=0,0",
+            "baseline_offset_n=1,2",
+            "`baseline_offset_n=1,2`, and 0 is not between them",
+        ),
+        (
+            "inv-offset-onset",
+            "baseline_offset_n=0,0",
+            "baseline_offset_n=-1000,0",
+            "omits a tensile onset: the first sample is above the lowest baseline that `baseline_offset_n` allows",
+        ),
+    ] {
+        let panel = Panel::new(name).edit("a-wet.tack", old, new);
+        let (panel_ran, paths) = ask_panel(&panel, false);
+        let trace_ran = tack("trace", &[&paths[1]]);
+        for ran in [&panel_ran, &trace_ran] {
+            assert_eq!(
+                (ran.exit, ran.code()),
+                (2, UNDEFINED),
+                "{name}: {}",
+                ran.line
+            );
+            claims_nothing_more(ran);
+            let what = ran.text("refusal.what").unwrap();
+            assert!(
+                what.contains("a-wet.tack")
+                    && what.contains(expected_reason)
+                    && !what.contains("takes for a tack test"),
+                "{name}: {what}"
+            );
+        }
+        lines.extend([panel_ran.line, trace_ran.line]);
+    }
+    assert_valid(&lines);
+}
+
+/// fc-bd-001-hn4v5: outward rounding of calibrated work is disclosed on `tack trace` and work
+/// `tack panel`, absent on honest calibrated inputs, and absent on peak-stress-only panels.
+#[test]
+fn calibrated_work_rounding_is_disclosed_on_trace_and_work_panel_only() {
+    let dir = scratch("cal-work-rounding");
+    let single_samples = "sample=0,-2\nsample=0.002,2\nsample=0.005,-1\n";
+    let wet_samples = "sample=0,0\nsample=0.001,3\nsample=0.002,0\n";
+    let offset_samples =
+        "sample=0,-0.5\nsample=0.0000123,-0.000000000001\nsample=0.0000234,-0.512345678901\n";
+    let honest_samples = "sample=0,-0.5\nsample=0.001,2\nsample=0.002,-0.5\n";
+    let offset_cal = "calibration_source=synthetic offset bounds\nbaseline_offset_n=-0.5,0.5\nforce_gain=1,1\nseparation_gain=1,1\narea_support_m2=0.0001,0.0001\n";
+    let trace_doc =
+        |samples: &str| format!("{}{offset_cal}", swap(SINGLE, single_samples, samples));
+    let rounded_disclosures = |ran: &Ran| {
+        list(ran, "limitations")
+            .iter()
+            .filter(|limit| {
+                limit
+                    .as_str()
+                    .is_some_and(|text| text.contains("rounded outwards"))
+            })
+            .count()
+    };
+
+    let mut lines = Vec::new();
+
+    // 1. Offset-only rounding on `fchem tack trace`: nominal work is exact 0, calibrated work
+    // rounds outwards at baseline_offset_n.lo and must emit the outward-rounding disclosure
+    // without falsely claiming no tension across the calibration box or "so often" crossings.
+    let offset_file = save(&dir, "offset-only.tack", &trace_doc(offset_samples));
+    let trace_offset = tack("trace", &[&offset_file]);
+    assert_eq!(trace_offset.exit, 0, "{}", trace_offset.line);
+    claims_nothing_more(&trace_offset);
+    assert_eq!(trace_offset.text("payload.exact.max_stress_pa"), Some("0"));
+    assert_eq!(trace_offset.text("payload.exact.work_j_m2"), Some("0"));
+    assert_eq!(
+        trace_offset
+            .payload()
+            .at("exact.with_calibration.max_stress_pa"),
+        Some(&Value::parse(r#"["0","499999999999/100000000"]"#).unwrap())
+    );
+    assert_eq!(
+        trace_offset.text("payload.exact.with_calibration.work_j_m2.0"),
+        Some("0")
+    );
+    assert!(
+        trace_offset
+            .text("payload.exact.with_calibration.work_j_m2.1")
+            .is_some_and(|fraction| fraction.contains('/')),
+        "{}",
+        trace_offset.line
+    );
+    assert_eq!(
+        trace_offset.payload().at("with_calibration.work"),
+        Some(&Value::parse(r#"{"lo":0.000000,"hi":0.057832,"unit":"J/m2"}"#).unwrap())
+    );
+    assert_eq!(
+        rounded_disclosures(&trace_offset),
+        1,
+        "{}",
+        trace_offset.line
+    );
+    assert!(
+        !trace_offset.line.contains("so often"),
+        "{}",
+        trace_offset.line
+    );
+    assert!(
+        !trace_offset.line.contains("No sample shows tension")
+            && !trace_offset
+                .line
+                .contains("so the peak and the work are zero"),
+        "{}",
+        trace_offset.line
+    );
+    assert!(
+        list(&trace_offset, "limitations").iter().any(|limit| {
+            limit.as_str().is_some_and(|text| {
+                text.contains("nominal peak and work are zero")
+                    && text.contains("baseline-offset bounds still allow positive tension")
+            })
+        }),
+        "{}",
+        trace_offset.line
+    );
+    lines.push(trace_offset.line);
+
+    // 1b. Calibrated pure-compression control: both nominal and calibrated tension are zero, so
+    // the zero-tension limitation still applies and no rounding disclosure is emitted.
+    let zero_box_file = save(
+        &dir,
+        "zero-box.tack",
+        &trace_doc("sample=0,-2\nsample=0.001,-1.5\nsample=0.002,-2\n"),
+    );
+    let trace_zero = tack("trace", &[&zero_box_file]);
+    assert_eq!(trace_zero.exit, 0, "{}", trace_zero.line);
+    claims_nothing_more(&trace_zero);
+    assert_eq!(trace_zero.text("payload.exact.max_stress_pa"), Some("0"));
+    assert_eq!(trace_zero.text("payload.exact.work_j_m2"), Some("0"));
+    assert_eq!(
+        trace_zero
+            .payload()
+            .at("exact.with_calibration.max_stress_pa"),
+        Some(&Value::parse(r#"["0","0"]"#).unwrap())
+    );
+    assert_eq!(
+        trace_zero.payload().at("exact.with_calibration.work_j_m2"),
+        Some(&Value::parse(r#"["0","0"]"#).unwrap())
+    );
+    assert!(
+        list(&trace_zero, "limitations").iter().any(|limit| {
+            limit
+                .as_str()
+                .is_some_and(|text| text.starts_with("No sample shows tension"))
+        }),
+        "{}",
+        trace_zero.line
+    );
+    assert_eq!(rounded_disclosures(&trace_zero), 0, "{}", trace_zero.line);
+    lines.push(trace_zero.line);
+
+    // 1c. Single-crossing uncalibrated rounding: one 12-decimal crossing rounds work outwards
+    // without claiming many crossings.
+    let single_crossing_file = save(
+        &dir,
+        "single-crossing.tack",
+        &swap(
+            SINGLE,
+            single_samples,
+            "sample=0,0\nsample=0.0000123,1.234567890123\nsample=0.0000234,-0.012345678901\n",
+        ),
+    );
+    let trace_single = tack("trace", &[&single_crossing_file]);
+    assert_eq!(trace_single.exit, 0, "{}", trace_single.line);
+    claims_nothing_more(&trace_single);
+    assert_eq!(
+        trace_single.payload().at("exact.work_j_m2"),
+        Some(&Value::Null)
+    );
+    assert_eq!(
+        rounded_disclosures(&trace_single),
+        1,
+        "{}",
+        trace_single.line
+    );
+    assert!(
+        !trace_single.line.contains("so often"),
+        "{}",
+        trace_single.line
+    );
+    lines.push(trace_single.line);
+
+    // 2. Offset-only rounding on `fchem tack panel` with `endpoint=probe_tack_work`: disclosed.
+    let work_panel = Panel::new("cal-work-rounding-work")
+        .edit("a-wet.tack", wet_samples, offset_samples)
+        .edit(
+            "a-wet.tack",
+            "baseline_offset_n=0,0",
+            "baseline_offset_n=-0.5,0.5",
+        )
+        .edit("a-wet.tack", "force_gain=1,2", "force_gain=1,1");
+    let panel_work = work_panel.ask();
+    assert_eq!(panel_work.exit, 0, "{}", panel_work.line);
+    claims_nothing_more(&panel_work);
+    assert_eq!(
+        counted(&panel_work),
+        "0 to 1 of 2 | B wet open yes; B dry open yes"
+    );
+    assert_eq!(
+        rows(
+            &panel_work,
+            "visits",
+            &["specimen", "checkpoint", "lo", "hi", "state"]
+        )
+        .split("; ")
+        .next(),
+        Some("A wet 0.000000 0.057832 not above")
+    );
+    assert_eq!(rounded_disclosures(&panel_work), 1, "{}", panel_work.line);
+    assert!(!panel_work.line.contains("so often"), "{}", panel_work.line);
+    lines.push(panel_work.line);
+
+    // 3. Peak-only control: the same offset-only rounding trace under `probe_tack_max_stress`
+    // does not report rounded work, so it must not emit the rounding disclosure.
+    let peak_panel = Panel::new("cal-work-rounding-peak")
+        .edit("panel.exposure", "probe_tack_work", "probe_tack_max_stress")
+        .edit("panel.exposure", "threshold=20\n", "threshold=20000\n")
+        .edit("panel.exposure", "unit=J/m2", "unit=Pa")
+        .edit("a-wet.tack", wet_samples, offset_samples)
+        .edit(
+            "a-wet.tack",
+            "baseline_offset_n=0,0",
+            "baseline_offset_n=-0.5,0.5",
+        )
+        .edit("a-wet.tack", "force_gain=1,2", "force_gain=1,1");
+    let panel_peak = peak_panel.ask();
+    assert_eq!(panel_peak.exit, 0, "{}", panel_peak.line);
+    claims_nothing_more(&panel_peak);
+    assert_eq!(
+        counted(&panel_peak),
+        "0 to 1 of 2 | B wet open yes; B dry open yes"
+    );
+    assert_eq!(
+        list(&panel_peak, "visits")[0].get("exact"),
+        Some(&Value::parse(r#"["0","499999999999/100000000"]"#).unwrap())
+    );
+    assert_eq!(rounded_disclosures(&panel_peak), 0, "{}", panel_peak.line);
+    lines.push(panel_peak.line);
+
+    // 4. Honest control on `trace` and work `panel`: exact calibrated bounds emit no disclosure.
+    let honest_file = save(&dir, "honest.tack", &trace_doc(honest_samples));
+    let trace_honest = tack("trace", &[&honest_file]);
+    assert_eq!(trace_honest.exit, 0, "{}", trace_honest.line);
+    claims_nothing_more(&trace_honest);
+    assert_eq!(trace_honest.text("payload.exact.work_j_m2"), Some("16"));
+    assert_eq!(
+        trace_honest
+            .payload()
+            .at("exact.with_calibration.work_j_m2"),
+        Some(&Value::parse(r#"["9","25"]"#).unwrap())
+    );
+    assert_eq!(
+        rounded_disclosures(&trace_honest),
+        0,
+        "{}",
+        trace_honest.line
+    );
+    lines.push(trace_honest.line);
+
+    let honest_panel = Panel::new("cal-work-rounding-honest")
+        .edit("a-wet.tack", wet_samples, honest_samples)
+        .edit(
+            "a-wet.tack",
+            "baseline_offset_n=0,0",
+            "baseline_offset_n=-0.5,0.5",
+        )
+        .edit("a-wet.tack", "force_gain=1,2", "force_gain=1,1");
+    let panel_honest = honest_panel.ask();
+    assert_eq!(panel_honest.exit, 0, "{}", panel_honest.line);
+    claims_nothing_more(&panel_honest);
+    assert_eq!(
+        counted(&panel_honest),
+        "0 to 2 of 2 | A wet no yes; B wet open yes; B dry open yes"
+    );
+    assert_eq!(
+        list(&panel_honest, "visits")[0].get("exact"),
+        Some(&Value::parse(r#"["9","25"]"#).unwrap())
+    );
+    assert_eq!(
+        rounded_disclosures(&panel_honest),
+        0,
+        "{}",
+        panel_honest.line
+    );
+    lines.push(panel_honest.line);
+
+    assert_valid(&lines);
 }

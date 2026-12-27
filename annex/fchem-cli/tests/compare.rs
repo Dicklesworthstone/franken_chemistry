@@ -2586,3 +2586,31 @@ fn ranges_that_share_nothing_are_never_said_to_overlap_once_the_order_is_settled
         );
     }
 }
+
+/// fc-bd-001-7484a: a mistyped slot was told only to name an isocyanate or active-hydrogen slot, not which ones.
+#[test]
+fn a_mistyped_slot_is_told_the_slot_names() {
+    let dir = scratch("slot-names");
+    let a = save(&dir, "a.toml", &worked("39.0"));
+    let b = save(&dir, "b.toml", &worked("38.8"));
+    let gel = |polyol: &str| {
+        let args = ["compare", "gel", &a, &b, "--functionality", polyol];
+        fchem(&[&args[..], &["--functionality", "iso=3"]].concat())
+    };
+    let (exit, near) = gel("polyl=2");
+    assert_eq!(
+        (exit, text(&near, "refusal.code")),
+        (1, "FCHEM-IO-SCHEMA-INVALID")
+    );
+    assert!(text(&near, "refusal.what").contains("\"polyl\""));
+    assert_eq!(text(&near, "refusal.fix"), "Did you mean polyol?");
+    let (exit, far) = gel("xyz=2");
+    assert_eq!(exit, 1, "{far:?}");
+    let fix = text(&far, "refusal.fix");
+    assert!(
+        fix.starts_with("Name a slot with an isocyanate or active-hydrogen assay: "),
+        "{fix}"
+    );
+    assert!(fix.contains("iso") && fix.contains("polyol"), "{fix}");
+    assert_eq!(gel("polyol=2").0, 0);
+}

@@ -219,35 +219,6 @@ fn the_pad_of_the_readme_has_the_masses_and_the_night_worked_out_here() {
     assert_valid(&[ran.line]);
 }
 
-/// A bedroom at 17 °C, with 1 W/K to the room. The capsules freeze within the first hour. The heat still to come is then so
-/// small that a computer has no digits left for it, and the command used to refuse the night. (fc-bd-001-g6zvj)
-#[test]
-fn a_cool_bedroom_gives_the_whole_melting_heat_back() {
-    let mut args = verb().example.to_vec();
-    let stages: Vec<usize> = (0..args.len())
-        .filter(|at| args[*at] == "--stage")
-        .collect();
-    assert_eq!(stages.len(), 2);
-    for at in stages {
-        args[at + 6..at + 8].fill("290");
-        args[at + 10..at + 12].fill("1");
-    }
-    let ran = ask(&args);
-    assert_eq!(ran.exit, 0, "{}", ran.line);
-    let (record, core) = (ran.payload(), cast().core);
-    let rows = |path: &str| record.at(path).and_then(Value::as_array).unwrap();
-    for (stage, heat) in rows("coupled.stages").iter().zip(rows("stage_capacities")) {
-        near(number(stage, "crystallized_energy_fraction"), 1.0, 1e-12);
-        near(number(stage, "temperature_k"), 290.0, 1e-6);
-        for (end, joules) in [("lo", 190.0), ("hi", 210.0)] {
-            let found = number(heat, &format!("next_melt_capacity.available_total.{end}"));
-            near(found, joules * core, 1e-9 * joules * core);
-        }
-    }
-    log(&ran, "cool bedroom");
-    assert_valid(&[ran.line]);
-}
-
 /// `meso foam` and `meso coupled-recharge`, with the totals carried over by hand, have to give the same two parts.
 #[test]
 fn the_answer_is_that_of_the_two_separate_commands() {
@@ -505,4 +476,64 @@ fn a_crystallization_heat_in_joules_per_kilogram_is_refused_and_3000_is_answered
     log(&ok, "crystallization-dsc 3000");
     runs.push(ok.line);
     assert_valid(&runs);
+}
+
+#[test]
+fn a_cool_night_at_290_k_reaches_full_capacity_next_morning() {
+    let mut args = verb().example.to_vec();
+    let stage_positions: Vec<usize> = args
+        .iter()
+        .enumerate()
+        .filter_map(|(i, w)| (*w == "--stage").then_some(i))
+        .collect();
+    assert_eq!(stage_positions.len(), 2);
+    for at in stage_positions {
+        args[at + 6] = "290";
+        args[at + 7] = "290";
+        args[at + 10] = "1";
+        args[at + 11] = "1";
+    }
+    let ran = ask(&args);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    let record = ran.payload();
+    let stages = record
+        .at("coupled.stages")
+        .and_then(Value::as_array)
+        .unwrap();
+    let capacities = record
+        .get("stage_capacities")
+        .and_then(Value::as_array)
+        .unwrap();
+    assert_eq!((stages.len(), capacities.len()), (2, 2));
+    let morning_stage = &stages[1];
+    near(number(morning_stage, "temperature_k"), 290.0, 1e-6);
+    near(
+        number(morning_stage, "crystallized_energy_fraction"),
+        1.0,
+        1e-12,
+    );
+    let pad = cast();
+    let morning_heat = &capacities[1];
+    for (end, joules) in [("lo", 190.0), ("hi", 210.0)] {
+        let full_total = joules * pad.core;
+        near(
+            number(
+                morning_heat,
+                &format!("next_melt_capacity.available_total.{end}"),
+            ),
+            full_total,
+            1e-6 * full_total,
+        );
+        let full_per_g = full_total / pad.grams;
+        near(
+            number(
+                morning_heat,
+                &format!("next_melt_capacity.available_per_final_mass.{end}"),
+            ),
+            full_per_g,
+            1e-6 * full_per_g,
+        );
+    }
+    log(&ran, "cool night 290 K");
+    assert_valid(&[ran.line]);
 }

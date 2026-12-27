@@ -6,12 +6,65 @@
 use std::collections::BTreeMap;
 
 use fchem_elements::Rational;
+use fchem_formulation::{AmountDecl, RecipeDecl, Role};
 
 use crate::commands::in_full;
 use crate::envelope::{FEWER_DIGITS, Outcome, Refused};
 use crate::json::Value;
 
 pub(crate) const OPTION: &str = "--batch-g";
+
+/// Weighing and latent-heat reports use the programmed feed. Only a `from_index`
+/// command makes that feed depend on a PU balance.
+pub(crate) fn check_feed(recipe: &RecipeDecl) -> Result<(), Refused> {
+    if recipe
+        .slots
+        .iter()
+        .any(|s| s.amount == AmountDecl::FromIndex)
+    {
+        check_dose(recipe)?;
+    }
+    Ok(())
+}
+
+/// A card may retain assays outside the PU model. Apply the same positive-slot
+/// rule as RecipeDecl::bind_pu before showing a dose or an achieved index.
+pub(crate) fn check_dose(recipe: &RecipeDecl) -> Result<(), Refused> {
+    if recipe.target_index.is_none() {
+        return Ok(());
+    }
+    for slot in &recipe.slots {
+        let Some(card) = &slot.card else { continue };
+        // A successful from_index dose has a positive index and active-H balance.
+        if slot.amount == AmountDecl::Exact(Rational::ZERO) {
+            continue;
+        }
+        let role = slot.slot.role();
+        let kind = if role != Role::Isocyanate && card.nco_content().is_some() {
+            "nco_pct"
+        } else if !matches!(role, Role::Water | Role::Isocyanate) {
+            continue;
+        } else if card.oh_number().is_some() {
+            "oh_number"
+        } else if card.acid_number().is_some() {
+            "acid_number"
+        } else if card.equivalent_weight().is_some() {
+            "equivalent_weight"
+        } else {
+            continue;
+        };
+        return Err(Refused::typed(
+            "FCHEM-ID-COMPOSITION-UNCLOSED",
+            format!(
+                "the PU balance cannot account for {kind} on {} slot {:?}",
+                role.name(),
+                slot.name
+            ),
+            "Check the slot and its role. The balance counts NCO on the single isocyanate, water as H2O, and active hydrogen on the other reacting slots. Mixed chemistry needs a model that includes both contributions.",
+        ));
+    }
+    Ok(())
+}
 
 /// The batch size that stands after the option.
 pub(crate) fn size(grams: &str) -> Result<Rational, Refused> {

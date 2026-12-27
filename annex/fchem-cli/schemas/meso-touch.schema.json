@@ -12,7 +12,21 @@
     "properties": {
      "code": {
       "enum": [
-       "FCHEM-IO-SCHEMA-INVALID", "FCHEM-NUM-OVERFLOW", "FCHEM-RUNG-OUT-OF-DOMAIN", "FCHEM-SUB-INTERNAL",
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY",
+       "FCHEM-DATA-COMPOSITION-ENCLOSURE",
+       "FCHEM-DUR-SERVICE-LIFE",
+       "FCHEM-ID-COMPOSITION-UNCLOSED",
+       "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-NONFINITE",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-BASELINE-UNSTATED",
+       "FCHEM-PROT-EXTRACT-UNDEFINED",
+       "FCHEM-PROT-MASS-MISSING",
+       "FCHEM-PROT-OVERLAP",
+       "FCHEM-PROT-TAIL-UNBOUNDED",
+       "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-SUB-INTERNAL",
        "FCHEM-WK-BUDGET"
       ]
      }
@@ -66,6 +80,59 @@
         }
        },
        "source": {"type": "string"},
+       "scan": {
+        "description": "One whole-coupon scenario. Heat per current gram uses the specified gain and mass. The two shares include the ramp area below the indicated temperatures. Available heat is their difference times the heat of the whole layer.",
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+         "input_blake3", "origin", "specimen", "capsule_state", "cycle_index", "scan_id", "history",
+         "scan_rate_k_min", "window_k", "gain", "gain_support", "mass_mg", "mass_basis", "mass_support_mg",
+         "sign_convention", "baseline_method", "reduction_source", "gain_mode", "gain_source", "recorded_mass_source",
+         "original_mass_mg", "heat_j_g_current", "start_share", "skin_share", "available_kj_m2",
+         "assumption", "source_documents_verified"
+        ],
+        "properties": {
+         "input_blake3": {"type": "string", "pattern": "^b3:[0-9a-f]{64}$"},
+         "origin": {"enum": ["synthetic", "instrument"]},
+         "specimen": {"type": "string", "minLength": 1},
+         "capsule_state": {"type": "string", "minLength": 1},
+         "cycle_index": {"type": "integer", "minimum": 0},
+         "scan_id": {"type": "string", "minLength": 1},
+         "history": {"type": "string", "minLength": 1},
+         "scan_rate_k_min": {"type": "string"},
+         "window_k": {"type":"object","required":["lo","hi"],"properties":{"lo":{"type":"string"},"hi":{"type":"string"}},"additionalProperties":false},
+         "sign_convention": {"enum": ["endotherm-positive", "exotherm-positive"]},
+         "baseline_method": {"type": "string", "minLength": 1},
+         "reduction_source": {"type": "string", "minLength": 1},
+         "gain_mode": {"enum": ["shared", "per_scan"]},
+         "gain_source": {"type": "string", "minLength": 1},
+         "recorded_mass_source": {"type": "string", "minLength": 1},
+         "gain": {"type": "string"},
+         "gain_support": {"type":"object","required":["lo","hi"],"properties":{"lo":{"type":"string"},"hi":{"type":"string"}},"additionalProperties":false},
+         "mass_mg": {"type": "string"},
+         "mass_basis": {"enum": ["original", "remaining", "assumed"]},
+         "mass_support_mg": {"anyOf": [{"type":"null"}, {"type":"object","required":["lo","hi"],"properties":{"lo":{"type":"string"},"hi":{"type":"string"}},"additionalProperties":false}]},
+         "original_mass_mg": {"type":"object","required":["lo","hi"],"properties":{"lo":{"type":"string"},"hi":{"type":"string"}},"additionalProperties":false},
+         "heat_j_g_current": {"type": "string"},
+         "start_share": {"type": "number", "minimum": 0, "maximum": 1},
+         "skin_share": {"type": "number", "minimum": 0, "maximum": 1},
+         "available_kj_m2": {"type": "number", "minimum": 0},
+         "assumption": {"const": "instantaneous heating"},
+         "source_documents_verified": {"const": false}
+        },
+        "if": {"type": "object", "properties": {"mass_basis": {"const": "assumed"}}},
+        "then": {
+         "type": "object",
+         "properties": {"mass_support_mg": {"type": "null"}, "cycle_index": {"type": "integer", "minimum": 1}}
+        },
+        "else": {
+         "type": "object",
+         "properties": {"mass_support_mg": {"type": "object"}},
+         "if": {"type": "object", "properties": {"cycle_index": {"const": 0}}},
+         "then": {"type": "object", "properties": {"mass_basis": {"const": "original"}}},
+         "else": {"type": "object", "properties": {"mass_basis": {"const": "remaining"}}}
+        }
+       },
        "after": {
         "description": "One record for each length of the contact, in the order of the question. The heat counts from the first touch. Heat flow and surface temperature are means over the last tenth of the time. The errors are those of the calculation only. The one of the heat holds for both heats.",
         "type": "array",
@@ -83,6 +150,9 @@
           "numerical_error_kj_m2": {"type": "number"},
           "if_nothing_melted_kj_m2": {"type": "number"},
           "melted_share": {"type": "number", "minimum": 0, "maximum": 1},
+          "if_no_scan_kj_m2": {"type": "number", "minimum": 0},
+          "scan_heat_share": {"type": "number", "minimum": 0, "maximum": 1},
+          "scan_uptake_kj_m2": {"type": "number", "minimum": 0},
           "heat_flow_w_m2": {"type": "number"},
           "heat_flow_error_w_m2": {"type": "number", "minimum": 0},
           "surface_c": {"type": "number"},
@@ -96,6 +166,199 @@
         "type": "number"
        },
        "limitations": {"type": "array", "items": {"type": "string"}}
+      },
+      "if": {"type": "object", "required": ["scan"]},
+      "then": {
+       "type": "object",
+       "properties": {
+        "layer": {
+         "type": "object",
+         "properties": {
+          "pcm_share": false, "melting_onset_c": false, "melting_end_c": false, "fusion_heat_j_g": false
+         }
+        },
+        "after": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "required": ["if_no_scan_kj_m2", "scan_heat_share", "scan_uptake_kj_m2"],
+          "properties": {"melted_share": false, "if_nothing_melted_kj_m2": false}
+         }
+        }
+       }
+      },
+      "else": {
+       "type": "object",
+       "if": {"type": "object", "properties": {"layer": {"type": "object", "required": ["pcm_share"]}}},
+       "then": {
+        "type": "object",
+        "properties": {
+         "layer": {"type": "object", "required": ["melting_onset_c", "melting_end_c", "fusion_heat_j_g"]},
+         "after": {
+          "type": "array",
+          "items": {"type": "object", "required": ["melted_share", "if_nothing_melted_kj_m2"]}
+         }
+        }
+       },
+       "else": {
+        "type": "object",
+        "properties": {
+         "layer": {
+          "type": "object",
+          "properties": {"melting_onset_c": false, "melting_end_c": false, "fusion_heat_j_g": false}
+         },
+         "after": {
+          "type": "array",
+          "items": {"type": "object", "properties": {"melted_share": false, "if_nothing_melted_kj_m2": false}}
+         }
+        }
+       },
+       "properties": {
+        "after": {
+         "type": "array",
+         "items": {
+          "type": "object",
+          "properties": {"scan_heat_share": false, "scan_uptake_kj_m2": false, "if_no_scan_kj_m2": false}
+         }
+        }
+       }
+      }
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "model", "colour", "admitted", "layer", "contact", "source", "pair", "after", "most_kj_m2", "limitations"],
+      "properties": {
+       "schema": {"const": "fchem.meso-touch-pair.v1"},
+       "model": {"const": "ideal binary core, one layer, explicit enthalpy steps"},
+       "colour": {"const": "Estimated"},
+       "admitted": {"const": false},
+       "layer": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["thickness_mm", "conductivity_w_m_k", "density_kg_m3", "heat_capacity_j_g_k"],
+        "properties": {
+         "thickness_mm": {"type": "number", "exclusiveMinimum": 0},
+         "conductivity_w_m_k": {"type": "number", "exclusiveMinimum": 0},
+         "density_kg_m3": {"type": "number", "exclusiveMinimum": 0},
+         "heat_capacity_j_g_k": {"type": "number", "exclusiveMinimum": 0}
+        }
+       },
+       "contact": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["start_c", "skin_c", "resistance_m2_k_w"],
+        "properties": {"start_c": {"type": "number"}, "skin_c": {"type": "number"}, "resistance_m2_k_w": {"type": "number", "minimum": 0}}
+       },
+       "source": {"type": "string", "minLength": 1},
+       "pair": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["first", "second", "first_share", "core_mass_share", "fusion_capacity_kj_m2", "pooled", "separate"],
+        "properties": {
+         "first": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "g_mol", "melting_k", "fusion_j_g"],
+          "properties": {
+           "name": {"type": "string", "minLength": 1},
+           "g_mol": {"type": "string", "minLength": 1, "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"},
+           "melting_k": {"type": "string", "minLength": 1, "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"},
+           "fusion_j_g": {"type": "string", "minLength": 1, "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"}
+          }
+         },
+         "second": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "g_mol", "melting_k", "fusion_j_g"],
+          "properties": {
+           "name": {"type": "string", "minLength": 1},
+           "g_mol": {"type": "string", "minLength": 1, "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"},
+           "melting_k": {"type": "string", "minLength": 1, "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"},
+           "fusion_j_g": {"type": "string", "minLength": 1, "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"}
+          }
+         },
+         "first_share": {"type": "string", "minLength": 1, "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"},
+         "core_mass_share": {"type": "string", "minLength": 1, "pattern": "^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"},
+         "fusion_capacity_kj_m2": {"type": "number", "minimum": 0},
+         "pooled": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["start_share", "skin_share", "available_kj_m2"],
+          "properties": {
+           "start_share": {"type": "number", "minimum": 0, "maximum": 1},
+           "skin_share": {"type": "number", "minimum": 0, "maximum": 1},
+           "available_kj_m2": {"type": "number", "minimum": 0}
+          }
+         },
+         "separate": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["start_share", "skin_share", "available_kj_m2"],
+          "properties": {
+           "start_share": {"type": "number", "minimum": 0, "maximum": 1},
+           "skin_share": {"type": "number", "minimum": 0, "maximum": 1},
+           "available_kj_m2": {"type": "number", "minimum": 0}
+          }
+         }
+        }
+       },
+       "after": {
+        "description": "One comparison per dwell. Positive gain means more heat entered the pooled layer. Each flow and surface temperature is a mean over the last tenth.",
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 12,
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": ["seconds", "pooled", "separate", "gain_kj_m2", "gain_error_kj_m2", "grid_comparison"],
+         "properties": {
+          "seconds": {"type": "number", "minimum": 0.1, "maximum": 604800},
+          "pooled": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": ["heat_kj_m2", "numerical_error_kj_m2", "fusion_heat_share", "fusion_uptake_kj_m2", "heat_flow_w_m2", "heat_flow_error_w_m2", "surface_c", "surface_error_c", "cells"],
+           "properties": {
+            "heat_kj_m2": {"type": "number", "minimum": 0},
+            "numerical_error_kj_m2": {"type": "number", "minimum": 0},
+            "fusion_heat_share": {"type": "number", "minimum": 0, "maximum": 1},
+            "fusion_uptake_kj_m2": {"type": "number", "minimum": 0},
+            "heat_flow_w_m2": {"type": "number"},
+            "heat_flow_error_w_m2": {"type": "number", "minimum": 0},
+            "surface_c": {"type": "number"},
+            "surface_error_c": {"type": "number", "minimum": 0},
+            "cells": {"type": "integer", "minimum": 1, "maximum": 1024}
+           }
+          },
+          "separate": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": ["heat_kj_m2", "numerical_error_kj_m2", "fusion_heat_share", "fusion_uptake_kj_m2", "heat_flow_w_m2", "heat_flow_error_w_m2", "surface_c", "surface_error_c", "cells"],
+           "properties": {
+            "heat_kj_m2": {"type": "number", "minimum": 0},
+            "numerical_error_kj_m2": {"type": "number", "minimum": 0},
+            "fusion_heat_share": {"type": "number", "minimum": 0, "maximum": 1},
+            "fusion_uptake_kj_m2": {"type": "number", "minimum": 0},
+            "heat_flow_w_m2": {"type": "number"},
+            "heat_flow_error_w_m2": {"type": "number", "minimum": 0},
+            "surface_c": {"type": "number"},
+            "surface_error_c": {"type": "number", "minimum": 0},
+            "cells": {"type": "integer", "minimum": 1, "maximum": 1024}
+           }
+          },
+          "gain_kj_m2": {"type": "number"},
+          "gain_error_kj_m2": {"type": "number", "minimum": 0},
+          "grid_comparison": {"enum": ["pooled-higher", "separate-higher", "unresolved"]}
+         }
+        }
+       },
+       "most_kj_m2": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["pooled", "separate"],
+        "properties": {"pooled": {"type": "number", "minimum": 0}, "separate": {"type": "number", "minimum": 0}}
+       },
+       "limitations": {"type": "array", "items": {"type": "string", "minLength": 1}, "minItems": 1}
       }
      }
     ]

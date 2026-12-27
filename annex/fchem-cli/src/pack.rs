@@ -88,6 +88,12 @@ pub(crate) fn options<'a, const N: usize>(
         let value = args.next().ok_or_else(|| {
             Refused::usage(format!("{arg} needs a value"), "Run the verb with --help.")
         })?;
+        if arg == "--date" && value.starts_with("--") {
+            return Err(Refused::usage(
+                format!("--date needs a date before {value}"),
+                "Write --date YYYY-MM-DD.",
+            ));
+        }
         if slot.replace(value).is_some() {
             return Err(Refused::usage(
                 format!("{arg} is given twice"),

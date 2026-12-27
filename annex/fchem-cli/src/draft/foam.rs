@@ -33,7 +33,7 @@ pub(super) fn text(asked: &Asked, batch: &Batch) -> Result<String, Refused> {
         .map_err(refused)?;
     let (slot, _) = FoamComposition::from_batch(&gas).map_err(refused)?;
     let capsules = slot
-        .map(|slot| Capsules::of(asked.file, batch, slot))
+        .map(|slot| Capsules::of(asked, batch, slot))
         .transpose()?;
     let co2 = span(gas.escaped_co2_mass_g())?;
     let mut out = String::new();
@@ -81,7 +81,7 @@ fn rise<'a>(file: &str, batch: &'a Batch) -> Result<(usize, &'a str), Refused> {
 }
 
 impl Capsules {
-    fn of(file: &str, batch: &Batch, slot: &str) -> Result<Self, Refused> {
+    fn of(asked: &Asked, batch: &Batch, slot: &str) -> Result<Self, Refused> {
         let held = batch.bound.formulation().slots().get(slot);
         let share = batch.declared.core_fractions.get(slot);
         let (Some(held), Some(share)) = (held, share) else {
@@ -92,7 +92,7 @@ impl Capsules {
         Ok(Self {
             slot: slot.to_owned(),
             id: held.ingredient().id().display(),
-            core: core(file, &batch.text, slot)?,
+            core: core(asked, &batch.text, slot)?,
             range,
             share: share.input().nominal().or(only),
         })
@@ -115,8 +115,8 @@ fn word<'a>(table: &'a BTreeMap<String, Value>, key: &str) -> Option<&'a str> {
 
 /// The core of the capsules in the words of a scan. A recipe that has been read keeps only the id of the core, so this looks
 /// into the file once more.
-fn core(file: &str, text: &str, slot: &str) -> Result<String, Refused> {
-    let root = toml::parse(text).map_err(|refusal| of_recipe(file, &refusal))?;
+fn core(asked: &Asked, text: &str, slot: &str) -> Result<String, Refused> {
+    let root = toml::parse(text).map_err(|refusal| of_recipe(asked.file, &refusal))?;
     let lines = match root.get("slot") {
         Some(Value::Array(lines)) => &lines[..],
         _ => &[],
@@ -129,7 +129,7 @@ fn core(file: &str, text: &str, slot: &str) -> Result<String, Refused> {
             let all = table(root.get("subassembly")?)?;
             table(all.get(word(line, "subassembly")?)?)?.get("core")
         })
-        .ok_or_else(|| Refused::internal(format!("{slot:?} has no core in {file}")))?;
+        .ok_or_else(|| Refused::internal(format!("{slot:?} has no core in {}", asked.file)))?;
     let core = match core {
         Value::Table(core) => core,
         Value::Str(id) if id.starts_with("fchem:polymer:") => {
@@ -157,7 +157,11 @@ fn core(file: &str, text: &str, slot: &str) -> Result<String, Refused> {
     };
     let said = |key: &str| word(core, key).unwrap_or_default();
     let digest = said("spec").trim_start_matches("blake3:");
-    let words = [supplier, grade, said("spec_revision"), digest, said("tier")].map(quoted);
+    let values = [supplier, grade, said("spec_revision"), digest, said("tier")];
+    for value in values {
+        asked.check_word("core value", value)?;
+    }
+    let words = values.map(quoted);
     Ok(format!("grade {}", words.join(" ")))
 }
 

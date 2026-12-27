@@ -1,0 +1,92 @@
+# Two weighed foam pads with the same reference scans. All inputs and readings are synthetic.
+# From the repository root, run fchem --args docs/examples/counted-pad.args
+# Pass the JSON response to docs/delivery/BD-554/exposure.py duty with counted/reheat.json.
+# See docs/implementation/RECIPE_COUPLED_RECHARGE.md for the assumptions and work limits.
+
+meso foam-coupled-recharge
+
+# Bind cycle 2 to the capsules in the weighed recipe. Cooling and melting have separate heats.
+--population-binding mpcm fchem:ingredient:54ec90cb7f71cc39dd1fc5869330aa62bf041288c2693ed558b88a853637c3d0 2
+  'SYNTHETIC excised foam after complete initial remelt'
+  'SYNTHETIC transfer of the same full-transition melting reference to both classes and recharge cycle 2; no acquired evidence'
+--crystallization-transfer
+  'SYNTHETIC full crystallization heat applies to the declared sub-melting history and cycle; no acquired evidence'
+--specific-sensible-capacity 8 12 illustrative 'SYNTHETIC whole final article sensible specific capacity range'
+--sensible-capacity-assumption
+  'SYNTHETIC constant sensible capacity of core shell matrix and retained gas over the complete temperature domain'
+--crystallization-dsc J/g-core 90 110
+  'SYNTHETIC independent crystallization DSC API fixture; no acquired observation'
+  'synthetic crystallization scan 2' cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd T-QUARANTINE
+  crystallization 5 2 'SYNTHETIC full cooling reference' molecule CCCCCCCCCCCCCCCCCC
+--melting-share large 1/4
+--melting-share small 3/4
+
+# The initially melted pad starts at one temperature. Cooling stays below the melting onset.
+--initial-state fully-remelted
+--growth per-class
+--initial-temperature-k 295 295 illustrative 'SYNTHETIC initial common temperature'
+--temperature-domain 280 320
+--melting-onset-k 330 330 illustrative 'SYNTHETIC sub-melting validity'
+--relaxation-ratio 0.001 0.001 illustrative 'SYNTHETIC actual-boundary relaxation'
+--relaxation-limit 0.01
+--thermal-assumption
+  'SYNTHETIC one common temperature, fixed sensible capacity, no internal resistance or remelting'
+--energy-allocation 'SYNTHETIC equal exotherm shares; separate melting shares explicitly declared'
+--controls 4 0.000001 0.000001 0.0000001 0.00001 20000000
+
+# The two radii share a reference hazard. Each class has its own time to finish growing.
+--class large 1/2 0.000005 0.000005 illustrative 'SYNTHETIC radius'
+  'SYNTHETIC same core and shell, no damage, fixed population'
+--class-growth large linear 90 90 illustrative 'SYNTHETIC constant finite growth' 280 320
+--hazard large 0.000005 295 295 illustrative 'SYNTHETIC reference temperature' 1 1 illustrative
+  'SYNTHETIC exponential sensitivity' 280 320 0.000001 0.000005 'SYNTHETIC declared temperature law'
+--volume-rate large 1/60 1/60 illustrative 'SYNTHETIC volume-scaled reference hazard'
+--surface-rate large 0 0 illustrative 'SYNTHETIC absent surface rate'
+--nucleant-rate large 0 0 illustrative 'SYNTHETIC absent nucleant rate'
+--class small 1/2 0.000001 0.000001 illustrative 'SYNTHETIC radius'
+  'SYNTHETIC same core and shell, no damage, fixed population'
+--class-growth small linear 120 120 illustrative 'SYNTHETIC constant finite growth' 280 320
+--hazard small 0.000005 295 295 illustrative 'SYNTHETIC reference temperature' 1 1 illustrative
+  'SYNTHETIC exponential sensitivity' 280 320 0.000001 0.000005 'SYNTHETIC declared temperature law'
+--volume-rate small 1/60 1/60 illustrative 'SYNTHETIC volume-scaled reference hazard'
+--surface-rate small 0 0 illustrative 'SYNTHETIC absent surface rate'
+--nucleant-rate small 0 0 illustrative 'SYNTHETIC absent nucleant rate'
+
+# Stage durations in seconds, bath temperatures in K and conductances in W/K.
+# Change both 60 values on the cooled line to 240, 900 or 1800 to extend just that stage.
+--stage adiabatic 60 60 illustrative 'SYNTHETIC duration' 295 295 illustrative 'SYNTHETIC bath' 0 0 illustrative
+  'SYNTHETIC bath conductance'
+--stage cooled 60 60 illustrative 'SYNTHETIC duration' 290 290 illustrative 'SYNTHETIC bath' 1 1 illustrative
+  'SYNTHETIC bath conductance'
+
+# The 50 g observation occurs once. The 75 g observation occurs three times.
+# Each balance point gives scale, offset, indicated final mass, core share, cooling heat, specific heat and label.
+--empirical 'synthetic "count"'
+
+--count 1
+--balance-point 1 0 50 0.85 100 10 a
+--feed-reading polyol_a 10
+--feed-reading polyol_b 10
+--feed-reading water 10
+--feed-reading deoa 10
+--feed-reading surfactant 10
+--feed-reading catalysts 10
+--feed-reading pmdi 10
+--feed-reading mpcm 10
+
+--count 3
+--balance-point 1.5 0 50 0.85 100 8 b
+--feed-reading polyol_a 10
+--feed-reading polyol_b 10
+--feed-reading water 10
+--feed-reading deoa 10
+--feed-reading surfactant 10
+--feed-reading catalysts 10
+--feed-reading pmdi 10
+--feed-reading mpcm 11
+
+# Check the same recipe and balance support for both observations.
+--weighed-article crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml
+  docs/examples/recipe_coupled_weighing.toml
+--check-command
+--check-co2

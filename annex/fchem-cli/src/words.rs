@@ -12,16 +12,60 @@ use std::path::Path;
 
 use crate::envelope::Refused;
 use crate::json::Value;
-use crate::sources::{read_file, unread};
+use crate::sources::{MAX_FILES_BYTES, read_file, unread};
 
 const FLAG: &str = "--args";
 const END: &str = "--";
 
 /// The command line with the words of every named file in it. After `--` nothing is an option of `fchem`.
 pub(crate) fn expand(args: &[String]) -> Result<Vec<String>, Refused> {
+    expand_with(args, MAX_FILES_BYTES, |name| read_file(Path::new(name)))
+}
+
+/// When expansion fails we still need the requested output format. Treat an unread
+/// `--args FILE` as one opaque word so its file name cannot become a formatting flag.
+/// In an expanded command the only remaining `--args` words follow a literal `--`.
+pub(crate) fn for_refusal(args: &[String]) -> impl Iterator<Item = &String> {
+    let mut args = args.iter();
+    let mut options = true;
+    std::iter::from_fn(move || {
+        let word = args.next()?;
+        if options && word == FLAG {
+            let _ = args.next();
+        }
+        options &= word != END;
+        Some(word)
+    })
+}
+
+fn args_too_large() -> Refused {
+    Refused::resource(
+        "FCHEM-WK-BUDGET",
+        format!(
+            "the --args files are larger than {} MiB together",
+            MAX_FILES_BYTES >> 20
+        ),
+        "Name fewer or smaller --args files.",
+    )
+}
+
+fn charge(held: u64, bytes: usize, limit: u64) -> Result<u64, Refused> {
+    u64::try_from(bytes)
+        .ok()
+        .and_then(|size| held.checked_add(size))
+        .filter(|&total| total <= limit)
+        .ok_or_else(args_too_large)
+}
+
+fn expand_with(
+    args: &[String],
+    limit: u64,
+    mut read: impl FnMut(&str) -> std::io::Result<Vec<u8>>,
+) -> Result<Vec<String>, Refused> {
     let mut out = Vec::with_capacity(args.len());
     let mut args = args.iter();
     let mut options = true;
+    let mut held = 0;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             FLAG if options => {
@@ -31,7 +75,15 @@ pub(crate) fn expand(args: &[String]) -> Result<Vec<String>, Refused> {
                         "Name a file that holds the command, such as --args question.args.",
                     )
                 })?;
-                let words = from_file(name)?;
+                let bytes = read(name).map_err(|e| {
+                    unread(
+                        name,
+                        &e,
+                        "Name a text file that holds the command. Its path starts at the current folder.",
+                    )
+                })?;
+                held = charge(held, bytes.len(), limit)?;
+                let words = from_bytes(name, bytes)?;
                 options = !words.iter().any(|word| word == END);
                 out.extend(words);
             }
@@ -44,14 +96,7 @@ pub(crate) fn expand(args: &[String]) -> Result<Vec<String>, Refused> {
     Ok(out)
 }
 
-fn from_file(name: &str) -> Result<Vec<String>, Refused> {
-    let bytes = read_file(Path::new(name)).map_err(|e| {
-        unread(
-            name,
-            &e,
-            "Name a text file that holds the command. Its path starts at the current folder.",
-        )
-    })?;
+fn from_bytes(name: &str, bytes: Vec<u8>) -> Result<Vec<String>, Refused> {
     let text = String::from_utf8(bytes)
         .map_err(|_| Refused::usage(format!("{name} is not UTF-8 text"), "Save it as UTF-8."))?;
     // `fchem draft ... > FILE` leaves its refusal in the file, and the screen stays empty.
@@ -202,7 +247,11 @@ fn words(text: &str) -> Result<Vec<Word>, Fault> {
 
 #[cfg(test)]
 mod tests {
-    use super::{open_places, words};
+    use super::{charge, expand_with, open_places, words};
+
+    fn list(items: &[&str]) -> Vec<String> {
+        items.iter().map(|&word| word.to_owned()).collect()
+    }
 
     fn plain(text: &str) -> Vec<String> {
         let Ok(found) = words(text) else {
@@ -272,6 +321,41 @@ mod tests {
                 at == line && what.starts_with(about),
                 "{text:?}: line {at}, {what}"
             );
+        }
+    }
+
+    #[test]
+    fn aggregate_args_budget_counts_raw_bytes_and_repeated_names_before_parsing() {
+        let read = |name: &str| match name {
+            "part" => Ok(b"# test\nH2O\n".to_vec()), // 11 raw bytes, including the comment
+            "bad" => Ok(vec![0xff]),
+            "end" => Ok(b"--".to_vec()),
+            other => panic!("unexpected read of {other}"),
+        };
+        let repeated = list(&["formula", "parse", "--args", "part", "--args", "part"]);
+        assert_eq!(
+            expand_with(&repeated, 22, read).unwrap(),
+            list(&["formula", "parse", "H2O", "H2O"])
+        );
+        let malformed = list(&["--args", "part", "--args", "bad"]);
+        for refusal in [
+            charge(u64::MAX, 1, u64::MAX).unwrap_err(),
+            expand_with(&repeated, 21, read).unwrap_err(),
+            expand_with(&malformed, 11, read).unwrap_err(),
+        ] {
+            assert_eq!(refusal.exit, 3);
+            assert_eq!(refusal.code, "FCHEM-WK-BUDGET");
+            assert!(refusal.what.contains("48 MiB"));
+        }
+        let malformed = expand_with(&malformed, 12, read).unwrap_err();
+        assert_eq!(malformed.exit, 1);
+        assert!(malformed.what.contains("is not UTF-8 text"));
+
+        // Both a literal and an expanded delimiter stop further file reads.
+        let literal = list(&["--", "--args", "unreached"]);
+        let expanded = list(&["--args", "end", "--args", "unreached"]);
+        for args in [&literal, &expanded] {
+            assert_eq!(expand_with(args, 2, read).unwrap(), literal);
         }
     }
 }

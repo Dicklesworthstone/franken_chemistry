@@ -943,3 +943,151 @@ fn a_command_without_its_options_names_the_draft() {
     }
     assert_valid(&lines);
 }
+
+#[test]
+fn a_draft_keeps_the_named_recipe_when_run_from_the_same_directory() {
+    let root =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("draft-path-{}", std::process::id()));
+    let mut results = Vec::new();
+    for (verb, recipe) in [
+        (["migrate", "recipe"], soft(GRAMS)),
+        (["meso", "foam"], foam::pad()),
+    ] {
+        let refused = fchem(&["draft", verb[0], verb[1], "bad\npath.toml"]);
+        assert_eq!((refused.exit, refused.code()), (1, USAGE));
+        assert!(refused.text("refusal.what").unwrap().contains("line break"));
+        results.push(refused.line);
+
+        let dir = root.join(verb[1]);
+        std::fs::create_dir_all(&dir).unwrap();
+        let run = |args: &[&str]| {
+            // No input is piped. Reading "-" as stdin would give the command an empty recipe.
+            let out = Command::new(env!("CARGO_BIN_EXE_fchem"))
+                .current_dir(&dir)
+                .args(args)
+                .output()
+                .unwrap();
+            let text = String::from_utf8(out.stdout).unwrap();
+            assert!(out.status.success(), "{args:?}: {text}");
+            text
+        };
+        let coating = (verb[0] == "migrate").then(|| Coating::soft(&dir));
+        let unusual = if cfg!(windows) { "A B" } else { "?" };
+        for (index, name) in ["-", "Mia's #1.toml", unusual].into_iter().enumerate() {
+            write(&dir, name, &recipe);
+            let mut args = vec!["draft", verb[0], verb[1], name];
+            if coating.is_none() {
+                args.extend(["--batch-g", "900"]);
+            }
+            let text = run(&args);
+            let completed = match &coating {
+                Some(example) => example.fill(&text),
+                None => foam::fill(&text, None),
+            };
+            let file = format!("{index}.args");
+            write(&dir, &file, completed);
+            let out = run(&["--args", &file, "--format", "json"]);
+            let reply = Value::parse(out.trim_end()).unwrap();
+            let argv = reply
+                .at("replay_handle.argv")
+                .and_then(Value::as_array)
+                .unwrap();
+            let expected = if name == "-" { "./-" } else { name };
+            assert!(
+                argv.windows(2).any(|pair| {
+                    pair[0].as_str() == Some("--recipe") && pair[1].as_str() == Some(expected)
+                }),
+                "{name:?}: {argv:?}"
+            );
+            results.push(out);
+        }
+    }
+    assert_valid(&results);
+}
+
+#[test]
+fn draft_refuses_reserved_and_control_slot_or_core_values_and_keeps_prefix_names() {
+    let dir =
+        Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("draft-words-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let core_smiles = "core = { smiles = \"CCCCCCCCCCCCCCCCCC\" }";
+    let grade = |supplier: &str, grade: &str, rev: &str| {
+        format!(
+            "core = {{ supplier = \"{supplier}\", grade = \"{grade}\", spec = \"blake3:0cf8316dfd439527d814d912faf6d612ceb7ea522d12b9eb7864fb21b5cee519\", spec_revision = \"{rev}\", tier = \"T-OPEN\" }}"
+        )
+    };
+    let mut lines = Vec::new();
+    for bad in ["--", "--args", "--quiet", "--schema", "--recipe"] {
+        let body = soft(GRAMS).replace("name = \"slip?\"", &format!("name = \"{bad}\""));
+        let file = write(&dir, "bad-slot.toml", body);
+        let ran = fchem(&["draft", "migrate", "recipe", &file]);
+        assert_eq!((ran.exit, ran.code()), (1, USAGE), "{bad}: {}", ran.line);
+        assert!(
+            ran.text("refusal.what")
+                .unwrap()
+                .contains("reserved fchem flag")
+        );
+        lines.push(ran.line);
+    }
+    for (verb, sup, grd, rev, expected) in [
+        ("foam", "Acme\\nCo", "W", "r1", "line break"),
+        ("foam", "Co", "--quiet", "r1", "reserved fchem flag"),
+        ("foam", "Co", "--recipe", "r1", "reserved fchem flag"),
+        ("foam", "Co", "W", "r\\n1", "line break"),
+        (
+            "foam-coupled-recharge",
+            "Co",
+            "--weighed-article",
+            "r1",
+            "reserved fchem flag",
+        ),
+    ] {
+        let body = foam::pad().replace(core_smiles, &grade(sup, grd, rev));
+        let file = write(&dir, "bad-core.toml", body);
+        let ran = fchem(&["draft", "meso", verb, &file, "--batch-g", "900"]);
+        assert_eq!(
+            (ran.exit, ran.code()),
+            (1, USAGE),
+            "{verb} {sup}/{grd}/{rev}: {}",
+            ran.line
+        );
+        let what = ran.text("refusal.what").unwrap();
+        assert!(what.contains(expected), "{verb}: {what}");
+        if expected == "line break" {
+            assert!(!what.contains("reserved fchem flag"), "{verb}: {what}");
+        }
+        lines.push(ran.line);
+    }
+    // `--weighed-article` is a file flag only for `foam-coupled-recharge`, not for `meso foam`.
+    let ok = foam::pad()
+        .replace("name = \"silicone\"", "name = \"--weighed-article\"")
+        .replace(core_smiles, &grade("--quiet-x", "--weighed-article", "r1"));
+    let ok_file = write(&dir, "ok.toml", ok);
+    let refused_night = fchem(&[
+        "draft",
+        "meso",
+        "foam-coupled-recharge",
+        &ok_file,
+        "--batch-g",
+        "900",
+    ]);
+    assert_eq!(
+        (refused_night.exit, refused_night.code()),
+        (1, USAGE),
+        "{}",
+        refused_night.line
+    );
+    assert!(
+        refused_night
+            .text("refusal.what")
+            .unwrap()
+            .contains("reserved fchem flag")
+    );
+    lines.push(refused_night.line);
+
+    let text = draft(&["meso", "foam", &ok_file, "--batch-g", "900"]);
+    let ran = fchem(&["--args", &write(&dir, "ok.args", foam::fill(&text, None))]);
+    assert_eq!(ran.exit, 0, "{}", ran.line);
+    lines.push(ran.line);
+    assert_valid(&lines);
+}

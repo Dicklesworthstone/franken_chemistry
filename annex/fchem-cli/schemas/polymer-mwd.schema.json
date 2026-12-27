@@ -1,0 +1,206 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/polymer-mwd.schema.json",
+ "title": "fchem polymer mwd",
+ "type": "object",
+ "properties": {"command":{"const":["polymer","mwd"]}},
+ "if": {"properties":{"claim_class":{"const":"Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-IO-MWD-INVALID",
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf":[{"type":"null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema":{"const":"fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": ["schema","ok","basis","calibration","slices","mn","mw","dispersity","unit"],
+      "properties": {
+       "schema": {"const":"fchem.mwd.v1"},
+       "ok": {"const":true},
+       "basis": {"enum":["number","weight"]},
+       "calibration": {"type":"string","minLength":1},
+       "slices": {"type":"integer","minimum":1},
+       "mn": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+         "hi": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"}
+        },
+        "additionalProperties": false
+       },
+       "mw": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+         "hi": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"}
+        },
+        "additionalProperties": false
+       },
+       "dispersity": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+         "hi": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"}
+        },
+        "additionalProperties": false
+       },
+       "unit": {"const":"g/mol"},
+       "below": {
+        "type": "object",
+        "required": ["cutoff_g_mol","number_fraction","mass_fraction"],
+        "properties": {
+         "cutoff_g_mol": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+         "number_fraction": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+         "mass_fraction": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"}
+        },
+        "additionalProperties": false
+       },
+       "comparison": {
+        "type": "object",
+        "required": ["second","number","mass"],
+        "properties": {
+         "second": {
+          "type": "object",
+          "required": ["basis","calibration","slices","mn","mw","dispersity","unit"],
+          "properties": {
+           "basis": {"enum":["number","weight"]},
+           "calibration": {"type":"string","minLength":1},
+           "slices": {"type":"integer","minimum":1},
+           "mn": {
+            "type": "object",
+            "required": ["lo","hi"],
+            "properties": {
+             "lo": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "hi": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"}
+            },
+            "additionalProperties": false
+           },
+           "mw": {
+            "type": "object",
+            "required": ["lo","hi"],
+            "properties": {
+             "lo": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "hi": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"}
+            },
+            "additionalProperties": false
+           },
+           "dispersity": {
+            "type": "object",
+            "required": ["lo","hi"],
+            "properties": {
+             "lo": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "hi": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"}
+            },
+            "additionalProperties": false
+           },
+           "unit": {"const":"g/mol"},
+           "below": {
+            "type": "object",
+            "required": ["cutoff_g_mol","number_fraction","mass_fraction"],
+            "properties": {
+             "cutoff_g_mol": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "number_fraction": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "mass_fraction": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"}
+            },
+            "additionalProperties": false
+           }
+          },
+          "additionalProperties": false
+         },
+         "number": {
+          "type": "object",
+          "required": ["order"],
+          "properties": {
+           "order": {"enum":["equal","first_never_lower","second_never_lower","crosses"]},
+           "first_leads": {
+            "type": "object",
+            "required": ["cutoff_g_mol","first_fraction","second_fraction","gap"],
+            "properties": {
+             "cutoff_g_mol": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "first_fraction": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "second_fraction": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "gap": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"}
+            },
+            "additionalProperties": false
+           },
+           "second_leads": {
+            "type": "object",
+            "required": ["cutoff_g_mol","first_fraction","second_fraction","gap"],
+            "properties": {
+             "cutoff_g_mol": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "first_fraction": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "second_fraction": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "gap": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"}
+            },
+            "additionalProperties": false
+           }
+          },
+          "additionalProperties": false
+         },
+         "mass": {
+          "type": "object",
+          "required": ["order"],
+          "properties": {
+           "order": {"enum":["equal","first_never_lower","second_never_lower","crosses"]},
+           "first_leads": {
+            "type": "object",
+            "required": ["cutoff_g_mol","first_fraction","second_fraction","gap"],
+            "properties": {
+             "cutoff_g_mol": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "first_fraction": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "second_fraction": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "gap": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"}
+            },
+            "additionalProperties": false
+           },
+           "second_leads": {
+            "type": "object",
+            "required": ["cutoff_g_mol","first_fraction","second_fraction","gap"],
+            "properties": {
+             "cutoff_g_mol": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "first_fraction": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "second_fraction": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"},
+             "gap": {"type":"string","pattern":"^[0-9]+(/[1-9][0-9]*)?$"}
+            },
+            "additionalProperties": false
+           }
+          },
+          "additionalProperties": false
+         }
+        },
+        "additionalProperties": false
+       }
+      },
+      "additionalProperties": false
+     }
+    ]
+   }
+  }
+ }
+}

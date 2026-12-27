@@ -288,6 +288,43 @@ fn units_and_the_order_of_the_tables_change_nothing() {
 }
 
 #[test]
+fn a_shared_thermometer_cannot_explain_an_impossible_temperature_gap() {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("dsc-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let melting = EXAMPLE.split_once("[evidence.new-melting]").unwrap().1;
+    let (body, _) = melting.split_once("[evidence.new-fusion]").unwrap();
+    let tied = body.replace("half_width =", r#"shared = "dsc", half_width ="#);
+    let cold = tied.replace("melting", "freezing").replace("27.0", "25.0");
+    let both = EXAMPLE.replace(body, &format!("{tied}[evidence.new-freezing]{cold}"));
+    let conflict = after(
+        &both,
+        "new-supercooling]",
+        r#"value = "2""#,
+        r#"value = "2.6""#,
+    );
+    let edge = conflict.replace(r#"value = "2.6""#, r#"value = "2.5""#);
+    let independent = after(&conflict, "new-freezing]", "dsc", "independent");
+    let mut lines = Vec::new();
+    for (name, input, expected) in [
+        ("tied", conflict, USAGE),
+        ("boundary", edge, YES),
+        ("separate", independent, YES),
+    ] {
+        let file = save(&dir, &format!("{name}.toml"), &input);
+        let ran = joint(&[&file]);
+        assert_eq!(outcome(&ran), expected, "{name}: {}", ran.line);
+        if expected == USAGE {
+            assert_eq!(ran.exit, 1);
+            let what = ran.text("refusal.what").unwrap();
+            assert!(what.contains("supercooling is 2.6 K"), "{what}");
+        }
+        claims_nothing_more(&ran);
+        lines.push(ran.line);
+    }
+    assert_valid(&lines);
+}
+
+#[test]
 fn what_is_missing_is_named_with_its_measurement() {
     let dir = scratch("needs");
     let no_cold = without(EXAMPLE, "new-supercooling");
@@ -836,6 +873,53 @@ fn a_measured_freezing_point_is_used_as_such() {
     assert_valid(&[good.line, open.line, never.line]);
 }
 
+fn replace_melting(body: &str) -> String {
+    let at = EXAMPLE.find("[evidence.new-melting]").unwrap();
+    let end = at + EXAMPLE[at..].find("\n[evidence.").unwrap();
+    format!("{}{body}\n{}", &EXAMPLE[..at], &EXAMPLE[end..])
+}
+
+fn melting_entry(id: &str, endpoint: &str, value: &str, shared: Option<&str>) -> String {
+    let shared = shared.map_or_else(String::new, |s| format!(", shared = \"{s}\""));
+    format!(
+        "[evidence.{id}]\nlot = \"new\"\nsample = \"A-1\"\nproperty = \"melting\"\nendpoint = \"{endpoint}\"\nvalue = \"{value}\"\nunit = \"degC\"\nstatus = \"assumed\"\nmethod = \"none\"\nsource = \"chosen for this example\"\npreparation = \"in capsules, as in the foam\"\npressure = \"ambient\"\nerror = [{{ half_width = \"0.3\", unit = \"K\", means = \"range\", source = \"chosen for this example\"{shared} }}]\n"
+    )
+}
+
+/// fc-bd-001-8zp6w: all four pairs average to 27 °C. A common offset cannot reverse their order.
+#[test]
+fn joint_checks_the_melting_scan_before_averaging() {
+    let dir = scratch("melting-order");
+    let mut lines = Vec::new();
+    for (case, onset, end, shared, expected) in [
+        ("disjoint", "27.5", "26.5", None, USAGE),
+        ("common", "27.1", "26.9", Some("dsc"), USAGE),
+        ("separate", "27.1", "26.9", None, YES),
+        ("touch", "27.3", "26.7", None, YES),
+    ] {
+        let record = replace_melting(&format!(
+            "{}\n{}",
+            melting_entry("new-onset", "onset", onset, shared),
+            melting_entry("new-end", "end", end, shared),
+        ));
+        let ran = joint(&[&save(&dir, &format!("{case}.toml"), &record)]);
+        assert_eq!(outcome(&ran), expected, "{case}: {}", ran.line);
+        if expected == USAGE {
+            assert_eq!(ran.exit, 1);
+            assert_eq!(ran.payload(), &Value::Null);
+            let what = ran.text("refusal.what").unwrap();
+            for word in ["melting", "new-onset", "new-end", "A-1"] {
+                assert!(what.contains(word), "{case}: {what}");
+            }
+        } else {
+            assert_eq!(ran.exit, 0);
+        }
+        claims_nothing_more(&ran);
+        lines.push(ran.line);
+    }
+    assert_valid(&lines);
+}
+
 /// fc-bd-001-88mp3: onset + end on one sample resolves to the midpoint with `from = [onset, end]`,
 /// onset + peak refuses naming the missing end, every missing-temperature refusal's advice can be
 /// followed to an answer, kJ/kg is accepted, and 300.15 degC names `new-melting` and `300.15 K is 27 °C`.
@@ -843,16 +927,6 @@ fn a_measured_freezing_point_is_used_as_such() {
 fn onset_and_end_refusal_advice_can_be_followed_to_an_answer() {
     let dir = scratch("onset-end");
     let ask = |name: &str, text: &str| joint(&[&save(&dir, name, text)]);
-    let at = EXAMPLE.find("[evidence.new-melting]").unwrap();
-    let end = at + EXAMPLE[at..].find("\n[evidence.").unwrap();
-    let replace_melting = |body: &str| format!("{}{body}\n{}", &EXAMPLE[..at], &EXAMPLE[end..]);
-    let melting_entry = |id: &str, endpoint: &str, value: &str, shared: Option<&str>| {
-        let shared = shared.map_or_else(String::new, |s| format!(", shared = \"{s}\""));
-        format!(
-            "[evidence.{id}]\nlot = \"new\"\nsample = \"A-1\"\nproperty = \"melting\"\nendpoint = \"{endpoint}\"\nvalue = \"{value}\"\nunit = \"degC\"\nstatus = \"assumed\"\nmethod = \"none\"\nsource = \"chosen for this example\"\npreparation = \"in capsules, as in the foam\"\npressure = \"ambient\"\nerror = [{{ half_width = \"0.3\", unit = \"K\", means = \"range\", source = \"chosen for this example\"{shared} }}]\n"
-        )
-    };
-
     // 1. Onset + end on one sample (independent and shared temperature-scale errors) both answer exit 0.
     let onset_end = replace_melting(&format!(
         "{}\n{}",

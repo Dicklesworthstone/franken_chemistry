@@ -6,8 +6,8 @@ use crate::json::Value;
 use crate::passport::{self as p, Stamp};
 use crate::sources::Sources;
 use crate::{
-    catalog, compare, crossing, decide, durability, duty, explain, journey, limits, pack, replay,
-    score, screen, structure, tack, touch,
+    catalog, compare, crossing, decide, durability, duty, explain, journey, limits, pack, polymer,
+    replay, retention, score, screen, structure, tack, touch,
 };
 
 /// Where a verb's file arguments are. Their contents go into `inputs_blake3`.
@@ -46,6 +46,7 @@ pub struct Verb {
     /// Whether a file argument may be `-`.
     pub stdin: bool,
     /// The payload fields a table leads with. Empty means all of them. `list[a, b.c]` names the columns of a list.
+    /// `list.*.payload[a, b.c]` leads with one section per payload that has `a`.
     pub shows: &'static [&'static str],
     pub(crate) run: Run,
     pub(crate) residuals: Option<Imbalance>,
@@ -64,7 +65,7 @@ impl Verb {
     pub(crate) fn wall_s(&self) -> u64 {
         match self.path {
             // Naming a structure with many equal, symmetric parts could take for ever. Others take milliseconds.
-            ["structure", ..] => 60,
+            ["structure", ..] | ["polymer", "inspect"] => 60,
             _ => crate::MAX_WALL_S,
         }
     }
@@ -155,11 +156,27 @@ const FOAM: Explicits = Explicits {
     stopping_policy: ONCE,
 };
 
+const MELT_WINDOW: Explicits = Explicits {
+    population: "the two stated pure feeds, mixed or kept separate at the same mass fraction",
+    protocol: "equilibrium heating between two temperatures in K using supplied pure properties",
+    regime: "fixed pressure, two pure crystals, one ideal liquid and constant heats of fusion",
+    uncertainty: "recipe tolerance and numerical bounds only, with pure properties fixed",
+    stopping_policy: ONCE,
+};
+
 const MESO: Explicits = Explicits {
     population: "the one specimen or capsule population the inputs describe",
     protocol: "declared properties and histories, with their sources in the payload",
     regime: "the applicability ranges the inputs declare; the command refuses outside them",
     uncertainty: "declared input ranges only; the error of the model is not estimated",
+    stopping_policy: ONCE,
+};
+
+const DSC: Explicits = Explicits {
+    population: "one synthetic GF-02a coupon of the stated mass and area",
+    protocol: "constant heating from 293.15 K with a known gain and a first-order instrument, including zero lag",
+    regime: "a linear equilibrium melt from 299.15 to 303.15 K, heated at 2 to 10 K/min with no heat loss",
+    uncertainty: "sampling, rounding and return to baseline only, conditional on the synthetic model and instrument",
     stopping_policy: ONCE,
 };
 
@@ -188,7 +205,7 @@ const MIGRATE_HISTORY: Explicits = Explicits {
 };
 
 const MIGRATE_FILM: Explicits = Explicits {
-    uncertainty: "exact balances for the ledger; local time-error and 2N Richardson spatial grid-error estimates plus the fixed-domain kinematic floor for film transport; the error of the physical model is not estimated",
+    uncertainty: "exact balances for the ledger; local time-error estimates in every transport segment; a 2N Richardson spatial grid-error estimate and fixed-domain kinematic floor on the initial segment record only (continuing history advances are not 2N-checked); the error of the physical model is not estimated",
     ..MIGRATE
 };
 
@@ -229,6 +246,14 @@ const CROSSING: Explicits = Explicits {
     protocol: "the exposure that the document names; nothing checks that it was followed",
     regime: "times up to the end of that exposure, and nothing after it",
     uncertainty: "a lowest and a highest probability wherever the document leaves it open; the sampling error of its shares is not included",
+    stopping_policy: ONCE,
+};
+
+const RETENTION: Explicits = Explicits {
+    population: "the one original composite coupon named in the record",
+    protocol: "isolated melting scans before and after the declared thermal or mechanical cycles (PROT-DSC-03)",
+    regime: "recorded heating window and rate only, with supplied baseline and omitted heat",
+    uncertainty: "the stated mass, calibration and heat bounds, with a shared gain only when declared",
     stopping_policy: ONCE,
 };
 
@@ -376,6 +401,7 @@ const TACK_A_WET: &str = "annex/fchem-durability/examples/inputs/tack-panel/a-we
 const TACK_A_DRY: &str = "annex/fchem-durability/examples/inputs/tack-panel/a-dry.tack";
 const TACK_B_WET: &str = "annex/fchem-durability/examples/inputs/tack-panel/b-wet.tack";
 
+const POLYMER_OBJECT: &str = "{[][<]CCO[>];[<]C,[>]O[]}";
 const POLYOL_FILE: &str = "annex/fchem-rung-network/examples/inputs/ambiguity-gel.input";
 
 const RECIPE_FLAG: &[FileArg] = &[FileArg::After("--recipe", 1)];
@@ -453,6 +479,94 @@ pub const VERBS: &[Verb] = &[
             "stereo_open",
         ],
         run: structure::inspect,
+        residuals: None,
+    },
+    Verb {
+        path: &["polymer", "inspect"],
+        usage: polymer::inspect::USAGE,
+        summary: "Read the repeat units, attachment sites and stated end groups of one polymer string",
+        example: &["bigsmiles", POLYMER_OBJECT],
+        class: ClaimClass::NoClaim,
+        explicits: Explicits {
+            population: "one supplied polymer string",
+            protocol: "read the typed graphs and their attachment sites without generating chains",
+            regime: "one BigSMILES object with explicit terminals or one PSMILES repeat unit with two sites",
+            uncertainty: "the graphs as read, with no claim about the material in a sample",
+            stopping_policy: ONCE,
+        },
+        stamp: p::RECORD,
+        schema: include_str!("../schemas/polymer-inspect.schema.json"),
+        files: &[],
+        stdin: false,
+        shows: &["notation", "terminals", "fragments[role, graph, components, site_count]"],
+        run: polymer::inspect::run,
+        residuals: None,
+    },
+    Verb {
+        path: &["polymer", "mwd"],
+        usage: polymer::USAGE,
+        summary: "Number and weight averages and strict low-mass fractions in a GPC trace, with a comparison across all cutoffs",
+        example: &["annex/fchem-cli/examples/inputs/oligomer.gpc", "--below-g-mol", "200"],
+        class: ClaimClass::NoClaim,
+        explicits: Explicits {
+            population: "the slices of each supplied polymer trace",
+            protocol: "the stated GPC basis and calibration standard",
+            regime: "discrete molar masses in g/mol and relative amounts by number or weight",
+            uncertainty: "exact arithmetic on the supplied slices, without instrument or calibration uncertainty",
+            stopping_policy: ONCE,
+        },
+        stamp: p::RECORD,
+        schema: include_str!("../schemas/polymer-mwd.schema.json"),
+        files: &[FileArg::At(0), FileArg::After("--against", 1)],
+        stdin: true,
+        shows: &["basis", "calibration", "slices", "unit", "mn", "mw", "dispersity", "below", "comparison"],
+        run: polymer::mwd,
+        residuals: None,
+    },
+    Verb {
+        path: &["polymer", "uptake"],
+        usage: polymer::uptake::USAGE,
+        summary: "Check late mass changes after a humidity step and optionally bound one diffusivity for the entire film record",
+        example: &["annex/fchem-cli/examples/inputs/humidity-step.mass", "--fit"],
+        class: ClaimClass::Estimated,
+        explicits: Explicits {
+            population: "one film at the declared temperature and humidity step",
+            protocol: "PROT-SORP-01 corrected film masses. The optional inverse fit uses the same initial and equilibrium masses for every reading",
+            regime: "for the fit, water alone in a fixed uniform film with constant surface concentration and polymer-frame Fick mutual diffusion",
+            uncertainty: "independent reading ranges and one thickness range. No allowance for errors in the model",
+            stopping_policy: "check every late interval. For a fit, enclose all feasible rates to within about 0.001% of feasible witnesses at both limits or refuse",
+        },
+        stamp: p::UPTAKE,
+        schema: include_str!("../schemas/polymer-uptake.schema.json"),
+        files: &[FileArg::At(0)],
+        stdin: true,
+        shows: &["specimen", "origin", "temperature_k", "initial_rh", "final_rh", "change_mg", "late_intervals", "worst_abs_rate_mg_s", "max_abs_rate_mg_s", "reading", "fit.apparent_mutual_m2_s", "fit.scope", "readings[time_s, mass_mg]", "limits"],
+        run: polymer::uptake::run,
+        residuals: None,
+    },
+    Verb {
+        path: &["polymer", "solution"],
+        usage: polymer::solution::USAGE,
+        summary: "Check whether a solvent and the chain lengths in a GPC trace can lower their energy by separating",
+        example: &[
+            "annex/fchem-cli/examples/inputs/two-chains.gpc",
+            "--segment-g-mol", "100", "--solvent-segments", "1",
+            "--polymer-volume", "0.01", "--chi", "2.1", "--source", "invented solution",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: Explicits {
+            population: "the positive mass slices of the supplied GPC trace in one solvent",
+            protocol: "global tangent-plane test of the stated Flory-Huggins energy over all redistributions of the chains",
+            regime: "uncrosslinked chains of one chemistry with equal specific volume and a single solvent",
+            uncertainty: "the full stated interaction range, with fixed chain masses and amounts and no model or calibration error estimate",
+            stopping_policy: "a negative trial or a global lower bound for stability, both for a limit, a globally supporting tangent for final amounts, or a refusal within the search budget",
+        },
+        stamp: p::SOLUTION,
+        schema: include_str!("../schemas/polymer-solution.schema.json"),
+        files: &[FileArg::At(0)],
+        stdin: true,
+        shows: &["verdict", "fixed_shape", "feed.polymer_volume", "feed.chi", "stable_through_chi", "splits_from_chi", "requested_width", "local_curvature", "spinodal_chi", "fixed_shape_spinodal_chi", "chains[mass_g_mol, volume, mode_share, trial_volume, in_poor, in_rich, sent_to_rich]", "trial", "phases"],
+        run: polymer::solution::run,
         residuals: None,
     },
     Verb {
@@ -665,6 +779,42 @@ pub const VERBS: &[Verb] = &[
         residuals: None,
     },
     Verb {
+        path: &["network", "formed"],
+        usage: compare::formed::USAGE,
+        summary: "Whether a coating gels and stays within a soluble mass limit over its full assay ranges",
+        example: &[
+            "data/journeys/j-b-01-network/recipes/network.toml", "--functionality", "polyester_diol=2",
+            "--functionality", "triol=3", "--functionality", "hdi_trimer=3", "--water-network", "bifunctional-linker",
+            "--conversion", "0.84,1", "--sol-max", "0.02", "--locate-conversion",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: Explicits {
+            population: "one ideal coating recipe across all combinations of the declared assay and conversion ranges",
+            protocol: "commanded amounts, declared functionality and conversion of the limiting groups",
+            stopping_policy: "exact gel extrema, at most 2000 subboxes per sol bound or 128 for each of up to ten bisections per requested cutoff",
+            uncertainty: "independent assay ranges at fixed doses. Weighing error and model error are unknown",
+            ..NETWORK
+        },
+        stamp: p::NETWORK_FORMED,
+        schema: include_str!("../schemas/network-formed.schema.json"),
+        files: &[FileArg::At(0)],
+        stdin: true,
+        shows: &[
+            "answer",
+            "conversion",
+            "gel_conversion",
+            "gel",
+            "sol_fraction",
+            "sol_max",
+            "within_limit",
+            "conversion_guide",
+            "zero_sol_foil",
+            "next",
+        ],
+        run: compare::formed::run,
+        residuals: None,
+    },
+    Verb {
         path: &["network", "gel-range"],
         usage: "fchem network gel-range --input FILE|-",
         summary: "The gel points that fit what a datasheet says about two ingredients",
@@ -707,6 +857,24 @@ pub const VERBS: &[Verb] = &[
         stdin: false,
         shows: &[],
         run: c::meso_thermal,
+        residuals: None,
+    },
+    Verb {
+        path: &["meso", "dsc"],
+        usage: "fchem meso dsc gf02a heating --pcm-fraction W --mass-mg M --area-mm2 A --rate-k-min B --through-k T --lag-s L --gain G",
+        summary: "Run a synthetic melting scan and separate the recorded heat from the instrument tail",
+        example: &[
+            "gf02a", "heating", "--pcm-fraction", "0.3", "--mass-mg", "10", "--area-mm2", "100",
+            "--rate-k-min", "10", "--through-k", "313.15", "--lag-s", "0", "--gain", "1",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: DSC,
+        stamp: p::DSC,
+        schema: include_str!("../schemas/meso-dsc.schema.json"),
+        files: &[],
+        stdin: false,
+        shows: &["inputs", "reading"],
+        run: c::meso_dsc,
         residuals: None,
     },
     Verb {
@@ -1053,6 +1221,27 @@ pub const VERBS: &[Verb] = &[
         residuals: None,
     },
     Verb {
+        path: &["meso", "melt-window"],
+        usage: crate::melt_window::USAGE,
+        summary: "Compare melting heat for two feeds mixed together or kept separate over a range of recipes",
+        example: &[
+            "--first", "A", "100", "300", "200", "--second", "B", "100", "320", "200",
+            "--first-share", "0.5", "0.75", "--kelvin", "295", "310", "--source", "invented pair",
+        ],
+        class: ClaimClass::Estimated,
+        explicits: MELT_WINDOW,
+        stamp: p::MELT_WINDOW,
+        schema: include_str!("../schemas/meso-melt-window.schema.json"),
+        files: &[],
+        stdin: false,
+        shows: &[
+            "comparison", "gain_j_g", "pooled_j_g", "separate_j_g",
+            "witnesses[at, first_share, cold.liquid, hot.liquid, pooled_j_g, separate_j_g, gain_j_g]",
+        ],
+        run: crate::melt_window::compare,
+        residuals: None,
+    },
+    Verb {
         path: &["meso", "phase-stability"],
         usage: "fchem meso phase-stability --segments N1 N2 [N3] --chi CHI12 [CHI13 CHI23] --feed PHI1 PHI2 [PHI3] --source TEXT [--max-boxes COUNT]",
         summary: "Whether a blend stays one phase, or which phases two components form (Flory-Huggins)",
@@ -1083,9 +1272,9 @@ pub const VERBS: &[Verb] = &[
         explicits: TOUCH_SLAB,
         stamp: p::TOUCH_SLAB,
         schema: include_str!("../schemas/meso-touch.schema.json"),
-        files: &[],
-        stdin: false,
-        shows: &["after", "most_kj_m2"],
+        files: &[FileArg::After("--instantaneous-scan", 1)],
+        stdin: true,
+        shows: &["after", "most_kj_m2", "scan", "pair"],
         run: touch::touch,
         residuals: None,
     },
@@ -1203,6 +1392,7 @@ pub const VERBS: &[Verb] = &[
         files: &[FileArg::After("--input", 1)],
         stdin: true,
         shows: &[
+            "records.*.payload[query, after_steps, applied, mechanism, maximum_mol, limiting, card, report.permanent_shear_pa, report.scope]",
             "records.last.payload.balances",
             "records.last.payload.species_balance_closed",
             "records.last.payload.element_and_charge_closed",
@@ -1360,6 +1550,45 @@ pub const VERBS: &[Verb] = &[
         residuals: None,
     },
     Verb {
+        path: &["durability", "retention"],
+        usage: retention::USAGE,
+        summary: "How much melting heat a cycled coupon retains per original gram, from its calorimeter traces",
+        example: &["docs/examples/pcm-retention.toml"],
+        class: ClaimClass::Estimated,
+        explicits: RETENTION,
+        stamp: p::RETENTION,
+        schema: include_str!("../schemas/durability-retention.schema.json"),
+        files: &[FileArg::At(0)],
+        stdin: true,
+        shows: &[
+            "origin",
+            "specimen",
+            "cycle_kind",
+            "cycle_descriptor",
+            "original_mass_mg",
+            "gain_mode",
+            "cycles[cycle_index, scan_id, remaining_mass_mg, total_mJ, J_g_original, retention_percent]",
+            "ramp.through_K",
+            "ramp.elapsed_s",
+            "ramp.cycles[cycle_index, total_mJ, J_g_original, fraction_of_scan, fraction_of_initial_full]",
+            "ramp.scope",
+            "band.start_K",
+            "band.end_K",
+            "band.duration_s",
+            "band.cycles[cycle_index, total_mJ, J_g_original, retained_in_band, change_J_g_original]",
+            "band.scope",
+            "corrected_band.start_K",
+            "corrected_band.end_K",
+            "corrected_band.offset_K",
+            "corrected_band.duration_s",
+            "corrected_band.cycles[cycle_index, J_g_original, change_J_g_original, min_heat_offset_K, max_heat_offset_K, min_change_offset_K, max_change_offset_K]",
+            "corrected_band.scope",
+            "product_verdict",
+        ],
+        run: retention::run,
+        residuals: None,
+    },
+    Verb {
         path: &["tack", "trace"],
         usage: tack::TRACE_USAGE,
         summary: "Peak stress and work of one probe-tack pull-off, from its force curve",
@@ -1390,12 +1619,15 @@ pub const VERBS: &[Verb] = &[
     },
     Verb {
         path: &["tack", "panel"],
-        usage: tack::PANEL_USAGE,
+        usage: tack::PANEL_HELP,
         summary: "How many inspected specimens were above a tack limit, and which visit leaves it open",
         example: &[TACK_PLAN, TACK_A_WET, TACK_A_DRY, TACK_B_WET],
         class: ClaimClass::NoClaim,
         explicits: TACK_PANEL,
-        stamp: p::TACK,
+        stamp: Stamp {
+            unordered: &[("--shared-force-gain", 0)],
+            ..p::TACK
+        },
         schema: include_str!("../schemas/tack-panel.schema.json"),
         files: &[FileArg::At(0), FileArg::From(1)],
         stdin: true,
@@ -1413,6 +1645,11 @@ pub const VERBS: &[Verb] = &[
             "specimens[specimen, event]",
             "visits[specimen, checkpoint, time_s, counts, state, lo, hi, unit, missing_because]",
             "open[specimen, checkpoint, state, if_clear, if_above]",
+            "joint.scope",
+            "joint.force_gain",
+            "joint.order",
+            "joint.triples",
+            "joint.questions[specimen, checkpoint, action, decides]",
             "origin",
             "product_verdict",
             "product_verdict_because",
@@ -1590,6 +1827,6 @@ pub const NOT_STAGED: &[NotStaged] = &[
     later(
         "design-experiment",
         "FW-53",
-        "`fchem durability screen` gives the measurement plan for a refused durability question.",
+        "`fchem durability screen` suggests measurements for probe tack and latent heat retention. Supply --plan PLAN for other endpoints.",
     ),
 ];

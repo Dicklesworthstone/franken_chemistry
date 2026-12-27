@@ -105,13 +105,47 @@ counts too.
   give parts instead of grams.
   `more_in` names the recipe whose lower bound is above the other's upper bound, and is `null` if neither is. Lots that both
   batches share do not narrow these bounds. The verdict and the advice are about the sol fraction alone.
-- It is an ideal network without loops or side reactions. `PROT-SOL-01`, extraction, measures the real sol fraction.
+- The model assumes no loops or side reactions. `PROT-SOL-01` measures what a specified solvent removes under the
+  stated protocol. Inferring chemical sol requires a registered mapping that establishes exhaustive extraction,
+  accounts for other extracted material and rules out damage to the network.
 
 Every printed point, and both ends of all ranges together, is solved again by `fchem_rung_network::solve_at`, which shares
 no code with the search. Its inputs are rounded to about 8 digits, because exact fractions can outgrow 128 bits. If the two
 differ by more than 0.000001, or a value that was reached contradicts the verdict, the result is an internal error.
 
+## Gel and soluble mass of one recipe
+
+`network formed RECIPE|- --functionality SLOT=F ... --conversion LO,HI` evaluates the commanded dose of one PU
+recipe. Give each reacting grade its count of groups per molecule, from 1 to 64. A positive water amount needs
+`--water-network bifunctional-linker`. The interval is the fraction of the limiting groups that reacted, in (0,1].
+Repeat a known value. Assays vary independently within the recipe ranges. The identity of the limiting family can
+change. The dose stays fixed, even if a nominal target index set it.
+
+- `gel` tests conversion strictly above the ideal gel point. `full_branching` gives exact bounds on the factor
+  at full conversion. If it can be zero, `gel_conversion` is null. A gel conversion at or above one is unreachable.
+- `sol_fraction` bounds the soluble fraction of the reacting mass, including the original water. Nonreacting
+  ingredients appear in `excluded_slots`. The zero-sol comparison asks where all reactive mass belongs to the
+  ideal gel.
+- Without `--sol-max FRACTION`, `verdict` is `bounds_only`. A stated maximum gives an inclusive `within_limit`
+  and a joint `verdict`. `all` and `none` cover the entire domain. `mixed` needs both outcomes. An enclosure
+  that merely straddles the threshold can give `unresolved`. With a limit of one, every soluble fraction meets
+  the limit but the strict gel test still applies.
+- Add `--locate-conversion` to seek sufficient conditions in the requested range only. A conversion at or below
+  `fails_through` fails the joint test for every assay. At or above `passes_from` it passes for every assay. A
+  null endpoint gives no such condition. The intervening range stays open.
+- This is an unadmitted `Estimated` result. Check gelation by rheometry. Use matched extraction controls to bound
+  material that was already loose before the wash.
+  [Derivation and controls](../../docs/implementation/NETWORK_FORMED.md).
+
 ## The grams of a batch
+
+For a recipe with a target index, `formulate recipe` and `compare index` apply the same assay limits as a bound PU
+calculation. A positive slot can supply NCO only as the single isocyanate. The water and isocyanate slots cannot
+also supply an OH number, acid number or equivalent weight. If the balance would drop an assay, the command names
+the slot and refuses with `FCHEM-ID-COMPOSITION-UNCLOSED`. A zero command contributes nothing to this balance.
+This also applies to `compare gel`, `compare sol` and `network formed`. When an amount comes `from_index`, the balance sets the
+programmed masses for `formulate weighed` and the denominator for `compare latent`. Both commands check the assays
+in that case. A fixed feed without a PU calculation can still be weighed or compared for latent heat.
 
 `formulate recipe FILE --batch-g GRAMS` adds a `batch` field to the answer. Its grams are the exact feed fractions times the batch
 size, so they add up to it exactly. If the recipe has parts, `packages` gives the grams of each. Ingredients that belong to
@@ -195,6 +229,9 @@ commands above do not say that. Each may hold for another melting point within t
   4,000 boxes with `Indeterminate`.
 - If melting and freezing were both measured, a state in which the foam freezes above its melting point is left out. A
   record that allows no other state is refused.
+- If the record also gives supercooling, the command checks it against melting minus freezing. A common offset of the
+  same size on both temperatures cancels. The directly supplied freezing point drives the search. The supercooling
+  cross-check does not narrow its range.
 - `witnesses` shows a state for each outcome that was found, `settled_by` which better values would settle an open
   verdict if they confirm the center values. If the only error of a value is one that it shares, its confirmation fixes
   that error for every value that shares it.
@@ -211,11 +248,32 @@ commands above do not say that. Each may hold for another melting point within t
 - `product_verdict` is always `Indeterminate`, and `--product` is refused with `FCHEM-GYM-THRESHOLD-UNSET`, because the
   owner has set no limit (OPEN-OWN-05, OPEN-OWN-11). A target in a record is only the target of that record.
 
+## Mixed and separate phase-change materials
+
+`meso melt-window` compares the equilibrium melting heat of two pure feeds between two temperatures in K.
+Each feed has a name, molar mass in g/mol, melting point in K and heat of fusion in J/g. Supply their source.
+`--first-share LOW HIGH` is a continuous mass fraction of the combined feeds. Equal ends give one recipe.
+Use integers, decimals or fractions. No property or source has a default.
+
+- `pooled_j_g` and `separate_j_g` describe one ideal liquid with pure crystals and two isolated pure feeds.
+  Each `min` or `max` holds numerical bounds on one extreme.
+- `gain_j_g` takes the difference at each recipe before finding extrema. `pooled-higher` and `separate-higher`
+  are strict throughout. `both-signs` requires a witness in each direction. `equal` holds throughout.
+  `pooled-or-equal` and `separate-or-equal` exclude a loss on one side with a strict gain somewhere.
+  `unresolved` means rounding leaves the comparison open.
+- `witnesses` give the mass fraction of the first component at the recipe ends and possible changes of slope.
+  The `cold` and `hot` liquid amounts all use the full feed mass, including what remains solid. The component
+  amounts describe the pool. `separate_liquid` gives the liquid share across the isolated feeds.
+- A pure melting point or unresolved eutectic at an endpoint refuses with `FCHEM-RUNG-OUT-OF-DOMAIN`.
+  Shift the temperature or measure the phases. No claim covers cooling, recharge, sensible heat, the shell or
+  contact performance. See [the model and controls](../../docs/implementation/MELT_WINDOW.md).
+
 ## The heat that a foam of one's own takes up
 
 `decide touch` reads a table for one assumed foam. `meso touch` calculates a layer with the values on the command line.
-Skin of constant temperature touches it through a contact resistance, its back is insulated, and its phase-change material
-melts evenly between two temperatures. For each length of contact the answer gives:
+Skin at constant temperature touches it through a contact resistance. The back is insulated. For the three options
+`--pcm-share`, `--melting` and `--fusion-heat`, the phase-change material melts evenly between the two temperatures.
+Each length of contact gives the following results.
 
 - `heat_kj_m2`, the heat taken up since the first touch;
 - `if_nothing_melted_kj_m2`, the same for a foam that is alike but whose material does not melt. The difference is what
@@ -226,6 +284,32 @@ melts evenly between two temperatures. For each length of contact the answer giv
   means over the last tenth of the time, because the calculated flow jumps each time a cell starts to melt.
 
 `most_kj_m2` is the heat that the layer holds once all of it is as warm as the skin.
+
+For two core materials use `--pcm-share SHARE --ideal-pair FIRST_SHARE` with `--first` and `--second` as for
+`meso melt-window`. The pure melting points are in kelvin. Contact temperatures remain in °C. SHARE is the total
+active mass per mass of foam, FIRST_SHARE is the first mass per active mass. Leave out `--melting`,
+`--fusion-heat` and the scan options. Each endpoint must determine a unique equilibrium amount of liquid.
+
+The [paired contact](../../docs/implementation/PAIR_TOUCH.md) returns `fchem.meso-touch-pair.v1`. It reports
+`pooled` and `separate` for the same recipe and layer. Both `most_kj_m2` and the heat at each time include
+sensible heat. The available fusion heat in `pair` and the fusion uptake at each time count only what melts
+after contact starts. Shares weight the components by heat. A positive `gain_kj_m2` means the pool drew more
+heat from the skin. The two numerical errors add for the gain. `grid_comparison` can be `pooled-higher`,
+`separate-higher` or `unresolved`. These are estimates under the stated assumptions.
+
+For a heating curve, replace all three melting options with
+`--instantaneous-scan FILE|- --cycle N --scan-gain G --scan-mass-mg MG`.
+Use one complete whole-coupon scan from a [cycling record](../../docs/implementation/PCM_RETENTION.md). This
+[conditional calculation](../../docs/implementation/SCAN_TOUCH.md) uses the shape of that scan as an instantaneous
+local response. Give the current mass, current properties and sensible heat capacity alone. The `scan` record states
+the selected gain, mass basis, file digest and signal already consumed at the start. If no weighing was recorded after
+cycling, the supplied mass is an assumption. A nonzero residual correction, negative excess power or unlocated heat
+prevents this calculation.
+
+Each row gives the cumulative `scan_heat_share`, the excess heat used during contact (`scan_uptake_kj_m2`) and
+a separate run with the excess removed (`if_no_scan_kj_m2`). The signal does not measure a phase fraction.
+The two numerical heat estimates cover the total and the comparison only. The ramp may have been taken at a very
+different rate from the local heating in the foam. Compare against the heat flow of a matched sheet under contact.
 
 Cells are halved until the numerical error is below 0.1 % of the heat. The error is twice what the last halving changed, and
 at least half of what the one before changed. Where the surface melts, up to the heat of fusion of half a cell is added,
@@ -243,6 +327,31 @@ temperature. The refusal gives the converted value for each of these units that 
 not noticed: a thickness of 0.5 cm, 0.5 inches or 0.5 m and more, a density of 5 lb/ft³ or more, a heat capacity in
 cal/(g K), a share of up to 1 %, a heat of fusion in cal/g or kJ/mol, a resistance of up to 2 tog, 2 clo or 2 W/(m² K), and a
 temperature in °F that is possible in °C too.
+
+## Reading cycled composite scans
+
+`fchem durability retention FILE|-` reads one [cycling record](../../docs/examples/pcm-retention.toml)
+and returns `fchem.pcm-retention.v1`. Each entry of `cycles` has exact rational bounds in mJ,
+J/g of original composite and fraction and percent of the initial melting heat. The observation
+indices, history, power calibration and original input digest travel with the answer.
+See [the input guide](../../docs/implementation/PCM_RETENTION.md) for units, uncertainty and the
+two permitted tail methods. The result is conditional on one declared coupon and program.
+The owner limit is unset (OPEN-OWN-11), so the product verdict stays indeterminate.
+
+Use `--through-k TEMPERATURE` for the cumulative response up to one programmed temperature,
+including possible heat before the first sample. Use `--between-k LOW HIGH` for only the recorded
+signal between two increasing temperatures inside the ramp. Both assume linear interpolation
+and an isolated, nonnegative excess after baseline subtraction. Each keeps the full result.
+In `band.cycles`, `retained_in_band` divides by the reference area within that same interval.
+`change_J_g_original` is the signed change against that reference, with the same original mass
+and any shared gain used only once. If the area was initially zero, the ratio is null and
+the change still has a value. Neither option infers specimen temperature or contact heat.
+
+Add `--offset-k MIN MAX` after `--between-k LOW HIGH` to give the common additive thermometer
+correction in K. LOW and HIGH are then on the corrected scale. Subtract one correction from both
+limits at every visit. Each resulting interval must remain within the recorded ramp. The
+`corrected_band` result reports heat and signed changes with offsets attaining the extremes.
+It omits ratios. See the [worked comparison](../../docs/implementation/PCM_RETENTION.md#could-the-thermometer-change-which-visit-gives-more-heat).
 
 ## Reading probe-tack traces
 
@@ -270,7 +379,9 @@ second limitation for any limit.
 Both verbs screen for possible unit errors and report the field with `FCHEM-PROT-EXTRACT-UNDEFINED`. They refuse a film
 thicker than 1 cm, contact area over 100 cm², travel over 10 cm, peak stress over 10 MPa, speed over 0.5 m/s or a
 temperature outside 150 to 800 K. They also refuse a pull of at least one tenth of peak force beyond 1,000 film
-thicknesses. These limits define the supported input range. A unit error can still pass within that range.
+thicknesses. When calibration bounds are supplied, the entire range of area, travel, tensile peak stress and loaded
+pull must fit these limits. A positive baseline offset reduces the tensile force. A unit error can still pass within
+the supported range.
 
 Tension is positive. To screen for reversed signs or baseline drift, the commands compare the largest compression
 with one tenth of the contact force, using at least 1,000 Pa for contact pressure. Above that threshold, they refuse
@@ -290,6 +401,16 @@ that peak. A trace relaxing from compression without crossing zero carries a lim
 - `open` lists the visits that can still decide the event of a specimen. `if_clear` and `if_above` give that event if this
   visit alone were known. `next` names a visit that settles the specimen either way, or says that none does.
 - The order of the traces on the command line changes neither the answer nor the provenance.
+- Add `--shared-force-gain` only when a **single** gain applies to all pulls. A matching instrument label by itself
+  cannot establish this. The command checks the original files for a common gain interval and source, zero offset,
+  unit separation gain and fixed original area. The nominal result must be exact. The schedule needs two inspections,
+  the horizon at the second, and, for a persistent event, a dwell equal to their separation. At most 16 specimens fit.
+- Only this option adds `joint`. Each row of `triples` counts specimens over at either inspection, at the second, and
+  at both, in that order. `by_gain` partitions the declared interval. Equality stays in the lower interval, even when
+  it consists of the first gain alone. A missing visit may be on either side of the limit in every interval.
+- In `joint.questions`, `if_clear` and `if_over` bound the three panel counts given the answer at that visit. Resolving a
+  recorded pull restricts the gain for **all** pulls. Recovering a missing visit fixes only its own side of the limit.
+  `decides` lists counts settled either way. No weight or probability is assigned to any of the possibilities.
 - Traces with different probes, contact, speed, temperature, humidity, film or surface are refused, and so are traces
   without calibration bounds. A measured trace must also say where on the specimen it was taken and after which exposure.
 - Before it counts, the command checks each line of the schedule, the lines against each other, and each trace against its
@@ -466,7 +587,9 @@ the digest of that version.
 - `--args FILE` is an option beyond the v1 contract. The words of the file take its place before anything else reads the
   command line. So `replay_handle.argv` holds them and not the option, and `inputs_blake3` is that of the typed command. The
   file is not an input of its own. White space separates words, and quotes keep it. There are no escapes and no variables.
-  `#` at the start of a word begins a comment. A file cannot name another one. After `--` the option is a word like any other.
+  `#` at the start of a word begins a comment. A file cannot name another one. All `--args` expansions share a separate
+  48 MiB raw-byte limit, counting every expansion including repeated names, and exceeding it is refused with
+  `FCHEM-WK-BUDGET` and exit 3. After `--` the option is a word like any other.
   A `?` without quotes is an open place: the file is refused as a usage error that names each line with one. A file that holds a
   refusal of `fchem` instead of a command is refused with the words of that refusal.
 - `fchem draft VERB RECIPE` prints such a file for a recipe, beyond the v1 contract. VERB is `migrate recipe`, `migrate
@@ -504,8 +627,8 @@ the digest of that version.
 Each run enters `fchem-runtime` with the RULE 1.1 envelope. The time for reading the inputs counts towards the limit. The
 wrapped commands do not poll for cancellation. A command that returns after `--budget-wall-s` is refused with `FCHEM-WK-BUDGET`. One that is still running a second after the limit
 is stopped: the program prints the same refusal and exits with code 3. Its `inputs_blake3` then covers the arguments and not
-the files. The default is 60 s for `structure inspect` and 3600 s for the others. The memory limit is recorded and is not
-enforced.
+the files. The default is 60 s for `structure inspect` and `polymer inspect` and 3600 s for the others. The memory
+limit is recorded and is not enforced.
 
 `--seed` is recorded. No staged verb draws random numbers. `--json` is short for `--format json`.
 
@@ -532,12 +655,17 @@ enforced.
 because computed values are not measurements.
 
 - Before it prints a value it checks the seal, reads the source table with `fchem-packs`, and compares what that compiles
-  to with the sealed pack. The rights record must allow `Publish`. If one pack fails, the answer has no values at all.
+  to with the sealed pack. The command has no way to specify an audience or use, so the rights record must allow
+  `Publish` with scope `AnyUse`. If one pack fails, the answer has no values at all.
 - A record it cannot show in full is refused: a validity range, a relative spread, an interpolated value, or a value from
   more than one observation. The four packs have none of these.
 - `value`, `plus_minus` and `confidence` are printed to 12 significant digits. The packs hold converted numbers, such as
   86.4% as 0.8640000000000001. A missing `plus_minus` is `null`.
 - `unit` is the sealed SI unit in its usual form, such as `W/(m K)`. Unit 1 also covers shares, which are fractions.
+- When the result includes a value derived under one of the reviewed FW-50 models, each row carries `model`. Each
+  property group lists the distinct `models` and counts the derived values in `model_values`. For instance, the
+  enthalpy ratio describes the five foam samples but leaves the pure PCM reference unmarked. A null or absent
+  label only means that none of the reviewed rules identified the row. The rules bind to the sealed pack digests.
 - `claim_class` is `NoClaim`. The numbers come from the articles, and `fchem` vouches only for having copied them.
 
 ## Reading one structure
@@ -568,6 +696,73 @@ because computed values are not measurements.
   has more than 1000 characters or if its search may visit more than 200000 partial matches.
 - `claim_class` is `NoClaim`. The result describes the drawing, not a substance.
 
+## Reading repeat units and end groups
+
+`polymer inspect bigsmiles TEXT` and `polymer inspect psmiles TEXT` take a single quoted argument up to 256 KiB. Both use
+the `fchem-polymer` subset (§13.4) and produce `fchem.polymer-graph.v1`. The first takes one stochastic object with both
+terminal descriptors. The second reads a repeat unit whose first `*` is typed `[<]` and second `*` is typed `[>]`.
+The notation is explicit because the same sites can carry different bonding rules.
+
+- `terminals` gives the two positional BigSMILES terminals. An empty terminal `[]` has no outside bond. PSMILES has
+  no terminals and the field is null.
+- `fragments` lists the repeat units in input order and then each distinct end group, including explicit outer
+  fragments. A missing end group stays unspecified. Repetitions do not specify proportions.
+- `graph` is the perceived SMILES with the typed descriptors put back in the writer's traversal order. Plain hydrogen
+  can become implicit. Each dot separates components, including counterions. In each graph, count the atoms and
+  descriptors from 1. A site at `position` is bonded to `atom` by a single bond. For example, in `[<]CCO[>]`, site 5
+  is bonded to oxygen 4. Its `partner` is `[<]`. A `[$]` site accepts `[$]`.
+- `typed_key` is the full BLAKE3 key returned by the repeat unit or end group. It includes the site types. Equal keys
+  assert nothing about a whole polymer, including its sequence, architecture, mass distribution or properties. The
+  header and the original command preserve the supplied notation for replay.
+
+These records never fill in a chain or supply values to a formulation. The independent `polymer mwd` command reads a
+GPC trace. A SMILES error inside a unit keeps its graph code. Missing partners, indexed descriptors and unsupported
+site counts or bonds give `FCHEM-IO-BIGSMILES-DESC`. The identity limit of 200 heavy atoms applies per graph.
+
+## When chain lengths can redistribute
+
+`polymer solution` reads the same calibrated GPC file as `polymer mwd`. Each positive slice defines a
+separate species. The assumption of equal specific volume turns the mass shares into volume shares within
+the polymer. `--segment-g-mol` gives the polymer mass in grams per mole of reference sites. Express the
+solvent molecule's volume and the interaction in those same sites. Use the actual volume fraction of all
+polymer for `--polymer-volume`. State the conditions and origin in `--source`.
+
+- By default `verdict` covers all trial compositions and the entire closed `--chi` range, for this model alone.
+  `splits` requires a negative tangent-plane distance. `trial.solvent_volume` and the `chains[].trial_volume`
+  sum to one. For `stable`, `trial` is null and there are no trial volumes.
+- `fixed_shape` answers the restricted question in which both phases keep the feed's chain proportions.
+  If the binary comparison alone runs out of precision or boxes, it reads `undecided`.
+- `spinodal_chi` is the local threshold. `fixed_shape_spinodal_chi` gives the threshold under the restriction.
+  `mode_share` sums to one and describes a fluctuation. The trial can be far from that direction.
+- `--locate-limit WIDTH` requires a positive absolute χ width and two distinct interaction endpoints.
+  A `bracketed` answer includes a global proof through `stable_through_chi` and a full negative trial
+  at `splits_from_chi`. The difference cannot exceed `requested_width`. The original interval stays
+  in `feed.chi`. The search shares its box budget across the entire interval and permits 32 bisections
+  and 40 full trial checks. Missing either side or an unresolved probe gives `FCHEM-CLM-BOUND-UNPROVEN`.
+  The trial cannot identify coexisting phases or a cloud temperature.
+- `--phases` takes no value and needs a point χ without `--locate-limit`. The stable payload is unchanged.
+  A resolved split returns `fchem.polymer-solution-phases.v1`, retaining the ordinary witness. The rich
+  phase occupies `phases.rich_share` of the total volume. See [where the chains go](../../docs/implementation/CHAIN_FRACTIONATION.md)
+  for the concentrations, shares, energy decrease and global common tangent check.
+- At most 1024 positive slices and 8192 boxes, with at most 131072 slice and box pairs. The stability
+  and equilibrium checks share that budget. An inconclusive check or a range with both stable and
+  split feeds in the ordinary stability test gives `FCHEM-CLM-BOUND-UNPROVEN`. No calibration, network
+  elasticity or transport is inferred. See [the derivation](../../docs/implementation/POLYMER_SOLUTION.md).
+
+## Checking mass gain after a humidity step
+
+`polymer uptake FILE|- [--fit]` accepts one `water-vapour-step v1` record. Supply 4–64 corrected film
+masses in mg at increasing times in seconds, starting at zero. A positive observation time must begin
+a late window with at least two intervals. Every late pair must meet the rate criterion for its entire
+mass uncertainty range. The default answer reports all readings and the test, including a failed test.
+It does not assume equilibrium at the last reading.
+
+`--fit` additionally requires that test to pass, a stated constant Fick model and a separate equilibrium
+mass range with its source. If the fit fails on a valid record, the refusal retains the mass history and
+`fit` stays null. Success gives outer bounds for an apparent polymer-frame mutual diffusivity in m²/s and
+two feasible witnesses in inverse seconds and kg. The [format and derivation](../../docs/implementation/FILM_UPTAKE.md)
+specify the geometry, supported protocol and error model. Never use this record as a measured material card.
+
 ## Replaying a saved answer
 
 `replay` reads a file that `--out-receipt` wrote, or one line of printed JSON. It runs the command line in it again and
@@ -579,12 +774,18 @@ compares the two answers field by field (FW-76.11).
 - `ts`, `elapsed_ms` and `git_rev` of a log line inside a payload are not compared. A log line has these three with `crate`
   and `stage`. Numbers are compared as printed: `1.50` and `1.5` differ. The order of fields does not count.
 - If something differs, the refusal `FCHEM-GYM-REPLAY-DIFFERS` gives the number of differences and lists the first 20.
-- `five_explicits` and `passport` describe the answer. If only they changed, `same` is true and `description_changed` names
-  them. `passport` also changes when the packs that a command reads have changed.
-- An answer is not compared if its inputs are not what they were (`inputs_blake3`), a file is missing, it read standard
-  input, a time limit ended it, or it is the record of a journey. The refusal is `FCHEM-GYM-REPLAY-INCOMPLETE`.
+- A passport's `authority`, `grants`, `guarantee`, `policy` and `value` are part of the answer. Changing any of them,
+  even just the unit on a value, or removing the passport makes replay differ.
+- `description_changed` names changes to `five_explicits` or the remaining fields of `passport`, including wording and
+  pack provenance. If only these changed, `same` is true.
+- An answer is not compared if its inputs changed (`inputs_blake3`), a file is missing, it read standard input, a
+  time limit ended it, the wall-limit watch could not start, or it records a journey. The refusal is
+  `FCHEM-GYM-REPLAY-INCOMPLETE`. A watch startup failure leaves no record of the input bytes.
 - Paths in the command line are used as they stand, so run `replay` in the directory where the answer was made.
-- The options for all commands are not repeated, so a file from someone else cannot make `fchem` write a file.
+- Replay ignores the saved `--out-receipt`. For `formulate weighed`, it recomputes the selected point or counted sample
+  without repeating `--save-point` or `--save-sample`. The original destination stays in the input digest and displayed
+  command. Replay compares the answer and does not check the saved selection file. Use `--replay-point` or
+  `--replay-sample` to read that file.
 - `claim_class` of the envelope is `NoClaim`: an equal answer shows that this build gives it too, not that it is right. The
   class of the replayed answer is `payload.claim_class`.
 

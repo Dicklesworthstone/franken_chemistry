@@ -954,3 +954,135 @@ fn slow_substance_on_eight_cells_estimates_grid_error_and_warns_with_sufficient_
     );
     assert_valid(&[ran_8.line, ran_rec.line, ran_hist.line, ran_late.line]);
 }
+
+#[test]
+fn literal_history_in_a_source_value_stays_a_value() {
+    let plain_film = ask(&start());
+    assert_eq!(plain_film.exit, 0, "{}", plain_film.line);
+
+    let film_args = with(&start(), "--functionality", 3, "--history");
+    let film_only = ask(&film_args);
+    assert_eq!(film_only.exit, 0, "{}", film_only.line);
+    assert_eq!(
+        film_only.payload().at("schema").and_then(Value::as_str),
+        Some("fchem.recipe-film-migration.v1")
+    );
+    assert_eq!(
+        film_only.payload().at("film_transport"),
+        plain_film.payload().at("film_transport")
+    );
+
+    let with_history = ask(&with(verb().example, "--functionality", 3, "--history"));
+    assert_eq!(with_history.exit, 0, "{}", with_history.line);
+    assert_eq!(
+        with_history.payload().at("schema").and_then(Value::as_str),
+        Some("fchem.recipe-film-history.v1")
+    );
+    assert_eq!(
+        with_history.payload().at("initial.film_transport"),
+        plain_film.payload().at("film_transport")
+    );
+    assert_eq!(
+        with_history
+            .payload()
+            .at("history.result.elapsed.lo")
+            .and_then(Value::as_str),
+        Some("5184000")
+    );
+
+    let after_film = ask(&with(&start(), "--geometry-source", 1, "--history"));
+    assert_eq!(after_film.exit, 0, "{}", after_film.line);
+    assert_eq!(
+        after_film.payload().at("schema").and_then(Value::as_str),
+        Some("fchem.recipe-film-migration.v1")
+    );
+    assert_eq!(
+        after_film
+            .payload()
+            .at("film_transport.inputs.geometry.source")
+            .and_then(Value::as_str),
+        Some("--history")
+    );
+    assert_eq!(
+        after_film.payload().at("film_transport.result"),
+        plain_film.payload().at("film_transport.result")
+    );
+
+    let after_film_history = ask(&with(verb().example, "--geometry-source", 1, "--history"));
+    assert_eq!(after_film_history.exit, 0, "{}", after_film_history.line);
+    assert_eq!(
+        after_film_history
+            .payload()
+            .at("schema")
+            .and_then(Value::as_str),
+        Some("fchem.recipe-film-history.v1")
+    );
+    assert_eq!(
+        after_film_history
+            .payload()
+            .at("initial.film_transport.inputs.geometry.source")
+            .and_then(Value::as_str),
+        Some("--history")
+    );
+    assert_eq!(
+        after_film_history
+            .payload()
+            .at("history.result.elapsed.lo")
+            .and_then(Value::as_str),
+        Some("5184000")
+    );
+
+    let mut bare = film_args.clone();
+    bare.push("--history");
+    let bare = ask(&bare);
+    assert_eq!(
+        (bare.exit, bare.code()),
+        (2, "FCHEM-ID-MISSING-AXIS"),
+        "{}",
+        bare.line
+    );
+    assert!(
+        bare.text("refusal.what")
+            .unwrap()
+            .contains("at least one explicit --history action"),
+        "{}",
+        bare.line
+    );
+
+    let mut incomplete = film_args;
+    incomplete.extend(["--history", "--change-boundary", "top", "incomplete"]);
+    let incomplete = ask(&incomplete);
+    assert_eq!(
+        (incomplete.exit, incomplete.code()),
+        (2, UNRESOLVED),
+        "{}",
+        incomplete.line
+    );
+    assert!(
+        incomplete
+            .text("refusal.what")
+            .unwrap()
+            .contains("--end-boundary"),
+        "{}",
+        incomplete.line
+    );
+
+    log(&film_only, "film only with --history source");
+    log(&with_history, "history with --history source");
+    log(&after_film, "film only with --history geometry source");
+    log(
+        &after_film_history,
+        "history with --history geometry source",
+    );
+    log(&bare, "bare --history tail");
+    log(&incomplete, "incomplete --history tail");
+    assert_valid(&[
+        plain_film.line,
+        film_only.line,
+        with_history.line,
+        after_film.line,
+        after_film_history.line,
+        bare.line,
+        incomplete.line,
+    ]);
+}

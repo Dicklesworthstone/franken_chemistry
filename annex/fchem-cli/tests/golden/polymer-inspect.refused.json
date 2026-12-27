@@ -1,0 +1,2 @@
+{"args":["polymer","inspect","--no-such-flag"],"claim_class":"Refused","blake3":"943b732b4212c71648de8fbd366bb8c49889219908261eb539be947b5d2230ec"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem polymer inspect bigsmiles|psmiles TEXT","proposed":true,"what":"unknown option --no-such-flag"}}

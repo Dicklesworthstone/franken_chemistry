@@ -7,13 +7,14 @@
 mod common;
 mod run;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 use fchem_cli::json::{self, Value};
 use fchem_elements::codec::document_hash;
 use fchem_packs::rights::types::RightsRecordDraft;
-use fchem_packs::rights::{Purpose, RIGHTS_DIR, RightsRecord};
+use fchem_packs::rights::{Purpose, PurposeScope, RIGHTS_DIR, RightsRecord};
 use fchem_packs::seal::{Partition, SealedCorpus};
 use run::{Ran, assert_valid, fchem};
 
@@ -27,11 +28,28 @@ fn query(args: &[&str]) -> Ran {
     fchem(&[&["catalog", "query"], args].concat())
 }
 
+fn table(args: &[&str]) -> String {
+    let out = Command::new(env!("CARGO_BIN_EXE_fchem"))
+        .args(["catalog", "query"])
+        .args(args)
+        .args(["--format", "table"])
+        .current_dir(repository())
+        .output()
+        .unwrap();
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(out.status.success() && err.is_empty(), "{args:?}: {err}");
+    String::from_utf8(out.stdout).unwrap()
+}
+
 fn measurements(ran: &Ran) -> &[Value] {
     ran.payload()
         .get("measurements")
         .and_then(Value::as_array)
         .unwrap_or_else(|| panic!("no measurements: {}", ran.line))
+}
+
+fn arr<'a>(ran: &'a Ran, key: &str) -> &'a [Value] {
+    ran.payload().get(key).unwrap().as_array().unwrap()
 }
 
 fn text<'a>(row: &'a Value, key: &str) -> &'a str {
@@ -305,15 +323,14 @@ fn a_changed_pack_shows_nothing() {
     );
 }
 
-#[test]
-fn a_pack_that_may_not_be_published_shows_nothing() {
-    let root = new_root("rights");
-    let at = root.to_str().unwrap();
+fn set_publish(root: &Path, allowed: bool, scope: PurposeScope) {
     let path = root.join(RIGHTS_DIR).join(format!("{PCM}.toml"));
     let record = RightsRecord::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
     let mut grants = record.grants;
-    grants.get_mut(&Purpose::Publish).unwrap().allowed = false;
-    let denied = RightsRecord::build(RightsRecordDraft {
+    let grant = grants.get_mut(&Purpose::Publish).unwrap();
+    grant.allowed = allowed;
+    grant.scope = scope;
+    let revised = RightsRecord::build(RightsRecordDraft {
         subject: record.subject,
         grants,
         provisional: record.provisional,
@@ -327,7 +344,14 @@ fn a_pack_that_may_not_be_published_shows_nothing() {
         signed_by: record.signed_by,
     })
     .unwrap();
-    std::fs::write(&path, denied.encode()).unwrap();
+    std::fs::write(&path, revised.encode()).unwrap();
+}
+
+#[test]
+fn a_pack_that_may_not_be_published_shows_nothing() {
+    let root = new_root("rights");
+    let at = root.to_str().unwrap();
+    set_publish(&root, false, PurposeScope::AnyUse);
     refuses(
         &query(&["--property", "bulk_density", "--root", at]),
         "FCHEM-DATA-RIGHTS-PURPOSE",
@@ -336,6 +360,29 @@ fn a_pack_that_may_not_be_published_shows_nothing() {
     // Another pack is still allowed when it is named.
     let other = ["--pack", "fchem-pcm-polym13121987", "--root", at];
     assert_eq!(query(&other).exit, 0);
+}
+
+#[test]
+fn scoped_publication_cannot_supply_an_unrestricted_catalogue() {
+    let root = new_root("scoped");
+    let at = root.to_str().unwrap();
+    let all = ["--property", "bulk_density", "--root", at];
+    for scope in [
+        PurposeScope::Named("fixture-only".into()),
+        PurposeScope::InternalOnly,
+        PurposeScope::NonCommercialOnly,
+    ] {
+        set_publish(&root, true, scope);
+        for request in [&all, &["--pack", PCM, "--root", at]] {
+            refuses(
+                &query(request),
+                "FCHEM-DATA-RIGHTS-PURPOSE",
+                "unrestricted query",
+            );
+        }
+    }
+    set_publish(&root, true, PurposeScope::AnyUse);
+    assert_eq!(query(&all).exit, 0);
 }
 
 #[test]
@@ -396,4 +443,262 @@ fn a_mistyped_pack_id_names_the_sealed_one() {
     }
     let code = |verb: &[&str]| fchem(&[verb, &[TYPED]].concat()).code().to_owned();
     assert_eq!(code(inspect), "FCHEM-DATA-PACK-RULE");
+}
+
+/// Independent FW-50 staging check: emitted `IndirectUnderModel` `(pack, property, sample)` keys.
+fn staged_modeled() -> BTreeSet<(String, String, String)> {
+    let mut out = BTreeSet::new();
+    for pack in [
+        PCM,
+        "fchem-pcm-polym13121987",
+        "fchem-pu-polym13081255",
+        "fchem-pu-ijms23147904",
+    ] {
+        let path = repository()
+            .join("docs/delivery/FW-50/staged-packs")
+            .join(pack)
+            .join("provenance_ext.json");
+        let doc = Value::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
+        for claim in doc.get("claims").unwrap().as_array().unwrap() {
+            let prop = text(claim, "property");
+            if text(claim, "origin_tag") == "IndirectUnderModel"
+                && prop != "specific_heat_capacity_apparent_melting"
+            {
+                let sample = text(claim, "claim_id").rsplit_once('.').unwrap().0;
+                assert!(out.insert((pack.to_owned(), prop.to_owned(), sample.to_owned())));
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn fw50_model_derived_rows_are_distinguished_from_direct_and_pcm_reference() {
+    const EQ4: &str = "Eq. 4 DSC enthalpy ratio";
+    const DMA1: &str = "affine elasticity at 1 Hz";
+    const DMA10: &str = "affine elasticity at 10 Hz";
+    const FLORY: &str = "Flory-Rehner in toluene at 295 K";
+    let uint = |v: Option<&Value>| match v {
+        Some(Value::Number(s)) => s.parse::<usize>().ok(),
+        _ => None,
+    };
+
+    let all = query(&["--property", ""]);
+    let summary = query(&[]);
+    let eq4 = query(&["--property", "pcm_mass_fraction_dsc_eq4"]);
+    let dma = query(&[
+        "--pack",
+        "fchem-pu-polym13081255",
+        "--property",
+        "crosslink_density_dma_affine",
+    ]);
+    let supur = query(&[
+        "--pack",
+        "fchem-pu-ijms23147904",
+        "--property",
+        "Crosslink_DENSITY",
+    ]);
+    let thermal = query(&["--property", "thermal_conductivity"]);
+    let pe = query(&["--pack", "fchem-pcm-polym13121987", "--property", ""]);
+    for ran in [&all, &summary, &eq4, &dma, &supur, &thermal, &pe] {
+        assert_eq!(ran.exit, 0, "{}", ran.line);
+        assert!(!ran.line.contains("Validated"), "{}", ran.line);
+    }
+
+    // All 28 FW-50 IndirectUnderModel identities match staged provenance 1-to-1; excluded cp stays refused.
+    let (mut actual, mut labels) = (BTreeSet::new(), BTreeSet::new());
+    for row in measurements(&all) {
+        match row.get("model").expect("mixed query carries model") {
+            Value::Text(basis) => {
+                labels.insert(basis.as_str());
+                assert!(actual.insert((
+                    text(row, "pack").to_owned(),
+                    text(row, "property").to_owned(),
+                    text(row, "sample").to_owned()
+                )));
+            }
+            Value::Null => {}
+            other => panic!("unexpected model {other:?}"),
+        }
+    }
+    assert_eq!(actual.len(), 28);
+    assert_eq!(actual, staged_modeled());
+    assert_eq!(labels, BTreeSet::from([EQ4, DMA1, DMA10, FLORY]));
+    refuses(
+        &query(&["--property", "specific_heat_capacity_apparent_melting"]),
+        "FCHEM-IO-SCHEMA-INVALID",
+        "specific_heat_capacity_apparent_melting",
+    );
+
+    // PCM control under the same property key, plus 1 Hz / 10 Hz DMA and Flory-Rehner separation.
+    let eq4_rows = measurements(&eq4);
+    assert_eq!(eq4_rows.len(), 6);
+    assert_eq!(
+        eq4_rows
+            .iter()
+            .filter(|r| r.get("model").and_then(Value::as_str) == Some(EQ4))
+            .count(),
+        5
+    );
+    let pcm = eq4_rows
+        .iter()
+        .find(|r| r.get("model") == Some(&Value::Null))
+        .unwrap();
+    assert_eq!(
+        (
+            text(pcm, "sample"),
+            number(pcm.get("value")),
+            pcm.get("plus_minus")
+        ),
+        ("PCM", Some(1.0), Some(&Value::Null))
+    );
+    assert_eq!(measurements(&dma).len(), 5);
+    assert!(
+        measurements(&dma)
+            .iter()
+            .all(|r| text(r, "sample") != "D1" && text(r, "model") == DMA1)
+    );
+    let supur1: BTreeMap<&str, (&str, f64)> = measurements(&supur)
+        .iter()
+        .filter(|r| text(r, "sample") == "SUPUR-1")
+        .map(|r| {
+            (
+                text(r, "property"),
+                (text(r, "model"), number(r.get("value")).unwrap()),
+            )
+        })
+        .collect();
+    assert_eq!(
+        supur1.get("crosslink_density_dma_10Hz_affine"),
+        Some(&(DMA10, 3900.0))
+    );
+    assert_eq!(
+        supur1.get("crosslink_density_flory_rehner_toluene"),
+        Some(&(FLORY, 2200.0))
+    );
+
+    // Summary counts/labels, scope limitation, and unaltered ordinary queries.
+    let props = arr(&summary, "properties");
+    assert_eq!(
+        props
+            .iter()
+            .map(|g| uint(g.get("model_values")).unwrap())
+            .sum::<usize>(),
+        28
+    );
+    let eq4_g = props
+        .iter()
+        .find(|g| text(g, "property") == "pcm_mass_fraction_dsc_eq4")
+        .unwrap();
+    assert_eq!(
+        (uint(eq4_g.get("values")), uint(eq4_g.get("model_values"))),
+        (Some(6), Some(5))
+    );
+    assert_eq!(
+        eq4_g.get("models"),
+        Some(&Value::Array(vec![Value::Text(EQ4.to_owned())]))
+    );
+    let therm_g = props
+        .iter()
+        .find(|g| text(g, "property") == "thermal_conductivity_kd2pro")
+        .unwrap();
+    assert_eq!(
+        (uint(therm_g.get("model_values")), therm_g.get("models")),
+        (Some(0), Some(&Value::Array(Vec::new())))
+    );
+    let limits = arr(&eq4, "limitations");
+    assert!(limits.len() == 4 && limits[3].as_str().unwrap().contains("carry no admission"));
+    for plain in [&thermal, &pe] {
+        assert!(
+            arr(plain, "properties")
+                .iter()
+                .all(|g| g.get("model_values").is_none() && g.get("models").is_none())
+        );
+        assert!(measurements(plain).iter().all(|r| r.get("model").is_none()));
+        assert_eq!(arr(plain, "limitations").len(), 3);
+    }
+
+    // Human table output: aligned, marks modeled rows, preserves unflagged PCM and thermal queries.
+    let eq4_t = table(&["--property", "pcm_mass_fraction_dsc_eq4"]);
+    assert!(!eq4_t.contains("measurements[0].") && !eq4_t.contains("Validated"));
+    assert!(eq4_t.contains("model_values") && eq4_t.contains("carry no admission"));
+    let lines: Vec<&str> = eq4_t
+        .lines()
+        .filter(|l| l.contains("DSC_PerkinElmer_Diamond_5K_per_min"))
+        .collect();
+    assert_eq!(lines.len(), 6, "{eq4_t}");
+    assert_eq!(
+        lines
+            .iter()
+            .filter(|l| l.contains("PUF-") && l.contains(EQ4))
+            .count(),
+        5
+    );
+    let pcm_line = lines.iter().find(|l| !l.contains("PUF-")).unwrap();
+    assert!(
+        pcm_line.contains(" PCM ") && !pcm_line.contains(EQ4) && pcm_line.ends_with("not given")
+    );
+    let supur_t = table(&[
+        "--pack",
+        "fchem-pu-ijms23147904",
+        "--property",
+        "Crosslink_DENSITY",
+    ]);
+    assert!(
+        !supur_t.contains("measurements[0].") && supur_t.contains(DMA10) && supur_t.contains(FLORY)
+    );
+    let sum_t = table(&[]);
+    assert!(
+        !sum_t.contains("properties[0].")
+            && [EQ4, DMA1, DMA10, FLORY].iter().all(|m| sum_t.contains(m))
+    );
+    assert!(!table(&["--property", "thermal_conductivity"]).contains("model_values"));
+
+    assert_valid(&[
+        all.line,
+        summary.line,
+        eq4.line,
+        dma.line,
+        supur.line,
+        thermal.line,
+        pe.line,
+    ]);
+}
+
+#[test]
+fn detached_sealed_identity_is_not_classified_by_name() {
+    let digest = |p: &Path| document_hash(std::fs::read(p).unwrap()).to_hex();
+    let root = new_root("detached-prov");
+    let at = root.to_str().unwrap();
+    let pack = root.join("data/chemdb").join(PCM);
+    let prov = pack.join("provenance_ext.bin");
+    let old = digest(&prov);
+    // Keep pack_id, pack.bin and properties.tsv identical, change provenance_ext and reseal.
+    edit(
+        &prov,
+        "b3:2a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20",
+        "b3:3a19a2f4e24fc5e69270d804331b8728e013a4521145232072febe87411cba20",
+    );
+    edit(&pack.join("COMPOSITE"), &old, &digest(&prov));
+    SealedCorpus::scan(&root.join("data/chemdb"), Partition::Root)
+        .unwrap()
+        .write_seal_file()
+        .unwrap();
+
+    let args = [
+        "--pack",
+        PCM,
+        "--property",
+        "pcm_mass_fraction_dsc_eq4",
+        "--root",
+        at,
+    ];
+    let ran = query(&args);
+    assert_eq!((ran.exit, measurements(&ran).len()), (0, 6), "{}", ran.line);
+    assert!(measurements(&ran).iter().all(|r| r.get("model").is_none()));
+    let group = &arr(&ran, "properties")[0];
+    assert!(group.get("model_values").is_none() && group.get("models").is_none());
+    assert_eq!(arr(&ran, "limitations").len(), 3);
+    assert!(!table(&args).contains("Eq. 4 DSC enthalpy ratio"));
+    assert_valid(&[ran.line]);
 }

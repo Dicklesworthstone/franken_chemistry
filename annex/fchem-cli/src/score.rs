@@ -10,6 +10,7 @@
 //! The forecasts of one entry can register different rules, and those scores have different scales. So each forecast gets
 //! its registered score, and also the interval score at one common level if it contains that level.
 
+use std::collections::BTreeSet;
 use std::path::Path;
 
 use fchem_elements::Rational;
@@ -35,6 +36,21 @@ const TARGET: &str = "FCHEM-GYM-SCORING-TARGET";
 const PRESEAL: &str = "FCHEM-GYM-PRESEAL-INGEST";
 const NO_NULL: &str = "FCHEM-GYM-NULL-MISSING";
 const NULLS: [&str; 2] = ["NULL-0", "NULL-1"];
+/// Witness statuses declared by `fchem.forecast-registration.v1` and `fchem.fw78-forecast-seal.v1`.
+const WITNESS_STATUSES: [&str; 2] = ["unwitnessed", "external_timestamp"];
+/// Units of quantities that are never below zero, so an observation below zero in one of them is a slip.
+/// A unit that is not here, such as J/kg or Pa, may carry a sign.
+const NEVER_NEGATIVE: [(&str, &str); 9] = [
+    ("K", "a temperature in kelvin"),
+    ("kg/m^3", "a density"),
+    ("g/cm^3", "a density"),
+    ("mol/m^3", "a concentration"),
+    ("W/(m*K)", "a thermal conductivity"),
+    ("W/(m K)", "a thermal conductivity"),
+    ("J/(kg*K)", "a heat capacity"),
+    ("J/(kg K)", "a heat capacity"),
+    ("s", "a time"),
+];
 /// What a forecast says about its own use of the data. Each must be false.
 const WITHOUT_THE_DATA: [&str; 4] = [
     "threat.raw_data_retrieved",
@@ -71,6 +87,37 @@ fn malformed(path: &str, why: impl std::fmt::Display) -> Refused {
     Refused::usage(format!("{path}: {why}"), format!("Usage: {USAGE}"))
 }
 
+fn check_label(path: &str, field: &str, text: &str) -> Result<(), Refused> {
+    if text.is_empty() || text.trim() != text {
+        return Err(malformed(
+            path,
+            format!("{field} must be nonempty without leading or trailing whitespace"),
+        ));
+    }
+    Ok(())
+}
+
+fn check_printable_label(path: &str, field: &str, text: &str) -> Result<(), Refused> {
+    check_label(path, field, text)?;
+    // An invisible suffix on every arm can defeat exact-label checks.
+    // Keep printable Unicode such as µm and °C, literal quotes and interior spaces.
+    // An interior no-break space is part of the exact unit label. Only the negative
+    // observation guard treats it as a word separator like an ASCII space.
+    if text.chars().any(|c| {
+        // Some joiners, fillers and variation selectors are printable. Keep
+        // this set aligned with INVISIBLE_UNIT_CHAR in FW-78/seal.py.
+        matches!(
+            c,
+            '\u{34f}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}'
+                | '\u{180b}'..='\u{180d}' | '\u{180f}' | '\u{2800}' | '\u{3164}'
+                | '\u{fe00}'..='\u{fe0f}' | '\u{ffa0}' | '\u{e0100}'..='\u{e01ef}'
+        ) || (c != '\u{a0}' && !c.is_ascii_graphic() && !c.escape_debug().eq([c]))
+    }) {
+        return Err(malformed(path, format!("{field} must be printable")));
+    }
+    Ok(())
+}
+
 fn scoring(error: ScoreRefusal) -> Refused {
     match error.code {
         Some(code) => Refused::typed(code, error.reason, error.repair),
@@ -86,10 +133,13 @@ fn blake3(text: &str) -> String {
     format!("b3:{}", document_hash(text.as_bytes()).to_hex())
 }
 
-/// A plain decimal as a binary64 number.
-fn number(text: &str) -> Option<f64> {
-    text.parse::<Rational>().ok()?;
-    text.parse().ok().filter(|value: &f64| value.is_finite())
+/// Keep the submitted decimal exact until the score needs a distance.
+/// A ratio is valid Rational syntax, but is not a plain decimal here.
+fn number(text: &str) -> Option<Rational> {
+    if text.contains('/') {
+        return None;
+    }
+    text.parse().ok()
 }
 
 /// `2026-12-22T10:32:33Z`. Two instants in this one form compare as text.
@@ -102,39 +152,121 @@ fn is_instant(text: &str) -> bool {
                 c == *form
             }
         });
-    let parts = [
-        (5, "01", "12"),
-        (8, "01", "31"),
-        (11, "00", "23"),
-        (14, "00", "59"),
-        (17, "00", "59"),
-    ];
-    shaped
-        && parts
-            .iter()
-            .all(|(at, least, most)| (*least..=*most).contains(&&text[*at..at + 2]))
+    if !shaped {
+        return false;
+    }
+    let Ok(year) = text[..4].parse::<u16>() else {
+        return false;
+    };
+    let leap = (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400);
+    let last = match &text[5..7] {
+        "01" | "03" | "05" | "07" | "08" | "10" | "12" => "31",
+        "04" | "06" | "09" | "11" => "30",
+        "02" if leap => "29",
+        "02" => "28",
+        _ => return false,
+    };
+    ("01"..=last).contains(&&text[8..10])
+        && &text[11..13] <= "23"
+        && &text[14..16] <= "59"
+        && &text[17..19] <= "59"
 }
 
 /// What a forecast predicts.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Prediction {
     /// Quantiles by level, lowest first.
-    Grid(Vec<(Rational, f64)>),
+    Grid(Vec<(Rational, Rational)>),
     /// A central interval.
-    Interval { level: Rational, lo: f64, hi: f64 },
+    Interval {
+        level: Rational,
+        lo: Rational,
+        hi: Rational,
+    },
 }
 
 fn float(value: Rational) -> f64 {
     value.numerator() as f64 / value.denominator() as f64
 }
 
+fn nonfinite_score() -> Refused {
+    Refused::typed(
+        "FCHEM-NUM-NONFINITE",
+        "the score or one of its inputs is not finite",
+        "Use finite observations and forecasts in units that keep the score finite.",
+    )
+}
+
+fn finite_score(value: f64) -> Result<f64, Refused> {
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err(nonfinite_score())
+    }
+}
+
+/// Round only after subtraction. Two decimal readings can be distinct even
+/// when both would convert to the same binary64.
+fn distance(a: Rational, b: Rational) -> Result<f64, Refused> {
+    Ok(float(a.checked_sub(b)?).abs())
+}
+
+fn nearest<T: Copy + PartialOrd>(lo: T, hi: T, y: T) -> T {
+    if y < lo {
+        lo
+    } else if y > hi {
+        hi
+    } else {
+        y
+    }
+}
+
+/// Form the miss probability before rounding. At level 0.999999999999999998,
+/// subtracting the rounded level from one would lose the entire tail.
+fn central_score(lo: Rational, hi: Rational, level: Rational, y: Rational) -> Result<f64, Refused> {
+    if lo > hi {
+        return Err(representation(format!("interval lo ({lo}) > hi ({hi})")));
+    }
+    if !(Rational::ZERO < level && level < Rational::ONE) {
+        return Err(representation(
+            "the interval level must be strictly between 0 and 1",
+        ));
+    }
+    let width = distance(hi, lo)?;
+    let miss = distance(y, nearest(lo, hi, y))?;
+    let alpha = float(Rational::ONE.checked_sub(level)?);
+    let nominal = float(level);
+    if 1.0 - nominal == alpha {
+        // Translation and reflection leave the score invariant. Put the
+        // miss below zero so the scorer retains its distance from the interval.
+        return finite_score(
+            interval_score(0.0, width, nominal, -miss)
+                .map_err(scoring)?
+                .score,
+        );
+    }
+    // Same Winkler rule when the binary64 level cannot convey this alpha.
+    finite_score(width + (2.0 / alpha) * miss)
+}
+
 /// The weighted interval score of a quantile grid (plan §10.2): the mean of twice the quantile losses.
 ///
 /// # Errors
 /// `FCHEM-GYM-SCORE-REPRESENTATION` when the levels are not the median and pairs around it, or the quantiles cross.
+/// `FCHEM-NUM-NONFINITE` when an input or the result is nonfinite.
 pub fn weighted_interval_score(grid: &[(Rational, f64)], y: f64) -> Result<f64, Refused> {
-    let two = Rational::integer(2);
-    let paired = |(low, high): (&(Rational, f64), &(Rational, f64))| {
+    if !y.is_finite() || grid.iter().any(|(_, value)| !value.is_finite()) {
+        return Err(nonfinite_score());
+    }
+    grid_score(grid, y, |a, b| Ok((a - b).abs()))
+}
+
+fn grid_score<T: Copy + PartialOrd>(
+    grid: &[(Rational, T)],
+    y: T,
+    gap: impl Fn(T, T) -> Result<f64, Refused>,
+) -> Result<f64, Refused> {
+    let paired = |(low, high): (&(Rational, T), &(Rational, T))| {
         low.0
             .checked_add(high.0)
             .is_ok_and(|sum| sum == Rational::ONE)
@@ -144,31 +276,34 @@ pub fn weighted_interval_score(grid: &[(Rational, f64)], y: f64) -> Result<f64, 
             "the quantile levels are not the median and pairs around it",
         ));
     }
+    if grid[0].0 <= Rational::ZERO {
+        return Err(representation(
+            "quantile levels must be strictly between 0 and 1",
+        ));
+    }
     if !grid.is_sorted_by(|a, b| a.0 < b.0 && a.1 <= b.1) {
         return Err(representation(
             "the quantile levels do not increase, or the quantiles cross. No registered repair is applied here",
         ));
     }
     let pairs = grid.len() / 2;
-    let mut sum = 0.5 * (y - grid[pairs].1).abs();
+    let mut sum = 0.5 * gap(y, grid[pairs].1)?;
     for k in 0..pairs {
         let (low, high) = (grid[k], grid[grid.len() - 1 - k]);
-        let level = Rational::ONE.checked_sub(two.checked_mul(low.0)?)?;
-        let winkler = interval_score(low.1, high.1, float(level), y).map_err(scoring)?;
-        sum += float(low.0) * winkler.score;
+        // q times the Winkler score at coverage 1 - 2q. Cancel q against
+        // the miss penalty analytically, even for a vanishingly small tail.
+        sum += float(low.0) * gap(high.1, low.1)? + gap(y, nearest(low.1, high.1, y))?;
     }
-    Ok(sum / (pairs as f64 + 0.5))
+    finite_score(sum / (pairs as f64 + 0.5))
 }
 
 impl Prediction {
     /// The score under the rule that the forecast registered. Any other rule is refused.
-    fn registered(&self, rule: &str, y: f64) -> Result<f64, Refused> {
+    fn registered(&self, rule: &str, y: Rational) -> Result<f64, Refused> {
         match self {
-            Self::Grid(grid) if rule == GRID_RULE => weighted_interval_score(grid, y),
+            Self::Grid(grid) if rule == GRID_RULE => grid_score(grid, y, distance),
             Self::Interval { level, lo, hi } if rule == INTERVAL_RULE => {
-                Ok(interval_score(*lo, *hi, float(*level), y)
-                    .map_err(scoring)?
-                    .score)
+                central_score(*lo, *hi, *level, y)
             }
             Self::Grid(_) => Err(representation(format!(
                 "{rule} is not a proper score of a quantile grid. A finite set of quantiles does not fix a distribution."
@@ -180,7 +315,7 @@ impl Prediction {
     }
 
     /// The central interval at the common level, if the prediction contains it.
-    fn common(&self) -> Result<Option<(f64, f64)>, Refused> {
+    fn common(&self) -> Result<Option<(Rational, Rational)>, Refused> {
         let level = Rational::new(COMMON.0, COMMON.1)?;
         Ok(match self {
             Self::Interval { level: own, lo, hi } => (*own == level).then_some((*lo, *hi)),
@@ -211,6 +346,7 @@ struct Row {
 }
 
 struct Seal {
+    fw78: bool,
     sealed_at: String,
     root: String,
     witness: String,
@@ -261,6 +397,7 @@ impl Seal {
         }
         let mut lines = Vec::new();
         let mut rows = Vec::new();
+        let mut post_access = 0;
         for table in &document.tables {
             if !table.array || table.path != ["row"] {
                 return Err(malformed(path, "it holds a table other than [[row]]"));
@@ -269,7 +406,21 @@ impl Seal {
             let [file, digest, family, lead, status] =
                 ["file", "blake3", "family", "lead_id", "status"].map(|key| row.text(key));
             let (file, digest, family, lead, status) = (file?, digest?, family?, lead?, status?);
+            if file.is_empty() || matches!(file.as_str(), "." | "..") || file.contains(['/', '\\'])
+            {
+                return Err(malformed(
+                    path,
+                    format!("invalid seal file name {file:?}; a seal names files without folders"),
+                ));
+            }
+            check_printable_label(path, "lead_id", &lead)?;
+            if lead.contains(char::is_whitespace) {
+                return Err(malformed(path, "lead_id must not contain whitespace"));
+            }
             lines.push(format!("{file}\t{digest}\t{family}\t{lead}\t{status}\n"));
+            if status == "post-access" {
+                post_access += 1;
+            }
             let mark = row
                 .1
                 .iter()
@@ -297,6 +448,24 @@ impl Seal {
                 arm: row.text("arm")?,
             });
         }
+        // Borrow the completed rows so uniqueness checks neither clone the
+        // two keys nor rescan the whole prefix for each forecast.
+        let mut files = BTreeSet::new();
+        let mut digests = BTreeSet::new();
+        for row in &rows {
+            if !files.insert(&row.file) {
+                return Err(malformed(
+                    path,
+                    format!("two seal rows name the same file {:?}", row.file),
+                ));
+            }
+            if !digests.insert(&row.blake3) {
+                return Err(malformed(
+                    path,
+                    format!("two seal rows carry the same digest {:?}", row.blake3),
+                ));
+            }
+        }
         // The lines begin with the file name, so this is the order of the seal's own root digest.
         lines.sort();
         let recorded = root.text("root_digest")?;
@@ -309,13 +478,45 @@ impl Seal {
         if !is_instant(&sealed_at) {
             return Err(malformed(
                 path,
-                "sealed_at is not like 2026-12-22T10:32:33Z",
+                "sealed_at must be a valid UTC date and time like 2026-12-22T10:32:33Z",
             ));
         }
+        let witness = root.text("witness_status")?;
+        if !WITNESS_STATUSES.contains(&witness.as_str()) {
+            return Err(malformed(
+                path,
+                format!(
+                    "invalid witness_status {witness:?}; expected \"unwitnessed\" or \"external_timestamp\""
+                ),
+            ));
+        }
+        // Minimal seals omit these summaries. They are outside the row digest.
+        if document.root.iter().any(|(k, _)| k == "label") && root.text("label")? != LABEL {
+            return Err(other_target(format!(
+                "{path}: seal label differs from {LABEL:?}"
+            )));
+        }
+        for (key, expected) in [
+            ("body_count", rows.len()),
+            ("post_access_count", post_access),
+        ] {
+            if let Some((_, value)) = document.root.iter().find(|(k, _)| k == key)
+                && !matches!(value, Toml::Int(n) if usize::try_from(*n).ok() == Some(expected))
+            {
+                return Err(malformed(
+                    path,
+                    format!("{key} does not match the seal rows (expected {expected})"),
+                ));
+            }
+        }
         Ok(Self {
+            fw78: document
+                .root
+                .iter()
+                .any(|(k, v)| k == "bead" && matches!(v, Toml::Str(s) if s == "FW-78.03")),
             sealed_at,
             root: recorded,
-            witness: root.text("witness_status")?,
+            witness,
             rows,
         })
     }
@@ -371,6 +572,106 @@ impl<'a> Sealed<'a> {
         let text = self.body.at(at).and_then(Value::as_str);
         text.ok_or_else(|| malformed(&self.path, format!("it has no text at {at}")))
     }
+
+    fn method_key(&self, at: &str) -> Result<&str, Refused> {
+        let key = self.text(at)?;
+        if key.is_empty() || key.contains(char::is_whitespace) {
+            return Err(malformed(
+                &self.path,
+                format!("{at} must be a nonempty method key without whitespace"),
+            ));
+        }
+        Ok(key)
+    }
+
+    fn nonempty_text(&self, at: &str) -> Result<&str, Refused> {
+        let text = self.text(at)?;
+        if text.trim().is_empty() {
+            return Err(malformed(&self.path, format!("{at} must be nonempty text")));
+        }
+        Ok(text)
+    }
+
+    fn optional_nonempty_text(&self, at: &str) -> Result<Option<String>, Refused> {
+        match self.body.at(at) {
+            None => Ok(None),
+            Some(Value::Text(text)) if !text.trim().is_empty() => Ok(Some(text.clone())),
+            Some(_) => Err(malformed(&self.path, format!("{at} must be nonempty text"))),
+        }
+    }
+
+    fn nullable_nonempty_text(&self, at: &str) -> Result<Option<String>, Refused> {
+        match self.body.at(at) {
+            None | Some(Value::Null) => Ok(None),
+            Some(Value::Text(text)) if !text.trim().is_empty() => Ok(Some(text.clone())),
+            Some(_) => Err(malformed(
+                &self.path,
+                format!("{at} must be null or nonempty text"),
+            )),
+        }
+    }
+
+    fn nonempty_text_array(&self, at: &str) -> Result<Vec<String>, Refused> {
+        let Some(Value::Array(items)) = self.body.at(at) else {
+            return Err(malformed(
+                &self.path,
+                format!("{at} must be a nonempty array of nonempty text"),
+            ));
+        };
+        if items.is_empty() {
+            return Err(malformed(
+                &self.path,
+                format!("{at} must be a nonempty array of nonempty text"),
+            ));
+        }
+        items
+            .iter()
+            .map(|item| match item {
+                Value::Text(text) if !text.trim().is_empty() => Ok(text.clone()),
+                _ => Err(malformed(
+                    &self.path,
+                    format!("{at} must be a nonempty array of nonempty text"),
+                )),
+            })
+            .collect()
+    }
+
+    fn optional_text_array(&self, at: &str) -> Result<Option<Vec<String>>, Refused> {
+        match self.body.at(at) {
+            None => Ok(None),
+            Some(_) => self.nonempty_text_array(at).map(Some),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Guarantee {
+    scope: String,
+    selection_policy: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Commitment {
+    mode: String,
+    requests_status_at_forecast: String,
+    witness_status: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Missingness {
+    mode: String,
+    target_population: String,
+    excluded_if_author_omits: Vec<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct ResolutionExtra {
+    doi: Option<String>,
+    report_seal: Option<String>,
+    dependence_group_id: Option<String>,
+    protocol_id: Option<String>,
+    censoring_rule: Option<String>,
+    specimen_nonces: Option<Vec<String>>,
 }
 
 /// A sealed forecast that may be scored.
@@ -379,12 +680,20 @@ struct Forecast<'a> {
     method: String,
     unit: String,
     target_class: String,
+    observation_law: Option<String>,
+    horizon: String,
+    exposure_class: String,
+    pretraining_note: String,
+    guarantee: Option<Guarantee>,
+    commitment: Option<Commitment>,
+    missingness: Option<Missingness>,
+    resolution: ResolutionExtra,
     rule: String,
     prediction: Prediction,
 }
 
 impl<'a> Forecast<'a> {
-    fn new(sealed: Sealed<'a>) -> Result<Self, Refused> {
+    fn new(sealed: Sealed<'a>, fw78: bool) -> Result<Self, Refused> {
         let path = &sealed.path;
         if let Some(why) = &sealed.row.barred {
             return Err(preseal(why));
@@ -405,19 +714,200 @@ impl<'a> Forecast<'a> {
                 "{path} does not predict the next observation of a measured quantity"
             )));
         }
+        let method = sealed.method_key("resolution.method_key")?;
+        let target_method = sealed.method_key("scoring_target.method_key")?;
+        if target_method != method {
+            return Err(other_target(format!(
+                "{path}: scoring_target.method_key {target_method:?} differs from resolution.method_key {method:?}"
+            )));
+        }
+        let observation_law = sealed.nullable_nonempty_text("scoring_target.observation_law")?;
         let unit = sealed.text("resolution.unit")?;
+        check_printable_label(path, "resolution.unit", unit)?;
         if sealed.text("prediction.unit")? != unit {
             return Err(malformed(
                 path,
                 "its prediction and its resolution differ in unit",
             ));
         }
+        let horizon = sealed.nonempty_text("horizon")?.to_owned();
+        let exposure_class = sealed.nonempty_text("threat.exposure_class")?.to_owned();
+        let pretraining_note = sealed.nonempty_text("threat.pretraining_note")?.to_owned();
+        let guarantee = match sealed.body.get("guarantee") {
+            None => None,
+            Some(Value::Object(_)) => {
+                let authority = sealed.text("guarantee.authority")?;
+                if authority != "Estimated" {
+                    return Err(other_target(format!(
+                        "{path}: guarantee.authority must be \"Estimated\", not {authority:?}"
+                    )));
+                }
+                match sealed.body.at("guarantee.admitted") {
+                    Some(Value::Bool(false)) => {}
+                    Some(Value::Bool(true)) => {
+                        return Err(other_target(format!(
+                            "{path}: guarantee.admitted must be false"
+                        )));
+                    }
+                    _ => return Err(malformed(path, "guarantee.admitted must be a boolean")),
+                }
+                match sealed.body.at("guarantee.grants") {
+                    Some(Value::Array(grants)) if grants.is_empty() => {}
+                    Some(Value::Array(_)) => {
+                        return Err(other_target(format!(
+                            "{path}: guarantee.grants must be empty"
+                        )));
+                    }
+                    _ => return Err(malformed(path, "guarantee.grants must be an array")),
+                }
+                let scope = sealed.text("guarantee.scope")?;
+                if !["RandomFromFrame", "FrozenPolicyPicks"].contains(&scope) {
+                    return Err(other_target(format!(
+                        "{path}: unsupported guarantee.scope {scope:?}"
+                    )));
+                }
+                let selection_policy = sealed
+                    .nonempty_text("guarantee.selection_policy")?
+                    .to_owned();
+                Some(Guarantee {
+                    scope: scope.to_owned(),
+                    selection_policy,
+                })
+            }
+            Some(_) => return Err(malformed(path, "guarantee must be an object")),
+        };
+        let commitment = match sealed.body.get("commitment") {
+            None => None,
+            Some(Value::Object(fields)) => {
+                for (key, _) in fields {
+                    if !matches!(
+                        key.as_str(),
+                        "mode" | "requests_status_at_forecast" | "witness_status" | "label"
+                    ) {
+                        return Err(malformed(path, format!("unknown commitment field {key:?}")));
+                    }
+                }
+                let mode = sealed.text("commitment.mode")?;
+                if ![
+                    "PreAccessRegistration",
+                    "ExternalTimeWitness",
+                    "BlindedHoldout",
+                ]
+                .contains(&mode)
+                {
+                    return Err(preseal(format!(
+                        "{path}: commitment.mode {mode:?} is not a pre-access commitment"
+                    )));
+                }
+                let req_status = sealed.text("commitment.requests_status_at_forecast")?;
+                if !["QUEUED", "SENT"].contains(&req_status) {
+                    return Err(preseal(format!(
+                        "{path}: commitment.requests_status_at_forecast {req_status:?} is not pre-access"
+                    )));
+                }
+                let witness_status = sealed.text("commitment.witness_status")?;
+                if !WITNESS_STATUSES.contains(&witness_status) {
+                    return Err(malformed(
+                        path,
+                        format!("invalid commitment.witness_status {witness_status:?}"),
+                    ));
+                }
+                if mode == "ExternalTimeWitness" && witness_status != "external_timestamp" {
+                    return Err(preseal(format!(
+                        "{path}: commitment.mode ExternalTimeWitness requires an external_timestamp witness"
+                    )));
+                }
+                let label = sealed.text("commitment.label")?;
+                if label != LABEL {
+                    return Err(other_target(format!(
+                        "{path}: commitment.label {label:?} differs from {LABEL:?}"
+                    )));
+                }
+                Some(Commitment {
+                    mode: mode.to_owned(),
+                    requests_status_at_forecast: req_status.to_owned(),
+                    witness_status: witness_status.to_owned(),
+                })
+            }
+            Some(_) => return Err(malformed(path, "commitment must be an object")),
+        };
+        let missingness = match sealed.body.get("missingness") {
+            None => None,
+            Some(Value::Object(_)) => {
+                let mode = sealed.text("missingness.mode")?;
+                if ![
+                    "RestrictedPopulation",
+                    "UncappedIpcw",
+                    "CappedIpcw",
+                    "PartialIdBounds",
+                    "ConditionalAscertainment",
+                ]
+                .contains(&mode)
+                {
+                    return Err(other_target(format!(
+                        "{path}: unsupported missingness.mode {mode:?}"
+                    )));
+                }
+                let target_population = sealed
+                    .nonempty_text("missingness.target_population")?
+                    .to_owned();
+                let excluded_if_author_omits =
+                    sealed.nonempty_text_array("missingness.excluded_if_author_omits")?;
+                match sealed
+                    .body
+                    .at("missingness.no_population_calibration_promotion")
+                {
+                    Some(Value::Bool(true)) => {}
+                    Some(Value::Bool(false)) => {
+                        return Err(other_target(format!(
+                            "{path}: missingness.no_population_calibration_promotion must be true"
+                        )));
+                    }
+                    _ => {
+                        return Err(malformed(
+                            path,
+                            "missingness.no_population_calibration_promotion must be a boolean",
+                        ));
+                    }
+                }
+                Some(Missingness {
+                    mode: mode.to_owned(),
+                    target_population,
+                    excluded_if_author_omits,
+                })
+            }
+            Some(_) => return Err(malformed(path, "missingness must be an object")),
+        };
+        let resolution = ResolutionExtra {
+            doi: sealed.optional_nonempty_text("resolution.doi")?,
+            report_seal: sealed.optional_nonempty_text("resolution.report_seal")?,
+            dependence_group_id: sealed.optional_nonempty_text("resolution.dependence_group_id")?,
+            protocol_id: sealed.optional_nonempty_text("resolution.protocol_id")?,
+            censoring_rule: sealed.optional_nonempty_text("resolution.censoring_rule")?,
+            specimen_nonces: sealed.optional_text_array("resolution.specimen_nonces")?,
+        };
         Ok(Self {
-            method: sealed.text("resolution.method_key")?.to_owned(),
+            method: method.to_owned(),
             unit: unit.to_owned(),
             target_class: target_class.to_owned(),
+            observation_law,
+            horizon,
+            exposure_class,
+            pretraining_note,
+            guarantee,
+            commitment,
+            missingness,
+            resolution,
             rule: sealed.text("scoring_rule")?.to_owned(),
-            prediction: prediction(path, &sealed.body, sealed.text("prediction.kind")?)?,
+            prediction: prediction(
+                path,
+                &sealed.body,
+                sealed.text("prediction.kind")?,
+                // A missing commitment is already a preseal refusal. Do not
+                // mask it when somebody declares an example to be a full seal.
+                sealed.body.get("commitment").is_some()
+                    && (fw78 || sealed.body.get("provenance").is_some()),
+            )?,
             sealed,
         })
     }
@@ -443,11 +933,18 @@ fn entry<'a>(
             "{path} is not in the seal: no row has its digest, {digest}"
         ))
     })?;
+    if let Some(split) = seal
+        .rows
+        .iter()
+        .find(|row| row.entry == asked.entry && row.lead != asked.lead)
+    {
+        return Err(other_target(format!(
+            "{} belongs to entry {:?} under lead {:?}, which differs from companion {} ({:?})",
+            split.file, asked.entry, split.lead, asked.file, asked.lead
+        )));
+    }
     let mut forecasts = Vec::new();
     for row in seal.rows.iter().filter(|row| row.lead == asked.lead) {
-        if row.file.contains(['/', '\\']) {
-            return Err(malformed(&row.file, "a seal names files without folders"));
-        }
         let beside = Path::new(path).with_file_name(&row.file);
         let sealed = if std::ptr::eq(row, asked) {
             Sealed::parse(path, given, row)?
@@ -455,7 +952,7 @@ fn entry<'a>(
             Sealed::read(&beside.to_string_lossy(), row)?
         };
         if row.entry == asked.entry {
-            forecasts.push(Forecast::new(sealed)?);
+            forecasts.push(Forecast::new(sealed, seal.fw78)?);
         }
     }
     forecasts.sort_by(|a, b| a.arm().cmp(b.arm()));
@@ -485,10 +982,40 @@ fn entry<'a>(
             "Score an entry whose two null forecasts were sealed with it.",
         ));
     }
+    if let Some(other) = forecasts
+        .iter()
+        .find(|forecast| !["model", "NULL-0", "NULL-1"].contains(&forecast.arm()))
+    {
+        return Err(malformed(
+            &other.sealed.row.file,
+            format!(
+                "unsupported arm {:?}; expected \"model\", \"NULL-0\", or \"NULL-1\"",
+                other.arm()
+            ),
+        ));
+    }
     Ok((forecasts, &asked.arm))
 }
 
-fn prediction(path: &str, body: &Value, kind: &str) -> Result<Prediction, Refused> {
+fn prediction(
+    path: &str,
+    body: &Value,
+    kind: &str,
+    registered: bool,
+) -> Result<Prediction, Refused> {
+    let Some(Value::Object(fields)) = body.get("prediction") else {
+        return Err(malformed(path, "prediction must be an object"));
+    };
+    // The v1 score is fixed. Never accept, then silently discard, a
+    // weight override or a field belonging to a different representation.
+    let check_fields = |allowed: &[&str]| {
+        for (key, _) in fields {
+            if !allowed.contains(&key.as_str()) {
+                return Err(malformed(path, format!("unknown prediction field {key:?}")));
+            }
+        }
+        Ok(())
+    };
     let missing = |what: &str| malformed(path, format!("its prediction has no decimal {what}"));
     let one = |key: &str| {
         let text = body
@@ -508,12 +1035,25 @@ fn prediction(path: &str, body: &Value, kind: &str) -> Result<Prediction, Refuse
     };
     let level = |text: &str| text.parse::<Rational>().map_err(|_| missing("level"));
     match kind {
-        "Interval" => Ok(Prediction::Interval {
-            level: level(one("level")?)?,
-            lo: number(one("lo")?).ok_or_else(|| missing("lo"))?,
-            hi: number(one("hi")?).ok_or_else(|| missing("hi"))?,
-        }),
+        "Interval" => {
+            check_fields(&["kind", "level", "lo", "hi", "unit"])?;
+            Ok(Prediction::Interval {
+                level: level(one("level")?)?,
+                lo: number(one("lo")?).ok_or_else(|| missing("lo"))?,
+                hi: number(one("hi")?).ok_or_else(|| missing("hi"))?,
+            })
+        }
         "QuantileGrid" => {
+            check_fields(&["kind", "levels", "values", "unit", "repair"])?;
+            match body.at("prediction.repair") {
+                None if !registered => {}
+                Some(repair)
+                    if matches!(
+                        repair.as_str(),
+                        Some("monotone_isotonic_projection" | "strict_refusal_on_crossing")
+                    ) => {}
+                _ => return Err(malformed(path, "missing or invalid prediction.repair")),
+            }
             let (levels, values) = (list("levels")?, list("values")?);
             if levels.len() != values.len() {
                 return Err(malformed(
@@ -536,7 +1076,7 @@ fn prediction(path: &str, body: &Value, kind: &str) -> Result<Prediction, Refuse
 struct Observation {
     group: String,
     id: String,
-    value: f64,
+    value: Rational,
 }
 
 struct Observations {
@@ -565,10 +1105,12 @@ impl Observations {
             return Err(malformed(path, "it is not a list of forecast observations"));
         }
         let ingested_at = root.text("ingested_at")?;
+        let unit = root.text("unit")?;
+        check_printable_label(path, "unit", &unit)?;
         if !is_instant(&ingested_at) {
             return Err(malformed(
                 path,
-                "ingested_at is not like 2026-12-22T10:32:33Z",
+                "ingested_at must be a valid UTC date and time like 2026-12-22T10:32:33Z",
             ));
         }
         let mut rows = Vec::new();
@@ -581,17 +1123,29 @@ impl Observations {
             }
             let row = Texts(path, &table.entries);
             row.only(&["id", "group", "value"])?;
-            let (id, value) = (row.text("id")?, row.text("value")?);
-            rows.push(Observation {
-                value: number(&value).ok_or_else(|| {
-                    Refused::usage(
-                        format!("{path}: the value of {id:?} is not a plain decimal"),
-                        "Write it like \"82.5\": with a point, and without a unit, an error or a power of ten.",
-                    )
-                })?,
-                group: row.text("group")?,
-                id,
-            });
+            let (id, text) = (row.text("id")?, row.text("value")?);
+            check_label(path, "observation id", &id)?;
+            let group = row.text("group")?;
+            check_label(path, "observation group", &group)?;
+            let value = number(&text).ok_or_else(|| {
+                Refused::usage(
+                    format!("{path}: the value of {id:?} is not a plain decimal"),
+                    "Write it like \"82.5\": with a point, and without a unit, an error or a power of ten.",
+                )
+            })?;
+            if value.is_negative()
+                && let Some((_, quantity)) = NEVER_NEGATIVE
+                    .iter()
+                    .find(|(name, _)| name.split_whitespace().eq(unit.split_whitespace()))
+            {
+                return Err(Refused::usage(
+                    format!(
+                        "{path}: the value of {id:?} is {text} {unit}, and {quantity} cannot be negative"
+                    ),
+                    "Check the sign of the value. A quantity that may be negative needs a unit that allows it.",
+                ));
+            }
+            rows.push(Observation { value, group, id });
         }
         rows.sort_by(|a, b| (&a.group, &a.id).cmp(&(&b.group, &b.id)));
         if rows.is_empty() {
@@ -602,12 +1156,14 @@ impl Observations {
         if ids.windows(2).any(|pair| pair[0] == pair[1]) {
             return Err(malformed(path, "two observations have the same id"));
         }
+        let source = root.text("source")?;
+        check_label(path, "source", &source)?;
         Ok(Self {
             entry: root.text("entry_id")?,
             method: root.text("method_key")?,
-            unit: root.text("unit")?,
+            unit,
             ingested_at,
-            source: root.text("source")?,
+            source,
             rows,
         })
     }
@@ -617,7 +1173,7 @@ impl Observations {
     }
 
     /// The mean over groups of the mean score in each. Related specimens together count once.
-    fn mean(&self, score: impl Fn(f64) -> Result<f64, Refused>) -> Result<f64, Refused> {
+    fn mean(&self, score: impl Fn(Rational) -> Result<f64, Refused>) -> Result<f64, Refused> {
         let (mut total, mut groups) = (0.0, 0.0);
         for group in self.groups() {
             let mut sum = 0.0;
@@ -644,10 +1200,10 @@ fn at_common_level(
     let Some((lo, hi)) = forecast.prediction.common()? else {
         return Ok(None);
     };
-    let level = COMMON.0 as f64 / COMMON.1 as f64;
+    let level = Rational::new(COMMON.0, COMMON.1)?;
     let inside = |row: &&Observation| lo <= row.value && row.value <= hi;
     Ok(Some(Common {
-        mean: seen.mean(|y| Ok(interval_score(lo, hi, level, y).map_err(scoring)?.score))?,
+        mean: seen.mean(|y| central_score(lo, hi, level, y))?,
         inside: seen.rows.iter().filter(inside).count(),
     }))
 }
@@ -655,6 +1211,28 @@ fn at_common_level(
 /// Whether two scores differ by rounding only.
 fn tied(a: f64, b: f64) -> bool {
     (a - b).abs() <= 1e-12 * a.abs().max(b.abs())
+}
+
+fn check_companion<'a, T: PartialEq + std::fmt::Debug>(
+    forecasts: &[Forecast<'a>],
+    field: &str,
+    get: impl for<'row> Fn(&'row Forecast<'a>) -> &'row T,
+) -> Result<(), Refused> {
+    let first = &forecasts[0];
+    let expected = get(first);
+    if let Some(other) = forecasts.iter().skip(1).find(|f| get(f) != expected) {
+        return Err(Refused::typed(
+            TARGET,
+            format!(
+                "{} has {field} {:?}, which differs from companion {} ({expected:?})",
+                other.sealed.row.file,
+                get(other),
+                first.sealed.row.file
+            ),
+            "Seal and score companion arms of an entry with the same declared target, resolution, exposure, guarantee, commitment, missingness and horizon metadata.",
+        ));
+    }
+    Ok(())
 }
 
 /// `score FORECAST OBSERVATIONS SEAL`.
@@ -682,6 +1260,53 @@ pub(crate) fn score(args: &[String], sources: &Sources) -> Outcome {
             other.sealed.row.file
         )));
     }
+    for forecast in &forecasts {
+        // Minimal example files omit registration metadata. A full FW-78 seal or a
+        // forecast carrying provenance cannot silently drop every arm's commitment.
+        if forecast.commitment.is_none()
+            && (seal.fw78 || forecast.sealed.body.get("provenance").is_some())
+        {
+            return Err(preseal(format!(
+                "{}: missing forecast commitment",
+                forecast.sealed.row.file
+            )));
+        }
+        if let Some(commitment) = &forecast.commitment
+            && commitment.witness_status != seal.witness
+        {
+            return Err(preseal(format!(
+                "{}: commitment.witness_status {:?} differs from seal witness_status {:?}",
+                forecast.sealed.row.file, commitment.witness_status, seal.witness
+            )));
+        }
+    }
+    check_companion(&forecasts, "horizon", |f| &f.horizon)?;
+    check_companion(&forecasts, "threat.exposure_class", |f| &f.exposure_class)?;
+    check_companion(&forecasts, "threat.pretraining_note", |f| {
+        &f.pretraining_note
+    })?;
+    check_companion(&forecasts, "scoring_target.observation_law", |f| {
+        &f.observation_law
+    })?;
+    check_companion(&forecasts, "guarantee", |f| &f.guarantee)?;
+    check_companion(&forecasts, "commitment", |f| &f.commitment)?;
+    check_companion(&forecasts, "missingness", |f| &f.missingness)?;
+    check_companion(&forecasts, "resolution.doi", |f| &f.resolution.doi)?;
+    check_companion(&forecasts, "resolution.report_seal", |f| {
+        &f.resolution.report_seal
+    })?;
+    check_companion(&forecasts, "resolution.dependence_group_id", |f| {
+        &f.resolution.dependence_group_id
+    })?;
+    check_companion(&forecasts, "resolution.protocol_id", |f| {
+        &f.resolution.protocol_id
+    })?;
+    check_companion(&forecasts, "resolution.censoring_rule", |f| {
+        &f.resolution.censoring_rule
+    })?;
+    check_companion(&forecasts, "resolution.specimen_nonces", |f| {
+        &f.resolution.specimen_nonces
+    })?;
     let seen = Observations::read(observations, sources)?;
     let same = [
         ("entry", &asked.sealed.row.entry, &seen.entry),
@@ -700,18 +1325,14 @@ pub(crate) fn score(args: &[String], sources: &Sources) -> Outcome {
         )));
     }
 
-    let mut lowest: Option<(f64, Vec<&str>)> = None;
+    let mut comparable = Vec::new();
     let mut scores = Vec::new();
     for forecast in &forecasts {
         let registered = seen.mean(|y| forecast.prediction.registered(&forecast.rule, y))?;
         let common = at_common_level(forecast, &seen)?;
         let arm = forecast.arm();
         if let Some(common) = &common {
-            match &mut lowest {
-                Some((best, arms)) if tied(common.mean, *best) => arms.push(arm),
-                Some((best, _)) if common.mean > *best => {}
-                _ => lowest = Some((common.mean, vec![arm])),
-            }
+            comparable.push((arm, common.mean));
         }
         scores.push(format!(
             "{{\"arm\":{},\"forecast_blake3\":{},\"rule\":{},\"mean\":{registered},\"interval_90\":{}}}",
@@ -724,7 +1345,14 @@ pub(crate) fn score(args: &[String], sources: &Sources) -> Outcome {
             ),
         ));
     }
-    let limitations = [
+    let lowest: Vec<&str> = match comparable.iter().map(|(_, mean)| *mean).reduce(f64::min) {
+        Some(best) => comparable
+            .iter()
+            .filter_map(|(arm, mean)| tied(*mean, best).then_some(*arm))
+            .collect(),
+        None => Vec::new(),
+    };
+    let mut limitations = vec![
         "Lower is better. Compare forecasts by interval_90 only: their registered rules can have different scales.",
         "No forecast registered a comparison by interval_90. It describes these observations and is no test. With few groups, chance alone can decide it.",
         "Each group counts once, however many observations it has. The file says which observations belong together; nothing checks it.",
@@ -733,19 +1361,24 @@ pub(crate) fn score(args: &[String], sources: &Sources) -> Outcome {
         "Anyone can seal other forecasts and get a consistent seal. Compare `seal.root_blake3` with the root that was published before the data arrived.",
         "Only the observations that were sent are scored. This says nothing about those that were not. The registered horizon is printed and not checked.",
     ];
+    if seal.witness == "external_timestamp" {
+        limitations.push(
+            "This build verifies no external timestamp witness (UA-16); the declared external_timestamp status is unverified and grants no additional authority.",
+        );
+    }
     Ok(format!(
         "{{\"schema\":\"fchem.forecast-score.v1\",\"label\":{},\"entry_id\":{},\"asked_arm\":{},\"scores\":[{}],\"lowest_interval_90\":{},\"method_key\":{},\"unit\":{},\"target_class\":{},\"exposure\":{{\"class\":{},\"note\":{}}},\"horizon\":{},\"observations\":{{\"count\":{},\"groups\":{},\"ingested_at\":{},\"source\":{}}},\"seal\":{{\"root_blake3\":{},\"sealed_at\":{},\"witness_status\":{}}},\"limitations\":{}}}",
         json::string(LABEL),
         json::string(&seen.entry),
         json::string(asked_arm),
         scores.join(","),
-        json::strings(&lowest.map(|(_, arms)| arms).unwrap_or_default()),
+        json::strings(&lowest),
         json::string(&seen.method),
         json::string(&seen.unit),
         json::string(&asked.target_class),
-        json::string(asked.sealed.text("threat.exposure_class")?),
-        json::string(asked.sealed.text("threat.pretraining_note")?),
-        json::string(asked.sealed.text("horizon")?),
+        json::string(&asked.exposure_class),
+        json::string(&asked.pretraining_note),
+        json::string(&asked.horizon),
         seen.rows.len(),
         seen.groups().count(),
         json::string(&seen.ingested_at),

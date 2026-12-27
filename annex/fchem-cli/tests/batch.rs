@@ -173,6 +173,144 @@ fn the_grams_are_those_of_the_recipe_file() {
     assert_valid(&lines);
 }
 
+#[test]
+fn a_dose_or_comparison_cannot_drop_a_reactive_assay() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let original = std::fs::read_to_string(root.join(COATING)).unwrap();
+    let save = |name: &str, text: &str| {
+        use std::io::Write;
+        let base = Path::new(env!("CARGO_TARGET_TMPDIR"));
+        std::fs::create_dir_all(base).unwrap();
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = base.join(format!("mixed-{name}-{}-{nonce}.toml", std::process::id()));
+        std::fs::File::create_new(&path)
+            .unwrap()
+            .write_all(text.as_bytes())
+            .unwrap();
+        path.to_str().unwrap().to_owned()
+    };
+    let catalyst = original.replace(
+        r#"amount = "0.05""#,
+        r#"nco_pct = [15, 16], nominal = 15.5, amount = "0.05""#,
+    );
+    let mut lines = Vec::new();
+    for (name, kind, mixed) in [
+        ("catalyst", "nco_pct", catalyst.clone()),
+        (
+            "water",
+            "oh_number",
+            original.replace(
+                r#"amount = "0.06""#,
+                r#"oh_number = [50, 60], nominal = 55, amount = "0.06""#,
+            ),
+        ),
+        (
+            "hdi_trimer",
+            "oh_number",
+            original.replace(
+                "nominal = 21.8",
+                "nco_pct_nominal = 21.8, oh_number = [50, 60], oh_number_nominal = 55",
+            ),
+        ),
+    ] {
+        let path = save(name, &mixed);
+        for (i, ran) in [
+            fchem(&["formulate", "recipe", &path]),
+            fchem(&["formulate", "recipe", &path, "--batch-g", "500"]),
+            fchem(&["compare", "index", &path, COATING]),
+            fchem(&["compare", "index", COATING, &path]),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert_eq!(
+                (ran.exit, ran.code()),
+                (2, "FCHEM-ID-COMPOSITION-UNCLOSED"),
+                "{}",
+                ran.line
+            );
+            assert_eq!(ran.payload(), &Value::Null);
+            let why = ran.text("refusal.what").unwrap();
+            assert!(why.contains(name) && why.contains(kind), "{why}");
+            if i >= 2 {
+                assert!(
+                    why.contains(if i == 2 { "recipe A" } else { "recipe B" }),
+                    "{why}"
+                );
+            }
+            lines.push(ran.line);
+        }
+    }
+    // A zero command contributes nothing. A recipe with no PU target states amounts without giving a dose.
+    let zero = save(
+        "zero",
+        &catalyst.replace(r#"amount = "0.05""#, r#"amount = "0""#),
+    );
+    let bare = save(
+        "bare",
+        &catalyst
+            .replace("target_index = { value = \"105\", count_water = true }", "")
+            .replace("from_index", "41"),
+    );
+    for ran in [
+        fchem(&["formulate", "recipe", &zero, "--batch-g", "500"]),
+        fchem(&["compare", "index", COATING, &zero]),
+        fchem(&["formulate", "recipe", &bare]),
+    ] {
+        assert_eq!(ran.exit, 0, "{}", ran.line);
+        lines.push(ran.line);
+    }
+
+    // The weighing has no [pu] table. The programmed feed and latent heat per
+    // gram still depend on the balance when it chooses the amount of PMDI.
+    let foam = std::fs::read_to_string(root.join(FOAM)).unwrap().replace(
+        r#"amount = "0.3""#,
+        r#"nco_pct = [15, 16], nominal = 15.5, amount = "0.3""#,
+    );
+    let dosed = save("dosed", &foam);
+    let exact = save(
+        "fixed",
+        &foam.replace("from_index", &amounts(FOAM)["pmdi"].to_string()),
+    );
+    let record =
+        "crates/fchem-formulation/tests/data/weighings/illustrative-visco-pcm-b-paired.toml";
+    for path in [&dosed, &exact] {
+        for ran in [
+            fchem(&["formulate", "weighed", path, record, "--check-command"]),
+            fchem(&[
+                "compare",
+                "latent",
+                FOAM,
+                path,
+                "--core-heat",
+                "mpcm=215,245",
+            ]),
+        ] {
+            if path == &dosed {
+                assert_eq!(
+                    (ran.exit, ran.code()),
+                    (2, "FCHEM-ID-COMPOSITION-UNCLOSED"),
+                    "{}",
+                    ran.line
+                );
+                let why = ran.text("refusal.what").unwrap();
+                assert!(
+                    why.contains("catalysts") && why.contains("nco_pct"),
+                    "{why}"
+                );
+                assert_eq!(ran.payload(), &Value::Null);
+            } else {
+                assert_eq!(ran.exit, 0, "{}", ran.line);
+            }
+            lines.push(ran.line);
+        }
+    }
+    assert_valid(&lines);
+}
+
 /// A recipe may leave out to which part an ingredient belongs. The parts still add up to the batch.
 #[test]
 fn an_ingredient_of_no_part_stands_beside_the_parts() {

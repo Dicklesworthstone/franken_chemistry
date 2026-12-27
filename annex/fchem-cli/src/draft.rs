@@ -21,6 +21,7 @@ use crate::decide::down;
 use crate::envelope::Refused;
 use crate::robot::quoted;
 use crate::sources::{read_file, unread};
+use crate::verbs::{FileArg, VERBS};
 
 pub(crate) const HELP: &str = "\
 fchem draft migrate recipe RECIPE [--batch-g GRAMS]
@@ -33,6 +34,20 @@ fchem draft meso foam-coupled-recharge RECIPE [--batch-g GRAMS]
 ";
 
 const USAGE: &str = "Usage: fchem draft COMMAND RECIPE [--batch-g GRAMS], where COMMAND is migrate recipe, migrate recipe-history, meso foam or meso foam-coupled-recharge";
+
+/// Global CLI markers that `words::expand` or `globals()` would intercept inside a drafted command.
+const RESERVED_GLOBALS: [&str; 10] = [
+    "--",
+    "--args",
+    "--budget-wall-s",
+    "--format",
+    "--help-json",
+    "--json",
+    "--out-receipt",
+    "--quiet",
+    "--schema",
+    "--seed",
+];
 
 /// The command that is drafted.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -48,6 +63,7 @@ struct Asked<'a> {
     goal: Goal,
     file: &'a str,
     batch: Option<Rational>,
+    files: &'static [FileArg],
 }
 
 impl<'a> Asked<'a> {
@@ -91,11 +107,46 @@ impl<'a> Asked<'a> {
                 }
             }
         }
+        let file = file.ok_or_else(|| usage("fchem draft needs a recipe file".to_owned()))?;
+        if file.contains(char::is_control) {
+            return Err(Refused::usage(
+                format!("the path {file:?} holds a line break or another control character"),
+                "Rename the file or pass a path without control characters. A draft writes each path on one line.",
+            ));
+        }
+        let file = if file == "-" { "./-" } else { file };
+        let files = VERBS
+            .iter()
+            .find(|entry| entry.path == verb.as_slice())
+            .ok_or_else(|| Refused::internal(format!("no verb for {verb:?}")))?
+            .files;
         Ok(Self {
             goal,
-            file: file.ok_or_else(|| usage("fchem draft needs a recipe file".to_owned()))?,
+            file,
             batch,
+            files,
         })
+    }
+
+    /// Keep a quoted value from becoming a global option or a file marker on the next invocation.
+    fn check_word(&self, kind: &str, value: &str) -> Result<(), Refused> {
+        if value.contains(char::is_control) {
+            return Err(Refused::usage(
+                format!("the {kind} {value:?} holds a line break or another control character"),
+                "Rename it in the recipe. A draft writes each value on one line.",
+            ));
+        }
+        let is_file_flag = self
+            .files
+            .iter()
+            .any(|file| matches!(*file, FileArg::After(flag, _) if flag == value));
+        if RESERVED_GLOBALS.contains(&value) || is_file_flag {
+            return Err(Refused::usage(
+                format!("the {kind} {value:?} matches a reserved fchem flag"),
+                "Rename it in the recipe so it is not read as a flag.",
+            ));
+        }
+        Ok(())
     }
 }
 
@@ -180,18 +231,8 @@ fn compile(asked: &Asked) -> Result<Batch, Refused> {
             "Add --batch-g GRAMS: the grams of all ingredients of the recipe together, also of a solvent that has left.",
         ));
     }
-    if let Some(slot) = declared
-        .slots
-        .iter()
-        .find(|slot| slot.name.contains(char::is_control))
-    {
-        return Err(Refused::usage(
-            format!(
-                "the name {:?} holds a line break or another control character",
-                slot.name
-            ),
-            "Rename the ingredient. A draft writes each name on one line.",
-        ));
+    for slot in &declared.slots {
+        asked.check_word("name", &slot.name)?;
     }
     let without_groups = |name: &str| {
         compiled.cards.get(name).is_none_or(|card| {
@@ -346,7 +387,17 @@ fn head(asked: &Asked, words: &[String]) -> String {
             "foam",
         ),
     };
-    let made = crate::robot::command_line(words);
+    let words: Vec<&str> = words
+        .iter()
+        .map(|word| {
+            if word == "-" {
+                asked.file
+            } else {
+                word.as_str()
+            }
+        })
+        .collect();
+    let made = crate::robot::command_line(&words);
     format!(
         "# {question}
 # This is the text of: fchem draft {made}

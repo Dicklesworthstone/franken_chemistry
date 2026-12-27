@@ -62,6 +62,14 @@ fn commands() -> Vec<Vec<String>> {
     )));
     let score = "annex/fchem-cli/examples/inputs/score";
     let tack = "annex/fchem-durability/examples/inputs";
+    // copied() gives each position its own file. Challenge both captures independently.
+    let mut mwd = example(&["polymer", "mwd"]);
+    mwd.extend(["--against".to_owned(), mwd[2].clone()]);
+    let retention = example(&["durability", "retention"]);
+    let mut ramp = retention.clone();
+    ramp.extend(words("--through-k 301"));
+    let mut joint = example(&["tack", "panel"]);
+    joint.push("--shared-force-gain".to_owned());
     [
         format!("formulate recipe {RECIPE}"),
         format!("formulate weighed {RECIPE} {WEIGHED}"),
@@ -70,6 +78,7 @@ fn commands() -> Vec<Vec<String>> {
         format!("compare gel {RECIPE} {OTHER} {groups}"),
         format!("compare sol {RECIPE} {OTHER} {groups} --conversion 0.95,0.99 --same-conversion"),
         "compare latent crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml data/journeys/j-a-01-touch/recipes/known-answer.toml --core-heat mpcm=215,245 --capsule-heat pcm=190,210".to_owned(),
+        "meso touch --thickness-mm 20 --conductivity 0.04 --density 100 --heat-capacity 1.5 --start 25.85 --skin 27.85 --resistance 0.03 --source synthetic --instantaneous-scan docs/examples/pcm-retention.toml --cycle 50 --scan-gain 1 --scan-mass-mg 8 --seconds 60".to_owned(),
         format!("migrate ledger --input {LEDGER}"),
         format!("migrate film --ledger {LEDGER} --transport annex/fchem-durability/examples/inputs/hydrolysis-film.transport"),
         format!("durability screen data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req --plan {PLAN}"),
@@ -83,8 +92,8 @@ fn commands() -> Vec<Vec<String>> {
     ]
     .iter()
     .map(|line| words(line))
-    .chain([network, thermal, recharge])
-    .chain([&["meso", "foam"], &["meso", "foam-coupled-recharge"], &["migrate", "recipe"], &["migrate", "recipe-history"], &["network", "gel-range"]].map(|path| example(path)))
+    .chain([network, thermal, recharge, mwd, joint, retention, ramp, example(&["formulate", "limits"]), example(&["polymer", "uptake"])])
+    .chain([&["meso", "foam"], &["meso", "foam-coupled-recharge"], &["migrate", "recipe"], &["migrate", "recipe-history"], &["network", "formed"], &["network", "gel-range"], &["polymer", "solution"]].map(|path| example(path)))
     .collect()
 }
 
@@ -288,8 +297,12 @@ fn a_file_and_the_same_text_on_standard_input_give_the_same_answer() {
 #[test]
 fn a_command_that_opens_files_gets_private_copies_of_all_of_them() {
     let foams = [
-        format!("meso foam-thermal --foam --recipe {RECIPE}"),
-        format!("meso foam-recharge --foam --recipe {RECIPE}"),
+        format!(
+            "meso foam-thermal --foam --bound-pu --recipe {RECIPE} --residual-water-g 0 0 illustrative x"
+        ),
+        format!(
+            "meso foam-recharge --foam --bound-pu --recipe {RECIPE} --residual-water-g 0 0 illustrative x"
+        ),
         format!("meso foam-recharge --weighed-article {RECIPE} {WEIGHED}"),
         format!("meso foam-coupled-recharge --weighed-article {RECIPE} {WEIGHED}"),
     ];
@@ -498,16 +511,54 @@ fn what_a_root_does_not_let_us_read_is_never_taken_for_absent() {
 }
 
 #[test]
+fn a_literal_root_in_an_option_value_cannot_choose_the_corpus() {
+    let root = new_root();
+    for command in [
+        "catalog query --property --root",
+        "catalog query --pack --root",
+        "journey run J0-touch --profile --root",
+    ] {
+        let line = at_root(command, &root);
+        let (verb, args) = crate::find(&line).ok().expect("corpus command");
+        let sources = Sources::read(verb, args, &mut std::io::empty()).unwrap();
+        assert_eq!(sources.root, root.0, "{command}");
+        assert!(
+            sources
+                .private_root(&root.0)
+                .unwrap()
+                .join("data/chemdb")
+                .is_dir()
+        );
+    }
+    // Exercise the catalog lookup, including its own reading of the flags.
+    let line = at_root("catalog query --property --root", &root);
+    let why = answer(&line, |_| {}).1.unwrap_err().what;
+    assert!(
+        why.contains("no property name") && why.contains("--root"),
+        "{why}"
+    );
+    assert_eq!(
+        corpus_root(&words("--property --root --pack a")),
+        Path::new(".")
+    );
+    assert_eq!(corpus_root(&words("--root --root")), Path::new("--root"));
+}
+
+#[test]
 fn a_root_that_is_not_there_is_named_as_given() {
     let line = words("pack verify --root /no/such/root");
     let (_, outcome) = answer(&line, |_| {});
     let refused = outcome.unwrap_err();
     assert_eq!(refused.what, "/no/such/root has no data/chemdb");
 
-    // `--date` takes the next word, so the root is not where it seems to be.
+    // An option in place of a date is neither a date nor a corpus selector.
     let line = words(&format!("pack rights {PACK} --date --root /no/such/root"));
     let refused = answer(&line, |_| {}).1.unwrap_err();
-    assert!(refused.what.contains("--root"), "{}", refused.what);
+    assert_eq!(refused.what, "--date needs a date before --root");
+
+    let line = words(&format!("pack rights {PACK} --date"));
+    let refused = answer(&line, |_| {}).1.unwrap_err();
+    assert_eq!(refused.what, "--date needs a value");
 }
 
 /// Otherwise the wall limit could pass between the two, and the file would hold an answer that the program refused.
@@ -518,7 +569,8 @@ fn a_receipt_is_saved_only_after_the_answer_was_claimed() {
     let mut line = words("formula parse C3H8 --out-receipt");
     line.push(path.to_str().unwrap().to_owned());
     let claims = Cell::new(0);
-    crate::run_with(&line, &mut std::io::empty(), false, &|| {
+    let started = std::time::Instant::now();
+    crate::run_since(&line, &mut std::io::empty(), false, started, &|| {
         assert!(!path.exists(), "saved before it was claimed");
         claims.set(claims.get() + 1);
     });
@@ -588,4 +640,1146 @@ fn a_journey_that_used_another_contract_or_date_is_refused() {
         }
     });
     assert!(refused.unwrap_err().what.contains("the date"));
+}
+
+#[test]
+fn root_corpus_capture_enforces_aggregate_file_budget_without_swallowing_baselines() {
+    let mut overflow = CaptureBudget::new(u64::MAX, usize::MAX);
+    overflow.bytes = u64::MAX;
+    let Err(bytes_overflow) = overflow.charge_bytes(1) else {
+        panic!("expected byte-budget overflow refusal");
+    };
+    assert_eq!(
+        (bytes_overflow.code.as_str(), bytes_overflow.exit),
+        ("FCHEM-WK-BUDGET", 3)
+    );
+    overflow.entries = usize::MAX;
+    let Err(entries_overflow) = overflow.charge_entry() else {
+        panic!("expected entry-budget overflow refusal");
+    };
+    assert_eq!(
+        (entries_overflow.code.as_str(), entries_overflow.exit),
+        ("FCHEM-WK-BUDGET", 3)
+    );
+
+    let root = Copy(new_folder().unwrap());
+    let chemdb = root.0.join("data/chemdb");
+    std::fs::create_dir_all(&chemdb).unwrap();
+    std::fs::write(chemdb.join("a.tsv"), b"12345678").unwrap();
+    std::fs::write(chemdb.join("b.tsv"), b"abcdefgh").unwrap();
+
+    let pack_line = at_root("pack verify", &root);
+    let Ok((pack_verb, pack_args)) = crate::find(&pack_line) else {
+        panic!("pack verify")
+    };
+    assert!(
+        Sources::read_with_limits(
+            pack_verb,
+            pack_args,
+            &mut std::io::empty(),
+            16,
+            MAX_ROOT_ENTRIES,
+        )
+        .is_ok()
+    );
+    let Err(over_pack) = Sources::read_with_limits(
+        pack_verb,
+        pack_args,
+        &mut std::io::empty(),
+        15,
+        MAX_ROOT_ENTRIES,
+    ) else {
+        panic!("expected aggregate byte budget refusal for pack verify");
+    };
+    assert_eq!(
+        (over_pack.code.as_str(), over_pack.exit),
+        ("FCHEM-WK-BUDGET", 3)
+    );
+    assert!(over_pack.what.contains("48 MiB"), "{}", over_pack.what);
+
+    // Budget refusals inside `ledger/journeys` must not be swallowed into `Kind::Unreadable`,
+    // while non-budget unreadable baseline shapes stay isolated to their own journey.
+    let jb01 = root.0.join("ledger/journeys/J-B-01");
+    std::fs::create_dir_all(&jb01).unwrap();
+    std::fs::write(jb01.join("baseline.json"), b"01234567").unwrap();
+    let bad_dir = root.0.join("ledger/journeys/J-A-01/baseline.json");
+    std::fs::create_dir_all(&bad_dir).unwrap();
+
+    let journey_line = at_root("journey run J-B-02", &root);
+    let Ok((journey_verb, journey_args)) = crate::find(&journey_line) else {
+        panic!("journey run")
+    };
+    let ok_journey = Sources::read_with_limits(
+        journey_verb,
+        journey_args,
+        &mut std::io::empty(),
+        24,
+        MAX_ROOT_ENTRIES,
+    )
+    .unwrap();
+    let isolated = ok_journey
+        .unreadable(Path::new("ledger/journeys/J-A-01/baseline.json"))
+        .unwrap();
+    assert_eq!(isolated.exit, 1);
+
+    let Err(over_journey) = Sources::read_with_limits(
+        journey_verb,
+        journey_args,
+        &mut std::io::empty(),
+        23,
+        MAX_ROOT_ENTRIES,
+    ) else {
+        panic!("expected aggregate byte budget refusal for journey run");
+    };
+    assert_eq!(
+        (over_journey.code.as_str(), over_journey.exit),
+        ("FCHEM-WK-BUDGET", 3)
+    );
+}
+
+#[test]
+fn root_corpus_capture_bounds_zero_byte_files_empty_dirs_and_ignored_entries() {
+    // 3 declared PACK roots (data/chemdb, data/chemreg, data/inferred) + 2 zero-byte files + 2 empty dirs = 7 entries, 0 bytes.
+    let root = Copy(new_folder().unwrap());
+    let chemdb = root.0.join("data/chemdb");
+    std::fs::create_dir_all(chemdb.join("empty-a")).unwrap();
+    std::fs::create_dir_all(chemdb.join("empty-b")).unwrap();
+    std::fs::write(chemdb.join("zero-a.tsv"), b"").unwrap();
+    std::fs::write(chemdb.join("zero-b.tsv"), b"").unwrap();
+
+    let pack_line = at_root("pack verify", &root);
+    let Ok((pack_verb, pack_args)) = crate::find(&pack_line) else {
+        panic!("pack verify")
+    };
+    assert!(Sources::read_with_limits(pack_verb, pack_args, &mut std::io::empty(), 0, 7).is_ok());
+    let Err(over_entries) =
+        Sources::read_with_limits(pack_verb, pack_args, &mut std::io::empty(), 0, 6)
+    else {
+        panic!("expected entry budget refusal for zero-byte files and empty dirs");
+    };
+    assert_eq!(
+        (over_entries.code.as_str(), over_entries.exit),
+        ("FCHEM-WK-BUDGET", 3)
+    );
+    assert!(
+        over_entries.what.contains(&MAX_ROOT_ENTRIES.to_string()),
+        "{}",
+        over_entries.what
+    );
+
+    // Ignored non-baseline entries under `ledger/journeys/<id>` are still counted before allocation,
+    // and hitting the entry cap there refuses exit 3 instead of being swallowed as `Kind::Unreadable`.
+    // 6 declared JOURNEY roots + 4 chemdb children + J-B-01 + baseline.json + 2 ignored files = 14 entries.
+    let jb01 = root.0.join("ledger/journeys/J-B-01");
+    std::fs::create_dir_all(&jb01).unwrap();
+    std::fs::write(jb01.join("baseline.json"), b"").unwrap();
+    std::fs::write(jb01.join("ignored-a.json"), b"").unwrap();
+    std::fs::write(jb01.join("ignored-b.json"), b"").unwrap();
+
+    let journey_line = at_root("journey run J-B-02", &root);
+    let Ok((journey_verb, journey_args)) = crate::find(&journey_line) else {
+        panic!("journey run")
+    };
+    assert!(
+        Sources::read_with_limits(journey_verb, journey_args, &mut std::io::empty(), 0, 14).is_ok()
+    );
+    let Err(over_journey_entries) =
+        Sources::read_with_limits(journey_verb, journey_args, &mut std::io::empty(), 0, 13)
+    else {
+        panic!("expected entry budget refusal inside ledger/journeys");
+    };
+    assert_eq!(
+        (
+            over_journey_entries.code.as_str(),
+            over_journey_entries.exit
+        ),
+        ("FCHEM-WK-BUDGET", 3)
+    );
+}
+
+#[test]
+fn file_positions_captures_dashed_wrapped_paths_without_stealing_literal_sources() {
+    let find_verb = |path: &[&str]| VERBS.iter().find(|verb| verb.path == path).unwrap();
+    let list = |items: &[&str]| {
+        items
+            .iter()
+            .map(|&word| word.to_owned())
+            .collect::<Vec<_>>()
+    };
+
+    // All ten wrapped verbs that call File::open directly capture `--`-prefixed file arguments.
+    let net_args = list(&[
+        "--conversion",
+        "0.95",
+        "1",
+        "illustrative",
+        "--recipe",
+        "--functionality",
+        "polyol",
+        "2",
+        "x",
+        "--bound-pu",
+        "--recipe",
+        "--illustrative",
+        "--residual-water-g",
+        "0",
+        "0",
+        "illustrative",
+        "--recipe",
+        "--exclude",
+        "solvent",
+        "--recipe",
+        "--exclude",
+        "catalyst",
+        "x",
+    ]);
+    assert_eq!(file_positions(find_verb(&["network"]), &net_args), vec![11]);
+    assert_eq!(
+        file_positions(find_verb(&["migrate", "recipe"]), &net_args),
+        vec![11]
+    );
+    // `--conversion` is not a foam or foam-thermal option, so it must not open a file there.
+    assert_eq!(
+        file_positions(find_verb(&["meso", "foam"]), &net_args),
+        Vec::<usize>::new()
+    );
+    assert_eq!(
+        file_positions(find_verb(&["meso", "foam-thermal"]), &net_args),
+        Vec::<usize>::new()
+    );
+
+    let foam_args = list(&[
+        "--retained-co2-fraction",
+        "0",
+        "0",
+        "illustrative",
+        "--recipe",
+        "--bound-pu",
+        "--recipe",
+        "--illustrative",
+        "--residual-water-g",
+        "0",
+        "0",
+        "illustrative",
+        "--recipe",
+        "--exclude",
+        "mpcm",
+        "--recipe",
+    ]);
+    assert_eq!(
+        file_positions(find_verb(&["meso", "foam"]), &foam_args),
+        vec![7]
+    );
+    let mut thermal_args = list(&["--specimen", "--recipe", "--foam"]);
+    thermal_args.extend(foam_args);
+    assert_eq!(
+        file_positions(find_verb(&["meso", "foam-thermal"]), &thermal_args),
+        vec![10]
+    );
+
+    let history_args = list(&[
+        "--bound-pu",
+        "--recipe",
+        "--illustrative",
+        "--residual-water-g",
+        "0",
+        "0",
+        "illustrative",
+        "--film",
+        "--exclude",
+        "solvent",
+        "--film",
+        "--film",
+        "--area-m2",
+        "5.5",
+    ]);
+    assert_eq!(
+        file_positions(find_verb(&["migrate", "recipe-history"]), &history_args),
+        vec![2]
+    );
+    // Without a nonempty `--film ...` tail, `migrate recipe-history` cannot open a `--`-prefixed recipe.
+    assert_eq!(
+        file_positions(find_verb(&["migrate", "recipe-history"]), &net_args),
+        Vec::<usize>::new()
+    );
+
+    for path in [
+        &["meso", "foam-recharge"][..],
+        &["meso", "foam-coupled-recharge"][..],
+    ] {
+        let verb = find_verb(path);
+        // Literal `--bound-pu --recipe` + `--residual-water-g` inside preceding option values
+        // must not hijack or skip the real `--weighed-article` files.
+        let weighed = if path == ["meso", "foam-recharge"] {
+            list(&[
+                "--population-binding",
+                "mpcm",
+                "id",
+                "2",
+                "--bound-pu",
+                "--recipe",
+                "--growth-instantaneous",
+                "--residual-water-g",
+                "x",
+                "--weighed-article",
+                "--rec.toml",
+                "--weigh.toml",
+                "--check-command",
+            ])
+        } else {
+            list(&[
+                "--population-binding",
+                "mpcm",
+                "id",
+                "2",
+                "--bound-pu",
+                "--recipe",
+                "--thermal-assumption",
+                "--residual-water-g",
+                "--weighed-article",
+                "--rec.toml",
+                "--weigh.toml",
+                "--check-command",
+            ])
+        };
+        let wa = weighed
+            .iter()
+            .position(|word| word == "--weighed-article")
+            .unwrap();
+        assert_eq!(
+            file_positions(verb, &weighed),
+            vec![wa + 1, wa + 2],
+            "{path:?}"
+        );
+
+        // A weighing file literally named `--check-command` at the tail is still captured.
+        let check_named = list(&["--weighed-article", "--rec.toml", "--check-command"]);
+        assert_eq!(file_positions(verb, &check_named), vec![1, 2], "{path:?}");
+
+        // Option-boundary grammar disambiguates `--weighed-article` deterministically:
+        // when the first `--weighed-article` stands at an option boundary it opens `[1, 2]`;
+        // when consumed as a preceding option value the second `--weighed-article` opens `[7, 8]`.
+        assert_eq!(
+            file_positions(
+                verb,
+                &list(&[
+                    "--weighed-article",
+                    "--weighed-article",
+                    "record.toml",
+                    "--check-co2",
+                ])
+            ),
+            vec![1, 2],
+            "{path:?}"
+        );
+        assert_eq!(
+            file_positions(
+                verb,
+                &list(&[
+                    "--weighed-article",
+                    "--weighed-article",
+                    "record.toml",
+                    "--check-command",
+                    "--check-co2",
+                ])
+            ),
+            vec![1, 2],
+            "{path:?}"
+        );
+        assert_eq!(
+            file_positions(
+                verb,
+                &list(&[
+                    "--weighed-article",
+                    "./--weighed-article",
+                    "record.toml",
+                    "--check-co2",
+                ])
+            ),
+            vec![1, 2],
+            "{path:?}"
+        );
+        assert_eq!(
+            file_positions(
+                verb,
+                &list(&[
+                    "--population-binding",
+                    "mpcm",
+                    "id",
+                    "2",
+                    "x",
+                    "--weighed-article",
+                    "--weighed-article",
+                    "record.toml",
+                    "--check-co2",
+                ])
+            ),
+            vec![7, 8],
+            "{path:?}"
+        );
+        // An unknown or duplicate check flag after an option-boundary `--weighed-article` opens nothing.
+        assert_eq!(
+            file_positions(
+                verb,
+                &list(&[
+                    "--weighed-article",
+                    "--weighed-article",
+                    "record.toml",
+                    "./--check-co2",
+                ])
+            ),
+            Vec::<usize>::new(),
+            "{path:?}"
+        );
+        assert_eq!(
+            file_positions(
+                verb,
+                &list(&[
+                    "--weighed-article",
+                    "--rec.toml",
+                    "--weigh.toml",
+                    "--check-co2",
+                    "--check-co2",
+                ])
+            ),
+            Vec::<usize>::new(),
+            "{path:?}"
+        );
+
+        // A literal `--recipe` source inside `--foam --core-dsc` must not be mistaken for a recipe file,
+        // while an explicit `./--illustrative` recipe path is still captured.
+        let decoy_and_explicit = list(&[
+            "--foam",
+            "--core-dsc",
+            "J/g-core",
+            "190",
+            "210",
+            "--recipe",
+            "r1",
+            "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
+            "T-QUARANTINE",
+            "melting",
+            "10",
+            "2",
+            RECIPE,
+            "molecule",
+            "CCCCCCCCCCCCCCCCCC",
+            "--bound-pu",
+            "--recipe",
+            "./--illustrative",
+            "--residual-water-g",
+            "0",
+            "0",
+            "illustrative",
+            "x",
+        ]);
+        assert_eq!(
+            file_positions(verb, &decoy_and_explicit),
+            vec![17],
+            "{path:?}"
+        );
+
+        let weighed_with_recipe_source = list(&[
+            "--population-binding",
+            "mpcm",
+            "id",
+            "2",
+            "--recipe",
+            RECIPE,
+            "--weighed-article",
+            "./--rec.toml",
+            "--weigh.toml",
+        ]);
+        assert_eq!(
+            file_positions(verb, &weighed_with_recipe_source),
+            vec![7, 8],
+            "{path:?}"
+        );
+
+        // A literal `--weighed-article` inside `--exclude` of a `--foam --bound-pu --recipe` tail
+        // must not hijack `--batch-g` or `100` as weighed-article files.
+        let foam_tail = list(&[
+            "--foam",
+            "--bound-pu",
+            "--recipe",
+            "--illustrative",
+            "--residual-water-g",
+            "0",
+            "0",
+            "illustrative",
+            "x",
+            "--exclude",
+            "mpcm",
+            "--weighed-article",
+            "--batch-g",
+            "100",
+        ]);
+        assert_eq!(file_positions(verb, &foam_tail), vec![3], "{path:?}");
+    }
+
+    assert_eq!(
+        file_positions(
+            find_verb(&["network", "gel-range"]),
+            &list(&["--input", "--gel-doc"])
+        ),
+        vec![1]
+    );
+    assert_eq!(
+        file_positions(
+            find_verb(&["migrate", "ledger"]),
+            &list(&["--input", "--ledger-doc"])
+        ),
+        vec![1]
+    );
+    assert_eq!(
+        file_positions(
+            find_verb(&["migrate", "film"]),
+            &list(&["--ledger", "--l", "--transport", "--t"])
+        ),
+        vec![1, 3]
+    );
+
+    // Missing filenames and literal `--source` values on non-direct-open verbs stay uncaptured.
+    assert_eq!(
+        file_positions(
+            find_verb(&["network"]),
+            &list(&[
+                "--bound-pu",
+                "--recipe",
+                "--residual-water-g",
+                "0",
+                "0",
+                "illustrative",
+                "x",
+            ])
+        ),
+        Vec::<usize>::new()
+    );
+    assert_eq!(
+        file_positions(
+            find_verb(&["migrate", "film"]),
+            &list(&["--ledger", "--transport", "a.transport"])
+        ),
+        Vec::<usize>::new()
+    );
+    assert_eq!(
+        file_positions(
+            find_verb(&["meso", "touch"]),
+            &list(&["--source", "--instantaneous-scan", "--seconds", "60"])
+        ),
+        Vec::<usize>::new()
+    );
+    assert_eq!(
+        file_positions(
+            find_verb(&["formulate", "weighed"]),
+            &list(&[
+                "recipe.toml",
+                "record.toml",
+                "--balance-point",
+                "1",
+                "0",
+                "--replay-point",
+                "--feed-reading",
+                "polyol",
+                "70",
+            ])
+        ),
+        vec![0, 1]
+    );
+}
+
+#[test]
+fn option_boundary_grammar_captures_only_real_file_arguments() {
+    let find_verb = |path: &[&str]| VERBS.iter().find(|verb| verb.path == path).unwrap();
+    let list = |items: &[&str]| {
+        items
+            .iter()
+            .map(|&word| word.to_owned())
+            .collect::<Vec<_>>()
+    };
+
+    // 1. Pre-`--bound-pu` literal values that look like `--bound-pu --recipe ... --residual-water-g ... --film`
+    //    must not trigger a false ambiguity refusal or capture `--inventory-source`, even with exponent tokens.
+    let history_decoy = list(&[
+        "--film-basis",
+        "retained-batch",
+        "x",
+        "--network-bin",
+        "polyol",
+        "3",
+        "loose-polyol",
+        "1e-17",
+        "1E-15",
+        "illustrative",
+        "x",
+        "--bin-assumption",
+        "loose-polyol",
+        "--bound-pu",
+        "--recipe",
+        "--inventory-source",
+        "--residual-water-g",
+        "--select-nominals",
+        "--functionality",
+        "polyol",
+        "3",
+        "--film",
+        "--bound-pu",
+        "--recipe",
+        "--coat.toml",
+        "--batch-g",
+        "300",
+        "--residual-water-g",
+        "0",
+        "0",
+        "illustrative",
+        "x",
+        "--film",
+        "--area-m2",
+        "5.5",
+    ]);
+    let coat_at = history_decoy
+        .iter()
+        .position(|w| w == "--coat.toml")
+        .unwrap();
+    assert_eq!(
+        file_positions(find_verb(&["migrate", "recipe-history"]), &history_decoy),
+        vec![coat_at]
+    );
+
+    let migrate_decoy = list(&[
+        "--conversion",
+        "0.8",
+        "0.95",
+        "illustrative",
+        "x",
+        "--bin-assumption",
+        "loose-polyol",
+        "--bound-pu",
+        "--recipe",
+        "--inventory-source",
+        "--residual-water-g",
+        "--select-nominals",
+        "--model",
+        "finite-slab",
+        "--bound-pu",
+        "--recipe",
+        "--coat.toml",
+        "--residual-water-g",
+        "0",
+        "0",
+        "illustrative",
+        "x",
+    ]);
+    let mig_coat_at = migrate_decoy
+        .iter()
+        .position(|w| w == "--coat.toml")
+        .unwrap();
+    assert_eq!(
+        file_positions(find_verb(&["migrate", "recipe"]), &migrate_decoy),
+        vec![mig_coat_at]
+    );
+
+    // 2. Valid zero-file `--bound-pu ... --design` and invalid commands smuggling a real path
+    //    inside an option value must capture zero positions and open zero files on disk.
+    let real_recipe = repository().join(RECIPE).to_str().unwrap().to_owned();
+    let real_weighed = repository().join(WEIGHED).to_str().unwrap().to_owned();
+    let real_ledger = repository().join(LEDGER).to_str().unwrap().to_owned();
+    let zero_open_cases = [
+        (
+            &["network"][..],
+            list(&[
+                "--conversion",
+                "0.95",
+                "1",
+                "illustrative",
+                "x",
+                "--bound-pu",
+                "--batch-g",
+                "100",
+                "--design",
+                "--basis",
+                "pphp",
+                "--slot",
+                "iso",
+                "50",
+                "isocyanate",
+                "--bound-pu",
+                "--recipe",
+                &real_recipe,
+                "--residual-water-g",
+                "r2",
+                "0101010101010101010101010101010101010101010101010101010101010101",
+                "T-QUARANTINE",
+                "--whole-feed",
+            ]),
+        ),
+        (
+            &["meso", "foam"][..],
+            list(&[
+                "--bound-pu",
+                "--design",
+                "--slot",
+                "iso",
+                "50",
+                "isocyanate",
+                "--bound-pu",
+                "--recipe",
+                &real_recipe,
+                "--residual-water-g",
+                "r2",
+                "0101010101010101010101010101010101010101010101010101010101010101",
+                "T-QUARANTINE",
+                "--whole-feed",
+            ]),
+        ),
+        (
+            &["migrate", "recipe-history"][..],
+            list(&[
+                "--inventory-source",
+                "--bound-pu",
+                "--recipe",
+                &real_recipe,
+                "--residual-water-g",
+                "0",
+                "0",
+                "illustrative",
+                "x",
+                "--film",
+                "y",
+            ]),
+        ),
+        (
+            &["network"][..],
+            list(&[
+                "--conversion",
+                "0.9",
+                "0.9",
+                "illustrative",
+                "--bound-pu",
+                "--recipe",
+                &real_recipe,
+                "--residual-water-g",
+                "0",
+                "0",
+                "illustrative",
+                "x",
+            ]),
+        ),
+        (
+            &["meso", "foam-thermal"][..],
+            list(&[
+                "--specimen",
+                "--foam",
+                "--bound-pu",
+                "--recipe",
+                &real_recipe,
+                "--residual-water-g",
+                "0",
+                "0",
+                "illustrative",
+                "x",
+            ]),
+        ),
+        (
+            &["meso", "foam-recharge"][..],
+            list(&[
+                "--class",
+                "c",
+                "1",
+                "5e-6",
+                "5e-6",
+                "--weighed-article",
+                &real_recipe,
+                &real_weighed,
+            ]),
+        ),
+        (
+            &["meso", "foam-coupled-recharge"][..],
+            list(&[
+                "--heat-capacity-j-k",
+                "1",
+                "2",
+                "illustrative",
+                "--weighed-article",
+                &real_recipe,
+                &real_weighed,
+            ]),
+        ),
+        (
+            &["migrate", "film"][..],
+            list(&["--ledger", "--transport", &real_ledger]),
+        ),
+        (
+            &["migrate", "ledger"][..],
+            list(&["--extra", "--input", &real_ledger]),
+        ),
+        (
+            &["network", "gel-range"][..],
+            list(&["--extra", "--input", &real_ledger]),
+        ),
+    ];
+    for (path, args) in zero_open_cases {
+        let verb = find_verb(path);
+        let opened = OPENED.get();
+        let sources = Sources::read(verb, &args, &mut std::io::empty()).unwrap();
+        assert!(sources.positions().is_empty(), "{path:?}: {args:?}");
+        assert_eq!(OPENED.get(), opened, "must not open files for {path:?}");
+    }
+
+    // 3. Variable-arity options skip values accurately (including exponents) and fail closed when malformed.
+    let mixture = list(&[
+        "--functionality-mixture",
+        "polyol",
+        "2",
+        "--bound-pu",
+        "2",
+        "0.5",
+        "0.5",
+        "3",
+        "5e-1",
+        "5e-1",
+        "--bound-pu",
+        "--recipe",
+        "--mix.toml",
+        "--residual-water-g",
+        "0",
+        "0",
+        "illustrative",
+        "x",
+    ]);
+    let mix_at = mixture.iter().position(|w| w == "--mix.toml").unwrap();
+    assert_eq!(
+        file_positions(find_verb(&["network"]), &mixture),
+        vec![mix_at]
+    );
+    let mut bad_mixture = mixture.clone();
+    bad_mixture[2] = "0".to_owned();
+    assert_eq!(
+        file_positions(find_verb(&["network"]), &bad_mixture),
+        Vec::<usize>::new()
+    );
+
+    let dsc_polymer = list(&[
+        "--core-dsc",
+        "J/g-core",
+        "190",
+        "210",
+        "x",
+        "r1",
+        "efefefefefefefefefefefefefefefefefefefefefefefefefefefefefefefef",
+        "T-QUARANTINE",
+        "melting",
+        "10",
+        "2",
+        "x",
+        "polymer",
+        "id",
+        "fchem:polymer:0000",
+        "--bound-pu",
+        "--recipe",
+        "--poly.toml",
+        "--residual-water-g",
+        "0",
+        "0",
+        "illustrative",
+        "x",
+    ]);
+    let poly_at = dsc_polymer.iter().position(|w| w == "--poly.toml").unwrap();
+    assert_eq!(
+        file_positions(find_verb(&["meso", "foam"]), &dsc_polymer),
+        vec![poly_at]
+    );
+    let mut bad_dsc_polymer = dsc_polymer;
+    bad_dsc_polymer[13] = "moments".to_owned();
+    assert_eq!(
+        file_positions(find_verb(&["meso", "foam"]), &bad_dsc_polymer),
+        Vec::<usize>::new()
+    );
+
+    let coupled_variable = list(&[
+        "--crystallization-dsc",
+        "J/g-core",
+        "190",
+        "210",
+        "x",
+        "r1",
+        "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "T-QUARANTINE",
+        "crystallization",
+        "10",
+        "2",
+        "x",
+        "grade",
+        "sup",
+        "gr",
+        "r1",
+        "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+        "T-QUARANTINE",
+        "--class-growth",
+        "c1",
+        "instantaneous",
+        "--weighed-article",
+        "--class-growth",
+        "c2",
+        "linear",
+        "90",
+        "90",
+        "illustrative",
+        "--weighed-article",
+        "290",
+        "300",
+        "--empirical",
+        "--weighed-article",
+        "--count",
+        "2",
+        "--balance-point",
+        "1",
+        "0",
+        "50",
+        "0.85",
+        "200",
+        "1.5e0",
+        "--weighed-article",
+        "--feed-reading",
+        "polyol",
+        "70",
+        "--weighed-article",
+        "--rec.toml",
+        "--weigh.toml",
+    ]);
+    let rec_at = coupled_variable
+        .iter()
+        .position(|w| w == "--rec.toml")
+        .unwrap();
+    assert_eq!(
+        file_positions(
+            find_verb(&["meso", "foam-coupled-recharge"]),
+            &coupled_variable
+        ),
+        vec![rec_at, rec_at + 1]
+    );
+
+    // `--empirical` without `--count` fails closed before opening trailing files.
+    let bad_empirical = list(&[
+        "--empirical",
+        "src",
+        "--weighed-article",
+        &real_recipe,
+        &real_weighed,
+    ]);
+    assert_eq!(
+        file_positions(
+            find_verb(&["meso", "foam-coupled-recharge"]),
+            &bad_empirical
+        ),
+        Vec::<usize>::new()
+    );
+}
+
+#[test]
+fn read_file_checks_regular_file_before_and_after_open() {
+    let scratch = Copy(new_folder().unwrap());
+    let recipe_path = repository().join(RECIPE);
+    let expected = std::fs::read(&recipe_path).unwrap();
+
+    // Positive controls: a regular file (and a symlink to one) reads once through both checks.
+    let before = OPENED.get();
+    assert_eq!(read_file(&recipe_path).unwrap(), expected);
+    assert_eq!(OPENED.get(), before + 1);
+
+    let mut regular = std::fs::File::open(&recipe_path).unwrap();
+    assert_eq!(read_opened_regular(&mut regular).unwrap(), expected);
+    assert_eq!(OPENED.get(), before + 2);
+
+    #[cfg(unix)]
+    {
+        let link = scratch.0.join("recipe-link.toml");
+        std::os::unix::fs::symlink(&recipe_path, &link).unwrap();
+        let linked = OPENED.get();
+        assert_eq!(read_file(&link).unwrap(), expected);
+        assert_eq!(OPENED.get(), linked + 1);
+    }
+
+    // Pre-open check refuses a directory and Unix device nodes without consuming bytes.
+    let opened = OPENED.get();
+    let dir_err = read_file(&scratch.0).unwrap_err();
+    assert_eq!(dir_err.to_string(), "it is not a regular file");
+    assert_eq!(OPENED.get(), opened);
+
+    #[cfg(unix)]
+    for path in [
+        Path::new("/dev/zero"),
+        Path::new("/dev/null"),
+        scratch.0.as_path(),
+    ] {
+        let pre_err = read_file(path).unwrap_err();
+        assert_eq!(
+            pre_err.to_string(),
+            "it is not a regular file",
+            "pre-open {}",
+            path.display()
+        );
+        // Post-open `file.metadata()` check directly refuses an already-opened non-regular handle
+        // (matching a device substituted between stat and open) without reading from `/dev/zero`
+        // or returning empty bytes from `/dev/null`.
+        let mut handle = std::fs::File::open(path).unwrap();
+        let post_err = read_opened_regular(&mut handle).unwrap_err();
+        assert_eq!(
+            post_err.to_string(),
+            "it is not a regular file",
+            "post-open {}",
+            path.display()
+        );
+        assert_eq!(OPENED.get(), opened, "{}", path.display());
+    }
+
+    let missing = scratch.0.join("missing.toml");
+    assert_eq!(read_file(&missing).unwrap_err().kind(), ErrorKind::NotFound);
+    assert_eq!(OPENED.get(), opened);
+}
+
+#[test]
+fn formulate_weighed_keeps_literal_replay_slot_data_and_binds_real_replay_files() {
+    let scratch = Copy(new_folder().unwrap());
+    let orig_recipe = std::fs::read_to_string(repository().join(RECIPE)).unwrap();
+    let orig_weighed = std::fs::read_to_string(repository().join(WEIGHED)).unwrap();
+    let old_id = fchem_formulation::RecipeDecl::from_toml(&orig_recipe)
+        .unwrap()
+        .compile()
+        .unwrap()
+        .spec
+        .id()
+        .display();
+    let renamed_recipe = orig_recipe.replace("\"polyester_diol\"", "\"--replay-point\"");
+    assert_ne!(renamed_recipe, orig_recipe);
+    let new_id = fchem_formulation::RecipeDecl::from_toml(&renamed_recipe)
+        .unwrap()
+        .compile()
+        .unwrap()
+        .spec
+        .id()
+        .display();
+    let renamed_weighed = orig_weighed
+        .replace(old_id.as_str(), new_id.as_str())
+        .replace("polyester_diol =", "\"--replay-point\" =");
+    assert_ne!(renamed_weighed, orig_weighed);
+
+    let recipe_path = scratch.0.join("recipe.toml");
+    let weighed_path = scratch.0.join("weighed.toml");
+    std::fs::write(&recipe_path, renamed_recipe).unwrap();
+    std::fs::write(&weighed_path, renamed_weighed).unwrap();
+
+    let recipe = recipe_path.to_str().unwrap().to_owned();
+    let weighed = weighed_path.to_str().unwrap().to_owned();
+    let line = [
+        "formulate",
+        "weighed",
+        recipe.as_str(),
+        weighed.as_str(),
+        "--balance-point",
+        "1",
+        "0",
+        "src",
+        "--feed-reading",
+        "--replay-point",
+        "70",
+        "--feed-reading",
+        "triol",
+        "10",
+        "--feed-reading",
+        "solvent",
+        "40",
+        "--feed-reading",
+        "catalyst",
+        "0.05",
+        "--feed-reading",
+        "water",
+        "0.06",
+        "--feed-reading",
+        "hdi_trimer",
+        "41.5",
+        "--article-reading",
+        "125",
+    ]
+    .map(str::to_owned);
+    let Ok((verb, args)) = crate::find(&line) else {
+        panic!("formulate weighed");
+    };
+    assert_eq!(file_positions(verb, args), vec![0, 1]);
+
+    let before = OPENED.get();
+    let sources = Sources::read(verb, args, &mut std::io::empty()).unwrap();
+    assert_eq!(OPENED.get() - before, 2);
+    let payload = sources.as_given((verb.run)(args, &sources)).unwrap();
+    assert!(
+        payload.contains("\"balance_point\":{") && payload.contains("\"slot\":\"--replay-point\""),
+        "{payload}"
+    );
+
+    // Literal `--replay-sample` inside `--empirical` / `--save-point` and misplaced replay flags
+    // stay data, while real replay flags after optional checks (and malformed/duplicate stdin
+    // guards) keep their exact file positions.
+    let list = |items: &[&str]| items.iter().map(|&w| w.to_owned()).collect::<Vec<_>>();
+    assert_eq!(
+        file_positions(
+            verb,
+            &list(&[
+                &recipe,
+                &weighed,
+                "--check-command",
+                "--empirical",
+                "src",
+                "--count",
+                "1",
+                "--balance-point",
+                "1",
+                "0",
+                "p1",
+                "--feed-reading",
+                "--replay-sample",
+                "70",
+            ])
+        ),
+        vec![0, 1]
+    );
+    assert_eq!(
+        file_positions(
+            verb,
+            &list(&[
+                &recipe,
+                &weighed,
+                "--replay-point",
+                "--replay-sample",
+                &recipe,
+            ])
+        ),
+        vec![0, 1]
+    );
+    let real_replay = list(&[
+        &recipe,
+        &weighed,
+        "--check-command",
+        "--check-co2",
+        "--replay-sample",
+        "-",
+    ]);
+    assert_eq!(file_positions(verb, &real_replay), vec![0, 1, 5]);
+    assert!(is_binary_stdin(verb, &real_replay, 5));
+    let malformed = list(&[&recipe, "--replay-point", "-"]);
+    assert_eq!(file_positions(verb, &malformed), vec![0, 2]);
+    assert!(!is_binary_stdin(verb, &malformed, 2));
+    assert_eq!(
+        file_positions(
+            verb,
+            &list(&[
+                &recipe,
+                &weighed,
+                "--replay-point",
+                "-",
+                "--replay-sample",
+                "-"
+            ])
+        ),
+        vec![0, 1, 3, 5]
+    );
 }

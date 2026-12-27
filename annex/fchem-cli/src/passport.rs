@@ -161,6 +161,19 @@ pub const NETWORK: Stamp = Stamp {
     ..RECORD
 };
 
+pub const NETWORK_FORMED: Stamp = Stamp {
+    value: Some(("answer", None)),
+    form: Some(Form::Prior),
+    unordered: &[
+        ("--functionality", 1),
+        ("--water-network", 1),
+        ("--conversion", 1),
+        ("--sol-max", 1),
+        ("--locate-conversion", 0),
+    ],
+    ..NETWORK
+};
+
 pub const CURE_TG: Stamp = Stamp {
     domain: Domain::InsideDeclared,
     blockers: &["NoCalibrationRecord{dibenedetto}"],
@@ -233,10 +246,37 @@ pub const THERMAL: Stamp = Stamp {
     ..NETWORK
 };
 
+/// All inputs are declared on the command line. Exact replay describes
+/// the arithmetic only. The coupon and instrument remain synthetic.
+pub const DSC: Stamp = Stamp {
+    domain: Domain::Inside,
+    class: DeterminismClass::Exact,
+    blockers: &["NoCalibrationRecord{synthetic-melt-scan}"],
+    promote: &[Step::Lab("PROT-DSC-02")],
+    unordered: &[
+        ("--pcm-fraction", 1),
+        ("--mass-mg", 1),
+        ("--area-mm2", 1),
+        ("--rate-k-min", 1),
+        ("--through-k", 1),
+        ("--lag-s", 1),
+        ("--gain", 1),
+    ],
+    ..NETWORK
+};
+
 pub const RECHARGE: Stamp = Stamp {
     blockers: &["NoCalibrationRecord{capsule-crystallisation}"],
     promote: &[Step::Lab("PROT-DSC-60"), Step::Lab("PROT-DSC-02")],
     ..THERMAL
+};
+
+/// The equilibrium comparison is conditional on the two pure caloric records.
+pub const MELT_WINDOW: Stamp = Stamp {
+    blockers: &["NoCalibrationRecord{ideal-binary-melt}"],
+    promote: &[Step::Lab("PROT-DSC-02")],
+    unordered: crate::melt_window::FLAGS,
+    ..NETWORK
 };
 
 /// The plan names no protocol that measures whether a blend stays one phase.
@@ -245,6 +285,17 @@ pub const PHASE: Stamp = Stamp {
     blockers: &["NoCalibrationRecord{flory-huggins}"],
     promote: &[],
     ..NETWORK
+};
+
+pub const UPTAKE: Stamp = Stamp {
+    blockers: &["NoCalibrationRecord{water-vapour-step}"],
+    promote: &[Step::Lab("PROT-SORP-01")],
+    ..NETWORK
+};
+
+pub const SOLUTION: Stamp = Stamp {
+    unordered: crate::polymer::solution::FLAGS,
+    ..PHASE
 };
 
 pub const MIGRATE: Stamp = Stamp {
@@ -336,6 +387,20 @@ pub const TOUCH_JOINT: Stamp = Stamp {
     ..TOUCH_RECHARGE
 };
 
+/// Exact reduction of supplied melting traces, conditional on the declared acquisition bounds.
+pub const RETENTION: Stamp = Stamp {
+    class: DeterminismClass::Exact,
+    blockers: &[
+        "ThresholdUnset{pcm-latent-retention}",
+        "NoCalibrationRecord{composite-cycling}",
+    ],
+    promote: &[
+        Step::Owner("pcm-latent-retention", "OPEN-OWN-11"),
+        Step::Lab("PROT-DSC-03"),
+    ],
+    ..NETWORK
+};
+
 /// Numbers of recorded pull-offs, or counts of the inspected specimens. Nobody has set a limit for tack.
 pub const TACK: Stamp = Stamp {
     domain: Domain::NotChecked,
@@ -419,10 +484,15 @@ impl Stamp {
         self.promote.iter().map(|step| step.json()).collect()
     }
 
-    fn blockers(&self) -> Vec<&'static str> {
-        std::iter::once(NO_PATH)
+    fn blockers(&self, payload: &Value) -> Vec<&'static str> {
+        let mut missing: Vec<_> = std::iter::once(NO_PATH)
             .chain(self.blockers.iter().copied())
-            .collect()
+            .collect();
+        // The paired contact also depends on the ideal phase diagram.
+        if payload.get("schema").and_then(Value::as_str) == Some("fchem.meso-touch-pair.v1") {
+            missing.extend_from_slice(MELT_WINDOW.blockers);
+        }
+        missing
     }
 
     /// The passport of one result, with sorted keys. `provenance` identifies the inputs.
@@ -438,13 +508,25 @@ impl Stamp {
             Some(format!("{{\"path\":{path},\"q\":{q},\"unit\":{unit}}}"))
         });
         let domain = self.domain(payload);
-        self.record(Self::declared(class), domain, value.as_deref(), provenance)
+        self.record(
+            Self::declared(class),
+            domain,
+            value.as_deref(),
+            provenance,
+            &self.blockers(payload),
+        )
     }
 
     /// The passport of one evaluated journey stage. `declared` is the colour that the stage's own record states.
     #[must_use]
     pub fn stage_json(&self, declared: Option<&str>, provenance: &str) -> String {
-        self.record(declared, self.domain.as_str(), None, provenance)
+        self.record(
+            declared,
+            self.domain.as_str(),
+            None,
+            provenance,
+            &self.blockers(&Value::Null),
+        )
     }
 
     fn record(
@@ -453,6 +535,7 @@ impl Stamp {
         domain: &str,
         value: Option<&str>,
         provenance: &str,
+        blockers: &[&str],
     ) -> String {
         let admitted: Option<Admission> = None;
         let admitted = match admitted {
@@ -463,7 +546,7 @@ impl Stamp {
         format!(
             "{{\"authority\":{{\"admitted\":{admitted},\"declared\":{}}},\"blockers\":{},\"domain\":{},\"form\":{},\"grants\":[],\"guarantee\":null,\"policy\":null,\"promote\":[{}],\"properties\":{{\"numerical\":{},\"replay\":{}}},\"provenance\":{},\"schema\":\"fchem.passport.v1\",\"selection\":\"exploratory: selection not covered\",\"value\":{value}}}",
             json::optional(declared),
-            json::strings(&self.blockers()),
+            json::strings(blockers),
             json::string(domain),
             json::optional(self.form.map(Form::as_str)),
             self.steps(declared).join(","),
@@ -482,7 +565,7 @@ impl Stamp {
             self.form.map_or("none", Form::as_str),
             self.domain(payload),
             self.replay().token(),
-            self.blockers().join(", "),
+            self.blockers(payload).join(", "),
         );
         if class == ClaimClass::Estimated {
             let steps: Vec<String> = self.promote.iter().map(|step| step.text()).collect();

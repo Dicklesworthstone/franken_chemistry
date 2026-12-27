@@ -6,7 +6,7 @@
 
 mod common;
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 
 use fchem_cli::json::{self, Value};
 use fchem_cli::verbs::{NOT_STAGED, VERBS, Verb};
+use fchem_elements::Rational;
 use fchem_vv::harness::log::b3;
 use fchem_vv::journey::receipt::{JourneyReceipt, Json};
 
@@ -168,18 +169,20 @@ fn validator(lines: &str) -> (bool, String) {
         .stderr(Stdio::piped())
         .spawn()
         .expect("these tests need python3");
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(lines.as_bytes())
-        .unwrap();
-    let out = child.wait_with_output().unwrap();
+    // The validator stops at the first error. Drain its diagnostic even
+    // when it closes stdin before the rest of a long transcript is sent.
+    let mut input = child.stdin.take().unwrap();
+    let (sent, out) = std::thread::scope(|scope| {
+        let writer = scope.spawn(move || input.write_all(lines.as_bytes()));
+        let out = child.wait_with_output().unwrap();
+        (writer.join().unwrap(), out)
+    });
     let said = [out.stdout, out.stderr].concat();
-    (
-        out.status.success(),
-        String::from_utf8_lossy(&said).into_owned(),
-    )
+    let message = String::from_utf8_lossy(&said);
+    match sent {
+        Ok(()) => (out.status.success(), message.into_owned()),
+        Err(error) => (false, format!("{message}\nSending transcript: {error}")),
+    }
 }
 
 fn assert_valid(runs: &[Ran]) {
@@ -225,6 +228,54 @@ fn numbers(text: &str, joiners: &str) -> BTreeSet<String> {
         })
         .map(|word| word.trim_end_matches('.').to_owned())
         .collect()
+}
+
+/// fc-bd-001-fy12f. A short decimal may be the exact spelling of a JSON fraction.
+/// Only whole string values qualify. A fraction mentioned in a note does not.
+fn collect_fractions(value: &Value, found: &mut HashSet<Rational>) {
+    match value {
+        Value::Array(items) => {
+            for item in items {
+                collect_fractions(item, found);
+            }
+        }
+        Value::Object(fields) => {
+            for (_, value) in fields {
+                collect_fractions(value, found);
+            }
+        }
+        Value::Text(text) if text.contains('/') => {
+            if let Ok(q) = text.parse::<Rational>() {
+                found.insert(q);
+            }
+        }
+        _ => {}
+    }
+}
+
+fn extra_numbers(table: &str, json: &str, envelope: &Value, exit: i32) -> Vec<String> {
+    let mut fractions = HashSet::new();
+    collect_fractions(envelope, &mut fractions);
+    let mut literal = numbers(json, "≈.+-/_");
+    literal.insert(exit.to_string());
+    numbers(table, "≈.+-/_[]")
+        .into_iter()
+        .filter(|n| !literal.contains(n))
+        .filter(|n| n.contains('/') || !n.parse::<Rational>().is_ok_and(|q| fractions.contains(&q)))
+        .collect()
+}
+
+#[test]
+fn only_exact_decimal_equivalents_of_json_fractions_are_allowed() {
+    let json = r#"{"bounds":["1/100","-1/400","11/2000","4/2"],"note":"example 1/8"}"#;
+    let doc = Value::parse(json).unwrap();
+    let extra = |row| extra_numbers(row, json, &doc, 0);
+    assert!(extra("0.01 -0.0025 0.0055 2").is_empty());
+    assert_eq!(extra("0.01 0.02"), ["0.02"]);
+    // The extra digit disappears if this is compared with 0.01 as an f64.
+    assert_eq!(extra("0.0100000000000000001"), ["0.0100000000000000001"]);
+    assert_eq!(extra("0.125"), ["0.125"]);
+    assert_eq!(extra("2/200"), ["2/200"]);
 }
 
 /// Only host observations and digests that include them vary for the same inputs.
@@ -468,6 +519,61 @@ fn further(verb: &Verb) -> Vec<Ran> {
     };
     let example = || std::fs::read_to_string(root().join(verb.example[0])).unwrap();
     match verb.path {
+        ["polymer", "solution"] => {
+            // The stable example has no trial. Change only the chain distribution to
+            // exercise the split witness at the same Mn, Mw and solvent conditions.
+            let mut args = command(verb);
+            args[verb.path.len()] = "annex/fchem-cli/examples/inputs/longer-tail.gpc";
+            let split = fchem(&args);
+            assert_eq!(split.exit, 0, "{}", split.context());
+            assert_eq!(
+                split
+                    .envelope()
+                    .at("payload.verdict")
+                    .and_then(Value::as_str),
+                Some("splits"),
+                "{}",
+                split.context()
+            );
+            let phases = fchem(&[&args[..], &["--phases"]].concat());
+            assert_eq!(phases.exit, 0, "{}", phases.context());
+            let table = fchem(&[&args[..], &["--phases", "--format", "table"]].concat());
+            assert_eq!(table.exit, 0, "{}", table.context());
+            for field in [
+                "in_poor",
+                "in_rich",
+                "sent_to_rich",
+                "rich_share",
+                "energy_decrease",
+            ] {
+                assert!(table.stdout.contains(field), "{field}: {}", table.context());
+            }
+            let range = args.iter().position(|word| *word == "--chi").unwrap() + 1;
+            args[range] = "2..2.25";
+            args.extend(["--locate-limit", "0.001"]);
+            let limit = fchem(&args);
+            assert_eq!(limit.exit, 0, "{}", limit.context());
+            assert_eq!(
+                limit
+                    .envelope()
+                    .at("payload.verdict")
+                    .and_then(Value::as_str),
+                Some("bracketed")
+            );
+            let table = fchem(&[&args[..], &["--format", "table"]].concat());
+            assert_eq!(table.exit, 0, "{}", table.context());
+            for field in [
+                "bracketed",
+                "stable_through_chi",
+                "splits_from_chi",
+                "requested_width",
+                "trial_volume",
+                "spinodal_chi",
+            ] {
+                assert!(table.stdout.contains(field), "{field}: {}", table.context());
+            }
+            vec![split, limit, phases]
+        }
         ["decide", "touch", "joint"] => {
             let whole = example();
             // Nobody measured the heat of the new lot.
@@ -493,6 +599,30 @@ fn further(verb: &Verb) -> Vec<Ran> {
             let ran = fchem(&[verb.path, verb.example, &["--batch-g", "160.2"]].concat());
             assert_eq!(ran.exit, 0, "{}", ran.context());
             vec![ran]
+        }
+        ["meso", "touch"] => {
+            let scan = "--thickness-mm 20 --conductivity 0.04 --density 100 --heat-capacity 1.5 --start 25.85 --skin 27.85 --resistance 0.03 --source synthetic --instantaneous-scan docs/examples/pcm-retention.toml --cycle 50 --scan-gain 1 --scan-mass-mg 8 --seconds 60";
+            let args: Vec<_> = scan.split_ascii_whitespace().collect();
+            let ran = fchem(&[verb.path, &args].concat());
+            assert_eq!(ran.exit, 0, "{}", ran.context());
+            let pair = "--thickness-mm 1 --conductivity 0.04 --density 100 --heat-capacity 1.5 --start 20.85 --skin 36.85 --resistance 0.03 --source synthetic --pcm-share 0.3 --ideal-pair 0.8 --first A 150 320 200 --second B 150 295 200 --seconds 1";
+            let args: Vec<_> = pair.split_ascii_whitespace().collect();
+            let compared = fchem(&[verb.path, &args].concat());
+            assert_eq!(compared.exit, 0, "{}", compared.context());
+            vec![ran, compared]
+        }
+        ["durability", "retention"] => {
+            let mut results = Vec::new();
+            for flags in [
+                &["--through-k", "301"][..],
+                &["--between-k", "300", "302"],
+                &["--between-k", "300", "302", "--offset-k", "-1", "1"],
+            ] {
+                let ran = fchem(&[verb.path, verb.example, flags].concat());
+                assert_eq!(ran.exit, 0, "{}", ran.context());
+                results.push(ran);
+            }
+            results
         }
         ["tack", "trace"] => {
             let bounds = "calibration_source=test\nbaseline_offset_n=0,0\nforce_gain=1,1\nseparation_gain=1,1\narea_support_m2=0.0001,0.0001\n";
@@ -566,6 +696,36 @@ fn further(verb: &Verb) -> Vec<Ran> {
             })
             .into()
         }
+        ["tack", "panel"] => {
+            let ran = fchem(&[verb.path, verb.example, &["--shared-force-gain"]].concat());
+            assert_eq!(ran.exit, 0, "{}", ran.context());
+            vec![ran]
+        }
+        ["polymer", "mwd"] => {
+            // Reinterpret the two equal amounts as weights to exercise the optional comparison.
+            let other = scratch("further").join("by-weight.gpc");
+            let weights = example().replacen("number\n", "weight\n", 1);
+            std::fs::write(&other, weights).unwrap();
+            let against = ["--against", other.to_str().unwrap()];
+            let ran = fchem(&[verb.path, verb.example, &against].concat());
+            assert_eq!(ran.exit, 0, "{}", ran.context());
+            vec![ran]
+        }
+        ["network", "formed"] => {
+            // The same recipe without a user limit must retain the gel and sol ranges.
+            let mut args = command(verb);
+            let sol = args.iter().position(|word| *word == "--sol-max").unwrap();
+            args.truncate(sol);
+            let bounds = fchem(&args);
+            assert_eq!(bounds.exit, 0, "{}", bounds.context());
+            let payload = bounds.envelope();
+            assert_eq!(
+                payload.at("payload.verdict").and_then(Value::as_str),
+                Some("bounds_only")
+            );
+            assert_eq!(payload.at("payload.sol_max"), Some(&Value::Null));
+            vec![bounds]
+        }
         ["network", "gel-range"] => {
             // Family b may be only single-ended: then some of the mixtures never gel.
             let whole = std::fs::read_to_string(root().join(verb.example[1])).unwrap();
@@ -575,6 +735,7 @@ fn further(verb: &Verb) -> Vec<Ran> {
             assert_eq!(ran.exit, 0, "{}", ran.context());
             vec![ran]
         }
+        ["migrate", "ledger"] => vec![ledger_with_questions("json")],
         ["migrate", "recipe"] => {
             // The same coating with a tenth of its bonds broken.
             let broken =
@@ -690,7 +851,11 @@ fn every_documented_example_runs_and_prints_a_valid_envelope() {
         let answers: Vec<Value> = more.iter().map(Ran::envelope).collect();
         for path in verb.shows {
             let (path, columns) = path.split_once('[').unwrap_or((*path, ""));
-            let place = format!("payload.{path}");
+            let (root, section) = match path.split_once(".*.") {
+                Some((list, nested)) => (list, Some(nested)),
+                None => (path, None),
+            };
+            let place = format!("payload.{root}");
             let shown: Vec<&Value> = std::iter::once(&envelope)
                 .chain(&answers)
                 .filter_map(|answer| answer.at(&place))
@@ -698,9 +863,20 @@ fn every_documented_example_runs_and_prints_a_valid_envelope() {
                 .collect();
             assert!(!shown.is_empty(), "{path}: {}", ran.context());
             // A misspelt column would read "not given" in every line.
-            for column in columns.trim_end_matches(']').split(", ") {
+            let columns = columns.trim_end_matches(']');
+            let first = columns.split(", ").next().unwrap();
+            for column in columns.split(", ") {
                 let found = |record: &Value| record.at(column).is_some_and(|v| *v != Value::Null);
-                let mut records = shown.iter().filter_map(|v| v.as_array()).flatten();
+                // In a repeated section, only payloads with the first requested field
+                // produce a row. Every selected name needs a real example there.
+                let mut records = shown
+                    .iter()
+                    .filter_map(|v| v.as_array())
+                    .flatten()
+                    .filter_map(|record| match section {
+                        Some(nested) => record.at(nested).filter(|v| v.at(first).is_some()),
+                        None => Some(record),
+                    });
                 assert!(column.is_empty() || records.any(found), "{path}[{column}]");
             }
         }
@@ -735,11 +911,7 @@ fn every_documented_example_runs_and_prints_a_valid_envelope() {
                 );
             }
         }
-        let in_json = numbers(&ran.stdout, "≈.+-/_");
-        let extra: Vec<_> = numbers(&table.stdout, "≈.+-/_[]")
-            .into_iter()
-            .filter(|n| !in_json.contains(n) && *n != ran.exit.to_string())
-            .collect();
+        let extra = extra_numbers(&table.stdout, &ran.stdout, &envelope, ran.exit);
         assert!(
             extra.is_empty(),
             "only in the table: {extra:?}\n{}",
@@ -828,6 +1000,132 @@ fn the_table_of_a_film_history_accounts_for_every_mole() {
         let earlier = table_at(&ran.stdout, "records.last-1.payload.retained");
         assert_eq!(earlier[1][..2], ["acid", "wipe"], "{}", ran.context());
     }
+}
+
+#[test]
+fn migrate_film_uncertainty_label_matches_initial_and_continuation_2n_coverage() {
+    let film = VERBS
+        .iter()
+        .find(|v| v.path == ["migrate", "film"])
+        .unwrap();
+    let expected_clause = "a 2N Richardson spatial grid-error estimate and fixed-domain kinematic floor on the initial segment record only (continuing history advances are not 2N-checked)";
+
+    // 1. Single initial exposure: 2N Richardson runs and emits per-species estimates.
+    let first_args = command(film);
+    let first_json = fchem(&first_args);
+    assert_eq!(first_json.exit, 0, "{}", first_json.context());
+    let first_env = first_json.envelope();
+    let first_unc = first_env
+        .at("five_explicits.uncertainty")
+        .and_then(Value::as_str)
+        .unwrap();
+    assert!(first_unc.contains(expected_clause), "{first_unc}");
+    assert_eq!(
+        first_env
+            .at("payload.records.last.schema")
+            .and_then(Value::as_str),
+        Some("fchem.migrant-film.v1")
+    );
+    assert!(
+        first_env
+            .at("payload.records.last.payload.fixed_domain.relative_error_floor")
+            .is_some()
+    );
+    assert_eq!(
+        first_env.at("payload.records.last.payload.grid_resolved"),
+        Some(&Value::Bool(true))
+    );
+    let first_species = first_env
+        .at("payload.records.last.payload.species")
+        .and_then(Value::as_array)
+        .unwrap();
+    assert!(!first_species.is_empty());
+    for row in first_species {
+        assert_eq!(
+            row.at("grid_error_estimate.method").and_then(Value::as_str),
+            Some("richardson-2n")
+        );
+    }
+    let first_table = fchem(&[&first_args[..], &["--format", "table"]].concat());
+    assert_eq!(first_table.exit, 0, "{}", first_table.context());
+    assert!(
+        first_table.stdout.contains(expected_clause),
+        "{}",
+        first_table.stdout
+    );
+    assert!(
+        first_table
+            .stdout
+            .contains("grid_error_estimate.top_error_mol"),
+        "{}",
+        first_table.stdout
+    );
+
+    // 2. Continuing history: initial segment (last-1) has 2N; continuing advances (last) do not.
+    let mut hist_args = command(film);
+    *hist_args.last_mut().unwrap() = FILM_HISTORY;
+    let hist_json = fchem(&hist_args);
+    assert_eq!(hist_json.exit, 0, "{}", hist_json.context());
+    let hist_env = hist_json.envelope();
+    let hist_unc = hist_env
+        .at("five_explicits.uncertainty")
+        .and_then(Value::as_str)
+        .unwrap();
+    assert!(hist_unc.contains(expected_clause), "{hist_unc}");
+    assert_eq!(
+        hist_env
+            .at("payload.records.last-1.schema")
+            .and_then(Value::as_str),
+        Some("fchem.migrant-film.v1")
+    );
+    assert_eq!(
+        hist_env
+            .at("payload.records.last.schema")
+            .and_then(Value::as_str),
+        Some("fchem.migrant-film-history.v1")
+    );
+    assert!(
+        hist_env
+            .at("payload.records.last-1.payload.fixed_domain.relative_error_floor")
+            .is_some()
+    );
+    assert_eq!(
+        hist_env.at("payload.records.last.payload.fixed_domain"),
+        None
+    );
+    assert_eq!(
+        hist_env.at("payload.records.last.payload.grid_resolved"),
+        Some(&Value::Bool(false))
+    );
+    let hist_species = hist_env
+        .at("payload.records.last.payload.species")
+        .and_then(Value::as_array)
+        .unwrap();
+    assert!(!hist_species.is_empty());
+    for row in hist_species {
+        assert_eq!(row.get("grid_error_estimate"), None);
+    }
+    let hist_table = fchem(&[&hist_args[..], &["--format", "table"]].concat());
+    assert_eq!(hist_table.exit, 0, "{}", hist_table.context());
+    assert!(
+        hist_table.stdout.contains(expected_clause),
+        "{}",
+        hist_table.stdout
+    );
+    assert!(
+        hist_table
+            .stdout
+            .contains("records.last.payload.grid_resolved"),
+        "{}",
+        hist_table.stdout
+    );
+    assert!(
+        hist_table
+            .stdout
+            .contains("2 history advances had no 2N Richardson"),
+        "{}",
+        hist_table.stdout
+    );
 }
 
 /// Whether an exact `a/b` rounds to the decimal a README prints.
@@ -934,6 +1232,108 @@ fn the_first_session_matches_its_transcript() {
 }
 
 /// Two answers whose main point is in a field that the documented example does not have.
+fn ledger_with_questions(format: &str) -> Ran {
+    let ledger = include_str!("../../fchem-durability/examples/inputs/network-plateau.ledger");
+    let mut input = String::new();
+    for line in ledger.lines() {
+        if let Some(question) = line.strip_prefix("plateau | ") {
+            let (id, _) = question.split_once(" | ").unwrap();
+            input.push_str(&format!(
+                "extent-limit | stock-{id} | declared-urethane-cleavage\n"
+            ));
+        }
+        input.push_str(line);
+        input.push('\n');
+    }
+    let ran = spawn(
+        &["migrate", "ledger", "--input", "-", "--format", format],
+        Some(input.as_bytes()),
+    );
+    assert_eq!(ran.exit, 0, "{}", ran.context());
+    ran
+}
+
+/// fc-bd-001-9pcfe. Queries are interleaved with physical steps. They never advance the ledger.
+#[test]
+fn ledger_queries_stay_with_their_answers_and_both_limiting_reactants() {
+    let json = ledger_with_questions("json");
+    let table = ledger_with_questions("table");
+    let sections: Vec<_> = table.stdout.split("\nrecords[").skip(1).collect();
+    assert_eq!(sections.len(), 6, "{}", table.context());
+    for (step, id, card, limit, affine, phantom) in [
+        (
+            0,
+            "before-cleavage",
+            "original",
+            "3",
+            "≈7483016",
+            "≈2494339",
+        ),
+        (
+            1,
+            "after-quarter-cleavage",
+            "quarter-cleaved",
+            "2.25",
+            "≈2217190",
+            "≈739063",
+        ),
+        (2, "at-reverse-gel", "reverse-gel", "1.5", "0", "0"),
+    ] {
+        let extent = sections[2 * step];
+        let plateau = sections[2 * step + 1];
+        let check = |section: &str, key: &str, expected: &str| {
+            let row = section.lines().find_map(|s| s.strip_prefix(key));
+            assert_eq!(row.map(str::trim), Some(expected), "{key} in {section}");
+        };
+        for part in [extent, plateau] {
+            check(part, "after_steps", &step.to_string());
+            check(part, "applied", "no");
+        }
+        check(extent, "query", &format!("stock-{id}"));
+        check(extent, "mechanism", "declared-urethane-cleavage");
+        check(extent, "maximum_mol", limit);
+        for pair in ["intact-urethane network:film", "water bulk"] {
+            assert!(
+                extent
+                    .lines()
+                    .any(|line| line.split_whitespace().eq(pair.split_whitespace())),
+                "{extent}"
+            );
+        }
+        check(plateau, "query", id);
+        check(plateau, "card", card);
+        check(plateau, "report.permanent_shear_pa.affine", affine);
+        check(plateau, "report.permanent_shear_pa.phantom", phantom);
+        assert!(plateau.contains("spread is not a physical uncertainty bound"));
+    }
+    assert!(table.stdout.contains("records.last.payload.balances"));
+    let extra = extra_numbers(&table.stdout, &json.stdout, &json.envelope(), json.exit);
+    assert!(extra.is_empty(), "{extra:?} in {}", table.context());
+    assert_valid(&[json]);
+}
+
+#[test]
+fn ledger_terminating_fractions_print_exactly() {
+    let table = fchem(&[
+        "migrate",
+        "ledger",
+        "--input",
+        "annex/fchem-durability/examples/inputs/hydrolysis.ledger",
+        "--format",
+        "table",
+    ]);
+    assert_eq!(table.exit, 0, "{}", table.context());
+    for amount in ["0.0008 mol", "0.0003 mol", "0.00015 mol", "-0.00005 mol"] {
+        assert!(
+            table.stdout.contains(amount),
+            "missing {amount}: {}",
+            table.context()
+        );
+    }
+    assert!(!table.stdout.contains('≈'), "{}", table.context());
+    assert!(!table.stdout.contains("after_steps"), "{}", table.context());
+}
+
 #[test]
 fn a_weighed_batch_shows_its_gas_balance_and_its_conflict_in_a_table() {
     let step = FIRST_SESSION
@@ -1100,6 +1500,10 @@ fn a_tampered_envelope_is_caught() {
         .replacen("\"admitted\":false", "\"admitted\":true", 1);
     let (ok, said) = validator(&admitted);
     assert!(!ok && said.contains("FCHEM-CLM-RAW-COLOR"), "{said}");
+    let long = admitted + &honest.stdout.repeat(512);
+    let (ok, said) = validator(&long);
+    assert!(!ok && said.contains("FAIL line 1:"), "{said}");
+    assert!(said.contains("FCHEM-CLM-RAW-COLOR"), "{said}");
     let (ok, said) = validator("");
     assert!(!ok, "no envelopes must not pass: {said}");
 }
@@ -2464,7 +2868,8 @@ fn the_help_at_a_terminal_lists_every_option() {
         options > 400,
         "only {options} options in the help of all verbs"
     );
-    assert_eq!(layouts, 7, "documents that are read as an input file");
+    // Seven verbs. Durability screen shows both a runnable example and the full grammar.
+    assert_eq!(layouts, 8, "multiline input layouts");
 }
 
 /// The options in `text`.
@@ -2847,10 +3252,13 @@ fn the_digest_of_the_inputs_can_be_computed_from_the_files() {
     );
     for (args, parts) in [
         (command(tack), vec![part(b'f', &read(tack.example[0]))]),
+        (command(joint), vec![part(b'f', &read(joint.example[0]))]),
+        // A product request stops at OPEN-OWN-11 before touching any record.
+        // The path remains a literal argument. Claiming the bytes would be false provenance.
         (
             [&command(joint)[..], &["--product"]].concat(),
             vec![
-                part(b'f', &read(joint.example[0])),
+                part(b'a', joint.example[0].as_bytes()),
                 part(b'a', b"--product"),
             ],
         ),
@@ -2862,6 +3270,11 @@ fn the_digest_of_the_inputs_can_be_computed_from_the_files() {
         }
         whole.extend(parts.concat());
         let ran = fchem(&args);
+        if args.contains(&"--product") {
+            assert_eq!(ran.code(), "FCHEM-GYM-THRESHOLD-UNSET", "{}", ran.context());
+        } else {
+            assert_eq!(ran.exit, 0, "{}", ran.context());
+        }
         let envelope = ran.envelope();
         let said = envelope.at("inputs_blake3").and_then(Value::as_str);
         assert_eq!(said, Some(b3(&whole).as_str()), "{}", ran.context());

@@ -6,8 +6,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use fchem_elements::codec::ContentHash;
 use fchem_packs::emit::material_tsv::{self, SOURCE_FILE};
-use fchem_packs::rights::Purpose;
+use fchem_packs::rights::{Purpose, PurposeScope};
 use fchem_packs::seal::{Partition, SealedPack};
 
 use crate::envelope::{Outcome, Refused};
@@ -22,6 +23,16 @@ const LIMITATIONS: [&str; 3] = [
     "plus_minus is the half-width the pack records from the article, at the confidence beside it. Without one, the article states none for that value.",
     "Each value is for one sample in one article. fchem did not measure or correct any of them.",
 ];
+
+const MODEL_LIMITATION: &str = "model names the reviewed FW-50 calculation behind a derived literature value, and model_values counts those rows. Unflagged rows (null, shown as not given in tables) carry no admission and may still include other derived observables.";
+
+/// Sealed composite digests of the reviewed FW-50 packs carrying `IndirectUnderModel` claims
+/// (`docs/delivery/FW-50/stage_ccby_packs.py`). `CompositeManifest::digest_with` binds the pack
+/// id, compiled hash, source table, rights and `provenance_ext` bytes; any other pack stays
+/// unannotated rather than classified by name.
+const FW50_MA11101896: &str = "92fb2b1ed5dd0a16fe0340d8d0c074b3fa2fa62ade2e86b70cfef3a8de169352";
+const FW50_POLYM13081255: &str = "5bd8b583287b338fc3c3d004873714bf0de7ca5a8fca6043f58be5171411234b";
+const FW50_IJMS23147904: &str = "8a567cc89d289e52915334c00e4e424fbaef8685fe2d815599b776b36319f881";
 
 /// How a sealed SI unit is usually written. Any other unit is shown as sealed.
 const UNITS: [(&str, &str); 8] = [
@@ -45,6 +56,7 @@ struct Row {
     sample: String,
     method: String,
     place: String,
+    model: Option<&'static str>,
 }
 
 struct Source {
@@ -67,8 +79,26 @@ fn digits(value: f64) -> String {
     format!("{short}")
 }
 
+fn model_basis(composite_digest: &str, property: &str, sample: &str) -> Option<&'static str> {
+    match (composite_digest, property, sample) {
+        (FW50_MA11101896, "pcm_mass_fraction_dsc_eq4", s) if s != "PCM" => {
+            Some("Eq. 4 DSC enthalpy ratio")
+        }
+        (FW50_POLYM13081255, "crosslink_density_dma_affine", _) => {
+            Some("affine elasticity at 1 Hz")
+        }
+        (FW50_IJMS23147904, "crosslink_density_dma_10Hz_affine", _) => {
+            Some("affine elasticity at 10 Hz")
+        }
+        (FW50_IJMS23147904, "crosslink_density_flory_rehner_toluene", _) => {
+            Some("Flory-Rehner in toluene at 295 K")
+        }
+        _ => None,
+    }
+}
+
 /// The rows of one source table. A record that this command would have to leave out is an error.
-fn rows(pack: &str, table: &str) -> Result<Vec<Row>, Refused> {
+fn rows(pack: &str, table: &str, composite_digest: &str) -> Result<Vec<Row>, Refused> {
     let number = |text: &str| {
         let value = text.parse::<f64>().ok().filter(|v| v.is_finite());
         value.ok_or_else(|| broken(pack, format!("{text:?} is not a number")))
@@ -132,6 +162,7 @@ fn rows(pack: &str, table: &str) -> Result<Vec<Row>, Refused> {
             sample: sample.to_owned(),
             method: method.to_owned(),
             place: place.to_owned(),
+            model: model_basis(composite_digest, property, sample),
         });
     }
     Ok(out)
@@ -141,15 +172,18 @@ fn rows(pack: &str, table: &str) -> Result<Vec<Row>, Refused> {
 fn read(root: &Path, pack: &SealedPack) -> Result<(Source, Vec<Row>), Refused> {
     let id = pack.entry.pack_id.as_str();
     let rights = profile(root, id, None, |e, _| refused(e))?;
+    // The audit probes each grant in a context that satisfies its scope.
+    // A catalogue query supplies no such context for its output.
+    let unrestricted = PurposeScope::AnyUse.encode_token();
     if !rights
         .rows
         .iter()
-        .any(|row| row.purpose == Purpose::Publish && row.allowed)
+        .any(|row| row.purpose == Purpose::Publish && row.allowed && row.scope == unrestricted)
     {
         return Err(Refused::typed(
             "FCHEM-DATA-RIGHTS-PURPOSE",
             format!(
-                "{id}: the rights record {} does not allow Publish",
+                "{id}: the rights record {} does not allow Publish for an unrestricted query",
                 rights.record_id.as_str()
             ),
             format!(
@@ -173,17 +207,29 @@ fn read(root: &Path, pack: &SealedPack) -> Result<(Source, Vec<Row>), Refused> {
         licence: compiled.header.licence,
         citation: compiled.header.citation,
     };
-    Ok((source, rows(id, table)?))
+    let composite = ContentHash(pack.entry.composite_digest).to_hex();
+    Ok((source, rows(id, table, &composite)?))
 }
 
 /// One line per property and pack: how many values, the lowest and the highest.
-fn summary(rows: &[Row]) -> Vec<String> {
+fn summary(rows: &[Row], include_model: bool) -> Vec<String> {
     rows.chunk_by(|a, b| (&a.property, &a.pack) == (&b.property, &b.pack))
         .map(|group| {
             // `rows` is sorted by value within a group.
             let (first, last) = (&group[0], &group[group.len() - 1]);
+            let (model_values, models) = if include_model {
+                let count = group.iter().filter(|row| row.model.is_some()).count();
+                let names: BTreeSet<&str> = group.iter().filter_map(|row| row.model).collect();
+                let names: Vec<&str> = names.into_iter().collect();
+                (
+                    format!(",\"model_values\":{count}"),
+                    format!(",\"models\":{}", json::strings(&names)),
+                )
+            } else {
+                (String::new(), String::new())
+            };
             format!(
-                "{{\"property\":{},\"pack\":{},\"values\":{},\"lowest\":{},\"highest\":{},\"unit\":{}}}",
+                "{{\"property\":{},\"pack\":{},\"values\":{}{model_values},\"lowest\":{},\"highest\":{},\"unit\":{}{models}}}",
                 json::string(&first.property),
                 json::string(&first.pack),
                 group.len(),
@@ -195,13 +241,18 @@ fn summary(rows: &[Row]) -> Vec<String> {
         .collect()
 }
 
-fn measurement(row: &Row) -> String {
+fn measurement(row: &Row, include_model: bool) -> String {
     let (half, confidence) = row.spread.map_or_else(
         || ("null".to_owned(), "null".to_owned()),
         |(half, confidence)| (digits(half), digits(confidence)),
     );
+    let model = if include_model {
+        format!(",\"model\":{}", json::optional(row.model))
+    } else {
+        String::new()
+    };
     format!(
-        "{{\"property\":{},\"sample\":{},\"value\":{},\"plus_minus\":{half},\"unit\":{},\"confidence\":{confidence},\"pack\":{},\"method\":{},\"place\":{}}}",
+        "{{\"property\":{},\"sample\":{},\"value\":{},\"plus_minus\":{half},\"unit\":{},\"confidence\":{confidence},\"pack\":{},\"method\":{},\"place\":{}{model}}}",
         json::string(&row.property),
         json::string(&row.sample),
         digits(row.value),
@@ -285,21 +336,29 @@ pub(crate) fn query(args: &[String], sources: &Sources) -> Outcome {
             )
         })
         .collect();
+    let include_model = found.iter().any(|row| row.model.is_some());
     let measurements = property.map_or_else(
         || "null".to_owned(),
         |_| {
-            let rows: Vec<String> = found.iter().map(measurement).collect();
+            let rows: Vec<String> = found
+                .iter()
+                .map(|row| measurement(row, include_model))
+                .collect();
             format!("[{}]", rows.join(","))
         },
     );
+    let mut limitations = Vec::from(LIMITATIONS);
+    if include_model {
+        limitations.push(MODEL_LIMITATION);
+    }
     Ok(format!(
         "{{\"schema\":\"fchem.catalog-query.v1\",\"pack\":{},\"property\":{},\"values\":{},\"properties\":[{}],\"measurements\":{measurements},\"sources\":[{}],\"limitations\":{}}}",
         json::optional(pack),
         json::optional(property),
         found.len(),
-        summary(&found).join(","),
+        summary(&found, include_model).join(","),
         sources.join(","),
-        json::strings(&LIMITATIONS),
+        json::strings(&limitations),
     ))
 }
 
@@ -307,7 +366,9 @@ pub(crate) fn query(args: &[String], sources: &Sources) -> Outcome {
 mod tests {
     use std::collections::BTreeMap;
 
-    use super::{UNITS, digits, rows};
+    use super::{
+        FW50_IJMS23147904, FW50_MA11101896, FW50_POLYM13081255, UNITS, digits, model_basis, rows,
+    };
 
     const TABLE: &str = "frankensim.matdb-source.v1\n\
         observation\tobs-1\tP1\tDSC\tTable 1\n\
@@ -364,9 +425,10 @@ mod tests {
 
     #[test]
     fn a_record_that_would_be_left_out_is_refused() {
-        let honest = rows("p", TABLE).ok().unwrap();
+        let honest = rows("p", TABLE, "").ok().unwrap();
         assert_eq!(honest.len(), 1);
         assert_eq!(honest[0].spread, Some((0.02, 0.68)));
+        assert_eq!(honest[0].model, None);
         for (from, to) in [
             ("absolute\t0.02\t1", "relative\t0.02\t1"),
             ("absolute\t0.02\t1", "absolute\t0.02\tK"),
@@ -382,9 +444,45 @@ mod tests {
         ] {
             let planted = TABLE.replacen(from, to, 1);
             assert_ne!(planted, TABLE, "{from:?}");
-            let refused = rows("p", &planted).err();
+            let refused = rows("p", &planted, "").err();
             let refused = refused.unwrap_or_else(|| panic!("{to:?} was accepted"));
             assert_eq!(refused.code, "FCHEM-DATA-PACK-RULE", "{to:?}");
         }
+    }
+
+    #[test]
+    fn fw50_rules_flag_foams_and_network_models_but_not_the_pcm_reference() {
+        assert_eq!(
+            model_basis(FW50_MA11101896, "pcm_mass_fraction_dsc_eq4", "PUF-PCM5.0"),
+            Some("Eq. 4 DSC enthalpy ratio")
+        );
+        assert_eq!(
+            model_basis(FW50_MA11101896, "pcm_mass_fraction_dsc_eq4", "PCM"),
+            None
+        );
+        assert_eq!(
+            model_basis(FW50_POLYM13081255, "crosslink_density_dma_affine", "L1"),
+            Some("affine elasticity at 1 Hz")
+        );
+        assert_eq!(
+            model_basis(
+                FW50_IJMS23147904,
+                "crosslink_density_dma_10Hz_affine",
+                "SUPUR-1"
+            ),
+            Some("affine elasticity at 10 Hz")
+        );
+        assert_eq!(
+            model_basis(
+                FW50_IJMS23147904,
+                "crosslink_density_flory_rehner_toluene",
+                "SUPUR-1"
+            ),
+            Some("Flory-Rehner in toluene at 295 K")
+        );
+        assert_eq!(
+            model_basis("detached", "crosslink_density_dma_affine", "L1"),
+            None
+        );
     }
 }

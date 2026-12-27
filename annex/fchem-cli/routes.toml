@@ -66,7 +66,12 @@ why = "Row 27 names it (FW-51.12). The `formulate`, `compare` and `network` verb
 [fchem_molgraph]
 route = "molgraph"
 from = "M1"
-why = "Row 27 names it (FW-51.12). `screen melting` reads SMILES with it."
+why = "Row 27 names it (FW-51.12). `screen melting`, `structure inspect` and `polymer inspect` use the SMILES reader."
+
+[fchem_polymer]
+route = "polymer"
+from = "M1"
+why = "Row 27 names it (FW-51.12). `polymer inspect` reads typed graphs. `polymer mwd` and `polymer solution` use its GPC trace and exact distribution moments."
 
 [fchem_registry]
 route = "gym"

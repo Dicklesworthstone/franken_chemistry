@@ -5,6 +5,10 @@ use crate::json::{self, Value};
 use crate::sources::Sources;
 
 const CATALOGUE: &str = include_str!("../../../plan/rendered/sec29_6_refusal_catalogue.md");
+/// The codes this program gives that §29.6 does not list yet. The contract's table says when each is given.
+const CONTRACT: &str = include_str!("../CONTRACT.md");
+const PROPOSED: &str = "## Codes that are not in the catalogue yet";
+const PROPOSED_NOTE: &str = "Proposed: the §29.6 catalogue of the plan does not list this code yet. annex/fchem-cli/CONTRACT.md says when fchem gives it, and the refusal carries the reason and the fix.";
 /// Most rows only repeat who owns the code. Those carry no advice.
 const OWNER_ONLY: &str = "Refusal owned by ";
 const SECTIONS_ONLY: &str = "Supply the measurement, authority, or contract required by ";
@@ -15,6 +19,28 @@ struct Row {
     aliases: &'static str,
     summary: &'static str,
     deciding: &'static str,
+    proposed: bool,
+}
+
+/// The rows of the contract's table of proposed codes: the code, and when it is given as its summary.
+fn proposed() -> impl Iterator<Item = Row> {
+    let table = CONTRACT.split_once(PROPOSED).map_or("", |(_, rest)| rest);
+    let table = table.split_once("\n## ").map_or(table, |(table, _)| table);
+    table.lines().filter_map(|line| {
+        let cells: Vec<&str> = line.strip_prefix('|')?.split('|').map(str::trim).collect();
+        let [code, when, ""] = cells[..] else {
+            return None;
+        };
+        let code = code.strip_prefix('`')?.strip_suffix('`')?;
+        code.starts_with("FCHEM-").then(|| Row {
+            code,
+            area: code.split('-').nth(1).unwrap_or(""),
+            aliases: "",
+            summary: when,
+            deciding: "",
+            proposed: true,
+        })
+    })
 }
 
 fn rows() -> impl Iterator<Item = Row> {
@@ -29,6 +55,7 @@ fn rows() -> impl Iterator<Item = Row> {
             aliases,
             summary,
             deciding,
+            proposed: false,
         })
     })
 }
@@ -37,6 +64,11 @@ fn rows() -> impl Iterator<Item = Row> {
 fn find(code: &str) -> Option<Row> {
     let named = |row: &Row| row.code == code || row.aliases.split(',').any(|a| a.trim() == code);
     rows().find(|row| !code.is_empty() && named(row))
+}
+
+/// A catalogued code, or else one of the proposed codes of the contract.
+fn known(code: &str) -> Option<Row> {
+    find(code).or_else(|| proposed().find(|row| row.code == code))
 }
 
 /// Whether §29.6 lists `code`.
@@ -81,7 +113,9 @@ fn describe(row: &Row) -> String {
         .map(str::trim)
         .filter(|a| !a.is_empty())
         .collect();
-    let note = if specific {
+    let note = if row.proposed {
+        json::string(PROPOSED_NOTE)
+    } else if specific {
         "null".to_owned()
     } else {
         json::string(
@@ -132,8 +166,8 @@ pub(crate) fn explain(args: &[String], sources: &Sources) -> Outcome {
         ));
     };
     if !subject.ends_with(".json") {
-        let row = find(subject)
-            .or_else(|| find(&spelled(subject)))
+        let row = known(subject)
+            .or_else(|| known(&spelled(subject)))
             .ok_or_else(|| unknown(subject))?;
         return Ok(format!(
             "{{\"schema\":\"fchem.explain.v1\",{}}}",
@@ -142,23 +176,39 @@ pub(crate) fn explain(args: &[String], sources: &Sources) -> Outcome {
     }
     let receipt = saved(subject, sources)?;
     let not_a_receipt = |why: &str| not_a_receipt(subject, why);
-    let class = receipt.get("claim_class").and_then(Value::as_str);
-    let class = class.ok_or_else(|| not_a_receipt("it has no claim_class"))?;
-    let Some(refusal) = receipt.get("refusal").filter(|r| **r != Value::Null) else {
-        return Ok(format!(
-            "{{\"schema\":\"fchem.explain.v1\",\"claim_class\":{},\"refused\":false}}",
-            json::string(class)
+    // Replay needs the original fields to report edits. Only interpret them as
+    // an answer here if the staged writer could have made this declaration.
+    if receipt.get("admitted") != Some(&Value::Bool(false))
+        || receipt.get("writes_to_chemdb") != Some(&Value::Bool(false))
+        || !matches!(receipt.get("grants").and_then(Value::as_array), Some([]))
+    {
+        return Err(not_a_receipt(
+            "expected admitted=false, writes_to_chemdb=false and an empty grants list",
         ));
+    }
+    let class = receipt.get("claim_class").and_then(Value::as_str);
+    let refusal = match (class, receipt.get("refusal")) {
+        (Some(class @ ("NoClaim" | "Estimated")), Some(Value::Null)) => {
+            return Ok(format!(
+                "{{\"schema\":\"fchem.explain.v1\",\"claim_class\":{},\"refused\":false}}",
+                json::string(class)
+            ));
+        }
+        (Some("Refused"), Some(refusal @ Value::Object(_))) => refusal,
+        _ => {
+            return Err(not_a_receipt(
+                "its claim_class and refusal do not describe a staged answer",
+            ));
+        }
     };
     let part = |key: &str| refusal.get(key).and_then(Value::as_str);
     let code = part("code").ok_or_else(|| not_a_receipt("its refusal has no code"))?;
-    let catalogue = find(code).map_or_else(
+    let catalogue = known(code).map_or_else(
         || "null".to_owned(),
         |row| format!("{{{}}}", describe(&row)),
     );
     Ok(format!(
-        "{{\"schema\":\"fchem.explain.v1\",\"claim_class\":{},\"refused\":true,\"code\":{},\"what\":{},\"fix\":{},\"catalogue\":{catalogue}}}",
-        json::string(class),
+        "{{\"schema\":\"fchem.explain.v1\",\"claim_class\":\"Refused\",\"refused\":true,\"code\":{},\"what\":{},\"fix\":{},\"catalogue\":{catalogue}}}",
         json::string(code),
         json::optional(part("what")),
         json::optional(part("fix")),
@@ -182,6 +232,7 @@ fn unknown(code: &str) -> Refused {
         .strip_prefix("FCHEM-")
         .is_some_and(|rest| !rest.is_empty());
     let mut near: Vec<(usize, &str)> = rows()
+        .chain(proposed())
         .filter(|_| typed.len() <= 80)
         .map(|row| (crate::distance(row.code, &typed), row.code))
         // Without the `FCHEM-`, only a word that is almost a code was meant as one.

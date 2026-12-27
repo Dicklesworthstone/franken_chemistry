@@ -373,10 +373,12 @@ const SENTENCES: [&str; 5] = ["limitations", "limits", "assumptions", "notes", "
 /// Lists in a verb's help: its arguments, and the ways to call it. Each entry gets a line of its own, however many there are.
 const CALLS: [&str; 3] = ["arguments", "options", "usage"];
 /// The layout of an input file, in a verb's help. It has many lines, and the table prints them as they are.
-const LAYOUTS: [&str; 2] = ["format", "input_format"];
+const LAYOUTS: [&str; 3] = ["format", "input_format", "layout"];
 
 #[derive(Default)]
 struct Rows {
+    /// One block per selected record, so repeated answers and their sub-tables stay together.
+    sections: Vec<(String, Self)>,
     rows: Vec<(String, String)>,
     /// Lists of records with the same fields. The first line holds the field names.
     tables: Vec<(String, Vec<Vec<String>>)>,
@@ -412,6 +414,12 @@ impl Rows {
         for shown in shows {
             // `list[a, b.c]` names the columns to show of a list of records.
             let (path, columns) = shown.split_once('[').unwrap_or((*shown, ""));
+            if let Some((list, nested)) = path.split_once(".*.") {
+                if let Some(items) = payload.at(list).and_then(Value::as_array) {
+                    rows.sections(list, items, nested, columns.trim_end_matches(']'));
+                }
+                continue;
+            }
             let Some(value) = payload.at(path).filter(|v| **v != Value::Null) else {
                 continue;
             };
@@ -423,7 +431,7 @@ impl Rows {
                 rows.lead = rows.tables.len();
             }
         }
-        if rows.rows.is_empty() && rows.tables.is_empty() {
+        if rows.rows.is_empty() && rows.tables.is_empty() && rows.sections.is_empty() {
             rows = Self::default();
             rows.add("", payload);
         } else if let Value::Object(fields) = payload {
@@ -440,6 +448,28 @@ impl Rows {
             rows.hidden = true;
         }
         rows
+    }
+
+    /// `list.*.payload[query, ...]` shows one block for each payload with the first field.
+    /// Fields after the first can differ by stage. Keep both order and original record numbers.
+    fn sections(&mut self, list: &str, items: &[Value], nested: &str, fields: &str) {
+        let first = fields.split(", ").next().unwrap_or_default();
+        for (index, item) in items.iter().enumerate() {
+            let Some(value) = item.at(nested).filter(|v| v.at(first).is_some()) else {
+                continue;
+            };
+            let mut section = Self::default();
+            for field in fields.split(", ") {
+                if let Some(part) = value.at(field) {
+                    section.add(field, part);
+                }
+            }
+            let mut title = format!("{list}[{index}].{nested}");
+            if let Some(stage) = item.get("stage").and_then(Value::as_str) {
+                let _ = write!(title, " ({stage})");
+            }
+            self.sections.push((title, section));
+        }
     }
 
     fn add(&mut self, path: &str, value: &Value) {
@@ -519,6 +549,10 @@ impl Rows {
     }
 
     fn print(&self, out: &mut String) {
+        for (title, section) in &self.sections {
+            let _ = writeln!(out, "\n{title}");
+            section.print(out);
+        }
         let width = self
             .rows
             .iter()
@@ -701,14 +735,18 @@ fn quantity(fields: &[(String, Value)]) -> Option<String> {
     )
 }
 
-/// A scalar as text. An exact fraction or a long decimal is rounded, marked `≈`. The JSON has every digit.
+/// A scalar as text. Keep short exact decimals, marking only rounded displays with `≈`.
 fn scalar(value: &Value) -> Option<String> {
     Some(match value {
         Value::Null => "not given".to_owned(),
         Value::Bool(true) => "yes".to_owned(),
         Value::Bool(false) => "no".to_owned(),
         Value::Number(text) => long(text).unwrap_or_else(|| text.clone()),
-        Value::Text(text) => decimal(text, DIGITS)
+        Value::Text(text) => text
+            .split_once('/')
+            .and_then(|(top, bottom)| exact(top, bottom))
+            .map(|s| long(&s).unwrap_or(s))
+            .or_else(|| decimal(text, DIGITS))
             .or_else(|| long(text))
             .unwrap_or_else(|| text.clone()),
         Value::Array(_) | Value::Object(_) => return None,
@@ -948,7 +986,13 @@ mod tests {
             ("0.00000000000007228014483236697", "≈7.22801e-14"),
             ("0.00000999999999999", "≈1e-5"),
             ("1234567.8901234", "≈1234568"),
-            ("\"9/10\"", "≈0.9"),
+            ("\"9/10\"", "0.9"),
+            ("\"-1/400\"", "-0.0025"),
+            ("\"11/2000\"", "0.0055"),
+            ("\"3/3\"", "1"),
+            ("\"1/1000000000\"", "0.000000001"),
+            ("\"1/3\"", "≈0.333333"),
+            ("\"1234567891/10\"", "≈123456789"),
             ("\"1/9000000\"", "≈1.11111e-7"),
             // A diffusion coefficient in m^2/s. It used to read "≈0".
             ("\"1/10000000000000\"", "≈1e-13"),
@@ -974,6 +1018,10 @@ mod tests {
             ),
             ("the gap is -1/8 g.", "the gap is -0.125 g."),
             ("1/16 g is left", "0.0625 g is left"),
+            (
+                "the use temperature 5963/20 K is below the lowest tested temperature 6663/20 K",
+                "the use temperature 298.15 K is below the lowest tested temperature 333.15 K",
+            ),
             (
                 "water (7/2 g) and NCO groups (100/3 g)",
                 "water (3.5 g) and NCO groups (≈33.3333 g)",
@@ -1096,7 +1144,7 @@ mod tests {
             out
         };
         let named = "slots[name, amount.value, amount.unit, hazards]";
-        let table = "\nslots\n  name  amount.value  amount.unit  hazards\n  diol  70            g            none\n  iso   ≈41.531       g            a, b\n";
+        let table = "\nslots\n  name  amount.value  amount.unit  hazards\n  diol  70            g            none\n  iso   41.531        g            a, b\n";
         let row = "\ntarget  105\n";
         assert!(print(&[named, "target"]).starts_with(&format!("{table}{row}")));
         assert!(print(&["target", named]).starts_with(&format!("{row}{table}")));

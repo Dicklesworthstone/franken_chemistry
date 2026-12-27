@@ -739,21 +739,27 @@ fn document<'a>(file: &str, sources: &'a Sources) -> Result<&'a str, Refused> {
     Ok(text)
 }
 
+pub(crate) fn input_path(args: &[String]) -> Option<&str> {
+    match args {
+        [file] if file == "-" || !file.starts_with('-') => Some(file),
+        _ => None,
+    }
+}
+
 /// How likely it is that a part has failed by the time asked about.
 pub(crate) fn crossing(args: &[String], sources: &Sources) -> Outcome {
-    let file = match args {
-        [only] if matches!(only.as_str(), "--help" | "-h") => return Ok(help()),
-        [file] if file == "-" || !file.starts_with('-') => file,
-        _ => {
-            let stray = args.iter().find(|word| word.starts_with("--"));
-            return Err(Refused::usage(
-                stray.map_or_else(
-                    || "this command reads one document and nothing else".to_owned(),
-                    |option| format!("unknown option {option}"),
-                ),
-                format!("Usage: {USAGE}. {START}"),
-            ));
-        }
+    if matches!(args, [only] if matches!(only.as_str(), "--help" | "-h")) {
+        return Ok(help());
+    }
+    let Some(file) = input_path(args) else {
+        let stray = args.iter().find(|word| word.starts_with("--"));
+        return Err(Refused::usage(
+            stray.map_or_else(
+                || "this command reads one document and nothing else".to_owned(),
+                |option| format!("unknown option {option}"),
+            ),
+            format!("Usage: {USAGE}. {START}"),
+        ));
     };
     let text = document(file, sources)?;
     shape(file, text)?;

@@ -1,0 +1,25 @@
+water-vapour-step v1
+origin synthetic
+specimen invented clear film on an impermeable support
+source synthetic readings corrected for the support and blank
+temperature_k 298.15
+humidity_fraction 0 0.75
+thickness_um 100 100
+exposed_faces 1
+late_start_s 44000
+max_abs_rate_mg_s 0.000002
+equilibrium_mg 103.995 104.005
+equilibrium_source independent long-hold range assumed for this example
+model fixed-slab uniform-start constant-surface fick-mutual polymer mass-per-current-volume
+time_s mass_lo_mg mass_hi_mg
+0 99.995 100.005
+25 100.223676 100.227676
+100 100.449352 100.453352
+625 101.126379 101.130379
+2500 102.246934 102.250934
+10000 103.723039 103.727039
+20000 103.974682 103.978682
+36000 103.997550 104.001550
+44000 103.997937 104.001937
+50000 103.997986 104.001986
+56000 103.997997 104.001997

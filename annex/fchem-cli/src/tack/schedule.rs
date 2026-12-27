@@ -1323,7 +1323,11 @@ fn factor(name: &str, gain: RationalInterval, scaled: &str) -> Result<String, Re
         return Ok(meaning);
     }
     let short = |text: String| text.trim_end_matches('0').trim_end_matches('.').to_owned();
-    let lo = short(down(lo.checked_div(known)?)?);
+    let ratio = lo.checked_div(known)?;
+    let lo = match short(down(ratio)?) {
+        zero if zero == "0" => ratio.to_string(),
+        text => text,
+    };
     let hi = short(up(hi.checked_div(known)?)?);
     Ok(format!(
         "{meaning} If your two numbers are such factors, multiply {scaled} by {}, and write `{name}={lo},{hi}`.",
@@ -1335,25 +1339,40 @@ fn marked(file: &str) -> String {
     format!("{file} begins with a byte order mark, which some editors add and do not show")
 }
 
+/// Parse a trace number the same way `tack_documents` does, including powers of ten from -30 to 30.
+fn trace_number(text: &str) -> Option<Rational> {
+    let split = text.split_once(['e', 'E']);
+    let Some((digits, Ok(power @ -30..=30))) = split.map(|(d, p)| (d, p.parse::<i32>())) else {
+        return text.parse().ok();
+    };
+    if digits.contains('/') {
+        return None;
+    }
+    let mut scale = Rational::ONE;
+    for _ in 0..power.unsigned_abs() {
+        scale = scale.checked_mul(Rational::integer(10)).ok()?;
+    }
+    let digits: Rational = digits.parse().ok()?;
+    if power < 0 {
+        digits.checked_div(scale).ok()
+    } else {
+        digits.checked_mul(scale).ok()
+    }
+}
+
 /// Whether the reader of traces takes this as a number. It also takes a power of ten.
 fn is_number(text: &str) -> bool {
-    let digits = match text.split_once(['e', 'E']) {
-        Some((digits, power)) if power.parse::<i32>().is_ok() => digits,
-        _ => text,
-    };
-    digits.parse::<Rational>().is_ok()
+    trace_number(text).is_some()
 }
 
 fn is_range(text: &str) -> bool {
     let Some((lo, hi)) = text.split_once(',') else {
         return false;
     };
-    let (lo, hi) = (lo.trim(), hi.trim());
-    let reversed = match (lo.parse::<Rational>(), hi.parse::<Rational>()) {
-        (Ok(lo), Ok(hi)) => lo > hi,
-        _ => false,
-    };
-    is_number(lo) && is_number(hi) && !reversed
+    matches!(
+        (trace_number(lo.trim()), trace_number(hi.trim())),
+        (Some(lo), Some(hi)) if lo <= hi
+    )
 }
 
 /// Read a trace. A reading behind another line is refused here, because the library would take it as a part of that text and

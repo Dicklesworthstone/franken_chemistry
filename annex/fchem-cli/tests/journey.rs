@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use fchem_cli::json::{self, Value};
+use fchem_vv::journey::invalidation::{Derivation, EventKind, EventRegister, InvalidationEvent};
 use run::{Ran, assert_valid, fchem, validate};
 
 /// Journey, folder and profile: every run that M0 has.
@@ -429,4 +430,607 @@ fn provenance_covers_what_decides_the_run_and_nothing_else() {
     let text = std::fs::read_to_string(&recipe).unwrap();
     std::fs::write(&recipe, format!("{text}# a comment\n")).unwrap();
     assert_ne!(ask(), first);
+}
+
+#[test]
+fn malformed_ledger_paths_are_refused_without_blocking_other_journeys() {
+    let receipt = |ran: &Ran| {
+        let (_, rest) = ran.line.split_once(",\"receipt\":").unwrap();
+        let (receipt, _) = rest.split_once(",\"ratchet\":").unwrap();
+        receipt.to_owned()
+    };
+    let store = |root: &Path, id: &str, profile: Option<&str>, text: &str| {
+        let folder = root.join("ledger/journeys").join(id);
+        std::fs::create_dir_all(&folder).unwrap();
+        let file = profile.map_or_else(
+            || "baseline.json".to_owned(),
+            |p| format!("baseline.{p}.json"),
+        );
+        std::fs::write(folder.join(file), text).unwrap();
+    };
+    let refused_before_verdict = |ran: &Ran, words: &[&str]| {
+        assert_eq!(
+            (ran.exit, ran.code()),
+            (1, "FCHEM-IO-SCHEMA-INVALID"),
+            "{}",
+            ran.line
+        );
+        assert_eq!(
+            ran.envelope.get("claim_class"),
+            Some(&Value::Text("Refused".to_owned())),
+            "{}",
+            ran.line
+        );
+        assert_eq!(
+            ran.envelope.get("payload"),
+            Some(&Value::Null),
+            "{}",
+            ran.line
+        );
+        let what = ran.text("refusal.what").unwrap();
+        for &word in words {
+            assert!(what.contains(word), "{word}: {what}");
+        }
+    };
+    let mut envelopes = Vec::new();
+
+    // Positive controls: absent ledger, clean baseline, and a registered revocation event.
+    let root = new_root("ledger-invalidation");
+    let first = journey(&root, "J-B-01", None);
+    assert_eq!(first.exit, 0, "{}", first.line);
+    assert_eq!(first.payload().at("ratchet.baseline"), Some(&Value::Null));
+    assert_eq!(
+        first.payload().at("ratchet.events"),
+        Some(&Value::Array(Vec::new()))
+    );
+    let first_receipt = receipt(&first);
+    let kver_receipt = first
+        .payload()
+        .at("receipt.stages")
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .find(|stage| stage.get("name").and_then(Value::as_str) == Some("stoichiometry"))
+        .and_then(|stage| stage.get("produced"))
+        .and_then(Value::as_array)
+        .unwrap()
+        .iter()
+        .find(|item| item.get("key").and_then(Value::as_str) == Some("kver_receipt"))
+        .and_then(|item| item.get("value"))
+        .and_then(Value::as_str)
+        .unwrap()
+        .to_owned();
+    store(&root, "J-B-01", None, &first_receipt);
+    let with_baseline = journey(&root, "J-B-01", None);
+    assert_eq!(with_baseline.exit, 0, "{}", with_baseline.line);
+    assert_eq!(
+        with_baseline.text("payload.ratchet.baseline.spec_hash"),
+        first.text("payload.receipt.spec_hash")
+    );
+    let event = InvalidationEvent {
+        version: 1,
+        kind: EventKind::Revocation,
+        target: kver_receipt,
+        superseded: None,
+        author: "alice".to_owned(),
+        reviewer: "bob".to_owned(),
+        rationale: "revoked in CLI ledger positive control".to_owned(),
+        derives: Derivation::Refuse("FCHEM-CLM-NO-ADMISSION".to_owned()),
+    };
+    let events_dir = root.join("ledger/invalidations");
+    std::fs::create_dir_all(&events_dir).unwrap();
+    std::fs::write(
+        events_dir.join(EventRegister::file_name(&event)),
+        event.encode(),
+    )
+    .unwrap();
+    let revoked = journey(&root, "J-B-01", None);
+    assert_eq!(revoked.exit, 0, "{}", revoked.line);
+    assert_eq!(
+        revoked.payload().at("ratchet.events"),
+        Some(&Value::Array(vec![Value::Text(event.id())]))
+    );
+    assert_eq!(
+        revoked.payload().at("ratchet.rejected"),
+        Some(&Value::Array(Vec::new()))
+    );
+    assert_eq!(
+        revoked.payload().at("ratchet.withdrawn"),
+        Some(&Value::Array(vec![Value::Text("stoichiometry".to_owned())]))
+    );
+    assert_eq!(
+        revoked.payload().at("ratchet.integrity"),
+        Some(&Value::Array(Vec::new()))
+    );
+    assert_eq!(revoked.text("payload.stages.1.name"), Some("stoichiometry"));
+    assert_eq!(revoked.text("payload.stages.1.outcome"), Some("Refused"));
+    assert_eq!(
+        revoked.text("payload.stages.1.refusal"),
+        Some("FCHEM-CLM-NO-ADMISSION")
+    );
+    let other = journey(&root, "J-B-02", None);
+    assert_eq!(other.exit, 0, "{}", other.line);
+    assert_eq!(
+        other.payload().at("ratchet.events"),
+        Some(&Value::Array(vec![Value::Text(event.id())]))
+    );
+    assert_eq!(
+        other.payload().at("ratchet.withdrawn"),
+        Some(&Value::Array(Vec::new()))
+    );
+    envelopes.extend([first.line, with_baseline.line, revoked.line, other.line]);
+
+    // 1. Regular file in place of the `ledger` ancestor.
+    let root = new_root("ledger-file");
+    std::fs::write(root.join("ledger"), "not a directory").unwrap();
+    let ran = journey(&root, "J-B-01", None);
+    refused_before_verdict(&ran, &["cannot read", "ledger", "not a directory"]);
+    envelopes.push(ran.line);
+
+    // Dangling link in place of the `ledger` ancestor.
+    #[cfg(unix)]
+    {
+        let root = new_root("ledger-dangling-link");
+        std::os::unix::fs::symlink("nowhere", root.join("ledger")).unwrap();
+        let ran = journey(&root, "J-B-01", None);
+        refused_before_verdict(&ran, &["cannot read", "ledger"]);
+        envelopes.push(ran.line);
+    }
+
+    // 2. Regular file in place of `ledger/invalidations`.
+    let root = new_root("invalidations-file");
+    std::fs::create_dir_all(root.join("ledger")).unwrap();
+    std::fs::write(root.join("ledger/invalidations"), event.encode()).unwrap();
+    let ran = journey(&root, "J-B-01", None);
+    refused_before_verdict(
+        &ran,
+        &["cannot read", "ledger/invalidations", "not a directory"],
+    );
+    envelopes.push(ran.line);
+
+    // Directory in place of a `.event` file under `ledger/invalidations`.
+    let root = new_root("invalidation-entry-dir");
+    std::fs::create_dir_all(root.join("ledger/invalidations/bad.event")).unwrap();
+    let ran = journey(&root, "J-B-01", None);
+    refused_before_verdict(&ran, &["cannot read", "bad.event", "not a regular file"]);
+    envelopes.push(ran.line);
+
+    // 3. Regular file in place of `ledger/journeys`.
+    let root = new_root("journeys-file");
+    std::fs::create_dir_all(root.join("ledger")).unwrap();
+    std::fs::write(root.join("ledger/journeys"), "not a directory").unwrap();
+    let ran = journey(&root, "J-B-01", None);
+    refused_before_verdict(&ran, &["cannot read", "ledger/journeys", "not a directory"]);
+    envelopes.push(ran.line);
+
+    // 4. Regular file in place of one journey's baseline directory keeps other journeys usable.
+    let root = new_root("journey-dir-file");
+    std::fs::create_dir_all(root.join("ledger/journeys")).unwrap();
+    let collided = root.join("ledger/journeys/J-B-01");
+    std::fs::write(&collided, "not a directory").unwrap();
+    for asked in ["J-B-01", "J0-network"] {
+        let ran = journey(&root, asked, None);
+        refused_before_verdict(
+            &ran,
+            &["cannot read", "ledger/journeys/J-B-01", "not a directory"],
+        );
+        envelopes.push(ran.line);
+    }
+    let clean_other = journey(&root, "J-B-02", None);
+    assert_eq!(clean_other.exit, 0, "{}", clean_other.line);
+    assert_eq!(
+        clean_other.payload().at("ratchet.baseline"),
+        Some(&Value::Null)
+    );
+    let other_receipt = receipt(&clean_other);
+    store(&root, "J-B-02", None, &other_receipt);
+    let other_with_base = journey(&root, "J-B-02", None);
+    assert_eq!(other_with_base.exit, 0, "{}", other_with_base.line);
+    assert_eq!(
+        other_with_base.text("payload.ratchet.baseline.spec_hash"),
+        clean_other.text("payload.receipt.spec_hash")
+    );
+    let prov = other_with_base
+        .text("passport.provenance")
+        .unwrap()
+        .to_owned();
+    // Neither an unrelated run receipt nor bytes inside the colliding sibling file alter J-B-02's digest.
+    std::fs::write(root.join("ledger/journeys/J-B-02/0000.json"), "{}").unwrap();
+    std::fs::write(&collided, "different colliding bytes").unwrap();
+    let other_again = journey(&root, "J-B-02", None);
+    assert_eq!(other_again.exit, 0, "{}", other_again.line);
+    assert_eq!(other_again.text("passport.provenance"), Some(prov.as_str()));
+    let unlisted = journey(&root, "J-Z-99", None);
+    refused_before_verdict(&unlisted, &["lists no journey"]);
+    envelopes.extend([
+        clean_other.line,
+        other_with_base.line,
+        other_again.line,
+        unlisted.line,
+    ]);
+
+    // 5. Invalid baseline shapes (directory, malformed JSON, live symlink) refuse only their journey/profile.
+    let root = new_root("baseline-shapes");
+    std::fs::create_dir_all(root.join("ledger/journeys/J-B-01/baseline.json")).unwrap();
+    let dir_baseline = journey(&root, "J-B-01", None);
+    refused_before_verdict(
+        &dir_baseline,
+        &["cannot read", "baseline.json", "not a regular file"],
+    );
+    let jb02_ok = journey(&root, "J-B-02", None);
+    assert_eq!(jb02_ok.exit, 0, "{}", jb02_ok.line);
+    store(&root, "J-B-02", None, "{}");
+    let bad_json = journey(&root, "J-B-02", None);
+    refused_before_verdict(&bad_json, &["cannot read", "baseline.json"]);
+    let ja01_known = journey(&root, "J-A-01", Some("known-answer"));
+    assert_eq!(ja01_known.exit, 0, "{}", ja01_known.line);
+    envelopes.extend([
+        dir_baseline.line,
+        jb02_ok.line,
+        bad_json.line,
+        ja01_known.line.clone(),
+    ]);
+
+    #[cfg(unix)]
+    {
+        let target = root.join("linked-baseline.json");
+        std::fs::write(&target, receipt(&ja01_known)).unwrap();
+        let ja01_dir = root.join("ledger/journeys/J-A-01");
+        std::fs::create_dir_all(&ja01_dir).unwrap();
+        std::os::unix::fs::symlink(&target, ja01_dir.join("baseline.known-answer.json")).unwrap();
+        let sym = journey(&root, "J-A-01", Some("known-answer"));
+        refused_before_verdict(
+            &sym,
+            &["cannot read", "baseline.known-answer.json", "symbolic link"],
+        );
+        let ja01_anchor = journey(&root, "J-A-01", Some("real-anchor"));
+        assert_eq!(ja01_anchor.exit, 0, "{}", ja01_anchor.line);
+        envelopes.extend([sym.line, ja01_anchor.line]);
+    }
+
+    assert_valid(&envelopes);
+}
+
+#[test]
+fn a_journey_names_tasks_and_stages_even_when_work_starts_later() {
+    let root = new_root("structure");
+    let manifest = root.join("data/journeys/j-b-01-network/journey.toml");
+    let original = std::fs::read_to_string(&manifest).unwrap();
+    let (head, _) = original.split_once("[[stages]]").unwrap();
+    let (_, future) = original.rsplit_once("[[stages]]").unwrap();
+    let mut envelopes = Vec::new();
+    let run = |text: &str| {
+        std::fs::write(&manifest, text).unwrap();
+        journey(&root, "J0-network", None)
+    };
+    let control = run(&original);
+    assert_eq!(
+        (control.exit, control.text("payload.verdict")),
+        (0, Some("green"))
+    );
+    envelopes.push(control.line);
+
+    let tasks = r#"tasks = ["TASK-J-B-01-01"]"#;
+    let phase = r#"first_phase = "M0""#;
+    for (field, broken) in [
+        ("[[stages]]", head.to_owned()),
+        ("tasks", original.replace(tasks, "")),
+        ("tasks", original.replace(tasks, "tasks = []")),
+        ("tasks", original.replace(tasks, r#"tasks = [" "]"#)),
+        ("tasks", original.replace(tasks, r#"tasks = ["A", "A"]"#)),
+        (
+            "tasks/missing.req",
+            original.replace(tasks, r#"tasks = ["missing"]"#),
+        ),
+        (
+            "first_phase",
+            original.replacen(phase, r#"first_phase = "M7""#, 1),
+        ),
+        (
+            "first_phase",
+            original.replacen(phase, "first_phase = 0", 1),
+        ),
+        (
+            "name",
+            original.replace(r#"name = "identity""#, r#"name = """#),
+        ),
+        (
+            "owner_crate",
+            original.replace(r#"owner_crate = "fchem-gym""#, r#"owner_crate = " ""#),
+        ),
+    ] {
+        assert_ne!(broken, original, "{field}");
+        let ran = run(&broken);
+        assert_eq!(
+            (ran.exit, ran.code()),
+            (1, "FCHEM-IO-SCHEMA-INVALID"),
+            "{}",
+            ran.line
+        );
+        assert_eq!(ran.payload(), &Value::Null);
+        let what = ran.text("refusal.what").unwrap();
+        assert!(what.contains(field), "{what}");
+        envelopes.push(ran.line);
+    }
+
+    // The root phase is optional. The only stage here has its own phase and owner.
+    let future_only = format!("{}[[stages]]{future}", head.replace(phase, ""));
+    let ran = run(&future_only);
+    assert_eq!(
+        (ran.exit, ran.text("payload.verdict")),
+        (0, Some("neither")),
+        "{}",
+        ran.line
+    );
+    assert_eq!(
+        ran.text("payload.receipt.stages.0.outcome.kind"),
+        Some("Absent")
+    );
+    assert_eq!(
+        ran.text("payload.receipt.stages.0.outcome.crate_name"),
+        Some("fchem-gym")
+    );
+    envelopes.push(ran.line);
+    assert_valid(&envelopes);
+}
+
+#[test]
+fn a_task_file_must_identify_the_declared_task() {
+    let root = new_root("task-file");
+    let path = root.join("data/journeys/j-b-01-network/tasks/TASK-J-B-01-01.req");
+    let original = std::fs::read_to_string(&path).unwrap();
+    let header = "(task TASK-J-B-01-01";
+    assert!(original.contains(header));
+    let mut envelopes = Vec::new();
+    for text in [
+        "   ".to_owned(),
+        "; (task TASK-J-B-01-01\n".to_owned(),
+        original.replace(header, "(task TASK-J-B-01-02"),
+        original.replace(header, "(task TASK-J-B-01-010"),
+        original.replace(header, "(other TASK-J-B-01-01"),
+    ] {
+        std::fs::write(&path, text).unwrap();
+        let ran = journey(&root, "J-B-01", None);
+        assert_eq!(
+            (ran.exit, ran.code()),
+            (1, "FCHEM-IO-SCHEMA-INVALID"),
+            "{}",
+            ran.line
+        );
+        assert_eq!(ran.payload(), &Value::Null);
+        let what = ran.text("refusal.what").unwrap();
+        assert!(what.contains("tasks/TASK-J-B-01-01.req"), "{what}");
+        envelopes.push(ran.line);
+    }
+    let spaced = original.replace(header, "( ; comment\n task ; another\n TASK-J-B-01-01");
+    std::fs::write(path, spaced).unwrap();
+    let ran = journey(&root, "J-B-01", None);
+    assert_eq!((ran.exit, ran.text("payload.verdict")), (0, Some("green")));
+    envelopes.push(ran.line);
+    assert_valid(&envelopes);
+}
+
+#[test]
+fn contradictory_budget_declarations_are_refused() {
+    let network_toml = |root: &Path| root.join("data/journeys/j-b-01-network/journey.toml");
+    let mut envelopes = Vec::new();
+
+    // Authentic control: untouched J-B-01 runs cleanly with retries_charged = true.
+    let control = journey(&new_root("budget-control"), "J-B-01", None);
+    assert_eq!(control.exit, 0, "{}", control.line);
+    assert_eq!(control.text("payload.verdict"), Some("green"));
+    assert_eq!(
+        control.payload().at("receipt.budget_used.retries_charged"),
+        Some(&Value::Bool(true))
+    );
+    let (_, rest) = control.line.split_once(",\"receipt\":").unwrap();
+    let (clean_receipt, _) = rest.split_once(",\"ratchet\":").unwrap();
+    let clean_receipt = clean_receipt.to_owned();
+    envelopes.push(control.line);
+
+    // Boundary control: per_run == journey_total on all three dimensions stays accepted.
+    let equal_root = new_root("budget-equal");
+    let equal_toml = network_toml(&equal_root);
+    edit(&equal_toml, "per_run_wall_s = 30", "per_run_wall_s = 120");
+    edit(
+        &equal_toml,
+        "per_run_rss_mib = 1024",
+        "per_run_rss_mib = 2048",
+    );
+    edit(&equal_toml, "per_run_cores = 1", "per_run_cores = 2");
+    let equal = journey(&equal_root, "J-B-01", None);
+    assert_eq!(equal.exit, 0, "{}", equal.line);
+    assert_eq!(equal.text("payload.verdict"), Some("green"));
+    envelopes.push(equal.line);
+
+    // Mutated budget declarations: uncharged retries, per_run > journey_total on each dimension,
+    // plus existing JourneySpec nonzero and RULE 1.1 enforcement.
+    for (name, from, to, expected_word) in [
+        (
+            "retries-false",
+            "retries_charged = true",
+            "retries_charged = false",
+            "retries_charged",
+        ),
+        (
+            "wall-over-total",
+            "per_run_wall_s = 30",
+            "per_run_wall_s = 121",
+            "per_run_wall_s",
+        ),
+        (
+            "rss-over-total",
+            "per_run_rss_mib = 1024",
+            "per_run_rss_mib = 2049",
+            "per_run_rss_mib",
+        ),
+        (
+            "cores-over-total",
+            "per_run_cores = 1",
+            "per_run_cores = 3",
+            "per_run_cores",
+        ),
+        (
+            "zero-wall",
+            "per_run_wall_s = 30",
+            "per_run_wall_s = 0",
+            "per_run_wall_s",
+        ),
+        (
+            "over-rule-1-1",
+            "journey_total_cores = 2",
+            "journey_total_cores = 9",
+            "RULE 1.1",
+        ),
+    ] {
+        let root = new_root(&format!("budget-{name}"));
+        edit(&network_toml(&root), from, to);
+        let ran = journey(&root, "J-B-01", None);
+        assert_eq!(
+            (ran.exit, ran.code()),
+            (1, "FCHEM-IO-SCHEMA-INVALID"),
+            "{name}: {}",
+            ran.line
+        );
+        assert_eq!(
+            ran.envelope.get("claim_class"),
+            Some(&Value::Text("Refused".to_owned())),
+            "{name}"
+        );
+        assert_eq!(ran.envelope.get("payload"), Some(&Value::Null), "{name}");
+        let what = ran.text("refusal.what").unwrap();
+        assert!(what.contains(expected_word), "{name}: {what}");
+        envelopes.push(ran.line);
+    }
+
+    // A stored baseline receipt declaring retries_charged = false is refused as unclean.
+    let base_root = new_root("budget-baseline-false");
+    let ledger_dir = base_root.join("ledger/journeys/J-B-01");
+    std::fs::create_dir_all(&ledger_dir).unwrap();
+    let bad_baseline =
+        clean_receipt.replacen("\"retries_charged\":true", "\"retries_charged\":false", 1);
+    assert_ne!(bad_baseline, clean_receipt);
+    std::fs::write(ledger_dir.join("baseline.json"), bad_baseline).unwrap();
+    let base_ran = journey(&base_root, "J-B-01", None);
+    assert_eq!(
+        (base_ran.exit, base_ran.code()),
+        (1, "FCHEM-IO-SCHEMA-INVALID"),
+        "{}",
+        base_ran.line
+    );
+    assert_eq!(base_ran.envelope.get("payload"), Some(&Value::Null));
+    let what = base_ran.text("refusal.what").unwrap();
+    assert!(what.contains("clean run"), "{what}");
+    envelopes.push(base_ran.line);
+
+    assert_valid(&envelopes);
+}
+
+#[test]
+fn inv_wedge_06_nulls_and_foils_controls_are_enforced() {
+    let dir = |root: &Path| root.join("data/journeys/j-b-01-network");
+    let mut envelopes = Vec::new();
+
+    let ok = journey(&new_root("wedge06-control"), "J-B-01", None);
+    assert_eq!((ok.exit, ok.text("payload.verdict")), (0, Some("green")));
+    envelopes.push(ok.line);
+
+    // All-Indeterminate stages pass INV-WEDGE-06 without nulls/foils, then fail at execution.
+    let indet_root = new_root("wedge06-indet");
+    let indet_toml = dir(&indet_root).join("journey.toml");
+    let indet_text = std::fs::read_to_string(&indet_toml)
+        .unwrap()
+        .replace("[\"NULL-0\", \"NULL-R\"]", "[]")
+        .replace("foils = \"foils.toml\"\n", "")
+        .replace("\"Refused(FCHEM-RUNG-OFF-PLATEAU)\", ", "")
+        .replace("\"Indeterminate\", ", "")
+        .replace("\"Evaluated\"", "\"Indeterminate\"");
+    assert!(!indet_text.contains("\"Evaluated\"") && !indet_text.contains("\"Refused("));
+    std::fs::write(&indet_toml, indet_text).unwrap();
+    let indet = journey(&indet_root, "J-B-01", None);
+    assert_eq!((indet.exit, indet.code()), (2, "FCHEM-GYM-JOURNEY-RED"));
+    assert_eq!(indet.text("payload.verdict"), Some("red"));
+    assert!(
+        indet
+            .text("refusal.what")
+            .unwrap()
+            .contains("Evaluated is outside the allowed set"),
+        "{}",
+        indet.line
+    );
+    envelopes.push(indet.line);
+
+    let empty_foils = "schema_version = \"fchem.journey-foils.v1\"\njourney_id = \"J-B-01\"\n";
+    for (name, file, from, to) in [
+        (
+            "empty-nulls",
+            "journey.toml",
+            "[\"NULL-0\", \"NULL-R\"]",
+            "[]",
+        ),
+        (
+            "missing-foils",
+            "journey.toml",
+            "foils = \"foils.toml\"\n",
+            "",
+        ),
+        (
+            "dangling-foils",
+            "journey.toml",
+            "foils = \"foils.toml\"",
+            "foils = \"missing.toml\"",
+        ),
+        (
+            "unmatched-null",
+            "journey.toml",
+            "\"NULL-R\"",
+            "\"NULL-99\"",
+        ),
+        ("empty-foil-records", "foils.toml", "", empty_foils),
+        ("repeated-ref", "journey.toml", "\"NULL-R\"", "\"NULL-0\""),
+        (
+            "wrong-foil-schema",
+            "foils.toml",
+            "fchem.journey-foils.v1",
+            "fchem.journey-nulls.v1",
+        ),
+        (
+            "wrong-null-schema",
+            "nulls.toml",
+            "fchem.journey-nulls.v1",
+            "fchem.journey-nulls.v2",
+        ),
+        (
+            "no-null-records",
+            "nulls.toml",
+            "",
+            "schema_version = \"fchem.journey-nulls.v1\"\njourney_id = \"J-B-01\"\n",
+        ),
+        (
+            "wrong-journey-foils",
+            "foils.toml",
+            "journey_id = \"J-B-01\"",
+            "journey_id = \"J-A-01\"",
+        ),
+    ] {
+        let root = new_root(&format!("wedge06-{name}"));
+        let path = dir(&root).join(file);
+        if from.is_empty() {
+            std::fs::write(&path, to).unwrap();
+        } else {
+            edit(&path, from, to);
+        }
+        let ran = journey(&root, "J-B-01", None);
+        assert_eq!(
+            (ran.exit, ran.code()),
+            (1, "FCHEM-IO-SCHEMA-INVALID"),
+            "{name}: {}",
+            ran.line
+        );
+        assert_eq!(ran.envelope.get("payload"), Some(&Value::Null), "{name}");
+        let what = ran.text("refusal.what").unwrap();
+        assert!(what.contains("INV-WEDGE-06"), "{name}: {what}");
+        envelopes.push(ran.line);
+    }
+    assert_valid(&envelopes);
 }

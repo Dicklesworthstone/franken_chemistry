@@ -3,6 +3,9 @@
 //! The calculation is `fchem_rung_meso::touch`. This module reads the arguments, asks when a value looks like one in
 //! another unit, and writes the record.
 
+mod pair;
+mod scan;
+
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 
@@ -14,10 +17,10 @@ use crate::envelope::{Outcome, Refused};
 use crate::json;
 use crate::sources::Sources;
 
-pub(crate) const USAGE: &str = "fchem meso touch --thickness-mm MM --conductivity W_MK --density KG_M3 --heat-capacity J_GK [--pcm-share SHARE --melting ONSET_C END_C --fusion-heat J_G] --start START_C --skin SKIN_C --resistance M2K_W --source TEXT [--seconds SECONDS...]";
+pub(crate) const USAGE: &str = "fchem meso touch --thickness-mm MM --conductivity W_MK --density KG_M3 --heat-capacity J_GK [--pcm-share SHARE --melting ONSET_C END_C --fusion-heat J_G | --pcm-share SHARE --ideal-pair FIRST_SHARE --first NAME G_MOL MELT_K J_G --second NAME G_MOL MELT_K J_G | --instantaneous-scan FILE|- --cycle N --scan-gain G --scan-mass-mg MG] --start START_C --skin SKIN_C --resistance M2K_W --source TEXT [--seconds SECONDS...]";
 
 /// Each option and how many values it takes. 0 stands for one or more.
-const OPTIONS: [(&str, usize); 12] = [
+const OPTIONS: [(&str, usize); 19] = [
     ("--thickness-mm", 1),
     ("--conductivity", 1),
     ("--density", 1),
@@ -25,6 +28,13 @@ const OPTIONS: [(&str, usize); 12] = [
     (SHARE, 1),
     (MELTING, 2),
     (FUSION, 1),
+    (pair::RECIPE, 1),
+    (pair::FIRST, 4),
+    (pair::SECOND, 4),
+    (scan::FILE, 1),
+    (scan::CYCLE, 1),
+    (scan::GAIN, 1),
+    (scan::MASS, 1),
     ("--start", 1),
     ("--skin", 1),
     ("--resistance", 1),
@@ -34,7 +44,7 @@ const OPTIONS: [(&str, usize); 12] = [
 const SHARE: &str = "--pcm-share";
 const MELTING: &str = "--melting";
 const FUSION: &str = "--fusion-heat";
-/// Without these three, the foam holds no phase-change material.
+/// The three options of a uniform melting interval.
 const PCM: [&str; 3] = [SHARE, MELTING, FUSION];
 /// First touch, half an hour, one night.
 const SECONDS: [&str; 3] = ["60", "1800", "28800"];
@@ -53,6 +63,17 @@ const LIMITATIONS: [&str; 6] = [
     "The material melts without delay, evenly between the two temperatures of --melting. What melts below the temperature of --start counts as melted before the touch.",
     "The numerical error is the error of the calculation only. Repeat the question with the ends of your ranges to see what the errors of the inputs do.",
     "Heat taken up is not a comfort or coolness rating.",
+];
+
+const SCAN_LIMITS: [&str; 8] = [
+    LIMITATIONS[0],
+    LIMITATIONS[1],
+    LIMITATIONS[2],
+    "This scenario treats the excess signal on one programmed ramp as an instantaneous local heating law, zero outside the scan. It does not resolve lag, rate dependence, cooling or recharge.",
+    "Use current foam properties, the same conditioning history and sensible heat capacity alone. If mass_basis is assumed, the later coupon mass was not recorded.",
+    "scan_heat_share includes signal below the starting temperature. scan_uptake_kj_m2 counts only the change. Neither measures the fraction melted. if_no_scan_kj_m2 omits the excess and recalculates heat flow.",
+    "Errors estimate discretization of total and comparison heat and flow only. They do not cover inputs, scan shape, share, uptake or the physical assumptions.",
+    LIMITATIONS[5],
 ];
 
 fn wrong(what: String) -> Refused {
@@ -221,9 +242,26 @@ impl<'a> Given<'a> {
                 )));
             }
         }
-        // A foam without phase-change material needs none of the three, one with it needs all.
+        let paired = pair::FLAGS.iter().any(|name| given.contains_key(name));
         let pcm = PCM.iter().any(|name| given.contains_key(name));
-        let optional = |name: &str| name == "--seconds" || !pcm && PCM.contains(&name);
+        let scanned = scan::FLAGS.iter().any(|name| given.contains_key(name));
+        if paired && (given.contains_key(MELTING) || given.contains_key(FUSION) || scanned) {
+            return Err(wrong(
+                "use --ideal-pair with --pcm-share, --first and --second only in place of a melting interval or whole-foam scan".to_owned(),
+            ));
+        }
+        if pcm && scanned {
+            return Err(wrong(
+                "the whole-composite scan already includes its loading. Leave out --pcm-share, --melting and --fusion-heat".to_owned(),
+            ));
+        }
+        let optional = |name: &str| {
+            name == "--seconds"
+                || !paired && pair::FLAGS.contains(&name)
+                || paired && matches!(name, MELTING | FUSION)
+                || !paired && !pcm && PCM.contains(&name)
+                || !scanned && scan::FLAGS.contains(&name)
+        };
         let missing: Vec<&str> = OPTIONS
             .iter()
             .map(|(name, _)| *name)
@@ -345,6 +383,13 @@ impl<'a> Question<'a> {
         }
 
         let start_c = start.celsius(HOTTEST_SKIN)?;
+        if skin_c <= start_c {
+            return Err(outside(
+                "the two temperatures coincide at working precision".to_owned(),
+                "Give a resolvable temperature difference between the foam and the skin."
+                    .to_owned(),
+            ));
+        }
 
         let resistance = given.number("--resistance", 0)?;
         let most = Rational::integer(MOST_RESISTANCE);
@@ -425,27 +470,34 @@ impl<'a> Question<'a> {
 }
 
 impl Pcm {
-    fn read(given: &Given<'_>) -> Result<Option<Self>, Refused> {
-        if given.words(SHARE).is_empty() {
-            return Ok(None);
-        }
-        let none = End {
-            at: (1, 1_000_000),
-            fix: "For a foam without phase-change material, leave out --pcm-share, --melting and --fusion-heat.",
-            other: &[],
-        };
-        let share = given.number(SHARE, 0)?.within(
+    const MIN: End = End {
+        at: (1, 1_000_000),
+        fix: "For a foam without phase-change material, leave out --pcm-share, --melting and --fusion-heat.",
+        other: &[],
+    };
+
+    fn share(given: &Given<'_>) -> Result<Rational, Refused> {
+        let share = given.number(SHARE, 0)?;
+        share.within(
             "",
-            none,
+            Self::MIN,
             End {
                 at: (1, 1),
                 fix: "Give the share as a number up to 1.",
                 other: &[("%", 0.01)],
             },
         )?;
+        Ok(share.value)
+    }
+
+    fn read(given: &Given<'_>) -> Result<Option<Self>, Refused> {
+        if given.words(SHARE).is_empty() || given.0.contains_key(pair::RECIPE) {
+            return Ok(None);
+        }
+        let share = float(Self::share(given)?);
         let fusion_j_g = given.number(FUSION, 0)?.within(
             " J/g",
-            none,
+            Self::MIN,
             End {
                 at: (3000, 1),
                 fix: "Give the heat of fusion in J per gram of phase-change material.",
@@ -499,13 +551,22 @@ fn error(value: f64, places: usize) -> String {
 }
 
 /// `plain` is the answer for the same foam when nothing melts. A foam without phase-change material has none.
-fn row(time: &Number<'_>, contact: &Contact, found: &Answer, plain: Option<&Answer>) -> String {
+fn row(
+    time: &Number<'_>,
+    contact: &Contact,
+    found: &Answer,
+    plain: Option<&Answer>,
+    scan: Option<&scan::Scan>,
+) -> String {
     let moment = &found.moment;
     // One error for both heats.
     let error_j_m2 = plain
         .map_or(0.0, |plain| plain.error_j_m2)
         .max(found.error_j_m2);
     let melting = plain.map_or_else(String::new, |plain| {
+        if let Some(scan) = scan {
+            return scan.fields(plain.moment.heat_j_m2, moment.melted);
+        }
         format!(
             "\"if_nothing_melted_kj_m2\":{},\"melted_share\":{},",
             fixed(plain.moment.heat_j_m2 / 1000.0, 4),
@@ -525,31 +586,52 @@ fn row(time: &Number<'_>, contact: &Contact, found: &Answer, plain: Option<&Answ
     )
 }
 
-pub(crate) fn touch(args: &[String], _sources: &Sources) -> Outcome {
+pub(crate) fn takes_scan(args: &[String]) -> bool {
+    Given::read(args).is_ok_and(|given| given.0.contains_key(scan::FILE))
+}
+
+fn budget(time: &Number<'_>) -> Refused {
+    Refused::resource(
+        "FCHEM-WK-BUDGET",
+        format!(
+            "the calculation for {} s takes more steps than this command allows",
+            time.typed
+        ),
+        "Ask for a shorter time. The thinner a layer is and the better it conducts heat, the more steps it takes.",
+    )
+}
+
+pub(crate) fn touch(args: &[String], sources: &Sources) -> Outcome {
     let given = Given::read(args)?;
     let asked = Question::read(&given)?;
+    if given.0.contains_key(pair::RECIPE) {
+        return pair::compare(&given, &asked);
+    }
     let (layer, contact) = (asked.layer(), asked.contact);
-    let plain = layer.melting.map(|_| Layer {
+    let scan = scan::Scan::from_args(&given, sources, layer, &contact)?;
+    let plain = (layer.melting.is_some() || scan.is_some()).then_some(Layer {
         melting: None,
         ..layer
     });
     let mut rows = Vec::new();
     for time in &asked.seconds {
-        let after = |layer: &Layer| {
-            layer.after(&contact, time.float()).ok_or_else(|| {
-                Refused::resource(
-                    "FCHEM-WK-BUDGET",
-                    format!(
-                        "the calculation for {} s takes more steps than this command allows",
-                        time.typed
-                    ),
-                    "Ask for a shorter time. The thinner a layer is and the better it conducts heat, the more steps it takes.",
-                )
-            })
-        };
-        let plain = plain.as_ref().map(after).transpose()?;
-        rows.push(row(time, &contact, &after(&layer)?, plain.as_ref()));
+        let budget = || budget(time);
+        let seconds = time.float();
+        let plain = plain
+            .as_ref()
+            .map(|p| p.after(&contact, seconds).ok_or_else(budget))
+            .transpose()?;
+        let found = match &scan {
+            Some(scan) => scan.layer.after(&contact, seconds),
+            None => layer.after(&contact, seconds),
+        }
+        .ok_or_else(budget)?;
+        rows.push(row(time, &contact, &found, plain.as_ref(), scan.as_ref()));
     }
+    let (record, most, limits): (&str, f64, &[&str]) = match &scan {
+        Some(scan) => (&scan.record, scan.layer.most_j_m2(&contact), &SCAN_LIMITS),
+        None => ("", layer.most_j_m2(&contact), &LIMITATIONS),
+    };
     let pcm = asked.pcm.as_ref().map_or_else(String::new, |pcm| {
         format!(
             ",\"pcm_share\":{},\"melting_onset_c\":{},\"melting_end_c\":{},\"fusion_heat_j_g\":{}",
@@ -557,7 +639,7 @@ pub(crate) fn touch(args: &[String], _sources: &Sources) -> Outcome {
         )
     });
     Ok(format!(
-        "{{\"schema\":\"fchem.meso-touch.v1\",\"model\":\"one layer, enthalpy method, explicit steps\",\"colour\":\"Estimated\",\"admitted\":false,\"layer\":{{\"thickness_mm\":{},\"conductivity_w_m_k\":{},\"density_kg_m3\":{},\"heat_capacity_j_g_k\":{}{pcm}}},\"contact\":{{\"start_c\":{},\"skin_c\":{},\"resistance_m2_k_w\":{}}},\"source\":{},\"after\":[{}],\"most_kj_m2\":{},\"limitations\":{}}}",
+        "{{\"schema\":\"fchem.meso-touch.v1\",\"model\":\"one layer, enthalpy method, explicit steps\",\"colour\":\"Estimated\",\"admitted\":false,\"layer\":{{\"thickness_mm\":{},\"conductivity_w_m_k\":{},\"density_kg_m3\":{},\"heat_capacity_j_g_k\":{}{pcm}}},\"contact\":{{\"start_c\":{},\"skin_c\":{},\"resistance_m2_k_w\":{}}},\"source\":{}{record},\"after\":[{}],\"most_kj_m2\":{},\"limitations\":{}}}",
         asked.thickness_mm,
         asked.conductivity,
         asked.density,
@@ -567,7 +649,7 @@ pub(crate) fn touch(args: &[String], _sources: &Sources) -> Outcome {
         contact.resistance_m2_k_w,
         json::string(asked.source),
         rows.join(","),
-        fixed(layer.most_j_m2(&contact) / 1000.0, 4),
-        json::strings(&LIMITATIONS)
+        fixed(most / 1000.0, 4),
+        json::strings(limits)
     ))
 }

@@ -1,0 +1,2 @@
+{"args":["meso","dsc","--no-such-flag"],"claim_class":"Refused","blake3":"1cf2e98a7731801bcf297f76a3ecf1d599ca9213be16195dd60eddc4daf8a3cc"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem meso dsc gf02a heating --pcm-fraction W --mass-mg M --area-mm2 A --rate-k-min B --through-k T --lag-s L --gain G","proposed":true,"what":"unknown option \"--no-such-flag\""}}

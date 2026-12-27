@@ -43,7 +43,11 @@ Every material and kinetic value in this control is explicitly synthetic. The
 DSC records exercise the caller-declared measurement-card API; no physical DSC
 measurement was acquired or authenticated. Success emits one valid JSON record
 with schema `fchem.recipe-coupled-recharge.v1`. Typed refusals exit 2.
-`fchem meso foam-coupled-recharge` takes the same arguments and gives the same record.
+`fchem meso foam-coupled-recharge` takes the same arguments. With `--format json` the record is in
+the `payload` field of a `fchem.cli-envelope.v1` response. For a prescribed bath or an
+[isolated receiver](FINITE_BATH_RECHARGE.md#what-can-the-pad-absorb-after-the-receiver-warms-up),
+[`exposure.py recharge`](../delivery/BD-554/README.md#start-with-a-partially-recharged-article)
+accepts the complete response or the example program's direct record.
 
 The physical batch is the recipe's complete final article after its declared
 CO2 loss. The control selects zero escaped CO2, a capsule core share of 0.85,
@@ -348,6 +352,62 @@ allowance returns a typed refusal for the entire sample without partial means.
 Feed the complete JSON report to the [next heating exposure](../delivery/BD-554/README.md#can-a-finite-probe-melt-the-recovered-inventory).
 The reference follows each article from its final bath temperature through contact with a fixed hot
 face or a cooling probe. It accepts the original observation counts and both melting endpoints.
+
+## How long should the second bath last?
+
+Run the [same counted example](../examples/counted-pad.args) from the repository root with
+the staged CLI. Choose a fresh output path. The response includes both stages for both articles.
+
+```sh
+D=docs/delivery/BD-554
+fchem --args docs/examples/counted-pad.args > coupled-counted.json
+python3 -IB "$D/exposure.py" duty coupled-counted.json "$D/counted/reheat.json" 50 --flux-step 1
+```
+
+To compare a longer second bath, change both duration bounds in `--stage cooled 60 60` in a
+local argument file to the same number of seconds and run both commands with fresh paths.
+Keep the initial 60 s adiabatic stage. Each row below asks about a **separate 1,200 s use**
+starting at the second endpoint. The source can reach 340 K. The controller offers integer
+settings from 1 to 50 W/m².
+
+| Second bath | Total rest | Sufficient through | First excluded | Work used across both articles |
+|---:|---:|---:|---:|---:|
+| 60 s | 120 s | 28 W/m² | 30 W/m² | 1,040,222 |
+| 240 s | 300 s | 29 W/m² | 33 W/m² | 2,189,602 |
+| 900 s | 960 s | 35 W/m² | 42 W/m² | 5,146,521 |
+| 1,800 s | 1,860 s | 37 W/m² | 46 W/m² | 6,367,100 |
+
+The settings between those columns are unresolved. For a 35 W/m² demand, the 240 s bath
+is too short and 900 s is the first **listed** bath that suffices in the model. This comparison
+cannot locate the shortest adequate rest between samples. The
+[melting scan targets](../delivery/BD-554/README.md#would-measuring-melting-heat-more-precisely-settle-the-duty)
+explain why a more precise melting heat alone may leave a load unresolved.
+
+All four histories fit the same 20,000,000 work allowance. For linear growth at a fixed class
+duration, a group of births still growing throughout a step releases a fraction proportional to
+its total mass and elapsed growth time. The solver retains the first time moment too, so it can
+account for the remaining growth without subtracting nearly equal inventories. It keeps the
+underlying intervals for any step crossing a maturation time. Group formation, visits and opening
+at the maturation front count toward work. The original interval count still limits storage.
+These work counts refer to this implementation and the synthetic inputs above.
+
+## How much flux can the pad take on the next use?
+
+The [next-use calculation](../delivery/BD-554/README.md#which-listed-rest-covers-the-next-use)
+takes a prescribed or finite bath report, directly or in the staged CLI envelope. It checks every selected
+article and rest, then tests a common inward heat flux against a source-temperature ceiling.
+The counted example and its [heating model](../delivery/BD-554/counted/reheat.json) give a
+different decision at 28 W/m² after 60 and 120 seconds. The 50 g pad rules out the earlier rest.
+Both articles meet the conditional bound after the second stage.
+
+```sh
+D=docs/delivery/BD-554
+python3 -IB "$D/exposure.py" duty coupled-counted.json "$D/counted/reheat.json" 28 --flux-step 1
+```
+
+Start a separate heating experiment from each endpoint. No heating trajectory feeds back into the
+next bath. The [overnight example](../../annex/fchem-cli/examples/cases/pad-overnight.args) also works
+with its own [next use](../delivery/BD-554/counted/overnight-use.json) and no weighing record.
 
 ## Library path and verification
 

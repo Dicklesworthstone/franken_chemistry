@@ -13,7 +13,9 @@ use fchem_durability::tack_documents::panel::{
 };
 use fchem_durability::tack_documents::{MAX_DOCUMENT_BYTES, Withdrawal};
 use fchem_durability::tack_panel::TackEndpoint;
-use fchem_durability::{ProbeTackMethod, ProbeTackTrace, TackTraceOrigin};
+use fchem_durability::{
+    ProbeTackMethod, ProbeTackTrace, TackCalibration, TackTraceOrigin, WORK_ROUNDED_NOTE,
+};
 use fchem_elements::codec::document_hash;
 use fchem_elements::{Rational, RationalInterval, Refusal};
 use fchem_rung_network::digits as shown;
@@ -24,15 +26,21 @@ use crate::envelope::{Outcome, Refused};
 use crate::json;
 use crate::sources::Sources;
 
+mod joint;
+
 pub(crate) const TRACE_USAGE: &str = "fchem tack trace TRACE|- [--product]";
-pub(crate) const PANEL_USAGE: &str = "fchem tack panel SCHEDULE TRACE... [--product]";
+// The repair for a failed invocation gives the ordinary command, which works
+// even for schedules that cannot share one gain. Help lists the extra option.
+const PANEL_USAGE: &str = "fchem tack panel SCHEDULE TRACE... [--product]";
+pub(crate) const PANEL_HELP: &str =
+    "fchem tack panel SCHEDULE TRACE... [--shared-force-gain] [--product]";
 
 const NO_LIMIT: &str = "FCHEM-GYM-THRESHOLD-UNSET";
 const NO_SCHEDULE: &str = "FCHEM-DUR-PATH-LAW-UNDECLARED";
 const TOO_LARGE: &str = "FCHEM-WK-BUDGET";
 
 const PRODUCT: &str = "Indeterminate";
-const NOT_EXACT: &str = "The force crosses zero so often that the exact work does not fit in one fraction. The bounds of the work are rounded outwards.";
+const NOT_EXACT: &str = WORK_ROUNDED_NOTE;
 const PRODUCT_WHY: &str = "No owner limit is set for tack (OPEN-OWN-11), so nothing here says whether a coating is good enough. A limit in a schedule is only the limit of that schedule.";
 
 const ONE_METHOD: &str = "This is instrumental tack with one probe and one method. It is not finger tack, and another probe, speed, contact time or film thickness gives other numbers.";
@@ -46,12 +54,13 @@ fn is_help(args: &[String]) -> bool {
     matches!(args, [only] if matches!(only.as_str(), "--help" | "-h"))
 }
 
-/// The files on the command line, and whether a verdict about a product is asked.
-fn arguments<'a>(args: &'a [String], usage: &str) -> Result<(Vec<&'a str>, bool), Refused> {
-    let (mut files, mut product) = (Vec::new(), false);
+/// Documents, product verdict request and explicit shared calibration premise.
+fn arguments<'a>(args: &'a [String], usage: &str) -> Result<(Vec<&'a str>, bool, bool), Refused> {
+    let (mut files, mut product, mut shared) = (Vec::new(), false, false);
     for arg in args {
         match arg.as_str() {
             "--product" if !product => product = true,
+            "--shared-force-gain" if usage == PANEL_USAGE && !shared => shared = true,
             other if other.starts_with("--") => {
                 return Err(Refused::usage(
                     format!("unknown argument {other}"),
@@ -61,7 +70,22 @@ fn arguments<'a>(args: &'a [String], usage: &str) -> Result<(Vec<&'a str>, bool)
             file => files.push(file),
         }
     }
-    Ok((files, product))
+    Ok((files, product, shared))
+}
+
+// A product decision depends on an unset owner threshold. Keep duplicate
+// standard inputs visible to validate_stdin, which refuses them without I/O.
+pub(crate) fn takes_inputs(args: &[String], panel: bool) -> bool {
+    let usage = if panel { PANEL_USAGE } else { TRACE_USAGE };
+    let Ok((files, product, _)) = arguments(args, usage) else {
+        return false;
+    };
+    let complete = if panel {
+        files.len() >= 2
+    } else {
+        files.len() == 1
+    };
+    complete && (!product || files.iter().filter(|&&path| path == "-").count() > 1)
 }
 
 /// Nobody but the owner can say how much tack is acceptable.
@@ -129,6 +153,8 @@ struct Tail {
     share: String,
     /// The same at the upper end of the calibration, if the trace states one.
     highest: Option<String>,
+    /// The same for a panel, which reports only the upper end of the calibration (omitted below 0.1 %).
+    panel_share: Option<String>,
     /// How much of the work a cut there loses, and the sample at which that pull has ended.
     lost: String,
     ends: usize,
@@ -152,7 +178,7 @@ fn noise(file: &str, read: &Withdrawal) -> Result<Noise, Refused> {
     let top = force.iter().copied().fold(0.0, f64::max);
     let peak = scatter(&force)
         .filter(|scatter| top > 0.0 && top < ABOVE_NOISE * scatter)
-        .map(|scatter| shown(top / scatter));
+        .map(|scatter| shown(((10.0 * (top / scatter)).floor() / 10.0).min(4.9)));
     let Some(tail) = trace.free_tail(bounds).map_err(or_refuse)? else {
         return Ok(Noise { peak, tail: None });
     };
@@ -171,11 +197,13 @@ fn noise(file: &str, read: &Withdrawal) -> Result<Noise, Refused> {
             Some(percent(tail.highest_j_m2, whole.work_j_m2.hi()))
         }
     };
+    let panel_share = highest.filter(|&value| value >= 0.1).map(shown);
     // Less than 0.1 % is not worth a sentence.
     let tail = (share.max(highest.unwrap_or(0.0)) >= 0.1).then(|| Tail {
         at: tail.back_at_sample,
         share: shown(share),
         highest: highest.map(shown),
+        panel_share,
         lost: shown(percent(tail.pull_j_m2, work)),
         ends: tail.pull_ends_at_sample,
         samples: force.len(),
@@ -223,8 +251,45 @@ fn in_file(file: &str, refusal: Refusal) -> Refused {
     }
 }
 
+/// Compression contributes neither tensile stress nor loaded travel. Check
+/// the sign before subtracting two offsets with unrelated denominators.
+fn tension_above(force: Rational, baseline: Rational) -> fchem_elements::Result<Rational> {
+    if force <= baseline {
+        return Ok(Rational::ZERO);
+    }
+    force.checked_sub(baseline)
+}
+
+/// Separation from the start to the last sample pulling with at least a tenth of the peak tensile force.
+fn loaded_pull(
+    trace: &ProbeTackTrace,
+    peak: Rational,
+    offset: Rational,
+) -> fchem_elements::Result<Rational> {
+    let Some(first) = trace.samples.first() else {
+        return Ok(Rational::ZERO);
+    };
+    let peak = tension_above(peak, offset)?;
+    let mut pull = Rational::ZERO;
+    for sample in &trace.samples {
+        let tension = tension_above(sample.tensile_force_n, offset)?;
+        let pulling =
+            tension > Rational::ZERO && tension.checked_mul(Rational::integer(10))? >= peak;
+        if pulling {
+            pull = pull.max(sample.separation_m.checked_sub(first.separation_m)?);
+        }
+    }
+    Ok(pull)
+}
+
 /// Screen for instrument units in fields that require SI. Values within the supported range can still have wrong units.
-fn in_si_units(file: &str, read: &Withdrawal) -> Result<(), Refused> {
+/// When `calibration` is supplied, the caller has already validated it with the library reduction, and the same caps
+/// apply to the calibrated extremes that enter the answer.
+fn in_si_units(
+    file: &str,
+    read: &Withdrawal,
+    calibration: Option<&TackCalibration>,
+) -> Result<(), Refused> {
     let trace = &read.trace;
     let method = &trace.method;
     let ratio = Rational::new;
@@ -249,52 +314,70 @@ fn in_si_units(file: &str, read: &Withdrawal) -> Result<(), Refused> {
             "`film_thickness_m` is the film thickness in metres: 100 µm is 0.0001.",
         ));
     }
+    let overflow = |refusal| in_file(file, refusal);
+    let max_film = ratio(1, 100).map_err(overflow)?;
+    let max_area = ratio(1, 100).map_err(overflow)?;
+    let max_travel = ratio(1, 10).map_err(overflow)?;
+    let max_pull = film
+        .checked_mul(Rational::integer(1000))
+        .map_err(overflow)?;
+    let max_stress = Rational::integer(10_000_000);
     let ends = trace.samples.first().zip(trace.samples.last());
-    let travel = ends.map_or(Ok(Rational::ZERO), |(first, last)| {
-        last.separation_m.checked_sub(first.separation_m)
-    })?;
-    let force = trace.samples.iter().map(|sample| sample.tensile_force_n);
-    let peak = force.max().unwrap_or(Rational::ZERO);
-    let stress = peak.checked_div(area)?;
+    let travel = ends
+        .map_or(Ok(Rational::ZERO), |(first, last)| {
+            last.separation_m.checked_sub(first.separation_m)
+        })
+        .map_err(overflow)?;
+    let max_force = trace
+        .samples
+        .iter()
+        .map(|sample| sample.tensile_force_n)
+        .max();
+    let peak = max_force.unwrap_or(Rational::ZERO);
+    let stress = peak
+        .max(Rational::ZERO)
+        .checked_div(area)
+        .map_err(overflow)?;
     // The probe may travel on after the release. What counts for the film is how long it pulled with a tenth of the peak.
-    let mut pull = Rational::ZERO;
-    for sample in &trace.samples {
-        let pulling = sample.tensile_force_n > Rational::ZERO
-            && sample.tensile_force_n.checked_mul(Rational::integer(10))? >= peak;
-        if let (true, Some(first)) = (pulling, trace.samples.first()) {
-            pull = sample.separation_m.checked_sub(first.separation_m)?;
-        }
-    }
+    let pull = loaded_pull(trace, peak, Rational::ZERO).map_err(overflow)?;
     // A free probe with much noise looks like a pull that never ends.
     let tail = trace.free_tail(read.calibration.as_ref()).ok().flatten();
-    let still = tail.map_or_else(String::new, |tail| {
+    let tail_note = tail.map_or_else(String::new, |tail| {
         format!(
             " If the probe hung free from sample {} on, that is noise: take out the samples behind it.",
             tail.back_at_sample
         )
     });
     let still = format!(
-        "`sample=` takes the separation in metres and then the force in newtons: 2 N at 2 mm is `sample=0.002,2`.{still}"
+        "`sample=` takes the separation in metres and then the force in newtons: 2 N at 2 mm is `sample=0.002,2`.{tail_note}"
     );
     let kelvin = method.temperature_k;
+    let refuse = |what: String, fix: &str| {
+        let what =
+            format!("{file}: {what}. That is outside what this command takes for a tack test");
+        let fix = format!(
+            "Check the unit. {fix} A value with the right unit stays as it is; this command has no answer for it."
+        );
+        Refused::typed("FCHEM-PROT-EXTRACT-UNDEFINED", what, fix)
+    };
     for (wrong, what, fix) in [
         (
-            film > ratio(1, 100)?,
+            film > max_film,
             format!("the film is {} m thick", shown(film)),
             "`film_thickness_m` is in metres: 100 µm is 0.0001.",
         ),
         (
-            area > ratio(1, 100)?,
+            area > max_area,
             format!("the contact area is {} m²", shown(area)),
             "`original_area_m2` is in square metres: 1 cm² is 0.0001.",
         ),
         (
-            travel > ratio(1, 10)?,
+            travel > max_travel,
             format!("the probe moves {} m", shown(travel)),
             "`sample=` takes the separation in metres and then the force in newtons: 2 N at 2 mm is `sample=0.002,2`.",
         ),
         (
-            pull > film.checked_mul(Rational::integer(1000))?,
+            pull > max_pull,
             format!(
                 "the film is {} m thick and still pulls at {} m",
                 shown(film),
@@ -303,12 +386,12 @@ fn in_si_units(file: &str, read: &Withdrawal) -> Result<(), Refused> {
             still.as_str(),
         ),
         (
-            stress > Rational::integer(10_000_000),
+            stress > max_stress,
             format!("the peak stress is {} Pa", shown(stress)),
             "`sample=` takes the separation in metres and then the force in newtons: 20 mN at 2 mm is `sample=0.002,0.02`.",
         ),
         (
-            method.debond_rate_m_s > ratio(1, 2)?,
+            method.debond_rate_m_s > ratio(1, 2).map_err(overflow)?,
             format!("the probe moves at {} m/s", shown(method.debond_rate_m_s)),
             "`debond_rate_m_s` is in metres per second: 1 mm/s is 0.001.",
         ),
@@ -319,15 +402,92 @@ fn in_si_units(file: &str, read: &Withdrawal) -> Result<(), Refused> {
         ),
     ] {
         if wrong {
-            let what =
-                format!("{file}: {what}. That is outside what this command takes for a tack test");
-            let fix = format!(
-                "Check the unit. {fix} A value with the right unit stays as it is; this command has no answer for it."
-            );
-            return Err(Refused::typed("FCHEM-PROT-EXTRACT-UNDEFINED", what, fix));
+            return Err(refuse(what, fix));
+        }
+    }
+    if let Some(cal) = calibration {
+        let cal_area = cal.original_area_m2.hi();
+        let sep_hi = cal.separation_gain.hi();
+        let cal_travel = travel.checked_mul(sep_hi).map_err(overflow)?;
+        // For any offset b in [offset.lo, offset.hi], f_i - b > 0 and 10(f_i - b) >= f_max - b
+        // both weaken as b decreases, so the widest loaded pull occurs at offset.lo and separation_gain.hi.
+        let offset_lo = cal.baseline_offset_n.lo();
+        let cal_pull = loaded_pull(trace, peak, offset_lo)
+            .map_err(overflow)?
+            .checked_mul(sep_hi)
+            .map_err(overflow)?;
+        let cal_peak = match max_force {
+            Some(max_force) => tension_above(max_force, offset_lo).map_err(overflow)?,
+            None => Rational::ZERO,
+        };
+        let cal_stress = cal_peak
+            .checked_mul(
+                cal.force_gain
+                    .hi()
+                    .checked_div(cal.original_area_m2.lo())
+                    .map_err(overflow)?,
+            )
+            .map_err(overflow)?;
+        let cal_still = format!(
+            "`separation_gain` is a dimensionless factor around 1, `baseline_offset_n` is in newtons, and `sample=` takes the separation in metres.{tail_note}"
+        );
+        for (wrong, what, fix) in [
+            (
+                cal_area > max_area,
+                format!(
+                    "with calibration, the contact area reaches {} m²",
+                    shown(cal_area)
+                ),
+                "`area_support_m2` is in square metres: 1 cm² is 0.0001.",
+            ),
+            (
+                cal_travel > max_travel,
+                format!(
+                    "with calibration, the probe moves up to {} m",
+                    shown(cal_travel)
+                ),
+                "`separation_gain` is a dimensionless factor around 1, and `sample=` takes the separation in metres: 2 mm is 0.002.",
+            ),
+            (
+                cal_pull > max_pull,
+                format!(
+                    "the film is {} m thick and, with calibration, still pulls at {} m",
+                    shown(film),
+                    shown(cal_pull)
+                ),
+                cal_still.as_str(),
+            ),
+            (
+                cal_stress > max_stress,
+                format!(
+                    "with calibration, the peak stress reaches {} Pa",
+                    shown(cal_stress)
+                ),
+                "`area_support_m2` is in square metres, `baseline_offset_n` is in newtons, `force_gain` is a dimensionless factor around 1, and `sample=` takes the force in newtons.",
+            ),
+        ] {
+            if wrong {
+                return Err(refuse(what, fix));
+            }
         }
     }
     Ok(())
+}
+
+/// A relative humidity above 1 is a percentage: 50 for 1/2. The library refuses it only as an invalid field, and in a
+/// panel as method axes that disagree, when another trace has the fraction.
+fn percent_humidity(file: &str, trace: &ProbeTackTrace) -> Option<Refused> {
+    let humidity = trace.method.relative_humidity;
+    (humidity > Rational::ONE).then(|| {
+        Refused::typed(
+            "FCHEM-PROT-EXTRACT-UNDEFINED",
+            format!(
+                "{file}: the relative humidity is {}. That is outside what this command takes for a tack test",
+                shown(humidity)
+            ),
+            "Check the unit. `relative_humidity` is a fraction of saturation: 50 % is 0.5 or 1/2. A value with the right unit stays as it is; this command has no answer for it.",
+        )
+    })
 }
 
 /// Whether the force goes far below zero where a pull belongs.
@@ -425,7 +585,7 @@ pub(crate) fn trace(args: &[String], sources: &Sources) -> Outcome {
     if is_help(args) {
         return Ok(schedule::trace_help());
     }
-    let (files, product) = arguments(args, TRACE_USAGE)?;
+    let (files, product, _) = arguments(args, TRACE_USAGE)?;
     let [file] = files[..] else {
         return Err(Refused::usage(
             "expected one trace",
@@ -452,12 +612,16 @@ pub(crate) fn trace(args: &[String], sources: &Sources) -> Outcome {
     let trace = &read.trace;
     // Before the reduction, which would only say that the pull is not complete.
     tension_is_positive(file, trace)?;
-    let (nominal, calibration, bounds) = match &read.calibration {
+    // Before the reduction too, which would only call the field invalid.
+    if let Some(refused) = percent_humidity(file, trace) {
+        return Err(refused);
+    }
+    let (nominal, calibration, bounds, work_rounded, cal_tension) = match &read.calibration {
         None => {
             let nominal = trace
                 .reduce()
                 .map_err(|refusal| schedule::unusable(file, text, refusal))?;
-            (nominal, "null".to_owned(), "null".to_owned())
+            (nominal, "null".to_owned(), "null".to_owned(), false, false)
         }
         Some(calibration) => {
             schedule::is_centred(file, &read)?;
@@ -480,10 +644,16 @@ pub(crate) fn trace(args: &[String], sources: &Sources) -> Outcome {
                 both(stress),
                 both(work)
             );
-            (bounded.nominal, shown, exact)
+            (
+                bounded.nominal,
+                shown,
+                exact,
+                bounded.work_rounded,
+                !stress.hi().is_zero(),
+            )
         }
     };
-    in_si_units(file, &read)?;
+    in_si_units(file, &read, read.calibration.as_ref())?;
     let location = read.location.as_ref();
     let noise = noise(file, &read)?;
     let (peak, tail) = (noise.peak, noise.tail);
@@ -504,13 +674,17 @@ pub(crate) fn trace(args: &[String], sources: &Sources) -> Outcome {
         limitations.push(SYNTHETIC);
     }
     if nominal.max_stress_pa.is_zero() {
-        limitations.push("No sample shows tension, so the peak and the work are zero. Tension has to be positive in this file.");
+        if cal_tension {
+            limitations.push("No sample is above zero, so the nominal peak and work are zero, while the baseline-offset bounds still allow positive tension. Tension has to be positive in this file.");
+        } else {
+            limitations.push("No sample shows tension, so the peak and the work are zero. Tension has to be positive in this file.");
+        }
     }
     limitations.extend(peak.as_deref());
     limitations.extend(tail.as_deref());
     let work = nominal.work_j_m2;
     let only = (work.lo() == work.hi()).then(|| work.lo());
-    if only.is_none() {
+    if only.is_none() || work_rounded {
         limitations.push(NOT_EXACT);
     }
     Ok(format!(
@@ -698,7 +872,7 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
     if is_help(args) {
         return Ok(schedule::panel_help());
     }
-    let (files, product) = arguments(args, PANEL_USAGE)?;
+    let (files, product, shared) = arguments(args, PANEL_USAGE)?;
     let [schedule, traces @ ..] = &files[..] else {
         return Err(Refused::usage(
             "expected a schedule and its traces",
@@ -760,14 +934,16 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
         ));
     }
     let mut filed = Files::new();
-    let (mut noisy, mut weak) = (Vec::new(), Vec::new());
     for (file, text) in traces.iter().zip(texts) {
         let read = schedule::trace(file, text)?;
+        if let Some(refused) = percent_humidity(file, &read.trace) {
+            return Err(refused);
+        }
         schedule::is_bounded(file, &read)?;
         panel
             .add(text)
             .map_err(|refusal| schedule::unusable(file, text, refusal))?;
-        in_si_units(file, &read)?;
+        in_si_units(file, &read, None)?;
         tension_is_positive(file, &read.trace)?;
         schedule::is_centred(file, &read)?;
         // The panel reduces the traces too, but its refusal would not name the file.
@@ -777,17 +953,6 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
         }
         .map_err(|refusal| schedule::unusable(file, text, refusal))?;
         planned.takes(file, &read)?;
-        let noise = noise(file, &read)?;
-        if let Some(times) = noise.peak {
-            weak.push(format!("{times} times in {file}"));
-        }
-        if let Some(Tail {
-            at, share, highest, ..
-        }) = noise.tail
-        {
-            let share = highest.unwrap_or(share);
-            noisy.push(format!("{share} % in {file} behind sample {at}"));
-        }
         let key = (read.trace.specimen.clone(), read.trace.checkpoint.clone());
         let blake3 = blake3(text);
         filed.insert(key, Filed { file, blake3, read });
@@ -796,7 +961,34 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
     let answer = panel
         .evaluate()
         .map_err(|refusal| schedule::left_over(schedule, refusal))?;
+    // Follow schedule order so the answer and calibrated checks do not depend on trace order on the command line.
+    let (mut noisy, mut weak) = (Vec::new(), Vec::new());
+    for row in &answer.result.specimens {
+        for (label, _) in &answer.checkpoints {
+            let Some(entry) = filed.get(&(row.specimen.clone(), label.clone())) else {
+                continue;
+            };
+            in_si_units(entry.file, &entry.read, entry.read.calibration.as_ref())?;
+            let noise = noise(entry.file, &entry.read)?;
+            if let Some(times) = noise.peak {
+                weak.push(format!("{times} times in {}", entry.file));
+            }
+            if let Some(Tail {
+                at,
+                panel_share: Some(share),
+                ..
+            }) = noise.tail
+            {
+                noisy.push(format!("{share} % in {} behind sample {at}", entry.file));
+            }
+        }
+    }
     let open = answer.open_visits()?;
+    let joint = if shared {
+        format!(r#","joint":{}"#, joint::report(&answer, &filed)?)
+    } else {
+        String::new()
+    };
     let result = &answer.result;
 
     let specimens = result.specimens.iter().map(|row| {
@@ -844,8 +1036,11 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
     }
     limitations.extend(noise.as_deref());
     limitations.extend(weak.as_deref());
+    if answer.result.work_rounded {
+        limitations.push(NOT_EXACT);
+    }
     Ok(format!(
-        "{{\"schema\":\"fchem.tack-panel.v1\",\"question\":\"How many of the named specimens had the event, at the named inspections?\",\"event\":{},\"event_means\":{},\"above\":{{\"lo\":{},\"hi\":{}}},\"planned_specimens\":{},\"share\":{{\"lo\":{},\"hi\":{}}},\"next\":{},\"product_verdict\":{},\"product_verdict_because\":{},\"limit\":{{\"observable\":{},\"value\":{},\"unit\":{},\"rule\":\"above means strictly above; a value equal to the limit is not above\",\"source\":{}}},\"horizon_s\":{},\"dwell_s\":{},\"specimens\":[{}],\"visits\":[{}],\"open\":[{}],\"origin\":{},\"exposure_protocol\":{},\"site_sampling_premise\":{},\"method\":{one},\"documents\":[{}],\"limitations\":{}}}",
+        "{{\"schema\":\"fchem.tack-panel.v1\",\"question\":\"How many of the named specimens had the event, at the named inspections?\",\"event\":{},\"event_means\":{},\"above\":{{\"lo\":{},\"hi\":{}}},\"planned_specimens\":{},\"share\":{{\"lo\":{},\"hi\":{}}},\"next\":{},\"product_verdict\":{},\"product_verdict_because\":{},\"limit\":{{\"observable\":{},\"value\":{},\"unit\":{},\"rule\":\"above means strictly above; a value equal to the limit is not above\",\"source\":{}}},\"horizon_s\":{},\"dwell_s\":{},\"specimens\":[{}],\"visits\":[{}],\"open\":[{}],\"origin\":{},\"exposure_protocol\":{},\"site_sampling_premise\":{},\"method\":{one},\"documents\":[{}],\"limitations\":{}{joint}}}",
         json::string(answer.event.name()),
         json::string(&event_means(&answer)),
         result.certain_count,

@@ -5,6 +5,7 @@
 //! none of that.
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
 use fchem_elements::codec::document_hash;
@@ -127,37 +128,49 @@ fn ledger_inputs(
     profile: Option<&str>,
     sources: &Sources,
 ) -> Result<LedgerInputs, Refused> {
-    let events = root.join("ledger/invalidations");
-    let (register, rejected) =
-        EventRegister::load_dir(&events).map_err(|e| unreadable(&events, e))?;
+    let events_below = Path::new("ledger/invalidations");
+    let events = root.join(events_below);
+    let (register, rejected) = if sources.is_absent(events_below) {
+        (EventRegister::new(), Vec::new())
+    } else if sources.is_dir(events_below) {
+        EventRegister::load_dir(&events).map_err(|e| unreadable(&events, e))?
+    } else {
+        return Err(unreadable(&events, "it is not a directory"));
+    };
     let name = profile.map_or_else(
         || "baseline.json".to_owned(),
         |profile| format!("baseline.{profile}.json"),
     );
     let below = Path::new("ledger/journeys").join(id).join(name);
-    // A link that leads nowhere is an error, not a missing baseline.
+    // A link, file collision or unreadable baseline for this journey is an error, not a missing baseline.
     if let Some(refused) = sources.unreadable(&below) {
         return Err(refused.clone());
     }
     let path = root.join(below);
-    let baseline = if std::fs::symlink_metadata(&path).is_ok() {
-        let receipt = JourneyReceipt::parse(&text(&path)?).map_err(|e| unreadable(&path, e))?;
-        if receipt.journey != id || receipt.profile.as_deref() != profile {
-            return Err(unreadable(
-                &path,
-                "it belongs to another journey or profile",
-            ));
+    let baseline = match std::fs::symlink_metadata(&path) {
+        Err(e) if e.kind() == ErrorKind::NotFound => None,
+        Err(e) => return Err(unreadable(&path, e)),
+        Ok(meta) if !meta.is_file() => {
+            return Err(unreadable(&path, "it is not a regular file"));
         }
-        let clean = !matches!(receipt.verdict(), JourneyVerdict::Red(_))
-            && receipt.integrity == IntegrityStatus::Pass
-            && receipt.run_outcome == RunOutcome::Completed
-            && receipt.invalidations.is_empty();
-        if !clean {
-            return Err(unreadable(&path, "it is not the receipt of a clean run"));
+        Ok(_) => {
+            let receipt = JourneyReceipt::parse(&text(&path)?).map_err(|e| unreadable(&path, e))?;
+            if receipt.journey != id || receipt.profile.as_deref() != profile {
+                return Err(unreadable(
+                    &path,
+                    "it belongs to another journey or profile",
+                ));
+            }
+            let clean = !matches!(receipt.verdict(), JourneyVerdict::Red(_))
+                && receipt.integrity == IntegrityStatus::Pass
+                && receipt.run_outcome == RunOutcome::Completed
+                && receipt.invalidations.is_empty()
+                && receipt.budget_used.retries_charged;
+            if !clean {
+                return Err(unreadable(&path, "it is not the receipt of a clean run"));
+            }
+            Some(receipt)
         }
-        Some(receipt)
-    } else {
-        None
     };
     Ok(LedgerInputs {
         register,
@@ -323,7 +336,12 @@ pub(crate) fn run(args: &[String], sources: &Sources) -> Outcome {
         })?;
     let dir = asked.root.join("data/journeys").join(&journey.dir);
     let bundle = Bundle::from_dir(&dir).map_err(|e| unreadable(&dir, e))?;
-    let spec = JourneySpec::from_bundle(&bundle).map_err(|e| unreadable(&dir, e))?;
+    let spec = JourneySpec::from_bundle(&bundle).map_err(|e| {
+        Refused::usage(
+            format!("{}: {e}", journey.id),
+            "Correct the named field or file in this journey before running it.",
+        )
+    })?;
     let known = |profile: &str| spec.profiles.iter().any(|p| p == profile);
     if asked
         .profile

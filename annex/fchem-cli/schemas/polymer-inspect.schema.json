@@ -1,0 +1,119 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/polymer-inspect.schema.json",
+ "title": "fchem polymer inspect",
+ "type": "object",
+ "properties": {"command": {"const": ["polymer", "inspect"]}},
+ "if": {"properties": {"claim_class": {"const": "Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-IO-BIGSMILES-DESC",
+       "FCHEM-IO-GRAPH-SIZE-CAP",
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-IO-SMILES-STEREO-AMBIG",
+       "FCHEM-IO-SMILES-SYNTAX",
+       "FCHEM-IO-SMILES-VALENCE",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf": [{"type": "null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema": {"const": "fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema", "notation", "terminals", "fragments", "limitations"],
+      "properties": {
+       "schema": {"const": "fchem.polymer-graph.v1"},
+       "notation": {"enum": ["bigsmiles", "psmiles"]},
+       "terminals": {
+        "type": ["object", "null"],
+        "required": ["left", "right"],
+        "additionalProperties": false,
+        "properties": {
+         "left": {"enum": ["[]", "[$]", "[<]", "[>]"]},
+         "right": {"enum": ["[]", "[$]", "[<]", "[>]"]}
+        }
+       },
+       "fragments": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": ["role", "graph", "components", "site_count", "sites", "typed_key"],
+         "properties": {
+          "role": {"enum": ["repeat", "end"]},
+          "graph": {"type": "string", "minLength": 1},
+          "components": {"type": "integer", "minimum": 1},
+          "site_count": {"type": "integer", "minimum": 1},
+          "sites": {
+           "type": "array",
+           "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["position", "descriptor", "partner", "atom", "element"],
+            "properties": {
+             "position": {"type": "integer", "minimum": 1},
+             "descriptor": {"enum": ["[$]", "[<]", "[>]"]},
+             "partner": {"enum": ["[$]", "[<]", "[>]"]},
+             "atom": {"type": "integer", "minimum": 1},
+             "element": {"type": "string", "pattern": "^[A-Z][a-z]?$"}
+            },
+            "anyOf": [
+             {"properties": {"descriptor": {"const": "[$]"}, "partner": {"const": "[$]"}}},
+             {"properties": {"descriptor": {"const": "[<]"}, "partner": {"const": "[>]"}}},
+             {"properties": {"descriptor": {"const": "[>]"}, "partner": {"const": "[<]"}}}
+            ]
+           }
+          },
+          "typed_key": {"type": "string", "pattern": "^b3:[0-9a-f]{64}$"}
+         },
+         "if": {"properties": {"role": {"const": "end"}}},
+         "then": {"properties": {"site_count": {"const": 1}, "sites": {"minItems": 1, "maxItems": 1}}},
+         "else": {"properties": {"site_count": {"minimum": 2}, "sites": {"minItems": 2}}}
+        }
+       },
+       "limitations": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}}
+      },
+      "if": {"properties": {"notation": {"const": "psmiles"}}},
+      "then": {
+       "properties": {
+        "terminals": {"type": "null"},
+        "fragments": {
+         "maxItems": 1,
+         "items": {
+          "properties": {
+           "role": {"const": "repeat"},
+           "site_count": {"const": 2},
+           "sites": {"maxItems": 2, "items": {"properties": {"descriptor": {"enum": ["[<]", "[>]"]}}}}
+          }
+         }
+        }
+       }
+      },
+      "else": {"properties": {"terminals": {"type": "object"}}}
+     }
+    ]
+   }
+  }
+ }
+}

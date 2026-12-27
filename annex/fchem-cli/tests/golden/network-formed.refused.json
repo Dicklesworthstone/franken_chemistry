@@ -1,0 +1,2 @@
+{"args":["network","formed","--no-such-flag"],"claim_class":"Refused","blake3":"0d829d786e2c6902e1eb36daa82bb055ca294ed5c4ba56286336ed83404238ea"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem network formed RECIPE|- --functionality SLOT=F ... --conversion LO,HI [--water-network bifunctional-linker] [--sol-max FRACTION [--locate-conversion]]","proposed":true,"what":"give one recipe before the options"}}

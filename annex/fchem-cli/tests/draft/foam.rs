@@ -23,7 +23,7 @@ const BEADS: &str =
     "  { name = \"wax beads\", role = \"pcm_capsule\", subassembly = \"wax\", amount = \"20\" },\n";
 
 /// A viscoelastic foam with capsules. The names are awkward for a shell. ALL VALUES MADE UP.
-fn pad() -> String {
+pub(super) fn pad() -> String {
     let spec = "spec = \"blake3:0cf8316dfd439527d814d912faf6d612ceb7ea522d12b9eb7864fb21b5cee519\", spec_revision = \"made-up\", tier = \"T-OPEN\"";
     format!(
         r#"schema = "fchem.recipe.v1"
@@ -225,7 +225,7 @@ fn asked(option: &str) -> Vec<&'static str> {
 }
 
 /// Write a number in the place of each `?`. `first` is what the recipe leaves open in --physical-point.
-fn fill(draft: &str, first: Option<&'static str>) -> String {
+pub(super) fn fill(draft: &str, first: Option<&'static str>) -> String {
     let mut out = String::new();
     let (mut option, mut values) = ("", Vec::new().into_iter());
     for line in draft.lines() {
@@ -732,4 +732,40 @@ fn a_foam_command_without_its_options_names_the_draft() {
     assert!(!ran.text("refusal.fix").unwrap().contains("fchem draft"));
     lines.push(ran.line);
     assert_valid(&lines);
+}
+
+#[test]
+fn recipe_data_that_looks_like_a_flag_keeps_the_real_diagnosis() {
+    let mut args = Foam::plan().by_hand(RISEN);
+    let index = |flag: &str| args.iter().position(|word| word == flag).unwrap();
+    let (source, reason, heat) = (
+        index("--residual-water-g") + 4,
+        index("--exclude") + 2,
+        index("--core-dsc") + 2,
+    );
+    args[source] = "--dry".to_owned();
+    args[reason] = "--quiet-x".to_owned();
+
+    let mut j_kg = args.clone();
+    j_kg[heat] = "190000".to_owned();
+    j_kg[heat + 1] = "210000".to_owned();
+    let domain = ask(&j_kg);
+    assert_eq!(
+        (domain.exit, domain.code()),
+        (2, "FCHEM-RUNG-OUT-OF-DOMAIN"),
+        "{}",
+        domain.line
+    );
+    assert!(domain.text("refusal.what").unwrap().contains("--core-dsc"));
+    assert!(domain.text("refusal.fix").unwrap().contains("190000 J/kg"));
+
+    args.push("--no-such-flag".to_owned());
+    let typo = ask(&args);
+    assert_eq!(
+        (typo.exit, typo.code(), typo.text("refusal.what")),
+        (1, USAGE, Some("unknown option \"--no-such-flag\"")),
+        "{}",
+        typo.line
+    );
+    assert_valid(&[domain.line, typo.line]);
 }

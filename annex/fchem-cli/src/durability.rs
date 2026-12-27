@@ -1,21 +1,22 @@
 //! `fchem durability screen`: the MR47 screen over a written requirement (plan §39.8, §39.10).
 //!
 //! The screen, the plan assembly and the check against the protocol register are `fchem-claim`'s. This module only
-//! reads the plan file.
+//! selects the applicable default or reads a supplied plan.
 
 use std::collections::BTreeMap;
 
 use fchem_claim::refusal::mr47;
 use fchem_claim::refusal::plan::{
     Contingency, CostBasis, CostEstimate, MeasureAction, PlannedAction, ProtocolCitation,
-    ProtocolId,
+    ProtocolId, Unresolved,
 };
-use fchem_claim::refusal::plan_assembly::PlanDeclaration;
+use fchem_claim::refusal::plan_assembly::{PlanDeclaration, residual};
 use fchem_claim::refusal::requirement::Requirement;
 use fchem_claim::refusal::resolvable::{self, ProtocolRegister};
 use fchem_claim::refusal::value::DurCode;
 use fchem_elements::Rational;
 use fchem_formulation::recipe::toml::{self, Value};
+use fchem_rung_network::digits as shown;
 
 use crate::envelope::{Outcome, Refused, readable};
 use crate::json;
@@ -128,9 +129,30 @@ fn plan(file: &str) -> Result<PlanDeclaration, String> {
 }
 
 const USAGE: &str = "Run `fchem durability screen REQUIREMENT [--plan PLAN] [--kelvin]`. `fchem durability screen --help` shows the layout of a requirement file, and annex/fchem-cli/examples/inputs/after-exposure.req is one.";
+const CLEAR_EXAMPLE: &str = "annex/fchem-cli/examples/inputs/after-exposure.req";
+const REFUSED_EXAMPLE: &str = "data/journeys/j-b-02-coating-refusal/tasks/TASK-J-B-02-01.req";
+const HORIZON_PATTERNS: [&str; 6] = [
+    "over-time",
+    "never",
+    "time-to-event",
+    "(years N)",
+    "(months N)",
+    "(after-exposure ROUTE_ID)",
+];
+const LAYOUT: &str = concat!(
+    "(task TASK_ID\n",
+    "  (mode bounds-only)\n",
+    "  (source \"<product question>\")\n",
+    "  (horizon over-time | never | time-to-event | (years N) | (months N) | (after-exposure ROUTE_ID))\n",
+    "  [(use-temperature-k KELVIN)]\n",
+    "  [(tested-temperatures-k KELVIN ...)]\n",
+    "  [(owner-input NAME unset OPEN-ID | set \"VALUE\")...]\n",
+    "  (requirement (atom NAME (<op> (obs [PROT-ID] KEY [:after ROUTE_ID]) LIMIT)))+\n",
+    "  [(counter-requirement NAME)...])",
+);
 
 /// A requirement file, for the help. `fchem-claim` reads it: the grammar stands in its `refusal::requirement`.
-const LAYOUT: &str = "\
+const EXAMPLE_LAYOUT: &str = "\
 (task MY-TASK
   (mode bounds-only)
   (source \"The question in your own words\")
@@ -164,22 +186,36 @@ const MAYBE_CELSIUS_K: i128 = 200;
 /// Confirms that it was not.
 const KELVIN: &str = "--kelvin";
 
-fn help() -> String {
-    let mut text = LAYOUT.to_owned();
+fn help_json() -> String {
+    let mut text = EXAMPLE_LAYOUT.to_owned();
     for (clause, meaning) in HORIZONS {
         text.push_str(&format!("  {clause:<20}{meaning}\n"));
     }
-    format!("{{\"input_format\":{}}}", json::string(&text))
+    format!(
+        concat!(
+            "{{\"usage\":{},\"options\":[",
+            "\"REQUIREMENT|- reads a requirement file from a path or standard input (-).\",",
+            "\"--plan PLAN supplies a measurement-plan TOML file. Only probe tack defaults to data/journeys/j-b-02-coating-refusal/protocols.toml.\",",
+            "\"--kelvin confirms tests below 200 K were that cold.\"",
+            "],\"input_format\":{},\"horizons\":{},\"layout\":{},\"examples\":{{\"clear\":{},\"service_life_refused\":{}}}}}"
+        ),
+        json::string("fchem durability screen REQUIREMENT|- [--plan PLAN] [--kelvin]"),
+        json::string(&text),
+        json::strings(&HORIZON_PATTERNS),
+        json::string(LAYOUT),
+        json::string(CLEAR_EXAMPLE),
+        json::string(REFUSED_EXAMPLE),
+    )
+}
+
+fn to_kelvin(celsius: Rational) -> Option<Rational> {
+    celsius.checked_add(Rational::new(27315, 100).ok()?).ok()
 }
 
 /// Two decimals are enough for a converted temperature.
 fn degrees(value: f64) -> String {
     let text = format!("{value:.2}");
     text.trim_end_matches('0').trim_end_matches('.').to_owned()
-}
-
-fn float(value: Rational) -> f64 {
-    value.numerator() as f64 / value.denominator() as f64
 }
 
 /// A test typed in °C looks colder than it was. That clears a question which the screen has to refuse. Real tests can be
@@ -193,39 +229,167 @@ fn in_kelvin(path: &str, requirement: &Requirement) -> Result<(), Refused> {
     if tested.iter().any(|value| *value >= limit && *value <= used) {
         return Ok(());
     }
-    let typed = float(*coldest);
+    let typed = shown(*coldest);
+    let celsius = coldest.numerator() as f64 / coldest.denominator() as f64 - 273.15;
+    let conversions: Vec<String> = tested
+        .iter()
+        .copied()
+        .filter(|&t| t < limit)
+        .filter_map(|t| Some(format!("{} °C is {} K.", shown(t), shown(to_kelvin(t)?))))
+        .collect();
     Err(Refused::usage(
         format!(
             "{path}: only tests below {MAYBE_CELSIUS_K} K clear this question, and `tested-temperatures-k` has {typed} K, which is {} °C",
-            degrees(typed - 273.15)
+            degrees(celsius)
         ),
         format!(
-            "Give every temperature in kelvin: {typed} °C is {} K. If the tests were that cold, add {KELVIN}.",
-            degrees(typed + 273.15)
+            "Give every temperature in kelvin: {} If the tests were that cold, add {KELVIN}.",
+            conversions.join(" ")
         ),
     ))
 }
 
-/// Screen one requirement file.
-pub(crate) fn screen(args: &[String], sources: &Sources) -> Outcome {
-    if matches!(args, [only] if matches!(&only[..], "--help" | "-h")) {
-        return Ok(help());
+fn still_open(items: &[Unresolved]) -> String {
+    let open: Vec<String> = items
+        .iter()
+        .map(|u| readable(&format!("{} ({})", u.item, u.cites), &[]))
+        .collect();
+    json::strings(&open)
+}
+
+fn advice_for(
+    code: DurCode,
+    requirement: &Requirement,
+    first: Option<String>,
+) -> (String, Option<String>) {
+    match (code, requirement.use_temperature_k()) {
+        (DurCode::BelowTestedT, Some(value)) => {
+            let used = shown(value);
+            let there = format!("at {used} K or below");
+            let slip = if value < Rational::integer(MAYBE_CELSIUS_K)
+                && let Some(meant) = to_kelvin(value)
+            {
+                let meant = shown(meant);
+                format!(" If the use is at {used} °C, write {meant}.")
+            } else {
+                String::new()
+            };
+            (
+                format!(
+                    "Measure {there}. A test at a higher temperature does not answer this question.{slip}"
+                ),
+                first.map(|label| format!("{label}, {there}")),
+            )
+        }
+        _ => (
+            "Ask about a state after a declared exposure instead, with `(horizon (after-exposure E))`, and measure it."
+                .to_owned(),
+            first,
+        ),
     }
+}
+
+fn clear(question: &str, path: &str, requirement: &Requirement, confirmed: bool) -> Outcome {
+    if !confirmed {
+        in_kelvin(path, requirement)?;
+    }
+    let mut limitations = vec![
+        "Clear means rule MR47 refuses nothing this requirement asks. It is not evidence that the requirement is met."
+            .to_owned(),
+    ];
+    if requirement.use_temperature_k().is_none() || requirement.tested_temperatures_k().is_empty() {
+        limitations.push(
+            "The file does not give both use-temperature-k and tested-temperatures-k, so nothing compared the use with the tests."
+                .to_owned(),
+        );
+    }
+    Ok(format!(
+        "{{\"schema\":\"fchem.durability-screen.v1\",{question},\"screen\":\"clear\",\"limitations\":{}}}",
+        json::strings(&limitations)
+    ))
+}
+
+fn observes_only(requirement: &Requirement, protocol: &str, keys: &[&str]) -> bool {
+    requirement.observables().iter().all(|obs| {
+        keys.contains(&obs.key.as_str())
+            && obs
+                .protocol
+                .as_ref()
+                .is_none_or(|id| id.as_str() == protocol)
+    })
+}
+
+/// A checkpoint suggestion is not a costed plan or an experiment that decides field life.
+fn without_plan(requirement: &Requirement, question: &str, path: &str, confirmed: bool) -> Outcome {
+    let mr47::Screen::Refuse { code, what, .. } = mr47::screen(requirement) else {
+        return clear(question, path, requirement, confirmed);
+    };
+    let (remedy, _) = advice_for(code, requirement, None);
+    let (advice, protocols) = if observes_only(
+        requirement,
+        "PROT-DSC-03",
+        &["pcm_latent_retention"],
+    ) {
+        (
+            "Use PROT-DSC-03 to record isolated melting scans on the same whole coupon before and after \
+             the declared cycles. Compare Q_N/Q_0 on the fixed original composite mass basis with \
+             `fchem durability retention RECORD`. This measures retention at those checkpoints only.",
+            vec!["PROT-DSC-03".to_owned()],
+        )
+    } else {
+        (
+            "Supply `--plan PLAN` covering every requested observable and protocol.",
+            Vec::new(),
+        )
+    };
+    Err(Refused {
+        deciding: None,
+        protocols,
+        payload: Some(format!(
+            "{{\"schema\":\"fchem.durability-screen.v1\",{question},\"screen\":\"refused\",\"plan_source\":\"none\",\"steps\":[],\"contingencies\":[],\"still_open\":{}}}",
+            still_open(&residual(requirement))
+        )),
+        ..Refused::typed(code.as_str(), what, format!("{remedy} {advice}"))
+    })
+}
+
+pub(crate) fn screen_arguments(args: &[String]) -> Result<(&str, Option<&str>, bool), Refused> {
     let option = |arg: &&String| arg.starts_with("--") && *arg != "--plan" && *arg != KELVIN;
     if let Some(unknown) = args.iter().find(option) {
         return Err(Refused::usage(format!("unknown argument {unknown}"), USAGE));
     }
-    let confirmed = args.iter().skip(1).any(|arg| arg == KELVIN);
-    let named = args.iter().enumerate();
-    let named: Vec<&String> = named
-        .filter(|(at, arg)| *at == 0 || *arg != KELVIN)
-        .map(|(_, arg)| arg)
-        .collect();
-    let (path, plan_path) = match named[..] {
-        [path] if !path.starts_with("--") => (path, None),
-        [path, flag, plan] if flag == "--plan" => (path, Some(plan)),
-        _ => return Err(Refused::usage("expected one requirement file", USAGE)),
+    let invalid = || Refused::usage("expected one requirement file and its options", USAGE);
+    let Some((path, flags)) = args.split_first() else {
+        return Err(invalid());
     };
+    if path.starts_with("--") {
+        return Err(invalid());
+    }
+    let mut confirmed = false;
+    let mut plan_path: Option<&str> = None;
+    let mut options = flags.iter();
+    while let Some(flag) = options.next() {
+        match flag.as_str() {
+            KELVIN if !confirmed => confirmed = true,
+            "--plan" if plan_path.is_none() => {
+                let plan = options
+                    .next()
+                    .filter(|p| !p.starts_with("--"))
+                    .ok_or_else(invalid)?;
+                plan_path = Some(plan);
+            }
+            _ => return Err(invalid()),
+        }
+    }
+    Ok((path, plan_path, confirmed))
+}
+
+/// Screen one requirement file.
+pub(crate) fn screen(args: &[String], sources: &Sources) -> Outcome {
+    if matches!(args, [flag] if flag == "--help" || flag == "-h") {
+        return Ok(help_json());
+    }
+    let (path, plan_path, confirmed) = screen_arguments(args)?;
     let read = |path: &str| {
         let text = sources.text(path).map(str::to_owned);
         text.map_err(|e| Refused::usage(format!("cannot read {path}: {e}"), USAGE))
@@ -235,14 +399,28 @@ pub(crate) fn screen(args: &[String], sources: &Sources) -> Outcome {
         Refused::usage(
             format!("{path}: {e}"),
             format!(
-                "`fchem durability screen --help` shows the layout. The horizon is one of: {}. Temperatures are in kelvin.",
-                clauses.join(", ")
+                "`fchem durability screen --help` shows the layout. The horizon is one of: {}. Forms: {}. Temperatures are in kelvin. Worked examples: {CLEAR_EXAMPLE} (clear) and {REFUSED_EXAMPLE} (service-life refusal).",
+                clauses.join(", "), HORIZON_PATTERNS.join(", ")
             ),
         )
     })?;
+    let question = format!(
+        "\"task\":{},\"question\":{},\"horizon\":{}",
+        json::string(requirement.task()),
+        json::string(requirement.source()),
+        json::string(&requirement.horizon().render())
+    );
     let (plan_text, plan_source) = match plan_path {
-        Some(path) => (read(path)?, path.as_str()),
-        None => (COATING_PLAN.to_owned(), COATING_PLAN_PATH),
+        Some(path) => (read(path)?, path),
+        None if observes_only(
+            &requirement,
+            "PROT-TACK-01",
+            &["probe_tack_work", "probe_tack_max_stress"],
+        ) =>
+        {
+            (COATING_PLAN.to_owned(), COATING_PLAN_PATH)
+        }
+        None => return without_plan(&requirement, &question, path, confirmed),
     };
     let declaration = plan(&plan_text).map_err(|e| {
         Refused::usage(
@@ -256,32 +434,8 @@ pub(crate) fn screen(args: &[String], sources: &Sources) -> Outcome {
             "Declare at least one measurement step.",
         )
     })?;
-    let question = format!(
-        "\"task\":{},\"question\":{},\"horizon\":{}",
-        json::string(requirement.task()),
-        json::string(requirement.source()),
-        json::string(&requirement.horizon().render())
-    );
     let Some(refusal) = decision else {
-        if !confirmed {
-            in_kelvin(path, &requirement)?;
-        }
-        let mut limitations = vec![
-            "Clear means rule MR47 refuses nothing this requirement asks. It is not evidence that the requirement is met."
-                .to_owned(),
-        ];
-        if requirement.use_temperature_k().is_none()
-            || requirement.tested_temperatures_k().is_empty()
-        {
-            limitations.push(
-                "The file does not give both use-temperature-k and tested-temperatures-k, so nothing compared the use with the tests."
-                    .to_owned(),
-            );
-        }
-        return Ok(format!(
-            "{{\"schema\":\"fchem.durability-screen.v1\",{question},\"screen\":\"clear\",\"limitations\":{}}}",
-            json::strings(&limitations)
-        ));
+        return clear(&question, path, &requirement, confirmed);
     };
     let register = ProtocolRegister::parse(REGISTER)
         .map_err(|e| Refused::internal(format!("the compiled-in protocol register: {e}")))?;
@@ -309,36 +463,9 @@ pub(crate) fn screen(args: &[String], sources: &Sources) -> Outcome {
             )
         })
         .collect();
-    let open: Vec<String> = fix
-        .residual()
-        .iter()
-        .map(|u| readable(&format!("{} ({})", u.item, u.cites), &[]))
-        .collect();
     let labels: Vec<&str> = fix.steps().iter().map(PlannedAction::label).collect();
     let first = labels.first().map(|label| (*label).to_owned());
-    let (advice, deciding) = match (refusal.code(), requirement.use_temperature_k()) {
-        (DurCode::BelowTestedT, Some(value)) => {
-            let used = float(value);
-            let there = format!("at {used} K or below");
-            let slip = if value < Rational::integer(MAYBE_CELSIUS_K) {
-                let meant = degrees(used + 273.15);
-                format!(" If the use is at {used} °C, write {meant}.")
-            } else {
-                String::new()
-            };
-            (
-                format!(
-                    "Measure {there}. A test at a higher temperature does not answer this question.{slip}"
-                ),
-                first.map(|label| format!("{label}, {there}")),
-            )
-        }
-        _ => (
-            "Ask about a state after a declared exposure instead, with `(horizon (after-exposure E))`, and measure it."
-                .to_owned(),
-            first,
-        ),
-    };
+    let (advice, deciding) = advice_for(refusal.code(), &requirement, first);
     Err(Refused {
         deciding,
         protocols: fix
@@ -351,7 +478,7 @@ pub(crate) fn screen(args: &[String], sources: &Sources) -> Outcome {
             json::string(plan_source),
             steps.join(","),
             branches.join(","),
-            json::strings(&open)
+            still_open(fix.residual())
         )),
         ..Refused::typed(
             refusal.code().as_str(),

@@ -1,0 +1,451 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/network-formed.schema.json",
+ "title": "fchem network formed",
+ "type": "object",
+ "properties": {
+  "command": {
+   "const": [
+    "network",
+    "formed"
+   ]
+  }
+ },
+ "if": {
+  "properties": {
+   "claim_class": {
+    "const": "Refused"
+   }
+  }
+ },
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-BOUND-UNPROVEN",
+       "FCHEM-CLM-UNSTATED-UNCERTAINTY",
+       "FCHEM-DATA-COMPOSITION-ENCLOSURE",
+       "FCHEM-DATA-MARGINAL-COMPOSITION",
+       "FCHEM-GYM-WITNESS-SCOPE",
+       "FCHEM-ID-COMPOSITION-UNCLOSED",
+       "FCHEM-ID-ESTIMAND-MISMATCH",
+       "FCHEM-ID-FORMULA-SYNTAX",
+       "FCHEM-ID-MISSING-AXIS",
+       "FCHEM-ID-SOURCE-AMBIGUOUS",
+       "FCHEM-ID-UNKNOWN-COMPOSITION",
+       "FCHEM-ID-UNKNOWN-ELEMENT",
+       "FCHEM-IO-GRAPH-SIZE-CAP",
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-IO-SMILES-STEREO-AMBIG",
+       "FCHEM-IO-SMILES-SYNTAX",
+       "FCHEM-IO-SMILES-VALENCE",
+       "FCHEM-NUM-NONFINITE",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-PROT-TAIL-UNBOUNDED",
+       "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-RUNG-PLATEAU-PREMISE",
+       "FCHEM-RUNG-SLOT-SEMANTICS",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": [
+       "schema"
+      ],
+      "properties": {
+       "schema": {
+        "const": "fchem.cli-verb-help.v1"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema",
+       "answer",
+       "verdict",
+       "next",
+       "gel",
+       "gel_conversion",
+       "full_branching",
+       "conversion",
+       "sol_fraction",
+       "sol_max",
+       "within_limit",
+       "conversion_guide",
+       "zero_sol_foil",
+       "formulation_id",
+       "basis",
+       "amounts",
+       "functionality",
+       "water",
+       "assays",
+       "excluded_slots",
+       "assumptions"
+      ],
+      "properties": {
+       "schema": {
+        "const": "fchem.network-formed.v1"
+       },
+       "answer": {
+        "type": "string",
+        "minLength": 1
+       },
+       "verdict": {
+        "enum": [
+         "all",
+         "none",
+         "mixed",
+         "unresolved",
+         "bounds_only"
+        ]
+       },
+       "next": {
+        "type": "string",
+        "minLength": 1
+       },
+       "gel": {
+        "enum": [
+         "all",
+         "none",
+         "mixed"
+        ]
+       },
+       "gel_conversion": {
+        "anyOf": [
+         {
+          "type": "object",
+          "required": [
+           "lo",
+           "hi"
+          ],
+          "properties": {
+           "lo": {
+            "type": "string",
+            "minLength": 1
+           },
+           "hi": {
+            "type": "string",
+            "minLength": 1
+           }
+          },
+          "additionalProperties": false
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "full_branching": {
+        "type": "object",
+        "required": [
+         "lo",
+         "hi",
+         "exact_lo",
+         "exact_hi"
+        ],
+        "properties": {
+         "lo": {
+          "type": "string",
+          "minLength": 1
+         },
+         "hi": {
+          "type": "string",
+          "minLength": 1
+         },
+         "exact_lo": {
+          "type": "string",
+          "minLength": 1
+         },
+         "exact_hi": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "additionalProperties": false
+       },
+       "conversion": {
+        "type": "object",
+        "required": [
+         "lo",
+         "hi",
+         "exact_lo",
+         "exact_hi"
+        ],
+        "properties": {
+         "lo": {
+          "type": "string",
+          "minLength": 1
+         },
+         "hi": {
+          "type": "string",
+          "minLength": 1
+         },
+         "exact_lo": {
+          "type": "string",
+          "minLength": 1
+         },
+         "exact_hi": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "additionalProperties": false
+       },
+       "sol_fraction": {
+        "type": "object",
+        "required": [
+         "lo",
+         "hi"
+        ],
+        "properties": {
+         "lo": {
+          "type": "string",
+          "minLength": 1
+         },
+         "hi": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "additionalProperties": false
+       },
+       "sol_max": {
+        "type": [
+         "string",
+         "null"
+        ]
+       },
+       "within_limit": {
+        "anyOf": [
+         {
+          "enum": [
+           "all",
+           "none",
+           "mixed",
+           "unresolved"
+          ]
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "conversion_guide": {
+        "anyOf": [
+         {
+          "type": "object",
+          "required": [
+           "fails_through",
+           "passes_from"
+          ],
+          "properties": {
+           "fails_through": {
+            "type": [
+             "string",
+             "null"
+            ]
+           },
+           "passes_from": {
+            "type": [
+             "string",
+             "null"
+            ]
+           }
+          },
+          "additionalProperties": false
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "zero_sol_foil": {
+        "type": "object",
+        "required": [
+         "sol_fraction",
+         "matches"
+        ],
+        "properties": {
+         "sol_fraction": {
+          "const": "0"
+         },
+         "matches": {
+          "enum": [
+           "all",
+           "none",
+           "mixed"
+          ]
+         }
+        },
+        "additionalProperties": false
+       },
+       "formulation_id": {
+        "type": "string",
+        "minLength": 1
+       },
+       "basis": {
+        "type": "string",
+        "minLength": 1
+       },
+       "amounts": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "string",
+         "minLength": 1
+        }
+       },
+       "functionality": {
+        "type": "object",
+        "additionalProperties": {
+         "type": "integer",
+         "minimum": 1,
+         "maximum": 64
+        }
+       },
+       "water": {
+        "enum": [
+         "absent",
+         "bifunctional-linker"
+        ]
+       },
+       "assays": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+         "type": "object",
+         "required": [
+          "slot",
+          "assay",
+          "unit",
+          "range"
+         ],
+         "properties": {
+          "slot": {
+           "type": "string",
+           "minLength": 1
+          },
+          "assay": {
+           "type": "string",
+           "minLength": 1
+          },
+          "unit": {
+           "type": "string",
+           "minLength": 1
+          },
+          "range": {
+           "type": "object",
+           "required": [
+            "lo",
+            "hi",
+            "exact_lo",
+            "exact_hi"
+           ],
+           "properties": {
+            "lo": {
+             "type": "string",
+             "minLength": 1
+            },
+            "hi": {
+             "type": "string",
+             "minLength": 1
+            },
+            "exact_lo": {
+             "type": "string",
+             "minLength": 1
+            },
+            "exact_hi": {
+             "type": "string",
+             "minLength": 1
+            }
+           },
+           "additionalProperties": false
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "excluded_slots": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "minLength": 1
+        }
+       },
+       "assumptions": {
+        "type": "array",
+        "minItems": 1,
+        "items": {
+         "type": "string",
+         "minLength": 1
+        }
+       }
+      },
+      "additionalProperties": false,
+      "if": {
+       "properties": {
+        "sol_max": {
+         "type": "null"
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "verdict": {
+         "const": "bounds_only"
+        },
+        "within_limit": {
+         "type": "null"
+        },
+        "conversion_guide": {
+         "type": "null"
+        }
+       }
+      },
+      "else": {
+       "properties": {
+        "verdict": {
+         "enum": [
+          "all",
+          "none",
+          "mixed",
+          "unresolved"
+         ]
+        },
+        "within_limit": {
+         "enum": [
+          "all",
+          "none",
+          "mixed",
+          "unresolved"
+         ]
+        }
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

@@ -94,6 +94,60 @@ and optional temperature-dependent growth clocks described in
 --stage declarations: those would silently replace the finite receiver with an
 external thermostat.
 
+## What can the pad absorb after the receiver warms up?
+
+Take the [overnight pad](../../annex/fchem-cli/examples/cases/pad-overnight.args). At 295 K a prescribed
+bath can absorb any amount of heat without warming. An isolated receiver warms up. The same 97.7 g
+synthetic pad can finish the night warmer and with less recovered melting capacity.
+
+In a fresh file `finite.args` based on that example, replace both `--stage` lines together with this block.
+Keep the controls and the rest of the file unchanged.
+
+~~~text
+--bath-capacity-j-k 300 300 illustrative 'SYNTHETIC receiver capacity'
+--bath-initial-temperature-k 295 295 illustrative 'SYNTHETIC charged receiver'
+--bath-temperature-domain 280 320
+--bath-assumption 'SYNTHETIC well-mixed isolated receiver retained throughout contact'
+--contact-stage 'first hour' 3600 3600 illustrative 'made up' 0.2 0.2 illustrative 'made up: under a blanket'
+--contact-stage 'rest of the night' 25200 25200 illustrative 'made up' 0.2 0.2 illustrative 'made up: under a blanket'
+~~~
+
+From the repository root, with the staged CLI, NumPy, SciPy and Bun available, use fresh output paths.
+
+~~~sh
+D=docs/delivery/BD-554
+fchem --args finite.args > receiver.json
+python3 -IB "$D/exposure.py" duty receiver.json "$D/counted/overnight-use.json" 22 --flux-step 1 > duty.json
+python3 -IB "$D/exposure.py" duty receiver.json "$D/counted/overnight-use.json" 22 --flux-step 1 --check duty.json
+~~~
+
+Try changing both capacity values to 500 or to 1000000 J/K. The [next use](../delivery/BD-554/counted/overnight-use.json)
+asks for 22 W/m² over 1,200 seconds with a source limited to 305 K. The request is excluded after the
+first hour in each run. The second endpoint includes the first hour and seven more hours of contact.
+
+| Receiver capacity (J/K) | Receiver at 8 h (K) | Decision at 22 W/m² | Sufficient through (W/m²) | First excluded tick up to 22 |
+|---:|---:|---|---:|---:|
+| 300 | 298.298 | Excluded | 18 | 21 |
+| 500 | 297.387 | Indeterminate | 20 | none |
+| 1,000,000 | 295.002 | Sufficient | 22 | none |
+
+These are conditional bounds at the listed times on a positive 1 W/m² dial. At 300 J/K, 19 and
+20 W/m² are unresolved. Detach the receiver before each independent next use. The pad starts at
+its own computed temperature. Heating uses the recovered **melting** inventory once. The same records
+can drive [a fixed hot face or finite probe](../delivery/BD-554/README.md#can-a-finite-probe-melt-the-recovered-inventory).
+
+`exposure.py` checks the signed receiver heat using its accumulated temperature change, all three
+energy residuals, each class inventory and the common work allowance. For a contact of duration t and
+conductance G, the temperature difference D = Ts − Tb loses the fraction 1 − r of its initial value,
+where r = exp(−Gt(1/Cs + 1/Cb)). A nonnegative crystallization release Q during that stage adds
+between rQ/Cs and Q/Cs to the final difference. The reader uses this necessary check with a rounding
+and residual allowance. It cannot reconstruct the release times or certify a numerical trajectory.
+For a counted sample each article has its own receiver, starting from the same declaration. Counts
+weight the reported means. They never give one article the energy stored in another receiver.
+
+Before relying on a real pad, measure the heat capacity and mixing of the receiver, log both
+temperatures throughout the rest, and check the next melting curve and applied heat flux on that pad.
+
 ## Library API
 
 The public owners are in fchem_rung_meso::pcm_coupled:

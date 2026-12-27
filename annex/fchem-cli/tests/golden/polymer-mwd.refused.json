@@ -1,0 +1,2 @@
+{"args":["polymer","mwd","--no-such-flag"],"claim_class":"Refused","blake3":"3dedd5f86a0bd0e13cdf931f872ca88eba0d6bb2b20f7e0316dc6646afd38da1"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem polymer mwd FILE|- [--below-g-mol MASS] [--against FILE|-]","proposed":true,"what":"unknown option --no-such-flag"}}

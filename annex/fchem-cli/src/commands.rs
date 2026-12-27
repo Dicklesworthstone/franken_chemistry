@@ -15,8 +15,8 @@ use fchem_formulation::{BasisDecl, LicenseTier, RecipeDecl, Role};
 use crate::batch;
 use crate::envelope::{FEWER_DIGITS, Outcome, Refused};
 use crate::json::{self, Value};
-use crate::sources::{Sources, file_positions};
-use crate::verbs::{Run, Verb};
+use crate::sources::Sources;
+use crate::verbs::{FileArg, Run, Verb};
 
 use fchem_durability::cli::migrant_film;
 use fchem_durability::cli::migrant_ledger;
@@ -157,9 +157,72 @@ fn for_the_command_line<'a>(code: &str, reason: &'a str, fix: String) -> (&'a st
     (once, fix)
 }
 
-/// `args` without `--illustrative`, when it is there. That flag selects a command's built-in worked case.
-fn illustrative(args: &[String]) -> Option<Vec<String>> {
-    let at = args.iter().position(|arg| arg == ILLUSTRATIVE)?;
+/// The next option boundary after one built-in `--illustrative` option at `cursor`, if `args[cursor]` is one.
+fn illustrative_step(path: &[&str], args: &[String], cursor: usize) -> Option<usize> {
+    let fixed = |arity: usize| {
+        let next = cursor + 1 + arity;
+        (next <= args.len()).then_some(next)
+    };
+    let interval = |stop_help: bool| {
+        let values = args[cursor + 1..]
+            .iter()
+            .take_while(|arg| !arg.starts_with("--") && (!stop_help || *arg != "-h"))
+            .count();
+        (1..=2).contains(&values).then_some(cursor + 1 + values)
+    };
+    match (path, args[cursor].as_str()) {
+        (["network"], "--point" | "--isocyanate-functionality") => fixed(1),
+        (["network"], "--conversion" | "--scission") => interval(true),
+        (["meso", "foam-thermal"], "--specs" | "--specimen" | "--counterface") => fixed(1),
+        (
+            ["meso", "foam-thermal"],
+            "--article-point"
+            | "--temperature-domain"
+            | "--observed-foam-temperature-domain"
+            | "--observed-counterface-temperature-domain",
+        ) => fixed(2),
+        (["meso", "foam-thermal"], "--observed-contact-window") => fixed(3),
+        (
+            ["meso", "foam-thermal"],
+            "--retained-co2"
+            | "--bulk-k"
+            | "--bulk-rho"
+            | "--bulk-cp"
+            | "--foam-temperature"
+            | "--counterface-temperature"
+            | "--time",
+        ) => interval(false),
+        (["meso", "foam-recharge"], "--surface") => fixed(0),
+        (["meso", "foam-recharge"], "--time" | "--batch-scale") => fixed(1),
+        (
+            ["meso", "foam-recharge"],
+            "--retained-co2" | "--enthalpy-j-g-core" | "--growth-seconds",
+        ) => fixed(2),
+        _ => None,
+    }
+}
+
+/// Where `--illustrative` stands at an option boundary of `path`'s built-in worked case.
+fn illustrative_at(path: &[&str], args: &[String]) -> Option<usize> {
+    if !matches!(
+        path,
+        ["network"] | ["meso", "foam-thermal" | "foam-recharge"]
+    ) {
+        return None;
+    }
+    let mut cursor = 0;
+    while cursor < args.len() {
+        if args[cursor] == ILLUSTRATIVE {
+            return Some(cursor);
+        }
+        cursor = illustrative_step(path, args, cursor)?;
+    }
+    None
+}
+
+/// `args` without `--illustrative`, when it stands at an option boundary of `path`'s built-in worked case.
+fn illustrative(path: &[&str], args: &[String]) -> Option<Vec<String>> {
+    let at = illustrative_at(path, args)?;
     Some([&args[..at], &args[at + 1..]].concat())
 }
 
@@ -211,6 +274,13 @@ pub(crate) fn formulate_recipe(args: &[String], sources: &Sources) -> Outcome {
             ));
         }
     };
+    // Check both ordinary and scaled doses before the wrapped command can
+    // return a record. Leave syntax and file diagnostics to that command.
+    if let Ok(text) = sources.text(&args[0])
+        && let Ok(declaration) = RecipeDecl::from_toml(text)
+    {
+        batch::check_dose(&declaration)?;
+    }
     let file = &sources.private(args)?[..1];
     let answer = run!(recipe::execute(file, &mut std::io::empty()))?;
     match size {
@@ -229,8 +299,18 @@ pub(crate) fn formulate_weighed(args: &[String], sources: &Sources) -> Outcome {
             "Run `fchem formulate weighed RECIPE RECORD [options]`.",
         ));
     }
+    // Check before execute can save a point. Leave unreadable inputs to its normal diagnostics.
+    if let Ok(text) = sources.text(&args[0])
+        && let Ok(declaration) = RecipeDecl::from_toml(text)
+    {
+        batch::check_feed(&declaration)?;
+    }
+    let mut private = sources.private(args)?;
+    if sources.replaying {
+        crate::replay::omit_weighing_output(&mut private);
+    }
     let done = run!(recipe::execute(
-        &with("weighed", &sources.private(args)?),
+        &with("weighed", &private),
         &mut std::io::empty()
     ));
     done.map_err(|mut refused| {
@@ -395,7 +475,7 @@ fn record_needs(recipe: &str, record: &str) -> Option<String> {
 }
 
 pub(crate) fn network(args: &[String], sources: &Sources) -> Outcome {
-    match illustrative(args) {
+    match illustrative(&["network"], args) {
         Some(rest) => run!(j0_network::execute(&rest)),
         None => run!(network::execute(&sources.private(args)?)),
     }
@@ -430,13 +510,26 @@ pub(crate) fn meso_thermal(args: &[String], _sources: &Sources) -> Outcome {
     run!(thermal::execute(args))
 }
 
+pub(crate) fn meso_dsc(args: &[String], _sources: &Sources) -> Outcome {
+    run!(fchem_rung_meso::cli::dsc::execute(args)).map_err(|refused| {
+        if refused.code == "FCHEM-IO-SCHEMA-INVALID" {
+            Refused::usage(
+                refused.what,
+                format!("Usage: fchem meso dsc {}", refused.fix),
+            )
+        } else {
+            refused
+        }
+    })
+}
+
 pub(crate) fn meso_foam(args: &[String], sources: &Sources) -> Outcome {
     let answer = run!(foam::execute(&sources.private(args)?));
     answer.map_err(|refused| or_draft(refused, "meso foam"))
 }
 
 pub(crate) fn meso_foam_thermal(args: &[String], sources: &Sources) -> Outcome {
-    match illustrative(args) {
+    match illustrative(&["meso", "foam-thermal"], args) {
         Some(rest) => run!(j0_thermal::execute(&rest)),
         None => run!(foam_thermal::execute(&sources.private(args)?)),
     }
@@ -487,7 +580,7 @@ pub(crate) fn meso_foam_coupled_recharge(args: &[String], sources: &Sources) -> 
 }
 
 pub(crate) fn meso_foam_recharge(args: &[String], sources: &Sources) -> Outcome {
-    match illustrative(args) {
+    match illustrative(&["meso", "foam-recharge"], args) {
         Some(rest) => run!(j0_foam_recharge::execute(&rest)),
         None => run!(recipe_foam_recharge::execute_with_input(
             &sources.private(args)?,
@@ -835,7 +928,7 @@ fn stumbles<'a>(
     (marker, says): (&str, &str),
     reads: impl Fn(&str) -> bool,
 ) -> Option<(usize, &'a str)> {
-    let files = file_positions(verb, args);
+    let files = sources.positions();
     let asked =
         |at: &usize| !args[*at].starts_with("--") && !files.contains(at) && !reads(&args[*at]);
     (0..args.len()).rev().filter(asked).find_map(|at| {
@@ -862,7 +955,7 @@ fn unread_exponent(
     if why == ZERO_BELOW || !UNREAD.contains(&why) {
         return None;
     }
-    let files = file_positions(verb, args);
+    let files = sources.positions();
     let words = args.iter().enumerate();
     words
         .filter(|(at, _)| !files.contains(at))
@@ -937,7 +1030,7 @@ const SWAPPED: &str = "interval lower endpoint exceeds upper endpoint";
 /// be named too: then all are named. If none is, the range is in a file, or more than one range is swapped. The numbers are
 /// quoted from `typed`, so 1e-15 is not shown as `args` has it, written out.
 fn swapped(verb: &Verb, args: &[String], typed: &[String], sources: &Sources) -> (String, String) {
-    let files = file_positions(verb, args);
+    let files = sources.positions();
     let number = |at: usize| {
         if files.contains(&at) {
             None
@@ -1012,7 +1105,7 @@ fn swapped_word(word: &str) -> Option<String> {
 
 /// An option that the help of the verb does not name, or a first word that its usage line has no place for.
 fn mistyped(verb: &Verb, args: &[String]) -> Option<String> {
-    let example = args.iter().any(|word| word == ILLUSTRATIVE);
+    let example = illustrative_at(verb.path, args).is_some();
     let example = example.then(|| illustrative_help(verb)).flatten();
     let known = match example {
         Some(help) => format!("{ILLUSTRATIVE} {help}"),
@@ -1024,9 +1117,35 @@ fn mistyped(verb: &Verb, args: &[String]) -> Option<String> {
             !next.is_some_and(|c| c.is_ascii_alphanumeric() || c == '-')
         })
     };
-    let is_option = |word: &str| word.len() > 2 && word.starts_with("--");
-    if let Some(option) = args.iter().find(|word| is_option(word) && !named(word)) {
-        return Some(format!("unknown option {option:?}"));
+    // In the --bound-pu --recipe tail, slot names, moisture sources and
+    // reasons are data even when they look like flags. Keep scanning after
+    // each complete field so a real typo still names the offending option.
+    let takes_recipe = verb
+        .files
+        .iter()
+        .any(|file| matches!(file, FileArg::After("--recipe", 1)));
+    let mut binding = None;
+    for (at, word) in args.iter().enumerate() {
+        if let Some(next) = binding {
+            if at < next {
+                continue;
+            }
+            // Widths include the option itself (bound_pu::recipe_file::compile).
+            binding = match word.as_str() {
+                "--batch-g" | "--expect-formulation" => Some(at + 2),
+                "--exclude" => Some(at + 3),
+                "--residual-water-g" => Some(at + 5),
+                _ => None,
+            };
+        } else if takes_recipe
+            && word == "--bound-pu"
+            && args.get(at + 1).is_some_and(|s| s == "--recipe")
+        {
+            binding = Some(at + 3);
+        }
+        if word.len() > 2 && word.starts_with("--") && !named(word) {
+            return Some(format!("unknown option {word:?}"));
+        }
     }
     let given = args.first().filter(|word| !word.starts_with('-'))?;
     let first = verb.usage.split(' ').nth(1 + verb.path.len())?;
@@ -1104,4 +1223,484 @@ pub(crate) fn reaction_residuals(args: &[String], _payload: &Value) -> Option<[f
         })
         .collect();
     imbalance(&terms?)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    use super::*;
+    use crate::verbs::VERBS;
+
+    fn words(items: &[&str]) -> Vec<String> {
+        items.iter().map(|&word| word.to_owned()).collect()
+    }
+
+    fn repo(path: &str) -> String {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .join(path)
+            .to_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    fn run_cli(args: &[String]) -> (u8, Value) {
+        let reply = crate::run(args, &mut std::io::empty(), false);
+        let envelope = Value::parse(reply.stdout.trim_end()).unwrap();
+        (reply.exit, envelope)
+    }
+
+    #[test]
+    fn illustrative_dispatch_honors_option_boundaries_and_preserves_legacy_layouts() {
+        assert_eq!(
+            illustrative(&["network"], &words(&["--illustrative", "--point", "0.5"])),
+            Some(words(&["--point", "0.5"]))
+        );
+        assert_eq!(
+            illustrative(
+                &["network"],
+                &words(&[
+                    "--conversion",
+                    "0.1",
+                    "0.2",
+                    "--point",
+                    "0.15",
+                    "--illustrative"
+                ]),
+            ),
+            Some(words(&["--conversion", "0.1", "0.2", "--point", "0.15"]))
+        );
+        assert_eq!(
+            illustrative(
+                &["meso", "foam-thermal"],
+                &words(&["--specimen", "--illustrative", "--illustrative"]),
+            ),
+            Some(words(&["--specimen", "--illustrative"]))
+        );
+        assert_eq!(
+            illustrative(
+                &["meso", "foam-thermal"],
+                &words(&[
+                    "--observed-contact-window",
+                    "1",
+                    "2",
+                    "src",
+                    "--illustrative"
+                ]),
+            ),
+            Some(words(&["--observed-contact-window", "1", "2", "src"]))
+        );
+        assert_eq!(
+            illustrative(
+                &["meso", "foam-recharge"],
+                &words(&["--surface", "--retained-co2", "0", "0.1", "--illustrative"]),
+            ),
+            Some(words(&["--surface", "--retained-co2", "0", "0.1"]))
+        );
+
+        for (path, args) in [
+            (
+                &["network"][..],
+                &[
+                    "--conversion",
+                    "0.95",
+                    "1",
+                    "illustrative",
+                    "--illustrative",
+                    "--bound-pu",
+                    "--recipe",
+                    "a.toml",
+                ][..],
+            ),
+            (
+                &["network"],
+                &[
+                    "--bound-pu",
+                    "--recipe",
+                    "--illustrative",
+                    "--residual-water-g",
+                    "0",
+                    "0",
+                    "illustrative",
+                    "x",
+                ],
+            ),
+            (
+                &["meso", "foam-thermal"],
+                &[
+                    "--specimen",
+                    "--illustrative",
+                    "--article-point",
+                    "25",
+                    "0.85",
+                    "--foam",
+                ],
+            ),
+            (
+                &["meso", "foam-thermal"],
+                &[
+                    "--observed-contact-window",
+                    "1",
+                    "2",
+                    "--illustrative",
+                    "--observed-foam-temperature-domain",
+                    "280",
+                    "320",
+                ],
+            ),
+            (
+                &["meso", "foam-thermal"],
+                &[
+                    "--bulk-k",
+                    "0.05",
+                    "0.05",
+                    "illustrative",
+                    "--illustrative",
+                    "--foam",
+                ],
+            ),
+            (
+                &["meso", "foam-recharge"],
+                &[
+                    "--population-binding",
+                    "mpcm",
+                    "id",
+                    "2",
+                    "--illustrative",
+                    "x",
+                    "--weighed-article",
+                    "a.toml",
+                    "b.toml",
+                ],
+            ),
+            (
+                &["meso", "foam-recharge"],
+                &[
+                    "--population-binding",
+                    "mpcm",
+                    "id",
+                    "2",
+                    "x",
+                    "x",
+                    "--weighed-article",
+                    "--illustrative",
+                    "b.toml",
+                ],
+            ),
+            (&["meso", "foam"], &["--illustrative"]),
+        ] {
+            assert_eq!(illustrative(path, &words(args)), None, "{path:?} {args:?}");
+        }
+    }
+
+    #[test]
+    fn illustrative_valued_real_network_and_legacy_controls_select_intended_command() {
+        let pu_recipe =
+            repo("crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml");
+        let network_args = |lo: &str, hi: &str, recipe: &str, source: &str| {
+            words(&[
+                "network",
+                "--conversion",
+                lo,
+                hi,
+                "illustrative",
+                source,
+                "--functionality",
+                "polyester_diol",
+                "2",
+                "x",
+                "--functionality",
+                "triol",
+                "3",
+                "x",
+                "--functionality",
+                "hdi_trimer",
+                "3",
+                "x",
+                "--select-nominals",
+                "--water-network",
+                "bifunctional-linker",
+                "--bound-pu",
+                "--recipe",
+                recipe,
+                "--residual-water-g",
+                "0",
+                "0",
+                "illustrative",
+                "x",
+                "--exclude",
+                "solvent",
+                source,
+                "--exclude",
+                "catalyst",
+                "x",
+            ])
+        };
+
+        let (exit, ok_net) = run_cli(&network_args("0.95", "1", &pu_recipe, "--illustrative"));
+        assert_eq!(exit, 0, "{ok_net:?}");
+        assert_eq!(
+            ok_net
+                .at("payload.binding.conversion_a.source")
+                .and_then(Value::as_str),
+            Some("--illustrative")
+        );
+        assert_eq!(
+            ok_net
+                .at("payload.bound_pu.design.input_mode")
+                .and_then(Value::as_str),
+            Some("recipe-file")
+        );
+
+        let (exit, domain_net) = run_cli(&network_args("2", "2", &pu_recipe, "--illustrative"));
+        assert_eq!(exit, 2, "{domain_net:?}");
+        assert_eq!(
+            domain_net.at("refusal.code").and_then(Value::as_str),
+            Some("FCHEM-RUNG-OUT-OF-DOMAIN")
+        );
+
+        let (exit, file_net) = run_cli(&network_args("0.95", "1", "--illustrative", "x"));
+        assert_eq!(exit, 1, "{file_net:?}");
+        assert_eq!(
+            file_net.at("refusal.code").and_then(Value::as_str),
+            Some("FCHEM-IO-SCHEMA-INVALID")
+        );
+        assert!(
+            file_net
+                .at("refusal.what")
+                .and_then(Value::as_str)
+                .is_some_and(|what| what.contains("cannot read --illustrative")),
+            "{file_net:?}"
+        );
+
+        let (exit, legacy_net) = run_cli(&words(&[
+            "network",
+            "--conversion",
+            "0.95",
+            "--illustrative",
+        ]));
+        assert_eq!(exit, 0, "{legacy_net:?}");
+        assert_eq!(legacy_net.at("payload.bound_pu.design.input_mode"), None);
+
+        let (exit, ordinary_opt) = run_cli(&words(&[
+            "network",
+            "--illustrative",
+            "--point-conversion",
+            "1/2",
+        ]));
+        assert_eq!(exit, 1, "{ordinary_opt:?}");
+        assert_eq!(
+            ordinary_opt.at("refusal.what").and_then(Value::as_str),
+            Some("unknown option \"--point-conversion\"")
+        );
+
+        let (exit, missing_flag) = run_cli(&words(&["network", "--point", "1/2"]));
+        assert_eq!(exit, 1, "{missing_flag:?}");
+        assert_eq!(
+            missing_flag.at("refusal.what").and_then(Value::as_str),
+            Some("unknown option \"--point\"")
+        );
+    }
+
+    #[test]
+    fn illustrative_valued_real_foam_commands_and_legacy_controls_select_intended_command() {
+        let foam_verb = VERBS
+            .iter()
+            .find(|verb| verb.path == ["meso", "foam"])
+            .unwrap();
+        let foam_rel = "crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml";
+        let foam_recipe = repo(foam_rel);
+        let (id_exit, id_env) = run_cli(&words(&["formulate", "recipe", &foam_recipe]));
+        assert_eq!(id_exit, 0, "{id_env:?}");
+        let id = id_env
+            .at("payload.formulation_id")
+            .and_then(Value::as_str)
+            .unwrap();
+        let mut thermal = words(&[
+            "meso",
+            "foam-thermal",
+            "--specimen",
+            "--illustrative",
+            "--thermal-expect-formulation",
+            id,
+            "--article-point",
+            "25",
+            "0.85",
+            "--bulk-k",
+            "0.05",
+            "0.05",
+            "illustrative",
+            "x",
+            "--bulk-rho",
+            "50",
+            "50",
+            "illustrative",
+            "x",
+            "--bulk-cp",
+            "1500",
+            "1500",
+            "illustrative",
+            "x",
+            "--bulk-temperature-domain",
+            "285",
+            "310",
+            "--foam",
+        ]);
+        thermal.extend(foam_verb.example.iter().map(|&word| {
+            if word == foam_rel {
+                foam_recipe.clone()
+            } else {
+                word.to_owned()
+            }
+        }));
+        let (exit, ok_thermal) = run_cli(&thermal);
+        assert_eq!(exit, 0, "{ok_thermal:?}");
+        assert_eq!(
+            ok_thermal
+                .at("payload.thermal_card.specimen")
+                .and_then(Value::as_str),
+            Some("--illustrative")
+        );
+        assert_eq!(
+            ok_thermal
+                .at("payload.foam.bound_pu.design.input_mode")
+                .and_then(Value::as_str),
+            Some("recipe-file")
+        );
+
+        let (exit, legacy_thermal) = run_cli(&words(&[
+            "meso",
+            "foam-thermal",
+            "--specimen",
+            "--illustrative",
+            "--illustrative",
+        ]));
+        assert_eq!(exit, 0, "{legacy_thermal:?}");
+        assert_eq!(
+            legacy_thermal
+                .at("payload.thermal_card.specimen")
+                .and_then(Value::as_str),
+            Some("--illustrative")
+        );
+        assert_eq!(
+            legacy_thermal.at("payload.foam.bound_pu.design.input_mode"),
+            None
+        );
+
+        let coupled = VERBS
+            .iter()
+            .find(|verb| verb.path == ["meso", "foam-coupled-recharge"])
+            .unwrap();
+        let at_binding = coupled
+            .example
+            .iter()
+            .position(|&word| word == "--population-binding")
+            .unwrap();
+        let capsules = coupled.example[at_binding + 2];
+        let weighing = repo("docs/examples/recipe_coupled_weighing.toml");
+        let recharge = words(&[
+            "meso",
+            "foam-recharge",
+            "--population-binding",
+            "mpcm",
+            capsules,
+            "2",
+            "--illustrative",
+            "x",
+            "--thermal-reduction",
+            "core",
+            "290",
+            "300",
+            "0",
+            "30000",
+            "0.01",
+            "0.01",
+            "x",
+            "--feedback-ratio",
+            "0.001",
+            "0.002",
+            "illustrative",
+            "x",
+            "--relaxation-ratio",
+            "0.001",
+            "0.002",
+            "illustrative",
+            "x",
+            "--class",
+            "only",
+            "1",
+            "0.000005",
+            "0.000005",
+            "illustrative",
+            "x",
+            "x",
+            "--growth-linear",
+            "only",
+            "90",
+            "90",
+            "illustrative",
+            "x",
+            "290",
+            "300",
+            "--stage",
+            "cool",
+            "60",
+            "60",
+            "illustrative",
+            "x",
+            "294",
+            "294",
+            "illustrative",
+            "x",
+            "--hazard",
+            "cool",
+            "only",
+            "0.000005",
+            "290",
+            "300",
+            "0.000001",
+            "0.000005",
+            "1/30",
+            "1/30",
+            "illustrative",
+            "x",
+            "0",
+            "0",
+            "illustrative",
+            "x",
+            "0",
+            "0",
+            "illustrative",
+            "x",
+            "--weighed-article",
+            &foam_recipe,
+            &weighing,
+        ]);
+        let (exit, ok_recharge) = run_cli(&recharge);
+        assert_eq!(exit, 0, "{ok_recharge:?}");
+        assert_eq!(
+            ok_recharge.at("payload.schema").and_then(Value::as_str),
+            Some("fchem.weighed-article-recharge.v1")
+        );
+        assert_eq!(
+            ok_recharge
+                .at("payload.population_binding.specimen_state")
+                .and_then(Value::as_str),
+            Some("--illustrative")
+        );
+
+        let (exit, legacy_recharge) = run_cli(&words(&[
+            "meso",
+            "foam-recharge",
+            "--time",
+            "600",
+            "--illustrative",
+        ]));
+        assert_eq!(exit, 0, "{legacy_recharge:?}");
+        assert_eq!(
+            legacy_recharge.at("payload.schema").and_then(Value::as_str),
+            Some("fchem.foam-recharge.v1")
+        );
+    }
 }

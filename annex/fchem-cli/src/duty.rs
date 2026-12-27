@@ -54,6 +54,14 @@ struct Asked<'a> {
     product: bool,
 }
 
+pub(crate) fn takes_inputs(args: &[String]) -> bool {
+    arguments(args).is_ok_and(|asked| {
+        // A product verdict requires the owner's thresholds, never the traces.
+        // Still expose two pipes to validate_stdin, which rejects them before I/O.
+        !asked.product || (asked.record == Some("-") && asked.screen == Some("-"))
+    })
+}
+
 fn arguments(args: &[String]) -> Result<Asked<'_>, Refused> {
     let mut asked = Asked::default();
     let mut rest = args;

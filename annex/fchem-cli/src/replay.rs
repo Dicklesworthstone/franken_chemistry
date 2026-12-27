@@ -17,6 +17,8 @@ const DIFFERS: &str = "FCHEM-GYM-REPLAY-DIFFERS";
 const OF_THE_RUN: [&str; 4] = ["budget_used", "fchem_version", "git_rev", "replay_handle"];
 /// The parts that describe the answer. A new build may word them differently, so a change is listed and not refused.
 const DESCRIPTION: [&str; 2] = ["five_explicits", "passport"];
+/// The fields of `passport` that state authority or the answer itself. Other fields describe the answer.
+const PASSPORT_ANSWER: [&str; 5] = ["authority", "grants", "guarantee", "policy", "value"];
 /// The fields of a log line inside a payload that say when, for how long and by which build it was written.
 const STAMPS: [&str; 3] = ["ts", "elapsed_ms", "git_rev"];
 /// A log line has these as well. An object without them can have a field of its own that is called `ts`.
@@ -83,9 +85,33 @@ fn incomplete(why: impl Into<String>, fix: impl Into<String>) -> Refused {
     Refused::typed(INCOMPLETE, why, fix)
 }
 
-/// The command line in a saved answer without the options for all commands, and the files it names.
-///
-/// `--out-receipt` is one of those options, so a replay never writes a file.
+/// Only the private execution copy changes. The digest and the displayed command still name the original destination.
+/// In `recipe::execute` the two inputs and optional checks precede the selection. A later flag can be a source label.
+/// Leave malformed saves to the recipe parser so a missing or mismatched selection cannot become a valid one.
+pub(crate) fn omit_weighing_output(args: &mut Vec<String>) {
+    // As in Checks::take, stop on the first duplicate so its original refusal survives.
+    let check = |s: &str| matches!(s, "--check-command" | "--check-co2");
+    let at = match args.as_slice() {
+        [_, _, a, b, ..] if check(a) && check(b) && a != b => 4,
+        [_, _, a, ..] if check(a) => 3,
+        _ => 2,
+    };
+    // With just a bare --balance-point the parser's diagnostic depends on the save flag.
+    let Some([flag, path, selection, _, ..]) = args.get(at..) else {
+        return;
+    };
+    if matches!(
+        (flag.as_str(), selection.as_str()),
+        ("--save-point", "--balance-point") | ("--save-sample", "--empirical")
+    ) && !path.is_empty()
+        && !path.starts_with('-')
+        && path.len() <= 4096
+    {
+        args.drain(at..at + 2);
+    }
+}
+
+/// The saved command without global options (including `--out-receipt`), and the files it reads.
 fn command_line(file: &str, saved: &Value) -> Result<(Vec<String>, Vec<String>), Refused> {
     let edited = |why: &str| {
         Refused::usage(
@@ -99,6 +125,19 @@ fn command_line(file: &str, saved: &Value) -> Result<(Vec<String>, Vec<String>),
             "its provenance is {}, and this program is {PROVENANCE}",
             made_by.unwrap_or("not given")
         )));
+    }
+    // A startup refusal binds only the arguments. Comparing input digests would
+    // imply a change to files that the first invocation never opened.
+    if saved.at("refusal.code").and_then(Value::as_str) == Some("FCHEM-WK-BUDGET")
+        && saved
+            .at("refusal.what")
+            .and_then(Value::as_str)
+            .is_some_and(|what| what.starts_with(crate::WATCH_UNAVAILABLE))
+    {
+        return Err(incomplete(
+            "the command never started because its wall-limit watch was unavailable",
+            "Free thread capacity and run the original command again.",
+        ));
     }
     let argv: Option<Vec<String>> = saved
         .at("replay_handle.argv")
@@ -247,6 +286,43 @@ fn without(envelope: &Value, left_out: &[&str]) -> Value {
     }
 }
 
+/// Descriptions follow the same rule as answers for the order of object keys.
+fn description_changed(before: Option<&Value>, after: Option<&Value>) -> bool {
+    let (Some(one), Some(other)) = (before, after) else {
+        return before != after;
+    };
+    let mut drift = Vec::new();
+    compare("", one, other, &mut drift);
+    !drift.is_empty()
+}
+
+/// Split a passport into the answer and its description. A missing or malformed passport
+/// differs as a whole. Reordering fields in either part is immaterial.
+fn compare_passport(saved: &Value, now: &Value, found: &mut Vec<Difference>) -> bool {
+    let pair = (saved.get("passport"), now.get("passport"));
+    let (Some(Value::Object(before)), Some(Value::Object(after))) = pair else {
+        if pair.0 != pair.1 {
+            found.push(Difference {
+                path: "passport".to_owned(),
+                saved: pair.0.map(short),
+                now: pair.1.map(short),
+            });
+        }
+        return false;
+    };
+    let split = |fields: &[(String, Value)]| {
+        let (answer, description) = fields
+            .iter()
+            .cloned()
+            .partition(|(key, _)| PASSPORT_ANSWER.contains(&key.as_str()));
+        (Value::Object(answer), Value::Object(description))
+    };
+    let (old_answer, old_description) = split(before);
+    let (answer, description) = split(after);
+    compare("passport", &old_answer, &answer, found);
+    description_changed(Some(&old_description), Some(&description))
+}
+
 /// Run the command line of a saved answer again, and compare the two answers.
 pub(crate) fn replay(args: &[String], sources: &Sources) -> Outcome {
     let [file] = args else {
@@ -280,10 +356,13 @@ pub(crate) fn replay(args: &[String], sources: &Sources) -> Outcome {
     let answer = |envelope: &Value| without(&without(envelope, &OF_THE_RUN), &DESCRIPTION);
     let mut found = Vec::new();
     compare("", &answer(&saved), &answer(&now), &mut found);
-    let described: Vec<&str> = DESCRIPTION
-        .into_iter()
-        .filter(|key| saved.get(key) != now.get(key))
-        .collect();
+    let mut described = Vec::new();
+    if description_changed(saved.get("five_explicits"), now.get("five_explicits")) {
+        described.push("five_explicits");
+    }
+    if compare_passport(&saved, &now, &mut found) {
+        described.push("passport");
+    }
     let listed: Vec<String> = found
         .iter()
         .take(MOST_LISTED)
@@ -368,5 +447,41 @@ mod tests {
         // Someone took the mark of a log line out of the saved file.
         let bare = r#"{"record":{"ts":1,"elapsed_ms":1,"git_rev":"1","crate":"c"}}"#;
         assert_eq!(paths(bare, &line(1, "a")), ["record.stage"]);
+    }
+
+    #[test]
+    fn passport_comparison_separates_authority_and_value_from_description() {
+        let base = Value::parse(
+            r#"{"passport":{"authority":{"admitted":null,"declared":"Estimated"},"grants":[],"guarantee":null,"policy":null,"value":{"path":"payload.tm_K","q":"326.5","unit":"K"},"provenance":"b3:aaaa","selection":"old"}}"#,
+        )
+        .unwrap();
+        let cosmetic = Value::parse(
+            r#"{"passport":{"authority":{"declared":"Estimated","admitted":null},"grants":[],"guarantee":null,"policy":null,"value":{"path":"payload.tm_K","q":"326.5","unit":"K"},"provenance":"b3:bbbb","selection":"new"}}"#,
+        )
+        .unwrap();
+        let mut found = Vec::new();
+        assert!(compare_passport(&cosmetic, &base, &mut found));
+        assert!(found.is_empty());
+
+        let forged = Value::parse(
+            r#"{"passport":{"authority":{"admitted":"b3:0000","declared":"Estimated"},"grants":[],"guarantee":null,"policy":null,"value":{"path":"payload.tm_K","q":"326.5","unit":"K"},"provenance":"b3:aaaa","selection":"old"}}"#,
+        )
+        .unwrap();
+        assert!(!compare_passport(&forged, &base, &mut found));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].path, "passport.authority.admitted");
+
+        found.clear();
+        let none = Value::parse("{}").unwrap();
+        assert!(!compare_passport(&none, &none, &mut found));
+        assert!(found.is_empty());
+
+        let null_passport = Value::parse(r#"{"passport":null}"#).unwrap();
+        assert!(!compare_passport(
+            &null_passport,
+            &null_passport,
+            &mut found
+        ));
+        assert!(found.is_empty());
     }
 }

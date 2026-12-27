@@ -1,0 +1,1007 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/polymer-solution.schema.json",
+ "title": "fchem polymer solution",
+ "type": "object",
+ "properties": {
+  "command": {
+   "const": [
+    "polymer",
+    "solution"
+   ]
+  }
+ },
+ "if": {
+  "properties": {
+   "claim_class": {
+    "const": "Refused"
+   }
+  }
+ },
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-CLM-BOUND-UNPROVEN",
+       "FCHEM-IO-MWD-INVALID",
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": [
+       "schema"
+      ],
+      "properties": {
+       "schema": {
+        "const": "fchem.cli-verb-help.v1"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema",
+       "verdict",
+       "fixed_shape",
+       "local_curvature",
+       "spinodal_chi",
+       "fixed_shape_spinodal_chi",
+       "feed",
+       "chains",
+       "trial",
+       "limitations"
+      ],
+      "properties": {
+       "schema": {
+        "const": "fchem.polymer-solution.v1"
+       },
+       "verdict": {
+        "enum": [
+         "stable",
+         "splits"
+        ]
+       },
+       "fixed_shape": {
+        "enum": [
+         "stable",
+         "splits",
+         "undecided"
+        ]
+       },
+       "local_curvature": {
+        "enum": [
+         "positive",
+         "negative",
+         "zero",
+         "includes-zero"
+        ]
+       },
+       "spinodal_chi": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+       },
+       "fixed_shape_spinodal_chi": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+       },
+       "feed": {
+        "type": "object",
+        "required": [
+         "polymer_volume",
+         "segment_g_mol",
+         "solvent_segments",
+         "chi",
+         "source",
+         "basis",
+         "calibration",
+         "mn_g_mol",
+         "mw_g_mol"
+        ],
+        "properties": {
+         "polymer_volume": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         },
+         "segment_g_mol": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         },
+         "solvent_segments": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         },
+         "chi": {
+          "type": "object",
+          "required": [
+           "lo",
+           "hi"
+          ],
+          "properties": {
+           "lo": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"
+           },
+           "hi": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"
+           }
+          },
+          "additionalProperties": false
+         },
+         "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+         },
+         "basis": {
+          "enum": [
+           "number",
+           "weight"
+          ]
+         },
+         "calibration": {
+          "type": "string",
+          "minLength": 1
+         },
+         "mn_g_mol": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         },
+         "mw_g_mol": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         }
+        },
+        "additionalProperties": false
+       },
+       "chains": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 1024,
+        "items": {
+         "type": "object",
+         "required": [
+          "mass_g_mol",
+          "segments",
+          "volume",
+          "mode_share"
+         ],
+         "properties": {
+          "mass_g_mol": {
+           "type": "string",
+           "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+          },
+          "segments": {
+           "type": "string",
+           "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+          },
+          "volume": {
+           "type": "string",
+           "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+          },
+          "mode_share": {
+           "type": "string",
+           "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+          },
+          "trial_volume": {
+           "type": "string",
+           "pattern": "^(0|[1-9][0-9]*(/[1-9][0-9]*)?)$"
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "trial": {
+        "anyOf": [
+         {
+          "type": "object",
+          "required": [
+           "solvent_volume",
+           "tpd"
+          ],
+          "properties": {
+           "solvent_volume": {
+            "type": "string",
+            "pattern": "^(0|[1-9][0-9]*(/[1-9][0-9]*)?)$"
+           },
+           "tpd": {
+            "type": "object",
+            "required": [
+             "lo",
+             "hi",
+             "unit"
+            ],
+            "properties": {
+             "lo": {
+              "type": "number",
+              "exclusiveMaximum": 0
+             },
+             "hi": {
+              "type": "number",
+              "exclusiveMaximum": 0
+             },
+             "unit": {
+              "const": "kT/site"
+             }
+            },
+            "additionalProperties": false
+           }
+          },
+          "additionalProperties": false
+         },
+         {
+          "type": "null"
+         }
+        ]
+       },
+       "limitations": {
+        "const": [
+         "Only the stated Flory-Huggins model at the supplied conditions. The calibration label cannot establish absolute chain masses or the interaction.",
+         "mode_share is the share of a small increase in polymer volume in the direction of least curvature. Positive curvature alone cannot establish global stability.",
+         "A trial lowers the energy relative to the feed tangent. Its composition gives neither the final phases nor their amounts."
+        ]
+       }
+      },
+      "additionalProperties": false,
+      "if": {
+       "properties": {
+        "verdict": {
+         "const": "stable"
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "trial": {
+         "type": "null"
+        },
+        "fixed_shape": {
+         "const": "stable"
+        },
+        "local_curvature": {
+         "enum": [
+          "positive",
+          "zero",
+          "includes-zero"
+         ]
+        },
+        "chains": {
+         "items": {
+          "not": {
+           "required": [
+            "trial_volume"
+           ]
+          }
+         }
+        }
+       }
+      },
+      "else": {
+       "properties": {
+        "trial": {
+         "type": "object"
+        },
+        "chains": {
+         "items": {
+          "required": [
+           "trial_volume"
+          ]
+         }
+        }
+       }
+      }
+     },
+     {
+      "title": "limit",
+      "type": "object",
+      "required": [
+       "schema",
+       "verdict",
+       "stable_through_chi",
+       "splits_from_chi",
+       "requested_width",
+       "spinodal_chi",
+       "bisections",
+       "boxes_checked",
+       "feed",
+       "chains",
+       "trial",
+       "limitations"
+      ],
+      "properties": {
+       "schema": {
+        "const": "fchem.polymer-solution-limit.v1"
+       },
+       "verdict": {
+        "const": "bracketed"
+       },
+       "stable_through_chi": {
+        "type": "string",
+        "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"
+       },
+       "splits_from_chi": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+       },
+       "requested_width": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+       },
+       "spinodal_chi": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+       },
+       "bisections": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 32
+       },
+       "boxes_checked": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 8192
+       },
+       "feed": {
+        "type": "object",
+        "required": [
+         "polymer_volume",
+         "segment_g_mol",
+         "solvent_segments",
+         "chi",
+         "source",
+         "basis",
+         "calibration",
+         "mn_g_mol",
+         "mw_g_mol"
+        ],
+        "properties": {
+         "polymer_volume": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         },
+         "segment_g_mol": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         },
+         "solvent_segments": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         },
+         "chi": {
+          "type": "object",
+          "required": [
+           "lo",
+           "hi"
+          ],
+          "properties": {
+           "lo": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"
+           },
+           "hi": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"
+           }
+          },
+          "additionalProperties": false
+         },
+         "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+         },
+         "basis": {
+          "enum": [
+           "number",
+           "weight"
+          ]
+         },
+         "calibration": {
+          "type": "string",
+          "minLength": 1
+         },
+         "mn_g_mol": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         },
+         "mw_g_mol": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         }
+        },
+        "additionalProperties": false
+       },
+       "chains": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 1024,
+        "items": {
+         "type": "object",
+         "required": [
+          "mass_g_mol",
+          "segments",
+          "volume",
+          "mode_share",
+          "trial_volume"
+         ],
+         "properties": {
+          "mass_g_mol": {
+           "type": "string",
+           "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+          },
+          "segments": {
+           "type": "string",
+           "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+          },
+          "volume": {
+           "type": "string",
+           "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+          },
+          "mode_share": {
+           "type": "string",
+           "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+          },
+          "trial_volume": {
+           "type": "string",
+           "pattern": "^(0|[1-9][0-9]*(/[1-9][0-9]*)?)$"
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "trial": {
+        "type": "object",
+        "required": [
+         "solvent_volume",
+         "tpd"
+        ],
+        "properties": {
+         "solvent_volume": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*(/[1-9][0-9]*)?)$"
+         },
+         "tpd": {
+          "type": "object",
+          "required": [
+           "lo",
+           "hi",
+           "unit"
+          ],
+          "properties": {
+           "lo": {
+            "type": "number",
+            "exclusiveMaximum": 0
+           },
+           "hi": {
+            "type": "number",
+            "exclusiveMaximum": 0
+           },
+           "unit": {
+            "const": "kT/site"
+           }
+          },
+          "additionalProperties": false
+         }
+        },
+        "additionalProperties": false
+       },
+       "limitations": {
+        "const": [
+         "Only the stated Flory-Huggins model at the supplied conditions. The calibration label cannot establish absolute chain masses or the interaction.",
+         "mode_share is the share of a small increase in polymer volume in the direction of least curvature. Positive curvature alone cannot establish global stability.",
+         "A trial lowers the energy relative to the feed tangent. Its composition gives neither the final phases nor their amounts.",
+         "The lower endpoint covers every redistribution at that chi and below. The trial is evaluated at splits_from_chi and has strictly negative tangent-plane distance there.",
+         "Use the exact JSON fractions for close endpoints. The bracket describes interaction in this model, with no inference of cloud temperature or phase compositions."
+        ]
+       }
+      },
+      "additionalProperties": false
+     },
+     {
+      "title": "phases",
+      "type": "object",
+      "required": [
+       "schema",
+       "verdict",
+       "fixed_shape",
+       "local_curvature",
+       "spinodal_chi",
+       "fixed_shape_spinodal_chi",
+       "feed",
+       "chains",
+       "trial",
+       "limitations",
+       "phases"
+      ],
+      "properties": {
+       "schema": {
+        "const": "fchem.polymer-solution-phases.v1"
+       },
+       "verdict": {
+        "const": "splits"
+       },
+       "fixed_shape": {
+        "enum": [
+         "stable",
+         "splits",
+         "undecided"
+        ]
+       },
+       "local_curvature": {
+        "enum": [
+         "positive",
+         "negative",
+         "zero",
+         "includes-zero"
+        ]
+       },
+       "spinodal_chi": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+       },
+       "fixed_shape_spinodal_chi": {
+        "type": "string",
+        "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+       },
+       "feed": {
+        "type": "object",
+        "required": [
+         "polymer_volume",
+         "segment_g_mol",
+         "solvent_segments",
+         "chi",
+         "source",
+         "basis",
+         "calibration",
+         "mn_g_mol",
+         "mw_g_mol"
+        ],
+        "properties": {
+         "polymer_volume": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         },
+         "segment_g_mol": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         },
+         "solvent_segments": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         },
+         "chi": {
+          "type": "object",
+          "required": [
+           "lo",
+           "hi"
+          ],
+          "properties": {
+           "lo": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"
+           },
+           "hi": {
+            "type": "string",
+            "pattern": "^-?[0-9]+(/[1-9][0-9]*)?$"
+           }
+          },
+          "additionalProperties": false
+         },
+         "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096
+         },
+         "basis": {
+          "enum": [
+           "number",
+           "weight"
+          ]
+         },
+         "calibration": {
+          "type": "string",
+          "minLength": 1
+         },
+         "mn_g_mol": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         },
+         "mw_g_mol": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+         }
+        },
+        "additionalProperties": false
+       },
+       "chains": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 1024,
+        "items": {
+         "type": "object",
+         "required": [
+          "mass_g_mol",
+          "segments",
+          "volume",
+          "mode_share",
+          "trial_volume",
+          "in_poor",
+          "in_rich",
+          "sent_to_rich"
+         ],
+         "properties": {
+          "mass_g_mol": {
+           "type": "string",
+           "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+          },
+          "segments": {
+           "type": "string",
+           "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+          },
+          "volume": {
+           "type": "string",
+           "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+          },
+          "mode_share": {
+           "type": "string",
+           "pattern": "^[1-9][0-9]*(/[1-9][0-9]*)?$"
+          },
+          "trial_volume": {
+           "type": "string",
+           "pattern": "^(0|[1-9][0-9]*(/[1-9][0-9]*)?)$"
+          },
+          "in_poor": {
+           "type": "object",
+           "required": [
+            "lo",
+            "hi",
+            "unit"
+           ],
+           "properties": {
+            "lo": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            },
+            "hi": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            },
+            "unit": {
+             "const": "1"
+            }
+           },
+           "additionalProperties": false
+          },
+          "in_rich": {
+           "type": "object",
+           "required": [
+            "lo",
+            "hi",
+            "unit"
+           ],
+           "properties": {
+            "lo": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            },
+            "hi": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            },
+            "unit": {
+             "const": "1"
+            }
+           },
+           "additionalProperties": false
+          },
+          "sent_to_rich": {
+           "type": "object",
+           "required": [
+            "lo",
+            "hi",
+            "unit"
+           ],
+           "properties": {
+            "lo": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            },
+            "hi": {
+             "type": "number",
+             "minimum": 0,
+             "maximum": 1
+            },
+            "unit": {
+             "const": "1"
+            }
+           },
+           "additionalProperties": false
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "trial": {
+        "type": "object",
+        "required": [
+         "solvent_volume",
+         "tpd"
+        ],
+        "properties": {
+         "solvent_volume": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*(/[1-9][0-9]*)?)$"
+         },
+         "tpd": {
+          "type": "object",
+          "required": [
+           "lo",
+           "hi",
+           "unit"
+          ],
+          "properties": {
+           "lo": {
+            "type": "number",
+            "exclusiveMaximum": 0
+           },
+           "hi": {
+            "type": "number",
+            "exclusiveMaximum": 0
+           },
+           "unit": {
+            "const": "kT/site"
+           }
+          },
+          "additionalProperties": false
+         }
+        },
+        "additionalProperties": false
+       },
+       "limitations": {
+        "const": [
+         "Only the stated Flory-Huggins model at the supplied conditions. The calibration label cannot establish absolute chain masses or the interaction.",
+         "mode_share is the share of a small increase in polymer volume in the direction of least curvature. Positive curvature alone cannot establish global stability.",
+         "A trial lowers the energy relative to the feed tangent. Its composition gives neither the final phases nor their amounts.",
+         "The common tangent supports every composition in this model. Volumes are fractions. rich_share is the part of the feed in the polymer-rich phase.",
+         "in_poor and in_rich are concentrations within each phase. sent_to_rich is the part of that species delivered to the rich phase. No measured partition or uptake is inferred."
+        ]
+       },
+       "phases": {
+        "type": "object",
+        "required": [
+         "rich_share",
+         "polymer_in_poor",
+         "polymer_in_rich",
+         "solvent",
+         "energy_decrease",
+         "feed_boxes",
+         "phase_boxes"
+        ],
+        "properties": {
+         "rich_share": {
+          "type": "object",
+          "required": [
+           "lo",
+           "hi",
+           "unit"
+          ],
+          "properties": {
+           "lo": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "exclusiveMaximum": 1
+           },
+           "hi": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "exclusiveMaximum": 1
+           },
+           "unit": {
+            "const": "1"
+           }
+          },
+          "additionalProperties": false
+         },
+         "polymer_in_poor": {
+          "type": "object",
+          "required": [
+           "lo",
+           "hi",
+           "unit"
+          ],
+          "properties": {
+           "lo": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "exclusiveMaximum": 1
+           },
+           "hi": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "exclusiveMaximum": 1
+           },
+           "unit": {
+            "const": "1"
+           }
+          },
+          "additionalProperties": false
+         },
+         "polymer_in_rich": {
+          "type": "object",
+          "required": [
+           "lo",
+           "hi",
+           "unit"
+          ],
+          "properties": {
+           "lo": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "exclusiveMaximum": 1
+           },
+           "hi": {
+            "type": "number",
+            "exclusiveMinimum": 0,
+            "exclusiveMaximum": 1
+           },
+           "unit": {
+            "const": "1"
+           }
+          },
+          "additionalProperties": false
+         },
+         "solvent": {
+          "type": "object",
+          "required": [
+           "in_poor",
+           "in_rich",
+           "sent_to_rich"
+          ],
+          "properties": {
+           "in_poor": {
+            "type": "object",
+            "required": [
+             "lo",
+             "hi",
+             "unit"
+            ],
+            "properties": {
+             "lo": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+             },
+             "hi": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+             },
+             "unit": {
+              "const": "1"
+             }
+            },
+            "additionalProperties": false
+           },
+           "in_rich": {
+            "type": "object",
+            "required": [
+             "lo",
+             "hi",
+             "unit"
+            ],
+            "properties": {
+             "lo": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+             },
+             "hi": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+             },
+             "unit": {
+              "const": "1"
+             }
+            },
+            "additionalProperties": false
+           },
+           "sent_to_rich": {
+            "type": "object",
+            "required": [
+             "lo",
+             "hi",
+             "unit"
+            ],
+            "properties": {
+             "lo": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+             },
+             "hi": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+             },
+             "unit": {
+              "const": "1"
+             }
+            },
+            "additionalProperties": false
+           }
+          },
+          "additionalProperties": false
+         },
+         "energy_decrease": {
+          "type": "object",
+          "required": [
+           "lo",
+           "hi",
+           "unit"
+          ],
+          "properties": {
+           "lo": {
+            "type": "number",
+            "exclusiveMinimum": 0
+           },
+           "hi": {
+            "type": "number",
+            "exclusiveMinimum": 0
+           },
+           "unit": {
+            "const": "kT/site"
+           }
+          },
+          "additionalProperties": false
+         },
+         "feed_boxes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192
+         },
+         "phase_boxes": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192
+         }
+        },
+        "additionalProperties": false
+       }
+      },
+      "additionalProperties": false
+     }
+    ]
+   }
+  }
+ }
+}

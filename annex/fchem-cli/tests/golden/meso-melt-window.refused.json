@@ -1,0 +1,2 @@
+{"args":["meso","melt-window","--no-such-flag"],"claim_class":"Refused","blake3":"a66e204e15d5fac74a99e18d0236190062329953b1a1f14dc3e2e077d4f3f0a1"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem meso melt-window --first NAME G_MOL MELT_K J_G --second NAME G_MOL MELT_K J_G --first-share LOW HIGH --kelvin COLD HOT --source TEXT","proposed":true,"what":"unknown option --no-such-flag"}}

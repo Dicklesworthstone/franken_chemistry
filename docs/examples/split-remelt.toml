@@ -1,0 +1,54 @@
+# Synthetic scan pair for checking an additive thermometer correction.
+schema = "fchem.pcm-cycling.v1"
+origin = "synthetic"
+specimen = "pair-C"
+sample = "whole-composite"
+capsule_state = "same loaded sheet at both visits"
+cycle_kind = "thermal"
+cycle_descriptor = "SYNTHETIC melt to 305 K and return to 295 K at 6 K/min with one hour at 295 K"
+mass_basis = "original"
+original_mass_mg = ["10", "10"]
+mass_source = "SYNTHETIC mass after pan tare"
+baseline_method = "SYNTHETIC blank and sensible background"
+window_k = ["299", "303"]
+scan_rate_k_min = "6"
+gain_mode = "shared"
+
+[scans.0]
+scan_id = "central"
+history = "SYNTHETIC initial scan after conditioning at 295 K"
+event = "isolated-melt"
+sign_convention = "endotherm-positive"
+correction_gain = ["0.99", "1.01"]
+gain_source = "SYNTHETIC one power calibration throughout"
+window_correction_mj = ["0", "0"]
+reduction_source = "SYNTHETIC linear segments above baseline"
+# Elapsed seconds, indicated power in mW, baseline in mW.
+samples = [
+    ["0", "2", "2"], ["10", "2", "2"], ["20", "12", "2"],
+    ["30", "2", "2"], ["40", "2", "2"]
+]
+
+[scans.0.tail]
+method = "bounded"
+indicated_mj = ["0", "0"]
+source = "SYNTHETIC entire signal recorded"
+
+[scans.1]
+scan_id = "split"
+history = "SYNTHETIC repeat after one thermal cycle of the same coupon"
+event = "isolated-melt"
+sign_convention = "endotherm-positive"
+correction_gain = ["0.99", "1.01"]
+gain_source = "SYNTHETIC one power calibration throughout"
+window_correction_mj = ["0", "0"]
+reduction_source = "SYNTHETIC linear segments above baseline"
+samples = [
+    ["0", "2", "2"], ["10", "6", "2"], ["20", "2", "2"],
+    ["30", "6", "2"], ["40", "2", "2"]
+]
+
+[scans.1.tail]
+method = "bounded"
+indicated_mj = ["0", "0"]
+source = "SYNTHETIC entire signal recorded"

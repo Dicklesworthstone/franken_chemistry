@@ -241,7 +241,7 @@ fn dry_films(recipes: &[Recipe; 2], ranges: &[SolRange; 2]) -> (String, String) 
 }
 
 /// Both ends in steps of `1/unit`, rounded outwards. Zero and one stay what they are.
-fn outward([lo, hi]: [f64; 2], unit: f64) -> [f64; 2] {
+pub(super) fn outward([lo, hi]: [f64; 2], unit: f64) -> [f64; 2] {
     let whole = |v: f64| v.fract() == 0.0;
     // One step outwards first, so the scaling cannot round a bound inwards.
     let lo = if whole(lo) {
@@ -280,6 +280,46 @@ fn overlap(verdict: Verdict, ranges: &[SolRange; 2], anything_shared: bool) -> O
         Verdict::AHigher | Verdict::BHigher if !anything_shared => Some(false),
         _ if a.bounds.intersect(b.bounds).is_none() => Some(false),
         _ => None,
+    }
+}
+
+/// Bind equivalent assays to the same physical species for a single decision and a comparison.
+pub(super) fn network(
+    recipe: &Recipe,
+    groups: &BTreeMap<String, u32>,
+    counted: &BTreeMap<&str, Vec<usize>>,
+    conversion: usize,
+) -> RangedNetwork {
+    let mut species = Vec::new();
+    for (slot, eq_per_gram) in counted {
+        let isocyanate = recipe
+            .stated
+            .iter()
+            .any(|s| s.slot == *slot && s.kind == Kind::Nco);
+        species.push(RangedSpecies {
+            side: if isocyanate {
+                GroupSide::B
+            } else {
+                GroupSide::A
+            },
+            functionality: groups[*slot],
+            mass_g: recipe.compiled.spec.amounts()[*slot],
+            fixed_eq: Rational::ZERO,
+            eq_per_gram: eq_per_gram.clone(),
+        });
+    }
+    if !recipe.water_g.is_zero() {
+        species.push(RangedSpecies {
+            side: GroupSide::A,
+            functionality: 2,
+            mass_g: recipe.water_g,
+            fixed_eq: recipe.water_eq,
+            eq_per_gram: Vec::new(),
+        });
+    }
+    RangedNetwork {
+        species,
+        conversion,
     }
 }
 
@@ -335,42 +375,8 @@ fn name_inputs(
             range: conversion[side],
         });
     }
-    let mut networks = Vec::new();
-    for (side, recipe) in recipes.iter().enumerate() {
-        let mut species = Vec::new();
-        for (slot, eq_per_gram) in &counted[side] {
-            let isocyanate = recipe
-                .stated
-                .iter()
-                .any(|s| s.slot == *slot && s.kind == Kind::Nco);
-            species.push(RangedSpecies {
-                side: if isocyanate {
-                    GroupSide::B
-                } else {
-                    GroupSide::A
-                },
-                functionality: groups[side][*slot],
-                mass_g: recipe.compiled.spec.amounts()[*slot],
-                fixed_eq: Rational::ZERO,
-                eq_per_gram: eq_per_gram.clone(),
-            });
-        }
-        if !recipe.water_g.is_zero() {
-            species.push(RangedSpecies {
-                side: GroupSide::A,
-                functionality: 2,
-                mass_g: recipe.water_g,
-                fixed_eq: recipe.water_eq,
-                eq_per_gram: Vec::new(),
-            });
-        }
-        networks.push(RangedNetwork {
-            species,
-            conversion: at[side],
-        });
-    }
-    let [a, b] = <[RangedNetwork; 2]>::try_from(networks)
-        .map_err(|_| Refused::internal("a comparison has two recipes"))?;
+    let [a, b] =
+        [0, 1].map(|side| network(&recipes[side], &groups[side], &counted[side], at[side]));
     Ok(Named {
         pair: SolComparison::new([a, b], ranges)?,
         inputs,

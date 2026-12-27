@@ -579,3 +579,200 @@ fn a_panel_names_the_traces_with_a_noisy_free_probe() {
     }
     assert_valid(&said);
 }
+
+#[test]
+fn panel_noise_limitations_are_order_invariant_and_consistent_with_thresholds() {
+    let mut said = Vec::new();
+    let dir = scratch("order-and-thresholds");
+    let replace_samples = |base: &str, sample_rows: &str| {
+        let head: String = base
+            .lines()
+            .filter(|line| !line.starts_with("sample="))
+            .map(|line| format!("{line}\n"))
+            .collect();
+        head + sample_rows
+    };
+
+    // 1. Two noisy traces in a panel must produce the same payload in schedule order regardless of CLI trace order,
+    // both for ordinary `tack panel` (free tail + weak peak) and with `--shared-force-gain`.
+    let noisy_curve = ends(false, &pull(30_000, 0, 0, 900));
+    let two_lobe = "sample=0,0\nsample=0.001,3\nsample=0.002,0\nsample=0.003,1\nsample=0.004,0\n";
+    let stress_plan = PANEL
+        .replace("endpoint=probe_tack_work", "endpoint=probe_tack_max_stress")
+        .replace("threshold=20\n", "threshold=20000\n")
+        .replace("unit=J/m2", "unit=Pa");
+    let p_work = save(&dir, "order-work.exposure", PANEL);
+    let p_stress = save(&dir, "order-stress.exposure", &stress_plan);
+    let a_dry = save(&dir, "order-a-dry.tack", A_DRY);
+    let a_noisy = save(&dir, "order-a-wet.tack", &trace(A_WET, &noisy_curve));
+    let b_noisy = save(&dir, "order-b-wet.tack", &trace(B_WET, &noisy_curve));
+    let ab = answered(fchem(&["tack", "panel", &p_work, &a_noisy, &a_dry, &b_noisy]));
+    let ba = answered(fchem(&["tack", "panel", &p_work, &b_noisy, &a_dry, &a_noisy]));
+    assert_eq!(ab.payload(), ba.payload());
+    assert_eq!(
+        ab.text("passport.provenance"),
+        ba.text("passport.provenance")
+    );
+    for needle in [TAILS, PEAK] {
+        let line = limitation(&ab, needle).unwrap();
+        let a_pos = line.find(&a_noisy).unwrap();
+        let b_pos = line.find(&b_noisy).unwrap();
+        assert!(a_pos < b_pos, "{line}");
+    }
+    let ab_stress = answered(fchem(&[
+        "tack",
+        "panel",
+        &p_stress,
+        &a_noisy,
+        &a_dry,
+        &b_noisy,
+        "--shared-force-gain",
+    ]));
+    let ba_stress = answered(fchem(&[
+        "tack",
+        "panel",
+        &p_stress,
+        &b_noisy,
+        &a_dry,
+        &a_noisy,
+        "--shared-force-gain",
+    ]));
+    assert_eq!(ab_stress.payload(), ba_stress.payload());
+    assert_eq!(
+        ab_stress.text("passport.provenance"),
+        ba_stress.text("passport.provenance")
+    );
+    let a_lobe = save(&dir, "lobe-a-wet.tack", &replace_samples(A_WET, two_lobe));
+    let b_lobe = save(&dir, "lobe-b-wet.tack", &replace_samples(B_WET, two_lobe));
+    let ab_joint = answered(fchem(&[
+        "tack",
+        "panel",
+        &p_work,
+        &a_lobe,
+        &a_dry,
+        &b_lobe,
+        "--shared-force-gain",
+    ]));
+    let ba_joint = answered(fchem(&[
+        "tack",
+        "panel",
+        &p_work,
+        &b_lobe,
+        &a_dry,
+        &a_lobe,
+        "--shared-force-gain",
+    ]));
+    assert_eq!(ab_joint.payload(), ba_joint.payload());
+    let joint_tails = limitation(&ab_joint, TAILS).unwrap();
+    assert!(joint_tails.find(&a_lobe).unwrap() < joint_tails.find(&b_lobe).unwrap());
+    said.extend([
+        ab.line,
+        ba.line,
+        ab_stress.line,
+        ba_stress.line,
+        ab_joint.line,
+        ba_joint.line,
+    ]);
+
+    // 2. Nominal tail >= 0.1 % but calibrated upper-end tail < 0.05 % ("0.0 %"):
+    // `tack trace` reports both, while `tack panel` must not emit a contradictory "0.0 %" warning.
+    let tiny_cal_tail = "sample=0,-1\nsample=0.001,-0.5\nsample=0.040,-0.5\nsample=0.041,0\nsample=0.04101,0.01\nsample=0.04102,0\nsample=0.042,-1\nsample=0.042001,0\nsample=0.042002,0.005\nsample=0.042003,0\nsample=0.042004,-1\n";
+    let wide_cal_tail = "sample=0,-1\nsample=0.001,-0.5\nsample=0.040,-0.5\nsample=0.041,0\nsample=0.04101,0.01\nsample=0.04102,0\nsample=0.042,-1\nsample=0.043,0\nsample=0.044,0.005\nsample=0.045,0\nsample=0.046,-1\n";
+    let offset_a_wet = |rows: &str| {
+        replace_samples(A_WET, rows)
+            .replace("baseline_offset_n=0,0", "baseline_offset_n=-1,0")
+            .replace("force_gain=1,2", "force_gain=1,1")
+    };
+    let a_tiny = save(&dir, "tiny-cal-a-wet.tack", &offset_a_wet(tiny_cal_tail));
+    let a_wide = save(&dir, "wide-cal-a-wet.tack", &offset_a_wet(wide_cal_tail));
+    let b_clean = save(&dir, "clean-b-wet.tack", B_WET);
+    let trace_tiny = answered(fchem(&["tack", "trace", &a_tiny]));
+    let trace_note = limitation(&trace_tiny, TAIL).unwrap();
+    assert!(
+        trace_note.starts_with("4.8 % of the work was added behind sample 7 (0.0 % at the upper end"),
+        "{trace_note}"
+    );
+    let panel_tiny = answered(fchem(&["tack", "panel", &p_work, &a_tiny, &a_dry, &b_clean]));
+    assert_eq!(limitation(&panel_tiny, TAILS), None, "{}", panel_tiny.line);
+    // Honest control: when calibrated upper-end tail reaches 12.5 %, `tack panel` reports it.
+    let panel_wide = answered(fchem(&["tack", "panel", &p_work, &a_wide, &a_dry, &b_clean]));
+    let wide_note = limitation(&panel_wide, TAILS).unwrap();
+    assert!(
+        wide_note.contains(&format!("12.5 % in {a_wide} behind sample 7")),
+        "{wide_note}"
+    );
+    said.extend([trace_tiny.line, panel_tiny.line, panel_wide.line]);
+
+    // 3. Peak-to-scatter ratio in [4.95, 5.0) must not print "5.0 times" under "less than 5 times".
+    let mut near_five = vec![-10_000, 120_000];
+    for i in 0..17 {
+        near_five.push(if i % 2 == 0 { 10_000 } else { -10_000 });
+    }
+    near_five.push(-10_000);
+    let b_near_five = save(&dir, "near-five-b-wet.tack", &trace(B_WET, &near_five));
+    let a_clean = save(&dir, "clean-a-wet.tack", A_WET);
+    let trace_near = answered(fchem(&["tack", "trace", &b_near_five]));
+    let trace_peak = limitation(&trace_near, PEAK).unwrap();
+    assert!(
+        trace_peak.contains("only 4.9 times the scatter") && !trace_peak.contains("5.0 times"),
+        "{trace_peak}"
+    );
+    let panel_near = answered(fchem(&[
+        "tack",
+        "panel",
+        &p_work,
+        &a_clean,
+        &a_dry,
+        &b_near_five,
+    ]));
+    let panel_peak = limitation(&panel_near, PEAK).unwrap();
+    assert!(
+        panel_peak.contains(&format!("4.9 times in {b_near_five}"))
+            && !panel_peak.contains("5.0 times"),
+        "{panel_peak}"
+    );
+    // Honest control: peak at 0.122 N has ratio > 5.0 and emits no weak-peak warning.
+    let mut over_five = near_five;
+    over_five[1] = 122_000;
+    let b_over_five = save(&dir, "over-five-b-wet.tack", &trace(B_WET, &over_five));
+    let trace_over = answered(fchem(&["tack", "trace", &b_over_five]));
+    assert_eq!(limitation(&trace_over, PEAK), None);
+    let panel_over = answered(fchem(&[
+        "tack",
+        "panel",
+        &p_work,
+        &a_clean,
+        &a_dry,
+        &b_over_five,
+    ]));
+    assert_eq!(limitation(&panel_over, PEAK), None);
+    said.extend([
+        trace_near.line,
+        panel_near.line,
+        trace_over.line,
+        panel_over.line,
+    ]);
+
+    // 4. Calibrated loaded-pull refusal on a thin film keeps the free-tail cut advice.
+    let thin_head = SINGLE.replace("film_thickness_m=1/10000", "film_thickness_m=0.00001");
+    let cal_pull_over = replace_samples(
+        &thin_head,
+        "sample=0,-0.05\nsample=0.001,0.3\nsample=0.002,-0.02\nsample=0.014,0.015\nsample=0.015,-0.02\n",
+    ) + &bounds(20);
+    let cal_pull_cut = replace_samples(
+        &thin_head,
+        "sample=0,-0.05\nsample=0.001,0.3\nsample=0.002,-0.02\n",
+    ) + &bounds(20);
+    let cal_over_file = save(&dir, "cal-pull-over.tack", &cal_pull_over);
+    let cal_cut_file = save(&dir, "cal-pull-cut.tack", &cal_pull_cut);
+    let ran_over = fchem(&["tack", "trace", &cal_over_file]);
+    refused(
+        &ran_over,
+        "with calibration, still pulls at 0.014 m",
+        "If the probe hung free from sample 3 on, that is noise: take out the samples behind it.",
+    );
+    let ran_cut = answered(fchem(&["tack", "trace", &cal_cut_file]));
+    said.extend([ran_over.line, ran_cut.line]);
+
+    assert_valid(&said);
+}

@@ -1,10 +1,12 @@
-; A question that `fchem durability screen` does not refuse: it asks for the state after an exposure, not for a service life.
-; Everything here is made up. "Clear" is no evidence that the requirement is met.
-(task EXAMPLE-AFTER-EXPOSURE
+; Worked clear checkpoint requirement for `fchem durability screen`.
+; Asks about probe-tack work after a declared exposure route at a tested temperature (333.15 K = 60 C),
+; so MR47 refuses neither a field-time horizon nor a below-tested temperature.
+(task TASK-AFTER-EXPOSURE-01
   (mode bounds-only)
-  (source "Is the coating still free of tack after 500 hours at 60 °C and 90 % relative humidity?")
+  (source "Probe-tack work stays below W_max after declared exposure route E at 333.15 K")
   (horizon (after-exposure E))
-  (use-temperature-k 313.15)
-  (tested-temperatures-k 298.15 333.15)
+  (use-temperature-k 333.15)
+  (tested-temperatures-k 333.15 358.15)
   (owner-input thresholds unset OPEN-OWN-11)
-  (requirement (atom no-tack (<= (obs probe_tack_work :after E) W_max))))
+  (requirement (atom no-tack (<= (obs probe_tack_work :after E) W_max)))
+  (counter-requirement soft-feel-window))

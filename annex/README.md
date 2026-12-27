@@ -215,6 +215,106 @@ and the certificate says `rounded_bounds`.
 This is exact linear arithmetic over the declared limits only, and says nothing about whether such a foam or coating
 mixes, cures, stays stable, or performs in service.
 
+### Where can a repeat unit join the next one?
+
+```bash
+fchem polymer inspect psmiles '*CCO*'
+fchem polymer inspect bigsmiles '{[][<]CCO[>];[<]C,[>]O[]}'
+```
+
+Both show `[<]CCO[>]`. The site on carbon can join a `[>]` site and the site on oxygen can join a `[<]` site. The
+second example also lists two possible end groups. The `[]` at each end of the braces means there is no bond to an
+outside fragment. Keep the quotes, especially for non-directional sites such as `[$]`.
+
+In JSON, `fragments` gives each typed graph, its attachment sites and the atom bonded to each site. Use the
+`typed_key` to compare fragments across drawings. Equal repeat units tell you neither how long the chains are
+nor how the units are arranged. To ask how much of the material is in short chains, supply a distribution.
+
+### How many chains are below a cutoff, and how much do they weigh?
+
+```bash
+fchem polymer mwd annex/fchem-cli/examples/inputs/oligomer.gpc --below-g-mol 200
+```
+
+The example has equal numbers of chains at 100 and 200 g/mol. Strictly below 200 g/mol there are half the
+chains and a third of the mass. The slice at the cutoff stays out. Change the first line to `weight` and the
+same two amounts now mean equal masses. Then two thirds of the chains carry half the mass below 200 g/mol.
+
+Use a file or `-` for standard input. Put `number` or `weight` on line 1 and the calibration standard on line 2.
+Name the standard even if you have a numeric lot ID. A row of numbers on line 2 could be a lost first slice.
+Each subsequent row gives a molar mass in g/mol and a relative amount on that basis, separated by whitespace.
+Use increasing masses of at least 10 g/mol and nonnegative amounts, with at least one positive amount.
+Use ordinary decimals with up to 12 fractional digits. Convert kDa to g/mol first. The trace limit is 256 KiB.
+
+Without options the command gives the number average `mn`, weight average `mw` and dispersity `mw / mn`.
+To check whether the ranking depends on your cutoff, add `--against second.gpc`. Both files must name
+the same calibration standard. Their amount bases may differ. Use `-` for either one.
+
+Try `weight`, `polystyrene`, `100 2` and `1000 10` on separate lines in the second file. Against the example,
+the second trace has **more chains** below 200 g/mol (2/3 versus 1/2) but **less mass** (1/6 versus 1/3).
+The first trace leads on both measures at 1000 g/mol. The number ranking therefore crosses.
+
+`comparison.number` and `comparison.mass` give the order across all strict cutoffs. Each reported lead
+gives the largest excess, both fractions and the earliest positive slice mass that witnesses that excess
+as a cutoff. A slice at the cutoff is excluded. Zero amounts have no effect. Two traces can even agree
+on both averages and cross twice. For instance, number amounts 1 and 3 at 100 and 300 g/mol have the
+same averages as amounts 3 and 1 at 200 and 400 g/mol (250 and 280 g/mol).
+
+The JSON gives exact fractions for the supplied slices. Matching labels do not verify a shared calibration.
+These results cannot tell how much of a coating will migrate, dissolve or transfer to a finger.
+
+### Can the long chains separate even when the averages agree?
+
+Both invented traces below have the same number average (250 g/mol) and weight average (280 g/mol).
+The first has one short chain at 100 g/mol for every three at 300 g/mol. The second has three at
+200 g/mol for each one at 400 g/mol. Give each trace the same solvent at 1% polymer by volume.
+
+```bash
+fchem polymer solution annex/fchem-cli/examples/inputs/two-chains.gpc \
+  --segment-g-mol 100 --solvent-segments 1 --polymer-volume 0.01 --chi 2.1 --source 'invented solution'
+fchem polymer solution annex/fchem-cli/examples/inputs/longer-tail.gpc \
+  --segment-g-mol 100 --solvent-segments 1 --polymer-volume 0.01 --chi 2.1 --source 'invented solution'
+```
+
+The first feed stays mixed in this model. The second splits. Holding the chain proportions fixed would
+miss this difference. Even the curvature at the feed is positive in both cases. The second feed can lower
+its energy by putting more of the 400 g/mol chains into a polymer-rich region.
+
+Locate the change for the second feed by giving a range and an absolute width.
+
+```bash
+fchem polymer solution annex/fchem-cli/examples/inputs/longer-tail.gpc \
+  --segment-g-mol 100 --solvent-segments 1 --polymer-volume 0.01 \
+  --chi 2..2.25 --locate-limit 0.001 --source 'invented solution'
+```
+
+The second feed is stable through χ = 2.0380859375 and splits from χ = 2.0390625.
+The same calculation for the first file gives 2.197265625 and 2.1982421875.
+At 80% polymer by volume the ordering reverses. The linked guide gives both comparisons.
+
+The trial shows one way to lower the energy. To find the equilibrium amounts in the model,
+repeat the first two commands with `--phases`. In the second feed the polymer-rich phase occupies
+about 0.111% of the volume and carries about 22.57% of the 400 g/mol chains. For the material balance,
+see [Where the chains go](../docs/implementation/CHAIN_FRACTIONATION.md). Check real phase volumes and
+chain distributions after equilibration. The assumptions and a stability calculation by hand are in
+[Chain lengths in a solvent](../docs/implementation/POLYMER_SOLUTION.md).
+
+### Can one diffusivity explain a film’s weight gain?
+
+This synthetic film gains about 4 mg after a step from 0% to 75% relative humidity. First check how fast
+its mass is still changing. Then ask whether one diffusivity fits **all** the readings at once.
+
+```bash
+fchem polymer uptake annex/fchem-cli/examples/inputs/humidity-step.mass
+fchem polymer uptake annex/fchem-cli/examples/inputs/humidity-step.mass --fit
+```
+
+Both late intervals pass the chosen rate limit. The fit also needs a separate equilibrium mass range.
+For this fixed 100 µm film with one exposed face it gives about 10⁻¹² m²/s. A film of the same thickness
+exposed on both sides would require a quarter of that value for the same readings. See
+[Water uptake after a humidity step](../docs/implementation/FILM_UPTAKE.md) for the file format,
+assumptions and a pair of readings that can fit individually but fail together.
+
 ### What can two neighbouring molecules tell us?
 
 Estimate the melting point of a straight-chain acid with 14 carbons, counting the acid carbon. The
@@ -287,6 +387,22 @@ These are `Estimated` values from [one-dimensional heat conduction](fchem-cli/CO
 The answer states its numerical error. It cannot know how far your values are off, so repeat the question with the ends of
 their ranges.
 
+### Does the mixture help on first touch?
+
+An equilibrium advantage can take time to appear. Try this invented foam with 30% active core by mass. The first
+material is 80% of the core, so it accounts for 24% of the foam. Give the two pure melting points in kelvin and
+the contact temperatures in °C.
+
+```bash
+fchem meso touch --thickness-mm 1 --conductivity 0.04 --density 100 --heat-capacity 1.5 \
+  --pcm-share 0.3 --ideal-pair 0.8 --first A 150 320 200 --second B 150 295 200 \
+  --start 20.85 --skin 36.85 --resistance 0.03 --seconds 1 5 30 180 --source 'invented pair'
+```
+
+The separate B cores start melting just 1 K above the foam's initial temperature. They take up more heat at
+one second. The pool still has more heat available to it, and leads by 180 seconds. Read the [paired contact
+calculation](../docs/implementation/PAIR_TOUCH.md) for the heat balance and the assumptions behind this reversal.
+
 ### Can one foam do both?
 
 A foam that melts at a lower temperature takes up more heat while you sit on it, and may not recharge overnight. This
@@ -304,6 +420,52 @@ model.
 Copy the file and enter your own values. If one is missing, the command names the measurement that you need. An estimate
 from `fchem screen melting`, saved with `--out-receipt`, can stand in for a melting point: add `--screen RESULT.json` and
 say in the record how far the lot may be from the pure crystal.
+
+### How much heat does the scan miss?
+
+A melting sample can finish absorbing heat while a slow calorimeter is still catching up. Try this synthetic
+10 mg coupon with a 30 s instrument lag.
+
+```bash
+fchem meso dsc gf02a heating --pcm-fraction 0.3 --mass-mg 10 --area-mm2 100 \
+  --rate-k-min 10 --through-k 313.15 --lag-s 30 --gain 1
+```
+
+Compare `reading.window_J_g_core` with `reading.full_J_g_core`. Set `--lag-s 0` for an ideal instrument or
+`--through-k 303.15` to stop as soon as the last core material melts. The ideal result is 200 J per gram of core,
+60 J per gram of coupon, or 600 mJ for the sample. The matrix contributes sensible heat only.
+
+Add `--format json` for every power sample, the baseline and the exact reduction intervals. The
+[virtual DSC guide](../docs/implementation/VIRTUAL_DSC.md) explains the assumptions. Keep these synthetic
+values separate from the measurements needed for a real foam.
+
+### How much melting heat survives cycling?
+
+A 10 mg coupon absorbs 100 mJ in its first melting scan. After 50 thermal cycles the remaining
+8 mg absorb 80 mJ. Dividing each reading by the mass left at the time gives 10 J/g both times.
+For the original coupon the second heat is 8 J/g, so **80% of the melting heat remains**.
+
+```bash
+fchem durability retention docs/examples/pcm-retention.toml
+```
+
+Inspect the two synthetic power traces in [the input](../docs/examples/pcm-retention.toml).
+Both use one calibration, so its uncertainty cancels in the ratio. With independent calibrations
+the same readings give about 78.42–81.62%. See [the cycling guide](../docs/implementation/PCM_RETENTION.md)
+for the assumptions, units and how to enter your own scans.
+
+A smaller total can hide a larger signal at the warm end. The [two-peak example](../docs/delivery/FW-82/return-scan.toml)
+also loses 20% overall. Between 301 and 303 K its area grows from 25 to 60 mJ.
+
+```bash
+fchem durability retention docs/delivery/FW-82/return-scan.toml --between-k 301 303
+```
+
+The same band on the first scan is the reference for `retained_in_band`, here 2.4.
+[See the three denominators](../docs/implementation/PCM_RETENTION.md#what-remains-if-the-contact-starts-warm).
+A [common thermometer correction](../docs/implementation/PCM_RETENTION.md#could-the-thermometer-change-which-visit-gives-more-heat)
+can reverse the sign of the change. Add `--offset-k MIN MAX` to check the full range of corrections.
+The programmed scan does not measure the heat that reaches skin.
 
 ### How much heat can a foam hold?
 
@@ -444,6 +606,10 @@ an exposure passes the screen if one of your tests was at the temperature of use
 `annex/fchem-cli/examples/inputs/after-exposure.req` is one, and `fchem durability screen --help` shows the layout. Give
 temperatures in kelvin. If only tests below 200 K clear a question, `fchem` asks you to confirm the unit with `--kelvin`.
 
+The built-in coating plan applies to probe tack. For latent heat retention, the screen suggests measuring the same
+coupon before and after the declared cycles with PROT-DSC-03. Those scans answer a checkpoint question only.
+For mixed or other observables, use `--plan PLAN` to supply a plan that covers the properties you asked about.
+
 `compare` asks whether the datasheets can tell two recipes apart. These two aim for index 105 and 108. From separate
 lots the datasheet ranges leave the order open. No single assay would settle it, so the result names two to measure
 together. If both batches draw every ingredient from the same lots, the second recipe is always higher. Add
@@ -474,6 +640,29 @@ loose too, and all of it. `dry_film.loose_share` counts these additives as well.
 solvent has evaporated, with fillers and capsules. A solvent that stays needs `volatile = false` in the recipe file, and
 any other additive that leaves needs `volatile = true`. If the two ranges do not overlap, the answer says which film keeps
 more. With 12 g of a plasticizer in the second recipe, for example, 9 to 10% of its film would be loose.
+
+### Can this coating gel and still leave too much soluble material?
+
+In the [illustrative J-B-01 recipe](../data/journeys/j-b-01-network/recipes/network.toml), the balance dispenses
+41.53 g of isocyanate. Suppose between 84% and 100% of the scarcer groups react. Ask whether the coating gels and
+at most 2% of the reacting mass stays soluble. The 2% is a limit for this example.
+
+```bash
+fchem network formed data/journeys/j-b-01-network/recipes/network.toml \
+  --functionality polyester_diol=2 --functionality triol=3 --functionality hdi_trimer=3 \
+  --water-network bifunctional-linker --conversion 0.84,1 --sol-max 0.02 --locate-conversion
+```
+
+Every allowed batch gels in the ideal model. The sol test gives a different answer. At 90% conversion, the nominal
+assays give about 1.86% sol, but some combinations of permitted assays put it above 2%. At 95% conversion the entire
+assay range meets this example limit. Use `--conversion 0.90,0.90` to check a single conversion.
+
+The guide reports the conversions through which every batch fails and from which every batch passes. Compare
+**both ends** of a measured conversion interval with those cutoffs. Where they leave the question open, measure the
+actual group assays and [check what successive washes remove](../docs/delivery/FW-82/EXTRACTION.md).
+Omit both `--sol-max` and `--locate-conversion` for bounds alone. A real coating can have loops and side
+reactions. [The model and its checks](../docs/implementation/NETWORK_FORMED.md) explain why even a small sol
+fraction leaves tack and service life open.
 
 ### When does it gel, if the datasheet gives only averages?
 
@@ -531,6 +720,11 @@ seconds since the exposure began: 7 days are 604800. A `visit` line names the sp
 specimen and the `trace_source` of its trace, and the trace says the same. A pull-off that was not made gets a `missing`
 line with the reason. `fchem tack trace --help` and `fchem tack panel --help` explain the lines.
 
+If one calibration error applies to **every** pull, append `--shared-force-gain` to the panel command. The extra
+rows count specimens over the limit at either visit, at the dry visit, and at both visits, in that order. In the
+example the only possible rows are `[1,0,0]`, `[2,0,0]`, `[2,1,0]` and `[2,1,1]`. Recover B’s dry reading to settle
+the dry count. Even a perfect force calibration cannot answer that question on its own.
+
 The limit is the one in the schedule. Nobody has set one for a product, and a panel says nothing about years of use.
 
 ### How likely had a part failed by then?
@@ -557,6 +751,27 @@ counts what may have happened between the inspections. `fchem durability crossin
 
 This is no service life. The answer holds for the parts and the exposure in the file, up to its end. It takes your shares as
 they are: no failure among 10 parts does not mean a probability of 0.
+
+### Would mixing the two core materials help?
+
+Compare the same two feeds in one mixed core and in separate capsules. These invented components each melt with
+200 J/g. The first makes up 10% to 90% by mass. Only the starting temperature changes between these two calls.
+
+```bash
+fchem meso melt-window --first A 100 300 200 --second B 100 320 200 \
+  --first-share 0.1 0.9 --kelvin 250 310 --source 'invented pair'
+fchem meso melt-window --first A 100 300 200 --second B 100 320 200 \
+  --first-share 0.1 0.9 --kelvin 295 310 --source 'invented pair'
+```
+
+At 250 K both feeds start solid. Mixing gains about 20 to 157 J/g across the range. The biggest gain occurs
+near 21.53% A, where the last B crystal melts at 310 K. At 295 K the sign depends on the recipe. An even mix is
+already liquid, while the separate capsules still have 100 J/g to take up. Each row compares the same recipe
+both ways. The liquid amounts and heats use the combined core mass.
+
+The [calculation](../docs/implementation/MELT_WINDOW.md) assumes one ideal liquid and pure crystals. It
+leaves out sensible heat and the shell. Use matched heating scans to check the comparison. A cooling experiment
+and a second heating are needed to find out how much heat comes back.
 
 ### Does a blend stay one phase?
 
@@ -791,9 +1006,12 @@ host math at the existing tolerances. They provide no cross-ISA replay guarantee
 | Chemical, trapped-entanglement and temporary plateau members | `network` with optional entanglement flags | Explicit linear-precursor contour fractions, sourced precursor plateau and junction constraint factor, matching dry-volume and thermal/frequency reference |
 | Random-bond scission and reverse gel | `j0_network -- --scission LOW HIGH`, `network` | Independent cleavage of initially formed A–B bonds; no hydrolysis kinetics inferred |
 | Conversion-dependent glass transition | `cure_tg` | Sourced DiBenedetto endpoint parameters and a declared single-phase applicability domain |
+| Gel and soluble fraction over one recipe’s full assay ranges | `fchem network formed` | Ideal A–B network, fixed dose, optional sol limit and conversion cutoffs |
 | Gel conversion of two ingredients known only by averages | `ambiguity_gel`, `fchem network gel-range` | Every mixture of the declared kinds of molecule with the declared molar-mass and functionality moments; exact bounds, ideal network; one exact group ratio, no water |
 | Whether a mixture stays one phase | `phase_stability`, `migration::{phase_tpd, coexistence}` | Binary or ternary Flory–Huggins feed with declared segment counts and interactions; proves a split or global stability over their ranges, including splits a local spinodal check misses, or refuses `FCHEM-CLM-BOUND-UNPROVEN`; for two components, bounds on both phases and their shares of the volume |
-| Heat that one layer takes up from skin | `touch`, `fchem meso touch` | One layer with melting between two temperatures, constant skin temperature and contact resistance, insulated back; numerical error stated |
+| Water uptake from a humidity step | `fchem polymer uptake` | Late mass rates and optional apparent Fick mutual diffusivity for one fixed film |
+| Mixing two phase-change materials | `fchem meso melt-window` | Equilibrium heat between two temperatures, pure crystals and an ideal liquid, with separate capsules as a control |
+| Heat that one layer takes up from skin | `touch`, `fchem meso touch` | One layer with a melting range, complete heating scan or fixed binary recipe. Constant skin temperature and contact resistance, insulated back and estimated numerical error |
 | Probability that a coated part has failed by a given time | `coating_crossing`, `fchem durability crossing` | From inspected shares or histories; exact value or bounds, first, terminal or lasting failure; no sampling error, no service life |
 | Conductivity, thermal contact and cellular scaling | `thermal`, `foam_thermal`, `j0_thermal` | Each member preserves its declared regime and refuses unsupported extrapolation |
 | Population recharge and chronological memory | `recharge`, `recharge_history`, `j0_recharge` | Nucleation, finite growth, slow tails and prescribed thermal stages; no invented capsule-integrity estimate |

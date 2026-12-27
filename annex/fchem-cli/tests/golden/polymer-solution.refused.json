@@ -1,0 +1,2 @@
+{"args":["polymer","solution","--no-such-flag"],"claim_class":"Refused","blake3":"6ae7e3ee8078e3990b1b8f84a5b75e0401d32f6f32aee91672fb171fae482058"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem polymer solution FILE|- --segment-g-mol MASS --solvent-segments N --polymer-volume PHI --chi LOW[..HIGH] [--locate-limit WIDTH | --phases] --source TEXT","proposed":true,"what":"unknown option --no-such-flag"}}

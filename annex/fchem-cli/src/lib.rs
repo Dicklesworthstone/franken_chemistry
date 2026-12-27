@@ -19,10 +19,13 @@ mod explain;
 mod journey;
 pub mod json;
 pub mod limits;
+mod melt_window;
 mod options;
 mod pack;
 pub mod passport;
+mod polymer;
 mod replay;
+mod retention;
 pub mod robot;
 pub mod score;
 mod screen;
@@ -95,7 +98,7 @@ const GLOBAL_FLAGS: [(&str, &str); 10] = [
     ),
     (
         "--budget-wall-s N",
-        "stop after N seconds and refuse, at most 3600; 60 for structure inspect and 3600 for the others unless given",
+        "stop after N seconds and refuse, at most 3600 (default 60 for structure inspect and polymer inspect, 3600 for the others)",
     ),
     (
         "--seed N",
@@ -135,17 +138,31 @@ fn asks_help(arg: &str) -> bool {
     matches!(arg, "--help" | "-h" | "help")
 }
 
+/// Consume each global flag with its operand, even if that operand looks like a flag.
+fn next_global<'a>(
+    args: &mut impl Iterator<Item = &'a String>,
+) -> Option<(&'a str, Option<&'a str>)> {
+    let arg = args.next()?.as_str();
+    let operand = match arg {
+        "--format" | "--seed" | "--budget-wall-s" | "--out-receipt" => {
+            args.next().map(String::as_str)
+        }
+        _ => None,
+    };
+    Some((arg, operand))
+}
+
 fn globals(args: &[String]) -> Result<Globals, Refused> {
     let mut out = Globals::default();
     let mut args = args.iter();
-    while let Some(arg) = args.next() {
-        let mut value = || {
-            args.next()
+    while let Some((arg, operand)) = next_global(&mut args) {
+        let value = || {
+            operand
                 .ok_or_else(|| Refused::usage(format!("{arg} needs a value"), "Run fchem --help."))
         };
-        match arg.as_str() {
+        match arg {
             "--format" => {
-                out.format = Some(match value()?.as_str() {
+                out.format = Some(match value()? {
                     "json" => Format::Json,
                     "table" => Format::Table,
                     other => {
@@ -176,7 +193,7 @@ fn globals(args: &[String]) -> Result<Globals, Refused> {
             "--help-json" => out.help_json = true,
             "--schema" => out.schema = true,
             "--" => out.rest.extend(args.by_ref().cloned()),
-            _ => out.rest.push(arg.clone()),
+            _ => out.rest.push(arg.to_owned()),
         }
     }
     // `fchem help VERB` and `fchem --help VERB` ask for the same as `fchem VERB --help`.
@@ -226,6 +243,7 @@ pub fn main_entry() -> ExitCode {
         (Err(e), args) => refuse(
             &args.unwrap_or_default(),
             terminal,
+            Instant::now(),
             Refused::resource(
                 "FCHEM-GYM-EXCEEDS-MACHINE-LAW",
                 format!("the thread limit could not be set: {e}"),
@@ -235,18 +253,47 @@ pub fn main_entry() -> ExitCode {
         (Ok(_), Err(_)) => refuse(
             &[],
             terminal,
+            Instant::now(),
             Refused::usage("an argument is not valid UTF-8", "Pass UTF-8 text."),
         ),
-        (Ok(_), Ok(args)) => match words::expand(&args) {
-            Ok(args) => {
-                let _running = watch(&args, terminal, &claimed);
-                run_with(&args, &mut std::io::stdin().lock(), terminal, &claim)
-            }
-            Err(e) => refuse(&args, terminal, e),
-        },
+        (Ok(_), Ok(args)) => run_with_watch(
+            &args,
+            terminal,
+            Instant::now(),
+            &claimed,
+            spawn_watch,
+            |args, started| {
+                let mut input = std::io::stdin().lock();
+                run_since(&args, &mut input, terminal, started, &claim)
+            },
+        ),
     };
     claim();
     ExitCode::from(print(&reply))
+}
+
+/// Expand `--args`, start the wall-limit watch for a recognized executing verb, and only then run `work`.
+fn run_with_watch<S, F>(
+    args: &[String],
+    terminal: bool,
+    started: Instant,
+    claimed: &Arc<AtomicBool>,
+    spawn: S,
+    work: F,
+) -> Reply
+where
+    S: FnOnce(Box<dyn FnOnce() + Send>) -> std::io::Result<()>,
+    F: FnOnce(Arc<[String]>, Instant) -> Reply,
+{
+    let args = match words::expand(args) {
+        Ok(args) => Arc::<[String]>::from(args),
+        Err(e) => return refuse(args, terminal, started, e),
+    };
+    let _running = match watch_with(&args, terminal, started, claimed, spawn) {
+        Ok(running) => running,
+        Err(reply) => return reply,
+    };
+    work(args, started)
 }
 
 /// Print a reply. Returns the exit code.
@@ -258,51 +305,163 @@ fn print(reply: &Reply) -> u8 {
     if printed.is_ok() { reply.exit } else { 1 }
 }
 
+struct WatchPlan {
+    globals: Globals,
+    verb: &'static Verb,
+    wall_s: u64,
+}
+
+impl WatchPlan {
+    fn verb_args(&self) -> &[String] {
+        self.globals
+            .rest
+            .get(self.verb.path.len()..)
+            .unwrap_or_default()
+    }
+}
+
+/// A last `--help` or `-h` asks for the help of the verb, whatever stands before it, `--` included.
+fn is_help_only(verb_args: &[String]) -> bool {
+    matches!(verb_args, [.., last] if matches!(last.as_str(), "--help" | "-h"))
+}
+
+/// The recognized executing verb that `args` will run, if any.
+///
+/// Help, version, schema, `robot-docs`, malformed flags and unknown verbs return without reading inputs or running a
+/// verb, so they need no wall-limit watch.
+fn watch_plan(args: &[String]) -> Option<WatchPlan> {
+    let globals = globals(args).ok()?;
+    if globals.help_json
+        || globals.schema
+        || globals.rest.first().map(String::as_str) == Some("robot-docs")
+    {
+        return None;
+    }
+    let (verb, verb_args) = find(&globals.rest).ok()?;
+    if is_help_only(verb_args) {
+        return None;
+    }
+    let wall_s = globals.wall_s.unwrap_or(verb.wall_s());
+    Some(WatchPlan {
+        globals,
+        verb,
+        wall_s,
+    })
+}
+
+fn spawn_watch(task: Box<dyn FnOnce() + Send>) -> std::io::Result<()> {
+    std::thread::Builder::new().spawn(task)?;
+    Ok(())
+}
+
+fn watch_refusal(
+    args: &[String],
+    plan: &WatchPlan,
+    started: Instant,
+    terminal: bool,
+    refused: Refused,
+) -> Reply {
+    let (record, reply) = finish(
+        args,
+        plan.verb.path,
+        plan.globals.seed,
+        &digest(plan.verb.path, plan.verb_args(), &[], &[], None),
+        None,
+        &plan.verb.explicits,
+        plan.verb.class,
+        &[],
+        plan.verb.shows,
+        Err(refused),
+        started,
+        plan.wall_s,
+        plan.globals.format(terminal),
+    );
+    deliver(
+        plan.globals.out_receipt.as_deref(),
+        args,
+        terminal,
+        started,
+        &record,
+        reply,
+    )
+}
+
+/// A verb that is only a little late returns by itself. `bounded` then refuses it with the digest of its inputs.
+const WATCH_GRACE: Duration = Duration::from_secs(1);
+
+/// Remaining wait before the wall-limit watch fires, counting elapsed time since `started`.
+fn watch_wait(wall: Duration, spent: Duration) -> Duration {
+    wall.saturating_add(WATCH_GRACE).saturating_sub(spent)
+}
+
 /// End the program with a refusal when its verb is still running at the wall limit. The commands do not poll a clock.
 ///
-/// The watch ends when the returned sender is dropped. Whoever sets `claimed` first saves and prints.
-fn watch(args: &[String], terminal: bool, claimed: &Arc<AtomicBool>) -> Option<mpsc::Sender<()>> {
-    /// A verb that is only a little late returns by itself. `bounded` then refuses it with the digest of its inputs.
-    const GRACE: Duration = Duration::from_secs(1);
-    let started = Instant::now();
-    let globals = globals(args).ok()?;
-    let (verb, _) = find(&globals.rest).ok()?;
-    let wall_s = globals.wall_s.unwrap_or(verb.wall_s());
+/// Returns `Ok(None)` when `args` does not execute a verb, `Ok(Some(running))` while the watch is live (dropping
+/// `running` ends it), and `Err(reply)` when the wall limit already elapsed during `--args` expansion or the watch
+/// cannot start, so the caller refuses before reading stdin or running the verb. Whoever sets `claimed` first saves
+/// and prints.
+fn watch_with<S>(
+    args: &Arc<[String]>,
+    terminal: bool,
+    started: Instant,
+    claimed: &Arc<AtomicBool>,
+    spawn: S,
+) -> Result<Option<mpsc::Sender<()>>, Reply>
+where
+    S: FnOnce(Box<dyn FnOnce() + Send>) -> std::io::Result<()>,
+{
+    let Some(plan) = watch_plan(args).map(Arc::new) else {
+        return Ok(None);
+    };
+    let wall = Duration::from_secs(plan.wall_s);
+    if started.elapsed() >= wall {
+        return Err(watch_refusal(
+            args,
+            &plan,
+            started,
+            terminal,
+            too_late(wall),
+        ));
+    }
     let (running, stopped) = mpsc::channel();
-    let (args, claimed) = (args.to_vec(), Arc::clone(claimed));
-    let watching = std::thread::Builder::new().spawn(move || {
-        let waited = stopped.recv_timeout(Duration::from_secs(wall_s) + GRACE);
+    let (args_for_watch, plan_for_watch, claimed) =
+        (Arc::clone(args), Arc::clone(&plan), Arc::clone(claimed));
+    let task: Box<dyn FnOnce() + Send> = Box::new(move || {
+        let wall = Duration::from_secs(plan_for_watch.wall_s);
+        let waited = stopped.recv_timeout(watch_wait(wall, started.elapsed()));
         if waited != Err(RecvTimeoutError::Timeout) || claimed.swap(true, Ordering::SeqCst) {
             return;
         }
-        let verb_args = globals.rest.get(verb.path.len()..).unwrap_or_default();
-        let (record, reply) = finish(
-            &args,
-            verb.path,
-            globals.seed,
-            &digest(verb.path, verb_args, &[], &[], None),
-            None,
-            &verb.explicits,
-            verb.class,
-            &[],
-            verb.shows,
-            Err(too_late(Duration::from_secs(wall_s))),
+        let reply = watch_refusal(
+            &args_for_watch,
+            &plan_for_watch,
             started,
-            wall_s,
-            globals.format(terminal),
-        );
-        let reply = deliver(
-            globals.out_receipt.as_deref(),
-            &args,
             terminal,
-            &record,
-            reply,
+            too_late(wall),
         );
         sources::remove_copies();
         std::process::exit(print(&reply).into());
     });
-    // Without a thread the limit is still checked when the verb returns.
-    watching.ok().map(|_| running)
+    match spawn(task) {
+        Ok(()) => Ok(Some(running)),
+        Err(error) => Err(watch_refusal(
+            args,
+            &plan,
+            started,
+            terminal,
+            watch_unavailable(&error),
+        )),
+    }
+}
+
+const WATCH_UNAVAILABLE: &str = "the wall-limit watch could not start";
+
+fn watch_unavailable(error: &std::io::Error) -> Refused {
+    Refused::resource(
+        "FCHEM-WK-BUDGET",
+        format!("{WATCH_UNAVAILABLE}: {error}"),
+        "Free thread capacity and run the command again.",
+    )
 }
 
 /// How the refusal of a run that reached its wall limit starts.
@@ -321,6 +480,7 @@ fn deliver(
     path: Option<&Path>,
     args: &[String],
     terminal: bool,
+    started: Instant,
     record: &str,
     reply: Reply,
 ) -> Reply {
@@ -328,6 +488,7 @@ fn deliver(
         Some((path, Err(e))) => refuse(
             args,
             terminal,
+            started,
             Refused::usage(
                 format!("the result was not saved to {}: {e}", path.display()),
                 "Name a new file in a directory you can write to. Existing files are never replaced.",
@@ -338,11 +499,18 @@ fn deliver(
 }
 
 /// A refusal before any verb ran.
-fn refuse(args: &[String], terminal: bool, refused: Refused) -> Reply {
-    // Honour --format and --json even when another argument is wrong.
-    let asked = args.windows(2).find(|w| w[0] == "--format").map(|w| &w[1]);
-    let table = asked.map_or(terminal, |format| format == "table")
-        && !args.iter().any(|arg| arg == "--json");
+fn refuse(args: &[String], terminal: bool, started: Instant, refused: Refused) -> Reply {
+    // Even after a malformed option, honour the last valid format before `--`.
+    let mut words = words::for_refusal(args);
+    let mut table = terminal;
+    while let Some((arg, operand)) = next_global(&mut words) {
+        match (arg, operand) {
+            ("--", _) => break,
+            ("--format", Some("table")) => table = true,
+            ("--json", _) | ("--format", Some("json")) => table = false,
+            _ => {}
+        }
+    }
     finish(
         args,
         &[],
@@ -354,7 +522,7 @@ fn refuse(args: &[String], terminal: bool, refused: Refused) -> Reply {
         &[],
         &[],
         Err(refused),
-        Instant::now(),
+        started,
         MAX_WALL_S,
         if table { Format::Table } else { Format::Json },
     )
@@ -363,18 +531,27 @@ fn refuse(args: &[String], terminal: bool, refused: Refused) -> Reply {
 
 /// Run one command line.
 pub fn run(args: &[String], stdin: &mut dyn Read, terminal: bool) -> Reply {
+    run_at(args, stdin, terminal, Instant::now())
+}
+
+fn run_at(args: &[String], stdin: &mut dyn Read, terminal: bool, started: Instant) -> Reply {
     match words::expand(args) {
-        Ok(args) => run_with(&args, stdin, terminal, &|| {}),
-        Err(e) => refuse(args, terminal, e),
+        Ok(args) => run_since(&args, stdin, terminal, started, &|| {}),
+        Err(e) => refuse(args, terminal, started, e),
     }
 }
 
 /// `claim` is called before the result is saved. It does not return if the refusal of the wall limit is already on its way.
-fn run_with(args: &[String], stdin: &mut dyn Read, terminal: bool, claim: &dyn Fn()) -> Reply {
-    let started = Instant::now();
+fn run_since(
+    args: &[String],
+    stdin: &mut dyn Read,
+    terminal: bool,
+    started: Instant,
+    claim: &dyn Fn(),
+) -> Reply {
     let globals = match globals(args) {
         Ok(globals) => globals,
-        Err(e) => return refuse(args, terminal, e),
+        Err(e) => return refuse(args, terminal, started, e),
     };
     let plain = |stdout: String| Reply { stdout, exit: 0 };
     let rest = &globals.rest;
@@ -405,12 +582,13 @@ fn run_with(args: &[String], stdin: &mut dyn Read, terminal: bool, claim: &dyn F
             (_, Ok((_, [extra, ..]))) => refuse(
                 args,
                 terminal,
+                started,
                 Refused::usage(
                     format!("robot-docs takes one verb, not also {extra:?}"),
                     "Run fchem robot-docs, or fchem robot-docs VERB.",
                 ),
             ),
-            (_, Err(group)) => refuse(args, terminal, not_a_verb(named, &group)),
+            (_, Err(group)) => refuse(args, terminal, started, not_a_verb(named, &group)),
         };
     }
     if let [first, words @ ..] = &rest[..]
@@ -427,7 +605,7 @@ fn run_with(args: &[String], stdin: &mut dyn Read, terminal: bool, claim: &dyn F
         } else {
             draft::text(words)
         };
-        return text.map_or_else(|e| refuse(args, terminal, e), plain);
+        return text.map_or_else(|e| refuse(args, terminal, started, e), plain);
     }
     let (verb, verb_args) = match find(rest) {
         Ok(found) => found,
@@ -437,7 +615,7 @@ fn run_with(args: &[String], stdin: &mut dyn Read, terminal: bool, claim: &dyn F
             {
                 return plain(help_for(&group));
             }
-            return refuse(args, terminal, not_a_verb(rest, &group));
+            return refuse(args, terminal, started, not_a_verb(rest, &group));
         }
     };
     if globals.schema {
@@ -452,6 +630,7 @@ fn run_with(args: &[String], stdin: &mut dyn Read, terminal: bool, claim: &dyn F
         globals.out_receipt.as_deref(),
         args,
         terminal,
+        started,
         &record,
         reply,
     )
@@ -477,7 +656,7 @@ fn answer_within(rest: &[String]) -> Result<String, Refused> {
     Ok(answered.0)
 }
 
-/// Run one verb, and return its JSON record and what to print. `inside`: this is already within [`bounded`].
+/// Run one verb and return its JSON record and what to print. A replay already runs within [`bounded`].
 #[allow(clippy::too_many_arguments)]
 fn answer(
     args: &[String],
@@ -487,36 +666,50 @@ fn answer(
     stdin: &mut dyn Read,
     format: Format,
     started: Instant,
-    inside: bool,
+    replaying: bool,
 ) -> (String, Reply) {
     let wall_s = globals.wall_s.unwrap_or(verb.wall_s());
     // A last `--help` asks for the help of the verb, whatever stands before it, `--` included. No verb takes such a value.
-    let help_only = matches!(verb_args, [.., last] if matches!(last.as_str(), "--help" | "-h"));
+    let help_only = is_help_only(verb_args);
     let [mut inputs, mut canonical] = [String::new(), String::new()];
     let outcome = if help_only {
         inputs = digest(verb.path, verb_args, &[], &[], None);
         Ok(verb_help(verb))
     } else {
-        Sources::read(verb, verb_args, stdin).and_then(|sources| {
-            let files = sources.parts(verb_args);
-            let sorted = digest(
-                verb.path,
-                verb_args,
-                &files,
-                verb.stamp.unordered,
-                verb.set_from(),
-            );
-            inputs = digest(verb.path, verb_args, &files, &[], None);
-            canonical = sources.with_corpus(&sorted, &verb.stamp);
-            let wall = Duration::from_secs(wall_s);
-            let work = || commands::answer(verb, verb_args, &sources);
-            let outcome = if inside {
-                work()
-            } else {
-                bounded(wall, started.elapsed(), &inputs, work)
-            };
-            sources.as_given(outcome)
-        })
+        let wall = Duration::from_secs(wall_s);
+        if !replaying && started.elapsed() >= wall {
+            Err(too_late(wall))
+        } else {
+            Sources::read(verb, verb_args, stdin)
+                .map_err(|refused| {
+                    // Reading the inputs counts towards the wall limit even when reading fails.
+                    if !replaying && started.elapsed() >= wall {
+                        too_late(wall)
+                    } else {
+                        refused
+                    }
+                })
+                .and_then(|mut sources| {
+                    sources.replaying = replaying;
+                    let files = sources.parts(verb_args);
+                    let sorted = digest(
+                        verb.path,
+                        verb_args,
+                        &files,
+                        verb.stamp.unordered,
+                        verb.set_from(),
+                    );
+                    inputs = digest(verb.path, verb_args, &files, &[], None);
+                    canonical = sources.with_corpus(&sorted, &verb.stamp);
+                    let work = || commands::answer(verb, verb_args, &sources);
+                    let outcome = if replaying {
+                        work()
+                    } else {
+                        bounded(wall, started.elapsed(), &inputs, work)
+                    };
+                    sources.as_given(outcome)
+                })
+        }
     };
     if inputs.is_empty() {
         // An input could not be read, so only the arguments identify the run.
@@ -750,7 +943,9 @@ fn canonical_order(
     while at < args.len() {
         let taken = unordered.iter().find(|(flag, _)| *flag == args[at]);
         let end = taken.map_or(at + 1, |(_, values)| (at + 1 + values).min(args.len()));
-        if taken.is_some() || set.is_some_and(|set| at >= set) {
+        // Count positional arguments only. A leading flag must not turn
+        // the schedule of a tack panel into an unordered trace.
+        if taken.is_some() || set.is_some_and(|set| fixed.len() >= set) {
             options.push(at..end);
         } else {
             fixed.push(at);
@@ -937,4 +1132,638 @@ fn help_json() -> String {
         later.join(","),
         flags.join(",")
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::AtomicUsize;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    struct PanicReader;
+
+    impl Read for PanicReader {
+        fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+            panic!("stdin must not be read when the watch fails to start");
+        }
+    }
+
+    fn words(list: &[&str]) -> Vec<String> {
+        list.iter().map(|&word| word.to_owned()).collect()
+    }
+
+    fn require_verb(rest: &[String]) -> (&'static Verb, &[String]) {
+        find(rest).unwrap_or_else(|_| panic!("expected a registered verb for {rest:?}"))
+    }
+
+    fn fail_spawn(
+        spawns: Arc<AtomicUsize>,
+    ) -> impl FnOnce(Box<dyn FnOnce() + Send>) -> std::io::Result<()> {
+        move |_task| {
+            spawns.fetch_add(1, Ordering::SeqCst);
+            Err(std::io::Error::new(
+                std::io::ErrorKind::WouldBlock,
+                "simulated thread limit",
+            ))
+        }
+    }
+
+    #[test]
+    fn refusal_format_obeys_option_boundaries_and_precedence() {
+        for (tail, terminal, json) in [
+            ("-- --format table", false, true),
+            ("-- --json", true, false),
+            ("--format table -- --json", false, false),
+            ("--format table --format json", false, true),
+            ("--format json --format table", true, false),
+            ("--json --format table", false, false),
+            ("--format table --json", true, true),
+            ("--seed bad --format table", false, false),
+            ("--budget-wall-s --format table", false, true),
+            ("--out-receipt --json", true, false),
+            ("--out-receipt -- --format table", false, false),
+        ] {
+            let mut args = words(&["no-such-verb"]);
+            args.extend(tail.split_whitespace().map(str::to_owned));
+            let reply = run(&args, &mut PanicReader, terminal);
+            assert_eq!(reply.exit, 1, "{tail}: {}", reply.stdout);
+            if json {
+                let env = Value::parse(reply.stdout.trim_end()).unwrap();
+                assert_eq!(
+                    env.get("claim_class").and_then(Value::as_str),
+                    Some("Refused"),
+                    "{tail}"
+                );
+            } else {
+                assert!(
+                    reply.stdout.starts_with("fchem\nRefused"),
+                    "{tail}: {}",
+                    reply.stdout
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn args_file_names_are_opaque_even_when_expansion_fails() {
+        // No actual path is opened while rendering an expansion error.
+        for flags in [
+            "--format json --out-receipt --args --format table",
+            "--args --format table",
+            "--format table --args -- --json",
+        ] {
+            let args: Vec<_> = flags.split_whitespace().map(str::to_owned).collect();
+            let reply = refuse(
+                &args,
+                false,
+                Instant::now(),
+                Refused::usage("missing file", "check the path"),
+            );
+            assert!(
+                Value::parse(reply.stdout.trim_end()).is_ok(),
+                "{flags}: {}",
+                reply.stdout
+            );
+        }
+        // Expansion stopped at the literal `--`, which is also a receipt name.
+        let parsed = globals(&words(&["--out-receipt", "--", "--args", "foo"])).unwrap();
+        assert_eq!(parsed.rest, ["--args", "foo"]);
+    }
+
+    #[test]
+    fn watch_spawn_failure_refuses_before_stdin_and_honors_receipt() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let receipt =
+            std::env::temp_dir().join(format!("fchem-watch-{}-{stamp}.json", std::process::id()));
+        let args = words(&[
+            "formulate",
+            "recipe",
+            "-",
+            "--budget-wall-s",
+            "1",
+            "--out-receipt",
+            receipt.to_str().unwrap(),
+        ]);
+        let (spawns, ran_work, claimed) = (
+            Arc::new(AtomicUsize::new(0)),
+            Cell::new(false),
+            Arc::new(AtomicBool::new(false)),
+        );
+        let reply = run_with_watch(
+            &args,
+            false,
+            Instant::now(),
+            &claimed,
+            fail_spawn(Arc::clone(&spawns)),
+            |expanded, started| {
+                ran_work.set(true);
+                run_since(&expanded, &mut PanicReader, false, started, &|| {})
+            },
+        );
+        assert_eq!((spawns.load(Ordering::SeqCst), ran_work.get()), (1, false));
+        assert_eq!(reply.exit, 3, "{}", reply.stdout);
+        let env = Value::parse(reply.stdout.trim_end()).unwrap();
+        assert_eq!(
+            env.get("claim_class").and_then(Value::as_str),
+            Some("Refused")
+        );
+        assert_eq!(env.get("admitted"), Some(&Value::Bool(false)));
+        assert_eq!(
+            env.at("budget_used.limit_wall_s"),
+            Some(&Value::Number("1".to_owned()))
+        );
+        assert_eq!(
+            env.at("refusal.code").and_then(Value::as_str),
+            Some("FCHEM-WK-BUDGET")
+        );
+        assert!(
+            env.at("refusal.what")
+                .and_then(Value::as_str)
+                .is_some_and(|w| w.contains("wall-limit watch could not start"))
+        );
+        let saved = String::from_utf8(sources::read_file(&receipt).unwrap()).unwrap();
+        assert_eq!(saved, reply.stdout);
+
+        // No input was read. Replay must not say stdin was consumed or a file changed.
+        let replay = run(
+            &words(&["replay", receipt.to_str().unwrap()]),
+            &mut PanicReader,
+            false,
+        );
+        let result = Value::parse(replay.stdout.trim_end()).unwrap();
+        assert_eq!(replay.exit, 2, "{}", replay.stdout);
+        assert_eq!(
+            result.at("refusal.code").and_then(Value::as_str),
+            Some("FCHEM-GYM-REPLAY-INCOMPLETE")
+        );
+        assert!(
+            result
+                .at("refusal.what")
+                .and_then(Value::as_str)
+                .unwrap()
+                .contains("never started")
+        );
+
+        // Existing --out-receipt path is never overwritten on spawn failure.
+        let again = run_with_watch(
+            &args,
+            false,
+            Instant::now(),
+            &claimed,
+            fail_spawn(spawns),
+            |expanded, started| run_since(&expanded, &mut PanicReader, false, started, &|| {}),
+        );
+        assert_eq!(again.exit, 1, "{}", again.stdout);
+        assert_eq!(
+            Value::parse(again.stdout.trim_end())
+                .unwrap()
+                .at("refusal.code")
+                .and_then(Value::as_str),
+            Some("FCHEM-IO-SCHEMA-INVALID")
+        );
+        assert_eq!(
+            String::from_utf8(sources::read_file(&receipt).unwrap()).unwrap(),
+            saved
+        );
+    }
+
+    #[test]
+    fn help_and_usage_bypass_watch_while_guarded_verb_runs() {
+        let (spawns, claimed) = (
+            Arc::new(AtomicUsize::new(0)),
+            Arc::new(AtomicBool::new(false)),
+        );
+        for list in [
+            &["--help"][..],
+            &["--help-json", "formulate", "recipe", "-"][..],
+            &["--version"][..],
+            &["formulate", "recipe", "--schema"][..],
+            &["formulate", "recipe", "-", "--help"][..],
+            &["robot-docs", "formula", "parse"][..],
+        ] {
+            let reply = run_with_watch(
+                &words(list),
+                false,
+                Instant::now(),
+                &claimed,
+                fail_spawn(Arc::clone(&spawns)),
+                |expanded, started| run_since(&expanded, &mut PanicReader, false, started, &|| {}),
+            );
+            assert_eq!(reply.exit, 0, "{list:?}: {}", reply.stdout);
+        }
+        for (list, exit, code) in [
+            (&[][..], 1, "FCHEM-IO-SCHEMA-INVALID"),
+            (
+                &["--format", "bogus", "formulate", "recipe", "-"][..],
+                1,
+                "FCHEM-IO-SCHEMA-INVALID",
+            ),
+            (
+                &["formulate", "recipe", "-", "--budget-wall-s", "4000"][..],
+                3,
+                "FCHEM-GYM-EXCEEDS-MACHINE-LAW",
+            ),
+        ] {
+            let reply = run_with_watch(
+                &words(list),
+                false,
+                Instant::now(),
+                &claimed,
+                fail_spawn(Arc::clone(&spawns)),
+                |expanded, started| run_since(&expanded, &mut PanicReader, false, started, &|| {}),
+            );
+            assert_eq!(reply.exit, exit, "{list:?}: {}", reply.stdout);
+            assert_eq!(
+                Value::parse(reply.stdout.trim_end())
+                    .unwrap()
+                    .at("refusal.code")
+                    .and_then(Value::as_str),
+                Some(code)
+            );
+        }
+        assert_eq!(spawns.load(Ordering::SeqCst), 0);
+
+        let reply = run_with_watch(
+            &words(&["formula", "parse", "H2O"]),
+            false,
+            Instant::now(),
+            &claimed,
+            spawn_watch,
+            |expanded, started| {
+                run_since(&expanded, &mut PanicReader, false, started, &|| {
+                    assert!(!claimed.swap(true, Ordering::SeqCst))
+                })
+            },
+        );
+        assert_eq!(reply.exit, 0, "{}", reply.stdout);
+        assert!(claimed.load(Ordering::SeqCst));
+        assert_eq!(
+            Value::parse(reply.stdout.trim_end())
+                .unwrap()
+                .at("payload.canonical")
+                .and_then(Value::as_str),
+            Some("H2O")
+        );
+    }
+
+    #[test]
+    fn failed_read_past_wall_limit_refuses_budget_unless_replaying() {
+        struct SlowFail {
+            delay: Duration,
+        }
+
+        impl Read for SlowFail {
+            fn read(&mut self, _buf: &mut [u8]) -> std::io::Result<usize> {
+                let wait = std::mem::take(&mut self.delay);
+                if !wait.is_zero() {
+                    std::thread::sleep(wait);
+                }
+                Err(std::io::Error::new(
+                    std::io::ErrorKind::BrokenPipe,
+                    "simulated read failure",
+                ))
+            }
+        }
+
+        let raw = words(&["formulate", "recipe", "-", "--budget-wall-s", "1"]);
+        let parsed = globals(&raw).unwrap();
+        let (verb, verb_args) = require_verb(&parsed.rest);
+        let expected_digest = digest(verb.path, verb_args, &[], &[], None);
+
+        let started = Instant::now();
+        let (_, late) = answer(
+            &raw,
+            &parsed,
+            verb,
+            verb_args,
+            &mut SlowFail {
+                delay: Duration::from_millis(1100),
+            },
+            Format::Json,
+            started,
+            false,
+        );
+        assert_eq!(late.exit, 3, "{}", late.stdout);
+        let late_env = Value::parse(late.stdout.trim_end()).unwrap();
+        assert_eq!(
+            late_env.at("refusal.code").and_then(Value::as_str),
+            Some("FCHEM-WK-BUDGET")
+        );
+        assert!(
+            late_env
+                .at("refusal.what")
+                .and_then(Value::as_str)
+                .is_some_and(|w| w.starts_with(TOO_LATE)),
+            "{}",
+            late.stdout
+        );
+        assert_eq!(
+            late_env.get("inputs_blake3").and_then(Value::as_str),
+            Some(expected_digest.as_str())
+        );
+
+        // Replaying leaves wall-limit enforcement to the outer bounded region.
+        let (_, replaying) = answer(
+            &raw,
+            &parsed,
+            verb,
+            verb_args,
+            &mut SlowFail {
+                delay: Duration::ZERO,
+            },
+            Format::Json,
+            started,
+            true,
+        );
+        assert_eq!(replaying.exit, 1, "{}", replaying.stdout);
+        let replay_env = Value::parse(replaying.stdout.trim_end()).unwrap();
+        assert_eq!(
+            replay_env.at("refusal.code").and_then(Value::as_str),
+            Some("FCHEM-IO-SCHEMA-INVALID")
+        );
+        assert!(
+            replay_env
+                .at("refusal.what")
+                .and_then(Value::as_str)
+                .is_some_and(|w| w.contains("simulated read failure")),
+            "{}",
+            replaying.stdout
+        );
+        assert_eq!(
+            replay_env.get("inputs_blake3").and_then(Value::as_str),
+            Some(expected_digest.as_str())
+        );
+
+        // Help-only never reads inputs and never trips the wall limit.
+        let help_raw = words(&["formulate", "recipe", "-", "--help", "--budget-wall-s", "1"]);
+        let help_parsed = globals(&help_raw).unwrap();
+        let (help_verb, help_args) = require_verb(&help_parsed.rest);
+        let (_, help) = answer(
+            &help_raw,
+            &help_parsed,
+            help_verb,
+            help_args,
+            &mut PanicReader,
+            Format::Json,
+            started,
+            false,
+        );
+        assert_eq!(help.exit, 0, "{}", help.stdout);
+        let help_env = Value::parse(help.stdout.trim_end()).unwrap();
+        assert_eq!(
+            help_env.get("claim_class").and_then(Value::as_str),
+            Some("NoClaim")
+        );
+    }
+
+    #[test]
+    fn args_expansion_elapsed_time_counts_on_cli_and_library_paths() {
+        let stamp = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let temp = |name: &str| {
+            std::env::temp_dir().join(format!("fchem-args-{name}-{}-{stamp}", std::process::id()))
+        };
+        let write_file = |name: &str, body: &str| -> String {
+            let path = temp(name);
+            std::fs::write(&path, body).unwrap();
+            path.to_str().unwrap().to_owned()
+        };
+        let ago = |ms: u64| {
+            Instant::now()
+                .checked_sub(Duration::from_millis(ms))
+                .expect("monotonic clock supports test offset")
+        };
+        let wall_ms = |env: &Value| -> u128 {
+            let Some(Value::Number(text)) = env.at("budget_used.wall_ms") else {
+                panic!("missing wall_ms: {}", env.to_json());
+            };
+            text.parse().unwrap()
+        };
+
+        assert_eq!(
+            watch_wait(Duration::from_secs(1), Duration::from_millis(600)),
+            Duration::from_millis(1400)
+        );
+        assert_eq!(
+            watch_wait(Duration::from_secs(1), Duration::from_millis(2500)),
+            Duration::ZERO
+        );
+
+        let claimed = Arc::new(AtomicBool::new(false));
+        let spawns = Arc::new(AtomicUsize::new(0));
+        let ran_work = Cell::new(false);
+        let run_cli =
+            |args: &[String], started: Instant, spawns: &Arc<AtomicUsize>, allow_watch: bool| {
+                let spawns = Arc::clone(spawns);
+                run_with_watch(
+                    args,
+                    false,
+                    started,
+                    &claimed,
+                    move |task| {
+                        spawns.fetch_add(1, Ordering::SeqCst);
+                        if allow_watch {
+                            drop(task);
+                            Ok(())
+                        } else {
+                            Err(std::io::Error::new(
+                                std::io::ErrorKind::WouldBlock,
+                                "unexpected watch spawn",
+                            ))
+                        }
+                    },
+                    |expanded, started| {
+                        ran_work.set(true);
+                        run_since(&expanded, &mut PanicReader, false, started, &|| {})
+                    },
+                )
+            };
+
+        // 1. Over-limit expansion on CLI and library paths refuses exit 3 without watch or stdin.
+        let recipe_args = write_file("recipe.args", "formulate recipe - --budget-wall-s 1\n");
+        let recipe_cli = words(&["--args", &recipe_args]);
+        let expected_digest = digest(&["formulate", "recipe"], &["-".to_owned()], &[], &[], None);
+        let cli_late = run_cli(&recipe_cli, ago(1100), &spawns, false);
+        assert_eq!((spawns.load(Ordering::SeqCst), ran_work.get()), (0, false));
+        let lib_late = run_at(&recipe_cli, &mut PanicReader, false, ago(1100));
+        for (label, reply) in [("cli-late", cli_late), ("lib-late", lib_late)] {
+            assert_eq!(reply.exit, 3, "{label}: {}", reply.stdout);
+            let env = Value::parse(reply.stdout.trim_end()).unwrap();
+            assert_eq!(
+                env.at("refusal.code").and_then(Value::as_str),
+                Some("FCHEM-WK-BUDGET")
+            );
+            assert!(
+                env.at("refusal.what")
+                    .and_then(Value::as_str)
+                    .is_some_and(|w| w.starts_with(TOO_LATE))
+            );
+            assert_eq!(
+                env.get("inputs_blake3").and_then(Value::as_str),
+                Some(expected_digest.as_str())
+            );
+            assert_eq!(env.get("passport"), Some(&Value::Null));
+            assert!(wall_ms(&env) >= 1100, "{label}: {}", reply.stdout);
+        }
+
+        // 2. Honest control: under-limit expansion (500 ms < 2 s) executes and charges elapsed time.
+        let parse_args = write_file("parse.args", "formula parse H2O --budget-wall-s 2\n");
+        let parse_cli = words(&["--args", &parse_args]);
+        let ok_spawns = Arc::new(AtomicUsize::new(0));
+        for (label, reply) in [
+            ("cli-ok", run_cli(&parse_cli, ago(500), &ok_spawns, true)),
+            (
+                "lib-ok",
+                run_at(&parse_cli, &mut PanicReader, false, ago(500)),
+            ),
+        ] {
+            assert_eq!(reply.exit, 0, "{label}: {}", reply.stdout);
+            let env = Value::parse(reply.stdout.trim_end()).unwrap();
+            assert_eq!(
+                env.at("payload.canonical").and_then(Value::as_str),
+                Some("H2O")
+            );
+            assert!(wall_ms(&env) >= 500, "{label}: {}", reply.stdout);
+        }
+        assert_eq!(ok_spawns.load(Ordering::SeqCst), 1);
+
+        // 3. Help and usage errors are preserved even when started > wall ago.
+        for (name, body, expected_exit, expected_what) in [
+            (
+                "verb-help.args",
+                "formulate recipe - --help --budget-wall-s 1\n",
+                0,
+                None,
+            ),
+            ("top-help.args", "--help --budget-wall-s 1\n", 0, None),
+            (
+                "unknown.args",
+                "no-such-verb --budget-wall-s 1\n",
+                1,
+                Some("is not a verb"),
+            ),
+            (
+                "open.args",
+                "formula parse ? --budget-wall-s 1\n",
+                1,
+                Some("open place"),
+            ),
+        ] {
+            let file = write_file(name, body);
+            let cli = words(&["--args", &file]);
+            for reply in [
+                run_cli(&cli, ago(1100), &spawns, false),
+                run_at(&cli, &mut PanicReader, false, ago(1100)),
+            ] {
+                assert_eq!(reply.exit, expected_exit, "{name}: {}", reply.stdout);
+                if let Some(part) = expected_what {
+                    let env = Value::parse(reply.stdout.trim_end()).unwrap();
+                    assert_eq!(
+                        env.at("refusal.code").and_then(Value::as_str),
+                        Some("FCHEM-IO-SCHEMA-INVALID")
+                    );
+                    assert!(
+                        env.at("refusal.what")
+                            .and_then(Value::as_str)
+                            .is_some_and(|w| w.contains(part))
+                    );
+                    assert!(wall_ms(&env) >= 1100, "{name}: {}", reply.stdout);
+                }
+            }
+        }
+        assert_eq!(spawns.load(Ordering::SeqCst), 0);
+
+        // 4. Replay and --out-receipt: outer expansion counts, timed-out receipt saves and replays
+        // as incomplete, and inner replay stays governed by the outer limit.
+        let good_receipt = temp("good.json").to_str().unwrap().to_owned();
+        assert_eq!(
+            run(
+                &words(&["formula", "parse", "H2O", "--out-receipt", &good_receipt]),
+                &mut PanicReader,
+                false,
+            )
+            .exit,
+            0
+        );
+        let replay_args = write_file(
+            "replay.args",
+            &format!("replay \"{good_receipt}\" --budget-wall-s 2\n"),
+        );
+        let replay_cli = words(&["--args", &replay_args]);
+        let replay_spawns = Arc::new(AtomicUsize::new(0));
+        for reply in [
+            run_cli(&replay_cli, ago(500), &replay_spawns, true),
+            run_at(&replay_cli, &mut PanicReader, false, ago(500)),
+        ] {
+            assert_eq!(reply.exit, 0, "{}", reply.stdout);
+            let env = Value::parse(reply.stdout.trim_end()).unwrap();
+            assert_eq!(env.at("payload.same"), Some(&Value::Bool(true)));
+            assert!(wall_ms(&env) >= 500, "{}", reply.stdout);
+        }
+        assert_eq!(replay_spawns.load(Ordering::SeqCst), 1);
+        for reply in [
+            run_cli(&replay_cli, ago(2100), &spawns, false),
+            run_at(&replay_cli, &mut PanicReader, false, ago(2100)),
+        ] {
+            assert_eq!(reply.exit, 3, "{}", reply.stdout);
+            let env = Value::parse(reply.stdout.trim_end()).unwrap();
+            assert_eq!(
+                env.at("refusal.code").and_then(Value::as_str),
+                Some("FCHEM-WK-BUDGET")
+            );
+            assert!(wall_ms(&env) >= 2100, "{}", reply.stdout);
+        }
+
+        let late_receipt = temp("late.json");
+        let late_receipt_str = late_receipt.to_str().unwrap().to_owned();
+        let saved_late = run_cli(
+            &words(&["--args", &parse_args, "--out-receipt", &late_receipt_str]),
+            ago(2100),
+            &spawns,
+            false,
+        );
+        assert_eq!(saved_late.exit, 3, "{}", saved_late.stdout);
+        assert_eq!(
+            String::from_utf8(sources::read_file(&late_receipt).unwrap()).unwrap(),
+            saved_late.stdout
+        );
+        let replayed_late = run(
+            &words(&["replay", &late_receipt_str]),
+            &mut PanicReader,
+            false,
+        );
+        assert_eq!(replayed_late.exit, 2, "{}", replayed_late.stdout);
+        let replayed_env = Value::parse(replayed_late.stdout.trim_end()).unwrap();
+        assert_eq!(
+            replayed_env.at("refusal.code").and_then(Value::as_str),
+            Some("FCHEM-GYM-REPLAY-INCOMPLETE")
+        );
+        assert!(
+            replayed_env
+                .at("refusal.what")
+                .and_then(Value::as_str)
+                .is_some_and(|w| w.contains("time limit"))
+        );
+        assert_eq!(spawns.load(Ordering::SeqCst), 0);
+
+        let raw_parse = words(&["formula", "parse", "H2O", "--budget-wall-s", "1"]);
+        let parsed = globals(&raw_parse).unwrap();
+        let (verb, verb_args) = require_verb(&parsed.rest);
+        let (_, inner) = answer(
+            &raw_parse,
+            &parsed,
+            verb,
+            verb_args,
+            &mut PanicReader,
+            Format::Json,
+            ago(1100),
+            true,
+        );
+        assert_eq!(inner.exit, 0, "{}", inner.stdout);
+    }
 }

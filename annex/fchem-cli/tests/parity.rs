@@ -71,6 +71,7 @@ fn original(path: &[&str], args: &[String]) -> Option<(String, u8)> {
         ["network", "cure-tg"] => original!(cure_tg::execute(args)),
         ["network", "gel-range"] => original!(ambiguity_gel::execute(args)),
         ["meso", "thermal"] => original!(thermal::execute(args)),
+        ["meso", "dsc"] => original!(fchem_rung_meso::cli::dsc::execute(args)),
         ["meso", "foam"] => original!(foam::execute(args)),
         ["meso", "foam-thermal"] => original!(j0_thermal::execute(&rest())),
         ["meso", "recharge"] => original!(recharge::execute(args)),
@@ -87,11 +88,16 @@ fn original(path: &[&str], args: &[String]) -> Option<(String, u8)> {
         ["migrate", "film"] => original!(migrant_film::execute(args)),
         // These call library functions directly. There is no older command with the same record.
         // `tests/journey.rs` compares journeys with what `xtask` recorded.
-        ["catalog" | "journey" | "pack" | "structure" | "tack", _]
+        [
+            "catalog" | "journey" | "pack" | "polymer" | "structure" | "tack",
+            _,
+        ]
         | ["formulate", "limits"]
+        | ["network", "formed"]
+        | ["durability", "retention"]
         | ["explain" | "replay" | "score"]
         | [_, "crossing" | "melting" | "screen"]
-        | ["meso", "touch"]
+        | ["meso", "melt-window" | "touch"]
         | ["compare", _]
         | ["decide", ..] => {
             return None;
@@ -143,7 +149,7 @@ fn payloads_are_the_original_records() {
         assert!(same, "{:?}: {printed}", verb.path);
         compared += 1;
     }
-    assert_eq!(compared, 22);
+    assert_eq!(compared, 23);
 }
 
 #[test]
