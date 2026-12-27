@@ -160,6 +160,61 @@ test("restored documents and settings cannot download an earlier batch or run a 
       expect(await at("#form-status").innerText()).toContain("FCHEM-");
       await at("[data-case=example]").click();
       await at("#copy").waitFor();
+      if (!index) {
+        const dutyRaw = await at("#duty-raw").textContent();
+        expect(dutyRaw).toBeTruthy();
+        await pageShow();
+        expect(await at("#duty-result").isVisible()).toBe(true);
+        expect(await at("#duty-save").isDisabled()).toBe(false);
+        expect(await at("#duty-raw").textContent()).toBe(dutyRaw);
+        for (const field of ['input[name="d6"]', "#duty-step", "#duty-points"]) {
+          await at('[data-duty="base"]').click();
+          expect(await at("#duty-result").isVisible()).toBe(true);
+          expect(await at("#duty-save").isDisabled()).toBe(false);
+          await restore(field);
+          await pageShow();
+          expect(await at("#duty-result").isVisible()).toBe(false);
+          expect(await at("#duty-save").isVisible()).toBe(false);
+          expect(await at("#duty-save").isDisabled()).toBe(true);
+          expect(await at("#duty-raw").textContent()).toBe("");
+          expect(await at("#duty-state").innerText()).toContain("Inputs changed");
+        }
+      } else {
+        const coatingValues = [
+          "illustrative", "illustrative coating batch A", "illustrative common balance",
+          "0.99 .. 1.01", "-0.01..0.01", "0.05", "41.4..41.6", "69.9..70.1", "39.9..40.1", "9.9..10.1", "0.06",
+          "0", "assume no additional moisture", "assume no active sites", "assume no active sites",
+        ];
+        expect(await at("#recipe").inputValue()).not.toMatch(/invalid restored value|# restored/);
+        expect(await at("#record").inputValue()).not.toContain("invalid restored value");
+        expect(await at('[data-field="1"]').inputValue()).not.toContain("invalid restored value");
+        await at("#prepare").click();
+        await at("#entry summary").click();
+        await at("#entry-field-0").selectOption(coatingValues[0]!);
+        for (let i = 1; i < coatingValues.length; i++) await at(`#entry-field-${i}`).fill(coatingValues[i]!);
+        await at("#check-entry").click();
+        expect(await at("#save-entry").isVisible()).toBe(true);
+        expect(await at("#entry-status").getAttribute("data-outcome")).toBe("fits");
+        const entryStatus = await at("#entry-status").textContent();
+        await pageShow();
+        expect(await at("#save-entry").isVisible()).toBe(true);
+        expect(await at("#entry-status").getAttribute("data-outcome")).toBe("fits");
+        expect(await at("#entry-status").textContent()).toBe(entryStatus);
+        await restore("#entry-field-5");
+        await pageShow();
+        expect(await at("#save-entry").isVisible()).toBe(false);
+        expect(await at("#entry-status").getAttribute("data-outcome")).toBeNull();
+        expect(await at("#entry-status").innerText()).toContain("Readings changed");
+        await at("#entry-field-5").evaluate(el => { (el as HTMLInputElement).value = "0.055"; });
+        await at("#prepare").click();
+        expect(await at("#blank").isVisible()).toBe(false);
+        await at("#prepare").click();
+        await at("#entry summary").click();
+        expect(await at("#entry-field-5").inputValue()).toBe("0.055");
+        expect(await at("#save-entry").isVisible()).toBe(false);
+        expect(await at("#entry-status").getAttribute("data-outcome")).toBeNull();
+        expect(await at("#copy").isVisible()).toBe(true);
+      }
       expect(downloads).toEqual([]);
       const saved = page.waitForEvent("download");
       await at("#copy").click();

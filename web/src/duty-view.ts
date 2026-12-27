@@ -340,6 +340,9 @@ export function connectDuty(save: (name: string, text: string, type: string) => 
     return checked;
   }
   get("form").addEventListener("input", changed);
+  get("form").addEventListener("change", current);
+  get("raw").closest("details")?.addEventListener("toggle", current);
+  window.addEventListener("pageshow", () => { if (checked) current(); });
   get("try").addEventListener("click", () => {
     const result = current();
     if (!result?.lower) return;

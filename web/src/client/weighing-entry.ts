@@ -50,9 +50,14 @@ export function connectEntry(
     status.replaceChildren();
     status.removeAttribute("data-outcome");
   }
+  function rememberDraft() {
+    if (!sheet) return;
+    const values = inputs.map(input => input.value);
+    if (drafts.has(sheet.digest) || values.some(Boolean)) drafts.set(sheet.digest, values);
+  }
   function changed() {
     invalidate();
-    if (sheet) drafts.set(sheet.digest, inputs.map(input => input.value));
+    rememberDraft();
   }
   body.addEventListener("input", changed);
   body.addEventListener("change", changed);
@@ -86,18 +91,26 @@ export function connectEntry(
       if (e instanceof EntryError) inputs[e.index]?.focus();
     }
   });
-  download.addEventListener("click", () => {
+  function currentEntry() {
     const current = checked;
     if (!current || !sheet || !currentRecipe(sheet)) return;
     if (inputs.some((input, i) => input.value !== current.values[i])) {
-      invalidate();
+      changed();
       status.textContent = "Readings changed. Check them again before saving.";
       return;
     }
-    save("entered-weighing.toml", current.toml, "text/plain");
+    return current;
+  }
+  window.addEventListener("pageshow", currentEntry);
+  download.addEventListener("click", () => {
+    const current = currentEntry();
+    if (current) save("entered-weighing.toml", current.toml, "text/plain");
   });
 
   return (next?: Sheet) => {
+    // A restored value may never have fired an input event. Keep it with the
+    // sheet that supplied these controls, even if the recipe has since changed.
+    rememberDraft();
     invalidate();
     panel.open = false;
     body.replaceChildren();
