@@ -21,14 +21,15 @@
 //!
 //! The baseline is the journey's last receipt for this profile that was not red, had integrity `pass` and carried no
 //! invalidation ([U] default, BD-068.01: the last clean run). A receipt with derived invalidations never becomes the
-//! baseline, so an event's target (a value the clean run produced) stays derivable on every later run; with no baseline
-//! an event whose target is a produced value derives nothing before the run and the stage that still emits the revoked
-//! grant fails integrity (fail closed). xtask keeps the baseline (`ledger/journeys/<id>/baseline[.<profile>].json`).
+//! baseline, so a target the clean run produced stays derivable on later runs. The final check also covers targets
+//! newly emitted by this run, even if no event matched the baseline before execution. xtask keeps the baseline
+//! (`ledger/journeys/<id>/baseline[.<profile>].json`).
 //!
 //! Green does NOT prove an event's attribution (a recorded attribution, never an authenticated signature;
 //! OPEN-OWN-100), that the baseline xtask sent is the one an auditor would pick, or anything about a formulation.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::io::Write;
 use std::path::Path;
 
 use super::entry::{self, Executed, Request};
@@ -80,10 +81,30 @@ pub fn unhex(text: &str) -> Result<Vec<u8>, String> {
         .collect()
 }
 
+// Check both the wire form and callers that already have a file list. A
+// register replayed on a case-insensitive volume must see the same inputs.
+fn check_event_names(files: &[(String, Vec<u8>)]) -> Result<(), String> {
+    let mut seen = BTreeSet::new();
+    for (name, _) in files {
+        if !name.ends_with(".event")
+            || name.contains(['/', '\\', '\0', ':'])
+            || name.starts_with('.')
+        {
+            return Err(format!(
+                "{EVENTS_VAR}: {name:?} is not a plain `*.event` file name"
+            ));
+        }
+        if !seen.insert(name.to_lowercase()) {
+            return Err(format!("{EVENTS_VAR}: repeated event file {name:?}"));
+        }
+    }
+    Ok(())
+}
+
 /// The event files of `text` (`<hex name>:<hex bytes>` joined by `,`), in order.
 ///
 /// # Errors
-/// A malformed entry, or a name that is not a plain `*.event` file name.
+/// A malformed entry, a non-plain `*.event` file name, or colliding names.
 pub fn decode_events(text: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
     let mut out = Vec::new();
     for entry in text.split(',').map(str::trim).filter(|e| !e.is_empty()) {
@@ -92,24 +113,21 @@ pub fn decode_events(text: &str) -> Result<Vec<(String, Vec<u8>)>, String> {
             .ok_or_else(|| format!("{EVENTS_VAR}: entry without `:`"))?;
         let name = String::from_utf8(unhex(name)?)
             .map_err(|_| format!("{EVENTS_VAR}: a name is not UTF-8"))?;
-        if !name.ends_with(".event") || name.contains(['/', '\\']) || name.starts_with('.') {
-            return Err(format!(
-                "{EVENTS_VAR}: `{name}` is not a plain `*.event` file name"
-            ));
-        }
         out.push((name, unhex(bytes)?));
     }
+    check_event_names(&out)?;
     Ok(out)
 }
 
 /// Load `files` through [`EventRegister::load_dir`] from a fresh scratch directory under `scratch`.
 ///
 /// # Errors
-/// The scratch directory cannot be written or read.
+/// The names collide, are not plain event names, or scratch I/O fails.
 pub fn load_events(
     files: &[(String, Vec<u8>)],
     scratch: &Path,
 ) -> Result<(EventRegister, Vec<(String, EventRejection)>), String> {
+    check_event_names(files)?;
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
@@ -117,9 +135,11 @@ pub fn load_events(
         "fchem-journey-events-{}-{nanos}",
         std::process::id()
     ));
-    std::fs::create_dir_all(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
+    std::fs::create_dir_all(scratch).map_err(|e| format!("create {}: {e}", scratch.display()))?;
+    std::fs::create_dir(&dir).map_err(|e| format!("create {}: {e}", dir.display()))?;
     for (name, bytes) in files {
-        std::fs::write(dir.join(name), bytes)
+        std::fs::File::create_new(dir.join(name))
+            .and_then(|mut f| f.write_all(bytes))
             .map_err(|e| format!("write event file {name}: {e}"))?;
     }
     let loaded = EventRegister::load_dir(&dir).map_err(|e| format!("load the event register: {e}"));

@@ -339,3 +339,46 @@ fn a_baseline_of_another_profile_or_a_path_in_an_event_name_is_refused() {
         .is_err()
     );
 }
+
+#[test]
+fn decode_events_refuses_duplicate_case_colliding_and_nul_event_names() {
+    let lower = format!("{}.event", "a".repeat(64));
+    let upper = format!("{}.event", "A".repeat(64));
+    let renamed = format!("{}.event", "0".repeat(64));
+    assert!(
+        ledger::decode_events(&events_var(&[(&lower, b"valid"), (&lower, b"valid")])).is_err(),
+        "exact duplicate with same bytes"
+    );
+    assert!(
+        ledger::decode_events(&events_var(&[
+            (&lower, b"valid"),
+            (&lower, b"evidence changed"),
+        ]))
+        .is_err(),
+        "exact duplicate with different bytes"
+    );
+    assert!(
+        ledger::decode_events(&events_var(&[
+            (&upper, b"evidence changed"),
+            (&lower, b"valid"),
+        ]))
+        .is_err(),
+        "ASCII case-colliding names"
+    );
+    assert!(
+        ledger::decode_events(&events_var(&[("bad\0.event", b"x")])).is_err(),
+        "NUL byte in event filename"
+    );
+
+    let allowed: [(&str, &[u8]); 3] = [
+        (&lower, b"valid"),
+        (&renamed, b"valid"),
+        ("free-text.event", b"evidence changed"),
+    ];
+    let decoded = ledger::decode_events(&events_var(&allowed))
+        .expect("distinct canonical, renamed, and free-text names decode");
+    assert_eq!(decoded.len(), allowed.len());
+    for ((name, bytes), (want_name, want_bytes)) in decoded.iter().zip(allowed) {
+        assert_eq!((name.as_str(), bytes.as_slice()), (want_name, want_bytes));
+    }
+}
