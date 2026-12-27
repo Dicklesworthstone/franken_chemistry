@@ -10,6 +10,7 @@ mod weighed_record;
 use fchem_elements::{Rational, RationalInterval};
 use fchem_formulation::InputKind;
 use fchem_rung_meso::cli::recipe_coupled_recharge as cli;
+use weighed_record::{split_pcm_recipe, weighing_record_for};
 fn r(value: &str) -> Rational {
     value.parse().unwrap()
 }
@@ -360,4 +361,369 @@ fn measured_joint_point_drives_exotherm_sensible_mass_and_next_melt() {
     let i = at(&args, "--feed-reading");
     args.drain(i..i + 3);
     assert_eq!(run(&args).exit_code, 2);
+}
+
+fn push_feed_readings(args: &mut Vec<String>, mpcm: &str, more: Option<&str>) {
+    for name in [
+        "polyol_a",
+        "polyol_b",
+        "water",
+        "deoa",
+        "surfactant",
+        "catalysts",
+        "pmdi",
+    ] {
+        args.extend(["--feed-reading", name, "10"].map(str::to_owned));
+    }
+    args.extend(["--feed-reading", "mpcm", mpcm].map(str::to_owned));
+    if let Some(reading) = more {
+        args.extend(["--feed-reading", "more", reading].map(str::to_owned));
+    }
+}
+
+#[test]
+fn measured_and_declared_recharge_refuse_second_pcm_slot_while_preserving_per_slot_records() {
+    use fchem_elements::RefusalCode;
+    use fchem_formulation::basis::weighed::ArticleDscTransfer;
+    use fchem_formulation::recipe::weighed::WeighedLatentInput;
+    use fchem_formulation::{FormulationCode, RecipeDecl};
+    use fchem_rung_meso::pcm_coupled_inventory::weighed::{
+        WeighedThermalInventory, WeighedThermalPoint,
+    };
+    use std::collections::BTreeMap;
+
+    let base_args = fixture::command();
+    let base_recipe_path = base_args[at(&base_args, "--recipe") + 1].clone();
+    let base_recipe = std::fs::read_to_string(&base_recipe_path).unwrap();
+    let prepared = cli::prepare(&base_args).unwrap();
+    let source = prepared.result.bound().inventory();
+
+    let base_decl = RecipeDecl::from_toml(&base_recipe).unwrap();
+    let base_compiled = base_decl.compile().unwrap();
+    let base_single_record = weighing_record_for(&base_recipe, r#""15""#, None, false);
+    let base_counted_record = weighing_record_for(&base_recipe, r#"["15", "16"]"#, None, false);
+    let base_input = WeighedLatentInput::from_toml(&base_decl, &base_single_record).unwrap();
+    let base_cap = base_input
+        .finish_article()
+        .unwrap()
+        .intact_core_capacity(&base_input.compiled, &base_input.transfer, &base_input.card)
+        .unwrap();
+    assert_eq!(
+        base_cap.total_j,
+        RationalInterval::new(r("2160"), r("5400")).unwrap()
+    );
+
+    let select_for = |input: &WeighedLatentInput, mpcm: &str, more: Option<&str>| {
+        let mut binding = source.binding().clone();
+        binding.melting.expected_formulation = input.compiled.id();
+        binding.melting.reference_dsc = input.card.record().clone();
+        binding.melting.reference_scan = input.card.scan().clone();
+        let mut indicated_feed_g: BTreeMap<String, Rational> = input
+            .feed
+            .record()
+            .indicated_g
+            .keys()
+            .map(|name| (name.clone(), r("10")))
+            .collect();
+        indicated_feed_g.insert("mpcm".into(), r(mpcm));
+        if let Some(reading) = more {
+            indicated_feed_g.insert("more".into(), r(reading));
+        }
+        let point = WeighedThermalPoint {
+            indicated_feed_g,
+            indicated_article_g: r("50"),
+            scale: r("3/2"),
+            offset_g: Rational::ZERO,
+            capsule_core_share: r("17/20"),
+            crystallization_j_per_g_core: r("100"),
+            sensible_j_per_g_k: r("10"),
+            source: "synthetic joint weighing selection".into(),
+        };
+        WeighedThermalInventory::select(
+            input,
+            source.crystallization_card(),
+            source.specific_sensible_capacity_j_per_g_k(),
+            point,
+            binding,
+        )
+    };
+
+    let single_args = |recipe_path: &str, mpcm: &str, more: Option<&str>| -> Vec<String> {
+        let mut args = fixture::command();
+        args.truncate(at(&args, "--foam"));
+        let i = at(&args, "--physical-point");
+        args.splice(
+            i..i + 6,
+            [
+                "--balance-point",
+                "1.5",
+                "0",
+                "50",
+                "0.85",
+                "100",
+                "10",
+                "synthetic joint weighing selection",
+            ]
+            .map(str::to_owned),
+        );
+        push_feed_readings(&mut args, mpcm, more);
+        args.extend([
+            "--weighed-article".into(),
+            recipe_path.to_owned(),
+            "-".into(),
+        ]);
+        args
+    };
+
+    let counted_args =
+        |recipe_path: &str, mpcm_a: &str, mpcm_b: &str, more: Option<&str>| -> Vec<String> {
+            let mut args = fixture::command();
+            args.truncate(at(&args, "--foam"));
+            let i = at(&args, "--physical-point");
+            args.drain(i..i + 6);
+            let work = at(&args, "--controls") + 6;
+            args[work] = "20000000".into();
+            args.extend(["--empirical", "synthetic split-pcm count"].map(str::to_owned));
+            for (count, label, scale, mpcm, specific) in [
+                ("1", "a", "1", mpcm_a, "10"),
+                ("3", "b", "1.5", mpcm_b, "8"),
+            ] {
+                args.extend(
+                    [
+                        "--count",
+                        count,
+                        "--balance-point",
+                        scale,
+                        "0",
+                        "50",
+                        "0.85",
+                        "100",
+                        specific,
+                        label,
+                    ]
+                    .map(str::to_owned),
+                );
+                push_feed_readings(&mut args, mpcm, more);
+            }
+            args.extend([
+                "--weighed-article".into(),
+                recipe_path.to_owned(),
+                "-".into(),
+            ]);
+            args
+        };
+
+    let assert_cli_refused =
+        |exit_code: u8, output: &str, code: &str, extra: Option<&str>, tag: &str| {
+            assert_eq!(exit_code, 2, "{tag}: {output}");
+            for expected in [
+                "fchem.refusal.v1",
+                code,
+                "several slots have a PCM capsule role or structure",
+                "single conserved capsule population",
+            ] {
+                assert!(
+                    output.contains(expected),
+                    "{tag} missing {expected}: {output}"
+                );
+            }
+            if let Some(needle) = extra {
+                assert!(output.contains(needle), "{tag} missing {needle}: {output}");
+            }
+            for forbidden in [
+                "next_melt_capacity",
+                "stage_capacities",
+                r#""stage_means":"#,
+                r#""observations":"#,
+                r#""coupled":"#,
+            ] {
+                assert!(
+                    !output.contains(forbidden),
+                    "{tag} leaked {forbidden}: {output}"
+                );
+            }
+        };
+
+    // Positive controls on the unsplit 15 pphp / 15 g PCM recipe (library, single CLI, counted CLI).
+    let positive = select_for(&base_input, "15", None).unwrap();
+    assert_eq!(positive.core_mass_g(), r("153/8"));
+    assert_eq!(positive.full_melting().total_j, base_cap.total_j);
+
+    let ok_single = cli::execute_with_input(
+        &single_args(&base_recipe_path, "15", None),
+        &mut base_single_record.as_bytes(),
+    );
+    assert_eq!(ok_single.exit_code, 0, "{}", ok_single.output);
+    for field in [
+        "fchem.weighed-article-coupled-recharge.v1",
+        r#""article_mass_g":"75","core_mass_g":"153/8""#,
+        r#""full_melting":{"lo":"2160","hi":"5400","unit":"J"}"#,
+        r#""full_melting":{"lo":"6885/2","hi":"3825","unit":"J"}"#,
+        r#""lo":"3825/2","hi":"3825/2","unit":"J""#,
+        "final_next_melt_capacity",
+    ] {
+        assert!(
+            ok_single.output.contains(field),
+            "missing {field}: {}",
+            ok_single.output
+        );
+    }
+
+    let ok_counted = cli::execute_with_input(
+        &counted_args(&base_recipe_path, "15", "16", None),
+        &mut base_counted_record.as_bytes(),
+    );
+    assert_eq!(ok_counted.exit_code, 0, "{}", ok_counted.output);
+    for field in [
+        "fchem.counted-article-coupled-recharge.v1",
+        r#""count":4,"distinct":2"#,
+        r#""mean_capsule_fraction":{"feed":"537/2924","finished":"63/200"}"#,
+    ] {
+        assert!(
+            ok_counted.output.contains(field),
+            "missing {field}: {}",
+            ok_counted.output
+        );
+    }
+
+    // Split mpcm 15 -> 10 + 5 across all three multi-PCM forms: two full capsule slots,
+    // a filler-role PCM subassembly, and a pcm_capsule-role non-subassembly.
+    for (label, second_slot, retain_more, check_hazard) in [
+        (
+            "two-capsules",
+            r#"{ name = "more", role = "pcm_capsule", subassembly = "mpcm-core-shell", amount = "5" },"#,
+            true,
+            true,
+        ),
+        (
+            "filler-subassembly",
+            r#"{ name = "more", role = "filler", subassembly = "mpcm-core-shell", amount = "5" },"#,
+            false,
+            false,
+        ),
+        (
+            "pcm-role-only",
+            r#"{ name = "more", role = "pcm_capsule", smiles = "CCCCCCCCCCCCCCCCCC", amount = "5" },"#,
+            false,
+            false,
+        ),
+    ] {
+        let recipe = split_pcm_recipe(&base_recipe, second_slot);
+        let decl = RecipeDecl::from_toml(&recipe).unwrap();
+        let compiled = decl.compile().unwrap();
+        assert_ne!(compiled.spec.id(), base_compiled.spec.id());
+        assert_eq!(
+            compiled.spec.basis_total("feed"),
+            base_compiled.spec.basis_total("feed")
+        );
+
+        let single_record = weighing_record_for(&recipe, r#""10""#, Some(r#""5""#), retain_more);
+        let input = WeighedLatentInput::from_toml(&decl, &single_record).unwrap();
+
+        if check_hazard {
+            assert_eq!(
+                compiled.spec.ingredient_fractions("feed").unwrap(),
+                base_compiled.spec.ingredient_fractions("feed").unwrap()
+            );
+            let article = input.finish_article().unwrap();
+            let mpcm_only = article
+                .intact_core_capacity(&input.compiled, &input.transfer, &input.card)
+                .unwrap();
+            let more_transfer = ArticleDscTransfer {
+                capsule_slot: "more".into(),
+                ..input.transfer.clone()
+            };
+            let more_only = article
+                .intact_core_capacity(&input.compiled, &more_transfer, &input.card)
+                .unwrap();
+            assert_eq!(
+                mpcm_only.total_j,
+                RationalInterval::new(r("1440"), r("3600")).unwrap()
+            );
+            assert_eq!(
+                more_only.total_j,
+                RationalInterval::new(r("720"), r("1800")).unwrap()
+            );
+            assert_eq!(
+                mpcm_only.total_j.checked_add(more_only.total_j).unwrap(),
+                base_cap.total_j
+            );
+            let missing_more = single_record.replacen("more = \"5\"\n", "", 1);
+            assert_ne!(missing_more, single_record);
+            let err = WeighedLatentInput::from_toml(&decl, &missing_more).unwrap_err();
+            assert_eq!(err.code, FormulationCode::CompositionEnclosure);
+        }
+
+        // Library boundary refuses with exact typed domain code, reason, and repair.
+        let Err(refusal) = select_for(&input, "10", Some("5")) else {
+            panic!("accepted multi-PCM variant {label}");
+        };
+        assert_eq!(
+            refusal.code,
+            FormulationCode::Core(RefusalCode::NetworkDomain),
+            "{label}: {refusal:?}"
+        );
+        assert_eq!(refusal.code.as_str(), "FCHEM-RUNG-OUT-OF-DOMAIN");
+        assert!(
+            refusal
+                .reason
+                .contains("several slots have a PCM capsule role or structure"),
+            "{label}: {}",
+            refusal.reason
+        );
+        assert!(
+            refusal
+                .next_actions
+                .iter()
+                .any(|action| action.contains("single conserved capsule population")),
+            "{label}: {:?}",
+            refusal.next_actions
+        );
+
+        let recipe_path = weighed_record::recipe_file(&recipe);
+        let recipe_path_str = recipe_path.to_str().unwrap();
+
+        // Declared (--foam) command variant refuses at FoamComposition::from_batch.
+        let mut declared = fixture::command();
+        let recipe_idx = at(&declared, "--recipe") + 1;
+        declared[recipe_idx] = recipe_path_str.to_owned();
+        declared
+            .extend(["--exclude", "more", "SYNTHETIC second conserved slot"].map(str::to_owned));
+        let refused_declared = cli::execute(&declared);
+        assert_cli_refused(
+            refused_declared.exit_code,
+            &refused_declared.output,
+            r#""code":"FCHEM-ID-COMPOSITION-UNCLOSED""#,
+            None,
+            &format!("{label} declared"),
+        );
+
+        // Measured single (--balance-point) command variant refuses at WeighedThermalInventory::select.
+        let refused_single = cli::execute_with_input(
+            &single_args(recipe_path_str, "10", Some("5")),
+            &mut single_record.as_bytes(),
+        );
+        assert_cli_refused(
+            refused_single.exit_code,
+            &refused_single.output,
+            r#""code":"FCHEM-RUNG-OUT-OF-DOMAIN""#,
+            None,
+            &format!("{label} single"),
+        );
+
+        // Measured counted (--empirical) command variant refuses atomically on observation "a".
+        let counted_record =
+            weighing_record_for(&recipe, r#"["10", "11"]"#, Some(r#""5""#), retain_more);
+        let refused_counted = cli::execute_with_input(
+            &counted_args(recipe_path_str, "10", "11", Some("5")),
+            &mut counted_record.as_bytes(),
+        );
+        assert_cli_refused(
+            refused_counted.exit_code,
+            &refused_counted.output,
+            r#""code":"FCHEM-RUNG-OUT-OF-DOMAIN""#,
+            Some(r#"observation \"a\""#),
+            &format!("{label} counted"),
+        );
+    }
 }

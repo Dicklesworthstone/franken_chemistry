@@ -20,25 +20,32 @@ fn report(document: &str) -> Result<String> {
             string(&location.exposure_protocol),
         )
     });
-    let (result, support) = if let Some(input) = &calibration {
+    let (result, support, cal_work_rounded) = if let Some(input) = &calibration {
         let bounded = trace.reduce_with_calibration(input)?;
+        let rounded = if bounded.work_rounded {
+            ",\"work_rounded\":true"
+        } else {
+            ""
+        };
         let support = format!(
             concat!(
                 "{{\"source\":{},\"max_stress_pa\":[\"{}\",\"{}\"],",
-                "\"work_j_m2\":[\"{}\",\"{}\"]}}"
+                "\"work_j_m2\":[\"{}\",\"{}\"]{}}}"
             ),
             string(&input.source),
             bounded.max_stress_pa.lo(),
             bounded.max_stress_pa.hi(),
             bounded.work_j_m2.lo(),
             bounded.work_j_m2.hi(),
+            rounded,
         );
-        (bounded.nominal, support)
+        (bounded.nominal, support, bounded.work_rounded)
     } else {
-        (trace.reduce()?, String::from("null"))
+        (trace.reduce()?, String::from("null"), false)
     };
     let work = result.work_j_m2;
-    let work = if work.lo() == work.hi() {
+    let nominal_work_rounded = work.lo() != work.hi();
+    let work = if !nominal_work_rounded {
         string(&work.lo().to_string())
     } else {
         format!(
@@ -47,11 +54,16 @@ fn report(document: &str) -> Result<String> {
             string(&work.hi().to_string())
         )
     };
+    let rounding = if nominal_work_rounded || cal_work_rounded {
+        format!(r#""work_rounding":{},"#, string(crate::WORK_ROUNDED_NOTE))
+    } else {
+        String::new()
+    };
     Ok(format!(
         concat!(
             "{{\"protocol\":\"PROT-TACK-01\",\"origin\":{},\"specimen\":{},\"checkpoint\":{},",
             "\"probe_tack_max_stress_pa\":\"{}\",\"probe_tack_work_j_m2\":{},",
-            "{}\"extraction\":\"piecewise-linear positive tension per original area\",",
+            "{}{}\"extraction\":\"piecewise-linear positive tension per original area\",",
             "\"calibration_support\":{},\"admitted\":false,\"grants\":[],\"trace_document\":{}}}"
         ),
         string(trace.origin.name()),
@@ -60,6 +72,7 @@ fn report(document: &str) -> Result<String> {
         result.max_stress_pa,
         work,
         location,
+        rounding,
         support,
         string(document),
     ))
@@ -86,8 +99,14 @@ pub fn main() -> ExitCode {
         return ExitCode::SUCCESS;
     }
     let done = outcome(
-        read_text(path, MAX_DOCUMENT_BYTES, ["trace", "UTF-8 trace"], invalid)
-            .and_then(|text| report(&text)),
+        read_text(
+            path,
+            MAX_DOCUMENT_BYTES,
+            ["trace", "UTF-8 trace"],
+            "trace document exceeds 1 MiB",
+            invalid,
+        )
+        .and_then(|text| report(&text)),
     );
     println!("{}", done.output);
     ExitCode::from(done.exit_code)
@@ -130,5 +149,53 @@ mod tests {
         assert!(report(&format!("{INPUT}\nprobe_material=steel")).is_err());
         assert!(report(&INPUT.replace("0.005,-1", "0.005,1")).is_err());
         assert!(report(&format!("{INPUT}\nextra_field=1")).is_err());
+        assert!(report(&INPUT.replace("origin=synthetic-control", "origin=other")).is_err());
+        assert!(report(&format!("\u{feff}{INPUT}")).is_err());
+    }
+
+    #[test]
+    fn work_rounding_is_disclosed_for_calibrated_offset_and_single_crossing_only() {
+        let samples = "sample=0,-2\nsample=0.002,2\nsample=0.005,-1";
+        let with_offset_box = |replacement: &str| {
+            format!(
+                "{}\ncalibration_source=synthetic offset bounds\nbaseline_offset_n=-0.5,0.5\nforce_gain=1,1\nseparation_gain=1,1\narea_support_m2=0.0001,0.0001\n",
+                INPUT.replace(samples, replacement),
+            )
+        };
+
+        let offset_only = with_offset_box(
+            "sample=0,-0.5\nsample=0.0000123,-0.000000000001\nsample=0.0000234,-0.512345678901",
+        );
+        let record = report(&offset_only).unwrap();
+        assert!(record.contains("\"probe_tack_max_stress_pa\":\"0\""));
+        assert!(record.contains("\"probe_tack_work_j_m2\":\"0\""));
+        assert!(record.contains("\"max_stress_pa\":[\"0\",\"499999999999/100000000\"]"));
+        assert!(record.contains("\"work_rounded\":true"));
+        assert!(record.contains(&format!(
+            "\"work_rounding\":{}",
+            string(crate::WORK_ROUNDED_NOTE)
+        )));
+        assert!(!record.contains("so often"));
+
+        let single_crossing = INPUT.replace(
+            samples,
+            "sample=0,0\nsample=0.0000123,1.234567890123\nsample=0.0000234,-0.012345678901",
+        );
+        let record = report(&single_crossing).unwrap();
+        assert!(record.contains("\"probe_tack_work_j_m2\":["));
+        assert!(record.contains("\"calibration_support\":null"));
+        assert!(record.contains(&format!(
+            "\"work_rounding\":{}",
+            string(crate::WORK_ROUNDED_NOTE)
+        )));
+        assert!(!record.contains("so often"));
+
+        let honest = with_offset_box("sample=0,-0.5\nsample=0.001,2\nsample=0.002,-0.5");
+        let record = report(&honest).unwrap();
+        assert!(record.contains("\"probe_tack_work_j_m2\":\"16\""));
+        assert!(record.contains("\"work_j_m2\":[\"9\",\"25\"]"));
+        assert!(!record.contains("work_rounded"));
+        assert!(!record.contains("work_rounding"));
+        assert!(!record.contains("rounded outwards"));
     }
 }

@@ -354,3 +354,49 @@ fn exchange_cannot_reset_solver_attempts_and_atomic_blocks_each_consume_one_even
         false,
     );
 }
+
+#[test]
+fn exact_whole_bath_limit_accepts_equality_and_refuses_same_float_overshoot() {
+    // Existing water domain: V = 1/10000 m^3, K = 1, c_max = 100 mol/m^3 -> 1/100 mol bath cap.
+    let over_full = "0.0100000000000000001";
+    let over_half = "0.0050000000000000001";
+    assert_eq!(
+        over_full.parse::<f64>().unwrap().to_bits(),
+        0.01_f64.to_bits()
+    );
+    assert_eq!(
+        over_half.parse::<f64>().unwrap().to_bits(),
+        0.005_f64.to_bits()
+    );
+    let at_cap = exchange("1/2", "1/100", "exact whole-bath limit");
+    let accepted = command::execute_documents(LEDGER, &document("0", &at_cap));
+    assert_eq!(accepted.exit_code, 0, "{}", accepted.output);
+    let single = record(&accepted.output, "fchem.migrant-film-history.v1");
+    close(number(row(single, "water"), "top_mol"), 0.01);
+    assert!(single.contains("\"species\":\"water\",\"initial_mol\":\"3/10000\",\"introduced_mol\":\"1/100\",\"expected_mol\":\"103/10000\""));
+    let refused_single = assert_refused(
+        &document("0", &exchange("1/2", over_full, "same-float overshoot")),
+        "combined retained and incoming",
+        true,
+    );
+    assert!(last(&refused_single.output).contains("history action 1 refused"));
+    let pair_at_cap = format!(
+        "{at_cap}\n{}",
+        exchange("1/2", "1/200", "retained plus refill at cap")
+    );
+    let accepted_pair = command::execute_documents(LEDGER, &document("0", &pair_at_cap));
+    assert_eq!(accepted_pair.exit_code, 0, "{}", accepted_pair.output);
+    let pair = record(&accepted_pair.output, "fchem.migrant-film-history.v1");
+    close(number(row(pair, "water"), "top_mol"), 0.01);
+    assert!(pair.contains("\"species\":\"water\",\"initial_mol\":\"3/10000\",\"introduced_mol\":\"3/200\",\"expected_mol\":\"153/10000\""));
+    let pair_over = format!(
+        "{at_cap}\n{}",
+        exchange("1/2", over_half, "retained plus same-float overshoot")
+    );
+    let refused_pair = assert_refused(
+        &document("0", &pair_over),
+        "combined retained and incoming",
+        true,
+    );
+    assert!(last(&refused_pair.output).contains("history action 2 refused"));
+}

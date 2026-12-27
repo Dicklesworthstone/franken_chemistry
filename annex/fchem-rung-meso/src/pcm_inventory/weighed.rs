@@ -7,8 +7,31 @@ use fchem_formulation::basis::weighed::{
     ArticleBounds, ArticleDscTransfer, ArticleLatentCapacity, ArticleRecord, RetainedFraction,
     WeighedArticle,
 };
-use fchem_formulation::{CoreDscCard, FormulationResult, FormulationSpec};
+use fchem_formulation::{CoreDscCard, FormulationResult, FormulationSpec, IngredientRef, Role};
 use std::collections::BTreeMap;
+
+/// Both recharge models apply one population to the whole article. The per-slot
+/// observation checks the selected capsule, but cannot rule out other streams.
+pub(crate) fn whole_article_capacity(
+    recipe: &FormulationSpec,
+    article: &WeighedArticle<'_>,
+    transfer: &ArticleDscTransfer,
+    card: &CoreDscCard,
+) -> FormulationResult<ArticleLatentCapacity> {
+    let capacity = article.intact_core_capacity(recipe, transfer, card)?;
+    if recipe.slots().iter().any(|(name, slot)| {
+        name != &transfer.capsule_slot
+            && (slot.role() == Role::PcmCapsule
+                || matches!(slot.ingredient(), IngredientRef::PcmSubassembly { .. }))
+    }) {
+        return Err(domain(
+            "several slots have a PCM capsule role or structure",
+            "Supply a single conserved capsule population or a model with multiple capsule streams.",
+        )
+        .into());
+    }
+    Ok(capacity)
+}
 
 /// The original full-transition projections and the share made available for
 /// the next melt by each prescribed hold. A weighing records mass only; intact
@@ -45,8 +68,7 @@ impl WeighedHistoryRecharge {
             )
             .into());
         }
-        let full = article.intact_core_capacity(recipe, transfer, card)?;
-        // intact_core_capacity has checked this slot, recipe and core identity.
+        let full = whole_article_capacity(recipe, article, transfer, card)?;
         binding.check(
             recipe.id(),
             recipe.slots()[&transfer.capsule_slot].ingredient().id(),

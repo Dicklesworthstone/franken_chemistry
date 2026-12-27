@@ -501,6 +501,7 @@ dependencies = [
  "fchem-formulation",
  "fchem-molgraph",
  "fchem-packs",
+ "fchem-polymer",
  "fchem-registry",
  "fchem-rung-meso",
  "fchem-rung-network",

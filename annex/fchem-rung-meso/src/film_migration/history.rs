@@ -41,6 +41,91 @@ pub struct HistorySpecies {
     grid_error: FilmGridError,
 }
 
+/// Dimensionless face operator in diffusive-time coordinates `tau = integral(D dt)`
+/// for positive `D`. Two consecutive active segments share one diffusive epoch iff
+/// both faces preserve this operator (so no new surface jump or Biot-number kink forms).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FaceRegime {
+    Sealed,
+    PerfectSink,
+    Evaporating {
+        transfer_m_s: Rational,
+        diffusivity_m2_s: Rational,
+    },
+    Partition {
+        volume_m3: Rational,
+        partition: Rational,
+        transfer_m_s: Rational,
+        diffusivity_m2_s: Rational,
+    },
+}
+
+fn same_transfer_ratio(h1: Rational, d1: Rational, h2: Rational, d2: Rational) -> bool {
+    if d1 == d2 {
+        return h1 == h2;
+    }
+    match (h1.checked_div(d1), h2.checked_div(d2)) {
+        (Ok(r1), Ok(r2)) => r1 == r2,
+        // Fail closed (start a fresh epoch) if exact ratio arithmetic overflows.
+        _ => false,
+    }
+}
+
+impl FaceRegime {
+    fn from_boundary(boundary: &FilmBoundary, diffusivity_m2_s: Rational) -> Self {
+        match boundary {
+            FilmBoundary::Sealed { .. } => Self::Sealed,
+            FilmBoundary::PerfectSink { .. } => Self::PerfectSink,
+            FilmBoundary::Evaporating { transfer_m_s, .. } => Self::Evaporating {
+                transfer_m_s: transfer_m_s.selected(),
+                diffusivity_m2_s,
+            },
+            FilmBoundary::Partition {
+                volume_m3,
+                partition,
+                transfer_m_s,
+                ..
+            } => Self::Partition {
+                volume_m3: *volume_m3,
+                partition: partition.selected(),
+                transfer_m_s: transfer_m_s.selected(),
+                diffusivity_m2_s,
+            },
+        }
+    }
+
+    fn same_operator(self, other: Self) -> bool {
+        match (self, other) {
+            (Self::Sealed, Self::Sealed) | (Self::PerfectSink, Self::PerfectSink) => true,
+            (
+                Self::Evaporating {
+                    transfer_m_s: h1,
+                    diffusivity_m2_s: d1,
+                },
+                Self::Evaporating {
+                    transfer_m_s: h2,
+                    diffusivity_m2_s: d2,
+                },
+            ) => same_transfer_ratio(h1, d1, h2, d2),
+            (
+                Self::Partition {
+                    volume_m3: v1,
+                    partition: k1,
+                    transfer_m_s: h1,
+                    diffusivity_m2_s: d1,
+                },
+                Self::Partition {
+                    volume_m3: v2,
+                    partition: k2,
+                    transfer_m_s: h2,
+                    diffusivity_m2_s: d2,
+                },
+            ) => v1 == v2 && k1 == k2 && same_transfer_ratio(h1, d1, h2, d2),
+            _ => false,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 struct RefinedHistorySpecies {
     current_mass_kg: Vec<f64>,
@@ -50,6 +135,11 @@ struct RefinedHistorySpecies {
     introduced_by_face_kg: [CompensatedSum; 2],
     epoch_dt_d_m2: f64,
     min_epoch_dt_d_m2: Option<f64>,
+    epoch_regime: Option<[FaceRegime; 2]>,
+    epoch_coarse_face_transfers_kg: [CompensatedSum; 2],
+    epoch_refined_face_transfers_kg: [CompensatedSum; 2],
+    max_completed_epoch_transfer_diff_kg: f64,
+    max_completed_epoch_transfer_kg: f64,
 }
 
 impl RefinedHistorySpecies {
@@ -76,6 +166,24 @@ impl RefinedHistorySpecies {
             self.edge_transfers_kg[self.edge_transfers_kg.len() - 1].value(),
         ]
     }
+    fn current_epoch_transfer_metrics(&self) -> (f64, f64) {
+        let mut max_diff = 0.0_f64;
+        let mut max_scale = 0.0_f64;
+        for face in 0..2 {
+            let coarse = self.epoch_coarse_face_transfers_kg[face].value();
+            let refined = self.epoch_refined_face_transfers_kg[face].value();
+            max_diff = max_diff.max((refined - coarse).abs());
+            max_scale = max_scale.max(refined.abs());
+        }
+        (max_diff, max_scale)
+    }
+    fn epoch_transfer_metrics(&self) -> (f64, f64) {
+        let (current_diff, current_scale) = self.current_epoch_transfer_metrics();
+        (
+            self.max_completed_epoch_transfer_diff_kg.max(current_diff),
+            self.max_completed_epoch_transfer_kg.max(current_scale),
+        )
+    }
     fn finalize_epoch(&mut self) {
         if self.epoch_dt_d_m2 > 0.0 {
             self.min_epoch_dt_d_m2 = Some(
@@ -84,6 +192,14 @@ impl RefinedHistorySpecies {
             );
             self.epoch_dt_d_m2 = 0.0;
         }
+        let (epoch_diff, epoch_scale) = self.current_epoch_transfer_metrics();
+        self.max_completed_epoch_transfer_diff_kg =
+            self.max_completed_epoch_transfer_diff_kg.max(epoch_diff);
+        self.max_completed_epoch_transfer_kg =
+            self.max_completed_epoch_transfer_kg.max(epoch_scale);
+        self.epoch_coarse_face_transfers_kg = [CompensatedSum::default(); 2];
+        self.epoch_refined_face_transfers_kg = [CompensatedSum::default(); 2];
+        self.epoch_regime = None;
     }
     fn min_dt_d_m2(&self) -> Option<f64> {
         let current = (self.epoch_dt_d_m2 > 0.0).then_some(self.epoch_dt_d_m2);
@@ -410,6 +526,7 @@ impl FilmHistory {
                 [0.0, 0.0],
                 0.0,
                 0.0,
+                0.0,
                 None,
                 true,
             )?;
@@ -432,6 +549,11 @@ impl FilmHistory {
                 introduced_by_face_kg: [CompensatedSum::default(); 2],
                 epoch_dt_d_m2: 0.0,
                 min_epoch_dt_d_m2: None,
+                epoch_regime: None,
+                epoch_coarse_face_transfers_kg: [CompensatedSum::default(); 2],
+                epoch_refined_face_transfers_kg: [CompensatedSum::default(); 2],
+                max_completed_epoch_transfer_diff_kg: 0.0,
+                max_completed_epoch_transfer_kg: 0.0,
             });
         }
         Ok(Self {
@@ -608,11 +730,21 @@ impl FilmHistory {
         let geometry = self.active_problem.geometry();
         let refined_cells = self.refined_geometry.cells();
         for (state, refined) in self.species.iter_mut().zip(&self.refined_species) {
+            let (epoch_diff, epoch_scale) = refined.epoch_transfer_metrics();
+            let coarse_wiped = state.wiped_by_face_kg();
+            let refined_wiped = refined.wiped_by_face_kg.map(CompensatedSum::value);
+            let coarse_retired = state.retired_by_face_kg();
+            let refined_retired = refined.retired_by_face_kg.map(CompensatedSum::value);
             let extra_diff = (refined.wiped_mass_kg() - state.wiped_mass_kg())
                 .abs()
+                .max((refined_wiped[0] - coarse_wiped[0]).abs())
+                .max((refined_wiped[1] - coarse_wiped[1]).abs())
                 .max((refined.retired_mass_kg() - state.retired_mass_kg()).abs())
+                .max((refined_retired[0] - coarse_retired[0]).abs())
+                .max((refined_retired[1] - coarse_retired[1]).abs())
                 .max((refined.top_mass_kg() - state.top_mass_kg()).abs())
-                .max((refined.substrate_mass_kg() - state.substrate_mass_kg()).abs());
+                .max((refined.substrate_mass_kg() - state.substrate_mass_kg()).abs())
+                .max(epoch_diff);
             let extra_scale = refined
                 .wiped_mass_kg()
                 .max(refined.retired_mass_kg())
@@ -631,6 +763,7 @@ impl FilmHistory {
                 state.face_net_transfers_kg(),
                 refined.face_net_transfers_kg(),
                 extra_diff,
+                epoch_scale,
                 extra_scale,
                 min_dt_d,
                 min_dt_d.is_none(),
@@ -679,6 +812,22 @@ impl FilmHistory {
                 state.node_balance_relative_error()
                     + scale * audit.max_node_balance_relative_error(),
             );
+            let d_m2_s = numeric(decl.selection().diffusivity_m2_s, "species diffusivity")?;
+            let dt_d = d_m2_s * seconds;
+            let active_regime = (dt_d > 0.0).then(|| {
+                let d_exact = decl.selection().diffusivity_m2_s;
+                [
+                    FaceRegime::from_boundary(&decl.selection().substrate, d_exact),
+                    FaceRegime::from_boundary(&decl.selection().top, d_exact),
+                ]
+            });
+            if let Some(regime) = active_regime
+                && refined_state.epoch_regime.is_some_and(|prev| {
+                    !prev[0].same_operator(regime[0]) || !prev[1].same_operator(regime[1])
+                })
+            {
+                refined_state.finalize_epoch();
+            }
             for (cumulative, transfer) in state
                 .edge_transfers_kg
                 .iter_mut()
@@ -695,9 +844,21 @@ impl FilmHistory {
                 cumulative.add(*transfer);
             }
             refined_state.current_mass_kg = refined_audit.final_mass_kg().to_vec();
-            let d_m2_s = numeric(decl.selection().diffusivity_m2_s, "species diffusivity")?;
-            if d_m2_s > 0.0 && seconds > 0.0 {
-                refined_state.epoch_dt_d_m2 += d_m2_s * seconds;
+            let coarse_face_delta = [
+                -audit.edge_transfers_kg()[0],
+                audit.edge_transfers_kg()[audit.edge_transfers_kg().len() - 1],
+            ];
+            let refined_face_delta = [
+                -refined_audit.edge_transfers_kg()[0],
+                refined_audit.edge_transfers_kg()[refined_audit.edge_transfers_kg().len() - 1],
+            ];
+            for face in 0..2 {
+                refined_state.epoch_coarse_face_transfers_kg[face].add(coarse_face_delta[face]);
+                refined_state.epoch_refined_face_transfers_kg[face].add(refined_face_delta[face]);
+            }
+            if let Some(regime) = active_regime {
+                refined_state.epoch_dt_d_m2 += dt_d;
+                refined_state.epoch_regime = Some(regime);
             }
             self.attempted_steps = self
                 .attempted_steps
@@ -1021,6 +1182,7 @@ impl FilmHistory {
         let boundaries = capture(&active_problem);
         let mut next = self.clone();
         next.active_problem = active_problem;
+        next.refined_geometry = next.active_problem.geometry().refined_double()?;
         next.audit()?;
         next.events
             .push(FilmEvent::ConditionsChange(ConditionsChange {

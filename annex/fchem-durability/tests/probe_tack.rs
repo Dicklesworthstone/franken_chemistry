@@ -47,6 +47,46 @@ fn trace(points: &[(&str, &str)]) -> ProbeTackTrace {
 }
 
 #[test]
+fn single_unrepresentable_triangle_rounds_on_the_work_grid_in_either_direction() {
+    // One width is 10^-12 m. Its nonzero tensile piece has reduced
+    // denominator 400000000000020000000000000000000000000 (> i128::MAX).
+    // Each width contributes w * h^2 / (2 * (h + 1)), h = 1 + 10^-13.
+    // The floors in units of 2^-53 N m are 2251799813685 and 2251.
+    let raw_lo = Rational::new(2251799815936, 1 << 53).unwrap();
+    let raw_hi = Rational::new(2251799815938, 1 << 53).unwrap();
+    let scale = Rational::integer(10000);
+    let expected = RationalInterval::new(
+        raw_lo.checked_mul(scale).unwrap(),
+        raw_hi.checked_mul(scale).unwrap(),
+    )
+    .unwrap();
+    let calibration = TackCalibration {
+        source: "synthetic scale control".into(),
+        baseline_offset_n: exactly("0"),
+        force_gain: RationalInterval::new(q("1"), q("2")).unwrap(),
+        separation_gain: exactly("1"),
+        original_area_m2: exactly("1/10000"),
+    };
+    for peak_at in ["0.001", "0.000000000001"] {
+        let input = trace(&[
+            ("0", "-1"),
+            (peak_at, "1.0000000000001"),
+            ("0.001000000001", "-1"),
+        ]);
+        let result = input.reduce_with_calibration(&calibration).unwrap();
+        assert!(result.work_rounded);
+        assert_eq!(result.nominal.work_j_m2, expected);
+        assert_eq!(result.work_j_m2.lo(), expected.lo());
+        assert_eq!(
+            result.work_j_m2.hi(),
+            expected.hi().checked_mul(Rational::integer(2)).unwrap()
+        );
+        assert_eq!(result.nominal.max_stress_pa, q("10000000000001/1000000000"));
+        assert_eq!(result.max_stress_pa.hi(), q("10000000000001/500000000"));
+    }
+}
+
+#[test]
 fn integrates_only_tension_between_interpolated_crossings() {
     // Linear crossings at 1 mm and 4 mm. Triangle: 2 N × 0.003 m / 2.
     let input = trace(&[("0", "-2"), ("0.002", "2"), ("0.005", "-1")]);
@@ -376,6 +416,68 @@ mod inspected_panel {
     }
 
     #[test]
+    fn calibrated_work_scales_outwards_only_when_the_exact_endpoint_does_not_fit() {
+        let mut t = withdrawal("A", "wet", "1");
+        t.samples = trace(&[("0", "-50"), ("0.02", "50.000001"), ("0.04", "-100")]).samples;
+        let gains = RationalInterval::new(q("0.99999997"), q("1.00000003")).unwrap();
+        let cal = TackCalibration {
+            force_gain: gains,
+            separation_gain: gains,
+            ..calibration()
+        };
+        let result = t.reduce_with_calibration(&cal).unwrap();
+        // Sum of the two tensile triangles times 10⁴. The nominal result fits exactly.
+        assert_eq!(
+            result.nominal.work_j_m2,
+            exactly("312500015000000225000001/75000001250000005000")
+        );
+        // Fraction oracle: the two gain products exceed i128. Round the raw work
+        // down/up in N m, then multiply by the two corresponding gains and 10⁴.
+        assert!(result.work_rounded);
+        assert_eq!(
+            result.work_j_m2,
+            RationalInterval::new(
+                q("9382498954723547383838965906159/2251799813685248000000000000"),
+                q("7506000064498793603728252724929/1801439850948198400000000000"),
+            )
+            .unwrap()
+        );
+        assert_eq!(
+            result.max_stress_pa,
+            RationalInterval::new(q("499999.9949999997"), q("500000.0250000003")).unwrap()
+        );
+        let one_sided = RationalInterval::new(q("1"), gains.hi()).unwrap();
+        let half = TackCalibration {
+            force_gain: one_sided,
+            separation_gain: one_sided,
+            ..calibration()
+        };
+        let half_result = t.reduce_with_calibration(&half).unwrap();
+        assert!(half_result.work_rounded);
+        assert_eq!(half_result.work_j_m2.lo(), result.nominal.work_j_m2.lo());
+        assert_eq!(half_result.work_j_m2.hi(), result.work_j_m2.hi());
+
+        let mut p = panel(vec![SpecimenVisits {
+            specimen: "A",
+            visits: vec![
+                visit("left", &t, &cal),
+                TackVisit::Missing {
+                    reason: "no second withdrawal",
+                },
+            ],
+        }]);
+        p.threshold = q("4166.667");
+        let work = p.evaluate(FailureEvent::First, q("10")).unwrap();
+        assert!(work.work_rounded);
+        assert_eq!((work.certain_count, work.possible_count), (0, 1));
+        p.endpoint = TackEndpoint::PeakStressPa;
+        p.threshold = q("490000");
+        let stress = p.evaluate(FailureEvent::First, q("10")).unwrap();
+        assert!(!stress.work_rounded);
+        assert_eq!((stress.certain_count, stress.possible_count), (1, 1));
+    }
+
+    #[test]
     fn calibrated_crossing_uses_inspection_history_and_every_rostered_specimen() {
         let a = withdrawal("A", "wet", "3"); // 30–60 J/m², definitely over 20
         let b = withdrawal("A", "dry", "1"); // 10–20; equality is allowed
@@ -397,6 +499,7 @@ mod inspected_panel {
             },
         ]);
         let first = p.evaluate(FailureEvent::First, q("20")).unwrap();
+        assert!(!first.work_rounded);
         assert_eq!((first.certain_count, first.possible_count), (1, 2));
         assert_eq!(
             first.fraction,
@@ -560,4 +663,136 @@ fn the_longest_noisy_trace_stays_tight() {
     let (lo, hi) = (float(work.lo()), float(work.hi()));
     assert!(hi - lo < 1e-6, "{lo} to {hi}");
     assert!((lo - expected).abs() < 1e-6 * expected && (hi - expected).abs() < 1e-6 * expected);
+}
+
+/// fc-bd-001-hn4v5: calibrated work rounding at baseline-offset bounds is tracked independently of
+/// whether nominal work rounded.
+#[test]
+fn calibrated_work_rounding_is_tracked_at_offset_bounds() {
+    let offset_box = |lo: &str, hi: &str| TackCalibration {
+        source: "synthetic offset bounds".into(),
+        baseline_offset_n: RationalInterval::new(q(lo), q(hi)).unwrap(),
+        force_gain: exactly("1"),
+        separation_gain: exactly("1"),
+        original_area_m2: exactly("1/10000"),
+    };
+    let symmetric = offset_box("-0.5", "0.5");
+
+    // 1. Offset-only rounding at baseline_offset_n.lo: nominal and upper-offset work are exact 0,
+    // while shifting by -0.5 N creates a long denominator crossing that rounds work_high outwards.
+    let offset_only = trace(&[
+        ("0", "-0.5"),
+        ("0.0000123", "-0.000000000001"),
+        ("0.0000234", "-0.512345678901"),
+    ]);
+    let out = offset_only.reduce_with_calibration(&symmetric).unwrap();
+    assert_eq!(out.nominal.work_j_m2, exactly("0"));
+    assert_eq!(out.work_j_m2.lo(), Rational::ZERO);
+    assert!(out.work_rounded);
+    assert!(
+        out.work_j_m2.hi() > q("0.057831325") && out.work_j_m2.hi() < q("0.057831326"),
+        "{:?}",
+        out.work_j_m2
+    );
+    assert_eq!(
+        out.max_stress_pa,
+        RationalInterval::new(Rational::ZERO, q("499999999999/100000000")).unwrap()
+    );
+
+    // 2. Offset-only rounding at baseline_offset_n.hi: nominal and lower-offset work are exact,
+    // while shifting by +0.5 N introduces long-denominator crossings that round work_low outwards.
+    let upper_only = trace(&[
+        ("0", "0"),
+        ("0.0000123", "0.999999999999"),
+        ("0.0000234", "0.487654321099"),
+        ("0.0000345", "0"),
+    ]);
+    let upper_cal = offset_box("0", "0.5");
+    let upper = upper_only.reduce_with_calibration(&upper_cal).unwrap();
+    assert_eq!(upper.nominal.work_j_m2.lo(), upper.nominal.work_j_m2.hi());
+    assert!(upper.work_rounded);
+    assert_eq!(upper.work_j_m2.hi(), upper.nominal.work_j_m2.hi());
+    assert!(upper.work_j_m2.lo() < upper.work_j_m2.hi());
+
+    // 3. Honest control: calibrated bounds are exact with the same offset box.
+    let honest = trace(&[("0", "-0.5"), ("0.001", "2"), ("0.002", "-0.5")]);
+    let clean = honest.reduce_with_calibration(&symmetric).unwrap();
+    assert_eq!(clean.nominal.work_j_m2, exactly("16"));
+    assert_eq!(
+        clean.work_j_m2,
+        RationalInterval::new(q("9"), q("25")).unwrap()
+    );
+    assert_eq!(
+        clean.max_stress_pa,
+        RationalInterval::new(q("15000"), q("25000")).unwrap()
+    );
+    assert!(!clean.work_rounded);
+
+    // 4. Nominal-only rounding control: noisy oscillations cross 0 N so nominal rounds, while
+    // neither -0.5 N nor +0.5 N crosses the oscillating tail and both calibrated bounds stay exact.
+    let forces = [
+        "-0.5", "2", "-0.0041", "0.006", "-0.0043", "0.0064", "-0.0045", "0.0068", "-0.0059",
+        "0.0072", "-0.0065", "0.0074", "-0.0075", "0.0076", "-0.0081", "0.0082", "-0.5",
+    ];
+    let separations: Vec<String> = (0..forces.len()).map(|i| format!("{i}/100000")).collect();
+    let points: Vec<(&str, &str)> = separations.iter().map(String::as_str).zip(forces).collect();
+    let noisy = trace(&points);
+    let nominal_only = noisy.reduce_with_calibration(&symmetric).unwrap();
+    assert!(nominal_only.nominal.work_j_m2.lo() < nominal_only.nominal.work_j_m2.hi());
+    assert!(!nominal_only.work_rounded);
+}
+
+#[test]
+fn positive_end_samples_never_advise_narrowing_baseline_offset() {
+    let bounds = TackCalibration {
+        baseline_offset_n: RationalInterval::new(q("-1"), q("0")).unwrap(),
+        force_gain: exactly("1"),
+        separation_gain: exactly("1"),
+        original_area_m2: exactly("1/10000"),
+        source: "synthetic offset bounds".into(),
+    };
+
+    // First sample strictly above 0 cannot be fixed by narrowing `baseline_offset_n` (which contains 0).
+    let pos_start = trace(&[("0", "1"), ("1", "2"), ("2", "-1")])
+        .reduce_with_calibration(&bounds)
+        .unwrap_err();
+    assert_eq!(pos_start.code, RefusalCode::ExtractUndefined);
+    assert!(pos_start.reason.contains("omits a tensile onset"));
+    assert!(
+        !pos_start.next_actions[0].contains("narrow"),
+        "{:?}",
+        pos_start.next_actions
+    );
+
+    // Honest control: starting at 0 can be fixed by narrowing `baseline_offset_n`.
+    let zero_start = trace(&[("0", "0"), ("1", "2"), ("2", "-1")])
+        .reduce_with_calibration(&bounds)
+        .unwrap_err();
+    assert!(
+        zero_start.next_actions[0].contains("narrow `baseline_offset_n`"),
+        "{:?}",
+        zero_start.next_actions
+    );
+
+    // Last sample strictly above 0 after an earlier dip to 0 cannot be fixed by narrowing `baseline_offset_n` alone.
+    let pos_end = trace(&[("0", "-1"), ("1", "2"), ("2", "0"), ("3", "1")])
+        .reduce_with_calibration(&bounds)
+        .unwrap_err();
+    assert_eq!(pos_end.code, RefusalCode::ExtractUndefined);
+    assert!(pos_end.reason.contains("omits a return to baseline"));
+    assert!(
+        !pos_end.next_actions[0].contains("narrow"),
+        "{:?}",
+        pos_end.next_actions
+    );
+
+    // Honest control: ending at 0 can be fixed by narrowing `baseline_offset_n`.
+    let zero_end = trace(&[("0", "-1"), ("1", "2"), ("2", "0")])
+        .reduce_with_calibration(&bounds)
+        .unwrap_err();
+    assert!(
+        zero_end.next_actions[0].contains("narrow `baseline_offset_n`"),
+        "{:?}",
+        zero_end.next_actions
+    );
 }

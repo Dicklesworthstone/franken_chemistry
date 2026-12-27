@@ -327,23 +327,61 @@ fn retained_dry_mass_is_separate_from_precursor_inventory_in_a_water_recipe() {
     assert!(missing_volume.contains("--dry-volume-m3"));
 }
 
-/// The strands are counted for the whole batch, here 98.122 g. The volume and the mass must be those of the batch too.
+/// The modeled batch has 98.122 g of reactants, even if the retained mass differs.
+fn batch_mechanics(volume: [&str; 2], mass: Option<[&str; 2]>) -> String {
+    let mut options = vec![
+        "--dry-volume-m3",
+        volume[0],
+        volume[1],
+        "measurement",
+        "pycnometer",
+    ];
+    if let Some([low, high]) = mass {
+        options.extend(["--dry-mass-g", low, high, "measurement", "balance"]);
+    }
+    options.extend(plateau_args());
+    success(&add_options(command(false), &options))
+}
+
+#[test]
+fn whole_batch_density_limits_are_inclusive_without_a_float_tolerance() {
+    let smallest = "49061/1500000000"; // 3000 kg/m³
+    let largest = "0.00049061"; // 200 kg/m³
+    for volume in [[smallest; 2], [largest; 2], [smallest, largest]] {
+        let output = batch_mechanics(volume, Some(["97", "98"]));
+        assert!(
+            output.contains(r#""densities":{"status":"estimated""#),
+            "{output}"
+        );
+        assert!(
+            output.contains(r#""affine_permanent_shear":{"lo":"#),
+            "{output}"
+        );
+    }
+    // Each excursion is smaller than a binary64 step at the boundary.
+    let too_large = "0.000490610000000000000001";
+    let too_small = "0.000032707333333333333333";
+    for (volume, reason) in [
+        ([smallest, too_large], "less than 200 kg per m³"),
+        ([too_small, largest], "more than 3000 kg per m³"),
+    ] {
+        let output = batch_mechanics(volume, None);
+        assert!(output.contains(reason), "{output}");
+        assert!(output.contains("FCHEM-RUNG-SLOT-SEMANTICS"), "{output}");
+        assert!(
+            output.contains(r#""densities":{"status":"refused""#),
+            "{output}"
+        );
+        assert!(
+            output.contains(r#""plateau":{"status":"refused""#),
+            "{output}"
+        );
+        assert!(output.contains(r#""sol_fraction":{"lo":"#), "{output}");
+    }
+}
+
 #[test]
 fn a_volume_or_a_mass_that_is_not_that_of_the_batch_is_refused() {
-    let answer = |volume: [&str; 2], mass: Option<[&str; 2]>| {
-        let mut options = vec![
-            "--dry-volume-m3",
-            volume[0],
-            volume[1],
-            "measurement",
-            "pycnometer",
-        ];
-        if let Some([low, high]) = mass {
-            options.extend(["--dry-mass-g", low, high, "measurement", "balance"]);
-        }
-        options.extend(plateau_args());
-        success(&add_options(command(false), &options))
-    };
     for (volume, mass, said) in [
         // 98 cm³, typed as m³.
         (
@@ -374,7 +412,7 @@ fn a_volume_or_a_mass_that_is_not_that_of_the_batch_is_refused() {
             "a dry mass of 49 g does not fit the batch: the gel alone holds 98.12 g of its 98.12 g of reactants",
         ),
     ] {
-        let output = answer(volume, mass);
+        let output = batch_mechanics(volume, mass);
         assert!(output.contains(said), "{output}");
         assert!(
             output.contains(r#""densities":{"status":"refused""#),
@@ -394,7 +432,7 @@ fn a_volume_or_a_mass_that_is_not_that_of_the_batch_is_refused() {
         (["0.00004", "0.0004"], None),
         (["0.0001", "0.0001"], Some(["50", "98"])),
     ] {
-        let output = answer(volume, mass);
+        let output = batch_mechanics(volume, mass);
         assert!(
             output.contains(r#""densities":{"status":"estimated""#),
             "{output}"

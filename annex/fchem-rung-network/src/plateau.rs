@@ -12,6 +12,7 @@
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::{InputKind, QuantityInput};
 use fs_ivl::Interval;
+use std::cmp::Ordering;
 
 use crate::gel::rational_enclosure;
 use crate::recursion::NetworkSolution;
@@ -90,7 +91,7 @@ fn quotient(value: Interval, divisor: Interval) -> Result<Interval> {
 
 /// The least and the greatest mass of reactants per m³ of the dry batch that a command accepts, in kg.
 /// Dense dry organic networks lie between about 800 and 2300. The room below is for fillers in the volume.
-const BATCH_KG_M3: [f64; 2] = [200.0, 3000.0];
+const BATCH_KG_M3: [i128; 2] = [200, 3000];
 
 /// Four digits are enough to recognize a mass in a message.
 fn four_digits(value: f64) -> String {
@@ -206,21 +207,32 @@ impl NetworkDensity {
     /// piece, puts every density and modulus off by the ratio of the two. The commands ask for this check. A
     /// caller with an abstract reference state can do without it.
     pub fn of_the_whole_batch(self) -> Result<Self> {
-        let batch_g = rational_enclosure(self.input.total_mass_g());
+        let grams = self.input.total_mass_g();
+        let batch_g = rational_enclosure(grams);
         let whole = four_digits(batch_g.lo());
         let volume = self.reference_volume_m3.bounds();
-        let packed = quotient(batch_g / Interval::point(1000.0), numeric(volume))?;
         let [least, greatest] = BATCH_KG_M3;
-        for (wrong, end, weight) in [
-            (packed.lo() < least, volume.hi(), packed.lo()),
-            (packed.hi() > greatest, volume.lo(), packed.hi()),
+        for (end, limit, outside, direction) in [
+            (volume.hi(), least, Ordering::Less, "less than"),
+            (volume.lo(), greatest, Ordering::Greater, "more than"),
         ] {
-            if wrong {
+            // The endpoints are inclusive. Compare exact volumes before any
+            // outward rounding. If the volume needs too many digits, compare masses.
+            let grams_per_m3 = Rational::integer(1000 * limit);
+            let order = match grams.checked_div(grams_per_m3) {
+                Ok(bound) => bound.cmp(&end),
+                Err(_) => grams.cmp(&end.checked_mul(grams_per_m3)?),
+            };
+            if order == outside {
+                let density = batch_g.lo() / 1000.0 / rational_enclosure(end).lo();
+                let mut weight = four_digits(density);
+                if weight == limit.to_string() {
+                    weight = format!("{direction} {limit}");
+                }
                 return Err(invalid(
                     format!(
-                        "a dry volume of {} m³ does not fit the batch: its {whole} g of reactants would weigh {} kg per m³, and {least} to {greatest} is possible",
+                        "a dry volume of {} m³ does not fit the batch: its {whole} g of reactants would weigh {weight} kg per m³, and {least} to {greatest} is possible",
                         digits(end),
-                        four_digits(weight),
                     ),
                     "Give the volume of the whole dry batch in m³ (1 cm³ is 0.000001 m³), without pores. If you measured a cut piece, scale its volume and mass up to the batch.",
                 ));

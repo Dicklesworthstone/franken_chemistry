@@ -7,6 +7,10 @@ use fchem_elements::RationalInterval;
 
 pub const MAX_TACK_SAMPLES: usize = 16_384;
 
+/// Disclosure emitted when outward rounding widens a reported work interval.
+pub const WORK_ROUNDED_NOTE: &str =
+    "The exact work does not fit in one fraction. The bounds of the work are rounded outwards.";
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TackTraceOrigin {
     /// The caller identifies the source as a physical measurement.
@@ -247,6 +251,212 @@ fn add_work(sum: RationalInterval, piece: Rational) -> Result<RationalInterval> 
     )
 }
 
+// Only the rare case where a single reduced area does not fit in a
+// Rational needs wide arithmetic. The largest denominator is twice the
+// product of four positive i128s, below 2^509. Most significant word first.
+type AreaWords = [u64; 8];
+
+fn area_product(factors: &[i128]) -> AreaWords {
+    let mut product = [0_u64; 8];
+    product[7] = 1;
+    for &factor in factors {
+        let mut next = [0_u64; 8];
+        for (shift, digit) in [factor as u64, (factor >> 64) as u64]
+            .into_iter()
+            .enumerate()
+        {
+            let mut carry = 0;
+            for i in (shift..8).rev() {
+                // At most (2^64 - 1)^2 + 2(2^64 - 1).
+                let value = u128::from(product[i]) * u128::from(digit)
+                    + u128::from(next[i - shift])
+                    + carry;
+                next[i - shift] = value as u64;
+                carry = value >> 64;
+            }
+            debug_assert_eq!(carry, 0);
+        }
+        product = next;
+    }
+    product
+}
+
+/// Divide the exact area, retaining WORK_BITS fractional bits. Returning
+/// both bounds from a single remainder avoids rounding a force or width.
+fn area_bounds(top: AreaWords, bottom: AreaWords) -> Option<(i128, bool)> {
+    let mut rest = [0_u64; 8];
+    let mut ticks = 0_i128;
+    let bits = top
+        .into_iter()
+        .flat_map(|x| (0..64).rev().map(move |bit| (x >> bit) & 1));
+    for mut bit in bits
+        .skip_while(|&b| b == 0)
+        .chain(std::iter::repeat_n(0, WORK_BITS as usize))
+    {
+        // Before every shift, rest < bottom < 2^509.
+        for word in rest.iter_mut().rev() {
+            let next = *word >> 63;
+            *word = (*word << 1) | bit;
+            bit = next;
+        }
+        let take = rest >= bottom;
+        if take {
+            let mut borrow = false;
+            for (a, b) in rest.iter_mut().zip(bottom).rev() {
+                let (diff, first) = a.overflowing_sub(b);
+                let (diff, second) = diff.overflowing_sub(u64::from(borrow));
+                *a = diff;
+                borrow = first || second;
+            }
+            debug_assert!(!borrow);
+        }
+        ticks = ticks.checked_mul(2)?.checked_add(i128::from(take))?;
+    }
+    Some((ticks, rest != [0; 8]))
+}
+
+/// Add width × force / 2, or width × high² / (2 × span) for
+/// a crossing. Only use this path when ordinary reduction overflows.
+fn add_long_piece(
+    sum: RationalInterval,
+    width: Rational,
+    force: Rational,
+    factor: Rational,
+    divisor: Rational,
+    overflow: Refusal,
+) -> Result<RationalInterval> {
+    let mut top = [
+        width.numerator(),
+        force.numerator(),
+        factor.numerator(),
+        divisor.denominator(),
+    ];
+    let mut bottom = [
+        width.denominator(),
+        force.denominator(),
+        factor.denominator(),
+        divisor.numerator(),
+        2,
+    ];
+    cancel_factors(&mut top, &mut bottom)?;
+    let product = |a: &[i128]| a.iter().copied().try_fold(1_i128, i128::checked_mul);
+    if let (Some(n), Some(d)) = (product(&top), product(&bottom)) {
+        return add_work(sum, Rational::new(n, d)?);
+    }
+    let (ticks, remainder) =
+        area_bounds(area_product(&top), area_product(&bottom)).ok_or(overflow)?;
+    let lo = Rational::new(ticks, 1 << WORK_BITS)?;
+    let hi = if remainder {
+        lo.checked_add(Rational::new(1, 1 << WORK_BITS)?)?
+    } else {
+        lo
+    };
+    RationalInterval::new(
+        rounded_work(sum.lo(), false)?.checked_add(lo)?,
+        rounded_work(sum.hi(), true)?.checked_add(hi)?,
+    )
+}
+
+fn cancel_factors(top: &mut [i128], bottom: &mut [i128]) -> Result<()> {
+    for n in top {
+        for d in bottom.iter_mut() {
+            let reduced = Rational::new(*n, *d)?;
+            *n = reduced.numerator();
+            *d = reduced.denominator();
+        }
+    }
+    Ok(())
+}
+
+/// All factors are nonnegative. A separation gain can cancel a factor that
+/// would overflow if the force calibration were applied first.
+fn work_product(
+    work: Rational,
+    force_per_area: Rational,
+    separation: Rational,
+) -> Result<Rational> {
+    if let Ok(first) = work.checked_mul(force_per_area) {
+        return first.checked_mul(separation);
+    }
+    // Reduce across all three factors before forming either product. Every
+    // remaining partial numerator and denominator divides the final one.
+    let factors = [work, force_per_area, separation];
+    let mut top = factors.map(Rational::numerator);
+    let mut bottom = factors.map(Rational::denominator);
+    cancel_factors(&mut top, &mut bottom)?;
+    let mut product = Rational::ONE;
+    for (n, d) in top.into_iter().zip(bottom) {
+        product = product.checked_mul(Rational::new(n, d)?)?;
+    }
+    Ok(product)
+}
+
+/// Round only an unrepresentable bound, on the same N m grid as the integrator.
+/// Positive gains preserve its direction. An unrepresentable retry still refuses.
+fn scale_work_bound(
+    work: Rational,
+    force_per_area: Rational,
+    separation: Rational,
+    up: bool,
+) -> Result<(Rational, bool)> {
+    match work_product(work, force_per_area, separation) {
+        Ok(exact) => Ok((exact, false)),
+        Err(e) if e.code == RefusalCode::Overflow => {
+            let bound = rounded_work(work, up)?;
+            Ok((
+                work_product(bound, force_per_area, separation)?,
+                bound != work,
+            ))
+        }
+        Err(e) => Err(e),
+    }
+}
+
+#[test]
+fn crossings_on_either_side_of_one_grid_line_keep_the_correct_last_bit() {
+    // The two areas straddle 2^-10 by less than 2^-200 N m.
+    // A rounded width, force or zero-crossing location would lose the sign.
+    let t = 1_i128 << 99;
+    let step = 1_i128 << WORK_BITS;
+    let half = 1_i128 << 43;
+    let width = Rational::new(2 * t + 3, 1 << 108).unwrap();
+    let sample = |separation_m, tensile_force_n| WithdrawalSample {
+        separation_m,
+        tensile_force_n,
+    };
+    for (base, below, ticks) in [(1, t, half - 1), (-1, t + 6, half)] {
+        let negative = Rational::new(-below, t + 1).unwrap();
+        let trace = [
+            sample(Rational::ZERO, negative),
+            sample(width, Rational::ONE),
+            sample(width.checked_add(width).unwrap(), negative),
+        ];
+        let (peak, work) = tensile_curve(&trace, Rational::new(base, t).unwrap()).unwrap();
+        assert_eq!(peak, Rational::new(t - base, t).unwrap());
+        assert_eq!(work.lo(), Rational::new(2 * ticks, step).unwrap());
+        assert_eq!(work.hi(), Rational::new(2 * (ticks + 1), step).unwrap());
+    }
+}
+
+#[test]
+fn work_scaling_cancels_before_rounding_and_refuses_true_overflow() {
+    let large = Rational::integer(i128::MAX);
+    let three = Rational::integer(3);
+    let third = Rational::new(1, 3).unwrap();
+    for up in [false, true] {
+        assert_eq!(
+            scale_work_bound(large, three, third, up).unwrap(),
+            (large, false)
+        );
+    }
+    assert_eq!(
+        scale_work_bound(large, three, Rational::ONE, true)
+            .unwrap_err()
+            .code,
+        RefusalCode::Overflow
+    );
+}
+
 fn peak_at(samples: &[WithdrawalSample]) -> Option<usize> {
     let peak = samples.iter().map(|sample| sample.tensile_force_n).max()?;
     samples.iter().position(|sample| sample.tensile_force_n == peak)
@@ -289,7 +499,11 @@ fn no_onset(samples: &[WithdrawalSample], baseline_offset_n: Rational) -> Refusa
             if back_at(samples, Rational::ZERO).is_none() {
                 "The record has to begin while the probe is still pressed on. If it does, the whole curve lies too high: subtract the force of the free probe from every sample, and say so in `baseline_source`."
             } else if baseline_offset_n.is_negative() {
-                "The record has to begin while the probe is still pressed on, with a force below that baseline. Or measure the force of the free probe more closely and narrow `baseline_offset_n`."
+                if samples[0].tensile_force_n <= Rational::ZERO {
+                    "The record has to begin while the probe is still pressed on, with a force below that baseline. Or measure the force of the free probe more closely and narrow `baseline_offset_n`."
+                } else {
+                    "The record has to begin while the probe is still pressed on, with a force below that baseline."
+                }
             } else {
                 "The record has to begin while the probe is still pressed on, with a force below zero."
             }
@@ -328,8 +542,10 @@ fn no_return(samples: &[WithdrawalSample], baseline_offset_n: Rational) -> Refus
             "No sample behind the peak is at or below it".to_owned(),
             if back_at(samples, Rational::ZERO).is_none() {
                 "Record until the probe hangs free. If it did at the end, the whole curve lies too high: subtract the force of the free probe from every sample, and say so in `baseline_source`.".to_owned()
-            } else {
+            } else if samples[samples.len() - 1].tensile_force_n <= Rational::ZERO {
                 "Record until the force is below that baseline. If the probe hung free at the end, measure its force more closely and narrow `baseline_offset_n`.".to_owned()
+            } else {
+                "Record until the force is below that baseline.".to_owned()
             },
         ),
     };
@@ -357,22 +573,40 @@ fn tensile_curve(samples: &[WithdrawalSample], baseline_offset_n: Rational) -> R
         if b.separation_m <= a.separation_m {
             return Err(undefined("withdrawal separation must increase strictly"));
         }
-        let high = a.tensile_force_n.max(b.tensile_force_n);
-        if high <= baseline_offset_n {
+        let top = a.tensile_force_n.max(b.tensile_force_n);
+        if top <= baseline_offset_n {
             continue;
         }
-        let high = high.checked_sub(baseline_offset_n)?;
+        let high = top.checked_sub(baseline_offset_n)?;
         peak = peak.max(high);
-        let low = a.tensile_force_n.min(b.tensile_force_n).checked_sub(baseline_offset_n)?;
+        let bottom = a.tensile_force_n.min(b.tensile_force_n);
         let width = b.separation_m.checked_sub(a.separation_m)?;
-        let (tensile_width, force_sum) = if low.is_negative() {
-            let fraction = high.checked_div(high.checked_sub(low)?)?;
-            (width.checked_mul(fraction)?, high)
+        let (force, factor, divisor, tensile_width) = if bottom < baseline_offset_n {
+            // The baseline cancels from the span. The shifted negative
+            // endpoint alone may be too large for one fraction.
+            let span = top
+                .checked_sub(bottom)
+                .or_else(|_| high.checked_sub(bottom.checked_sub(baseline_offset_n)?))?;
+            let extent = high.checked_div(span).and_then(|f| width.checked_mul(f));
+            (high, high, span, extent)
         } else {
-            (width, high.checked_add(low)?)
+            let low = bottom.checked_sub(baseline_offset_n)?;
+            (
+                high.checked_add(low)?,
+                Rational::ONE,
+                Rational::ONE,
+                Ok(width),
+            )
         };
-        let piece = force_sum.checked_div(Rational::integer(2))?.checked_mul(tensile_width)?;
-        work = add_work(work, piece)?;
+        let piece =
+            tensile_width.and_then(|w| force.checked_div(Rational::integer(2))?.checked_mul(w));
+        work = match piece {
+            Ok(area) => add_work(work, area)?,
+            Err(e) if e.code == RefusalCode::Overflow => {
+                add_long_piece(work, width, force, factor, divisor, e)?
+            }
+            Err(e) => return Err(e),
+        };
     }
     Ok((peak, work))
 }
@@ -397,6 +631,8 @@ pub struct TackCalibrationReduction<'a> {
     pub calibration: &'a TackCalibration,
     pub max_stress_pa: RationalInterval,
     pub work_j_m2: RationalInterval,
+    /// True when integrating tension or scaling either work bound rounded outwards.
+    pub work_rounded: bool,
 }
 
 impl ProbeTackTrace {
@@ -430,9 +666,30 @@ impl ProbeTackTrace {
         let (peak_low, work_low) = tensile_curve(&self.samples, calibration.baseline_offset_n.hi())?;
         let force_per_area = calibration.force_gain.checked_div(calibration.original_area_m2)?;
         let max_stress_pa = RationalInterval::new(peak_low, peak_high)?.checked_mul(force_per_area)?;
-        let work_j_m2 = RationalInterval::new(work_low.lo(), work_high.hi())?
-            .checked_mul(force_per_area)?
-            .checked_mul(calibration.separation_gain)?;
-        Ok(TackCalibrationReduction { nominal, calibration, max_stress_pa, work_j_m2 })
+        // Tension is clipped at zero and both gains are positive, so mixed corners cannot widen the bounds.
+        let (lo, lo_rounded) = scale_work_bound(
+            work_low.lo(),
+            force_per_area.lo(),
+            calibration.separation_gain.lo(),
+            false,
+        )?;
+        let (hi, hi_rounded) = scale_work_bound(
+            work_high.hi(),
+            force_per_area.hi(),
+            calibration.separation_gain.hi(),
+            true,
+        )?;
+        let work_rounded = lo_rounded
+            || hi_rounded
+            || work_low.lo() != work_low.hi()
+            || work_high.lo() != work_high.hi();
+        let work_j_m2 = RationalInterval::new(lo, hi)?;
+        Ok(TackCalibrationReduction {
+            nominal,
+            calibration,
+            max_stress_pa,
+            work_j_m2,
+            work_rounded,
+        })
     }
 }

@@ -302,6 +302,83 @@ fn bounded_reader_and_parser_reject_oversized_or_non_utf8_documents() {
         command::read_document(HYDROLYSIS.as_bytes()).unwrap(),
         HYDROLYSIS
     );
+
+    // Exact 256 KiB and 8192-byte line boundaries succeed; one byte past each refuses.
+    let mut exact = HYDROLYSIS.to_owned();
+    if !exact.ends_with('\n') {
+        exact.push('\n');
+    }
+    let chunk = format!("#{}\n", "x".repeat(4000));
+    while command::MAX_INPUT_BYTES - exact.len() > chunk.len() {
+        exact.push_str(&chunk);
+    }
+    let rem = command::MAX_INPUT_BYTES - exact.len();
+    if rem == 1 {
+        exact.push('\n');
+    } else if rem >= 2 {
+        exact.push('#');
+        exact.extend(std::iter::repeat_n('x', rem - 2));
+        exact.push('\n');
+    }
+    assert_eq!(exact.len(), command::MAX_INPUT_BYTES);
+    assert_eq!(command::read_document(exact.as_bytes()).unwrap(), exact);
+    assert_eq!(command::execute_document(&exact).exit_code, 0);
+
+    let mut over = exact;
+    over.push('\n');
+    assert_eq!(over.len(), command::MAX_INPUT_BYTES + 1);
+    assert!(command::read_document(over.as_bytes()).is_err());
+    let over_outcome = command::execute_document(&over);
+    assert_eq!(over_outcome.exit_code, 2);
+    assert!(over_outcome.output.contains("256 KiB"));
+
+    let ok_line = format!("{HYDROLYSIS}\n#{}", "x".repeat(8191));
+    assert_eq!(ok_line.lines().last().unwrap().len(), 8192);
+    assert_eq!(command::execute_document(&ok_line).exit_code, 0);
+    let bad_line = format!("{HYDROLYSIS}\n#{}", "x".repeat(8192));
+    assert_eq!(bad_line.lines().last().unwrap().len(), 8193);
+    let bad_line_outcome = command::execute_document(&bad_line);
+    assert_eq!(bad_line_outcome.exit_code, 2);
+    assert!(bad_line_outcome.output.contains("8192-byte"));
+
+    // Altered, duplicated, reordered, BOM-prefixed, or absent schema headers refuse cleanly.
+    for (altered, expected) in [
+        (
+            HYDROLYSIS.replace("fchem.migrant-ledger.v1", "fchem.migrant-ledger.v2"),
+            "first non-comment row must be schema | fchem.migrant-ledger.v1",
+        ),
+        (
+            HYDROLYSIS.replace(
+                "schema | fchem.migrant-ledger.v1",
+                "schema | fchem.migrant-ledger.v1 | extra",
+            ),
+            "first non-comment row must be schema | fchem.migrant-ledger.v1",
+        ),
+        (
+            format!("\u{feff}{HYDROLYSIS}"),
+            "first non-comment row must be schema | fchem.migrant-ledger.v1",
+        ),
+        (
+            HYDROLYSIS.replace("schema |", "\u{feff}schema |"),
+            "first non-comment row must be schema | fchem.migrant-ledger.v1",
+        ),
+        (
+            HYDROLYSIS.replace("schema | fchem.migrant-ledger.v1\n", ""),
+            "first non-comment row must be schema | fchem.migrant-ledger.v1",
+        ),
+        (
+            HYDROLYSIS.replace(
+                "schema | fchem.migrant-ledger.v1\n",
+                "schema | fchem.migrant-ledger.v1\nschema | fchem.migrant-ledger.v1\n",
+            ),
+            "unknown row kind schema",
+        ),
+        ("# comment only\n\n".to_owned(), "no schema header"),
+    ] {
+        let outcome = command::execute_document(&altered);
+        assert_eq!(outcome.exit_code, 2, "{altered}");
+        assert!(outcome.output.contains(expected), "{}", outcome.output);
+    }
 }
 
 #[test]

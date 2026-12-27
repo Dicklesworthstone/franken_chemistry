@@ -12,6 +12,8 @@ mod kinematics;
 pub mod network;
 pub mod phase_tpd;
 mod slab;
+pub mod solution;
+pub mod uptake;
 
 pub use accumulation::{
     AccumulationResult, SinkExperiment, SinkModel, SpeciesAccumulation, accumulate,

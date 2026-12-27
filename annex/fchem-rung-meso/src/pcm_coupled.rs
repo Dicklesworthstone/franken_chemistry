@@ -12,6 +12,9 @@
 //! sourced reference temperature. Every nucleus carries its progress through
 //! bath transitions and latent self-heating. This common-temperature model
 //! covers sub-melting histories of a conserved capsule population.
+mod growth;
+
+use self::growth::{Cohort, carry_growth, pack_tail};
 use crate::domain;
 use crate::pcm_population::{CapsuleClass, GrowthLaw, MAX_CLASSES, contains, label, sourced};
 use fchem_elements::{Rational, RationalInterval, Result};
@@ -1103,18 +1106,6 @@ impl PositiveSum {
         self.sum + self.correction
     }
 }
-/// First-nucleation density exp(-depth_at_start)*rate*exp(-rate*u),
-/// u in [0, duration], measured in seconds at the reference growth speed.
-/// Rate is hazard per reference-growth second. The last birth's clock age is
-/// age_at_end. Keeping this coordinate preserves progress as specimen T varies.
-/// Trimming a matured prefix retains its exact conditional survival depth.
-#[derive(Debug, Clone, PartialEq)]
-struct Cohort {
-    duration: f64,
-    age_at_end: f64,
-    depth_at_start: f64,
-    rate: f64,
-}
 #[derive(Default)]
 struct GrowthCarry {
     released: f64,
@@ -1150,50 +1141,6 @@ fn birth_integrals(depth: f64, rate: f64, duration: f64, tau: f64) -> (f64, f64,
         scale * phi_and_loss(z).1,
     )
 }
-fn carry_growth(cohorts: &[Cohort], dt: f64, tau: f64, work: &mut Work) -> Result<GrowthCarry> {
-    work.spend(cohorts.len() as u64)?;
-    let mut released = PositiveSum::default();
-    let mut pending = PositiveSum::default();
-    let mut growing = PositiveSum::default();
-    let mut retained = Vec::with_capacity(cohorts.len());
-    for cohort in cohorts {
-        let new_age = cohort.age_at_end + dt;
-        let retained_duration = (tau - new_age).max(0.0).min(cohort.duration);
-        let matured_duration = cohort.duration - retained_duration;
-        // The oldest births finish during this step. They release exactly the
-        // amount that was still uncrystallized at the preceding state.
-        if matured_duration > 0.0 {
-            let (mass, first_moment, _) =
-                birth_integrals(cohort.depth_at_start, cohort.rate, matured_duration, tau);
-            let old_remaining_at_start =
-                (1.0 - (cohort.age_at_end + cohort.duration) / tau).max(0.0);
-            released.add(old_remaining_at_start * mass + first_moment);
-        }
-        if retained_duration > 0.0 {
-            let next_depth = cohort.depth_at_start + cohort.rate * matured_duration;
-            let (mass, first_moment, _) =
-                birth_integrals(next_depth, cohort.rate, retained_duration, tau);
-            released.add((dt / tau) * mass);
-            let remaining_at_start = (1.0 - (new_age + retained_duration) / tau).max(0.0);
-            pending.add(remaining_at_start * mass + first_moment);
-            growing.add(mass);
-            if mass > 0.0 {
-                retained.push(Cohort {
-                    duration: retained_duration,
-                    age_at_end: new_age,
-                    depth_at_start: next_depth,
-                    rate: cohort.rate,
-                });
-            }
-        }
-    }
-    Ok(GrowthCarry {
-        released: released.value(),
-        pending: pending.value(),
-        growing: growing.value(),
-        cohorts: retained,
-    })
-}
 /// Births in a frozen midpoint trial, expressed in its linear growth clock.
 fn new_growth(depth: f64, rate: f64, dt: f64, tau: f64) -> GrowthCarry {
     let recent = dt.min(tau);
@@ -1206,12 +1153,7 @@ fn new_growth(depth: f64, rate: f64, dt: f64, tau: f64) -> GrowthCarry {
         pending,
         growing: mass,
         cohorts: if mass > 0.0 {
-            vec![Cohort {
-                duration: recent,
-                age_at_end: 0.0,
-                depth_at_start: recent_depth,
-                rate,
-            }]
+            vec![Cohort::newborn(recent_depth, rate, recent)]
         } else {
             Vec::new()
         },
@@ -1520,13 +1462,13 @@ fn step(
             .fold(f64::INFINITY, f64::min);
         // |dS/dT| <= 1/(e*theta) over a step, so this also keeps the
         // inner-solve error below every class's local fraction tolerance.
-        // Long after the last capsule has frozen, a tolerance relative to `remaining` is smaller than any number with full
-        // digits. No solution can meet it, so it stops at the smallest such number, 2.2e-308 J.
-        let relative = (remaining * 1e-12).max(f64::MIN_POSITIVE);
+        // Floor at f64::MIN_POSITIVE so a subnormal remaining tail (~1e-310 J)
+        // cannot collapse the tolerance to zero and fail on 1-ULP rounding.
         let tolerance = (controls.energy_tolerance_j * 0.01)
-            .min(relative)
+            .min(remaining * 1e-12)
             .min(model.capacity * controls.temperature_tolerance_k * 0.05)
-            .min(model.capacity * minimum_theta * controls.fraction_tolerance * 0.05);
+            .min(model.capacity * minimum_theta * controls.fraction_tolerance * 0.05)
+            .max(f64::MIN_POSITIVE);
         let mut lo = 0.0;
         let mut hi = remaining;
         if !covered {
@@ -1541,9 +1483,24 @@ fn step(
                 }
             }
         }
+        // A temperature-dependent clock requires a fresh pass through its
+        // retained births at every trial. If R(L) is the computed release,
+        // R decreases with L. Thus R(lo) predicts an upper endpoint, and
+        // R(hi) a lower one. Try it only when it would at least halve the
+        // bracket. Never accept the prediction without evaluating it.
+        let revisits_history = model
+            .classes
+            .iter()
+            .zip(&old.cohorts)
+            .any(|(class, births)| class.growth_clock.is_some() && !births.is_empty());
+        let mut prediction = revisits_history.then_some((at_zero, true));
         let mut answer = None;
         for _ in 0..MAX_SCALAR_ITERATIONS {
-            let trial = lo + (hi - lo) * 0.5;
+            let midpoint = lo + (hi - lo) * 0.5;
+            let proposed = prediction.take().filter(|&(x, upper)| {
+                lo < x && x < hi && if upper { x <= midpoint } else { x >= midpoint }
+            });
+            let trial = proposed.map_or(midpoint, |(x, _)| x);
             let (actual, update) = evaluate(trial)?;
             let residual = trial - actual;
             if residual.abs() <= tolerance {
@@ -1559,6 +1516,13 @@ fn step(
                 hi = trial;
             } else {
                 lo = trial;
+            }
+            // A poor prediction or an unexpected sign (e.g. from rounding)
+            // leaves the remaining iterations on ordinary bisection.
+            if let Some((_, upper)) = proposed
+                && upper == (residual > 0.0)
+            {
+                prediction = Some((actual, !upper));
             }
         }
         answer.ok_or_else(|| numerical("the implicit latent-release solve did not converge"))?
@@ -1592,15 +1556,18 @@ fn step(
     bath_temperature_change.add(bath_change);
     let mut cohorts = Vec::with_capacity(model.classes.len());
     let mut retained_count = 0usize;
-    for (prior, mut births) in carry.into_iter().zip(update.newborn) {
+    for ((prior, mut births), class) in carry.into_iter().zip(update.newborn).zip(&model.classes) {
         let mut retained = prior.cohorts;
         retained.append(&mut births);
-        retained_count += retained.len();
+        retained_count += retained.iter().map(Cohort::intervals).sum::<usize>();
         if retained_count > MAX_COUPLED_COHORTS {
             return Err(domain(
                 "coupled linear growth exceeds its retained-cohort storage allowance",
                 "Use a bounded supported history and numerical resolution; unfinished growth cohorts cannot be discarded or replaced by instantaneous crystallization.",
             ));
+        }
+        if let Some(tau) = class.growth_duration {
+            pack_tail(&mut retained, tau, work)?;
         }
         cohorts.push(retained);
     }

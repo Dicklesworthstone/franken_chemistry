@@ -234,6 +234,7 @@ pub fn main() -> ExitCode {
             path,
             MAX_DOCUMENT_BYTES,
             ["crossing document"; 2],
+            "crossing document exceeds 1 MiB",
             path_refusal,
         )
         .and_then(|text| report(&text)),
@@ -290,5 +291,37 @@ mod tests {
         assert!(report(&format!("{marginals}\npath=1,00")).is_err());
         assert!(report(&format!("{marginals}\nunknown=1")).is_err());
         assert!(report(&marginals.replace("event=first", "event=persistent")).is_err());
+    }
+
+    #[test]
+    fn size_boundary_and_altered_headers_are_enforced() {
+        let mut full = INPUT.to_owned();
+        if !full.ends_with('\n') {
+            full.push('\n');
+        }
+        full.push('#');
+        full.extend(std::iter::repeat_n('x', MAX_DOCUMENT_BYTES - full.len()));
+        assert_eq!(full.len(), MAX_DOCUMENT_BYTES);
+        assert!(report(&full).is_ok());
+
+        let mut over = full;
+        over.push('x');
+        assert_eq!(over.len(), MAX_DOCUMENT_BYTES + 1);
+        let err = report(&over).unwrap_err();
+        assert_eq!(err.code, RefusalCode::DurabilityPathLawUndeclared);
+        assert!(err.reason.contains("exceeds 1 MiB"), "{}", err.reason);
+
+        for altered in [
+            format!("{INPUT}\nevent=first"),
+            format!("{INPUT}\ndwell_s=10"),
+            format!("{INPUT}\nprobabilities=0.1,0.1"),
+            INPUT.replace("law=weighted-inspections", "law=other"),
+            INPUT.replace("rule=discrete", "rule=other"),
+            INPUT.replace("absorbing=false", "absorbing=yes"),
+            format!("\u{feff}{INPUT}"),
+        ] {
+            let err = report(&altered).unwrap_err();
+            assert_eq!(err.code, RefusalCode::DurabilityPathLawUndeclared);
+        }
     }
 }

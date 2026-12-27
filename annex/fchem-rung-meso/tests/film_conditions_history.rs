@@ -572,3 +572,372 @@ fn retained_sink_and_evaporation_conditions_keep_collected_material_in_place() {
     assert_eq!(continued.species()[0].wiped_mass_kg(), 0.0);
     assert_closed(&continued);
 }
+
+fn problem_with_cells(
+    cells: usize,
+    rows: Vec<(&str, &str, FilmBoundary, FilmBoundary)>,
+    concentration_max: &str,
+) -> FilmProblem {
+    let diffusion = ConstantDiffusion::new(
+        DiffusionSpec::new(
+            DiffusionKind::FickMutual,
+            FluxFrame::Polymer,
+            ConcentrationBasis::MassPerCurrentVolume,
+            ["T", "c", "state"]
+                .map(|axis| AxisId::new(axis).unwrap())
+                .to_vec(),
+        )
+        .unwrap(),
+        input("1"),
+        interval("290", "310"),
+        interval("0", concentration_max),
+        "fixed-film".into(),
+        "constant mutual D over the complete declared T/c/state region".into(),
+    )
+    .unwrap();
+    let geometry = FilmGeometry::new(
+        q("1"),
+        q("1"),
+        cells,
+        q("300"),
+        "fixed-film".into(),
+        FixedDomain::new(q("1"), interval("1", "1"), q("0"), FIXED_GEOMETRY.into()).unwrap(),
+        "unit-volume fixed geometry with explicit cell count".into(),
+    )
+    .unwrap();
+    let mut bins = Vec::new();
+    let mut selections = BTreeMap::new();
+    for (id, mass, substrate, top) in rows {
+        bins.push(
+            MobileSpecies::new(
+                id,
+                MobileOrigin::Additive,
+                interval(mass, mass),
+                diffusion.clone(),
+                "named nonreacting condition-control species",
+                "no reaction, binding or species creation during the temperature cycle",
+            )
+            .unwrap(),
+        );
+        selections.insert(
+            id.into(),
+            FilmSelection {
+                profile: BulkProfile::Uniform(q(mass)),
+                diffusivity_m2_s: q("1"),
+                gamma: input("1"),
+                substrate,
+                top,
+                source: "original fixed transport realization".into(),
+            },
+        );
+    }
+    let inventory = MobileSpeciesInventory::new(
+        q("100"),
+        interval("0", "0"),
+        bins,
+        "original condition-control inventory",
+    )
+    .unwrap();
+    FilmProblem::from_inventory(&inventory, geometry, selections, vec![]).unwrap()
+}
+
+fn adaptive_control() -> TimeControl {
+    TimeControl::new(1.0e-5, 1.0, 1.0e-12, 1.0e-6, 1.0e-12, 1.0e-12, 100_000).unwrap()
+}
+
+#[test]
+fn condition_changes_that_alter_partition_or_transfer_rate_start_a_new_grid_epoch() {
+    let adaptive = adaptive_control();
+
+    // Witness 1: resolved Stage 1 (K=1, h=100, t1=4 -> len=8 cells), then K jumps 1->10
+    // for a brief t2=1/1024 s (len=0.125 cells on N=4). Cumulative relative_transfer_error
+    // is diluted below 1% (~0.67%) even though coarse Stage 2 transfer is ~74% too low.
+    let k_problem = |cells| {
+        problem_with_cells(
+            cells,
+            vec![(
+                "a",
+                "1",
+                sealed(),
+                FilmBoundary::Partition {
+                    reservoir: FilmReservoir::ExternalMedium,
+                    volume_m3: q("1"),
+                    initial_mass_kg: q("0"),
+                    partition: coefficient("1"),
+                    transfer_m_s: coefficient("100"),
+                    source: "fast-exchange finite receiver".into(),
+                },
+            )],
+            "100",
+        )
+    };
+    let jump_k = BTreeMap::from([(
+        "a".into(),
+        [
+            RetainedBoundaryConditions::Sealed {
+                source: "retained impermeable substrate".into(),
+            },
+            RetainedBoundaryConditions::Partition {
+                partition: coefficient("10"),
+                transfer_m_s: coefficient("100"),
+                source: "jumped partition K=10 at unchanged transfer rate".into(),
+            },
+        ],
+    )]);
+    let stage1 = FilmHistory::new(&k_problem(4))
+        .unwrap()
+        .advance(q("4"), &adaptive)
+        .unwrap();
+    assert!(stage1.grid_resolved());
+    let changed = stage1
+        .change_conditions(
+            q("310"),
+            jump_k.clone(),
+            "partition jump K=1->10".into(),
+            FIXED_GEOMETRY.into(),
+        )
+        .unwrap();
+    assert_instantaneous_retention(&stage1, &changed);
+    let stage2 = changed.advance(q("1/1024"), &adaptive).unwrap();
+    let grid = stage2.species()[0].grid_error();
+    assert!(
+        grid.relative_transfer_error() <= 0.01,
+        "cumulative dilution premise: got {}",
+        grid.relative_transfer_error()
+    );
+    assert!(!stage2.grid_resolved());
+    assert!(!grid.resolved());
+    assert!((grid.diffusion_length_cells().unwrap() - 0.125).abs() < 1.0e-12);
+    let rec = grid.recommended_cells().unwrap();
+    assert_eq!(rec, 96);
+
+    let fine1 = FilmHistory::new(&k_problem(rec))
+        .unwrap()
+        .advance(q("4"), &adaptive)
+        .unwrap();
+    let fine2 = fine1
+        .change_conditions(
+            q("310"),
+            jump_k,
+            "partition jump K=1->10 on recommended mesh".into(),
+            FIXED_GEOMETRY.into(),
+        )
+        .unwrap()
+        .advance(q("1/1024"), &adaptive)
+        .unwrap();
+    assert!(fine2.grid_resolved());
+    assert_eq!(fine2.species()[0].grid_error().recommended_cells(), None);
+    assert!(
+        (fine2.species()[0]
+            .grid_error()
+            .diffusion_length_cells()
+            .unwrap()
+            - 3.0)
+            .abs()
+            < 1.0e-12
+    );
+    let coarse_dq2 = stage2.species()[0].top_mass_kg() - stage1.species()[0].top_mass_kg();
+    let fine_dq2 = fine2.species()[0].top_mass_kg() - fine1.species()[0].top_mass_kg();
+    assert!((fine_dq2 - coarse_dq2).abs() / fine_dq2 > 0.5);
+    assert_closed(&stage2);
+    assert_closed(&fine2);
+
+    // Witness 1c: Evaporating boundary where only h jumps (1/20 -> 100) after resolved Stage 1.
+    let evap_problem = |cells| {
+        problem_with_cells(
+            cells,
+            vec![(
+                "a",
+                "1",
+                sealed(),
+                FilmBoundary::Evaporating {
+                    transfer_m_s: coefficient("1/20"),
+                    ambient_concentration_kg_m3: q("0"),
+                    source: "slow surface-limited evaporation".into(),
+                },
+            )],
+            "100",
+        )
+    };
+    let jump_h = BTreeMap::from([(
+        "a".into(),
+        [
+            RetainedBoundaryConditions::Sealed {
+                source: "retained impermeable substrate".into(),
+            },
+            RetainedBoundaryConditions::Evaporating {
+                transfer_m_s: coefficient("100"),
+                source: "fast diffusion-limited evaporation".into(),
+            },
+        ],
+    )]);
+    let evap1 = FilmHistory::new(&evap_problem(4))
+        .unwrap()
+        .advance(q("16"), &adaptive)
+        .unwrap();
+    assert!(evap1.grid_resolved());
+    let evap_changed = evap1
+        .change_conditions(
+            q("310"),
+            jump_h.clone(),
+            "evaporation h jump".into(),
+            FIXED_GEOMETRY.into(),
+        )
+        .unwrap();
+    assert_instantaneous_retention(&evap1, &evap_changed);
+    let evap2 = evap_changed.advance(q("1/1024"), &adaptive).unwrap();
+    let evap_grid = evap2.species()[0].grid_error();
+    assert!(evap_grid.relative_transfer_error() <= 0.01);
+    assert!(!evap2.grid_resolved());
+    assert!((evap_grid.diffusion_length_cells().unwrap() - 0.125).abs() < 1.0e-12);
+    let evap_rec = evap_grid.recommended_cells().unwrap();
+    assert_eq!(evap_rec, 96);
+
+    let fine_evap1 = FilmHistory::new(&evap_problem(evap_rec))
+        .unwrap()
+        .advance(q("16"), &adaptive)
+        .unwrap();
+    let fine_evap2 = fine_evap1
+        .change_conditions(
+            q("310"),
+            jump_h,
+            "evaporation h jump on recommended mesh".into(),
+            FIXED_GEOMETRY.into(),
+        )
+        .unwrap()
+        .advance(q("1/1024"), &adaptive)
+        .unwrap();
+    assert!(fine_evap2.grid_resolved());
+    let coarse_evap_dq2 = evap2.species()[0].top_mass_kg() - evap1.species()[0].top_mass_kg();
+    let fine_evap_dq2 =
+        fine_evap2.species()[0].top_mass_kg() - fine_evap1.species()[0].top_mass_kg();
+    assert!((fine_evap_dq2 - coarse_evap_dq2).abs() / fine_evap_dq2 > 0.5);
+    assert_closed(&evap2);
+    assert_closed(&fine_evap2);
+}
+
+#[test]
+fn identical_conditions_zero_time_bounce_and_reversible_cycles_preserve_grid_resolution() {
+    // Split/restart invariance under identical K and h (even at a new in-domain temperature):
+    // each 0.5 s half has sqrt(D*t)/dx = 2.83 < 3.0, while the unsplit 1 s run has 4.0 >= 3.0.
+    let p = problem(vec![("a", "1", sealed(), receiver("0"))], "100");
+    let whole = FilmHistory::new(&p)
+        .unwrap()
+        .advance(q("1"), &control())
+        .unwrap();
+    assert!(whole.grid_resolved());
+    assert!(
+        (whole.species()[0]
+            .grid_error()
+            .diffusion_length_cells()
+            .unwrap()
+            - 4.0)
+            .abs()
+            < 1.0e-12
+    );
+
+    let first = FilmHistory::new(&p)
+        .unwrap()
+        .advance(q("0.5"), &control())
+        .unwrap();
+    assert!(!first.grid_resolved());
+    let checkpoint = first
+        .change_conditions(
+            q("305"),
+            one_conditions("1"),
+            "identical interface coefficients at a second in-domain temperature".into(),
+            FIXED_GEOMETRY.into(),
+        )
+        .unwrap();
+    assert_instantaneous_retention(&first, &checkpoint);
+    let split = checkpoint.advance(q("0.5"), &control()).unwrap();
+    assert!(split.grid_resolved());
+    assert!(
+        (split.species()[0]
+            .grid_error()
+            .diffusion_length_cells()
+            .unwrap()
+            - 4.0)
+            .abs()
+            < 1.0e-12
+    );
+    assert!((split.species()[0].top_mass_kg() - whole.species()[0].top_mass_kg()).abs() < 1.0e-12);
+    assert!(
+        (split.species()[0].grid_error().relative_transfer_error()
+            - whole.species()[0].grid_error().relative_transfer_error())
+        .abs()
+            < 1.0e-12
+    );
+    assert_closed(&split);
+
+    // Changing K and immediately restoring K before any advance never evolves under the
+    // intermediate K, so it must not spuriously split the active epoch.
+    let bounced = first
+        .change_conditions(
+            q("310"),
+            one_conditions("10"),
+            "transient un-evolved K declaration".into(),
+            FIXED_GEOMETRY.into(),
+        )
+        .unwrap()
+        .change_conditions(
+            q("300"),
+            one_conditions("1"),
+            "immediate restoration before advancing".into(),
+            FIXED_GEOMETRY.into(),
+        )
+        .unwrap()
+        .advance(q("0.5"), &control())
+        .unwrap();
+    assert!(bounced.grid_resolved());
+    assert!(
+        (bounced.species()[0]
+            .grid_error()
+            .diffusion_length_cells()
+            .unwrap()
+            - 4.0)
+            .abs()
+            < 1.0e-12
+    );
+    assert!(
+        (bounced.species()[0].top_mass_kg() - whole.species()[0].top_mass_kg()).abs() < 1.0e-12
+    );
+    assert_closed(&bounced);
+
+    // Witness 2: reversible K cycle (1 -> 4 -> 1) cancels cumulative net face transfer toward 0,
+    // yet both epochs transferred ~0.3 kg accurately and must stay grid-resolved instead of
+    // dividing residual transfer error by the cancelled net transfer.
+    let eq = equilibrium_problem("10");
+    for duration in ["2", "32"] {
+        let hot = FilmHistory::new(&eq)
+            .unwrap()
+            .change_conditions(
+                q("310"),
+                one_conditions("4"),
+                "hot K=4 leg".into(),
+                FIXED_GEOMETRY.into(),
+            )
+            .unwrap()
+            .advance(q(duration), &control())
+            .unwrap();
+        assert!(hot.grid_resolved(), "hot leg failed for t={duration}");
+        let returned = hot
+            .change_conditions(
+                q("300"),
+                one_conditions("1"),
+                "return K=1 leg".into(),
+                FIXED_GEOMETRY.into(),
+            )
+            .unwrap()
+            .advance(q(duration), &control())
+            .unwrap();
+        assert!(
+            returned.grid_resolved(),
+            "reversible cycle at t={duration} falsely unresolved: {:?}",
+            returned.species()[0].grid_error()
+        );
+        assert!(returned.species()[0].grid_error().relative_transfer_error() <= 0.01);
+        assert_eq!(returned.species()[0].grid_error().recommended_cells(), None);
+        assert_closed(&returned);
+    }
+}

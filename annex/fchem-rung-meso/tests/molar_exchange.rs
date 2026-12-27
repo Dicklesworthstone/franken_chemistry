@@ -8,6 +8,7 @@ use fchem_formulation::QuantityInput;
 use fchem_rung_meso::film_migration::molar::{
     MolarBoundary, MolarDiffusion, MolarFilmEvent, MolarFilmHistory, MolarFilmProblem,
     MolarHistorySpecies, MolarProfile, MolarSpeciesInput, MolarTimeControl,
+    RetainedBoundaryConditions,
 };
 use fchem_rung_meso::film_migration::{FilmGeometry, FilmReservoir, SelectedCoefficient};
 use fchem_rung_meso::migration::{Face, FixedDomain};
@@ -301,6 +302,212 @@ fn the_combined_mixture_and_partition_factor_determine_concentration_applicabili
 }
 
 #[test]
+fn exact_charges_just_outside_the_mixed_domain_cannot_hide_in_float_rounding() {
+    // Each pair has identical binary64 values. The extra mole fraction still lies outside the card.
+    for (receiver, maximum, fraction, edge, above) in [
+        (
+            bath("1/9", "0", "1"),
+            "1",
+            "1",
+            "1/9",
+            "10000000000000000009/90000000000000000000",
+        ),
+        // Retaining 18 mol leaves room for exactly 6 in this 24 mol bath.
+        (
+            bath("2", "20", "3"),
+            "4",
+            "1/10",
+            "6",
+            "6.000000000000000001",
+        ),
+        // Half the old bath plus the incoming charge overflows i128. The room
+        // left by that charge still fits and is strictly less than half a mole.
+        (
+            bath("1", "1", "1"),
+            "1",
+            "1/2",
+            "1/2",
+            "50000000000000000000000000000000000001/100000000000000000000000000000000000001",
+        ),
+        // Here the mixed moles fit, but dividing them by three overflows.
+        (
+            bath("3", "1", "1"),
+            "1/3",
+            "1/2",
+            "1/2",
+            "0.50000000000000000000000000000000000001",
+        ),
+    ] {
+        let problem = model(vec![species("water", "0", receiver, "1", maximum)]);
+        let before = MolarFilmHistory::new(&problem).unwrap();
+        let saved = before.clone();
+        let refill = |charge| {
+            before.exchange_receiver(
+                Face::Top,
+                q(fraction),
+                incoming(&[("water", charge)]),
+                "exact charge at the mixed concentration limit".into(),
+            )
+        };
+        audit(&refill(edge).unwrap());
+        let error = refill(above).unwrap_err();
+        assert!(error.reason.contains("combined retained and incoming"));
+        assert_eq!(before, saved);
+    }
+}
+
+#[test]
+fn an_empty_bath_at_the_limit_allows_unchanged_conditions_after_refilling() {
+    let problem = model(vec![species(
+        "water",
+        "3",
+        bath("1/10000", "0", "1"),
+        "1",
+        "100",
+    )]);
+    // The old film has 3 mol/m³. With no transport the bath has none of it.
+    // A half exchange at 0.01 mol reaches exactly 100 mol/m³, not 101.5.
+    let charged = MolarFilmHistory::new(&problem)
+        .unwrap()
+        .advance(Rational::ZERO, &control())
+        .unwrap()
+        .exchange_receiver(
+            Face::Top,
+            q("1/2"),
+            incoming(&[("water", "1/100")]),
+            "charge the empty bath to the limit".into(),
+        )
+        .unwrap();
+    assert_eq!(
+        charged
+            .active_problem()
+            .maximum_concentration_mol_m3("water"),
+        Some(q("100"))
+    );
+    let conditions = [
+        RetainedBoundaryConditions::Sealed {
+            source: "same backing".into(),
+        },
+        RetainedBoundaryConditions::Partition {
+            partition: coefficient("1"),
+            transfer_m_s: coefficient("10"),
+            source: "same liquid".into(),
+        },
+    ];
+    let continued = charged
+        .change_conditions(
+            q("300"),
+            BTreeMap::from([("water".into(), conditions)]),
+            "unchanged temperature and partition".into(),
+            "fixed volume and film".into(),
+        )
+        .unwrap();
+    assert_eq!(continued.species(), charged.species());
+    audit(&continued);
+}
+
+#[test]
+fn a_positive_evolved_tail_cannot_disappear_when_rounding_a_refill() {
+    let problem = model(vec![species("water", "0", bath("1", "1", "1"), "1", "1")]);
+    let evolved = MolarFilmHistory::new(&problem)
+        .unwrap()
+        .advance(q("0.1"), &control())
+        .unwrap();
+    let prior = row(&evolved, "water").top_amount_mol();
+    assert!(prior > 0.0 && prior < 1.0);
+    assert_eq!(prior * 1e-18 + 1.0, 1.0);
+    let refill = |history: &MolarFilmHistory, fraction, amount| {
+        history.exchange_receiver(
+            Face::Top,
+            q(fraction),
+            incoming(&[("water", amount)]),
+            "known incoming moles after transport".into(),
+        )
+    };
+    let almost_all = "0.999999999999999999";
+    let saved = evolved.clone();
+    let error = refill(&evolved, almost_all, "1").unwrap_err();
+    assert!(error.reason.contains("combined retained and incoming"));
+    assert_eq!(saved, evolved);
+
+    // The tail remains positive through another partial withdrawal. A complete
+    // exchange removes it and restores an exact, refillable bath charge.
+    let half = refill(&evolved, almost_all, "1/2").unwrap();
+    let error = refill(&half, "1/2", "3/4").unwrap_err();
+    assert!(error.reason.contains("combined retained and incoming"));
+    let fresh = refill(&half, "1", "1/2").unwrap();
+    let at_cap = refill(&fresh, "1/2", "3/4").unwrap();
+    assert_eq!(row(&at_cap, "water").top_amount_mol(), 1.0);
+    assert_eq!(
+        at_cap
+            .active_problem()
+            .maximum_concentration_mol_m3("water"),
+        Some(q("1"))
+    );
+    audit(&at_cap);
+}
+
+#[test]
+fn the_old_charge_is_not_a_minimum_after_a_withdrawal_transfer_or_fresh_bath() {
+    let problem = model(vec![species("water", "0", bath("1", "1", "1"), "1", "1")]);
+    let full = MolarFilmHistory::new(&problem).unwrap();
+    let diluted = full
+        .replace_receiver(Face::Top, q("1/4"), "clean carrier".into())
+        .unwrap();
+    let evolved = full.advance(q("0.1"), &control()).unwrap();
+    let fresh = full
+        .change_boundary(
+            Face::Top,
+            BTreeMap::from([("water".into(), bath("1", "0", "1"))]),
+            "new empty bath".into(),
+        )
+        .unwrap();
+    // A 1% exchange introduces 2% of capacity. It cannot fit the original full bath.
+    let charge = |history: &MolarFilmHistory| {
+        history.exchange_receiver(
+            Face::Top,
+            q("1/100"),
+            incoming(&[("water", "1/50")]),
+            "fresh dose".into(),
+        )
+    };
+    assert!(charge(&full).is_err());
+    for history in [&diluted, &evolved, &fresh] {
+        let prior = row(history, "water").top_amount_mol();
+        assert!(prior < 0.98);
+        let after = charge(history).unwrap();
+        close(
+            row(&after, "water").top_amount_mol(),
+            0.99 * prior + 0.02,
+            1e-15,
+        );
+        audit(&after);
+    }
+}
+
+#[test]
+fn an_immobile_hold_cannot_erase_the_exact_retained_charge() {
+    for (d, time) in [("0", "1"), ("1", "0")] {
+        let problem = model(vec![species("water", "0", bath("1", "1", "1"), d, "1")]);
+        let held = MolarFilmHistory::new(&problem)
+            .unwrap()
+            .advance(q(time), &control())
+            .unwrap();
+        let add = |n| {
+            held.exchange_receiver(
+                Face::Top,
+                q("1/2"),
+                incoming(&[("water", n)]),
+                "test".into(),
+            )
+        };
+        audit(&add("1/2").unwrap());
+        let error = add("0.500000000000000001").unwrap_err();
+        assert!(error.reason.contains("combined retained and incoming"));
+    }
+}
+
+#[test]
 fn a_nonbinary_domain_edge_remains_usable_by_exchange_and_continuation() {
     let problem = model(vec![species(
         "water",
@@ -441,7 +648,7 @@ fn invalid_refills_refuse_without_changing_any_prior_state() {
 #[test]
 fn sealed_species_receive_only_zero_and_shared_receiver_role_and_volume_must_match() {
     let water = species("water", "0", bath("1", "1", "1"), "0", "100");
-    let excluded = species("excluded", "1", sealed(), "0", "100");
+    let excluded = species("excluded", "1", sealed(), "1", "100");
     let partial = MolarFilmHistory::new(&model(vec![water.clone(), excluded])).unwrap();
     assert!(
         partial
@@ -463,6 +670,11 @@ fn sealed_species_receive_only_zero_and_shared_receiver_role_and_volume_must_mat
         .unwrap();
     assert_eq!(row(&accepted, "excluded"), row(&partial, "excluded"));
     audit(&accepted);
+    let held = accepted.advance(q("0.1"), &control()).unwrap();
+    let clean = held
+        .replace_receiver(Face::Top, Rational::ONE, "full clean exchange".into())
+        .unwrap();
+    assert_eq!(row(&clean, "excluded"), row(&held, "excluded"));
 
     let mut other_role = bath("1", "1", "1");
     if let MolarBoundary::Partition { reservoir, .. } = &mut other_role {
@@ -644,6 +856,14 @@ fn repeated_refills_match_the_closed_form_mixing_limit_and_cumulative_inventory(
         assert_eq!(state.retired_amount_mol(), 0.0);
         audit(&history);
     }
+    // The exact denominator no longer fits. Preserve the fixed-point upper
+    // bound for future phases instead of treating the last dose as the total.
+    assert_eq!(
+        history
+            .active_problem()
+            .maximum_concentration_mol_m3("water"),
+        Some(q("2"))
+    );
     assert_eq!(history.attempted_steps(), 0);
     assert_eq!(history.elapsed_s(), Rational::ZERO);
 }

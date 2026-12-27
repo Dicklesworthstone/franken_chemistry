@@ -24,6 +24,8 @@
 //! two, and the search goes on where the bound is worst. All arithmetic is rounded outwards. The search may give up and
 //! say so; it never guesses.
 
+pub mod formation;
+
 use std::cmp::Ordering;
 use std::collections::BinaryHeap;
 

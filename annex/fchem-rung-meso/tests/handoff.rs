@@ -482,6 +482,61 @@ fn a_freezing_temperature_must_agree_with_the_rest() {
 }
 
 #[test]
+fn supercooling_must_agree_after_shared_temperature_errors_cancel() {
+    let melting = change(
+        "new-melting",
+        r#"half_width = "0.3""#,
+        r#"half_width = "0.3", shared = "dsc""#,
+    );
+    let record = |cold: &str| {
+        let text = after(
+            &melting,
+            &entry("new-supercooling"),
+            r#"value = "2""#,
+            &format!(r#"value = "{cold}""#),
+        );
+        text + r#"
+[evidence.new-freezing]
+lot = "new"
+sample = "A-1"
+property = "freezing"
+endpoint = "midpoint"
+value = "25"
+unit = "degC"
+status = "assumed"
+method = "none"
+source = "test"
+preparation = "in capsules, as in the foam"
+pressure = "ambient"
+error = [{ half_width = "0.3", unit = "K", means = "range", source = "scale", shared = "dsc" }]
+"#
+    };
+    // The same ±0.3 K offset moves both temperatures. Their gap is exactly 2 K.
+    let conflict = record("2.6");
+    malformed(&conflict, "the supercooling is 2.6 K");
+    ready(&record("2.5"), None); // the inclusive error range just reaches 2 K
+    ready(&record("1.5"), None);
+    malformed(&record("1.49"), "the supercooling is 1.49 K");
+
+    // Two independent scales allow a gap of 2.6 K.
+    let independent = after(&conflict, &entry("new-freezing"), "dsc", "second-scale");
+    ready(&independent, None);
+
+    // Unequal coefficients leave a residual. Here M - F - S moves by (0.3 - 0.2 - 0.5) K.
+    let all_shared = |cold: &str| {
+        let text = after(&record(cold), &entry("new-freezing"), "0.3", "0.2");
+        after(
+            &text,
+            &entry("new-supercooling"),
+            r#"half_width = "0.5""#,
+            r#"half_width = "0.5", shared = "dsc""#,
+        )
+    };
+    ready(&all_shared("2.4"), None);
+    malformed(&all_shared("2.41"), "the supercooling is 2.41 K");
+}
+
+#[test]
 fn a_screen_alone_asks_for_measurements() {
     let screen = screen();
     let wanted: Vec<String> = needs_after(&screen)
@@ -811,6 +866,98 @@ fn either_value_is_enough_for_the_freezing_temperature() {
         asked.iter().all(|need| need.why.contains("onset")),
         "{asked:?}"
     );
+}
+
+/// Replace a midpoint by the two readings on one temperature scale.
+fn paired_scan(property: Property, onset: &str, end: &str) -> String {
+    let replace = if property == Property::Melting {
+        "new-melting"
+    } else {
+        "new-supercooling"
+    };
+    let reading = |endpoint: &str, value: &str| {
+        format!(
+            r#"
+[evidence.scan-{endpoint}]
+lot = "new"
+sample = "A-1"
+property = "{}"
+endpoint = "{endpoint}"
+value = "{value}"
+unit = "{}"
+status = "assumed"
+method = "none"
+source = "test"
+preparation = "in capsules, as in the foam"
+pressure = "ambient"
+error = [{{ half_width = "0.3", unit = "K", means = "range", source = "scale", shared = "dsc" }}]
+"#,
+            property.as_str(),
+            property.unit()
+        )
+    };
+    without(EXAMPLE, replace) + &reading("onset", onset) + &reading("end", end)
+}
+
+#[test]
+fn scan_order_respects_direction_and_a_common_offset() {
+    // Each pair overlaps by 0.5 K on separate scales. A common offset preserves the 0.1 K inversion.
+    for (property, onset, end, relation) in [
+        (Property::Melting, "27.1", "27", "above"),
+        (Property::Freezing, "24.9", "25", "below"),
+        (Property::Supercooling, "2.1", "2", "above"),
+    ] {
+        let reversed = paired_scan(property, onset, end);
+        malformed(
+            &reversed,
+            &format!("scan-onset stays {relation} the end scan-end"),
+        );
+        ready(&paired_scan(property, end, onset), None);
+        ready(&paired_scan(property, end, end), None);
+
+        // A second instrument can explain the reversal. An unshared reading error can too.
+        let separate = after(&reversed, "[evidence.scan-end]", "dsc", "other-scale");
+        ready(&separate, None);
+        let independent = reversed.replace(r#", shared = "dsc""#, "");
+        ready(&independent, None);
+    }
+}
+
+#[test]
+fn scan_order_accepts_touching_ranges_and_only_the_residual_shared_error() {
+    let scan = |onset| paired_scan(Property::Melting, onset, "27");
+    // On different scales the maximum correction is 0.3 + 0.3 K.
+    let separate = |onset| after(&scan(onset), "[evidence.scan-end]", "dsc", "other-scale");
+    let got = ready(&separate("27.6"), None).rival.melting;
+    assert_eq!((got.center, got.error), (n("27.3"), n("0.3")));
+    assert_eq!(got.through, ["scan-onset", "scan-end"]);
+    malformed(&separate("27.61"), "melting onset");
+
+    // One shared calibration contributes |0.1 - 0.3| K. Its two terms add for the midpoint.
+    let unequal = |onset| after(&scan(onset), "[evidence.scan-onset]", "0.3", "0.1");
+    let got = ready(&unequal("27.2"), None).rival.melting;
+    assert_eq!((got.center, got.error), (n("27.1"), n("0.2")));
+    malformed(&unequal("27.21"), "melting onset");
+
+    // A common offset cancels even when one endpoint also has its own reading error.
+    let mixed = |onset| {
+        after(
+            &scan(onset),
+            "[evidence.scan-end]",
+            r#"shared = "dsc" }]"#,
+            r#"shared = "dsc" }, { half_width = "0.05", unit = "K", means = "range", source = "reading" }]"#,
+        )
+    };
+    ready(&mixed("27.05"), None);
+    malformed(&mixed("27.051"), "melting onset");
+
+    // An unbounded error still asks for a measurement. A stated midpoint still takes precedence.
+    let unbounded = after(&scan("27.7"), "[evidence.scan-end]", "0.3", "unknown");
+    assert!(need(&unbounded, None).why.contains("unknown"));
+    let reversed = scan("27.7");
+    let start = reversed.find("[evidence.scan-onset]").unwrap();
+    let stated = format!("{EXAMPLE}\n{}", &reversed[start..]);
+    assert_eq!(ready(&stated, None).rival.melting.through, ["new-melting"]);
 }
 
 /// fc-bd-001-88mp3: onset + end from one sample form the midpoint with an explicit error rule,

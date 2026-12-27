@@ -276,6 +276,22 @@ reversal, batch-scale invariance, input refusals and zero-heat limits. The stage
 `foam_thermal_cli` controls check the complete recipe/DSC/thermal output,
 separate full-box retention, source escaping and typed command refusals.
 
+## Synthetic melting scan
+
+`dsc::Scan::run` generates a GF-02a coupon trace and passes it to
+`fchem_formulation::basis::pcm_budget::trace::CoreDscTrace::integrate`.
+`fchem meso dsc` and the `dsc` example use the same reader. Only an equilibrium
+melt under continuous heating is supported. The matrix and core sensible power
+are removed together. The latent integral uses the core mass and the reciprocal
+instrument gain. The reported coupon and areal quantities use the declared
+mass fraction and one face. Power, onset, peak and heat are conditional model
+estimates. Nothing is written to a measured store or admitted.
+
+The [scan guide](../../docs/implementation/VIRTUAL_DSC.md) gives the input box,
+sampling correction, tail and refusal cases. The test target `dsc` compares
+the sample bounds and heat with the analytic response, including both edges
+of the ideal plateau. Cooling requires an independent crystallization model.
+
 ## Isothermal capsule-population recharge
 
 `pcm_population` implements a conditional slice of §16.8 and BD-400.03–.06. A
@@ -381,11 +397,18 @@ receive them, and all participating species must share one finite non-vapour
 receiver. A face-scoped replacement or exchange refuses if that receiver role
 occurs at the opposite face for any species, including an opposite collector.
 Independent receivers at opposite faces must have distinct roles; a shared
-cross-face bath needs a coupled withdrawal model. The combined
-retained-plus-incoming amount must fit the outward
-numeric bound V*K*c_max. Fresh and continuing integrations enforce the same
-receiver bound; the concentration of the unmixed refill alone is not a
-substitute for the mixed-bath check. `molar_exchange` includes independent mixing
+cross-face bath needs a coupled withdrawal model. The combined retained
+and incoming amount must fit the outward numeric bound V*K*c_max.
+For a fresh bath, zero time or zero diffusivity, the charge follows exactly from
+the declared moles and withdrawal fractions while the rational arithmetic fits.
+The larger of the prior concentration bound and the new mixed concentration
+bounds later phases. A complete exchange restores this exact calculation even
+after diffusion. After transport, a positive numerical remainder keeps a strict
+lower bound of zero through partial exchanges, without treating its magnitude
+as an exact source. When a mixed sum overflows, the check compares the remaining
+moles with the room left after the refill if representable, then keeps the
+incoming charge as a strict lower bound. Fresh and continuing integrations
+enforce the same receiver bound. `molar_exchange` includes independent mixing
 oracles, actual transport after refilling, separate isotope-named species,
 mirrored faces, shared-role ambiguity across faces, distinct opposite receiver
 roles, domain-edge acceptance, combined-domain refusal, legacy clean replacement
@@ -427,6 +450,7 @@ unadmitted, without a physical-uncertainty or global numerical-error enclosure.
 
 | Operation | Numerical semantics and bound provenance | Replay scope |
 |---|---|---|
+| `dsc::Scan::run` | Checked rational heat ledger and fixed-point exponential bounds conditional on the synthetic melt and instrument | Exact, cross-ISA |
 | `HazardCard::hazard_per_s` | Checked exact rational interval extrema of nonnegative radius and rate supports | Exact, cross-ISA |
 | `isothermal_recharge` | Outward binary64 intervals; upstream `fs_ivl::decay::exp_neg` bounded-series remainder; analytic convolution with an alternating-series remainder near λt=0; no model-discrepancy bound | Same-ISA replay tested; cross-ISA not qualified here |
 | `PopulationRecharge::latent_ledger` | Outward interval products and residual over the conditional population capacity; no observed exotherm comparison | Same-ISA replay tested |
@@ -588,8 +612,17 @@ Each step solves a monotone bracketed latent-release equation, evaluates hazards
 at the analytic midpoint temperature, and uses stable incremental crystallization
 from integrated hazard. Finite-growth cohorts use exact exponential birth
 integrals under each frozen midpoint hazard, retaining old-cohort heat release
-even when later nucleation is suppressed. Mature cohorts are pruned; no growth
-state resets at a bath boundary. Boundary heat is independently integrated. The step and
+even when later nucleation is suppressed. While an entire block is still growing,
+its mass and first birth-time moment suffice. An advance of Δ in the class clock
+releases mass × Δ/τ. At the new oldest age a, the pending fraction is
+mass × (1 − a/τ) plus the integral of birth offset divided by τ against the
+birth measure. The clock can run at different speeds on different trials.
+The solver preserves every interval and its depth, opens the block before a cut,
+and integrates the matured prefix and retained remainder separately. It charges
+each block visit, each interval integrated to form a block or upon opening it,
+and each individual interval visit. Every interval counts against the storage
+limit, including those in a block. Only mature cohorts are pruned. Growth
+continues across bath boundaries. Boundary heat is independently integrated. The step and
 cumulative sensible/latent/boundary energy residuals must meet an explicit
 tolerance. Instantaneous-only populations use full-step versus two-half-step
 differences divided by three to estimate local temperature and class errors.
@@ -854,6 +887,10 @@ one standard-input document. Use the `fchem.weighing.v1` article record
 with feed and calibration sources, a whole-article weighing, a declared
 retained capsule slot, and its core-normalized melting DSC transfer.
 The population binding names the same capsule identity and specimen state.
+Both prescribed and coupled recharge require one capsule stream. Another
+slot with a PCM capsule role or a core/shell subassembly rules out a
+whole-article result, even if both slots use the same grade. The weighing
+record can still give the contribution of a fully retained slot on its own.
 Every stage reports available and unrecharged J per article and J per gram
 of that finished article. J/g uses the shared calibration projection of
 retained core fraction; total J uses corrected core mass. The calculation
@@ -927,9 +964,20 @@ composition. So a composition proved stable and one proved to split enclose each
 end of it. The bounds are about one part in 16,000 wide for exact inputs and
 cover every blend in a declared range. A phase with less than `2^-60` of a
 component has the lower bound zero. The trial composition of a split is not one
-of these phases. For three components the phases are not calculated.
+of these phases. This binary routine cannot supply the phases of a ternary blend.
 `coexistence` checks the bounds, the shares and the balance of the feed against
 common tangents solved in 60 digits outside this repository's code.
+
+For one solvent and free chains of one chemistry, `migration::solution::Solution`
+takes a calibrated distribution, segment sizes, polymer fraction and common χ.
+`stability` checks all redistributions of the positive slices against the feed
+tangent. `separation_limit` brackets the first loss of stability as χ increases.
+At a single χ, `phases` follows a strict split witness with a two-variable
+common-tangent solve. It returns amounts only if a supporting plane excludes all
+additional phases. See [the balance and proof](../../docs/implementation/CHAIN_FRACTIONATION.md)
+and [the stability and limit checks](../../docs/implementation/POLYMER_SOLUTION.md).
+The tests in `solution_phases` compare with independent chemical-potential roots,
+binary coexistence and component balances. All these model results are `Estimated`.
 
 `phase_tpd` checks the verdicts against the closed-form binodal of a symmetric binary,
 the exact first-order threshold `4 ln 2` of a symmetric ternary, and 50-digit
@@ -1046,6 +1094,17 @@ the short-time limit and crossover, late-time retained tails, zero and uncertain
 D, mass closure, shared-total extrema, bin splitting and geometry/time scaling.
 The CLI suites exercise explicit model selection, the full recipe-to-network-to-
 transport path, contradictory options and unchanged physical-domain refusals.
+
+### Inverting a humidity step
+
+`migration::uptake::Step::summarize` checks the largest possible magnitude of every late secant by
+exact rational arithmetic. `fit_constant_fick` additionally requires an independent equilibrium mass range
+and reuses the finite-slab deficit with one or two exposed faces. All observations share the same initial
+and final masses. A positive result encloses every feasible rate and gives two explicit witnesses near the
+limits. The [inverse bounds](../../docs/implementation/FILM_UPTAKE.md) and the `uptake` tests cover
+contradictory joint histories, the two face conventions and unresolved fast or slow rates. The result is
+conditional on water alone changing the mass in a fixed film. It supplies no thermodynamic factor or
+transport parameter to another model.
 
 ## Recipe-bound network to mobile inventory
 

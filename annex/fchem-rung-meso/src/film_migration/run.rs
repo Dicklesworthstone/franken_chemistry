@@ -381,6 +381,7 @@ pub(crate) fn compute_grid_error(
     coarse_transfers_kg: [f64; 2],
     refined_transfers_kg: [f64; 2],
     extra_compartment_diff_kg: f64,
+    epoch_transfer_scale_kg: f64,
     extra_compartment_scale_kg: f64,
     min_dt_d_m2: Option<f64>,
     inactive_hint: bool,
@@ -398,7 +399,8 @@ pub(crate) fn compute_grid_error(
         .max((4.0 / 3.0) * extra_compartment_diff_kg);
     let primary_scale = refined_transfers_kg[0]
         .abs()
-        .max(refined_transfers_kg[1].abs());
+        .max(refined_transfers_kg[1].abs())
+        .max(epoch_transfer_scale_kg);
     let scale = if primary_scale > 0.0 {
         primary_scale
     } else {
@@ -619,6 +621,7 @@ pub fn evolve(
             refined_top,
             coarse.face_net_transfers_kg(),
             refined_transfers,
+            0.0,
             0.0,
             0.0,
             min_dt_d,

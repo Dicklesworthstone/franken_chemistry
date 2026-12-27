@@ -5,11 +5,11 @@ use std::collections::BTreeMap;
 use fchem_durability::{
     CheckpointTransportEvolution, CheckpointTransportHistory, Rational, Result,
 };
-use fchem_rung_meso::film_migration::molar::{MolarBoundary, MolarFilmEvent};
+use fchem_rung_meso::film_migration::molar::{MolarBoundary, MolarFilmEvent, MolarFilmHistory};
 use fchem_rung_meso::migration::Face;
 
 use super::phases::{self, PhaseBlock, PhaseChange};
-use super::{boundary_json, fields, floats, invalid, parse_boundary, q, string};
+use super::{boundary_json, fields, floats, grid_warning, invalid, parse_boundary, q, string};
 
 pub enum Action {
     Advance(Rational),
@@ -335,12 +335,66 @@ fn event_json(event: &MolarFilmEvent) -> String {
     }
 }
 
+fn grid_audit(transport: &MolarFilmHistory) -> (bool, Vec<String>) {
+    let mut resolved = true;
+    let mut warnings = Vec::new();
+    let mut unchecked_advances = 0_usize;
+    for (event_index, event) in transport.events().iter().enumerate() {
+        let MolarFilmEvent::Advance(advance) = event else {
+            continue;
+        };
+        let mut advance_unchecked = false;
+        for row in advance.species() {
+            match row.grid_error() {
+                Some(error) => {
+                    if !error.resolved() {
+                        resolved = false;
+                        if let Some(warning) = grid_warning(row.id(), error) {
+                            let label = if event_index == 0 {
+                                format!("initial segment: {warning}")
+                            } else {
+                                format!("event {}: {warning}", event_index + 1)
+                            };
+                            warnings.push(label);
+                        }
+                    }
+                }
+                None if !advance.duration_s().is_zero() => {
+                    resolved = false;
+                    advance_unchecked = true;
+                }
+                None => {}
+            }
+        }
+        if advance_unchecked {
+            unchecked_advances += 1;
+        }
+    }
+    if unchecked_advances > 0 {
+        let noun = if unchecked_advances == 1 {
+            "advance"
+        } else {
+            "advances"
+        };
+        warnings.push(format!(
+            "{unchecked_advances} history {noun} had no 2N Richardson spatial grid-error check; full-history grid convergence is not established"
+        ));
+    }
+    (resolved, warnings)
+}
+
 pub fn report(run: &str, history: &CheckpointTransportHistory) -> String {
     let transport = history.transport();
+    let (grid_resolved, warnings) = grid_audit(transport);
+    let grid_warnings = warnings
+        .iter()
+        .map(|warning| string(warning))
+        .collect::<Vec<_>>()
+        .join(",");
     let species = transport.species().iter().zip(transport.active_problem().species()).map(|(row, input)| format!(concat!(
-        "{{\"id\":{},\"cell_amounts_mol\":{},\"bulk_mol\":{},\"substrate_mol\":{},\"top_mol\":{},\"wiped_by_face_mol\":{},\"retired_by_face_mol\":{},\"introduced_by_face_mol\":{},",
+        "{{\"id\":{},\"selected_d_m2_s\":{},\"cell_amounts_mol\":{},\"bulk_mol\":{},\"substrate_mol\":{},\"top_mol\":{},\"wiped_by_face_mol\":{},\"retired_by_face_mol\":{},\"introduced_by_face_mol\":{},",
         "\"face_net_transfers_mol\":{},\"accounted_mol\":{},\"expected_accounted_mol\":{},\"amount_balance_relative_error\":{},\"active_substrate\":{},\"active_top\":{}}}"
-    ), string(row.id()), floats(row.cell_amounts_mol()), row.bulk_amount_mol(), row.substrate_amount_mol(), row.top_amount_mol(), floats(&row.wiped_by_face_mol()),
+    ), string(row.id()), string(&input.diffusivity_m2_s.to_string()), floats(row.cell_amounts_mol()), row.bulk_amount_mol(), row.substrate_amount_mol(), row.top_amount_mol(), floats(&row.wiped_by_face_mol()),
         floats(&row.retired_by_face_mol()), floats(&row.introduced_by_face_mol()), floats(&row.face_net_transfers_mol()), row.accounted_amount_mol(), row.expected_accounted_amount_mol(), row.amount_balance_relative_error(),
         boundary_json(&input.substrate), boundary_json(&input.top))).collect::<Vec<_>>().join(",");
     let retired = history.retired().iter().map(|entry| format!(
@@ -372,6 +426,7 @@ pub fn report(run: &str, history: &CheckpointTransportHistory) -> String {
             "\"policy\":\"continuing passive numerical transport; original exact checkpoint retained; no simultaneous reactions, inferred kinetics, exact-ledger continuation or total-error certificate\",",
             "\"payload\":{{\"original_transport_record_stage\":\"molar-transport\",\"checkpoint_steps\":{},\"water_species\":{},\"elapsed_s\":{},\"attempted_steps\":{},\"max_attempts\":{},",
             "\"all_source_uncertainty_propagated\":false,\"max_amount_balance_relative_error\":{},\"max_node_balance_relative_error\":{},\"active_conditions\":{},",
+            "\"grid_resolved\":{grid_resolved},\"grid_warnings\":[{grid_warnings}],",
             "\"species\":[{species}],\"retired\":[{retired}],\"introduced\":[{introduced}],\"numerical_species_balance\":[{species_balance}],\"numerical_element_balance\":[{elements}],",
             "\"unchanged_charge_moles\":{},\"events\":[{events}]}}}}"
         ),
@@ -389,6 +444,8 @@ pub fn report(run: &str, history: &CheckpointTransportHistory) -> String {
         transport.max_node_balance_relative_error(),
         phases::active_json(transport.active_problem()),
         string(&history.audit().unchanged_charge_moles.to_string()),
+        grid_resolved = grid_resolved,
+        grid_warnings = grid_warnings,
         species = species,
         retired = retired,
         introduced = introduced,

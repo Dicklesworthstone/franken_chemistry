@@ -31,9 +31,13 @@ fn read_document(reader: impl Read) -> Result<String> {
         .map_err(|error| invalid(format!("recipe document is not UTF-8: {error}")))
 }
 
-pub(super) fn compile(arguments: &[String]) -> Result<CompiledInput> {
+fn parse_options(arguments: &[String]) -> Result<(&str, Option<FormulationId>, RecipePuContext)> {
+    design::bounded_arguments(arguments)?;
+    if arguments.first().map(String::as_str) != Some("--recipe") {
+        return Err(invalid("--recipe FILE must begin recipe mode"));
+    }
     let mut cursor = 1;
-    let path = &take(arguments, &mut cursor, 1, "--recipe")?[0];
+    let path = take(arguments, &mut cursor, 1, "--recipe")?[0].as_str();
     let mut batch_mass_g = None;
     let mut residual_water_g = None;
     let mut expected = None;
@@ -82,6 +86,20 @@ pub(super) fn compile(arguments: &[String]) -> Result<CompiledInput> {
         residual_water_g: residual_water_g.ok_or_else(|| missing("--residual-water-g"))?,
         inactive,
     };
+    if path.is_empty() {
+        return Err(invalid("--recipe requires a nonempty file name or -"));
+    }
+    Ok((path, expected, context))
+}
+
+/// Validate `--recipe FILE` and its supplemental binding flags without opening
+/// the recipe or running chemistry checks.
+pub fn validate_options(arguments: &[String]) -> Result<()> {
+    parse_options(arguments).map(|_| ())
+}
+
+pub(super) fn compile(arguments: &[String]) -> Result<CompiledInput> {
+    let (path, expected, context) = parse_options(arguments)?;
     let text = if path == "-" {
         read_document(io::stdin().lock())?
     } else {

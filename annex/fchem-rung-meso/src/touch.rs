@@ -1,8 +1,10 @@
 //! How much heat one foam layer takes up from skin, and how much of it by melting (fc-bd-001-aibjf).
 //!
 //! The layer touches skin of constant temperature through a contact resistance. Its back is insulated. Each cell carries
-//! the enthalpy `c·T` plus the heat of fusion of the share that has melted. This share rises evenly from the onset to the
-//! end of melting, and there is no delay. Heat moves between cells by their temperatures at the start of a time step, so
+//! the enthalpy `c·T` plus a transition term. The default term rises evenly from onset to end. A `ScannedLayer`
+//! uses the area under the supplied excess heat capacity. A `PairContact` compares two arrangements of
+//! a binary core with sharp transitions. All assume instantaneous response on heating.
+//! Heat moves between cells by their temperatures at the start of a time step, so
 //! what leaves one cell enters the next, and no heat is lost.
 //!
 //! The steps are so short that no cell can overshoot its neighbours. The error in time then falls with the square of the
@@ -11,6 +13,12 @@
 //!
 //! Results are Estimated. `docs/delivery/BD-554/slab.py` solves the same equations with implicit steps, and
 //! `tests/touch.rs` compares the two.
+
+mod pair;
+mod scan;
+
+pub use pair::{CoreLayer, PairContact};
+pub use scan::ScannedLayer;
 
 /// One foam layer in SI units, with temperatures in °C.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -50,7 +58,8 @@ pub struct Moment {
     pub flow_w_m2: f64,
     /// The side of the layer that faces the skin, averaged over the same time.
     pub surface_c: f64,
-    /// Share of the phase-change material that has melted, with what was liquid at the start. 0 without any.
+    /// Share of transition heat used, including the initial state. For a uniform melting range
+    /// this is the melted share. For a scan this is a share of signal, without a phase assignment.
     pub melted: f64,
 }
 
@@ -93,6 +102,20 @@ struct Run {
     work: u64,
 }
 
+/// Caloric law used by one conduction solver. All implementations have the
+/// same sensible heat capacity as their layer, and a nondecreasing excess.
+trait Heating {
+    fn enthalpy(&self, t_c: f64) -> f64;
+    fn temperature(&self, h: f64) -> f64;
+    fn share(&self, h: f64) -> f64;
+    fn transition_j_kg(&self) -> f64;
+
+    // A second narrow peak can reach the surface before it reaches a cell centre.
+    fn extra_front(&self, _surface: f64, _first: f64) -> f64 {
+        0.0
+    }
+}
+
 impl Layer {
     fn melting(&self) -> Melting {
         self.melting.unwrap_or(Melting {
@@ -107,7 +130,9 @@ impl Layer {
         let m = self.melting();
         self.heat_capacity_j_kg_k * (m.end_c - m.onset_c) + m.heat_j_kg
     }
+}
 
+impl Heating for Layer {
     /// J/kg above the solid at the onset of melting.
     fn enthalpy(&self, t_c: f64) -> f64 {
         let m = self.melting();
@@ -121,44 +146,112 @@ impl Layer {
         self.heat_capacity_j_kg_k * (t_c - m.onset_c) + share * m.heat_j_kg
     }
 
+    fn temperature(&self, h: f64) -> f64 {
+        let (m, full) = (self.melting(), self.full_j_kg());
+        let (width, c) = (m.end_c - m.onset_c, self.heat_capacity_j_kg_k);
+        if h <= 0.0 {
+            m.onset_c + h / c
+        } else if h >= full {
+            m.end_c + (h - full) / c
+        } else {
+            m.onset_c + h * width / full
+        }
+    }
+
+    fn share(&self, h: f64) -> f64 {
+        if self.melting().heat_j_kg > 0.0 {
+            (h / self.full_j_kg()).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+
+    fn transition_j_kg(&self) -> f64 {
+        self.melting().heat_j_kg
+    }
+}
+
+impl Layer {
     /// The most heat that the layer can take up, when all of it is as warm as the skin.
     #[must_use]
     pub fn most_j_m2(&self, contact: &Contact) -> f64 {
-        let per_kg = self.enthalpy(contact.skin_c) - self.enthalpy(contact.start_c);
+        self.limit(contact, self)
+    }
+
+    fn limit(&self, contact: &Contact, law: &impl Heating) -> f64 {
+        let per_kg = law.enthalpy(contact.skin_c) - law.enthalpy(contact.start_c);
         self.density_kg_m3 * self.thickness_m * per_kg
     }
 
     /// The layer after `seconds` of contact, calculated with this many cells. `None` when that takes too many steps.
     #[must_use]
     pub fn touched(&self, contact: &Contact, seconds: f64, cells: usize) -> Option<Moment> {
-        self.follow(contact, seconds, cells).map(|run| run.moment)
+        self.follow(contact, seconds, cells, self)
+            .map(|run| run.moment)
     }
 
-    fn follow(&self, contact: &Contact, seconds: f64, cells: usize) -> Option<Run> {
-        let (m, full) = (self.melting(), self.full_j_kg());
-        let (width, c) = (m.end_c - m.onset_c, self.heat_capacity_j_kg_k);
-        let temperature = |h: f64| {
-            if h <= 0.0 {
-                m.onset_c + h / c
-            } else if h >= full {
-                m.end_c + (h - full) / c
-            } else {
-                m.onset_c + h * width / full
-            }
-        };
+    fn valid(&self, contact: &Contact, seconds: f64) -> bool {
+        let positive = |v: f64| v.is_finite() && v > 0.0;
+        let melting_ok = self.melting.is_none_or(|m| {
+            m.onset_c.is_finite()
+                && m.end_c.is_finite()
+                && m.heat_j_kg.is_finite()
+                && m.end_c >= m.onset_c
+                && m.heat_j_kg >= 0.0
+                && self.full_j_kg().is_finite()
+        });
+        positive(self.thickness_m)
+            && positive(self.conductivity_w_m_k)
+            && positive(self.density_kg_m3)
+            && positive(self.heat_capacity_j_kg_k)
+            && positive(seconds)
+            && contact.start_c.is_finite()
+            && contact.skin_c.is_finite()
+            && contact.skin_c >= contact.start_c
+            && contact.resistance_m2_k_w.is_finite()
+            && contact.resistance_m2_k_w >= 0.0
+            && melting_ok
+    }
+
+    fn follow(
+        &self,
+        contact: &Contact,
+        seconds: f64,
+        cells: usize,
+        law: &impl Heating,
+    ) -> Option<Run> {
+        if cells == 0 || cells as u64 > MOST_WORK || !self.valid(contact, seconds) {
+            return None;
+        }
+        let c = self.heat_capacity_j_kg_k;
+        let temperature = |h: f64| law.temperature(h);
         let diffusivity = self.conductivity_w_m_k / (self.density_kg_m3 * c);
         let depth = self.thickness_m.min(REACH * (diffusivity * seconds).sqrt());
         let size = depth / cells as f64;
         let (mass, inside) = (self.density_kg_m3 * size, self.conductivity_w_m_k / size);
         let at_skin = 1.0 / (contact.resistance_m2_k_w + 0.5 / inside);
-        let steps = (seconds * inside / (STEP * mass * c)).ceil().max(1.0);
+        let raw_steps = seconds * inside / (STEP * mass * c);
+        let steps = raw_steps.ceil().max(1.0);
         let dt = seconds / steps;
-        let most = self.most_j_m2(contact);
+        let start = law.enthalpy(contact.start_c);
+        let end = law.enthalpy(contact.skin_c);
+        let most = self.limit(contact, law);
+        if [diffusivity, depth, size, mass, inside, at_skin, dt]
+            .iter()
+            .any(|v| !v.is_finite() || *v <= 0.0)
+            || !raw_steps.is_finite()
+            || !steps.is_finite()
+            || !start.is_finite()
+            || !end.is_finite()
+            || !most.is_finite()
+            || most < 0.0
+        {
+            return None;
+        }
         let (mut heat, mut done) = (0.0, 0.0);
         let late = ((1.0 - LAST) * steps).floor();
         let mut before_last = None;
         let mut work = 0;
-        let start = self.enthalpy(contact.start_c);
         let mut h = vec![start; cells];
         while done < steps && heat < most * (1.0 - WARM) {
             work += cells as u64;
@@ -182,18 +275,13 @@ impl Layer {
         // A layer that has warmed through before the last tenth takes up no more.
         let flow = before_last.map_or(0.0, |(before, at)| (heat - before) / (seconds - at));
         let surface = |flow: f64| contact.skin_c - flow * contact.resistance_m2_k_w;
-        let melted = |h: f64| {
-            if m.heat_j_kg > 0.0 {
-                (h / full).clamp(0.0, 1.0)
-            } else {
-                0.0
-            }
-        };
+        let melted = |h: f64| law.share(h);
         let liquid = h.iter().map(|h| melted(*h)).sum::<f64>();
         let reached = depth / self.thickness_m;
         // The surface has melted this far, but the first cells may still count as solid.
         let now = surface(at_skin * (contact.skin_c - temperature(h[0])));
-        let at_surface = (melted(self.enthalpy(now)) - melted(start)).max(0.0);
+        let surface_heat = law.enthalpy(now);
+        let at_surface = (melted(surface_heat) - melted(start)).max(0.0);
         let front = liquid - cells as f64 * melted(start);
         let hidden = if front > 4.0 * at_surface {
             (at_surface / front).sqrt()
@@ -206,10 +294,29 @@ impl Layer {
             surface_c: surface(flow),
             melted: liquid / cells as f64 * reached + melted(start) * (1.0 - reached),
         };
+        let before_j_m2 = before_last.map_or(heat, |(before, _)| before);
+        let front_j_m2 = (mass * law.transition_j_kg() * at_surface * hidden)
+            .max(mass * law.extra_front(surface_heat, h[0]));
+        if [
+            moment.heat_j_m2,
+            moment.flow_w_m2,
+            moment.surface_c,
+            moment.melted,
+            before_j_m2,
+            front_j_m2,
+            now,
+            surface_heat,
+        ]
+        .iter()
+        .any(|v| !v.is_finite())
+            || h.iter().any(|v| !v.is_finite())
+        {
+            return None;
+        }
         Some(Run {
             moment,
-            before_j_m2: before_last.map_or(heat, |(before, _)| before),
-            front_j_m2: mass * m.heat_j_kg * at_surface * hidden,
+            before_j_m2,
+            front_j_m2,
             work,
         })
     }
@@ -227,7 +334,11 @@ impl Layer {
     /// The heat flow needs the heat at two times, so both must be known this well.
     #[must_use]
     pub fn after(&self, contact: &Contact, seconds: f64) -> Option<Answer> {
-        let most = self.most_j_m2(contact);
+        self.refine(contact, seconds, self)
+    }
+
+    fn refine(&self, contact: &Contact, seconds: f64, law: &impl Heating) -> Option<Answer> {
+        let most = self.limit(contact, law);
         // The error of a heat that three sizes of cells give as `first`, `second` and `now`.
         let error = |now: f64, second: f64, first: f64, front_j_m2: f64| {
             let change = (2.0 * (now - second).abs()).max((second - first).abs() / 2.0);
@@ -237,7 +348,7 @@ impl Layer {
         let mut answer = None;
         let (mut before, mut last): (Option<Run>, Option<Run>) = (None, None);
         for cells in (0..=10).map(|power| 1_usize << power) {
-            let Some(run) = self.follow(contact, seconds, cells) else {
+            let Some(run) = self.follow(contact, seconds, cells, law) else {
                 break;
             };
             if let (Some(first), Some(second)) = (&before, &last) {
@@ -245,10 +356,17 @@ impl Layer {
                 let [early, early_2, early_1] = [&run, second, first].map(|run| run.before_j_m2);
                 let error_j_m2 = error(now, heat_2, heat_1, run.front_j_m2);
                 let error_before = error(early, early_2, early_1, run.front_j_m2);
+                let flow_error_w_m2 = (error_j_m2 + error_before) / (LAST * seconds);
+                if [error_j_m2, error_before, flow_error_w_m2]
+                    .iter()
+                    .any(|v| !v.is_finite())
+                {
+                    return None;
+                }
                 answer = Some(Answer {
                     moment: run.moment,
                     error_j_m2,
-                    flow_error_w_m2: (error_j_m2 + error_before) / (LAST * seconds),
+                    flow_error_w_m2,
                     cells,
                 });
                 if error_j_m2.max(error_before) <= FINE * now {

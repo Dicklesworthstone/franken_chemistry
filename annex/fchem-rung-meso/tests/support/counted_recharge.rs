@@ -44,7 +44,20 @@ fn run(selection: &[String], work: Option<u64>, success: bool) -> String {
 }
 
 fn run_with_checks(selection: &[String], work: Option<u64>, success: bool, co2: bool) -> String {
+    run_history(selection, work, success, co2, "60")
+}
+
+fn run_history(
+    selection: &[String],
+    work: Option<u64>,
+    success: bool,
+    co2: bool,
+    cooled_s: &str,
+) -> String {
     let mut args = fixture::command();
+    let stage = at(&args, "cooled");
+    args[stage + 1] = cooled_s.to_owned();
+    args[stage + 2] = cooled_s.to_owned();
     let recipe = args[at(&args, "--recipe") + 1].clone();
     let record = weighed_record::record(&std::fs::read_to_string(&recipe).unwrap())
         .replace(r#"mpcm = "10""#, r#"mpcm = ["10", "11"]"#);
@@ -139,12 +152,15 @@ fn stage_means_weight_each_trajectory_after_its_own_mass_normalization() {
     let a = row("a", "1", "10", "10");
     let b = row("b", "1.5", "11", "8");
     let selection = sample(&[("1", &a), ("3", &b)]);
-    // The original single-body fixture's 5M allowance cannot cover these histories.
-    assert!(run(&selection, Some(5_000_000), false).contains("work allowance"));
-    let budget = Some(20_000_000);
+    // The single-body allowance now covers both full histories. Charging
+    // one unit less than the actual joint cost must still refuse atomically.
+    let budget = Some(5_000_000);
     let left = run(&a, budget, true);
     let right = run(&b, budget, true);
     let combined = run(&selection, budget, true);
+    let used = number(&combined, "work_evaluations") as u64;
+    assert!(used > 0 && used * 3 < 7_895_463);
+    assert!(run(&selection, Some(used - 1), false).contains("work allowance"));
     println!("{combined}");
     assert_eq!(
         combined,
@@ -172,6 +188,37 @@ fn stage_means_weight_each_trajectory_after_its_own_mass_normalization() {
     };
     let (u, v) = (stages(&left), stages(&right));
     assert_eq!((u.len(), v.len()), (4, 4));
+    // Direct, ungrouped exponential integrations of the same fixture.
+    for (stage, kelvin, joules, fraction) in [
+        (
+            &u[0],
+            295.2051342803769,
+            102.5671401885125,
+            0.12066722375119118,
+        ),
+        (
+            &u[1],
+            294.9573357937724,
+            283.88980161758326,
+            0.33398800190303907,
+        ),
+        (
+            &v[0],
+            295.27958154358356,
+            167.7489261502712,
+            0.11960707746899904,
+        ),
+        (
+            &v[1],
+            295.2353257908596,
+            457.3865209973893,
+            0.3261222966113293,
+        ),
+    ] {
+        assert!((number(stage, "temperature_k") - kelvin).abs() < 1e-9);
+        assert!((number(stage, "released_crystallization_energy_j") - joules).abs() < 1e-7);
+        assert!((number(stage, "crystallized_energy_fraction") - fraction).abs() < 1e-10);
+    }
     for (i, mean) in means.iter().enumerate() {
         for (key, raw) in [
             ("temperature", "temperature_k"),
@@ -200,6 +247,29 @@ fn stage_means_weight_each_trajectory_after_its_own_mass_normalization() {
         let pooled = bounds(mean, "available_total")[0] / ((50.0 + 3.0 * 75.0) / 4.0);
         assert!((bounds(mean, "available_per_final_mass")[0] - pooled).abs() > 1e-4);
     }
+}
+
+#[test]
+fn a_longer_bath_crosses_the_growth_front_for_both_articles() {
+    let a = row("a", "1", "10", "10");
+    let b = row("b", "1.5", "11", "8");
+    let selection = sample(&[("1", &a), ("3", &b)]);
+    // Direct reintegration of every birth exhausted the whole allowance
+    // before finishing b. The accepted step and precision controls stand.
+    let full = run_history(&selection, Some(20_000_000), true, true, "240");
+    let (means, observations) = full.split_once(r#","observations":"#).unwrap();
+    assert_eq!(means.matches(r#""elapsed_s":"300""#).count(), 1);
+    let mut articles = 0;
+    for row in observations.split(r#""coupled":"#).skip(1) {
+        let (_, last) = row.split_once(r#""elapsed_s":"300""#).unwrap();
+        assert!(
+            number(last, "crystallized_energy_fraction")
+                > number(row, "crystallized_energy_fraction")
+        );
+        assert!(number(last, "energy_residual_j").abs() < 1e-5);
+        articles += 1;
+    }
+    assert_eq!(articles, 2);
 }
 
 #[test]

@@ -384,3 +384,133 @@ fn finite_help_documents_source_only_ingress_and_numerical_limits() {
             .contains("not a certified discretization enclosure")
     );
 }
+
+fn two_sol_bins(total: (&str, &str), a: (&str, &str, &str), b: (&str, &str, &str)) -> Vec<String> {
+    let mut arguments = base();
+    replace(&mut arguments, "--chemical-sol-mass-kg", 1, total.0);
+    replace(&mut arguments, "--chemical-sol-mass-kg", 2, total.1);
+    replace(&mut arguments, "--time-s", 1, "0");
+    for (id, (lo, hi, selected)) in [("a", a), ("b", b)] {
+        append(
+            &mut arguments,
+            &[
+                "--bin",
+                id,
+                "chemical-sol",
+                lo,
+                hi,
+                "0.1",
+                "0.1",
+                "illustrative",
+                "synthetic mutual D",
+            ],
+        );
+        support(&mut arguments, id, selected);
+        append(
+            &mut arguments,
+            &[
+                "--sealed",
+                id,
+                "substrate",
+                "sealed backing",
+                "--sealed",
+                id,
+                "top",
+                "sealed top",
+            ],
+        );
+    }
+    arguments
+}
+
+#[test]
+fn endpoint_settling_scales_against_the_violated_bound_and_never_overflows_explicit_inputs() {
+    // 100% shortfall below chemical_sol.lo = 1e-10 (while chemical_sol.hi = 1) must refuse
+    // instead of inventing 1e-10 kg for bin a.
+    let zero_shortfall = two_sol_bins(
+        ("1/10000000000", "1"),
+        ("0", "0.5", "least"),
+        ("0", "0.5", "least"),
+    );
+    refused(&zero_shortfall, "FCHEM-RUNG-SOURCE-UNRESOLVED");
+
+    // On [1/10, 1], a shortfall of 1e-11 (1e-10 * lo) settles to lo = 0.1,
+    // while 2e-10 (2e-9 * lo, still < 1e-9 * hi) is a real conflict and refuses.
+    let tiny_lo_sliver = two_sol_bins(
+        ("1/10", "1"),
+        ("4999999999/100000000000", "0.5", "least"),
+        ("5/100", "0.5", "least"),
+    );
+    let (settled_lo, _) = film::prepare(&tiny_lo_sliver).unwrap();
+    let total_lo: f64 = settled_lo
+        .species()
+        .iter()
+        .map(|row| row.final_cell_masses_kg().iter().sum::<f64>())
+        .sum();
+    assert!(
+        (total_lo - 0.1).abs() < 1e-15,
+        "settled lo total={total_lo}"
+    );
+
+    let conflicting_lo = two_sol_bins(
+        ("1/10", "1"),
+        ("499999998/10000000000", "0.5", "least"),
+        ("5/100", "0.5", "least"),
+    );
+    refused(&conflicting_lo, "FCHEM-RUNG-SOURCE-UNRESOLVED");
+
+    // Matching upper-end controls on [1/10, 1]: 1e-10 overshoot settles to 1, 2e-9 refuses.
+    let tiny_hi_sliver = two_sol_bins(
+        ("1/10", "1"),
+        ("0.05", "5000000001/10000000000", "most"),
+        ("0.05", "0.5", "most"),
+    );
+    let (settled_hi, _) = film::prepare(&tiny_hi_sliver).unwrap();
+    let total_hi: f64 = settled_hi
+        .species()
+        .iter()
+        .map(|row| row.final_cell_masses_kg().iter().sum::<f64>())
+        .sum();
+    assert!(
+        (total_hi - 1.0).abs() < 1e-15,
+        "settled hi total={total_hi}"
+    );
+
+    let conflicting_hi = two_sol_bins(
+        ("1/10", "1"),
+        ("0.05", "500000002/1000000000", "most"),
+        ("0.05", "0.5", "most"),
+    );
+    refused(&conflicting_hi, "FCHEM-RUNG-SOURCE-UNRESOLVED");
+
+    // Out-of-domain and in-domain explicit masses whose excess * 10^9 exceeds i128::MAX
+    // must keep their physical refusal code instead of failing with FCHEM-NUM-OVERFLOW.
+    let mut solo_huge = one_bin();
+    replace(
+        &mut solo_huge,
+        "--select",
+        2,
+        "1000000000000000000000000000000",
+    );
+    refused(&solo_huge, "FCHEM-RUNG-OUT-OF-DOMAIN");
+
+    let mixed_huge = two_sol_bins(
+        ("1/10", "1"),
+        ("0.05", "0.5", "1000000000000000000000000000000"),
+        ("0.05", "0.5", "most"),
+    );
+    refused(&mixed_huge, "FCHEM-RUNG-OUT-OF-DOMAIN");
+
+    // Both bins stay in [0, 0.5] kg, but total - hi = (3e29+1)/(9e29+7) has a denominator
+    // coprime to 10^9 so excess * 10^9 overflows i128 without exact wide comparison.
+    let in_domain_excess_overflow = two_sol_bins(
+        ("1/10", "1/2"),
+        ("0", "1/2", "most"),
+        (
+            "0",
+            "1/2",
+            "300000000000000000000000000001/900000000000000000000000000007",
+        ),
+    );
+    refused(&in_domain_excess_overflow, "FCHEM-RUNG-SOURCE-UNRESOLVED");
+}

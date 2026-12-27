@@ -362,3 +362,198 @@ fn phase_support_selection_stability_state_and_required_sources_are_enforced() {
             .is_err()
     );
 }
+
+#[test]
+fn transport_epoch_splits_only_when_dimensionless_boundary_operator_changes() {
+    let adaptive = TimeControl::new(1.0e-5, 1.0, 1.0e-12, 1.0e-6, 1.0e-12, 1.0e-12, 100_000)
+        .unwrap();
+
+    // Witness 1d: dropping D (1 -> 1/100) at fixed Evaporating h = 1/2 raises Biot number
+    // h*L/D from 0.5 to 50 and forms a sub-cell skin during t2 = 1/10 s (D2*t2 = 1/1000).
+    let evap_problem = |cells| {
+        let d = diffusion("1", "290", "310", "100");
+        let geometry = FilmGeometry::new(
+            r("1"),
+            r("1"),
+            cells,
+            r("300"),
+            "fixed-film".into(),
+            FixedDomain::new(r("1"), iv("1", "1"), r("0"), "SYNTHETIC fixed mesh".into()).unwrap(),
+            "SYNTHETIC unit-volume film".into(),
+        )
+        .unwrap();
+        let bin = MobileSpecies::new(
+            "one",
+            MobileOrigin::Additive,
+            iv("1", "1"),
+            d,
+            "SYNTHETIC one molecular mass bin",
+            "SYNTHETIC no reaction or species conversion",
+        )
+        .unwrap();
+        let inventory = MobileSpeciesInventory::new(
+            r("100"),
+            iv("0", "0"),
+            vec![bin],
+            "SYNTHETIC original inventory",
+        )
+        .unwrap();
+        FilmProblem::from_inventory(
+            &inventory,
+            geometry,
+            BTreeMap::from([(
+                "one".into(),
+                FilmSelection {
+                    profile: BulkProfile::Uniform(r("1")),
+                    diffusivity_m2_s: r("1"),
+                    gamma: q("1"),
+                    substrate: sealed(),
+                    top: FilmBoundary::Evaporating {
+                        transfer_m_s: coefficient("1/2"),
+                        ambient_concentration_kg_m3: r("0"),
+                        source: "SYNTHETIC moderate evaporation".into(),
+                    },
+                    source: "SYNTHETIC original selected phase".into(),
+                },
+            )]),
+            vec![],
+        )
+        .unwrap()
+    };
+    let keep_evap = conditions(RetainedBoundaryConditions::Evaporating {
+        transfer_m_s: coefficient("1/2"),
+        source: "SYNTHETIC unchanged h at lowered D".into(),
+    });
+    let stage1 = FilmHistory::new(&evap_problem(4))
+        .unwrap()
+        .advance(r("4"), &adaptive)
+        .unwrap();
+    assert!(stage1.grid_resolved());
+    let cooled = change(&stage1, "1/100", keep_evap.clone());
+    assert_eq!(cooled.species(), stage1.species());
+    let stage2 = cooled.advance(r("1/10"), &adaptive).unwrap();
+    let grid = stage2.species()[0].grid_error();
+    assert!(grid.relative_transfer_error() <= 0.01);
+    assert!(!stage2.grid_resolved());
+    assert!(
+        (grid.diffusion_length_cells().unwrap() - 0.001_f64.sqrt() / 0.25).abs() < 1.0e-12
+    );
+    let rec = grid.recommended_cells().unwrap();
+    assert_eq!(rec, 95);
+
+    let fine1 = FilmHistory::new(&evap_problem(rec))
+        .unwrap()
+        .advance(r("4"), &adaptive)
+        .unwrap();
+    let fine2 = change(&fine1, "1/100", keep_evap)
+        .advance(r("1/10"), &adaptive)
+        .unwrap();
+    assert!(fine2.grid_resolved());
+    let coarse_dq2 = stage2.species()[0].top_mass_kg() - stage1.species()[0].top_mass_kg();
+    let fine_dq2 = fine2.species()[0].top_mass_kg() - fine1.species()[0].top_mass_kg();
+    assert!((fine_dq2 - coarse_dq2).abs() / fine_dq2 > 0.5);
+    assert!(fine2.max_mass_balance_relative_error() <= 1.0e-12);
+
+    // Pure D change under Sealed + PerfectSink is an exact tau = integral(D dt) rescaling:
+    // two halves of D*t = 1/32 each (len = 2.83 < 3) combine into tau = 1/16 (len = 4.0 >= 3).
+    let p_sink = problem(sink());
+    let sink_direct = FilmHistory::new(&p_sink)
+        .unwrap()
+        .advance(r("1/16"), &control())
+        .unwrap();
+    let sink_part1 = FilmHistory::new(&p_sink)
+        .unwrap()
+        .advance(r("1/32"), &control())
+        .unwrap();
+    assert!(!sink_part1.grid_resolved());
+    let sink_combined = change(&sink_part1, "4", keep_sink())
+        .advance(r("1/128"), &control())
+        .unwrap();
+    assert!(sink_combined.grid_resolved());
+    assert!(
+        (sink_combined.species()[0]
+            .grid_error()
+            .diffusion_length_cells()
+            .unwrap()
+            - 4.0)
+            .abs()
+            < 1.0e-12
+    );
+    close(&sink_combined, &sink_direct, 2e-7);
+
+    // Proportional (D, h) scaling preserving h/D = 4 and K = 1 also preserves one epoch.
+    let p_recv = problem(receiver());
+    let recv_direct = FilmHistory::new(&p_recv)
+        .unwrap()
+        .advance(r("1/16"), &control())
+        .unwrap();
+    let recv_part1 = FilmHistory::new(&p_recv)
+        .unwrap()
+        .advance(r("1/32"), &control())
+        .unwrap();
+    assert!(!recv_part1.grid_resolved());
+    let scaled_faces = conditions(RetainedBoundaryConditions::Partition {
+        partition: coefficient("1"),
+        transfer_m_s: coefficient("16"),
+        source: "SYNTHETIC h scaled proportionally with D so h/D is unchanged".into(),
+    });
+    let recv_scaled = change(&recv_part1, "4", scaled_faces)
+        .advance(r("1/128"), &control())
+        .unwrap();
+    assert!(recv_scaled.grid_resolved());
+    assert!(
+        (recv_scaled.species()[0]
+            .grid_error()
+            .diffusion_length_cells()
+            .unwrap()
+            - 4.0)
+            .abs()
+            < 1.0e-12
+    );
+    close(&recv_scaled, &recv_direct, 2e-7);
+
+    // Zero-D freeze & resume on Partition: resuming with identical (K, h/D) continues the epoch,
+    // whereas changing K across the freeze starts a fresh epoch when diffusion resumes.
+    let frozen_same = change(&recv_part1, "0", keep_receiver("1"))
+        .advance(r("1"), &control())
+        .unwrap();
+    assert_eq!(frozen_same.species(), recv_part1.species());
+    let resumed_same = change(&frozen_same, "1", keep_receiver("1"))
+        .advance(r("1/32"), &control())
+        .unwrap();
+    assert!(resumed_same.grid_resolved());
+    assert!(
+        (resumed_same.species()[0]
+            .grid_error()
+            .diffusion_length_cells()
+            .unwrap()
+            - 4.0)
+            .abs()
+            < 1.0e-12
+    );
+    close(&resumed_same, &recv_direct, 2e-7);
+
+    let resolved1 = FilmHistory::new(&p_recv)
+        .unwrap()
+        .advance(r("1/4"), &control())
+        .unwrap();
+    assert!(resolved1.grid_resolved());
+    let frozen_new_k = change(&resolved1, "0", keep_receiver("10"))
+        .advance(r("1"), &control())
+        .unwrap();
+    assert_eq!(frozen_new_k.species(), resolved1.species());
+    let resumed_new_k = change(&frozen_new_k, "1", keep_receiver("10"))
+        .advance(r("1/4096"), &adaptive)
+        .unwrap();
+    assert!(!resumed_new_k.grid_resolved());
+    assert!(
+        (resumed_new_k.species()[0]
+            .grid_error()
+            .diffusion_length_cells()
+            .unwrap()
+            - 0.25)
+            .abs()
+            < 1.0e-12
+    );
+    assert!(resumed_new_k.max_mass_balance_relative_error() <= 1.0e-12);
+}

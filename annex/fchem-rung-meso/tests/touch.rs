@@ -349,3 +349,257 @@ fn a_calculation_with_too_many_steps_is_not_started() {
     assert_eq!(foil.after(&thick_cover, 28_800.0), None);
     assert!(foil.after(&thick_cover, 0.1).is_some());
 }
+
+/// Invalid contact, time, layer, melting, or overflowing inputs return `None` instead of nonfinite or negative outputs.
+/// Equal temperatures, zero resistance, sharp/zero-latent transitions, and warmer contacts remain supported.
+#[test]
+fn invalid_or_overflowing_inputs_are_refused() {
+    let layers = [PLAIN, with_pcm(28.8, 150.0)];
+    let bad_temps = [
+        (34.0, 22.0),
+        (28.8, 28.79),
+        (f64::NAN, 34.0),
+        (22.0, f64::NAN),
+        (f64::INFINITY, 34.0),
+        (f64::NEG_INFINITY, 34.0),
+        (22.0, f64::INFINITY),
+        (22.0, f64::NEG_INFINITY),
+    ];
+    let bad_seconds = [0.0, -10.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
+    let bad_resistances = [-0.01, -0.5, f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
+    let equal = Contact {
+        start_c: 28.8,
+        skin_c: 28.8,
+        ..TOUCH
+    };
+    for layer in layers {
+        for (start_c, skin_c) in bad_temps {
+            let contact = Contact {
+                start_c,
+                skin_c,
+                ..TOUCH
+            };
+            assert_eq!(layer.touched(&contact, 60.0, 16), None);
+            assert_eq!(layer.after(&contact, 60.0), None);
+        }
+        for seconds in bad_seconds {
+            for contact in [TOUCH, equal] {
+                assert_eq!(layer.touched(&contact, seconds, 16), None);
+                assert_eq!(layer.after(&contact, seconds), None);
+            }
+        }
+        for resistance_m2_k_w in bad_resistances {
+            let contact = Contact {
+                resistance_m2_k_w,
+                ..TOUCH
+            };
+            assert_eq!(layer.touched(&contact, 60.0, 16), None);
+            assert_eq!(layer.after(&contact, 60.0), None);
+        }
+
+        // Equal temperatures take up no heat with zero error and preserve the initial melted share.
+        let expected_melted = if layer.melting.is_some() { 0.5 } else { 0.0 };
+        let moment = layer.touched(&equal, 60.0, 16).unwrap();
+        assert_eq!(moment.heat_j_m2, 0.0);
+        assert_eq!(moment.flow_w_m2, 0.0);
+        assert_eq!(moment.surface_c, equal.skin_c);
+        assert!(
+            (moment.melted - expected_melted).abs() < 1e-12,
+            "{moment:?}"
+        );
+        let answer = layer.after(&equal, 60.0).unwrap();
+        assert_eq!(answer.moment.heat_j_m2, 0.0);
+        assert_eq!(answer.moment.flow_w_m2, 0.0);
+        assert_eq!(answer.moment.surface_c, equal.skin_c);
+        assert!(
+            (answer.moment.melted - expected_melted).abs() < 1e-12,
+            "{answer:?}"
+        );
+        assert_eq!(answer.error_j_m2, 0.0);
+        assert_eq!(answer.flow_error_w_m2, 0.0);
+
+        // Zero resistance and warmer skin still take up positive finite heat with nonnegative errors.
+        let direct = Contact {
+            resistance_m2_k_w: 0.0,
+            ..TOUCH
+        };
+        for contact in [TOUCH, direct] {
+            let warm_moment = layer.touched(&contact, 60.0, 16).unwrap();
+            assert!(warm_moment.heat_j_m2 > 0.0 && warm_moment.flow_w_m2 > 0.0);
+            let warm = layer.after(&contact, 60.0).unwrap();
+            assert!(warm.moment.heat_j_m2 > 0.0 && warm.moment.flow_w_m2 > 0.0);
+            assert!(warm.error_j_m2 >= 0.0 && warm.flow_error_w_m2 >= 0.0);
+            if contact.resistance_m2_k_w == 0.0 {
+                assert_eq!(warm.moment.surface_c, contact.skin_c);
+            }
+            if layer.melting.is_some() {
+                assert!(warm.moment.melted > 0.0);
+            } else {
+                assert_eq!(warm.moment.melted, 0.0);
+            }
+        }
+    }
+
+    // Nonpositive/nonfinite basic layer properties and invalid melting spans/heats are refused.
+    let bad_positive = [0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
+    let mut bad_layers = Vec::new();
+    for bad in bad_positive {
+        bad_layers.push(Layer {
+            thickness_m: bad,
+            ..PLAIN
+        });
+        bad_layers.push(Layer {
+            conductivity_w_m_k: bad,
+            ..PLAIN
+        });
+        bad_layers.push(Layer {
+            density_kg_m3: bad,
+            ..PLAIN
+        });
+        bad_layers.push(Layer {
+            heat_capacity_j_kg_k: bad,
+            ..PLAIN
+        });
+    }
+    for melting in [
+        Melting {
+            onset_c: 30.0,
+            end_c: 26.0,
+            heat_j_kg: 15_000.0,
+        },
+        Melting {
+            onset_c: 30.0,
+            end_c: 26.0,
+            heat_j_kg: 2_000.0,
+        },
+        Melting {
+            onset_c: f64::NAN,
+            end_c: 30.0,
+            heat_j_kg: 15_000.0,
+        },
+        Melting {
+            onset_c: 26.0,
+            end_c: f64::INFINITY,
+            heat_j_kg: 15_000.0,
+        },
+        Melting {
+            onset_c: 27.485,
+            end_c: 30.115,
+            heat_j_kg: -15_000.0,
+        },
+        Melting {
+            onset_c: 27.485,
+            end_c: 30.115,
+            heat_j_kg: f64::NAN,
+        },
+        Melting {
+            onset_c: 27.485,
+            end_c: 30.115,
+            heat_j_kg: f64::INFINITY,
+        },
+    ] {
+        bad_layers.push(Layer {
+            melting: Some(melting),
+            ..PLAIN
+        });
+    }
+    for layer in bad_layers {
+        assert_eq!(layer.touched(&TOUCH, 60.0, 16), None, "{layer:?}");
+        assert_eq!(layer.after(&TOUCH, 60.0), None, "{layer:?}");
+    }
+
+    // Arithmetic overflows in follow or refine never return a nonfinite answer.
+    let overflow_cases = [
+        (
+            Layer {
+                thickness_m: 1e308,
+                ..PLAIN
+            },
+            TOUCH,
+            60.0,
+        ),
+        (
+            Layer {
+                density_kg_m3: 1e200,
+                heat_capacity_j_kg_k: 1e200,
+                ..PLAIN
+            },
+            TOUCH,
+            60.0,
+        ),
+        (
+            Layer {
+                thickness_m: 1e-200,
+                conductivity_w_m_k: 1e300,
+                ..PLAIN
+            },
+            TOUCH,
+            60.0,
+        ),
+        (
+            PLAIN,
+            Contact {
+                start_c: -1e308,
+                skin_c: 1e308,
+                ..TOUCH
+            },
+            60.0,
+        ),
+        (
+            Layer {
+                melting: Some(Melting {
+                    onset_c: -1e308,
+                    end_c: 1e308,
+                    heat_j_kg: 15_000.0,
+                }),
+                ..PLAIN
+            },
+            TOUCH,
+            60.0,
+        ),
+        (PLAIN, TOUCH, 1e-320),
+    ];
+    for (layer, contact, seconds) in overflow_cases {
+        assert_eq!(layer.touched(&contact, seconds, 16), None);
+        assert_eq!(layer.after(&contact, seconds), None);
+    }
+    // `follow` stays finite here, but `refine`'s `flow_error_w_m2` divides by `LAST * seconds` and overflows.
+    let refine_overflow = Layer {
+        thickness_m: 1.0,
+        conductivity_w_m_k: 1e100,
+        density_kg_m3: 1e100,
+        heat_capacity_j_kg_k: 1.0,
+        melting: None,
+    };
+    let extreme_contact = Contact {
+        start_c: 0.0,
+        skin_c: 2e107,
+        resistance_m2_k_w: 0.0,
+    };
+    assert_eq!(refine_overflow.after(&extreme_contact, 1e-200), None);
+
+    // Sharp transitions (`onset_c == end_c`) and zero-latent melting remain accepted.
+    let sharp = Layer {
+        melting: Some(Melting {
+            onset_c: 28.0,
+            end_c: 28.0,
+            heat_j_kg: 15_000.0,
+        }),
+        ..PLAIN
+    };
+    let zero_latent = Layer {
+        melting: Some(Melting {
+            onset_c: 28.0,
+            end_c: 28.0,
+            heat_j_kg: 0.0,
+        }),
+        ..PLAIN
+    };
+    let plain_answer = PLAIN.after(&TOUCH, 60.0).unwrap();
+    let sharp_answer = sharp.after(&TOUCH, 60.0).unwrap();
+    let zero_answer = zero_latent.after(&TOUCH, 60.0).unwrap();
+    assert!(sharp_answer.moment.heat_j_m2 > plain_answer.moment.heat_j_m2);
+    assert!(sharp_answer.moment.melted > 0.0);
+    assert!((zero_answer.moment.heat_j_m2 - plain_answer.moment.heat_j_m2).abs() < 1e-9);
+    assert_eq!(zero_answer.moment.melted, 0.0);
+}

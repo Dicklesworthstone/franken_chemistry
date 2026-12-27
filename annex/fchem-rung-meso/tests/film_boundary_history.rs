@@ -626,3 +626,67 @@ fn live_continuation_does_not_sum_the_obsolete_exact_profile_with_a_new_charge()
     );
     assert_closed(&continued);
 }
+
+#[test]
+fn uptake_followed_by_drying_uses_epoch_transfer_scale_instead_of_cancelled_net_transfer() {
+    let inventory =
+        MobileSpeciesInventory::new(q("100"), point("0"), vec![], "initially migrant-free film")
+            .unwrap();
+    let geometry_16 = FilmGeometry::new(
+        q("1"),
+        q("1"),
+        16,
+        q("300"),
+        "fixed-film".into(),
+        FixedDomain::new(q("1"), point("1"), q("0"), "fixed volume".into()).unwrap(),
+        "unit-volume 16-cell uptake-drying control".into(),
+    )
+    .unwrap();
+    let external = ExternalFilmBin {
+        id: "incoming".into(),
+        diffusion: diffusion(),
+        selection: selection(
+            "0",
+            sealed(),
+            reservoir(FilmReservoir::ExternalMedium, "1", "1"),
+        ),
+        intake_face: Some(Face::Top),
+        bin_assumption: "source-only species at the declared top face".into(),
+        nonreacting_source: "nonreacting exposure and drying control".into(),
+    };
+    let original_problem =
+        FilmProblem::from_inventory(&inventory, geometry_16, BTreeMap::new(), vec![external])
+            .unwrap();
+    let adaptive =
+        TimeControl::new(1.0 / 64.0, 1.0, 1.0e-12, 1.0e-6, 1.0e-12, 1.0e-12, 100_000).unwrap();
+    let wet = FilmHistory::new(&original_problem)
+        .unwrap()
+        .advance(q("0.5"), &adaptive)
+        .unwrap();
+    assert!(wet.grid_resolved());
+    let dry = wet
+        .change_boundary(
+            Face::Top,
+            boundaries(vec![(
+                "incoming",
+                FilmBoundary::Evaporating {
+                    transfer_m_s: coefficient("1"),
+                    ambient_concentration_kg_m3: q("0"),
+                    source: "sourced linear evaporation into zero ambient concentration".into(),
+                },
+            )]),
+            "switch from finite uptake receiver to dry evaporation".into(),
+        )
+        .unwrap()
+        .advance(q("32"), &adaptive)
+        .unwrap();
+    assert!(dry.species()[0].face_net_transfers_kg()[1].abs() < 1.0e-5);
+    assert!(
+        dry.grid_resolved(),
+        "converged 16-cell uptake+drying cycle falsely unresolved: {:?}",
+        dry.species()[0].grid_error()
+    );
+    assert!(dry.species()[0].grid_error().relative_transfer_error() < 0.005);
+    assert_eq!(dry.species()[0].grid_error().recommended_cells(), None);
+    assert_closed(&dry);
+}

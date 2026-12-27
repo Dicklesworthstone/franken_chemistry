@@ -342,6 +342,14 @@ gives a 1/4 cleavage fraction and the independent closed-form sol fraction
 CLI's `network-scission.ledger` supplies a balanced reacting-group example,
 using CHNO2 + H2O → NH2 + OH + CO2 with the explicit bond-population premise.
 
+## Melting heat after cycling
+
+`retention::analyze` reduces the [melting branches](../../docs/implementation/PCM_RETENTION.md)
+of one original composite coupon under a declared program. It uses the PCM trace integrator
+with a common original mass in mg. It makes no core card. Dividing corrected total areas
+keeps the common original mass out of the ratio. A shared multiplicative calibration cancels
+only with an explicit common-gain declaration. The result describes the supplied scans only.
+
 ## Sampled tack documents
 
 `tack_documents::Withdrawal::parse` reads one PROT-TACK-01 pull-off, and

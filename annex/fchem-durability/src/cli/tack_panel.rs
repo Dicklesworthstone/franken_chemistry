@@ -55,12 +55,20 @@ fn render(answer: &PanelAnswer, schedule: &str, withdrawals: &[String]) -> Strin
         .map(|document| string(document))
         .collect::<Vec<_>>()
         .join(",");
+    let rounding = if answer.result.work_rounded {
+        format!(
+            r#""work_rounded":true,"work_rounding":{},"#,
+            string(crate::WORK_ROUNDED_NOTE)
+        )
+    } else {
+        String::new()
+    };
     format!(
         concat!(
             r#"{{"protocol":"PROT-TACK-01","estimand":"instrumental tack in inspected panel","origin":{},"#,
             r#""endpoint":{},"failure_if":"strictly-above","threshold":"{}","unit":{},"event":{},"horizon_s":"{}","#,
             r#""specimen_count":{},"certain_count":{},"possible_count":{},"panel_fraction":{{"lo":"{}","hi":"{}"}},"#,
-            r#""specimens":[{}],"admitted":false,"grants":[],"panel_document":{},"withdrawal_documents":[{}]}}"#
+            r#""specimens":[{}],{}"admitted":false,"grants":[],"panel_document":{},"withdrawal_documents":[{}]}}"#
         ),
         string(answer.origin.name()),
         string(answer.endpoint.name()),
@@ -74,6 +82,7 @@ fn render(answer: &PanelAnswer, schedule: &str, withdrawals: &[String]) -> Strin
         answer.result.fraction.lo(),
         answer.result.fraction.hi(),
         rows,
+        rounding,
         string(schedule),
         documents,
     )
@@ -86,13 +95,13 @@ pub fn execute_documents(schedule: &str, withdrawals: &[String]) -> CliOutcome {
 }
 
 fn read(path: &str, limit: usize) -> Result<String> {
-    let document = read_text(path, limit, ["panel input"; 2], path_refusal)?;
-    if document.len() > limit {
-        return Err(path_refusal(
-            "panel exceeds per-document or total input byte limit",
-        ));
-    }
-    Ok(document)
+    read_text(
+        path,
+        limit,
+        ["panel input"; 2],
+        "panel exceeds per-document or total input byte limit",
+        path_refusal,
+    )
 }
 
 /// `PANEL TRACE...`, of which at most one is `-`. Each document is read and checked before the next one is opened.
@@ -191,5 +200,47 @@ mod tests {
         assert!(inspect(MANIFEST, &docs[..2]).is_err());
         let uncalibrated = A_WET.split("calibration_source=").next().unwrap();
         assert!(withdrawal(uncalibrated.to_owned()).is_err());
+    }
+
+    #[test]
+    fn calibrated_work_rounding_is_disclosed_on_work_panels_only() {
+        let with_a_wet = |samples: &str| {
+            let a_wet = A_WET
+                .replace("sample=0,0\nsample=0.001,3\nsample=0.002,0", samples)
+                .replace("baseline_offset_n=0,0", "baseline_offset_n=-0.5,0.5")
+                .replace("force_gain=1,2", "force_gain=1,1");
+            vec![a_wet, A_DRY.to_owned(), B_WET.to_owned()]
+        };
+        let offset_docs = with_a_wet(
+            "sample=0,-0.5\nsample=0.0000123,-0.000000000001\nsample=0.0000234,-0.512345678901",
+        );
+
+        let work = inspect(MANIFEST, &offset_docs).unwrap();
+        assert!(work.contains(r#""certain_count":0,"possible_count":1"#));
+        assert!(work.contains(r#""work_rounded":true"#));
+        assert!(work.contains(&format!(
+            r#""work_rounding":{}"#,
+            string(crate::WORK_ROUNDED_NOTE)
+        )));
+        assert!(!work.contains("so often"));
+
+        let peak_manifest = MANIFEST
+            .replace("probe_tack_work", "probe_tack_max_stress")
+            .replace("threshold=20\n", "threshold=20000\n")
+            .replace("unit=J/m2", "unit=Pa");
+        let peak = inspect(&peak_manifest, &offset_docs).unwrap();
+        assert!(peak.contains(r#""certain_count":0,"possible_count":1"#));
+        assert!(peak.contains(r#""lo":"0","hi":"499999999999/100000000""#));
+        assert!(!peak.contains("work_rounded"));
+        assert!(!peak.contains("work_rounding"));
+        assert!(!peak.contains("rounded outwards"));
+
+        let honest_docs = with_a_wet("sample=0,-0.5\nsample=0.001,2\nsample=0.002,-0.5");
+        let honest = inspect(MANIFEST, &honest_docs).unwrap();
+        assert!(honest.contains(r#""certain_count":0,"possible_count":2"#));
+        assert!(honest.contains(r#""lo":"9","hi":"25""#));
+        assert!(!honest.contains("work_rounded"));
+        assert!(!honest.contains("work_rounding"));
+        assert!(!honest.contains("rounded outwards"));
     }
 }

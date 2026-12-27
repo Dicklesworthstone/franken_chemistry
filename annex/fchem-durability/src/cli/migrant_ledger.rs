@@ -96,9 +96,7 @@ pub fn execute(arguments: &[String]) -> CliOutcome {
     let input = if arguments[1] == "-" {
         read_document(io::stdin().lock())
     } else {
-        std::fs::File::open(&arguments[1])
-            .map_err(|error| invalid(format!("cannot open input document: {error}")))
-            .and_then(read_document)
+        super::open_regular_file(&arguments[1], "input document", invalid).and_then(read_document)
     };
     match input {
         Ok(input) => execute_document(&input),
@@ -107,15 +105,13 @@ pub fn execute(arguments: &[String]) -> CliOutcome {
 }
 
 pub fn read_document(reader: impl Read) -> Result<String> {
-    let mut bytes = Vec::new();
-    reader
-        .take((MAX_INPUT_BYTES + 1) as u64)
-        .read_to_end(&mut bytes)
-        .map_err(|error| invalid(format!("cannot read input document: {error}")))?;
-    if bytes.len() > MAX_INPUT_BYTES {
-        return Err(invalid("input document exceeds the 256 KiB limit"));
-    }
-    String::from_utf8(bytes).map_err(|_| invalid("input document is not valid UTF-8"))
+    super::read_bounded(
+        reader,
+        MAX_INPUT_BYTES,
+        |error| invalid(format!("cannot read input document: {error}")),
+        || invalid("input document exceeds the 256 KiB limit"),
+        |_| invalid("input document is not valid UTF-8"),
+    )
 }
 
 struct DeclaredLaws {

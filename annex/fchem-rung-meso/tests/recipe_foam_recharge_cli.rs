@@ -750,6 +750,57 @@ fn stage_growth_override_rejects_unknown_keys_and_an_uncovered_stage_temperature
 }
 
 #[test]
+fn prescribed_recharge_counts_every_capsule_slot_before_reporting_a_whole_article() {
+    let mut args = command();
+    args.truncate(at(&args, "--foam"));
+    let run = |second: &str, retain: bool| {
+        let recipe = weighed_record::split_pcm_recipe(RECIPE, second);
+        let path = weighed_record::recipe_file(&recipe);
+        let mut record =
+            weighed_record::weighing_record_for(&recipe, r#""10""#, Some(r#""5""#), retain);
+        if !retain {
+            record.push_str(
+                "\n[article.partial_retention.more]\nfraction = \"1/2\"\nsource = \"synthetic retained half\"\n",
+            );
+        }
+        let mut command = args.clone();
+        append(
+            &mut command,
+            &["--weighed-article", path.to_str().unwrap(), "-"],
+        );
+        cli::execute_with_input(&command, &mut record.as_bytes())
+    };
+
+    // A second, partly retained ordinary filler does not add a capsule stream.
+    let filler =
+        r#"{ name = "more", role = "filler", smiles = "CCCCCCCCCCCCCCCCCC", amount = "5" },"#;
+    let control = run(filler, false);
+    assert_eq!(control.exit_code, 0, "{}", control.output);
+    assert!(control.output.contains("next_melt_capacity"));
+
+    let capsule = r#"{ name = "more", role = "pcm_capsule", subassembly = "mpcm-core-shell", amount = "5" },"#;
+    let structure = capsule.replace("pcm_capsule", "filler");
+    let role = filler.replace("filler", "pcm_capsule");
+    for (slot, retained) in [
+        (capsule, true),
+        (structure.as_str(), false),
+        (role.as_str(), false),
+    ] {
+        let refused = run(slot, retained);
+        assert_eq!(refused.exit_code, 2, "{}", refused.output);
+        for expected in [
+            "FCHEM-RUNG-OUT-OF-DOMAIN",
+            "several slots have a PCM capsule role or structure",
+            "single conserved capsule population",
+        ] {
+            assert!(refused.output.contains(expected), "{}", refused.output);
+        }
+        assert!(!refused.output.contains("next_melt_capacity"));
+        assert!(!refused.output.contains("full_melting_capacity"));
+    }
+}
+
+#[test]
 fn weighed_article_inputs_reach_the_chronological_recharge_command() {
     let mut args = command();
     let recipe_path = args[at(&args, "--recipe") + 1].clone();

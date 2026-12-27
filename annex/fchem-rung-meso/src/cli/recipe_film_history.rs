@@ -4,7 +4,7 @@
 use std::process::ExitCode;
 
 use super::bound_pu::design::{self, CliOutcome, strings};
-use super::{film_history as history_cli, recipe_film_migration as recipe};
+use super::{film_history as history_cli, film_migration as film, recipe_film_migration as recipe};
 use crate::domain;
 use fchem_elements::{Rational, RationalInterval, Result};
 use fchem_rung_meso::film_migration::{
@@ -28,17 +28,25 @@ pub fn main() -> ExitCode {
     ExitCode::from(outcome.exit_code)
 }
 
-pub fn prepare(arguments: &[String]) -> Result<PreparedRecipeHistory> {
-    let (initial, boundary) = recipe::prepare_for_history(arguments)?;
-    let tail = &arguments[boundary + 1..];
-    let actions = history_cli::parse_actions(tail)?;
-    let history = history_cli::continue_from_evolution(&initial.evolution, actions)?;
+fn finish_history(
+    arguments: &[String],
+    initial: recipe::PreparedRecipeFilm,
+    tail: film::HistoryTail,
+) -> Result<PreparedRecipeHistory> {
+    let history = history_cli::continue_from_evolution(&initial.evolution, tail.actions)?;
     Ok(PreparedRecipeHistory {
         initial,
         history,
-        initial_arguments: arguments[..boundary].to_vec(),
-        history_arguments: tail.to_vec(),
+        initial_arguments: arguments[..tail.boundary].to_vec(),
+        history_arguments: arguments[tail.boundary + 1..].to_vec(),
     })
+}
+
+pub fn prepare(arguments: &[String]) -> Result<PreparedRecipeHistory> {
+    let (initial, tail) =
+        recipe::prepare_with_history(arguments, film::HistoryDelimiter::Required)?;
+    let tail = tail.ok_or_else(|| design::missing("--history with ordered actions"))?;
+    finish_history(arguments, initial, tail)
 }
 
 pub fn report(arguments: &[String], prepared: &PreparedRecipeHistory) -> Result<String> {
@@ -89,17 +97,18 @@ pub fn follow(arguments: &[String]) -> CliOutcome {
     if help || design::bounded_arguments(arguments).is_err() {
         return execute(arguments);
     }
-    let answer = if arguments.iter().any(|word| word == "--history") {
-        prepare(arguments).and_then(|prepared| {
-            in_si_units(&prepared.initial.evolution, prepared.history.events())?;
-            report(arguments, &prepared)
-        })
-    } else {
-        recipe::prepare(arguments).and_then(|prepared| {
-            in_si_units(&prepared.evolution, &[])?;
-            recipe::report(arguments, &prepared)
-        })
-    };
+    let answer = recipe::prepare_with_history(arguments, film::HistoryDelimiter::Optional)
+        .and_then(|(initial, tail)| match tail {
+            Some(tail) => {
+                let prepared = finish_history(arguments, initial, tail)?;
+                in_si_units(&prepared.initial.evolution, prepared.history.events())?;
+                report(arguments, &prepared)
+            }
+            None => {
+                in_si_units(&initial.evolution, &[])?;
+                recipe::report(arguments, &initial)
+            }
+        });
     match answer {
         Ok(output) => CliOutcome {
             output,

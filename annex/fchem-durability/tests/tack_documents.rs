@@ -663,6 +663,13 @@ fn size_limits_hold_at_the_last_byte_and_the_last_sample() {
     }
     let left = MAX_PANEL_BYTES - 15 * MAX_DOCUMENT_BYTES - PANEL.len();
     assert_eq!(documents.next_limit(), left);
+    // Refused withdrawals (malformed or uncalibrated) must not consume remaining panel byte budget.
+    let bad_trace = padded("not a valid trace\n", left);
+    assert!(documents.add(&bad_trace).is_err());
+    assert_eq!(documents.next_limit(), left);
+    let uncalibrated = padded(SINGLE, left);
+    assert!(documents.add(&uncalibrated).is_err());
+    assert_eq!(documents.next_limit(), left);
     let over = padded(A_WET, left + 1);
     expect_refusal(
         "one byte over 16 MiB",

@@ -27,45 +27,47 @@ pub fn main() -> ExitCode {
 }
 
 pub fn prepare(arguments: &[String]) -> Result<PreparedRecipeFilm> {
-    prepare_sections(arguments, false).map(|(prepared, _)| prepared)
+    prepare_with_history(arguments, film::HistoryDelimiter::Forbidden).map(|(prepared, _)| prepared)
 }
 
 /// Return the same initial recipe/film calculation together with the location
 /// of its ordered history tail. Recipe input (including stdin) is read once.
 pub fn prepare_for_history(arguments: &[String]) -> Result<(PreparedRecipeFilm, usize)> {
-    prepare_sections(arguments, true)
+    let (prepared, tail) = prepare_with_history(arguments, film::HistoryDelimiter::Required)?;
+    let tail = tail.ok_or_else(|| design::missing("--history with ordered actions"))?;
+    Ok((prepared, tail.boundary))
 }
 
-fn prepare_sections(
+/// Prepare the recipe/film once and recognize `--history` only at an option
+/// boundary according to `history`.
+pub(super) fn prepare_with_history(
     arguments: &[String],
-    with_history: bool,
-) -> Result<(PreparedRecipeFilm, usize)> {
+    history: film::HistoryDelimiter,
+) -> Result<(PreparedRecipeFilm, Option<film::HistoryTail>)> {
     let (inventory, film_boundary) = workflow::prepare_inventory_for_film(arguments)?;
     let film_tail = &arguments[film_boundary + 1..];
     let declared_bin_ids = inventory.declared_bin_ids();
-    let (evolution, control, history_boundary) = if with_history {
-        film::prepare_from_inventory_for_history(
-            film_tail,
-            inventory.bridge.inventory(),
-            &declared_bin_ids,
-        )?
-    } else {
-        let (evolution, control) = film::prepare_from_inventory(
-            film_tail,
-            inventory.bridge.inventory(),
-            &declared_bin_ids,
-        )?;
-        (evolution, control, film_tail.len())
-    };
+    let (evolution, control, history_tail) = film::prepare_from_inventory_with_history(
+        film_tail,
+        inventory.bridge.inventory(),
+        &declared_bin_ids,
+        history,
+    )?;
+    let film_end = history_tail
+        .as_ref()
+        .map_or(film_tail.len(), |tail| tail.boundary);
     Ok((
         PreparedRecipeFilm {
             inventory,
             evolution,
             control,
             recipe_arguments: arguments[..film_boundary].to_vec(),
-            film_arguments: film_tail[..history_boundary].to_vec(),
+            film_arguments: film_tail[..film_end].to_vec(),
         },
-        film_boundary + 1 + history_boundary,
+        history_tail.map(|tail| film::HistoryTail {
+            boundary: film_boundary + 1 + tail.boundary,
+            actions: tail.actions,
+        }),
     ))
 }
 

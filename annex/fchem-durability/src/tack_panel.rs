@@ -94,6 +94,9 @@ pub struct TackPanelResult {
     pub certain_count: usize,
     pub possible_count: usize,
     pub fraction: RationalInterval,
+    /// True when the evaluated endpoint is work per area and at least one visit's calibrated work
+    /// integral rounded outwards.
+    pub work_rounded: bool,
 }
 
 fn label(text: &str, field: &str) -> Result<()> {
@@ -192,6 +195,7 @@ impl TackPanel<'_> {
         let mut acquisitions = BTreeSet::new();
         let mut specimens = Vec::new();
         let (mut certain_count, mut possible_count) = (0, 0);
+        let mut work_rounded = false;
         for unit in &self.specimens {
             label(unit.specimen, "specimen")?;
             if !unit_ids.insert(unit.specimen) || unit.visits.len() != times.len() {
@@ -231,7 +235,10 @@ impl TackPanel<'_> {
                         let reduced = trace.reduce_with_calibration(calibration)?;
                         Some(match self.endpoint {
                             TackEndpoint::PeakStressPa => reduced.max_stress_pa,
-                            TackEndpoint::WorkPerArea => reduced.work_j_m2,
+                            TackEndpoint::WorkPerArea => {
+                                work_rounded |= reduced.work_rounded;
+                                reduced.work_j_m2
+                            }
                         })
                     }
                 };
@@ -267,6 +274,7 @@ impl TackPanel<'_> {
             certain_count,
             possible_count,
             fraction,
+            work_rounded,
         })
     }
 }

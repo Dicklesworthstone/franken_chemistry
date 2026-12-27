@@ -5,6 +5,7 @@
 mod composition;
 pub mod coupled_recharge;
 pub mod documents;
+pub mod dsc;
 pub mod film_history;
 pub mod film_migration;
 pub mod finite_bath_recharge;

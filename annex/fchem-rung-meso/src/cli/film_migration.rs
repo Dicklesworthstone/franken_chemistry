@@ -165,8 +165,43 @@ impl SelectedMass {
     }
 }
 
+/// Exact 256-bit product `(hi, lo)` of two `u128` values.
+fn mul_u128(a: u128, b: u128) -> (u128, u128) {
+    let low = u128::from(u64::MAX);
+    let (al, ah) = (a & low, a >> 64);
+    let (bl, bh) = (b & low, b >> 64);
+    let p0 = al * bl;
+    let p1 = al * bh;
+    let p2 = ah * bl;
+    let p3 = ah * bh;
+    let mid = (p0 >> 64) + (p1 & low) + (p2 & low);
+    let lo = (p0 & low) | (mid << 64);
+    let hi = p3 + (p1 >> 64) + (p2 >> 64) + (mid >> 64);
+    (hi, lo)
+}
+
+/// Whether `|excess| * 10^9 > bound`, evaluated exactly without `i128` overflow.
+fn exceeds_billionth(excess: Rational, bound: Rational) -> bool {
+    let p = excess.numerator().unsigned_abs();
+    if p == 0 {
+        return false;
+    }
+    if bound <= Rational::ZERO {
+        return true;
+    }
+    let q = excess.denominator().unsigned_abs();
+    let r = bound.numerator().unsigned_abs();
+    let s = bound.denominator().unsigned_abs();
+    let (ps_hi, ps_lo) = mul_u128(p, s);
+    let (rq_hi, rq_lo) = mul_u128(r, q);
+    let (lo_carry, new_lo) = mul_u128(ps_lo, 1_000_000_000);
+    let (hi_top, hi_low) = mul_u128(ps_hi, 1_000_000_000);
+    let (new_hi, overflow) = hi_low.overflowing_add(lo_carry);
+    hi_top > 0 || overflow || (new_hi, new_lo) > (rq_hi, rq_lo)
+}
+
 /// Take the rounding out of the masses that `least` and `most` give. Every range is rounded outwards on its own, so the
-/// upper ends of all bins can together lie a hair above the upper end of their sum. More than a billionth of that end is
+/// ends of all bins can together lie a hair outside the matching end of their sum. More than a billionth of that end is
 /// a conflict between the ranges, and the film refuses it.
 fn settle(
     inventory: &MobileSpeciesInventory,
@@ -178,17 +213,40 @@ fn settle(
             .iter()
             .filter(|bin| bin.origin() == MobileOrigin::ChemicalSol)
     };
-    let mut total = Rational::ZERO;
+    let mut has_endpoint = false;
     for bin in loose() {
         let Some((mass, ..)) = points.get(bin.id()) else {
             return Ok(()); // The selection names what is missing.
         };
+        match mass {
+            SelectedMass::Given(value) if !bin.bulk_mass_kg().contains(*value) => {
+                return Ok(()); // FilmProblem reports the out-of-range bin directly.
+            }
+            SelectedMass::Given(_) => {}
+            SelectedMass::Least | SelectedMass::Most => has_endpoint = true,
+        }
+    }
+    if !has_endpoint {
+        return Ok(());
+    }
+    let mut total = Rational::ZERO;
+    for bin in loose() {
+        let (mass, ..) = &points[bin.id()];
         total = total.checked_add(mass.inside(bin.bulk_mass_kg()))?;
     }
     let range = inventory.chemical_sol_mass_kg();
-    let mut excess = total.checked_sub(total.clamp(range.lo(), range.hi()))?;
-    let billionfold = excess.checked_mul(Rational::integer(1_000_000_000))?;
-    if billionfold > range.hi() || Rational::ZERO.checked_sub(billionfold)? > range.hi() {
+    if range.contains(total) {
+        return Ok(());
+    }
+    let bound = if total < range.lo() {
+        range.lo()
+    } else {
+        range.hi()
+    };
+    let Ok(mut excess) = total.checked_sub(bound) else {
+        return Ok(());
+    };
+    if exceeds_billionth(excess, bound) {
         return Ok(());
     }
     for bin in loose() {
@@ -239,14 +297,28 @@ fn selection(
     })
 }
 
+#[derive(Clone, Copy)]
+pub(super) enum HistoryDelimiter {
+    Forbidden,
+    Optional,
+    Required,
+}
+
+pub(super) struct HistoryTail {
+    pub boundary: usize,
+    pub actions: super::film_history::HistoryActions,
+}
+
 pub fn prepare(arguments: &[String]) -> Result<(FilmEvolution, TimeControl)> {
-    let (evolution, control, _) = prepare_input(arguments, None, false)?;
+    let (evolution, control, _) = prepare_input(arguments, None, HistoryDelimiter::Forbidden)?;
     Ok((evolution, control))
 }
 
 /// Initial standalone film evolution with an explicit ordered-history tail.
 pub fn prepare_for_history(arguments: &[String]) -> Result<(FilmEvolution, TimeControl, usize)> {
-    prepare_input(arguments, None, true)
+    let (evolution, control, tail) = prepare_input(arguments, None, HistoryDelimiter::Required)?;
+    let tail = tail.ok_or_else(|| missing("--history with ordered actions"))?;
+    Ok((evolution, control, tail.boundary))
 }
 
 /// Use an existing conserved inventory without rebuilding its masses or source
@@ -259,8 +331,11 @@ pub fn prepare_from_inventory(
     inventory: &MobileSpeciesInventory,
     declared_bin_ids: &BTreeSet<String>,
 ) -> Result<(FilmEvolution, TimeControl)> {
-    let (evolution, control, _) =
-        prepare_input(arguments, Some((inventory, declared_bin_ids)), false)?;
+    let (evolution, control, _) = prepare_input(
+        arguments,
+        Some((inventory, declared_bin_ids)),
+        HistoryDelimiter::Forbidden,
+    )?;
     Ok((evolution, control))
 }
 
@@ -272,14 +347,31 @@ pub fn prepare_from_inventory_for_history(
     inventory: &MobileSpeciesInventory,
     declared_bin_ids: &BTreeSet<String>,
 ) -> Result<(FilmEvolution, TimeControl, usize)> {
-    prepare_input(arguments, Some((inventory, declared_bin_ids)), true)
+    let (evolution, control, tail) = prepare_input(
+        arguments,
+        Some((inventory, declared_bin_ids)),
+        HistoryDelimiter::Required,
+    )?;
+    let tail = tail.ok_or_else(|| missing("--history with ordered actions"))?;
+    Ok((evolution, control, tail.boundary))
+}
+
+/// Prepare one initial evolution, recognizing `--history` only at an option
+/// boundary according to `history` without rescanning or recomputing.
+pub(super) fn prepare_from_inventory_with_history(
+    arguments: &[String],
+    inventory: &MobileSpeciesInventory,
+    declared_bin_ids: &BTreeSet<String>,
+    history: HistoryDelimiter,
+) -> Result<(FilmEvolution, TimeControl, Option<HistoryTail>)> {
+    prepare_input(arguments, Some((inventory, declared_bin_ids)), history)
 }
 
 fn prepare_input(
     arguments: &[String],
     bound_inventory: Option<(&MobileSpeciesInventory, &BTreeSet<String>)>,
-    with_history: bool,
-) -> Result<(FilmEvolution, TimeControl, usize)> {
+    history: HistoryDelimiter,
+) -> Result<(FilmEvolution, TimeControl, Option<HistoryTail>)> {
     design::bounded_arguments(arguments)?;
     let mut inventory_args = InventoryArgs::default();
     let mut area = None;
@@ -296,7 +388,7 @@ fn prepare_input(
     let mut boundaries = BTreeMap::new();
     let mut cursor = 0;
     while let Some(flag) = arguments.get(cursor) {
-        if with_history && flag == "--history" {
+        if !matches!(history, HistoryDelimiter::Forbidden) && flag == "--history" {
             break;
         }
         cursor += 1;
@@ -387,15 +479,16 @@ fn prepare_input(
             _ => return Err(invalid(format!("unknown finite-film option {flag:?}"))),
         }
     }
-    let boundary = cursor;
-    if with_history {
-        if boundary == arguments.len() {
-            return Err(missing("--history with ordered actions"));
-        }
-        if boundary + 1 == arguments.len() {
+    let boundary = if cursor < arguments.len() {
+        if cursor + 1 == arguments.len() {
             return Err(missing("at least one explicit --history action"));
         }
-    }
+        Some(cursor)
+    } else if matches!(history, HistoryDelimiter::Required) {
+        return Err(missing("--history with ordered actions"));
+    } else {
+        None
+    };
     let (inventory, external_descriptors) = match bound_inventory {
         Some((inventory, declared_bin_ids)) => {
             let external = inventory_args.finish_external()?;
@@ -456,12 +549,19 @@ fn prepare_input(
     )?;
     let problem = FilmProblem::from_inventory(&inventory, geometry, selected, external)?;
     let control = controls.ok_or_else(|| missing("--time-control"))?;
-    if with_history {
-        // The film can take seconds to calculate. A wrong word after --history is refused first.
-        super::film_history::parse_actions(&arguments[boundary + 1..])?;
-    }
+    let tail = match boundary {
+        Some(at) => {
+            // The film can take seconds to calculate. A wrong word after --history is refused first.
+            let actions = super::film_history::parse_actions(&arguments[at + 1..])?;
+            Some(HistoryTail {
+                boundary: at,
+                actions,
+            })
+        }
+        None => None,
+    };
     let evolved = evolve(&problem, time.ok_or_else(|| missing("--time-s"))?, &control)?;
-    Ok((evolved, control, boundary))
+    Ok((evolved, control, tail))
 }
 
 fn evaluate(arguments: &[String]) -> Result<String> {

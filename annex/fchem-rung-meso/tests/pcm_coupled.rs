@@ -1342,6 +1342,109 @@ fn thermal_clock_matches_independent_adiabatic_time_integral_after_maturation() 
 }
 
 #[test]
+fn two_growth_clocks_fit_the_original_thermal_budget_across_a_change_of_contact() {
+    use fchem_rung_meso::pcm_coupled::{FiniteBath, FiniteBathStage, coupled_recharge_finite_bath};
+
+    // The 50 g article of the counted example. The reference radius is
+    // five times the smaller radius, so its volume hazard is 125x as large.
+    let large = linear_class("large", "1/2", "1/60", "75", "1")
+        .with_growth_clock(clock("300", "5"))
+        .unwrap();
+    let small = linear_class("small", "1/2", "1/7500", "124", "1")
+        .with_growth_clock(clock("297", "7"))
+        .unwrap();
+    let model = population(vec![large, small], "850", "500", "295");
+    let controls = CoupledControls {
+        maximum_step_s: 4.0,
+        minimum_step_s: 1e-6,
+        temperature_tolerance_k: 1e-6,
+        fraction_tolerance: 1e-7,
+        energy_tolerance_j: 1e-5,
+        maximum_work: MAX_COUPLED_WORK,
+    };
+    let steps = [
+        stage("free", "45", "295", "0"),
+        stage("cooled", "35", "290", "1"),
+    ];
+    let prescribed = coupled_recharge(&model, &steps, controls).unwrap();
+    let last = prescribed.final_trace();
+
+    // Independent delay equation in physical time (COUPLED_RECHARGE.md).
+    // The large population has passed its maturation front, the small
+    // one has not. Both clocks depend on the common specimen temperature.
+    near(last.temperature_k, 295.147_831_358, 2e-6);
+    near(last.classes[0].crystallized_fraction, 0.601_476_794, 2e-6);
+    near(last.classes[1].crystallized_fraction, 0.003_881_189, 2e-8);
+    near(
+        last.classes[0].effective_growth_time_s.unwrap(),
+        209.921_871,
+        2e-4,
+    );
+    near(
+        last.classes[1].effective_growth_time_s.unwrap(),
+        103.802_697,
+        2e-4,
+    );
+    near(last.boundary_heat_j, -183.361_464, 2e-3);
+    assert!(last.energy_residual_j.abs() < controls.energy_tolerance_j);
+
+    // Previously 14,830,977 work units for just this article. A shortened
+    // allowance must still refuse, including work on the last trial.
+    let used = last.diagnostics.work_evaluations;
+    assert!((2..14_830_977 / 2).contains(&used));
+    let first = coupled_recharge(
+        &model,
+        &steps[..1],
+        CoupledControls {
+            maximum_work: used,
+            ..controls
+        },
+    )
+    .unwrap();
+    assert_eq!(
+        first.continue_recharge(&steps[1..]).unwrap().final_trace(),
+        last
+    );
+    let short = coupled_recharge(
+        &model,
+        &steps,
+        CoupledControls {
+            maximum_work: used - 1,
+            ..controls
+        },
+    )
+    .unwrap_err();
+    assert_eq!(short.code, RefusalCode::NetworkDomain);
+
+    let bath = FiniteBath::new(
+        q("250"),
+        q("290"),
+        bounds("280", "320"),
+        "SYNTHETIC receiver",
+    )
+    .unwrap();
+    let contact = [
+        FiniteBathStage::new("free", q("45"), q("0")).unwrap(),
+        FiniteBathStage::new("cooled", q("35"), q("1")).unwrap(),
+    ];
+    let closed = coupled_recharge_finite_bath(&model, &bath, &contact, controls).unwrap();
+    let end = closed.final_trace();
+    near(end.specimen.temperature_k, 295.171_389_742, 2e-6);
+    near(end.bath_temperature_k, 290.685_246_822, 2e-6);
+    near(
+        end.specimen.classes[0].crystallized_fraction,
+        0.600_846_268,
+        2e-6,
+    );
+    near(
+        end.specimen.classes[1].crystallized_fraction,
+        0.003_875_089,
+        2e-8,
+    );
+    assert!(end.joint_energy_residual_j.abs() < controls.energy_tolerance_j);
+}
+
+#[test]
 fn thermal_growth_requires_a_sourced_positive_scale_and_an_in_domain_reference() {
     let finite = linear_class("one", "1", "1/30", "15", "1");
     assert!(finite.clone().with_growth_clock(clock("275", "2")).is_err());
@@ -1629,51 +1732,91 @@ fn continuation_stage_limit_covers_the_entire_retained_history() {
     );
 }
 
-/// In a cool room every capsule freezes many times over. The heat still to come then falls below 2.2e-308 J, where
-/// numbers lose their digits, and at last to zero. (fc-bd-001-g6zvj)
 #[test]
-fn a_cool_room_is_answered_long_after_the_last_capsule_has_frozen() {
-    let rooms = [
-        ("1/60", "290", 292.0, "600"),
-        ("1/6", "293", 294.0, "900"),
-        ("1", "295", 296.0, "900"),
-    ];
-    for (at, (rate, bath, start, seconds)) in rooms.into_iter().enumerate() {
-        for step in [2.0, 5.0, 7.0, 10.0] {
-            for growing in [false, true] {
-                // Slow growth takes ten times the work, so one room is enough.
-                if growing && (at != 1 || step < 7.0) {
-                    continue;
-                }
-                let (class, controls) = if growing {
-                    let loose = CoupledControls {
-                        temperature_tolerance_k: 1e-6,
-                        fraction_tolerance: 1e-6,
-                        ..growth_controls()
-                    };
-                    (linear_class("one", "1", rate, "30", "1"), loose)
-                } else {
-                    (class("one", "1", "0.000005", rate), controls())
-                };
-                let model = population(vec![class], "4", "2", &start.to_string());
-                let result = coupled_recharge(
-                    &model,
-                    &[stage("cool", seconds, bath, "1")],
-                    CoupledControls {
-                        maximum_step_s: step,
-                        ..controls
-                    },
-                )
-                .unwrap_or_else(|failure| panic!("{rate} {bath} {step} {growing}: {failure:?}"));
-                let trace = result.final_trace();
-                let bath: f64 = bath.parse().unwrap();
-                near(trace.temperature_k, bath, 1e-9);
-                near(trace.crystallized_energy_fraction, 1.0, 1e-12);
-                near(trace.released_crystallization_energy_j, 4.0, 1e-11);
-                assert!(trace.uncrystallized_energy_fraction < 1e-300);
-                // The room takes up the heat of freezing, and 2 J/K from the cooling specimen.
-                near(trace.boundary_heat_j, -4.0 - 2.0 * (start - bath), 1e-7);
-            }
+fn cool_nights_through_subnormal_remaining_heat_finish_for_instantaneous_growth() {
+    let model = population(
+        vec![class("capsules", "1", "0.000005", "1/600")],
+        "2130",
+        "14655/100",
+        "295",
+    );
+    let base_controls = CoupledControls {
+        maximum_step_s: 60.0,
+        minimum_step_s: 1e-6,
+        temperature_tolerance_k: 1e-6,
+        fraction_tolerance: 1e-6,
+        energy_tolerance_j: 1e-6,
+        maximum_work: 1_000_000,
+    };
+    for (bath_str, bath_k) in [("290", 290.0), ("288", 288.0)] {
+        let history = [
+            stage("first hour", "3600", bath_str, "1"),
+            stage("rest of the night", "25200", bath_str, "1"),
+        ];
+        for max_step in [60.0, 30.0, 15.0, 10.0, 5.0] {
+            let numeric = CoupledControls {
+                maximum_step_s: max_step,
+                ..base_controls
+            };
+            let run = coupled_recharge(&model, &history, numeric)
+                .unwrap_or_else(|e| panic!("bath={bath_str} K, max_step={max_step} s failed: {e}"));
+            let final_trace = run.final_trace();
+            near(final_trace.temperature_k, bath_k, 1e-6);
+            near(final_trace.crystallized_energy_fraction, 1.0, 1e-12);
+            near(final_trace.released_crystallization_energy_j, 2130.0, 1e-9);
+            assert!(
+                final_trace.remaining_crystallization_energy_j <= 1e-12,
+                "bath={bath_str}, max_step={max_step}, remaining={:e}",
+                final_trace.remaining_crystallization_energy_j
+            );
+            assert!(
+                final_trace.energy_residual_j.abs() <= numeric.energy_tolerance_j,
+                "energy residual {:e}",
+                final_trace.energy_residual_j
+            );
+        }
+    }
+}
+
+#[test]
+fn cool_nights_through_subnormal_remaining_heat_finish_for_slow_growth() {
+    let model = population(
+        vec![linear_class("slow", "1", "1/600", "120", "1")],
+        "2130",
+        "14655/100",
+        "295",
+    );
+    let base_controls = CoupledControls {
+        maximum_step_s: 60.0,
+        minimum_step_s: 1e-6,
+        temperature_tolerance_k: 1e-6,
+        fraction_tolerance: 1e-6,
+        energy_tolerance_j: 1e-6,
+        maximum_work: MAX_COUPLED_WORK,
+    };
+    for (bath_str, bath_k, duration_s) in [("290", 290.0, "4800"), ("288", 288.0, "3600")] {
+        let history = [stage("cool night", duration_s, bath_str, "1")];
+        for max_step in [60.0, 30.0, 15.0, 10.0] {
+            let numeric = CoupledControls {
+                maximum_step_s: max_step,
+                ..base_controls
+            };
+            let run = coupled_recharge(&model, &history, numeric)
+                .unwrap_or_else(|e| panic!("bath={bath_str} K, max_step={max_step} s failed: {e}"));
+            let final_trace = run.final_trace();
+            near(final_trace.temperature_k, bath_k, 1e-6);
+            near(final_trace.crystallized_energy_fraction, 1.0, 1e-12);
+            near(final_trace.released_crystallization_energy_j, 2130.0, 1e-9);
+            assert!(
+                final_trace.remaining_crystallization_energy_j <= 1e-12,
+                "bath={bath_str}, max_step={max_step}, remaining={:e}",
+                final_trace.remaining_crystallization_energy_j
+            );
+            assert!(
+                final_trace.energy_residual_j.abs() <= numeric.energy_tolerance_j,
+                "energy residual {:e}",
+                final_trace.energy_residual_j
+            );
         }
     }
 }

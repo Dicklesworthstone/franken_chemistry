@@ -23,6 +23,133 @@ use crate::migration::{Face, text_present};
 
 const MAX_HISTORY_EVENTS: usize = 128;
 const MAX_HISTORY_ATTEMPTS: u32 = 100_000;
+const MIXED_DOMAIN: &str = "the combined retained and incoming receiver moles exceed the declared molar diffusion concentration domain";
+
+// Only a complete source calculation can tighten the upper envelope for a later phase.
+// After transport, keep the sign of the numerical remainder without rationalizing its value.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum ReceiverCharge {
+    Exact(Rational),
+    AtLeast(Rational),
+    Above(Rational),
+}
+
+impl ReceiverCharge {
+    fn after_transport(amount: f64) -> Self {
+        if amount > 0.0 {
+            Self::Above(Rational::ZERO)
+        } else {
+            Self::AtLeast(Rational::ZERO)
+        }
+    }
+
+    fn floor_mol(self) -> Rational {
+        match self {
+            Self::Exact(n) | Self::AtLeast(n) | Self::Above(n) => n,
+        }
+    }
+
+    fn exceeds(self, limit: Rational) -> bool {
+        self.floor_mol() > limit || (self.floor_mol() == limit && matches!(self, Self::Above(_)))
+    }
+
+    fn refilled(
+        self,
+        fraction: Rational,
+        incoming: Rational,
+        limit_mol: Option<Rational>,
+    ) -> Result<Self> {
+        let retained = Rational::ONE.checked_sub(fraction)?;
+        let remaining = representable(self.floor_mol().checked_mul(retained))?;
+        let mixed = match remaining {
+            Some(old) => representable(old.checked_add(incoming))?,
+            None => None,
+        };
+        let charge = match mixed {
+            Some(n) if retained.is_zero() || matches!(self, Self::Exact(_)) => Self::Exact(n),
+            Some(n) if matches!(self, Self::Above(_)) => Self::Above(n),
+            Some(n) => Self::AtLeast(n),
+            None => {
+                // The sum may need a larger denominator than either operand. Compare
+                // against the room left after the refill before dropping the old bound.
+                if let Some(limit) = limit_mol
+                    && let Some(room) = representable(limit.checked_sub(incoming))?
+                {
+                    let excess = match remaining {
+                        Some(old) => old > room || (old == room && matches!(self, Self::Above(_))),
+                        None => representable(room.checked_div(retained))?
+                            .is_some_and(|max_old| self.exceeds(max_old)),
+                    };
+                    if excess {
+                        return Err(invalid(MIXED_DOMAIN));
+                    }
+                }
+                // A zero retained contribution cannot overflow when added to incoming.
+                Self::Above(incoming)
+            }
+        };
+        if limit_mol.is_some_and(|limit| charge.exceeds(limit)) {
+            return Err(invalid(MIXED_DOMAIN));
+        }
+        Ok(charge)
+    }
+
+    fn exchange(
+        self,
+        fraction: Rational,
+        incoming: Rational,
+        capacity: Rational,
+        limit: Rational,
+        prior: Rational,
+    ) -> Result<(Self, Rational)> {
+        // Test the mixed bath in moles first. Either V*K*limit or n/(V*K) can
+        // overflow even when the other comparison is exactly representable.
+        let limit_mol = representable(capacity.checked_mul(limit))?;
+        let next = self.refilled(fraction, incoming, limit_mol)?;
+        let minimum = representable(next.floor_mol().checked_div(capacity))?;
+        if let Some(bound) = minimum {
+            if bound > limit || (bound == limit && matches!(next, Self::Above(_))) {
+                return Err(invalid(MIXED_DOMAIN));
+            }
+            // The film and opposite face keep their prior envelope. When the bath
+            // amount is known, the film maximum is not also a retained bath charge.
+            if matches!(next, Self::Exact(_)) {
+                return Ok((next, prior.max(bound)));
+            }
+        } else if limit_mol.is_some() && matches!(next, Self::Exact(_)) {
+            // The exact amount passed the test in moles, so the card bounds it.
+            return Ok((next, prior.max(limit)));
+        }
+
+        // With an unknown remainder the prior envelope still bounds the old
+        // bath. Never use a numerical endpoint as a source-derived maximum.
+        let incoming_bound = incoming.checked_div(capacity)?;
+        if incoming_bound > limit || (incoming_bound == limit && matches!(next, Self::Above(_))) {
+            return Err(invalid(MIXED_DOMAIN));
+        }
+        let retained = Rational::ONE.checked_sub(fraction)?;
+        let mixed = prior
+            .checked_mul(retained)
+            .and_then(|old| old.checked_add(incoming_bound));
+        // When long chains exhaust i128, (1-f)C + a is between C and a/f.
+        let maximum = match mixed {
+            Ok(bound) => prior.max(bound),
+            Err(error) if error.code == RefusalCode::Overflow && !fraction.is_zero() => {
+                prior.max(incoming_bound.checked_div(fraction)?)
+            }
+            Err(error) => return Err(error),
+        };
+        Ok((next, maximum))
+    }
+}
+
+fn representable(value: Result<Rational>) -> Result<Option<Rational>> {
+    match value {
+        Ok(value) => Ok(Some(value)),
+        Err(error) if error.code == RefusalCode::Overflow => Ok(None),
+        Err(error) => Err(error),
+    }
+}
 
 /// Current compartments plus the full original species ledger.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,6 +157,7 @@ pub struct MolarHistorySpecies {
     id: String,
     original_amount_mol: Vec<f64>,
     current_amount_mol: Vec<f64>,
+    receiver_charge: [ReceiverCharge; 2],
     edge_transfers_mol: Vec<CompensatedSum>,
     wiped_by_face_mol: [CompensatedSum; 2],
     retired_by_face_mol: [CompensatedSum; 2],
@@ -377,6 +505,10 @@ impl MolarFilmHistory {
                     initial_accounted_amount_mol: sum(initial.iter().copied()),
                     edge_transfers_mol: vec![CompensatedSum::default(); initial.len() - 1],
                     current_amount_mol: initial,
+                    receiver_charge: [
+                        ReceiverCharge::Exact(species.substrate.initial_mol()),
+                        ReceiverCharge::Exact(species.top.initial_mol()),
+                    ],
                     wiped_by_face_mol: [CompensatedSum::default(); 2],
                     retired_by_face_mol: [CompensatedSum::default(); 2],
                     introduced_by_face_mol: [CompensatedSum::default(); 2],
@@ -509,7 +641,12 @@ impl MolarFilmHistory {
         results: Vec<MolarSpeciesEvolution>,
     ) -> Result<()> {
         self.check_event_budget()?;
-        for (state, result) in self.species.iter_mut().zip(&results) {
+        for ((state, input), result) in self
+            .species
+            .iter_mut()
+            .zip(self.active_problem.species())
+            .zip(&results)
+        {
             let audit = result.audit();
             if result.id() != state.id || audit.initial_amount_mol() != state.current_amount_mol {
                 return Err(domain(
@@ -542,6 +679,17 @@ impl MolarFilmHistory {
                 cumulative.add(*transfer);
             }
             state.current_amount_mol = audit.final_amount_mol().to_vec();
+            // Only an active partition can transfer a retained charge back to the film.
+            if !duration_s.is_zero() && !input.diffusivity_m2_s.is_zero() {
+                if matches!(input.substrate, MolarBoundary::Partition { .. }) {
+                    state.receiver_charge[0] =
+                        ReceiverCharge::after_transport(state.substrate_amount_mol());
+                }
+                if matches!(input.top, MolarBoundary::Partition { .. }) {
+                    state.receiver_charge[1] =
+                        ReceiverCharge::after_transport(state.top_amount_mol());
+                }
+            }
             self.attempted_steps = self
                 .attempted_steps
                 .checked_add(audit.attempted_steps())
@@ -598,6 +746,8 @@ impl MolarFilmHistory {
             };
             let (remaining, removed) = split_replacement(state.current_amount_mol[node], fraction)?;
             state.current_amount_mol[node] = remaining;
+            state.receiver_charge[face_index] =
+                state.receiver_charge[face_index].refilled(fraction, Rational::ZERO, None)?;
             state.wiped_by_face_mol[face_index].add(removed);
             removed_by_species_mol.insert(state.id.clone(), removed);
         }
@@ -687,45 +837,30 @@ impl MolarFilmHistory {
                 || mixed < 0.0
                 || mixed > receiver_amount_upper(boundary, &input.diffusion, f64::MAX)
             {
-                return Err(invalid(
-                    "the combined retained and incoming receiver moles exceed the declared molar diffusion concentration domain",
-                ));
+                return Err(invalid(MIXED_DOMAIN));
+            }
+            if let MolarBoundary::Partition {
+                volume_m3,
+                partition,
+                ..
+            } = boundary
+            {
+                let (charge, maximum) = state.receiver_charge[face_index].exchange(
+                    fraction,
+                    incoming,
+                    volume_m3.checked_mul(partition.selected())?,
+                    input.diffusion.valid_concentration_mol_m3().hi(),
+                    self.active_problem.maximum_concentration_mol_m3[&input.id],
+                )?;
+                state.receiver_charge[face_index] = charge;
+                next.active_problem
+                    .maximum_concentration_mol_m3
+                    .insert(input.id.clone(), maximum);
             }
             state.current_amount_mol[node] = mixed;
             state.wiped_by_face_mol[face_index].add(removed);
             state.introduced_by_face_mol[face_index].add(added);
             removed_by_species_mol.insert(state.id.clone(), removed);
-        }
-        // Preserve a conservative source-derived envelope for later phase
-        // changes. The retained well-mixed portion has at most (1-f)*C_max
-        // on the old film basis. Exact incoming moles add their own amount;
-        // the evolved receiver is never rationalized into a source datum.
-        for input in self.active_problem.species() {
-            let boundary = match face {
-                Face::Substrate => &input.substrate,
-                Face::Top => &input.top,
-            };
-            if let MolarBoundary::Partition { volume_m3, partition, .. } = boundary {
-                let prior = self.active_problem.maximum_concentration_mol_m3[&input.id];
-                let incoming_bound = incoming_mol[&input.id]
-                    .checked_div(volume_m3.checked_mul(partition.selected())?)?;
-                let retained = Rational::ONE.checked_sub(fraction)?;
-                let mixed = prior
-                    .checked_mul(retained)
-                    .and_then(|remaining| remaining.checked_add(incoming_bound));
-                // Repeated partial exchanges can exhaust i128 denominators.
-                // (1-f)C + a lies between C and a/f, so the larger endpoint
-                // still bounds this mixture and the unchanged film exactly
-                // from the declarations. Never substitute a rounded profile.
-                let maximum = match mixed {
-                    Ok(bound) => prior.max(bound),
-                    Err(error) if error.code == RefusalCode::Overflow && !fraction.is_zero() => {
-                        prior.max(incoming_bound.checked_div(fraction)?)
-                    }
-                    Err(error) => return Err(error),
-                };
-                next.active_problem.maximum_concentration_mol_m3.insert(input.id.clone(), maximum);
-            }
         }
         next.audit()?;
         next.events
@@ -803,6 +938,8 @@ impl MolarFilmHistory {
             state.retired_by_face_mol[face_index].add(old_amount);
             state.introduced_by_face_mol[face_index].add(new_amount);
             state.current_amount_mol[node] = new_amount;
+            state.receiver_charge[face_index] =
+                ReceiverCharge::Exact(boundaries[&state.id].initial_mol());
             retired_by_species_mol.insert(state.id.clone(), old_amount);
         }
         next.active_problem = active_problem;

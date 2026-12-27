@@ -198,9 +198,10 @@ impl PanelDocuments {
         if self.acquisitions.len() == MAX_PANEL_VISITS {
             return Err(path_refusal("a panel takes at most 4096 withdrawals"));
         }
-        self.left = room(document, self.left)?;
+        let left = room(document, self.left)?;
         let read = Withdrawal::parse(document)?;
         let calibration = read.calibration.ok_or_else(|| path_refusal("a panel withdrawal must declare its calibration support; nominal values alone cannot identify a threshold crossing"))?;
+        self.left = left;
         self.acquisitions.push(Acquisition {
             trace: read.trace,
             calibration,

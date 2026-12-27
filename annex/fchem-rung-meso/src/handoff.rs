@@ -372,6 +372,70 @@ pub struct Input {
     pub conditions: Vec<String>,
 }
 
+/// Half-width of a signed sum of temperatures or differences. As in the joint duty search,
+/// each named error moves with one common offset. Combine its signed contributions first.
+fn temperature_slack(terms: &[(&[Width], i128)]) -> Result<Rational> {
+    let mut slack = Rational::ZERO;
+    let mut shared = BTreeMap::new();
+    for &(widths, sign) in terms {
+        for width in widths {
+            let half = width.bound().ok_or_else(|| {
+                unresolved(
+                    format!("An error of {} has no known range.", width.from),
+                    "Supply its range in K.",
+                )
+            })?;
+            if let Some(name) = &width.shared {
+                let by = shared.entry(name).or_insert(Rational::ZERO);
+                *by = by.checked_add(half.checked_mul(Rational::integer(sign))?)?;
+            } else {
+                slack = slack.checked_add(half)?;
+            }
+        }
+    }
+    for by in shared.into_values() {
+        slack = slack.checked_add(if by.is_negative() {
+            by.checked_neg()?
+        } else {
+            by
+        })?;
+    }
+    Ok(slack)
+}
+
+/// A midpoint requires at least one possible ordering of the two readings. Temperature
+/// falls during freezing, while the amount of supercooling increases.
+fn check_endpoint_order(onset: &Evidence, end: &Evidence) -> Result<()> {
+    let (low, high, relation) = match onset.property {
+        Property::Melting | Property::Supercooling => (onset, end, "above"),
+        Property::Freezing => (end, onset, "below"),
+        Property::Fusion => return Ok(()),
+    };
+    // A missing range is handled as a measurement need when the pair is consumed.
+    if low.value <= high.value
+        || [low, high]
+            .iter()
+            .any(|e| e.widths.is_empty() || e.widths.iter().any(|w| w.bound().is_none()))
+    {
+        return Ok(());
+    }
+    let slack = temperature_slack(&[(&low.widths, 1), (&high.widths, -1)])?;
+    if low.value.checked_sub(high.value)? > slack {
+        return Err(bad(
+            format!(
+                "the {} onset {} stays {relation} the end {} on sample {} of lot {} for every allowed error",
+                onset.property.as_str(),
+                onset.id,
+                end.id,
+                onset.sample,
+                onset.lot
+            ),
+            "Check the onset and end labels, scan direction and shared calibration errors.",
+        ));
+    }
+    Ok(())
+}
+
 /// How the freezing temperature of a lot is known.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Freezing {
@@ -1235,6 +1299,9 @@ impl Record {
         }
         if let (Some(melting), Some(own)) = (melting, &own) {
             let gap = melting.center.checked_sub(own.center)?;
+            // Disjoint temperature ranges are a record error. Where they
+            // overlap, the joint search checks the physical domain using
+            // the shared offsets, including in its reduced-error searches.
             let slack = melting.error.checked_add(own.error)?;
             if gap.checked_add(slack)?.is_negative() {
                 return Err(bad(
@@ -1244,7 +1311,11 @@ impl Record {
             }
             if let Some(below) = &below {
                 let off = gap.checked_sub(below.center)?;
-                let slack = slack.checked_add(below.error)?;
+                let slack = temperature_slack(&[
+                    (&melting.widths, 1),
+                    (&own.widths, -1),
+                    (&below.widths, -1),
+                ])?;
                 if off > slack || off < slack.checked_neg()? {
                     return Err(bad(
                         format!(
@@ -1253,7 +1324,7 @@ impl Record {
                             shown(gap),
                             shown(below.center)
                         ),
-                        "Remove the value that does not belong to this lot.",
+                        "Check all three values, their lot and which calibration errors they share.",
                     ));
                 }
             }
@@ -1338,6 +1409,10 @@ impl Record {
             let (onset, end) = (onsets[0], ends[0]);
             paired.insert(onset.id.as_str());
             paired.insert(end.id.as_str());
+            if let Err(fault) = check_endpoint_order(onset, end) {
+                pairs.push(Err(fault));
+                continue;
+            }
             let two = Rational::integer(2);
             let center = onset.value.checked_add(end.value)?.checked_div(two)?;
             // In midpoint = (onset + end) / 2, each error contributes half its half-width.

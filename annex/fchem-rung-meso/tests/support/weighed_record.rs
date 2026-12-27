@@ -58,6 +58,60 @@ thermal_history = "second heating after full crystallization"
     )
 }
 
+/// Preserve the recipe's total dose while assigning five parts to another slot.
+pub fn split_pcm_recipe(base_recipe: &str, second_slot: &str) -> String {
+    const MPCM_ROW: &str = r#"  { name = "mpcm", role = "pcm_capsule", subassembly = "mpcm-core-shell", amount = "15" },"#;
+    assert!(base_recipe.contains(MPCM_ROW));
+    let replacement = format!(
+        "  {{ name = \"mpcm\", role = \"pcm_capsule\", subassembly = \"mpcm-core-shell\", amount = \"10\" }},\n  {second_slot}"
+    );
+    base_recipe.replacen(MPCM_ROW, &replacement, 1)
+}
+
+pub fn weighing_record_for(
+    recipe_text: &str,
+    mpcm_indicated: &str,
+    more_indicated: Option<&str>,
+    retain_more: bool,
+) -> String {
+    let mut record = record(recipe_text).replacen(
+        r#"programmed_total_g = "80""#,
+        r#"programmed_total_g = "85""#,
+        1,
+    );
+    let mpcm_line = match more_indicated {
+        Some(more) => format!("mpcm = {mpcm_indicated}\nmore = {more}"),
+        None => format!("mpcm = {mpcm_indicated}"),
+    };
+    assert!(record.contains(r#"mpcm = "10""#));
+    record = record.replacen(r#"mpcm = "10""#, &mpcm_line, 1);
+    if retain_more {
+        let retained_mpcm = r#"mpcm = "synthetic complete capsule retention""#;
+        let retain_both = concat!(
+            "mpcm = \"synthetic complete capsule retention\"\n",
+            "more = \"synthetic complete second capsule retention\"",
+        );
+        assert!(record.contains(retained_mpcm));
+        record = record.replacen(retained_mpcm, retain_both, 1);
+    }
+    record
+}
+
+/// Leave stdin available for the experimentally varied weighing record.
+pub fn recipe_file(text: &str) -> std::path::PathBuf {
+    use std::io::Write;
+    let base = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
+    std::fs::create_dir_all(base).unwrap();
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let path = base.join(format!("split-pcm-{}-{stamp}.toml", std::process::id()));
+    let mut file = std::fs::File::create_new(&path).unwrap();
+    file.write_all(text.as_bytes()).unwrap();
+    path
+}
+
 /// Two heating scans share the same uncertain correction gain. The ratio must
 /// cancel that gain, while the DSC used by the forward model stays unchanged.
 pub fn paired(record: &str) -> String {

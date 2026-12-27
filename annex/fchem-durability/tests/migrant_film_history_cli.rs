@@ -344,3 +344,116 @@ fn a_history_cannot_repair_a_stale_binding_to_the_exact_checkpoint() {
     );
     assert_refused(&text, "bulk amount", false);
 }
+
+#[test]
+fn history_reports_grid_audit_warnings_and_active_diffusivity_for_table_consumers() {
+    // 1. Shipped 16-cell history fixture: initial ester is unresolved AND two continuing
+    // advances have no 2N Richardson check. Both warnings must surface on the final record.
+    let history_fixture = include_str!("../examples/inputs/hydrolysis-film-history.transport");
+    let coarse = command::execute_documents(LEDGER, history_fixture);
+    assert_eq!(coarse.exit_code, 0, "{}", coarse.output);
+    let coarse_record = last(&coarse.output);
+    assert!(
+        coarse_record.contains("\"grid_resolved\":false"),
+        "{coarse_record}"
+    );
+    assert!(
+        coarse_record.contains("\"grid_warnings\":[\"initial segment: ester: spatial grid error is "),
+        "{coarse_record}"
+    );
+    assert!(
+        coarse_record.contains("use at least 50 cells (limit 256)"),
+        "{coarse_record}"
+    );
+    assert!(
+        coarse_record.contains(
+            "2 history advances had no 2N Richardson spatial grid-error check; full-history grid convergence is not established"
+        ),
+        "{coarse_record}"
+    );
+    assert!(
+        coarse_record.contains("\"id\":\"acid\",\"selected_d_m2_s\":\"1/10000000000000\""),
+        "{coarse_record}"
+    );
+    assert!(
+        coarse_record.contains("\"id\":\"ester\",\"selected_d_m2_s\":\"1/100000000000000\""),
+        "{coarse_record}"
+    );
+
+    // 2. Coarse 16-cell initial segment followed only by zero-duration advance: must still
+    // surface the initial ester warning without fabricating an unchecked continuation warning.
+    let coarse_zero_tail = document("3600", "advance | 0").replace(
+        "geometry | 1 | 1/10000 | 64 | 300 |",
+        "geometry | 1 | 1/10000 | 16 | 300 |",
+    );
+    let coarse_zero = command::execute_documents(LEDGER, &coarse_zero_tail);
+    assert_eq!(coarse_zero.exit_code, 0, "{}", coarse_zero.output);
+    let coarse_zero_record = last(&coarse_zero.output);
+    assert!(
+        coarse_zero_record.contains("\"grid_resolved\":false"),
+        "{coarse_zero_record}"
+    );
+    assert!(
+        coarse_zero_record
+            .contains("\"grid_warnings\":[\"initial segment: ester: spatial grid error is "),
+        "{coarse_zero_record}"
+    );
+    assert!(
+        !coarse_zero_record.contains("had no 2N Richardson"),
+        "{coarse_zero_record}"
+    );
+
+    // 3. Zero initial duration + positive continuing advance cannot bypass grid flagging even
+    // though the preceding molar-transport record reports grid_resolved:true.
+    let zero_initial = command::execute_documents(LEDGER, &document("0", "advance | 1"));
+    assert_eq!(zero_initial.exit_code, 0, "{}", zero_initial.output);
+    let zero_initial_record = last(&zero_initial.output);
+    assert!(
+        zero_initial_record.contains("\"grid_resolved\":false"),
+        "{zero_initial_record}"
+    );
+    assert!(
+        zero_initial_record.contains(
+            "\"grid_warnings\":[\"1 history advance had no 2N Richardson spatial grid-error check; full-history grid convergence is not established\"]"
+        ),
+        "{zero_initial_record}"
+    );
+
+    // 4. Honest positive control: 64-cell resolved initial solve with only zero-duration tail.
+    let resolved_zero = command::execute_documents(LEDGER, &document("3600", "advance | 0"));
+    assert_eq!(resolved_zero.exit_code, 0, "{}", resolved_zero.output);
+    let resolved_record = last(&resolved_zero.output);
+    assert!(
+        resolved_record.contains("\"grid_resolved\":true"),
+        "{resolved_record}"
+    );
+    assert!(
+        resolved_record.contains("\"grid_warnings\":[]"),
+        "{resolved_record}"
+    );
+
+    // 5. Phase-change fixture: species rows carry the active hot-phase selected_d_m2_s and
+    // surface both the 16-cell initial warnings and the 4 unchecked continuing advances.
+    let phases_fixture = include_str!("../examples/inputs/hydrolysis-film-phases.transport");
+    let phased = command::execute_documents(LEDGER, phases_fixture);
+    assert_eq!(phased.exit_code, 0, "{}", phased.output);
+    let phased_record = last(&phased.output);
+    assert!(
+        phased_record.contains("\"grid_resolved\":false"),
+        "{phased_record}"
+    );
+    assert!(
+        phased_record.contains(
+            "4 history advances had no 2N Richardson spatial grid-error check; full-history grid convergence is not established"
+        ),
+        "{phased_record}"
+    );
+    assert!(
+        phased_record.contains("\"id\":\"water\",\"selected_d_m2_s\":\"1/125000000000\""),
+        "{phased_record}"
+    );
+    assert!(
+        phased_record.contains("\"id\":\"ester\",\"selected_d_m2_s\":\"1/25000000000000\""),
+        "{phased_record}"
+    );
+}

@@ -60,9 +60,7 @@ fn read(path: &str) -> Result<String> {
     if path == "-" {
         ledger_command::read_document(io::stdin().lock())
     } else {
-        std::fs::File::open(path)
-            .map_err(|e| invalid(format!("cannot open input: {e}")))
-            .and_then(ledger_command::read_document)
+        super::open_regular_file(path, "input", invalid).and_then(ledger_command::read_document)
     }
 }
 

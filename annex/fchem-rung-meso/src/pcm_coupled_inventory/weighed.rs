@@ -9,6 +9,7 @@ use crate::pcm_coupled::{
     FiniteBathRecharge, FiniteBathStage, coupled_recharge, coupled_recharge_finite_bath,
 };
 use crate::pcm_inventory::AvailableMeltingCapacity;
+use crate::pcm_inventory::weighed::whole_article_capacity;
 use crate::pcm_population::label;
 use fchem_formulation::basis::weighed::{
     ArticleBounds, ArticleDscTransfer, ArticleLatentCapacity, ArticlePoint,
@@ -63,7 +64,7 @@ impl WeighedThermalInventory {
     ) -> FormulationResult<Self> {
         let article = input.finish_article()?;
         let full_melting =
-            article.intact_core_capacity(&input.compiled, &input.transfer, &input.card)?;
+            whole_article_capacity(&input.compiled, &article, &input.transfer, &input.card)?;
         let slot_name = &input.transfer.capsule_slot;
         let slot = &input.compiled.slots()[slot_name];
         if &binding.melting.capsule_slot != slot_name {
