@@ -1,0 +1,163 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/meso-melt-recipes.schema.json",
+ "title": "fchem meso melt-recipes",
+ "type": "object",
+ "properties": {"command":{"const":["meso","melt-recipes"]}},
+ "if": {"properties":{"claim_class":{"const":"Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf":[{"type":"null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema":{"const":"fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema","inputs","batch_steps","bands","limitations"],
+      "properties": {
+       "schema": {"const":"fchem.melt-recipes.v1"},
+       "inputs": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["first","second","batch_g","step_g","error_g","windows","source"],
+        "properties": {
+         "first": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name","g_mol","melting_k","fusion_j_g"],
+          "properties": {
+           "name": {"type":"string","minLength":1,"maxLength":512},
+           "g_mol": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$","not":{"const":"0"}},
+           "melting_k": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$","not":{"const":"0"}},
+           "fusion_j_g": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$","not":{"const":"0"}}
+          }
+         },
+         "second": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name","g_mol","melting_k","fusion_j_g"],
+          "properties": {
+           "name": {"type":"string","minLength":1,"maxLength":512},
+           "g_mol": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$","not":{"const":"0"}},
+           "melting_k": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$","not":{"const":"0"}},
+           "fusion_j_g": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$","not":{"const":"0"}}
+          }
+         },
+         "batch_g": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$","not":{"const":"0"}},
+         "step_g": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$","not":{"const":"0"}},
+         "error_g": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"},
+         "windows": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 8,
+          "items": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": ["cold_k","hot_k","minimum_j_g"],
+           "properties": {
+            "cold_k": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$","not":{"const":"0"}},
+            "hot_k": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$","not":{"const":"0"}},
+            "minimum_j_g": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"}
+           }
+          }
+         },
+         "source": {"type":"string","minLength":1,"maxLength":512}
+        }
+       },
+       "batch_steps": {"type":"integer","minimum":1,"maximum":1000000000},
+       "bands": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 128,
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": ["low","high","pooled","separate","example"],
+         "properties": {
+          "low": {"type":"integer","minimum":0,"maximum":1000000000},
+          "high": {"type":"integer","minimum":0,"maximum":1000000000},
+          "pooled": {"enum":["covers","can-miss","unresolved"]},
+          "separate": {"enum":["covers","can-miss","unresolved"]},
+          "example": {
+           "type": "object",
+           "additionalProperties": false,
+           "required": ["tick","first_g","second_g","first_share","minima"],
+           "properties": {
+            "tick": {"type":"integer","minimum":0,"maximum":1000000000},
+            "first_g": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"},
+            "second_g": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"},
+            "first_share": {
+             "type": "object",
+             "additionalProperties": false,
+             "required": ["lo","hi"],
+             "properties": {
+              "lo": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"},
+              "hi": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"}
+             }
+            },
+            "minima": {
+             "type": "array",
+             "minItems": 1,
+             "maxItems": 8,
+             "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["pooled","separate","pooled_j_g","separate_j_g"],
+              "properties": {
+               "pooled": {"enum":["covers","can-miss","unresolved"]},
+               "separate": {"enum":["covers","can-miss","unresolved"]},
+               "pooled_j_g": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["lo","hi","unit"],
+                "properties": {"lo":{"type":"number","minimum":0},"hi":{"type":"number","minimum":0},"unit":{"const":"J/g"}}
+               },
+               "separate_j_g": {"type":"string","pattern":"^[0-9]+([.][0-9]+|/[1-9][0-9]*)?$"}
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       "limitations": {
+        "const": [
+         "Weigh the first feed in whole steps from low to high inclusive. The second gets the remaining steps. Each mass can vary independently by the stated error. Both must stay nonnegative.",
+         "Covers means every allowed weighing supplies every requested minimum. Can-miss means at least one weighing falls short. Unresolved leaves a numerical tie open.",
+         "Each example uses the middle setting rounded down. Its minima follow the input windows. The worst weighings can differ. Do not add them.",
+         "Equilibrium melting in J/g of actual combined feeds. One ideal liquid or separate pure feeds, pure crystals, fixed pressure and constant heats. No allowance for uncertain pure properties or model error.",
+         "Independent heating windows. No sensible heat, shell, rate, recharge or cooling claim. Check the chosen composition by matched heating scans and phase measurements."
+        ]
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

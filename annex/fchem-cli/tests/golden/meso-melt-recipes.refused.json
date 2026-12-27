@@ -1,0 +1,2 @@
+{"args":["meso","melt-recipes","--no-such-flag"],"claim_class":"Refused","blake3":"172f7cd715b6fd8a24f078d86f9b06ad261e4f6cbcfdca68fb3b469245523871"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem meso melt-recipes --first NAME G_MOL MELT_K J_G --second NAME G_MOL MELT_K J_G --batch-g G --step-g G --error-g G --window COLD_K HOT_K MIN_J_G [--window ...] --source TEXT","proposed":true,"what":"unknown option --no-such-flag"}}

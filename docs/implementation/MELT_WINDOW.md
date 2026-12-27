@@ -28,6 +28,45 @@ These constants are invented. The following examples keep both pure properties f
 | 290 to 295 | 0.1 to 0.9 | pooled-or-equal | Either recipe end favors mixing. In between, some mixtures stay liquid through the whole window. |
 | 250 to 340 | 0.1 to 0.9 | equal | Both arrangements melt completely, giving 200 J/g. |
 
+## Kelvin or Celsius?
+
+Give both melting points and both endpoints in kelvin. For any value below 200 K, append
+`K` directly to **each** number, as in `--kelvin 20K 35K`. If the heating actually runs
+from 20 °C to 35 °C, write `--kelvin 293.15 308.15`. The command refuses ambiguous readings
+and shows what those numbers mean if you meant °C. It never changes the temperature on its own.
+
+For example, compare equal masses using the following illustrative properties.
+
+```bash
+fchem meso melt-window --first A 254.50 301.35 244 --second B 282.55 309.75 247 \
+  --first-share 0.5 0.5 --kelvin 293.15 308.15 --source 'unit example'
+```
+
+The model gives 245.5 J/g for the mixture and 122 J/g for the separate feeds. The gain is
+123.5 J/g. Typing the melting points as `28.2 36.6` would put both pure melts below the
+starting temperature in kelvin. Typing the window as `20 35` would leave everything solid.
+Either slip would erase the gain. When both constructions really take up zero melting
+heat the comparison is `equal`. Check `pooled_j_g` and `separate_j_g` to distinguish that
+case from two equal, positive heats.
+
+## Grams or kilograms?
+
+Read `--first A 100 300 200` as 100 g/mol, 300 K and 200 J/g. A table in kg/mol and J/kg
+would list 0.1 and 200000 for those same properties. Multiply kg/mol by 1000 and divide
+J/kg by 1000 before entering them. The command refuses either unit and suggests
+a conversion.
+
+The units matter even when only one number slips through. Give both feeds 100 g/mol and
+200 J/g, with A melting at 300 K and B at 320 K. Heat equal masses from 295 to 310 K. The separate feeds take up
+100 J/g more than the mixture. Giving A a heat of fusion of 200000 J/g instead reverses
+that result. These are equilibrium estimates for invented inputs.
+
+For a molar mass below 1 g/mol or heat above 3000 J/g, confirm the value with a suffix on
+that number. For example, `0.1g/mol` really means a tenth of a gram per mole, and `200000J/g`
+means two hundred thousand joules per gram. Those checks catch common scale mistakes.
+They cannot detect every wrong unit. Each confirmed value is used as written. The input
+record keeps the spelling and the result gives the numeric value in the stated unit.
+
 ## Assumptions and calculation
 
 Fixed pressure, one ideal liquid and a separate pure crystal for each component. Constant positive
