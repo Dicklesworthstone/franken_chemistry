@@ -15,7 +15,7 @@ comparison_command = "python3 -IB formal/match_vs_rust.py"
 
 [[pin]]
 rust_path = "crates/fchem-admit/src/enclosure.rs"
-blake3 = "b3:da21a3122768374d5981e6501e58ad8ea7914c25180261c77e4872c70ca0121a"
+blake3 = "b3:6b556cfc5fa16bfc50f8602fbb1e69c41be0e6f0d58a2a04061d76add3e54640"
 lean_module = "formal/FChem/MolarMassSite.lean"
 review_doc = "docs/rigor/STATEMENTS.md"
 comparison_command = "./formal/check.sh"
@@ -99,7 +99,7 @@ comparison_command = "cargo test --locked -p fchem-admit --test farkas_kver"
 
 [[pin]]
 rust_path = "crates/fchem-formulation/src/simplex/feasibility.rs"
-blake3 = "b3:a6d7fefe1e187966db2925607085c5e9ac45ff30dd252245f512d44241fb62df"
+blake3 = "b3:03cb620357f36caf699608d60558889738da3b20b899219e679026a0e998b05d"
 lean_module = "formal/FChem/Farkas.lean"
 review_doc = "docs/rigor/STATEMENTS.md"
 comparison_command = "cargo test --locked -p fchem-formulation --test feasibility_farkas"
