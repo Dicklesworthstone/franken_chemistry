@@ -4,8 +4,6 @@ mod run;
 use fchem_cli::json::Value;
 use run::{Ran, assert_valid, fchem, validate};
 use std::io::Write;
-use std::process::{Command, Stdio};
-use std::time::Instant;
 
 const FILE: &str = "annex/fchem-cli/examples/inputs/humidity-step.mass";
 const SAMPLE: &str = include_str!("../examples/inputs/humidity-step.mass");
@@ -14,34 +12,11 @@ const MISSING: &str = "FCHEM-ID-MISSING-AXIS";
 const SCHEMA: &str = "FCHEM-IO-SCHEMA-INVALID";
 
 fn pipe(doc: &str, fit: bool) -> Ran {
-    let start = Instant::now();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_fchem"));
-    command.args(["polymer", "uptake", "-"]);
+    let mut args = vec!["polymer", "uptake", "-"];
     if fit {
-        command.arg("--fit");
+        args.push("--fit");
     }
-    let mut child = command
-        .args(["--format", "json"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(doc.as_bytes())
-        .unwrap();
-    let out = child.wait_with_output().unwrap();
-    assert!(out.stderr.is_empty());
-    let line = String::from_utf8(out.stdout).unwrap();
-    Ran {
-        envelope: Value::parse(line.trim_end()).unwrap(),
-        exit: out.status.code().unwrap(),
-        line,
-        elapsed_ms: start.elapsed().as_millis(),
-    }
+    run::fchem_input(&args, Some(doc))
 }
 
 #[test]
@@ -147,7 +122,11 @@ fn units_identity_and_protocol_are_checked_before_a_fit() {
         ("late_start_s 44000", "late_start_s 50000", DOMAIN),
         ("late_start_s 44000", "late_start_s 44001", DOMAIN),
         ("equilibrium_source", "other", MISSING),
-        ("temperature_k 298.15", "temperature_k -1", DOMAIN),
+        (
+            "temperature_k 298.15",
+            "temperature_k 298.15\nextraneous 3",
+            SCHEMA,
+        ),
     ] {
         let changed = SAMPLE.replacen(from, to, 1);
         assert_ne!(changed, SAMPLE);
@@ -155,6 +134,135 @@ fn units_identity_and_protocol_are_checked_before_a_fit() {
         assert_eq!(r.code(), code, "{from}: {}", r.line);
         assert_eq!(r.payload(), &Value::Null);
         lines.push(r.line);
+    }
+    assert_valid(&lines);
+}
+
+#[test]
+fn a_blank_tail_does_not_change_the_observations_but_changes_replay() {
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR"));
+    std::fs::create_dir_all(dir).unwrap();
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let mut envelopes = Vec::new();
+    for fit in [false, true] {
+        let base = format!("film-{}-{stamp}-{fit}", std::process::id());
+        let file = dir.join(format!("{base}.mass"));
+        let saved = dir.join(format!("{base}.json"));
+        let receipt = saved.to_str().unwrap();
+        let mut input = std::fs::File::create_new(&file).unwrap();
+        let doc = format!("{}\r\n \t\r\n", SAMPLE.replace('\n', "\r\n"));
+        input.write_all(doc.as_bytes()).unwrap();
+        let mut args = vec!["polymer", "uptake", file.to_str().unwrap()];
+        if fit {
+            args.push("--fit");
+        }
+        let mut save = args.clone();
+        save.extend(["--out-receipt", receipt]);
+        let original = pipe(SAMPLE, fit);
+        let crlf = pipe(&doc, fit);
+        let recorded = fchem(&save);
+        let same = fchem(&["replay", receipt]);
+        assert_eq!(same.exit, 0, "{}", same.line);
+        input.write_all(b"\n").unwrap();
+        let padded = fchem(&args);
+        for result in [&original, &recorded, &crlf, &padded] {
+            assert_eq!(result.exit, 0, "{}", result.line);
+            assert_eq!(result.payload(), original.payload());
+        }
+        assert_eq!(recorded.text("inputs_blake3"), crlf.text("inputs_blake3"));
+        assert_ne!(original.text("inputs_blake3"), crlf.text("inputs_blake3"));
+        assert_ne!(padded.text("inputs_blake3"), recorded.text("inputs_blake3"));
+        let replay = fchem(&["replay", receipt]);
+        assert_eq!(
+            (replay.exit, replay.code()),
+            (2, "FCHEM-GYM-REPLAY-INCOMPLETE"),
+            "{}",
+            replay.line
+        );
+        envelopes.extend([
+            original.line,
+            recorded.line,
+            crlf.line,
+            padded.line,
+            same.line,
+            replay.line,
+        ]);
+    }
+    assert_valid(&envelopes);
+}
+
+#[test]
+fn a_blank_tail_cannot_hide_an_interior_gap_or_evade_the_byte_limit() {
+    let at_limit = format!("{SAMPLE}{}", "\n".repeat(65536 - SAMPLE.len()));
+    let last = pipe(&at_limit, false);
+    assert_eq!(last.exit, 0, "{}", last.line);
+    let extra = pipe(&format!("{at_limit}\n"), false);
+    assert_eq!(
+        (extra.exit, extra.code()),
+        (3, "FCHEM-WK-BUDGET"),
+        "{}",
+        extra.line
+    );
+    let mut lines = vec![last.line, extra.line];
+    for (field, row) in [("origin synthetic", 2), ("25 100.223676", 16)] {
+        let r = pipe(&SAMPLE.replace(field, &format!(" \t\n{field}")), true);
+        assert_eq!((r.exit, r.code()), (1, SCHEMA));
+        assert!(
+            r.line.contains(&format!("empty line {row} inside")),
+            "{}",
+            r.line
+        );
+        lines.push(r.line);
+    }
+    assert_valid(&lines);
+}
+
+#[test]
+fn a_kelvin_label_is_confirmed_before_the_trace_can_be_used() {
+    let step =
+        |word: &str| SAMPLE.replace("temperature_k 298.15", &format!("temperature_k {word}"));
+    let mut lines = Vec::new();
+    for fit in [false, true] {
+        let original = pipe(SAMPLE, fit);
+        assert_eq!(original.exit, 0, "{}", original.line);
+        for (word, expected) in [
+            ("298.15K", "298.15"),
+            ("25K", "25"),
+            ("200", "200"),
+            ("1/3K", "1/3"),
+        ] {
+            let result = pipe(&step(word), fit);
+            assert_eq!(result.exit, 0, "{word} {}", result.line);
+            assert_eq!(result.text("payload.temperature_k"), Some(expected));
+            assert_eq!(
+                result.payload().to_json(),
+                original.payload().to_json().replace(
+                    r#""temperature_k":"298.15""#,
+                    &format!(r#""temperature_k":"{expected}""#)
+                )
+            );
+            assert_ne!(result.text("inputs_blake3"), original.text("inputs_blake3"));
+            lines.push(result.line);
+        }
+        for word in ["25", "25°C", "25C", "199.99", "25KK", "25k", "25 K", "K"] {
+            let r = pipe(&step(word), fit);
+            assert_eq!((r.exit, r.code()), (1, SCHEMA), "{word} {}", r.line);
+            assert_eq!(r.payload(), &Value::Null);
+            if matches!(word, "25" | "25°C" | "25C") {
+                assert!(r.line.contains("25 °C is 298.15 K."), "{}", r.line);
+                assert!(r.line.contains("25K"));
+            }
+            lines.push(r.line);
+        }
+        for word in ["-1", "0", "0K"] {
+            let r = pipe(&step(word), fit);
+            assert_eq!((r.exit, r.code()), (2, DOMAIN), "{word} {}", r.line);
+            lines.push(r.line);
+        }
+        lines.push(original.line);
     }
     assert_valid(&lines);
 }

@@ -28,12 +28,15 @@ The reported diffusivity also accounts for the full thickness range.
 Use one UTF-8 document of at most 64 KiB, starting with `water-vapour-step v1`. Copy the keys and units from
 the example. Give each field once, one per line, before the exact header `time_s mass_lo_mg mass_hi_mg`.
 Use integers, decimals such as `0.75` or integer ratios such as `3/4`. The reader keeps these quantities
-exact and refuses arithmetic it cannot represent. Do not append units to numbers.
+exact and refuses arithmetic it cannot represent. Only `temperature_k` accepts a unit suffix.
+Blank lines inside the record are errors. Extra white space after the last reading, including blank lines,
+does not change the result. The input fingerprint covers all the original bytes.
 
 | Field | What to supply |
 |---|---|
 | `origin`, `specimen`, `source` | `synthetic` or `user-supplied`, one film identifier and where the corrected record came from. Keep each value to 1–1,024 bytes. |
-| `temperature_k`, `humidity_fraction` | A fixed positive temperature and the initial and final RH, in that order. The RH must increase, with both fractions in [0, 1]. |
+| `temperature_k` | A fixed positive temperature in kelvin. Below 200 K, append `K` to confirm, as in `25K`. For 25 °C enter `298.15` or `298.15K`. The reader never converts automatically. |
+| `humidity_fraction` | The initial and final RH, in that order. The RH must increase, with both fractions in [0, 1]. |
 | `thickness_um`, `exposed_faces` | Lower and upper full thickness in micrometres. Use 1 for an impermeable backing or 2 for equal exposure on both sides. |
 | `late_start_s`, `max_abs_rate_mg_s` | A positive observation time starting a window of at least two intervals, and the nonnegative maximum allowed absolute rate. Set these before interpreting the trace. |
 | `equilibrium_mg`, `equilibrium_source` | Both or neither. The fit requires a separate equilibrium range strictly above the initial range, and its basis. For example, use an independent long hold with a justified bound on remaining uptake. |

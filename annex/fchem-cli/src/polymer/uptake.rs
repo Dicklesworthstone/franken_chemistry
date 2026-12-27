@@ -52,6 +52,29 @@ fn number(text: &str, key: &str) -> Result<Q, Refused> {
     })
 }
 
+fn temperature(text: &str) -> Result<Q, Refused> {
+    let kelvin = text.strip_suffix('K');
+    let celsius = text.strip_suffix("°C").or_else(|| text.strip_suffix('C'));
+    let value = number(kelvin.or(celsius).unwrap_or(text), "temperature_k")?;
+    // The fit uses a single isothermal trace. A unit slip here can mislabel
+    // the entire result without changing a single residual.
+    if celsius.is_some() || (kelvin.is_none() && value > Q::ZERO && value < Q::integer(200)) {
+        let mut fix =
+            "For °C add 273.15. For a genuine temperature below 200 K, append K, for example 25K."
+                .to_owned();
+        if let Ok(t) = value.checked_add(Q::new(27315, 100).map_err(super::arithmetic)?)
+            && t > Q::ZERO
+        {
+            fix.push_str(&format!(" {} °C is {} K.", digits(value), digits(t)));
+        }
+        return Err(Refused::usage(
+            "temperature_k requires unambiguous kelvin",
+            fix,
+        ));
+    }
+    Ok(value)
+}
+
 fn scaled(text: &str, key: &str) -> Result<Q, Refused> {
     number(text, key)?
         .checked_div(MILLION)
@@ -88,7 +111,15 @@ fn parse(text: &str) -> Result<Record<'_>, Refused> {
             "Use one complete record of up to 64 readings.",
         ));
     }
-    let mut lines = text.lines().map(str::trim);
+    // Check the original byte budget first. Only final whitespace is
+    // harmless. A gap within the record could hide a missing observation.
+    let mut lines = text.trim_end().lines().map(str::trim);
+    if let Some(row) = lines.clone().position(str::is_empty) {
+        return Err(invalid(format!(
+            "empty line {} inside the humidity step",
+            row + 1
+        )));
+    }
     if lines.next() != Some("water-vapour-step v1") {
         return Err(invalid("expected water-vapour-step v1 on line 1"));
     }
@@ -121,7 +152,7 @@ fn parse(text: &str) -> Result<Record<'_>, Refused> {
     }
     let specimen = take("specimen")?;
     let source = take("source")?;
-    let temperature_k = number(take("temperature_k")?, "temperature_k")?;
+    let temperature_k = temperature(take("temperature_k")?)?;
     let (from, to) = pair(take("humidity_fraction")?, "humidity_fraction")?;
     let (lo, hi) = pair(take("thickness_um")?, "thickness_um")?;
     let exposed_faces = take("exposed_faces")?

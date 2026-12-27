@@ -1,0 +1,2 @@
+{"args":["polymer","uptake","--no-such-flag"],"claim_class":"Refused","blake3":"d7237515b5077817eb351db9248017cf761e81dc4bc725bcdc62ac96e9e0ccf5"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem polymer uptake FILE|- [--fit]","proposed":true,"what":"give one mass trace, optionally followed by --fit"}}
