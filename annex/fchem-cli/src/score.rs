@@ -10,7 +10,7 @@
 //! The forecasts of one entry can register different rules, and those scores have different scales. So each forecast gets
 //! its registered score, and also the interval score at one common level if it contains that level.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use fchem_elements::Rational;
@@ -116,6 +116,16 @@ fn check_printable_label(path: &str, field: &str, text: &str) -> Result<(), Refu
         return Err(malformed(path, format!("{field} must be printable")));
     }
     Ok(())
+}
+
+fn check_method_key(path: &str, field: &str, key: &str) -> Result<(), Refused> {
+    if key.is_empty() || key.contains(char::is_whitespace) {
+        return Err(malformed(
+            path,
+            format!("{field} must be a nonempty method key without whitespace"),
+        ));
+    }
+    check_printable_label(path, field, key)
 }
 
 fn scoring(error: ScoreRefusal) -> Refused {
@@ -341,8 +351,7 @@ struct Row {
     lead: String,
     entry: String,
     arm: String,
-    /// Why the row may not be scored as sealed.
-    barred: Option<String>,
+    post_access: bool,
 }
 
 struct Seal {
@@ -413,38 +422,47 @@ impl Seal {
                     format!("invalid seal file name {file:?}; a seal names files without folders"),
                 ));
             }
+            let entry = row.text("entry_id")?;
+            check_printable_label(path, "entry_id", &entry)?;
+            check_printable_label(path, "family", &family)?;
             check_printable_label(path, "lead_id", &lead)?;
             if lead.contains(char::is_whitespace) {
                 return Err(malformed(path, "lead_id must not contain whitespace"));
             }
             lines.push(format!("{file}\t{digest}\t{family}\t{lead}\t{status}\n"));
-            if status == "post-access" {
-                post_access += 1;
-            }
+            let post = match status.as_str() {
+                "pre-access" => false,
+                "post-access" => true,
+                _ => {
+                    return Err(malformed(
+                        path,
+                        format!("invalid status {status:?} for {file}"),
+                    ));
+                }
+            };
+            post_access += usize::from(post);
             let mark = row
                 .1
                 .iter()
                 .find(|(key, _)| key == "excluded_from_sealed_scoring");
-            let barred = match mark {
-                _ if status != "pre-access" => Some(format!("the seal marks {file} as {status}")),
-                Some((_, Toml::Bool(false))) => None,
-                Some((_, Toml::Bool(true))) => {
-                    Some(format!("the seal excludes {file} from sealed scoring"))
-                }
-                _ => {
-                    return Err(malformed(
-                        path,
-                        format!("it does not say whether {file} is excluded_from_sealed_scoring"),
-                    ));
-                }
+            let Some((_, Toml::Bool(excluded))) = mark else {
+                return Err(malformed(
+                    path,
+                    format!("it does not say whether {file} is excluded_from_sealed_scoring"),
+                ));
             };
+            if *excluded != post {
+                return Err(preseal(format!(
+                    "{path}: {file} has status {status} but excluded_from_sealed_scoring = {excluded}"
+                )));
+            }
             rows.push(Row {
-                barred,
+                post_access: post,
                 file,
                 blake3: digest,
                 family,
                 lead,
-                entry: row.text("entry_id")?,
+                entry,
                 arm: row.text("arm")?,
             });
         }
@@ -452,7 +470,18 @@ impl Seal {
         // two keys nor rescan the whole prefix for each forecast.
         let mut files = BTreeSet::new();
         let mut digests = BTreeSet::new();
+        let mut access = BTreeMap::new();
         for row in &rows {
+            // A reply applies to the lead at the time of this seal. Changing
+            // the entry or the arm cannot make that reply unseen again.
+            if let Some(post) = access.insert(&row.lead, row.post_access)
+                && post != row.post_access
+            {
+                return Err(preseal(format!(
+                    "{path}: lead_id {:?} has both pre-access and post-access status",
+                    row.lead
+                )));
+            }
             if !files.insert(&row.file) {
                 return Err(malformed(
                     path,
@@ -575,12 +604,7 @@ impl<'a> Sealed<'a> {
 
     fn method_key(&self, at: &str) -> Result<&str, Refused> {
         let key = self.text(at)?;
-        if key.is_empty() || key.contains(char::is_whitespace) {
-            return Err(malformed(
-                &self.path,
-                format!("{at} must be a nonempty method key without whitespace"),
-            ));
-        }
+        check_method_key(&self.path, at, key)?;
         Ok(key)
     }
 
@@ -695,8 +719,11 @@ struct Forecast<'a> {
 impl<'a> Forecast<'a> {
     fn new(sealed: Sealed<'a>, fw78: bool) -> Result<Self, Refused> {
         let path = &sealed.path;
-        if let Some(why) = &sealed.row.barred {
-            return Err(preseal(why));
+        if sealed.row.post_access {
+            return Err(preseal(format!(
+                "the seal marks {} as post-access",
+                sealed.row.file
+            )));
         }
         for used in WITHOUT_THE_DATA {
             if sealed.body.at(used) != Some(&Value::Bool(false)) {
@@ -1055,6 +1082,12 @@ fn prediction(
                 _ => return Err(malformed(path, "missing or invalid prediction.repair")),
             }
             let (levels, values) = (list("levels")?, list("values")?);
+            if registered && levels.len() < 2 {
+                return Err(malformed(
+                    path,
+                    "prediction.levels needs at least two registered quantiles",
+                ));
+            }
             if levels.len() != values.len() {
                 return Err(malformed(
                     path,
@@ -1113,6 +1146,12 @@ impl Observations {
                 "ingested_at must be a valid UTC date and time like 2026-12-22T10:32:33Z",
             ));
         }
+        // Normalize only for the sign check. The Kelvin sign is canonically
+        // equivalent to K, but forecasts must still match the declared unit.
+        let sign_unit = unit.replace('\u{212a}', "K");
+        let nonnegative = NEVER_NEGATIVE
+            .iter()
+            .find(|(name, _)| name.split_whitespace().eq(sign_unit.split_whitespace()));
         let mut rows = Vec::new();
         for table in &document.tables {
             if !table.array || table.path != ["observation"] {
@@ -1124,9 +1163,9 @@ impl Observations {
             let row = Texts(path, &table.entries);
             row.only(&["id", "group", "value"])?;
             let (id, text) = (row.text("id")?, row.text("value")?);
-            check_label(path, "observation id", &id)?;
+            check_printable_label(path, "observation id", &id)?;
             let group = row.text("group")?;
-            check_label(path, "observation group", &group)?;
+            check_printable_label(path, "observation group", &group)?;
             let value = number(&text).ok_or_else(|| {
                 Refused::usage(
                     format!("{path}: the value of {id:?} is not a plain decimal"),
@@ -1134,9 +1173,7 @@ impl Observations {
                 )
             })?;
             if value.is_negative()
-                && let Some((_, quantity)) = NEVER_NEGATIVE
-                    .iter()
-                    .find(|(name, _)| name.split_whitespace().eq(unit.split_whitespace()))
+                && let Some((_, quantity)) = nonnegative
             {
                 return Err(Refused::usage(
                     format!(
@@ -1156,11 +1193,34 @@ impl Observations {
         if ids.windows(2).any(|pair| pair[0] == pair[1]) {
             return Err(malformed(path, "two observations have the same id"));
         }
+        // A no-break space is legal inside a label. Two spellings that differ
+        // only by that space must not create an extra specimen or group.
+        for (field, group) in [("observation id", false), ("observation group", true)] {
+            let names = rows
+                .iter()
+                .map(|row| if group { &row.group } else { &row.id });
+            if names.clone().any(|name| name.contains('\u{a0}')) {
+                let mut spellings = BTreeMap::new();
+                for name in names {
+                    let key = name.replace('\u{a0}', " ");
+                    if spellings.insert(key, name).is_some_and(|old| old != name) {
+                        return Err(malformed(
+                            path,
+                            format!("{field} differs only by a no-break space"),
+                        ));
+                    }
+                }
+            }
+        }
+        let entry = root.text("entry_id")?;
+        check_printable_label(path, "entry_id", &entry)?;
         let source = root.text("source")?;
-        check_label(path, "source", &source)?;
+        check_printable_label(path, "source", &source)?;
+        let method = root.text("method_key")?;
+        check_method_key(path, "method_key", &method)?;
         Ok(Self {
-            entry: root.text("entry_id")?,
-            method: root.text("method_key")?,
+            entry,
+            method,
             unit,
             ingested_at,
             source,
@@ -1235,20 +1295,31 @@ fn check_companion<'a, T: PartialEq + std::fmt::Debug>(
     Ok(())
 }
 
-/// `score FORECAST OBSERVATIONS SEAL`.
-pub(crate) fn score(args: &[String], sources: &Sources) -> Outcome {
+/// Share the three-path grammar with source capture, before opening any files.
+pub(crate) fn input_paths(args: &[String]) -> Result<[&str; 3], Refused> {
     let [body, observations, seal] = args else {
         return Err(Refused::usage(
             "score takes a forecast, its observations and the seal",
             format!("Usage: {USAGE}"),
         ));
     };
-    if let Some(flag) = args.iter().find(|arg| arg.starts_with('-')) {
+    // A bare '-' is a file slot. Source capture rejects stdin for this verb
+    // before opening any file, once the rest of the command is well formed.
+    if let Some(flag) = args
+        .iter()
+        .find(|arg| arg.starts_with('-') && arg.as_str() != "-")
+    {
         return Err(Refused::usage(
             format!("unknown option {flag}"),
             format!("Usage: {USAGE}"),
         ));
     }
+    Ok([body, observations, seal])
+}
+
+/// `score FORECAST OBSERVATIONS SEAL`.
+pub(crate) fn score(args: &[String], sources: &Sources) -> Outcome {
+    let [body, observations, seal] = input_paths(args)?;
     let seal = Seal::read(seal, sources)?;
     let (forecasts, asked_arm) = entry(body, &seal, sources)?;
     let of_asked = |forecast: &&Forecast<'_>| forecast.arm() == asked_arm;

@@ -263,6 +263,30 @@ fn a_sealed_prediction_cannot_silently_change_the_scoring_rule() {
             .contains("prediction.repair")
     );
     lines.push(ran.line);
+    // A median has a useful standalone absolute-error score, but one
+    // quantile does not meet the registered v1 grid's minimum length.
+    let single = Copied::fw78_palle("median-only");
+    let ran = single
+        .edit(
+            palle,
+            r#""levels":["0.05","0.25","0.5","0.75","0.95"]"#,
+            r#""levels":["0.5"]"#,
+        )
+        .edit(
+            palle,
+            r#""values":["0.02225","0.0415","0.0685","0.121","0.2505"]"#,
+            r#""values":["0.0685"]"#,
+        )
+        .reseal()
+        .score(palle);
+    assert_eq!((ran.exit, ran.code()), (1, USAGE), "{}", ran.line);
+    assert!(
+        ran.text("refusal.what")
+            .unwrap()
+            .contains("prediction.levels")
+    );
+    assert_eq!(ran.payload(), &Value::Null);
+    lines.push(ran.line);
     assert_valid(&lines);
 }
 
@@ -606,6 +630,42 @@ fn each_arm_must_resolve_its_registered_scoring_method() {
             assert!(what.contains("resolution.method_key"), "{what}");
         }
         lines.push(ran.line);
+    }
+    // Invisible method_key must be refused whether shared by all arms or in observations alone.
+    for (name, bad) in [
+        ("zwsp-only", "\u{200b}"),
+        ("filler-suffix", "bulk_density_gravimetric\u{3164}"),
+    ] {
+        let json_new = format!(r#""method_key":"{bad}""#);
+        let obs_new = format!("method_key = \"{bad}\"");
+        for (scope, edit_arms) in [("all", true), ("obs", false)] {
+            let copy = Copied::new(&format!("method-invisible-{scope}-{name}"));
+            if edit_arms {
+                for arm in [MODEL, GRID, NULL_1] {
+                    copy.edit(arm, r#""method_key":"bulk_density_gravimetric""#, &json_new);
+                }
+                copy.reseal();
+            }
+            copy.edit(
+                "observations.toml",
+                r#"method_key = "bulk_density_gravimetric""#,
+                &obs_new,
+            );
+            let ran = copy.score(MODEL);
+            assert_eq!(
+                (ran.exit, ran.code()),
+                (1, USAGE),
+                "{scope}/{name}: {}",
+                ran.line
+            );
+            assert_eq!(ran.payload(), &Value::Null, "{scope}/{name}: {}", ran.line);
+            let what = ran.text("refusal.what").unwrap();
+            assert!(what.contains("method_key"), "{scope}/{name}: {what}");
+            if !edit_arms {
+                assert!(what.contains("observations.toml"), "{scope}/{name}: {what}");
+            }
+            lines.push(ran.line);
+        }
     }
     assert_valid(&lines);
 }
@@ -1390,6 +1450,13 @@ fn observation_group_and_id_reject_empty_and_outer_whitespace() {
     let obs = "observations.toml";
     let clean = Copied::new("obs-label-clean").score(MODEL);
     assert_eq!(clean.exit, 0, "{}", clean.line);
+    assert_eq!(
+        clean
+            .payload()
+            .at("observations.source")
+            .and_then(Value::as_str),
+        Some("synthetic example")
+    );
     let inner = Copied::new("obs-label-inner-space");
     inner.edit(obs, r#"group = "foam-1""#, r#"group = "foam 1""#);
     inner.edit(obs, r#"id = "foam-1a""#, r#"id = "foam 1a""#);
@@ -1403,17 +1470,59 @@ fn observation_group_and_id_reject_empty_and_outer_whitespace() {
         lines.push(ran.line);
     }
     lines.push(clean.line);
-    // Change just the second replicate. Letting the extra space through would create a fourth group.
+    // Use the same spelling consistently, even if the name uses no-break
+    // spaces. A second spelling must not change the mean or evade uniqueness.
+    let spaced = Copied::new("obs-label-consistent-nbsp");
+    let spaced = spaced.edit(obs, "foam-1", "foam\u{a0}1").score(MODEL);
+    assert_eq!(spaced.exit, 0, "{}", spaced.line);
+    assert_eq!(
+        spaced.payload().get("scores"),
+        inner.score(MODEL).payload().get("scores")
+    );
+    lines.push(spaced.line);
+
     let row = |id: &str, group: &str| format!("id = \"{id}\"\ngroup = \"{group}\"");
+    for (field, id, group) in [
+        ("group", "foam 1b", "foam\u{a0}1"),
+        ("id", "foam\u{a0}1a", "foam 1"),
+    ] {
+        let copy = Copied::new(&format!("obs-alias-{field}"));
+        copy.edit(obs, "foam-1", "foam 1");
+        copy.edit(obs, &row("foam 1b", "foam 1"), &row(id, group));
+        let ran = copy.score(MODEL);
+        assert_eq!((ran.exit, ran.code()), (1, USAGE), "{}", ran.line);
+        assert_eq!(ran.payload(), &Value::Null);
+        assert!(
+            ran.text("refusal.what")
+                .unwrap()
+                .contains(&format!("observation {field}"))
+        );
+        lines.push(ran.line);
+    }
+
+    // Change just the second replicate. Letting the extra space or invisible char through would create a fourth group.
     let old = row("foam-1b", "foam-1");
-    for (i, bad) in ["foam-1 ", " foam-1", "foam 1\u{a0}", "", "  "]
-        .iter()
-        .enumerate()
+    for (i, bad) in [
+        "foam-1 ",
+        " foam-1",
+        "foam 1\u{a0}",
+        "",
+        "  ",
+        "\u{200b}",
+        "\u{3164}",
+        "foam\u{200b}1",
+        "foam\u{3164}1",
+        "foam-1\u{200b}",
+        "foam-1\u{3164}",
+    ]
+    .iter()
+    .enumerate()
     {
         for (field, new) in [("group", row("foam-1b", bad)), ("id", row(bad, "foam-1"))] {
             let copy = Copied::new(&format!("obs-{field}-{i}"));
             let ran = copy.edit(obs, &old, &new).score(MODEL);
             assert_eq!((ran.exit, ran.code()), (1, USAGE), "{}", ran.line);
+            assert_eq!(ran.payload(), &Value::Null, "{field}-{i}: {}", ran.line);
             let what = ran.text("refusal.what").unwrap();
             assert!(what.contains(&format!("observation {field}")), "{what}");
             lines.push(ran.line);
@@ -1936,6 +2045,34 @@ fn split_lead_companions_and_blank_provenance_labels_are_refused() {
             r#"source = "synthetic example ""#,
             "source",
         ),
+        (
+            "obs-zwsp-only-source",
+            "observations.toml",
+            r#"source = "synthetic example""#,
+            "source = \"\u{200b}\"",
+            "source",
+        ),
+        (
+            "obs-filler-only-source",
+            "observations.toml",
+            r#"source = "synthetic example""#,
+            "source = \"\u{3164}\"",
+            "source",
+        ),
+        (
+            "obs-zwsp-embedded-source",
+            "observations.toml",
+            r#"source = "synthetic example""#,
+            "source = \"synthetic\u{200b} example\"",
+            "source",
+        ),
+        (
+            "obs-filler-embedded-source",
+            "observations.toml",
+            r#"source = "synthetic example""#,
+            "source = \"synthetic\u{3164} example\"",
+            "source",
+        ),
     ] {
         let copy = Copied::new(name);
         let ran = copy.edit(file, old, new).score(MODEL);
@@ -2098,11 +2235,14 @@ fn irregular_internal_unit_whitespace_cannot_bypass_never_negative() {
     );
     lines.push(clean_ran.line);
 
-    // Negative observations match NEVER_NEGATIVE with normalized internal whitespace.
+    // Negative observations match NEVER_NEGATIVE with normalized internal whitespace or Kelvin sign.
     for (name, bad_unit, quantity) in [
         ("double-space-k", "W/(m  K)", "a thermal conductivity"),
         ("nbsp-k", "W/(m\u{a0}K)", "a thermal conductivity"),
         ("double-space-cp", "J/(kg  K)", "a heat capacity"),
+        ("kelvin-sign", "\u{212a}", "a temperature in kelvin"),
+        ("kelvin-sign-k", "W/(m*\u{212a})", "a thermal conductivity"),
+        ("kelvin-sign-cp", "J/(kg \u{212a})", "a heat capacity"),
     ] {
         let copy = Copied::new(&format!("unit-inner-{name}"));
         for file in [MODEL, GRID, NULL_1, "observations.toml"] {
@@ -2446,5 +2586,412 @@ fn lead_id_rejects_padded_whitespace_and_invisible_keys() {
         lines.push(ran.line);
     }
 
+    assert_valid(&lines);
+}
+
+#[test]
+fn seal_rejects_mixed_lead_access_and_malformed_sibling_status() {
+    fn refusal_what<'a>(label: &str, ran: &'a Ran) -> &'a str {
+        assert_eq!(ran.payload(), &Value::Null, "{label}: {}", ran.line);
+        ran.text("refusal.what").unwrap()
+    }
+
+    let sibling_file = "synthetic__sibling__model.json";
+    let with_sibling = |name: &str,
+                        lead_id: &str,
+                        entry_id: &str,
+                        status: &str,
+                        exclusion_line: Option<&str>,
+                        post_access_count: usize| {
+        let copy = Copied::new(name);
+        let body = std::fs::read_to_string(copy.0.join(MODEL))
+            .unwrap()
+            .replace(
+                r#""entry_id":"synthetic-example/bulk-density""#,
+                &format!(r#""entry_id":"{entry_id}""#),
+            )
+            .replace(
+                r#""lead_id":"synthetic-example""#,
+                &format!(r#""lead_id":"{lead_id}""#),
+            );
+        std::fs::write(copy.0.join("forecasts").join(sibling_file), &body).unwrap();
+        let digest = format!("b3:{}", document_hash(body.as_bytes()).to_hex());
+        let exclusion = exclusion_line
+            .map(|line| format!("{line}\n"))
+            .unwrap_or_default();
+        let seal_path = copy.0.join("SEAL.toml");
+        let seal_text = std::fs::read_to_string(&seal_path).unwrap().replace(
+            "body_count = 3",
+            &format!("body_count = 4\npost_access_count = {post_access_count}"),
+        ) + &format!(
+            "\n[[row]]\nfile = \"{sibling_file}\"\nblake3 = \"{digest}\"\nfamily = \"model|synthetic|bulk_density_gravimetric\"\nlead_id = \"{lead_id}\"\nentry_id = \"{entry_id}\"\narm = \"model\"\nstatus = \"{status}\"\n{exclusion}"
+        );
+        std::fs::write(&seal_path, seal_text).unwrap();
+        copy.reseal();
+        copy
+    };
+
+    let mut lines = Vec::new();
+    let expected_lowest = [Value::Text("NULL-0".to_owned())];
+
+    // Honest controls: a consistent pre-access sibling on the same lead, and a validly excluded
+    // post-access sibling on a different lead, both leave the requested entry scorable.
+    for (name, lead_id, entry_id, status, exclusion, post_access_count) in [
+        (
+            "sibling-same-lead-pre-control",
+            "synthetic-example",
+            "synthetic-example/sibling-prop",
+            "pre-access",
+            "excluded_from_sealed_scoring = false",
+            0,
+        ),
+        (
+            "sibling-other-lead-post-control",
+            "other-lead",
+            "other-lead/sibling-prop",
+            "post-access",
+            "excluded_from_sealed_scoring = true",
+            1,
+        ),
+    ] {
+        let copy = with_sibling(
+            name,
+            lead_id,
+            entry_id,
+            status,
+            Some(exclusion),
+            post_access_count,
+        );
+        let ran = copy.score(MODEL);
+        assert_eq!((ran.exit, ran.code()), (0, "none"), "{name}: {}", ran.line);
+        assert_eq!(
+            ran.payload()
+                .at("lowest_interval_90")
+                .and_then(Value::as_array),
+            Some(&expected_lowest[..]),
+            "{name}: {}",
+            ran.line
+        );
+        lines.push(ran.line);
+    }
+
+    // 1. Contradictory multi-entry lead: requested entry is pre-access while an unrequested sibling
+    //    on the same lead_id is post-access (with truthful root_digest and post_access_count = 1).
+    let mixed_lead = with_sibling(
+        "sibling-same-lead-post-contradiction",
+        "synthetic-example",
+        "synthetic-example/sibling-prop",
+        "post-access",
+        Some("excluded_from_sealed_scoring = true"),
+        1,
+    );
+    for chosen in [MODEL, GRID] {
+        let ran = mixed_lead.score(chosen);
+        assert_eq!(
+            (ran.exit, ran.code()),
+            (2, PRESEAL),
+            "{chosen}: {}",
+            ran.line
+        );
+        let what = refusal_what("mixed-lead", &ran);
+        assert!(
+            what.contains("synthetic-example") && what.contains("both pre-access and post-access"),
+            "mixed-lead via {chosen}: {what}"
+        );
+        lines.push(ran.line);
+    }
+
+    // 2. Post-access unrequested sibling on another lead with false, non-boolean, or omitted
+    //    excluded_from_sealed_scoring (truthful root_digest and post_access_count = 1).
+    for (name, exclusion_line, usage_only) in [
+        (
+            "sibling-post-false-exclusion",
+            Some("excluded_from_sealed_scoring = false"),
+            false,
+        ),
+        (
+            "sibling-post-nonbool-exclusion",
+            Some(r#"excluded_from_sealed_scoring = "true""#),
+            true,
+        ),
+        ("sibling-post-missing-exclusion", None, true),
+    ] {
+        let copy = with_sibling(
+            name,
+            "other-lead",
+            "other-lead/sibling-prop",
+            "post-access",
+            exclusion_line,
+            1,
+        );
+        let ran = copy.score(MODEL);
+        let expected = if usage_only { (1, USAGE) } else { (2, PRESEAL) };
+        assert_eq!((ran.exit, ran.code()), expected, "{name}: {}", ran.line);
+        let what = refusal_what(name, &ran);
+        assert!(
+            what.contains("excluded_from_sealed_scoring") && what.contains(sibling_file),
+            "{name}: {what}"
+        );
+        lines.push(ran.line);
+    }
+
+    // 3. Invalid status vocabulary on an unrequested sibling (truthful root_digest,
+    //    post_access_count = 0 so it cannot fail on a stale summary count).
+    for (name, bad_status) in [
+        ("sibling-status-padded", "post-access "),
+        ("sibling-status-upper", "POST-ACCESS"),
+        ("sibling-status-unknown", "replied"),
+    ] {
+        let copy = with_sibling(
+            name,
+            "other-lead",
+            "other-lead/sibling-prop",
+            bad_status,
+            Some("excluded_from_sealed_scoring = true"),
+            0,
+        );
+        let ran = copy.score(MODEL);
+        assert_eq!((ran.exit, ran.code()), (1, USAGE), "{name}: {}", ran.line);
+        let what = refusal_what(name, &ran);
+        assert!(
+            what.contains("invalid status")
+                && what.contains(bad_status)
+                && what.contains(sibling_file),
+            "{name}: {what}"
+        );
+        lines.push(ran.line);
+    }
+
+    assert_valid(&lines);
+}
+
+#[test]
+fn entry_id_and_family_reject_invisible_and_whitespace_labels() {
+    let arms = [(MODEL, "model"), (GRID, "NULL-0"), (NULL_1, "NULL-1")];
+    let entry = "synthetic-example/bulk-density";
+    let mut lines = Vec::new();
+
+    // Ordinary synthetic positive control scores cleanly with intact entry_id and family labels.
+    let clean = Copied::new("entry-family-clean").reseal().score(MODEL);
+    assert_eq!((clean.exit, clean.code()), (0, "none"), "{}", clean.line);
+    assert_eq!(
+        clean.payload().at("entry_id").and_then(Value::as_str),
+        Some(entry)
+    );
+    lines.push(clean.line);
+
+    // 1. entry_id with invisible U+200B or whitespace across all inputs, and in observations alone
+    //    with an otherwise clean seal, must be refused as schema-invalid (exit 1).
+    let (old_json, old_toml, old_obs) = (
+        format!(r#""entry_id":"{entry}""#),
+        format!(r#"entry_id = "{entry}""#),
+        format!("\"{entry}\""),
+    );
+    for (name, bad) in [
+        ("zwsp-only", "\u{200b}".to_owned()),
+        ("zwsp-suffix", format!("{entry}\u{200b}")),
+        ("whitespace-only", "   ".to_owned()),
+        ("trailing-space", format!("{entry} ")),
+    ] {
+        let (new_json, new_toml) = (
+            format!(r#""entry_id":"{bad}""#),
+            format!(r#"entry_id = "{bad}""#),
+        );
+        for (scope, edit_seal) in [("all", true), ("obs", false)] {
+            let copy = Copied::new(&format!("entry-id-{scope}-{name}"));
+            if edit_seal {
+                for (arm, _) in arms {
+                    copy.edit(arm, &old_json, &new_json);
+                }
+                copy.edit("SEAL.toml", &old_toml, &new_toml).reseal();
+            }
+            copy.edit("observations.toml", &old_obs, &format!("\"{bad}\""));
+            let ran = copy.score(MODEL);
+            let tag = format!("entry_id/{scope}/{name}");
+            assert_eq!((ran.exit, ran.code()), (1, USAGE), "{tag}: {}", ran.line);
+            assert_eq!(ran.payload(), &Value::Null, "{tag}: {}", ran.line);
+            let what = ran.text("refusal.what").unwrap();
+            assert!(what.contains("entry_id"), "{tag}: {what}");
+            if !edit_seal {
+                assert!(what.contains("observations.toml"), "{tag}: {what}");
+            }
+            lines.push(ran.line);
+        }
+    }
+
+    // 2. family with invisible U+200B or whitespace across all forecast bodies and SEAL.toml
+    //    (re-sealed with truthful digests and root_digest) must be refused as schema-invalid.
+    for (name, replace_whole, token) in [
+        ("zwsp-only", true, "\u{200b}"),
+        ("zwsp-suffix", false, "\u{200b}"),
+        ("whitespace-only", true, "   "),
+        ("trailing-space", false, " "),
+    ] {
+        let copy = Copied::new(&format!("family-all-{name}"));
+        for (arm, prefix) in arms {
+            let orig = format!("{prefix}|synthetic|bulk_density_gravimetric");
+            let bad = if replace_whole {
+                token.to_owned()
+            } else {
+                format!("{orig}{token}")
+            };
+            copy.edit(
+                arm,
+                &format!(r#""family":"{orig}""#),
+                &format!(r#""family":"{bad}""#),
+            );
+            copy.edit(
+                "SEAL.toml",
+                &format!(r#"family = "{orig}""#),
+                &format!(r#"family = "{bad}""#),
+            );
+        }
+        let ran = copy.reseal().score(MODEL);
+        assert_eq!(
+            (ran.exit, ran.code()),
+            (1, USAGE),
+            "family/{name}: {}",
+            ran.line
+        );
+        assert_eq!(ran.payload(), &Value::Null, "family/{name}: {}", ran.line);
+        let what = ran.text("refusal.what").unwrap();
+        assert!(what.contains("family"), "family/{name}: {what}");
+        lines.push(ran.line);
+    }
+
+    assert_valid(&lines);
+}
+
+#[test]
+fn malformed_score_cli_refuses_usage_before_capturing_missing_input() {
+    let missing_path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
+        "fchem-score-never-created-{}.json",
+        std::process::id()
+    ));
+    assert!(!missing_path.exists(), "{}", missing_path.display());
+    let missing = missing_path.to_str().unwrap();
+    assert!(!missing.starts_with('-'), "{missing}");
+    let obs = format!("{INPUTS}/observations.toml");
+    let seal = format!("{INPUTS}/SEAL.toml");
+    let usage_fix = "Usage: fchem score FORECAST.json OBSERVATIONS.toml SEAL.toml";
+
+    let run_raw = |args: &[&str]| run::fchem_exact(args, None);
+
+    let mut lines = Vec::new();
+    let arity_what = "score takes a forecast, its observations and the seal";
+    for (name, args, expected_what) in [
+        ("arity-one", vec!["score", missing], arity_what),
+        ("arity-two", vec!["score", missing, &obs], arity_what),
+        ("arity-with-stdin", vec!["score", missing, "-"], arity_what),
+        (
+            "bad-option-after-stdin",
+            vec!["score", "-", "--bad", missing],
+            "unknown option --bad",
+        ),
+        (
+            "bad-option-before-stdin",
+            vec!["score", missing, "-x", "-"],
+            "unknown option -x",
+        ),
+        (
+            "arity-four",
+            vec!["score", missing, &obs, &seal, "extra"],
+            arity_what,
+        ),
+        (
+            "single-dash-unknown",
+            vec!["score", missing, "-x", &seal],
+            "unknown option -x",
+        ),
+        (
+            "single-dash-help-nonlast",
+            vec!["score", missing, "-h", &seal],
+            "unknown option -h",
+        ),
+        (
+            "double-dash-unknown",
+            vec!["score", missing, "--unknown", &seal],
+            "unknown option --unknown",
+        ),
+        (
+            "double-dash-help-nonlast",
+            vec!["score", missing, "--help", &seal],
+            "unknown option --help",
+        ),
+        (
+            "separator-double-dash",
+            vec!["score", missing, "--", "--", &seal],
+            "unknown option --",
+        ),
+        (
+            "separator-global-flag",
+            vec!["score", missing, "--", "--json", &seal],
+            "unknown option --json",
+        ),
+        (
+            "separator-extra-arity",
+            vec!["score", missing, &obs, "--", "--format", "json"],
+            arity_what,
+        ),
+    ] {
+        let ran = run_raw(&args);
+        assert_eq!((ran.exit, ran.code()), (1, USAGE), "{name}: {}", ran.line);
+        assert_eq!(ran.text("claim_class"), Some("Refused"), "{name}");
+        assert_eq!(ran.payload(), &Value::Null, "{name}");
+        assert_eq!(ran.envelope.get("passport"), Some(&Value::Null), "{name}");
+        let what = ran.text("refusal.what").unwrap();
+        assert_eq!(what, expected_what, "{name}: {}", ran.line);
+        assert!(
+            !what.contains("cannot read") && !what.contains(missing),
+            "{name}: {what}"
+        );
+        assert_eq!(
+            ran.text("refusal.fix"),
+            Some(usage_fix),
+            "{name}: {}",
+            ran.line
+        );
+        lines.push(ran.line);
+    }
+
+    let stdin = run_raw(&["score", missing, "-", &seal]);
+    assert_eq!((stdin.exit, stdin.code()), (1, USAGE), "{}", stdin.line);
+    assert_eq!(
+        stdin.text("refusal.what"),
+        Some("`fchem score` does not read standard input")
+    );
+    lines.push(stdin.line);
+
+    let help = run_raw(&["score", missing, "--help"]);
+    assert_eq!(help.exit, 0, "{}", help.line);
+    lines.push(help.line);
+
+    // Positive controls: well-formed 3-argument invocations (plain and after `--`) reach source
+    // capture and refuse on the missing first file.
+    let unread = format!("cannot read {missing}: ");
+    for (name, args) in [
+        ("control-missing-first", vec!["score", missing, &obs, &seal]),
+        (
+            "control-separator-missing-first",
+            vec!["score", "--", missing, &obs, &seal],
+        ),
+    ] {
+        let ran = run_raw(&args);
+        assert_eq!((ran.exit, ran.code()), (1, USAGE), "{name}: {}", ran.line);
+        assert_eq!(ran.text("claim_class"), Some("Refused"), "{name}");
+        assert_eq!(ran.payload(), &Value::Null, "{name}");
+        assert_eq!(ran.envelope.get("passport"), Some(&Value::Null), "{name}");
+        let what = ran.text("refusal.what").unwrap();
+        assert!(what.starts_with(&unread), "{name}: {what}");
+        assert_eq!(
+            ran.text("refusal.fix"),
+            Some("Check the path."),
+            "{name}: {}",
+            ran.line
+        );
+        lines.push(ran.line);
+    }
+
+    assert!(!missing_path.exists(), "{}", missing_path.display());
     assert_valid(&lines);
 }
