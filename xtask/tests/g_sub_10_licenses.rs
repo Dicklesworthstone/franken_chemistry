@@ -390,3 +390,105 @@ fn g_sub_10_planted_gpl_dev_dep_null_file_override_and_clean_room_fail() {
     );
     let _ = parse_licence_registry;
 }
+
+#[test]
+fn g_sub_10_spdx_and_precedence_and_raw_abi_ffi() {
+    let lic_toml = std::fs::read_to_string(root().join(LICENCES_TOML)).unwrap();
+    let tb_toml = std::fs::read_to_string(root().join(BOUNDARY_TOML)).unwrap();
+
+    // Valid dual-licensed SPDX expressions where a disallowed LHS inside an AND arm
+    // must still consume the full AND arm so a valid OR alternative succeeds.
+    for expr in [
+        "(GPL-3.0-only AND MIT) OR Apache-2.0",
+        "GPL-3.0-only AND Apache-2.0 OR MIT",
+        "MIT OR (GPL-3.0-only) AND GPL-2.0-only",
+    ] {
+        let mut pkgs = BTreeMap::new();
+        pkgs.insert(
+            "m1".into(),
+            mk_pkg(
+                "m1",
+                "dual-ok",
+                Some("registry+https://github.com/rust-lang/crates.io-index"),
+                Some(expr),
+                None,
+                "/cargo/dual-ok/Cargo.toml",
+            ),
+        );
+        let v = evaluate(&LicensesInput {
+            licences_toml: Ok(lic_toml.clone()),
+            boundary_toml: Ok(tb_toml.clone()),
+            workspace_members: vec!["m1".into()],
+            packages: pkgs,
+            edges: BTreeMap::new(),
+            file_hashes: BTreeMap::new(),
+            sources: Vec::new(),
+        });
+        assert!(
+            v.is_ok(),
+            "valid SPDX expression `{expr}` must pass: {:?}",
+            v.findings
+        );
+    }
+
+    // Malformed AND right-hand side inside OR must still fail closed with syntax error,
+    // and disallowed AND without a valid OR alternative must still refuse.
+    for expr in ["MIT OR (GPL-3.0-only AND )", "GPL-3.0-only AND MIT"] {
+        let mut pkgs = BTreeMap::new();
+        pkgs.insert(
+            "m1".into(),
+            mk_pkg(
+                "m1",
+                "bad-spdx",
+                Some("registry+https://github.com/rust-lang/crates.io-index"),
+                Some(expr),
+                None,
+                "/cargo/bad-spdx/Cargo.toml",
+            ),
+        );
+        let v = evaluate(&LicensesInput {
+            licences_toml: Ok(lic_toml.clone()),
+            boundary_toml: Ok(tb_toml.clone()),
+            workspace_members: vec!["m1".into()],
+            packages: pkgs,
+            edges: BTreeMap::new(),
+            file_hashes: BTreeMap::new(),
+            sources: Vec::new(),
+        });
+        assert!(
+            v.findings.iter().any(|f| f.rule == Rule::DisallowedSpdx),
+            "invalid/disallowed SPDX expression `{expr}` must fail: {:?}",
+            v.findings
+        );
+    }
+
+    // Raw ABI strings (`extern r"C"`, `extern r#"C-unwind"#`) must be caught as FFI outside oracles,
+    // while `extern r"Rust"` stays allowed.
+    let v = evaluate(&LicensesInput {
+        licences_toml: Ok(lic_toml),
+        boundary_toml: Ok(tb_toml),
+        workspace_members: Vec::new(),
+        packages: BTreeMap::new(),
+        edges: BTreeMap::new(),
+        file_hashes: BTreeMap::new(),
+        sources: vec![SourceFile {
+            rel_path: "crates/fchem-molgraph/src/raw_ffi.rs".into(),
+            text: "extern r\"C\" fn a() {}\nextern r#\"C-unwind\"# { fn b(); }\nextern r\"Rust\" fn ok_rust() {}\n".into(),
+        }],
+    });
+    let ffi_lines: Vec<&str> = v
+        .findings
+        .iter()
+        .filter(|f| f.rule == Rule::FfiOutsideOracle)
+        .map(|f| f.subject.as_str())
+        .collect();
+    assert_eq!(
+        ffi_lines,
+        vec![
+            "crates/fchem-molgraph/src/raw_ffi.rs:1",
+            "crates/fchem-molgraph/src/raw_ffi.rs:2",
+        ],
+        "raw-string FFI ABIs must be caught and extern r\"Rust\" allowed: {:?}",
+        v.findings
+    );
+}

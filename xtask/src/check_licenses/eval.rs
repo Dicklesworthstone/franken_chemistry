@@ -186,12 +186,21 @@ impl<'a> Parser<'a> {
     }
 
     fn parse_and(&mut self) -> Result<(), ExprErr> {
-        self.parse_atom()?;
+        let mut ok = self.parse_atom();
+        if matches!(ok, Err(ExprErr::Syntax(_))) {
+            return ok;
+        }
         while matches!(self.toks.get(self.pos), Some(Tok::And)) {
             self.pos += 1;
-            self.parse_atom()?;
+            let rhs = self.parse_atom();
+            if matches!(rhs, Err(ExprErr::Syntax(_))) {
+                return rhs;
+            }
+            if ok.is_ok() {
+                ok = rhs;
+            }
         }
-        Ok(())
+        ok
     }
 
     fn parse_atom(&mut self) -> Result<(), ExprErr> {
@@ -568,8 +577,8 @@ fn is_ffi_declaration(clean: &str, i: usize) -> bool {
         }
         if b.get(j) == Some(&b'{') {
             true
-        } else if let Some((_, range)) = match_quoted_string(clean, j) {
-            &clean[range] != "Rust"
+        } else if let Some(abi) = extract_tool_literal(clean, j) {
+            abi != "Rust"
         } else {
             false
         }
