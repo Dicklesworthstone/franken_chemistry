@@ -32,7 +32,7 @@
 //! What green does NOT prove: that the child build was offloaded (the rch shim decides), that a stage stayed inside its
 //! memory or core caps (cooperative at M0), or anything about journeys other than the one run.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -41,7 +41,7 @@ use std::process::Command;
 use crate::check_layers::JOURNEY_TARGET_CRATE;
 use crate::journey::b3;
 use crate::journey::log::validate_log_line;
-use crate::journey::schema::check_journeys_tree;
+use crate::journey::schema::{AllowedOutcome, check_journeys_tree};
 use crate::json::{JsonValue, format_json_string as jstr, parse_json_strict};
 use crate::schedule::Schedule;
 use crate::{next_arg, next_path, read_text};
@@ -258,6 +258,12 @@ pub struct Prepared {
 
 /// Validate the tree, find the journey and encode it.
 pub fn prepare(req: &RunRequest) -> Result<Prepared, String> {
+    prepare_with_owners(req).map(|(prepared, _)| prepared)
+}
+
+// The target hashes each stage owner's contract, even for stages that
+// have not reached their first phase and crates not linked by the target.
+fn prepare_with_owners(req: &RunRequest) -> Result<(Prepared, BTreeSet<String>), String> {
     let schedule_text = read_text(&req.schedule)?;
     let schedule =
         Schedule::parse(&schedule_text).map_err(|e| format!("{}: {e}", req.schedule.display()))?;
@@ -292,25 +298,54 @@ pub fn prepare(req: &RunRequest) -> Result<Prepared, String> {
             MAX_BUNDLE_HEX / 2
         ));
     }
-    Ok(Prepared {
+    let stages = &tree
+        .specs
+        .iter()
+        .find(|s| s.id == entry.id)
+        .ok_or("missing scheduled journey")?
+        .stages;
+    let owners = stages.iter().map(|s| s.owner_crate.clone()).collect();
+    let prepared = Prepared {
         id: entry.id.clone(),
         git_rev: super::run_log::git_rev(),
         phase: req.phase.clone(),
-        stages: tree
-            .specs
-            .iter()
-            .find(|s| s.id == entry.id)
-            .ok_or("missing scheduled journey")?
-            .stages
-            .iter()
-            .map(|s| s.name.clone())
-            .collect(),
+        stages: stages.iter().map(|s| s.name.clone()).collect(),
         spec_hash: b3::hex(&b3::hash(&bundle)),
         bundle,
         claims_rows: claims_row_keys(&req.claims)?,
         linked: linked_crates(&req.workspace_root)?,
         profile: req.profile.clone(),
-    })
+    };
+    Ok((prepared, owners))
+}
+
+pub(crate) fn ledger_event_names(root: &Path) -> Result<Vec<String>, String> {
+    let dir = root.join(EVENTS_DIR);
+    match std::fs::symlink_metadata(&dir) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(Vec::new());
+        }
+        Ok(m) if m.is_dir() => {}
+        _ => return Err(format!("cannot read event directory {}", dir.display())),
+    }
+    let mut names: Vec<String> = std::fs::read_dir(&dir)
+        .map_err(|e| format!("list `{}`: {e}", dir.display()))?
+        .map(|e| {
+            e.map_err(|e| format!("list `{}`: {e}", dir.display()))?
+                .file_name()
+                .into_string()
+                .map_err(|_| format!("non-UTF-8 name in {}", dir.display()))
+        })
+        .collect::<Result<_, _>>()?;
+    names.retain(|n| n.ends_with(".event"));
+    names.sort();
+    for name in &names {
+        let path = dir.join(name);
+        if !std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file()) {
+            return Err(format!("`{}` is not a regular file", path.display()));
+        }
+    }
+    Ok(names)
 }
 
 /// The `FCHEM_JOURNEY_EVENTS` value for `<out_root>/ledger/invalidations/` (`<hex name>:<hex bytes>` per `*.event`
@@ -320,28 +355,10 @@ pub fn prepare(req: &RunRequest) -> Result<Prepared, String> {
 /// An unreadable directory or file, or a `*.event` entry that is not a regular file (fail closed).
 pub fn ledger_events(out_root: &Path) -> Result<(String, Vec<String>), String> {
     let dir = out_root.join(EVENTS_DIR);
-    match std::fs::symlink_metadata(&dir) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return Ok((String::new(), Vec::new()));
-        }
-        Ok(m) if m.is_dir() => {}
-        _ => return Err(format!("cannot read event directory {}", dir.display())),
-    }
-    let mut names: Vec<String> = std::fs::read_dir(&dir)
-        .map_err(|e| format!("list `{}`: {e}", dir.display()))?
-        .map(|e| {
-            e.map(|e| e.file_name().to_string_lossy().into_owned())
-                .map_err(|e| format!("list `{}`: {e}", dir.display()))
-        })
-        .collect::<Result<_, _>>()?;
-    names.retain(|n| n.ends_with(".event"));
-    names.sort();
+    let names = ledger_event_names(out_root)?;
     let mut parts = Vec::new();
     for name in &names {
         let path = dir.join(name);
-        if !std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file()) {
-            return Err(format!("`{}` is not a regular file", path.display()));
-        }
         let bytes = std::fs::read(&path).map_err(|e| format!("read `{}`: {e}", path.display()))?;
         parts.push(format!("{}:{}", b3::hex(name.as_bytes()), b3::hex(&bytes)));
     }
@@ -403,24 +420,121 @@ pub(crate) fn profile_value(profile: Option<&str>) -> JsonValue {
     profile.map_or(JsonValue::Null, |p| JsonValue::String(p.to_owned()))
 }
 
-/// Whether a receipt may become the baseline: not red, integrity `pass`, run completed, no invalidation.
+/// Both fields describe a claim made by this stage. A refusal may explain a
+/// denial in its outputs, but it cannot carry an admitted claim.
+pub(crate) fn stage_has_claim(stage: &JsonValue) -> bool {
+    ["claim_colour", "admission_policy"]
+        .iter()
+        .any(|key| !matches!(at(stage, &[key]), None | Some(JsonValue::Null)))
+}
+
+/// Mirror fchem-vv's journey_verdict before trusting a target or reusing a
+/// baseline. Matching a log only proves that the target repeated its claims.
+fn checked_verdict(receipt: &JsonValue) -> Result<&'static str, String> {
+    let failed = match at(receipt, &["integrity", "status"]).and_then(JsonValue::as_str) {
+        Some("pass") => false,
+        Some("fail") => true,
+        _ => return Err("invalid journey integrity status".into()),
+    };
+    let cancelled = match at(receipt, &["run_outcome", "status"]).and_then(JsonValue::as_str) {
+        Some("completed") => false,
+        Some("cancelled") => true,
+        _ => return Err("invalid journey run status".into()),
+    };
+    let stages = at(receipt, &["stages"])
+        .and_then(JsonValue::as_array)
+        .filter(|rows| !rows.is_empty())
+        .ok_or("journey verdict without stages")?;
+    let mut red = failed || cancelled;
+    let mut green = false;
+    let mut names = BTreeSet::new();
+    for stage in stages {
+        let name = at(stage, &["name"])
+            .and_then(JsonValue::as_str)
+            .filter(|name| !name.is_empty())
+            .ok_or("missing journey stage name")?;
+        if !names.insert(name) {
+            return Err(format!("duplicate journey stage {name}"));
+        }
+        let kind = at(stage, &["outcome", "kind"]).and_then(JsonValue::as_str);
+        let colour = at(stage, &["verdict", "colour"]).and_then(JsonValue::as_str);
+        // Keep the fields required by fchem-vv's v1 outcome decoder. A
+        // matching green log cannot replace a missing refusal explanation.
+        let field = |key: &str| at(stage, &["outcome", key]);
+        let text = |key: &str| field(key).and_then(JsonValue::as_str);
+        let valid = match kind {
+            Some("Refused") => text("code").is_some() && text("decides").is_some(),
+            Some("Indeterminate") => field("flipping")
+                .and_then(JsonValue::as_array)
+                .is_some_and(|items| items.iter().all(|v| v.as_str().is_some())),
+            Some("Absent") => text("crate_name").is_some_and(|owner| {
+                Some(owner) == at(stage, &["owner_crate"]).and_then(JsonValue::as_str)
+            }),
+            Some("Failed") => text("error").is_some(),
+            _ => true,
+        };
+        if !valid {
+            return Err(format!("malformed journey stage outcome {kind:?}"));
+        }
+        match (kind, colour) {
+            (Some("Absent"), Some("neither")) => {
+                // The log and the receipt can agree on impossible work.
+                let no_entries =
+                    |key: &str| at(stage, &[key]).is_none_or(|v| v.as_array() == Some(&[][..]));
+                if at(stage, &["attempts"]).and_then(JsonValue::as_u64) != Some(0)
+                    || at(stage, &["consumed"]).and_then(JsonValue::as_array) != Some(&[][..])
+                    || !no_entries("produced")
+                    || !no_entries("spans")
+                    || at(stage, &["charged_ms"]).is_some_and(|v| v.as_u64() != Some(0))
+                    || stage_has_claim(stage)
+                {
+                    return Err("absent journey stage records activity".into());
+                }
+            }
+            (Some("Refused" | "Indeterminate"), Some("green")) if stage_has_claim(stage) => {
+                return Err("green journey stage claims a result without an evaluation".into());
+            }
+            (Some("Evaluated" | "Refused" | "Indeterminate"), Some("green")) => green = true,
+            (Some("Evaluated" | "Refused" | "Indeterminate" | "Failed"), Some("red")) => red = true,
+            _ => {
+                return Err(format!(
+                    "invalid verdict for stage {name}: {kind:?} / {colour:?}"
+                ));
+            }
+        }
+    }
+    // Baselines are checked without the candidate's schedule. The older
+    // receipt can lack contexts, but cannot give two answers for one stage.
+    if let Some(contexts) = at(receipt, &["contexts"]) {
+        for row in contexts.as_array().ok_or("invalid journey contexts")? {
+            let stage = at(row, &["stage"])
+                .and_then(JsonValue::as_str)
+                .ok_or("missing stage for context")?;
+            if !names.remove(stage) {
+                return Err(format!("unknown or duplicate stage context {stage}"));
+            }
+        }
+    }
+    let expected = if red {
+        "red"
+    } else if green {
+        "green"
+    } else {
+        "neither"
+    };
+    if at(receipt, &["verdict", "colour"]).and_then(JsonValue::as_str) != Some(expected) {
+        return Err(format!("inconsistent journey verdict: expected {expected}"));
+    }
+    Ok(expected)
+}
+
+/// A baseline needs a consistent verdict, no red and no invalidations.
 #[must_use]
 pub fn clean_receipt(receipt: &JsonValue) -> bool {
-    let o = receipt.as_object();
-    let at = |a: &str, b: &str| {
-        o.and_then(|o| o.get(a))
-            .and_then(JsonValue::as_object)
-            .and_then(|x| x.get(b))
-            .and_then(JsonValue::as_str)
-    };
-    let no_invalidations = o
-        .and_then(|o| o.get("invalidations"))
-        .and_then(JsonValue::as_array)
-        .is_some_and(<[JsonValue]>::is_empty);
-    matches!(at("verdict", "colour"), Some("green" | "neither"))
-        && at("integrity", "status") == Some("pass")
-        && at("run_outcome", "status") == Some("completed")
-        && no_invalidations
+    matches!(checked_verdict(receipt), Ok("green" | "neither"))
+        && at(receipt, &["invalidations"])
+            .and_then(JsonValue::as_array)
+            .is_some_and(<[JsonValue]>::is_empty)
 }
 
 /// The target's one ratchet line, from either stream (libtest may prefix it).
@@ -686,7 +800,8 @@ pub(crate) fn verify_log<'a>(
     {
         return Err("journey log belongs to a different receipt".into());
     }
-    verify_stage_log(&rows, receipt, &format!("b3:{spec}"))
+    verify_stage_log(&rows, receipt, &format!("b3:{spec}"))?;
+    checked_verdict(receipt).map(|_| ())
 }
 
 /// Check what the target sent back against what was asked.
@@ -809,6 +924,63 @@ fn write_run(canonical: &Path, receipt: &str, log: &str) -> Result<(PathBuf, Pat
     ))
 }
 
+fn is_event(path: &str) -> bool {
+    path.starts_with("ledger/invalidations/") && path.ends_with(".event")
+}
+
+fn is_baseline(path: &str) -> bool {
+    let Some((id, name)) = path
+        .strip_prefix("ledger/journeys/")
+        .and_then(|p| p.split_once('/'))
+    else {
+        return false;
+    };
+    !id.is_empty()
+        && !name.contains('/')
+        && (name == "baseline.json"
+            || name
+                .strip_prefix("baseline.")
+                .and_then(|s| s.strip_suffix(".json"))
+                .is_some_and(|p| !p.is_empty()))
+}
+
+/// A dropped pointer still leaves a prior for this merge but silently bootstraps
+/// the next one. Preserve every installed profile, even one not scheduled today.
+fn check_ledger_continuity(
+    old: &crate::loc::merge::Tree,
+    new: &crate::loc::merge::Tree,
+) -> Result<(), String> {
+    for (path, entry) in old {
+        if is_event(path) && new.get(path) != Some(entry) {
+            return Err(format!("removed or replaced invalidation {path}"));
+        }
+        if is_baseline(path) && !new.get(path).is_some_and(|e| e.starts_with("100644 blob ")) {
+            return Err(format!("removed or non-regular baseline {path}"));
+        }
+    }
+    Ok(())
+}
+
+// Mirror journey::ledger::contracts. A missing contract contributes
+// "unrecorded" only when both the candidate and the local tree lack it.
+fn candidate_contracts(
+    candidate: &crate::loc::merge::Tree,
+    owners: &BTreeSet<String>,
+    exists: impl Fn(&str) -> std::io::Result<bool>,
+) -> Result<Vec<String>, String> {
+    let mut inputs = Vec::new();
+    for owner in owners {
+        let path = format!("crates/{owner}/CONTRACT.md");
+        if candidate.contains_key(&path) {
+            // verify_files checks the candidate blob against the local bytes.
+            inputs.push(path);
+        } else if exists(&path).map_err(|e| format!("cannot check {path}: {e}"))? {
+            return Err(format!("stage contract not in candidate: {path}"));
+        }
+    }
+    Ok(inputs)
+}
+
 /// The merge reads the previous clean pointer from the installed tree. Candidate
 /// events can add withdrawals, never erase or replace an existing event.
 fn merge_ledger(
@@ -816,6 +988,7 @@ fn merge_ledger(
     base: &str,
     rev: &str,
     id: &str,
+    owners: &BTreeSet<String>,
 ) -> Result<(String, Vec<String>, Option<String>), String> {
     use crate::loc::merge::{compared_trees, verify_files};
     let root = &req.workspace_root;
@@ -826,12 +999,7 @@ fn merge_ledger(
         return Err("merge requires the candidate's journey, claims and schedule paths".into());
     }
     let (old, new) = compared_trees(root, base, rev)?;
-    let is_event = |p: &str| p.starts_with("ledger/invalidations/") && p.ends_with(".event");
-    for (p, entry) in &old {
-        if is_event(p) && new.get(p) != Some(entry) {
-            return Err(format!("removed or replaced invalidation {p}"));
-        }
-    }
+    check_ledger_continuity(&old, &new)?;
     let (events, names) = ledger_events(root)?;
     let paths = new.keys().map(String::as_str);
     if !paths
@@ -855,10 +1023,11 @@ fn merge_ledger(
             || (p.starts_with("crates/") || p.starts_with("xtask/"))
                 && (p.ends_with(".rs") || p.ends_with("/Cargo.toml"))
     });
+    let contracts = candidate_contracts(&new, owners, |p| root.join(p).try_exists())?;
     verify_files(
         root,
         &new,
-        inputs.chain([
+        inputs.chain(contracts.iter().map(String::as_str)).chain([
             "Cargo.toml",
             "Cargo.lock",
             "franken-stack.lock",
@@ -894,13 +1063,130 @@ fn merge_ledger(
     Ok((events, names, baseline))
 }
 
-fn check_ratchet(summary: &str, prior: Option<&str>, event_count: usize) -> Result<(), String> {
+pub(crate) fn event_id(s: &str) -> bool {
+    s.strip_prefix("fchem:invalidation:").is_some_and(|hex| {
+        hex.len() == 64
+            && hex
+                .bytes()
+                .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    })
+}
+
+/// One registered event can affect many stages. The summary names its closure,
+/// while the receipt expands the same closure into (event, stage) records.
+/// An unrelated event legitimately contributes no rows.
+pub(crate) fn check_invalidations(
+    summary: &JsonValue,
+    receipt: &JsonValue,
+    files: &[String],
+) -> Result<(), String> {
+    fn rows<'a>(v: &'a JsonValue, key: &str) -> Result<&'a [JsonValue], String> {
+        at(v, &[key])
+            .and_then(JsonValue::as_array)
+            .ok_or_else(|| format!("missing {key} array"))
+    }
+    fn text<'a>(v: &'a JsonValue, key: &str) -> Result<&'a str, String> {
+        at(v, &[key])
+            .and_then(JsonValue::as_str)
+            .ok_or_else(|| format!("missing {key} string"))
+    }
+    let events = rows(summary, "events")?;
+    let mut accounted = BTreeSet::new();
+    for rejected in rows(summary, "rejected")? {
+        let file = text(rejected, "file")?;
+        if text(rejected, "why")?.trim().is_empty() || !accounted.insert(file.to_owned()) {
+            return Err(format!("missing reason or repeated rejected file {file:?}"));
+        }
+    }
+    let stages = rows(receipt, "stages")?
+        .iter()
+        .map(|stage| text(stage, "name"))
+        .collect::<Result<BTreeSet<_>, _>>()?;
+    let mut unused = BTreeSet::new();
+    for id in events {
+        let id = id
+            .as_str()
+            .filter(|s| event_id(s))
+            .ok_or("invalid event id")?;
+        let stem = id
+            .strip_prefix("fchem:invalidation:")
+            .ok_or("invalid event id")?;
+        if !unused.insert(id) || !accounted.insert(format!("{stem}.event")) {
+            return Err(format!("repeated or also rejected event in ratchet: {id}"));
+        }
+    }
+    let mut expected = BTreeMap::new();
+    for row in rows(summary, "derived")? {
+        let event = text(row, "event")?;
+        if !unused.remove(event) {
+            return Err(format!("repeated or unregistered derivation for {event}"));
+        }
+        let derivation = text(row, "derives")?;
+        let change = if derivation == "Downgrade(Estimated)" {
+            ("Evaluated", Some("Estimated"))
+        } else if matches!(
+            AllowedOutcome::parse(derivation),
+            Some(AllowedOutcome::Refused(_))
+        ) {
+            (derivation, None)
+        } else {
+            return Err(format!("invalid derivation for {event}"));
+        };
+        let closure = rows(row, "closure")?;
+        for item in closure {
+            let stage = item.as_str().ok_or("invalid closure stage")?;
+            if !stages.contains(stage) {
+                return Err(format!("unknown stage {stage} for {event}"));
+            }
+            if expected.insert((event, stage), change).is_some() {
+                return Err(format!("repeated stage {stage} for {event}"));
+            }
+        }
+        let roots = rows(row, "roots")?;
+        let mut seen = BTreeSet::new();
+        for root in roots {
+            let root = root.as_str().ok_or("invalid root stage")?;
+            if !seen.insert(root) || !expected.contains_key(&(event, root)) {
+                return Err(format!("invalid or repeated root {root} for {event}"));
+            }
+        }
+        if roots.is_empty() {
+            return Err(format!("missing root in closure for {event}"));
+        }
+    }
+    for row in rows(receipt, "invalidations")? {
+        let event = text(row, "event")?;
+        let stage = text(row, "stage")?;
+        let downgrade = match at(row, &["downgrade"]) {
+            Some(JsonValue::Null) => None,
+            _ => Some(text(row, "downgrade")?),
+        };
+        if expected.remove(&(event, stage)) != Some((text(row, "derives")?, downgrade)) {
+            return Err(format!(
+                "invalidation differs from ratchet for {event} stage {stage}"
+            ));
+        }
+    }
+    if let Some(((event, stage), _)) = expected.first_key_value() {
+        return Err(format!("missing invalidation for {event} stage {stage}"));
+    }
+    // The candidate's file list is sorted. A duplicate rejection or a different
+    // event cannot stand in for a missing input, even if the counts agree.
+    if !accounted.iter().eq(files) {
+        return Err("ratchet did not account for the exact invalidation files".into());
+    }
+    Ok(())
+}
+
+fn check_ratchet(
+    summary: &str,
+    prior: Option<&str>,
+    files: &[String],
+    receipt: &JsonValue,
+) -> Result<(), String> {
     let parsed = parse_json_strict(summary).map_err(|e| e.to_string())?;
     let obj = parsed.as_object().ok_or("invalid ratchet summary")?;
-    let count = |key: &str| obj.get(key).and_then(JsonValue::as_array).map(<[_]>::len);
-    if count("events").zip(count("rejected")).map(|(n, r)| n + r) != Some(event_count) {
-        return Err("ratchet did not account for all invalidation files".into());
-    }
+    check_invalidations(&parsed, receipt, files)?;
     let actual = obj
         .get("baseline")
         .ok_or("missing ratchet baseline field")?;
@@ -929,9 +1215,9 @@ pub fn run(req: &RunRequest) -> Result<RunResult, String> {
 }
 
 fn run_with_base(req: &RunRequest, base: Option<&str>) -> Result<RunResult, String> {
-    let prep = prepare(req)?;
+    let (prep, owners) = prepare_with_owners(req)?;
     let (events, events_sent, prior) = if let Some(base) = base {
-        merge_ledger(req, base, &prep.git_rev, &prep.id)?
+        merge_ledger(req, base, &prep.git_rev, &prep.id, &owners)?
     } else {
         let (events, names) = ledger_events(&req.out_root)?;
         (
@@ -1014,7 +1300,7 @@ fn run_with_base(req: &RunRequest, base: Option<&str>) -> Result<RunResult, Stri
     })?;
     let receipt = verify(&prep, &lines, &rel, &receipt_text)?;
     let ratchet = ratchet_line(&stdout, &stderr)?;
-    check_ratchet(&ratchet, prior.as_deref(), events_sent.len())?;
+    check_ratchet(&ratchet, prior.as_deref(), &events_sent, &receipt)?;
     let canonical = req.out_root.join(&rel);
     if let Some(dir) = canonical.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("create `{}`: {e}", dir.display()))?;
@@ -1203,6 +1489,173 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
 mod tests {
     use super::*;
 
+    #[test]
+    fn every_registered_withdrawal_matches_the_receipt_in_both_directions() {
+        let a = format!("fchem:invalidation:{}", "a".repeat(64));
+        let b = format!("fchem:invalidation:{}", "b".repeat(64));
+        let summary = format!(
+            r#"{{"events":["{a}","{b}"],"rejected":[],"derived":[
+              {{"event":"{a}","roots":["recipe"],"closure":["recipe","latent"],
+                "derives":"Refused(FCHEM-CLM-NO-ADMISSION)"}},
+              {{"event":"{b}","roots":["latent"],"closure":["latent"],
+                "derives":"Downgrade(Estimated)"}}
+            ]}}"#
+        );
+        let withdrawn = |stage: &str| {
+            format!(
+                r#"{{"stage":"{stage}","event":"{a}","derives":"Refused(FCHEM-CLM-NO-ADMISSION)","downgrade":null}}"#
+            )
+        };
+        let down = format!(
+            r#"{{"stage":"latent","event":"{b}","derives":"Evaluated","downgrade":"Estimated"}}"#
+        );
+        let first = withdrawn("recipe");
+        let last = withdrawn("latent");
+        let both = format!("{down},{first},{last}");
+        let files = [
+            format!("{}.event", "a".repeat(64)),
+            format!("{}.event", "b".repeat(64)),
+        ];
+        let check = |summary: &str, rows: &str| {
+            let receipt = format!(
+                r#"{{"stages":[{{"name":"recipe"}},{{"name":"latent"}}],"invalidations":[{rows}]}}"#
+            );
+            check_invalidations(
+                &parse_json_strict(summary).unwrap(),
+                &parse_json_strict(&receipt).unwrap(),
+                &files,
+            )
+        };
+        check(&summary, &both).unwrap();
+        // Registered events outside this journey and rejected files derive nothing.
+        let bad = &files[1];
+        let untouched = format!(
+            r#"{{"events":["{a}"],"rejected":[{{"file":"{bad}","why":"format"}}],"derived":[]}}"#
+        );
+        check(&untouched, "").unwrap();
+        assert!(check(&untouched, &first).is_err());
+        for broken in [
+            untouched.replace(bad, "other.event"),
+            untouched.replace(bad, &files[0]),
+            untouched.replace("format", " "),
+            untouched.replace(&a, &b),
+            untouched.replace(&a, &format!("fchem:invalidation:{}", "c".repeat(64))),
+            format!(
+                r#"{{"events":[],"rejected":[{{"file":"{bad}","why":"format"}},{{"file":"{bad}","why":"again"}}],"derived":[]}}"#
+            ),
+        ] {
+            assert!(check(&broken, "").is_err(), "{broken}");
+        }
+        assert!(
+            check(
+                &summary.replace("latent", "absent"),
+                &both.replace("latent", "absent")
+            )
+            .is_err()
+        );
+        for broken in [
+            format!("{down},{first}"),
+            format!("{both},{last}"),
+            both.replace(&a, &b),
+            both.replace("Estimated", "Verified"),
+            both.replace("NO-ADMISSION", "NO-CLAIM"),
+            both.replace("recipe", "coat"),
+        ] {
+            assert!(check(&summary, &broken).is_err(), "{broken}");
+        }
+        for broken in [
+            summary.replacen(&a, &b, 1),
+            summary.replace(r#""roots":["recipe"]"#, r#""roots":["coat"]"#),
+            summary.replace(r#""roots":["recipe"]"#, r#""roots":["recipe","recipe"]"#),
+            summary.replace(r#"["recipe","latent"]"#, r#"["recipe","recipe"]"#),
+            summary.replace("Downgrade(Estimated)", "Downgrade(Verified)"),
+        ] {
+            assert!(check(&broken, &both).is_err(), "{broken}");
+        }
+    }
+
+    #[test]
+    fn merge_checks_the_contracts_of_scheduled_stage_owners() {
+        let owners = BTreeSet::from(["fchem-vv".to_owned(), "fchem-future".to_owned()]);
+        let contract = "crates/fchem-vv/CONTRACT.md";
+        let future = "crates/fchem-future/CONTRACT.md";
+        let candidate = BTreeMap::from([
+            (contract.to_owned(), "100644 blob old".to_owned()),
+            (
+                "crates/unrelated/CONTRACT.md".to_owned(),
+                "100644 blob other".to_owned(),
+            ),
+        ]);
+        // Tracked files go to verify_files even if missing locally.
+        assert_eq!(
+            candidate_contracts(&candidate, &owners, |_| Ok(false)).unwrap(),
+            [contract.to_owned()]
+        );
+        let extra = candidate_contracts(&candidate, &owners, |path| Ok(path == future));
+        assert!(extra.unwrap_err().contains(future));
+        assert!(
+            candidate_contracts(&candidate, &owners, |_| Err(std::io::Error::other(
+                "unreadable"
+            )))
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn merge_preserves_each_installed_baseline_across_successive_merges() {
+        let regular = "100644 blob prior";
+        let plain = "ledger/journeys/J-B-02/baseline.json";
+        let profiled = "ledger/journeys/J-Z-01/baseline.known-answer.json";
+        let installed = BTreeMap::from([
+            (plain.to_owned(), regular.to_owned()),
+            (profiled.to_owned(), regular.to_owned()),
+        ]);
+        check_ledger_continuity(&BTreeMap::new(), &installed).expect("initial bootstrap");
+        for path in [plain, profiled] {
+            let mut proposed = installed.clone();
+            proposed.remove(path);
+            proposed.insert(format!("{path}.bak"), regular.to_owned());
+            let refused = |tree: &BTreeMap<_, _>| {
+                let reason = check_ledger_continuity(&installed, tree).unwrap_err();
+                assert!(reason.contains(path), "{reason}");
+            };
+            refused(&proposed);
+            for mode in [
+                "120000 blob link",
+                "160000 commit nested",
+                "100755 blob executable",
+            ] {
+                proposed.insert(path.to_owned(), mode.to_owned());
+                refused(&proposed);
+            }
+            proposed.insert(path.to_owned(), "100644 blob replacement".to_owned());
+            check_ledger_continuity(&installed, &proposed).expect("regular update");
+            check_ledger_continuity(&proposed, &proposed).expect("still installed");
+        }
+    }
+
+    #[test]
+    fn merge_keeps_events_append_only_without_pinning_ordinary_receipts() {
+        let event = "ledger/invalidations/old.event";
+        let entry = "100644 blob record";
+        let old = BTreeMap::from([
+            (event.to_owned(), entry.to_owned()),
+            (
+                "ledger/journeys/J-B-02/spec.rev.json".to_owned(),
+                entry.to_owned(),
+            ),
+        ]);
+        let mut new = BTreeMap::from([(
+            "ledger/invalidations/new.event".to_owned(),
+            entry.to_owned(),
+        )]);
+        assert!(check_ledger_continuity(&old, &new).is_err());
+        new.insert(event.to_owned(), "100644 blob changed".to_owned());
+        assert!(check_ledger_continuity(&old, &new).is_err());
+        new.insert(event.to_owned(), entry.to_owned());
+        check_ledger_continuity(&old, &new).expect("added event and rotated ordinary receipt");
+    }
+
     /// `merge_ledger` honours `GIT_DIR`, as a lane pointing Git at an exported candidate needs, so a test on a
     /// scratch repository reruns itself in a child without the redirects. True once that child passed.
     fn ran_in_child() -> bool {
@@ -1315,6 +1768,7 @@ mod tests {
         let pointer = baseline_path(&root, &req.id, Some("one"));
         let clean = concat!(
             r#"{"journey":"J-Z-01","profile":"one","verdict":{"colour":"green"},"invalidations":[],"#,
+            r#""stages":[{"outcome":{"kind":"Evaluated"},"verdict":{"colour":"green"}}],"#,
             r#""integrity":{"status":"pass"},"run_outcome":{"status":"completed"}}"#
         ).to_string();
         put(&pointer, &clean);
@@ -1324,7 +1778,8 @@ mod tests {
         put(&pointer, "unapproved");
         put(&root.join("ledger/invalidations/b.event"), "second");
         let head = record();
-        let read = |base: &str, head: &str| merge_ledger(&req, base, head, &req.id);
+        let read =
+            |base: &str, head: &str| merge_ledger(&req, base, head, &req.id, &BTreeSet::new());
         let (bytes, names, prior) = read(&base, &head).unwrap();
         assert_eq!(names, ["a.event", "b.event"]);
         assert_eq!(bytes, ledger_events(&root).unwrap().0);
@@ -1380,13 +1835,14 @@ mod tests {
                 .unwrap_err()
                 .contains("replaced invalidation")
         );
-        let ack =
-            r#"{"baseline":{"spec_hash":"h","git_rev":"rev"},"events":["first"],"rejected":[]}"#;
+        let ack = r#"{"baseline":{"spec_hash":"h","git_rev":"rev"},"events":["fchem:invalidation:0000000000000000000000000000000000000000000000000000000000000000"],"rejected":[],"derived":[]}"#;
+        let receipt = parse_json_strict(r#"{"stages":[],"invalidations":[]}"#).unwrap();
         let prior = Some(r#"{"spec_hash":"h","git_rev":"rev"}"#);
-        assert!(check_ratchet(ack, prior, 1).is_ok());
-        assert!(check_ratchet(ack, prior, 2).is_err());
-        assert!(check_ratchet(&ack.replace("rev\"}", "old\"}"), prior, 1).is_err());
-        assert!(check_ratchet(ack, None, 1).is_err());
+        let files = [format!("{}.event", "0".repeat(64))];
+        assert!(check_ratchet(ack, prior, &files, &receipt).is_ok());
+        assert!(check_ratchet(ack, prior, &[], &receipt).is_err());
+        assert!(check_ratchet(&ack.replace("rev\"}", "old\"}"), prior, &files, &receipt).is_err());
+        assert!(check_ratchet(ack, None, &files, &receipt).is_err());
     }
 
     #[test]
@@ -1420,8 +1876,14 @@ mod tests {
     #[test]
     fn only_a_clean_receipt_becomes_the_baseline_and_one_ratchet_line_is_required() {
         let receipt = |colour: &str, integrity: &str, invalidations: &str| {
+            let outcome = if colour == "neither" {
+                r#"{"kind":"Absent","crate_name":"fchem-vv"}"#
+            } else {
+                r#"{"kind":"Evaluated"}"#
+            };
             crate::json::parse_json(&format!(
                 "{{\"verdict\":{{\"colour\":\"{colour}\"}},\"integrity\":{{\"status\":\"{integrity}\"}},\
+                 \"stages\":[{{\"name\":\"one\",\"owner_crate\":\"fchem-vv\",\"attempts\":0,\"consumed\":[],\"outcome\":{outcome},\"verdict\":{{\"colour\":\"{colour}\"}}}}],\
                  \"run_outcome\":{{\"status\":\"completed\"}},\"invalidations\":[{invalidations}]}}"
             ))
             .unwrap()
@@ -1444,6 +1906,98 @@ mod tests {
         );
         assert!(ratchet_line("no line\n", "").is_err());
         assert!(ratchet_line("fchem-journey-ratchet {}\n", "fchem-journey-ratchet {}\n").is_err());
+    }
+
+    fn absent_receipt(active: &str) -> String {
+        active
+            .replace(r#""kind":"Evaluated""#, r#""kind":"Absent","crate_name":"fchem-vv""#)
+            .replace("green", "neither")
+            .replace(r#""attempts":1"#, r#""attempts":0"#)
+            .replace(
+                r#""consumed":[{"crate":"fchem-claim"},{"crate":"fchem-claim"},{"crate":"fchem-runtime"}]"#,
+                r#""consumed":[]"#,
+            )
+    }
+
+    #[test]
+    fn baseline_cannot_shadow_an_evaluation_or_its_context() {
+        let good = receipt("J-Z-01", &"ab".repeat(32), None);
+        let path = Path::new("baseline.json");
+        check_baseline(&good, path, "J-Z-01", None).unwrap();
+        let refused = r#"{"name":"one","owner_crate":"fchem-vv","attempts":1,"consumed":[],"outcome":{"kind":"Refused","code":"FCHEM-CLM-NO-ADMISSION","decides":"measure again"},"verdict":{"colour":"green"}}"#;
+        for bad in [
+            good.replace(r#""stages":["#, &format!(r#""stages":[{refused},"#)),
+            good.replace(
+                r#""contexts":["#,
+                r#""contexts":[{"stage":"one","context":"other"},"#,
+            ),
+            good.replace(r#""stage":"one""#, r#""stage":"unknown""#),
+        ] {
+            assert_ne!(bad, good);
+            assert!(check_baseline(&bad, path, "J-Z-01", None).is_err());
+        }
+        let other = refused.replace(r#""name":"one""#, r#""name":"two""#);
+        let same_owner = good.replace(r#""stages":["#, &format!(r#""stages":[{other},"#));
+        check_baseline(&same_owner, path, "J-Z-01", None).unwrap();
+    }
+
+    #[test]
+    fn baseline_requires_the_colour_of_all_stages_and_the_run() {
+        let good = receipt("J-Z-01", &"ab".repeat(32), None);
+        let ok = |text: &str| clean_receipt(&parse_json_strict(text).unwrap());
+        assert!(ok(&good));
+        let absent = absent_receipt(&good);
+        let outcome = |fields: &str| good.replace(r#""kind":"Evaluated""#, fields);
+        for fields in [
+            r#""kind":"Refused","code":"FCHEM-CLM-NO-ADMISSION","decides":"measure again""#,
+            r#""kind":"Indeterminate","flipping":["density"]"#,
+        ] {
+            for key in ["claim_colour", "admission_policy"] {
+                let with_claim = outcome(fields).replace(
+                    r#""attempts":1"#,
+                    &format!(r#""attempts":1,"{key}":"stale""#),
+                );
+                assert!(!ok(&with_claim));
+                let red = parse_json_strict(&with_claim.replace("green", "red")).unwrap();
+                assert_eq!(checked_verdict(&red), Ok("red"));
+            }
+        }
+        assert!(ok(&outcome(
+            r#""kind":"Refused","code":"FCHEM-CLM-NO-ADMISSION","decides":"measure again""#
+        )));
+        assert!(ok(&outcome(
+            r#""kind":"Indeterminate","flipping":["density"]"#
+        )));
+        assert!(ok(&absent));
+        for wrong in [
+            absent.replace(r#""crate_name":"fchem-vv""#, r#""crate_name":"wrong""#),
+            outcome(r#""kind":"Refused","code":"FCHEM-CLM-NO-ADMISSION""#),
+            outcome(r#""kind":"Refused","decides":"measure again""#),
+            outcome(r#""kind":"Refused","code":"FCHEM-CLM-NO-ADMISSION","decides":false"#),
+            outcome(r#""kind":"Indeterminate","flipping":[1]"#),
+            outcome(r#""kind":"Indeterminate""#),
+            absent.replace(r#""attempts":0"#, r#""attempts":1"#),
+            absent.replace(r#""consumed":[]"#, r#""consumed":[{}]"#),
+            absent.replace(r#""consumed":[]"#, r#""consumed":[],"produced":[{}]"#),
+            absent.replace(
+                r#""consumed":[]"#,
+                r#""consumed":[],"claim_colour":"Verified""#,
+            ),
+            good.replace("Evaluated", "Failed"),
+            good.replace("Evaluated", "Absent"),
+            good.replace("green", "neither"),
+            good.replace("green", "unknown"),
+            good.replace("completed", "cancelled"),
+            good.replace("pass", "fail"),
+            good.replace(
+                r#""kind":"Evaluated"},"verdict""#,
+                r#""kind":"Evaluated"},"missing""#,
+            ),
+            good.replacen("green", "neither", 1),
+            absent.replacen("neither", "green", 1),
+        ] {
+            assert!(!ok(&wrong), "{wrong}");
+        }
     }
 
     #[test]
@@ -1631,6 +2185,7 @@ mod tests {
         format!(
             "{{\"journey\":{},\"spec_hash\":{},\"git_rev\":\"0123456789abcdef0123456789abcdef01234567\",\"profile\":{profile},\
             \"phase\":\"M0\",\"verdict\":{{\"colour\":\"green\"}},\"crates_exercised\":[\"fchem-claim\"],\
+            \"integrity\":{{\"status\":\"pass\"}},\"run_outcome\":{{\"status\":\"completed\"}},\"invalidations\":[],\
             \"stages\":[{{\"name\":\"one\",\"owner_crate\":\"fchem-vv\",\"attempts\":1,\
             \"consumed\":[{{\"crate\":\"fchem-claim\"}},{{\"crate\":\"fchem-claim\"}},{{\"crate\":\"fchem-runtime\"}}],\
             \"outcome\":{{\"kind\":\"Evaluated\"}},\"verdict\":{{\"colour\":\"green\"}}}}],\
@@ -1730,6 +2285,25 @@ mod tests {
             assert_ne!(swapped[i], lines[i]);
             assert!(verify(&plain, &swapped, &path, &right).is_err(), "{from}");
         }
+        // Bind the changed receipt bytes and make both log colours agree
+        // with it. The inconsistency is inside the receipt, not the pairing.
+        let stage_red = right.replace(
+            r#""kind":"Evaluated"},"verdict":{"colour":"green""#,
+            r#""kind":"Evaluated"},"verdict":{"colour":"red""#,
+        );
+        assert_ne!(stage_red, right);
+        let mut rows = full_log(&stage_red, "null");
+        rows[1] = rows[1].replace("green", "red");
+        let err = verify(&plain, &rows, &path, &stage_red).unwrap_err();
+        assert!(err.contains("inconsistent journey verdict"), "{err}");
+        assert!(check_baseline(&stage_red, Path::new(&path), "J-Z-01", None).is_err());
+        for bad in [
+            right.replace("completed", "cancelled"),
+            right.replace("pass", "fail"),
+        ] {
+            let err = verify(&plain, &full_log(&bad, "null"), &path, &bad).unwrap_err();
+            assert!(err.contains("inconsistent journey verdict"), "{err}");
+        }
         let red = right.replace("green", "red");
         let mut red_log = full_log(&red, "null");
         for i in [1, 4] {
@@ -1737,15 +2311,34 @@ mod tests {
         }
         red_log[3] = red_log[3].replace("PASS", "FAIL");
         verify(&plain, &red_log, &path, &red).unwrap();
-        for kind in ["Absent", "Failed"] {
-            let body = red.replace("Evaluated", kind);
-            let mut rows = red_log.clone();
-            rows[4] = record(&body, "null").replace("green", "red");
-            rows[1] = rows[1].replace("Evaluated", kind);
-            rows[3] = rows[3].replace("FAIL", "PASS");
+        for (kind, verdict) in [("Absent", "neither"), ("Failed", "red")] {
+            let outcome = if kind == "Absent" {
+                r#""kind":"Absent","crate_name":"fchem-vv""#
+            } else {
+                r#""kind":"Failed","error":"stopped""#
+            };
+            let body = right
+                .replace(r#""kind":"Evaluated""#, outcome)
+                .replace("green", verdict);
+            let mut rows = full_log(&body, "null");
+            rows[4] = rows[4].replace("green", verdict);
+            rows[1] = rows[1].replace("Evaluated", kind).replace("green", verdict);
             assert!(verify(&plain, &rows, &path, &body).is_err());
             rows[3] = rows[3].replace("PASS", "Unavailable");
-            verify(&plain, &rows, &path, &body).unwrap();
+            if kind == "Absent" {
+                // Neither an attempt nor its consumed operations can belong to
+                // an absent stage, even if the corresponding log agrees.
+                assert!(verify(&plain, &rows, &path, &body).is_err());
+                let idle = absent_receipt(&right);
+                rows[1] = rows[1].replace(r#""attempts":1"#, r#""attempts":0"#);
+                rows[2] = rows[2]
+                    .replace(r#""consumed":3"#, r#""consumed":0"#)
+                    .replace(r#""counted":2"#, r#""counted":0"#);
+                rows[4] = record(&idle, "null").replace("green", "neither");
+                verify(&plain, &rows, &path, &idle).unwrap();
+            } else {
+                verify(&plain, &rows, &path, &body).unwrap();
+            }
         }
         let mut swapped = lines.clone();
         swapped[2] = swapped[2].replace(&b3::digest(b"one"), &b3::digest(b"two"));

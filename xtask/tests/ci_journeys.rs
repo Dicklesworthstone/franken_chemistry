@@ -91,6 +91,12 @@ fn refused(code: &str) -> String {
     format!("{{\"kind\":\"Refused\",\"code\":\"{code}\",\"decides\":\"planted\"}}")
 }
 
+fn withdrawn(code: &str, event: &str) -> String {
+    format!(
+        "{{\"kind\":\"Refused\",\"code\":\"{code}\",\"decides\":\"withdrawn by registered invalidation event {event}\"}}"
+    )
+}
+
 fn derived(stage: &str, event: &str, code: &str) -> String {
     format!(
         "{{\"stage\":\"{stage}\",\"event\":\"{event}\",\"derives\":\"Refused({code})\",\"downgrade\":null}}"
@@ -338,7 +344,7 @@ fn a_neutral_absence_must_match_the_phase_and_owner() {
 fn a_derived_refusal_with_its_event_and_integrity_pass_is_not_red() {
     // INV-WEDGE-03: a required withdrawal is never a regression.
     let stages = [
-        ("recipe", refused(NO_ADMISSION), GREEN),
+        ("recipe", withdrawn(NO_ADMISSION, EVENT), GREEN),
         ("coat", refused(OFF_PLATEAU), GREEN),
     ];
     let r = receipt(
@@ -349,6 +355,238 @@ fn a_derived_refusal_with_its_event_and_integrity_pass_is_not_red() {
         &derived("recipe", EVENT, NO_ADMISSION),
     );
     assert_eq!(reds(&r), Vec::<String>::new());
+}
+
+#[test]
+fn a_derived_refusal_requires_matching_event_attribution_even_on_allowed_stages() {
+    let other = format!("fchem:invalidation:{}", "1".repeat(64));
+    let one_inv = derived("recipe", EVENT, NO_ADMISSION);
+    let no_decides = format!("{{\"kind\":\"Refused\",\"code\":\"{NO_ADMISSION}\"}}");
+    for (what, outcome) in [
+        ("missing event text", refused(NO_ADMISSION)),
+        ("absent decides field", no_decides),
+        ("wrong event", withdrawn(NO_ADMISSION, &other)),
+    ] {
+        let stages = [("recipe", outcome, GREEN)];
+        let red = reds(&receipt("pass", "completed", "green", &stages, &one_inv));
+        assert!(
+            red.iter()
+                .any(|w| w.contains("stage recipe") && w.contains("required withdrawal")),
+            "{what}: {red:?}"
+        );
+    }
+
+    let two_invs = format!(
+        "{},{}",
+        derived("recipe", EVENT, NO_ADMISSION),
+        derived("recipe", &other, OFF_PLATEAU)
+    );
+    for (what, outcome) in [
+        ("first pair", withdrawn(NO_ADMISSION, EVENT)),
+        ("second pair", withdrawn(OFF_PLATEAU, &other)),
+    ] {
+        let stages = [("recipe", outcome, GREEN)];
+        assert_eq!(
+            reds(&receipt("pass", "completed", "green", &stages, &two_invs)),
+            Vec::<String>::new(),
+            "{what}"
+        );
+    }
+    for (what, outcome) in [
+        (
+            "first code with second event",
+            withdrawn(NO_ADMISSION, &other),
+        ),
+        (
+            "second code with first event",
+            withdrawn(OFF_PLATEAU, EVENT),
+        ),
+    ] {
+        let stages = [("recipe", outcome, GREEN)];
+        let red = reds(&receipt("pass", "completed", "green", &stages, &two_invs));
+        assert!(
+            red.iter()
+                .any(|w| w.contains("stage recipe") && w.contains("required withdrawal")),
+            "{what}: {red:?}"
+        );
+    }
+
+    let coat_inv = derived("coat", EVENT, OFF_PLATEAU);
+    let coat_attributed = [("coat", withdrawn(OFF_PLATEAU, EVENT), GREEN)];
+    assert_eq!(
+        reds(&receipt(
+            "pass",
+            "completed",
+            "green",
+            &coat_attributed,
+            &coat_inv
+        )),
+        Vec::<String>::new()
+    );
+    let coat_unattributed = [("coat", refused(OFF_PLATEAU), GREEN)];
+    let red = reds(&receipt(
+        "pass",
+        "completed",
+        "green",
+        &coat_unattributed,
+        &coat_inv,
+    ));
+    assert!(
+        red.iter()
+            .any(|w| w.contains("stage coat") && w.contains("required withdrawal")),
+        "coat without attribution: {red:?}"
+    );
+}
+
+#[test]
+fn a_derived_downgrade_requires_estimated_colour_and_never_widens_refusal_stages() {
+    let inv = |stage: &str, event: &str, target: &str| {
+        format!(
+            "{{\"stage\":\"{stage}\",\"event\":\"{event}\",\"derives\":\"Evaluated\",\"downgrade\":{target}}}"
+        )
+    };
+    let render = |stages: &[(&str, String, &str)], stage: &str, colour: Option<&str>, i: &str| {
+        let r = receipt("pass", "completed", "green", stages, i);
+        match colour {
+            Some(c) => r.replacen(
+                &format!("{{\"name\":\"{stage}\","),
+                &format!("{{\"name\":\"{stage}\",\"claim_colour\":\"{c}\","),
+                1,
+            ),
+            None => r,
+        }
+    };
+    let stages = honest_stages();
+    let valid = inv("recipe", EVENT, "\"Estimated\"");
+    let clean = render(&stages, "recipe", Some("Estimated"), &valid);
+    assert_eq!(reds(&clean), Vec::<String>::new());
+
+    for (what, colour, i) in [
+        ("verified", Some("Verified"), valid.clone()),
+        ("missing colour", None, valid),
+        (
+            "empty downgrade",
+            Some("Estimated"),
+            inv("recipe", EVENT, "\"\""),
+        ),
+        (
+            "non-string downgrade",
+            Some("Estimated"),
+            inv("recipe", EVENT, "1"),
+        ),
+        (
+            "missing event",
+            Some("Estimated"),
+            inv("recipe", "", "\"Estimated\""),
+        ),
+    ] {
+        let red = reds(&render(&stages, "recipe", colour, &i));
+        assert!(
+            red.iter().any(|w| w.contains("stage recipe")),
+            "{what}: {red:?}"
+        );
+    }
+
+    let mut coat = honest_stages();
+    coat[1].1 = EVALUATED.into();
+    let coat_inv = inv("coat", EVENT, "\"Estimated\"");
+    let red = reds(&render(&coat, "coat", Some("Estimated"), &coat_inv));
+    assert!(
+        red.iter().any(|w| w.contains("stage coat")),
+        "coat: {red:?}"
+    );
+}
+
+#[test]
+fn a_mixed_refusal_and_downgrade_on_one_stage_requires_withdrawal_in_either_order() {
+    let other = format!("fchem:invalidation:{}", "1".repeat(64));
+    let refuse = derived("recipe", EVENT, NO_ADMISSION);
+    let downgrade = format!(
+        "{{\"stage\":\"recipe\",\"event\":\"{other}\",\"derives\":\"Evaluated\",\"downgrade\":\"Estimated\"}}"
+    );
+    let render = |outcome: String, colour: Option<&str>, invs: &str| {
+        let mut stages = honest_stages();
+        stages[0].1 = outcome;
+        let r = receipt("pass", "completed", "green", &stages, invs);
+        match colour {
+            Some(c) => r.replacen(
+                "{\"name\":\"recipe\",",
+                &format!("{{\"name\":\"recipe\",\"claim_colour\":\"{c}\","),
+                1,
+            ),
+            None => r,
+        }
+    };
+    for (order, invs) in [
+        ("refuse-first", format!("{refuse},{downgrade}")),
+        ("downgrade-first", format!("{downgrade},{refuse}")),
+    ] {
+        let clean = render(withdrawn(NO_ADMISSION, EVENT), None, &invs);
+        assert_eq!(reds(&clean), Vec::<String>::new(), "{order}");
+
+        for (what, outcome, colour) in [
+            ("evaluated estimated", EVALUATED.into(), Some("Estimated")),
+            (
+                "retained verified",
+                withdrawn(NO_ADMISSION, EVENT),
+                Some("Verified"),
+            ),
+            (
+                "retained estimated",
+                withdrawn(NO_ADMISSION, EVENT),
+                Some("Estimated"),
+            ),
+        ] {
+            let red = reds(&render(outcome, colour, &invs));
+            assert!(
+                red.iter()
+                    .any(|w| w.contains("stage recipe") && w.contains("required withdrawal")),
+                "{order} / {what}: {red:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn an_allowed_refusal_outside_withdrawal_cannot_carry_a_claim_colour_or_policy() {
+    let clean = receipt("pass", "completed", "green", &honest_stages(), "");
+    assert_eq!(reds(&clean), Vec::<String>::new());
+
+    let explicit_null = clean.replacen(
+        "{\"name\":\"coat\",",
+        "{\"name\":\"coat\",\"claim_colour\":null,\"admission_policy\":null,",
+        1,
+    );
+    assert_ne!(explicit_null, clean);
+    assert_eq!(reds(&explicit_null), Vec::<String>::new());
+
+    let policy = format!("b3:{}", "a".repeat(64));
+    for (what, extra) in [
+        (
+            "verified colour",
+            "\"claim_colour\":\"Verified\"".to_owned(),
+        ),
+        (
+            "estimated colour",
+            "\"claim_colour\":\"Estimated\"".to_owned(),
+        ),
+        (
+            "admission policy",
+            format!("\"admission_policy\":\"{policy}\""),
+        ),
+    ] {
+        let planted = clean.replacen(
+            "{\"name\":\"coat\",",
+            &format!("{{\"name\":\"coat\",{extra},"),
+            1,
+        );
+        assert_ne!(planted, clean, "{what}");
+        let red = reds(&planted);
+        assert!(
+            red.iter().any(|w| w.contains("stage coat")),
+            "{what}: {red:?}"
+        );
+    }
 }
 
 #[test]
@@ -626,6 +864,10 @@ enum Plant {
     Duplicate,
     /// A log without its closing receipt line.
     NoTrailer,
+    /// The summary and receipt disagree about a required invalidation.
+    LostInvalidation,
+    /// A balanced summary reporting an extra file absent from the candidate.
+    InventedRejection,
     /// rch refused, so nothing ran.
     BuildPathRefused,
 }
@@ -766,8 +1008,29 @@ fn four_runs(
             + "\n";
         std::fs::write(&path, &receipt).unwrap();
         std::fs::write(&log_path, &log).unwrap();
+        let (sent, ratchet) = if plant == Plant::LostInvalidation {
+            // A real stage vanished from the receipt's invalidations. All counts, digests,
+            // stages and the receipt trailer still agree.
+            let stage = quote(&run.spec.stages[0].name);
+            (
+                1,
+                format!(
+                    r#"{{"baseline":null,"events":["{EVENT}"],"rejected":[],"derived":[{{"event":"{EVENT}","derives":"Downgrade(Estimated)","roots":[{stage}],"closure":[{stage}]}}]}}"#
+                ),
+            )
+        } else if plant == Plant::InventedRejection {
+            (
+                1,
+                r#"{"baseline":null,"events":[],"rejected":[{"file":"missing.event","why":"format"}],"derived":[]}"#.to_owned(),
+            )
+        } else {
+            (
+                0,
+                r#"{"baseline":null,"events":[],"rejected":[],"derived":[]}"#.to_owned(),
+            )
+        };
         let summary = format!(
-            r#"{{"ok":true,"journey":"{}","profile":{profile},"spec_hash":"{}","receipt":"{}","log":"{}","lines":{},"receipt_digest":"{}","log_digest":"{}","baseline_updated":false,"ratchet":{{"baseline":null}},"events_sent":0,"result":{receipt}}}"#,
+            r#"{{"ok":true,"journey":"{}","profile":{profile},"spec_hash":"{}","receipt":"{}","log":"{}","lines":{},"receipt_digest":"{}","log_digest":"{}","baseline_updated":false,"ratchet":{ratchet},"events_sent":{sent},"result":{receipt}}}"#,
             run.id,
             run.spec_hash,
             path.display(),
@@ -806,6 +1069,8 @@ fn one_stale_mislabelled_duplicated_or_cut_off_run_fails_the_step_alone() {
         (Plant::OtherProfile, 1, "journey, profile or bundle differs"),
         (Plant::Duplicate, 1, "journey, profile or bundle differs"),
         (Plant::NoTrailer, 1, "missing receipt log line"),
+        (Plant::LostInvalidation, 1, "missing invalidation"),
+        (Plant::InventedRejection, 1, "exact invalidation files"),
         (Plant::BuildPathRefused, 3, "could not run (exit Some(102))"),
     ] {
         let dir = scratch(&format!("plant-{plant:?}"));

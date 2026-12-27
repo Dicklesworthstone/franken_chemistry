@@ -212,6 +212,10 @@ freeze on non-exempt crates (ignoring `crates_linked`-only and no-op span stages
 `ci::workflows::check` (no entry under `.github/workflows/`), `ci::run::run_lane` and `ci::cli::run_cli`. `journey run`
 now sends the ledger (`ledger_events`, `read_baseline`, `baseline_path`), requires the target's one ratchet line and a
 context per stage (`ratchet_line`), and keeps a clean receipt as the baseline (`clean_receipt`).
+A merge compares against the installed receipt. The candidate must retain a regular file at every installed baseline
+path, including profiles outside this run. It may update the file or add a first baseline. Registered events are append-only.
+CI checks the recorded event ids, affected stages and required outcomes. A required withdrawal takes precedence over
+a downgrade and leaves no grant. A downgrade to `Estimated` can only lower an evaluation the phase already permits.
 
 `xtask` emits CI lint verdicts only; it mints no epistemic colour (`Verified`/`Validated`), no scientific claim,
 and no operation grant (§6.0).

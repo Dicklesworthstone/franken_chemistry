@@ -19,13 +19,16 @@
 //! What green does NOT prove: anything about a formulation's performance, that a stage stayed inside its memory or
 //! core caps (cooperative at M0), or anything about journeys of another cadence.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use super::aggregate::{Outcome, RunEnv, StepOutput, build_path_refusal, run_process};
 use crate::journey::b3::{self, digest};
-use crate::journey::run::{bundle_files, encode_bundle, profile_value};
+use crate::journey::run::{
+    bundle_files, check_invalidations, encode_bundle, event_id, ledger_event_names, profile_value,
+    stage_has_claim,
+};
 use crate::journey::run_log::RunLine;
 use crate::journey::schema::{AllowedOutcome, Cadence, JourneySpec, Phase, check_journeys_tree};
 use crate::json::{JsonValue, format_json_string as jstr, parse_json_strict};
@@ -120,6 +123,46 @@ fn text<'a>(v: &'a JsonValue, path: &[&str]) -> Option<&'a str> {
     field(v, path).and_then(JsonValue::as_str)
 }
 
+/// Read only derivations the journey event register can issue. A downgrade
+/// never grants permission to evaluate. Its only legal colour is Estimated.
+fn invalidations<'a>(
+    receipt: &'a JsonValue,
+    spec: &JourneySpec,
+    id: &str,
+    red: &mut Vec<String>,
+) -> BTreeMap<&'a str, Vec<(&'a str, AllowedOutcome)>> {
+    let mut changes: BTreeMap<_, Vec<_>> = BTreeMap::new();
+    let Some(rows) = field(receipt, &["invalidations"]).and_then(JsonValue::as_array) else {
+        red.push(format!("{id}: missing invalidations array"));
+        return changes;
+    };
+    let mut seen = BTreeSet::new();
+    for row in rows {
+        let name = text(row, &["stage"]).unwrap_or("?");
+        let event = text(row, &["event"]).unwrap_or_default();
+        let canonical = event_id(event);
+        let outcome = text(row, &["derives"]).and_then(AllowedOutcome::parse);
+        let valid = match (&outcome, field(row, &["downgrade"])) {
+            (Some(AllowedOutcome::Refused(_)), Some(JsonValue::Null)) => true,
+            (Some(AllowedOutcome::Evaluated), Some(value)) => value.as_str() == Some("Estimated"),
+            _ => false,
+        };
+        if canonical
+            && valid
+            && seen.insert((name, event))
+            && spec.stages.iter().any(|s| s.name == name)
+            && let Some(outcome) = outcome
+        {
+            changes.entry(name).or_default().push((event, outcome));
+        } else {
+            red.push(format!(
+                "{id} stage {name}: invalid or repeated invalidation {event:?}"
+            ));
+        }
+    }
+    changes
+}
+
 /// The red reasons of a receipt (empty when it is not red), each naming the journey and, where one is at fault, the
 /// stage. Judged against `spec` at the receipt's phase, independently of the receipt's own verdict, which is also read.
 #[must_use]
@@ -149,18 +192,7 @@ pub fn classify(receipt: &JsonValue, spec: &JourneySpec) -> Vec<String> {
     if phase.is_none() {
         red.push(format!("{id}: the receipt names no phase M0..M6"));
     }
-    let invalidations: Vec<(&str, &str, &str)> = field(receipt, &["invalidations"])
-        .and_then(JsonValue::as_array)
-        .unwrap_or(&[])
-        .iter()
-        .filter_map(|i| {
-            Some((
-                text(i, &["stage"])?,
-                text(i, &["event"])?,
-                text(i, &["derives"])?,
-            ))
-        })
-        .collect();
+    let changes = invalidations(receipt, spec, id, &mut red);
     let stages = field(receipt, &["stages"])
         .and_then(JsonValue::as_array)
         .unwrap_or(&[]);
@@ -221,11 +253,39 @@ pub fn classify(receipt: &JsonValue, spec: &JourneySpec) -> Vec<String> {
             .flatten()
             .map(AllowedOutcome::to_string)
             .collect();
+        // A required withdrawal wins when several events affect one stage.
+        // Recheck the result even when the phase would normally allow it.
+        let changes = changes.get(name).map_or(&[][..], Vec::as_slice);
+        let withdrawal = changes
+            .iter()
+            .any(|(_, o)| matches!(o, AllowedOutcome::Refused(_)));
+        // The code and attribution must come from the same event, just as in
+        // the runtime ratchet. A normal phase permission cannot supply either.
+        let code = text(s, &["outcome", "code"]);
+        let decides = text(s, &["outcome", "decides"]).unwrap_or_default();
         let derived = integrity_pass
-            && AllowedOutcome::parse(&observed).is_some()
-            && invalidations.iter().any(|(stage, event, derives)| {
-                *stage == name && !event.is_empty() && *derives == observed
+            && kind == "Refused"
+            && changes.iter().any(|(event, o)| {
+                matches!(o, AllowedOutcome::Refused(c) if Some(c.as_str()) == code)
+                    && decides.contains(*event)
             });
+        if withdrawal {
+            if !derived || stage_has_claim(s) {
+                red.push(format!(
+                    "{id} stage {name}: required withdrawal did not remove the grant as derived"
+                ));
+            }
+        } else if kind != "Evaluated" && stage_has_claim(s) {
+            red.push(format!(
+                "{id} stage {name}: {kind} carries a claim without an evaluation"
+            ));
+        } else if !changes.is_empty()
+            && (kind != "Evaluated" || text(s, &["claim_colour"]) != Some("Estimated"))
+        {
+            red.push(format!(
+                "{id} stage {name}: derived downgrade requires an Estimated evaluation"
+            ));
+        }
         if !allowed.contains(&observed) && !derived {
             red.push(format!(
                 "{id} stage {name}: outcome {observed} is outside the allowed set {allowed:?} and no registered \
@@ -312,6 +372,20 @@ fn check_pair(
         || field(summary, &["ratchet", "baseline"]).is_none()
     {
         return Err("receipt or merge baseline disagrees with the summary".into());
+    }
+    let sent = field(summary, &["events_sent"])
+        .and_then(JsonValue::as_u64)
+        .and_then(|n| usize::try_from(n).ok())
+        .ok_or("invalid events_sent count")?;
+    // Merge runs read events from the candidate, even with a separate output root.
+    let files = ledger_event_names(&cfg.root)?;
+    check_invalidations(
+        field(summary, &["ratchet"]).ok_or("missing ratchet")?,
+        receipt,
+        &files,
+    )?;
+    if sent != files.len() {
+        return Err("events_sent differs from candidate invalidations".into());
     }
     let rows = field(receipt, &["stages"])
         .and_then(JsonValue::as_array)
