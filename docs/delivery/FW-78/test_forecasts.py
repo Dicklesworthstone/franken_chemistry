@@ -39,7 +39,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parents[3]
 FW78_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(FW78_DIR))
-from seal import commitment_error, valid_lead_id, validate_unit_label  # noqa: E402
+from seal import commitment_error, prediction_error, valid_lead_id, validate_unit_label  # noqa: E402
 
 INVENTORY_PATH = FW78_DIR / "inventory.toml"
 SCHEMA_PATH = FW78_DIR / "forecast_schema.json"
@@ -50,13 +50,6 @@ CODE_SCORE_REPRESENTATION = "FCHEM-GYM-SCORE-REPRESENTATION"
 CODE_SCORING_TARGET = "FCHEM-GYM-SCORING-TARGET"
 
 # §10.2 exact representation -> permitted proper scoring rules.
-# Use the closed v1 prediction shapes. In particular, the weight overrides
-# supported by synthetic paired designs are not fields of a sealed arm.
-PREDICTION_FIELDS = {
-    variant["properties"]["kind"]["const"]: frozenset(variant["properties"])
-    for variant in json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))["properties"]["prediction"]["oneOf"]
-}
-
 PROPER_RULES_BY_KIND: dict[str, frozenset[str]] = {
     "QuantileGrid": frozenset({"WeightedIntervalScore", "WeightedPinballLoss"}),
     "Distribution": frozenset({"CRPS", "LogScore"}),
@@ -198,8 +191,8 @@ def validate_body(
         errors.append(f"invalid prediction.kind: {pred!r}")
     else:
         kind = pred["kind"]
-        if unknown := pred.keys() - PREDICTION_FIELDS[kind]:
-            errors.append(f"unexpected {kind} prediction fields: {sorted(unknown)}")
+        if error := prediction_error(body):
+            errors.append(error)
         allowed_rules = PROPER_RULES_BY_KIND[kind]
         if rule not in allowed_rules:
             errors.append(
@@ -222,8 +215,6 @@ def validate_body(
                         errors.append("QuantileGrid values must be non-decreasing (no quantile crossing)")
                 except ValueError as exc:
                     errors.append(str(exc))
-            if pred.get("repair") not in ("monotone_isotonic_projection", "strict_refusal_on_crossing"):
-                errors.append(f"invalid QuantileGrid repair: {pred.get('repair')!r}")
         elif kind == "Interval":
             try:
                 lvl = check_decimal_str(pred.get("level"), "Interval.level")
@@ -351,7 +342,10 @@ def validate_forecast_set(
         eid = body.get("entry_id")
         arm = body.get("arm")
         if isinstance(eid, str) and isinstance(arm, str):
-            arms_seen.setdefault(eid, set()).add(arm)
+            arms = arms_seen.setdefault(eid, set())
+            if arm in arms:
+                errors.append(f"{rel_name}: duplicate arm {arm} for entry {eid!r}")
+            arms.add(arm)
 
     for eid, inv_entry in sorted(inv_entries.items()):
         if inv_entry["model"] == "none":
@@ -486,6 +480,14 @@ class TestFW7802Forecasts(unittest.TestCase):
                     changed = {**original, "prediction": {**original["prediction"], key: value}}
                     errors = validate_body(changed, self.inv_entries, canonical_bytes(changed))
                     self.assertTrue(any(f"unexpected {kind} prediction" in e and key in e for e in errors), errors)
+
+    def test_second_filename_cannot_supply_the_same_arm_twice(self) -> None:
+        for arm in ("model", "NULL-0", "NULL-1"):
+            with self.subTest(arm=arm):
+                extra = next(item for item in self.bodies.values() if item[0]["arm"] == arm)
+                errors = validate_forecast_set({**self.bodies, "second.json": extra}, self.inventory)
+                self.assertIn("duplicate arm", " ".join(errors))
+                self.assertIn(extra[0]["entry_id"], " ".join(errors))
 
     def test_honest_committed_set_passes_schema_propriety_and_companions(self) -> None:
         self.assertGreater(len(self.bodies), 0, "no forecast JSON files found in forecasts/")

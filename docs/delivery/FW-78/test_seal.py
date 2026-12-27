@@ -63,6 +63,105 @@ status = "QUEUED"
 
 
 class TestFW7803Seal(unittest.TestCase):
+    def test_registered_prediction_fields_bind_before_and_after_sealing(self) -> None:
+        root = Path(tempfile.mkdtemp(prefix="fw78-prediction-"))
+        req = root / "requests.toml"
+        write_fixture_requests(req)
+        path = root / "palle-2023__sol-fraction__null0.json"
+        original = json.loads((FW78_DIR / "forecasts" / path.name).read_bytes())
+        grid = original["prediction"]
+
+        def build():
+            return seal.build_seal(root, req, seal_ts="2026-12-22T09:00:00Z", commit_id="0" * 40)
+
+        def write(prediction):
+            body = {**original, "prediction": prediction}
+            path.write_text(json.dumps(body, sort_keys=True, separators=(",", ":")), encoding="utf-8")
+
+        write(grid)
+        doc = build()
+        self.assertEqual(seal.verify_seal(doc, root, req), [])
+        for field, bad in [
+            ("weights", {**grid, "weights": {"median": "1/2", "pairs": ["1/20", "1/4"]}}),
+            ("unit", {**grid, "unit": "Pa"}),
+            ("unit", {k: v for k, v in grid.items() if k != "unit"}),
+            ("repair", {**grid, "repair": "drop_crossing"}),
+            ("levels", {**grid, "levels": ["0.5"], "values": [grid["values"][2]]}),
+            ("levels", {**grid, "levels": grid["levels"][:-1]}),
+            ("prediction", None),
+        ]:
+            with self.subTest(field=field, prediction=bad):
+                write(bad)
+                doc["row"][0]["blake3"] = seal.b3_file(path)
+                doc["root_digest"] = seal.compute_root_digest(doc["row"])
+                errors = seal.verify_seal(doc, root, req)
+                with self.subTest(operation="build"):
+                    with self.assertRaisesRegex(ValueError, field):
+                        build()
+                with self.subTest(operation="verify"):
+                    self.assertIn(field, " ".join(errors))
+
+    def test_invisible_forecast_identity_is_not_a_scoring_slot(self) -> None:
+        root = Path(tempfile.mkdtemp(prefix="fw78-identity-"))
+        fdir, req = root / "forecasts", root / "requests.toml"
+        write_fixture_forecasts(fdir)
+        write_fixture_requests(req)
+
+        def build():
+            return seal.build_seal(fdir, req, seal_ts="2026-12-22T09:00:00Z", commit_id="0" * 40)
+
+        doc = build()
+        row = doc["row"][0]
+        path = fdir / row["file"]
+        original = json.loads(path.read_bytes())
+        for key in ("family", "entry_id"):
+            for value in ("\u200b", original[key] + "\u3164", " " + original[key], ""):
+                with self.subTest(field=key, value=value):
+                    body = dict(original, **{key: value})
+                    path.write_bytes(json.dumps(body).encode())
+                    row.update(family=body["family"], entry_id=body["entry_id"], blake3=seal.b3_file(path))
+                    doc["root_digest"] = seal.compute_root_digest(doc["row"])
+                    self.assertIn(key, " ".join(seal.verify_seal(doc, fdir, req)))
+                    with self.assertRaisesRegex(ValueError, key):
+                        build()
+
+        # The exact printable name, including its internal space, survives both paths.
+        path.write_bytes(json.dumps(dict(original, family="α phase|control")).encode())
+        good = build()
+        self.assertEqual(good["row"][0]["family"], "α phase|control")
+        self.assertEqual(seal.verify_seal(good, fdir, req), [])
+
+    def test_one_forecast_per_arm_and_one_lead_per_entry(self) -> None:
+        for problem in ("duplicate arm", "conflicting leads"):
+            with self.subTest(problem=problem):
+                root = Path(tempfile.mkdtemp(prefix="fw78-slot-"))
+                fdir, req = root / "forecasts", root / "requests.toml"
+                write_fixture_forecasts(fdir)
+                write_fixture_requests(req)
+
+                def build():
+                    return seal.build_seal(fdir, req, seal_ts="2026-12-22T09:00:00Z", commit_id="0" * 40)
+
+                doc = build()
+                first, second = doc["row"][:2]
+                path = fdir / second["file"]
+                body = json.loads(path.read_bytes())
+                # Keep the other file and its distinct prediction. Make it compete for
+                # the first slot, or claim to be a companion on a different lead.
+                body["entry_id"] = second["entry_id"] = first["entry_id"]
+                if problem == "duplicate arm":
+                    body["resolution"]["lead_id"] = second["lead_id"] = first["lead_id"]
+                else:
+                    body["arm"] = second["arm"] = "NULL-0"
+                path.write_text(json.dumps(body, sort_keys=True, separators=(",", ":")), encoding="utf-8")
+                second["blake3"] = seal.b3_file(path)
+                self.assertNotEqual(first["blake3"], second["blake3"])
+                doc["root_digest"] = seal.compute_root_digest(doc["row"])
+                for rows in (doc["row"], doc["row"][::-1]):
+                    self.assertIn(problem, " ".join(seal.verify_seal(dict(doc, row=rows), fdir, req)))
+                with self.assertRaisesRegex(ValueError, problem):
+                    build()
+
     def test_unit_recompute_digests_and_root_passes(self) -> None:
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

@@ -32,6 +32,7 @@ sys.path[:0] = [str(HERE), str(ROOT / "docs/delivery/records")]
 import log as merkle_log  # noqa: E402
 import seal as fw78_seal  # noqa: E402
 import verify_index as vi  # noqa: E402
+from forecast_inventory import check_forecast_identity, index_quantities  # noqa: E402
 
 SPEC_SCHEMA = "fchem.fw78-comparison-spec.v2"
 CHECKER_VERSION = "2.1.0"
@@ -227,13 +228,13 @@ def _safe_parse_iso(ts: Any) -> tuple[str, bool]:
     return parsed[0], True
 
 
-def _nonblank(value: Any) -> bool:
-    """A registered reference must be text. JSON false and null are not references."""
-    return isinstance(value, str) and bool(value.strip())
+def _reference(value: Any) -> str:
+    """Keep a visible registration reference verbatim. Invalid values cannot be lookup keys."""
+    return value if fw78_seal.label_error(value) is None else ""
 
 
 def _field_names(value: Any) -> set[str] | None:
-    if not isinstance(value, list) or not all(_nonblank(name) for name in value):
+    if not isinstance(value, list) or not all(_reference(name) for name in value):
         return None
     return set(value)
 
@@ -388,6 +389,8 @@ def _validate_wis_grid(
     else:
         if not isinstance(raw_weights, dict):
             raise ValueError("quantile grid weights must be an object with median and pairs")
+        if raw_weights.keys() - {"median", "pairs", "denominator"}:
+            raise ValueError("unknown WIS weight field (expected median, pairs, optional denominator)")
         w_med = _parse_fraction(raw_weights.get("median"), "weights.median")
         raw_pair_w = raw_weights.get("pairs")
         if not isinstance(raw_pair_w, list) or len(raw_pair_w) != pairs:
@@ -466,6 +469,8 @@ def score_prediction_registered(prediction: dict[str, Any], registered_rule: str
             f"rule {registered_rule!r} is improper for kind {kind!r} (requires {expected_rule!r})"
         )
     if kind == "Interval":
+        if prediction.get("weights") is not None:
+            raise ValueError("IntervalWinklerScore has no prediction weights")
         return winkler_interval_score(
             _parse_fraction(prediction.get("lo"), "lo"),
             _parse_fraction(prediction.get("hi"), "hi"),
@@ -647,11 +652,11 @@ def prove_support_bound(
             )
             details.append({"detail_kind": "observation_support_nonfinite", "message": repr(observation_support)})
             return proof_out
-        if y_min is None or y_max is None or y_max < y_min or not _nonblank(supp_proof):
+        if y_min is None or y_max is None or y_max < y_min or not _reference(supp_proof):
             refusals.append(
                 make_refusal(
                     "FCHEM-CLM-BOUND-UNPROVEN",
-                    reason="restricted observation_support requires finite min <= max and a non-empty proof reference",
+                    reason="restricted observation_support requires finite min <= max and a visible unpadded proof reference",
                     remedy="prove the physical observation domain [min, max] before restricting the score-difference knots",
                     comparison_key=comparison_key,
                 )
@@ -661,6 +666,26 @@ def prove_support_bound(
         obs_bounds = (y_min, y_max)
         proof_out["observation_support_mode"] = "proved_restricted_interval"
         proof_out["observation_support_bounds"] = [_fraction_str(y_min), _fraction_str(y_max)]
+
+    # An interval registers one coverage. A weighted grid registers quantile
+    # levels and weights. Never certify a different loss by ignoring either.
+    conflict = None
+    if m_rule == "IntervalWinklerScore":
+        if design_loss_levels is not None or design_loss_weights is not None:
+            conflict = "loss_levels and loss_weights apply only to WeightedIntervalScore"
+        elif model_pred.get("weights") is not None or ref_pred.get("weights") is not None:
+            conflict = "IntervalWinklerScore has no prediction weights"
+    elif m_rule == "WeightedIntervalScore" and design_loss_level is not None:
+        conflict = "loss_level applies only to IntervalWinklerScore"
+    if conflict:
+        refusals.append(make_refusal(
+            "FCHEM-GYM-SCORE-REPRESENTATION",
+            reason=conflict,
+            remedy="register one interval level or a common weighted grid on both arms",
+            comparison_key=comparison_key,
+        ))
+        details.append({"detail_kind": "incompatible_loss_fields", "message": conflict})
+        return proof_out
 
     # Build exact knot set and verify representation compatibility.
     raw_knots: set[Fraction] = set()
@@ -866,6 +891,19 @@ def prove_support_bound(
 # ---------------------------------------------------------------------------
 
 
+def _synthetic_witness(witness: Any) -> bool:
+    """Recognize explicit demonstration metadata even if the flag has been cleared."""
+    if not isinstance(witness, dict):
+        return False
+    ref = witness.get("evidence_ref")
+    kind = witness.get("witness_kind")
+    return (
+        witness.get("synthetic") is True
+        or (isinstance(ref, str) and ref.strip().casefold().startswith("synthetic:"))
+        or (isinstance(kind, str) and kind.strip().casefold() in ("synthetic_time_anchor", "synthetic_blinded_archive_escrow"))
+    )
+
+
 def validate_witness_record(
     witness: Any,
     *,
@@ -897,23 +935,23 @@ def validate_witness_record(
         details.append({"detail_kind": f"forged_or_missing_{kind_label}", "message": f"type={type(witness).__name__}"})
         return False, refusals, details
 
-    for req_key in ("witness_kind", "custodian_id", "evidence_ref", "commitment_digest"):
-        val = witness.get(req_key)
-        if not isinstance(val, str) or not val.strip():
+    for req_key in ("witness_kind", "custodian_id", "evidence_ref"):
+        problem = fw78_seal.label_error(witness.get(req_key))
+        if problem:
             refusals.append(
                 make_refusal(
                     "FCHEM-CLM-NO-TIME-WITNESS",
-                    reason=f"{kind_label} is missing required non-empty field {req_key!r}",
+                    reason=f"{kind_label}.{req_key} must be visible, unpadded text ({problem})",
                     remedy=f"populate {kind_label}.{req_key} from a qualifying witness artifact",
                     comparison_key=comparison_key,
                     urgency=urgency,
                     category=category,
                 )
             )
-            details.append({"detail_kind": f"incomplete_{kind_label}", "message": f"missing {req_key}"})
+            details.append({"detail_kind": f"incomplete_{kind_label}", "message": f"{req_key}: {problem}"})
 
-    digest = str(witness.get("commitment_digest", ""))
-    if digest and not B3_DIGEST_RE.match(digest):
+    digest = witness.get("commitment_digest")
+    if not isinstance(digest, str) or not B3_DIGEST_RE.fullmatch(digest):
         refusals.append(
             make_refusal(
                 "FCHEM-CLM-NO-TIME-WITNESS",
@@ -924,7 +962,7 @@ def validate_witness_record(
                 category=category,
             )
         )
-        details.append({"detail_kind": f"invalid_{kind_label}_digest", "message": digest})
+        details.append({"detail_kind": f"invalid_{kind_label}_digest", "message": repr(digest)})
 
     syn = witness.get("synthetic")
     if not isinstance(syn, bool):
@@ -939,11 +977,11 @@ def validate_witness_record(
             )
         )
         details.append({"detail_kind": f"missing_{kind_label}_synthetic_flag", "message": repr(syn)})
-    elif syn != expected_synthetic:
+    elif syn != expected_synthetic or (not expected_synthetic and _synthetic_witness(witness)):
         refusals.append(
             make_refusal(
-                "FCHEM-CLM-NO-TIME-WITNESS",
-                reason=f"{kind_label}.synthetic={syn} contradicts design synthetic modality ({expected_synthetic})",
+                "FCHEM-CLM-SYNTHETIC-PROVENANCE",
+                reason=f"{kind_label} provenance contradicts the declared evidence modality",
                 remedy="keep synthetic witness evidence explicitly labelled synthetic and never offer it as a real witness",
                 comparison_key=comparison_key,
                 urgency=urgency,
@@ -951,7 +989,7 @@ def validate_witness_record(
             )
         )
         details.append(
-            {"detail_kind": f"mismatched_{kind_label}_synthetic_flag", "message": f"witness={syn} != design={expected_synthetic}"}
+            {"detail_kind": f"mismatched_{kind_label}_synthetic_flag", "message": "check flag, witness kind and evidence reference"}
         )
 
     sealed_parsed = _parse_utc_interval(sealed_at) if sealed_at else None
@@ -1104,11 +1142,11 @@ def validate_frozen_roster(
 
     # 1. Explicit non-empty authorization.
     auth = design.get("authorization")
-    if not isinstance(auth, dict) or not all(_nonblank(auth.get(key)) for key in ("scope", "registration_id")):
+    if not isinstance(auth, dict) or any(fw78_seal.label_error(auth.get(key)) for key in ("scope", "registration_id")):
         refusals.append(
             make_refusal(
                 "FCHEM-GYM-DESIGN-INELIGIBLE",
-                reason="absent or empty comparison authorization (requires non-empty scope and registration_id)",
+                reason="comparison authorization requires visible, unpadded scope and registration_id",
                 remedy="freeze an explicit authorization block naming scope and prospective registration_id before evaluation",
                 comparison_key=comparison_key,
             )
@@ -1136,7 +1174,7 @@ def validate_frozen_roster(
         return None, refusals, details
 
     # Verify frozen roster digest.
-    declared_digest = str(design.get("roster_digest", "")).strip()
+    declared_digest = design.get("roster_digest")
     actual_digest = compute_roster_digest(roster)
     if not declared_digest or declared_digest != actual_digest:
         refusals.append(
@@ -1150,7 +1188,7 @@ def validate_frozen_roster(
         details.append({"detail_kind": "roster_digest_mismatch", "message": f"{declared_digest!r} != {actual_digest!r}"})
 
     # Verify group completion rule.
-    completion_rule = str(roster.get("group_completion_rule", "")).strip()
+    completion_rule = _reference(roster.get("group_completion_rule"))
     if completion_rule not in ALLOWED_GROUP_COMPLETION_RULES:
         refusals.append(
             make_refusal(
@@ -1203,23 +1241,23 @@ def validate_frozen_roster(
             )
             details.append({"detail_kind": "malformed_group_entry", "message": repr(gid)})
             continue
-        if gid != gid.strip():
+        if not _reference(gid):
             refusals.append(
                 make_refusal(
                     "FCHEM-ID-SOURCE-AMBIGUOUS",
-                    reason=f"group ID {gid!r} has leading or trailing whitespace",
+                    reason=f"group ID {gid!r} must be visible and unpadded",
                     remedy="register exact unpadded dependence group IDs in roster.groups",
                     comparison_key=comparison_key,
                 )
             )
-            details.append({"detail_kind": "padded_group_id", "message": repr(gid)})
+            details.append({"detail_kind": "invalid_or_padded_group_id", "message": repr(gid)})
             continue
-        src = str(gmeta.get("source_cluster_id", "")).strip()
+        src = _reference(gmeta.get("source_cluster_id"))
         if not src:
             refusals.append(
                 make_refusal(
                     "FCHEM-ID-SOURCE-AMBIGUOUS",
-                    reason=f"group {gid!r} is missing source_cluster_id",
+                    reason=f"group {gid!r} requires a visible unpadded source_cluster_id",
                     remedy="bind each dependence group to a unique physical source_cluster_id",
                     comparison_key=comparison_key,
                 )
@@ -1250,11 +1288,25 @@ def validate_frozen_roster(
             )
             details.append({"detail_kind": "invalid_group_weight", "message": f"{gid}: {gmeta.get('weight')!r}"})
             continue
+        event_list = gmeta.get("expected_events", [])
+        expected = _field_names(event_list)
+        rank = gmeta.get("release_order_rank", 0)
+        if expected is None or len(expected) != len(event_list) or type(rank) is not int:
+            refusals.append(
+                make_refusal(
+                    "FCHEM-GYM-DESIGN-INELIGIBLE",
+                    reason=f"group {gid!r} has malformed expected_events or release_order_rank",
+                    remedy="register distinct visible event IDs in a list and a whole-number release rank",
+                    comparison_key=comparison_key,
+                )
+            )
+            details.append({"detail_kind": "invalid_group_schedule", "message": gid})
+            continue
         group_info[gid] = {
             "source_cluster_id": src,
-            "release_order_rank": int(gmeta.get("release_order_rank", 0)),
+            "release_order_rank": rank,
             "weight": w_val,
-            "expected_events": list(gmeta.get("expected_events") or ()),
+            "expected_events": sorted(expected),
             "specimens": [],
         }
 
@@ -1274,20 +1326,20 @@ def validate_frozen_roster(
             )
             details.append({"detail_kind": "malformed_specimen_entry", "message": repr(sid)})
             continue
-        if sid != sid.strip():
+        if not _reference(sid):
             refusals.append(
                 make_refusal(
                     "FCHEM-ID-SOURCE-AMBIGUOUS",
-                    reason=f"canonical specimen ID {sid!r} has leading or trailing whitespace",
+                    reason=f"canonical specimen ID {sid!r} must be visible and unpadded",
                     remedy="register exact unpadded canonical specimen IDs in roster.specimens",
                     comparison_key=comparison_key,
                 )
             )
-            details.append({"detail_kind": "padded_specimen_id", "message": repr(sid)})
+            details.append({"detail_kind": "invalid_or_padded_specimen_id", "message": repr(sid)})
             continue
-        gid = str(smeta.get("dependence_group_id", "")).strip()
-        src = str(smeta.get("source_cluster_id", "")).strip()
-        role = str(smeta.get("role", "")).strip()
+        gid = _reference(smeta.get("dependence_group_id"))
+        src = _reference(smeta.get("source_cluster_id"))
+        role = _reference(smeta.get("role"))
         if role == "foil":
             refusals.append(
                 make_refusal(
@@ -1333,29 +1385,28 @@ def validate_frozen_roster(
             details.append({"detail_kind": "specimen_source_mismatch", "message": f"{sid}: {src} != {group_info[gid]['source_cluster_id']}"})
             continue
 
-        allowed_revs = smeta.get("allowed_revisions")
-        rev_set = set(str(r) for r in allowed_revs) if isinstance(allowed_revs, list) and allowed_revs else None
+        rev_set = _field_names(smeta.get("allowed_revisions", []))
+        aliases = _field_names(smeta.get("aliases", []))
+        if rev_set is None or aliases is None:
+            refusals.append(
+                make_refusal(
+                    "FCHEM-ID-SOURCE-AMBIGUOUS",
+                    reason=f"specimen {sid!r} has malformed aliases or allowed_revisions",
+                    remedy="register aliases and revisions as lists of visible, unpadded identifiers",
+                    comparison_key=comparison_key,
+                )
+            )
+            details.append({"detail_kind": "invalid_specimen_references", "message": sid})
+            continue
         specimen_info[sid] = {
             "dependence_group_id": gid,
             "source_cluster_id": src,
             "role": role,
-            "allowed_revisions": rev_set,
+            "allowed_revisions": rev_set or None,
         }
         group_info[gid]["specimens"].append(sid)
 
-        for alias in smeta.get("aliases") or ():
-            if not isinstance(alias, str) or not alias.strip() or alias != alias.strip():
-                refusals.append(
-                    make_refusal(
-                        "FCHEM-ID-SOURCE-AMBIGUOUS",
-                        reason=f"specimen {sid!r} alias {alias!r} must be a non-empty unpadded string",
-                        remedy="register exact non-empty unpadded specimen aliases",
-                        comparison_key=comparison_key,
-                    )
-                )
-                details.append({"detail_kind": "invalid_or_padded_specimen_alias", "message": f"{sid}: {alias!r}"})
-                continue
-            a = alias
+        for a in sorted(aliases):
             if a in canonical_ids and a != sid:
                 refusals.append(
                     make_refusal(
@@ -1396,11 +1447,11 @@ def validate_frozen_roster(
             details.append({"detail_kind": "malformed_events_map", "message": type(events_raw).__name__})
         else:
             for eid, emeta in events_raw.items():
-                if not isinstance(eid, str) or not eid.strip() or eid != eid.strip():
+                if not _reference(eid):
                     refusals.append(
                         make_refusal(
                             "FCHEM-ID-SOURCE-AMBIGUOUS",
-                            reason=f"event ID {eid!r} must be a non-empty unpadded string",
+                            reason=f"event ID {eid!r} must be a visible unpadded string",
                             remedy="register exact non-empty unpadded event IDs in roster.events",
                             comparison_key=comparison_key,
                         )
@@ -1419,22 +1470,22 @@ def validate_frozen_roster(
                     details.append({"detail_kind": "malformed_event_entry", "message": repr(eid)})
                     continue
                 raw_esid = emeta.get("specimen_id")
-                if isinstance(raw_esid, str) and raw_esid != raw_esid.strip():
+                if not _reference(raw_esid):
                     refusals.append(
                         make_refusal(
                             "FCHEM-ID-SOURCE-AMBIGUOUS",
-                            reason=f"event {eid!r} specimen_id {raw_esid!r} has leading or trailing whitespace",
+                            reason=f"event {eid!r} specimen_id {raw_esid!r} must be visible and unpadded",
                             remedy="reference exact unpadded specimen IDs in roster.events",
                             comparison_key=comparison_key,
                         )
                     )
-                    details.append({"detail_kind": "padded_event_specimen_id", "message": f"{eid}: {raw_esid!r}"})
+                    details.append({"detail_kind": "invalid_or_padded_event_specimen_id", "message": f"{eid}: {raw_esid!r}"})
                     continue
-                esid = str(raw_esid if raw_esid is not None else "").strip()
+                esid = raw_esid
                 esid = alias_to_specimen.get(esid, esid)
-                egid = str(emeta.get("dependence_group_id", "")).strip()
-                esrc = str(emeta.get("source_cluster_id", "")).strip()
-                erole = str(emeta.get("role", "")).strip()
+                egid = _reference(emeta.get("dependence_group_id"))
+                esrc = _reference(emeta.get("source_cluster_id"))
+                erole = _reference(emeta.get("role"))
                 srec = specimen_info.get(esid)
                 if srec is None or egid != srec["dependence_group_id"] or esrc != srec["source_cluster_id"] or erole != srec["role"]:
                     refusals.append(
@@ -1454,8 +1505,24 @@ def validate_frozen_roster(
                     "role": erole,
                 }
 
+    # Completeness is a property of the frozen schedule, including groups not yet observed.
+    # Allow optional extra readings but never an empty requirement or a cross-group reference.
+    if completion_rule == "all_expected_events":
+        for gid, group in group_info.items():
+            required = group["expected_events"]
+            if not required or any(event_info.get(eid, {}).get("dependence_group_id") != gid for eid in required):
+                refusals.append(
+                    make_refusal(
+                        "FCHEM-GYM-DESIGN-INELIGIBLE",
+                        reason=f"group {gid!r} needs a nonempty list of its own registered events",
+                        remedy="bind each required event to its group in roster.events before scoring",
+                        comparison_key=comparison_key,
+                    )
+                )
+                details.append({"detail_kind": "invalid_required_events", "message": gid})
+
     # Optional source_aliases mapping (source_alias -> source_cluster_id).
-    src_aliases_raw = roster.get("source_aliases") or {}
+    src_aliases_raw = roster.get("source_aliases", {})
     source_alias_to_cluster: dict[str, str] = {}
     if not isinstance(src_aliases_raw, dict):
         refusals.append(
@@ -1469,19 +1536,18 @@ def validate_frozen_roster(
         details.append({"detail_kind": "malformed_source_aliases", "message": type(src_aliases_raw).__name__})
     else:
         for sa, sc in src_aliases_raw.items():
-            sc_str = str(sc).strip()
-            if sc_str not in source_to_group:
+            if not _reference(sa) or _reference(sc) not in source_to_group:
                 refusals.append(
                     make_refusal(
                         "FCHEM-ID-SOURCE-AMBIGUOUS",
-                        reason=f"source_alias {sa!r} points to unregistered source_cluster_id {sc_str!r}",
+                        reason=f"invalid source alias or cluster reference {sa!r} -> {sc!r}",
                         remedy="map every source_alias to a registered source_cluster_id",
                         comparison_key=comparison_key,
                     )
                 )
-                details.append({"detail_kind": "dangling_source_alias", "message": f"{sa} -> {sc_str}"})
+                details.append({"detail_kind": "dangling_source_alias", "message": f"{sa} -> {sc}"})
                 continue
-            source_alias_to_cluster[str(sa)] = sc_str
+            source_alias_to_cluster[sa] = sc
 
     events_by_specimen: dict[str, list[str]] = defaultdict(list)
     for eid, erec in event_info.items():
@@ -1657,6 +1723,34 @@ def attainable_e_ceilings(
     }
 
 
+def _held_requests(
+    requests: dict[str, Any], entries: list[dict[str, Any]], rows: list[dict[str, Any]],
+) -> dict[str, dict[str, Any]]:
+    """FW-78.11 describes the historical, pre-access, no-return design (ADR-129).
+
+    A later reply can leave the original seal valid. It cannot make the
+    all-queued statement on that register true. Check every request row
+    before indexing so a later QUEUED line cannot erase a response.
+    """
+    for row in rows:
+        if row["status"] != "pre-access" or row["excluded_from_sealed_scoring"]:
+            raise ValueError(f"historical register excludes post-access forecasts for {row['lead_id']}")
+    leads = {e["lead_id"] for e in entries} | {r["lead_id"] for r in rows}
+    held = {}
+    for request in requests.get("request", []):
+        lead = request["lead_id"]
+        if lead not in leads:
+            continue
+        if request["status"] != "QUEUED" or any(
+            request.get(field, "") != "" for field in ("sent_on", "reply_received_on", "replied_on")
+        ):
+            raise ValueError(f"historical register requires a queued, unsent request with no reply for {lead}")
+        held[lead] = request
+    if missing := leads.difference(held):
+        raise ValueError(f"historical register has no request for {sorted(missing)}")
+    return held
+
+
 def build_comparison_register(
     *,
     inventory_path: Path = DEFAULT_INVENTORY_PATH,
@@ -1677,10 +1771,11 @@ def build_comparison_register(
         raise ValueError("immutable commitments verification failed: " + "; ".join(base["errors"]))
 
     cat = load_refusal_catalogue()
-    inv_entries = base["inventory"]["entry"]
+    by_id = index_quantities(base["inventory"])
+    inv_entries = list(by_id.values())
     leads_meta = base["inventory"]["leads"]
     seal_rows = base["seal"]["row"]
-    req_by_lead = {r["lead_id"]: r for r in base["requests"].get("request", [])}
+    req_by_lead = _held_requests(base["requests"], inv_entries, seal_rows)
 
     bodies_by_entry: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
     digest_by_file: dict[str, str] = {r["file"]: r["blake3"] for r in seal_rows}
@@ -1692,6 +1787,7 @@ def build_comparison_register(
             body = json.loads(fp.read_bytes().decode("utf-8"))
         except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise ValueError(f"failed to parse sealed forecast body {r['file']}: {exc}") from exc
+        check_forecast_identity(body, by_id)
         bodies_by_entry[body["entry_id"]][body["arm"]] = body
         file_by_entry_arm[(body["entry_id"], body["arm"])] = r["file"]
 
@@ -1730,7 +1826,7 @@ def build_comparison_register(
             coverage_kind = "partial_arms"
             counts["partial_arm_quantities"] += 1
 
-        req = req_by_lead.get(lead_id, {})
+        req = req_by_lead[lead_id]
         excl_refusal = None
         excl_detail = None
         if coverage_kind == "baseline_pair_only":
@@ -1780,7 +1876,9 @@ def build_comparison_register(
         }
         quantity_rows.append(q_row)
 
-        if not has_model:
+        # Only a complete triple can offer both comparisons. The exclusion
+        # above is the result for a partial entry, even if the model exists.
+        if coverage_kind != "triple":
             continue
 
         model_body = arms["model"]
@@ -2126,7 +2224,7 @@ def evaluate_registered_comparison(
     """
     refusals: list[dict[str, Any]] = []
     eligibility_details: list[dict[str, str]] = []
-    cid = design.get("comparison_id") if _nonblank(design.get("comparison_id")) else "unknown"
+    cid = _reference(design.get("comparison_id")) or "unknown"
     model_pred = design.get("model_prediction")
     ref_pred = design.get("reference_prediction")
     m_rule = str(design.get("model_scoring_rule", ""))
@@ -2134,6 +2232,9 @@ def evaluate_registered_comparison(
     target_class = design.get("target_class")
 
     # Modality & synthetic status (never inferred from user booleans alone).
+    auth = design.get("authorization")
+    scope = auth.get("scope") if isinstance(auth, dict) else None
+    demo_only = isinstance(scope, str) and scope.strip().casefold() == "synthetic_demonstration_only"
     evidence_basis = str(design.get("evidence_basis", "unknown"))
     modality_info = ALLOWED_EVIDENCE_MODALITIES.get(evidence_basis)
     if modality_info is None:
@@ -2149,25 +2250,31 @@ def evaluate_registered_comparison(
         )
         eligibility_details.append({"detail_kind": "unqualified_evidence_basis", "message": evidence_basis})
     else:
-        chronology_mode, modality_synthetic = modality_info
-        is_synthetic = modality_synthetic or bool(design.get("is_synthetic", False))
-        if modality_synthetic and design.get("is_synthetic") is False:
+        chronology_mode, is_synthetic = modality_info
+        declared = design.get("is_synthetic", is_synthetic)
+        if declared is not is_synthetic or (demo_only and not is_synthetic):
             refusals.append(
                 make_refusal(
                     "FCHEM-CLM-SYNTHETIC-PROVENANCE",
-                    reason="synthetic evidence modality cannot set is_synthetic=false",
-                    remedy="keep synthetic demonstrations explicitly labelled synthetic",
+                    reason="evidence_basis conflicts with the boolean is_synthetic flag or the authorized scope",
+                    remedy="use the registered evidence modality and keep demonstration-only scope synthetic",
                     comparison_key=cid,
                 )
             )
             eligibility_details.append({"detail_kind": "synthetic_flag_contradiction", "message": evidence_basis})
 
+    # Report the strictest provenance seen, even on refused evidence. It cannot change
+    # the modality against which this or any subsequent witness is checked.
+    report_synthetic = (
+        is_synthetic or demo_only or design.get("is_synthetic") is True or _synthetic_witness(design.get("seal_witness"))
+    )
+
     # 1. Design-level arm, lineage, target, and parameter checks.
     # Missing fields on both sides must not count as a successful match.
     required_fields = _field_names(design.get("required_conditioning_fields", []))
     ebh_family_size = design.get("ebh_family_size", 1)
-    invalid = [key for key in ("comparison_id", "method_key", "protocol_id") if not _nonblank(design.get(key))]
-    if "pressure_band" in design and not _nonblank(design["pressure_band"]):
+    invalid = [key for key in ("comparison_id", "method_key", "protocol_id") if not _reference(design.get(key))]
+    if "pressure_band" in design and not _reference(design["pressure_band"]):
         invalid.append("pressure_band")
     if required_fields is None:
         invalid.append("required_conditioning_fields")
@@ -2434,12 +2541,12 @@ def evaluate_registered_comparison(
         )
 
     def _obs_sort_key(o: dict[str, Any]) -> tuple[str, str, str, str, str, str]:
-        raw_sid = str(o.get("specimen_id", "") or "").strip()
+        raw_sid = _reference(o.get("specimen_id"))
         canon_sid = resolved_roster["alias_to_specimen"].get(raw_sid, raw_sid) if resolved_roster else raw_sid
         return (
-            str(o.get("dependence_group_id", "") or "").strip(),
+            _reference(o.get("dependence_group_id")),
             canon_sid,
-            str(o.get("event_id", "") or "").strip(),
+            _reference(o.get("event_id")),
             str(o.get("value", "")),
             str(o.get("acquisition_ts", "")),
             str(o.get("receipt_ts", "")),
@@ -2586,7 +2693,10 @@ def evaluate_registered_comparison(
 
         # Retain the original value in descriptive summaries. Only the eligibility
         # check folds internal whitespace, never the exact arm/observation unit match.
-        if y_val is not None and y_val < 0 and obs_unit and " ".join(obs_unit.split()) in NONNEGATIVE_OBSERVATION_UNITS:
+        # The Kelvin sign is canonically equivalent to K. Normalize only
+        # the sign check, preserving the declared unit for exact matching.
+        sign_unit = " ".join(obs_unit.split()).replace("\u212a", "K") if obs_unit else ""
+        if y_val is not None and y_val < 0 and sign_unit in NONNEGATIVE_OBSERVATION_UNITS:
             o_refusals.append(
                 make_refusal(
                     "FCHEM-GYM-SCORING-TARGET",
@@ -2682,8 +2792,10 @@ def evaluate_registered_comparison(
                         )
                 elif chronology_mode == "blinded_archive":
                     if not _bounds_strictly_after(acq_bounds, effective_seal_bounds):
+                        archive = obs.get("blinded_archive_witness")
+                        report_synthetic |= _synthetic_witness(archive)
                         _, baw_refs, baw_dets = validate_witness_record(
-                            obs.get("blinded_archive_witness"),
+                            archive,
                             expected_synthetic=is_synthetic,
                             kind_label="blinded_archive_witness",
                             sealed_at=sealed_at,
@@ -2713,34 +2825,34 @@ def evaluate_registered_comparison(
         # Frozen joint roster resolution (specimen, alias, group, source_cluster, source_alias, event, revision).
         raw_sid_in = obs.get("specimen_id")
         raw_dg_in = obs.get("dependence_group_id")
-        raw_sid = str(raw_sid_in if raw_sid_in is not None else "").strip()
-        obs_dg = str(raw_dg_in if raw_dg_in is not None else "").strip()
+        raw_sid = _reference(raw_sid_in)
+        obs_dg = _reference(raw_dg_in)
         canon_sid = raw_sid
         resolved_dg = obs_dg or "unassigned"
-        if isinstance(raw_sid_in, str) and raw_sid and raw_sid_in != raw_sid:
+        if raw_sid_in is not None and not raw_sid:
             o_refusals.append(
                 make_refusal(
                     "FCHEM-ID-SOURCE-AMBIGUOUS",
-                    reason=f"specimen_id {raw_sid_in!r} has leading or trailing whitespace",
+                    reason=f"specimen_id {raw_sid_in!r} must be visible and unpadded",
                     remedy="supply exact unpadded canonical specimen_id or registered alias",
                     comparison_key=cid,
                     urgency="blocking_before_update",
                     category="invalid_observation",
                 )
             )
-            o_details.append({"detail_kind": "padded_specimen_id", "message": repr(raw_sid_in)})
-        if isinstance(raw_dg_in, str) and obs_dg and raw_dg_in != obs_dg:
+            o_details.append({"detail_kind": "invalid_or_padded_specimen_id", "message": repr(raw_sid_in)})
+        if raw_dg_in is not None and not obs_dg:
             o_refusals.append(
                 make_refusal(
                     "FCHEM-ID-SOURCE-AMBIGUOUS",
-                    reason=f"dependence_group_id {raw_dg_in!r} has leading or trailing whitespace",
+                    reason=f"dependence_group_id {raw_dg_in!r} must be visible and unpadded",
                     remedy="supply exact unpadded dependence_group_id from the frozen roster",
                     comparison_key=cid,
                     urgency="blocking_before_update",
                     category="invalid_observation",
                 )
             )
-            o_details.append({"detail_kind": "padded_dependence_group_id", "message": repr(raw_dg_in)})
+            o_details.append({"detail_kind": "invalid_or_padded_dependence_group_id", "message": repr(raw_dg_in)})
 
         if resolved_roster is not None:
             canon_sid = resolved_roster["alias_to_specimen"].get(raw_sid, raw_sid)
@@ -2806,7 +2918,7 @@ def evaluate_registered_comparison(
                     )
 
                 obs_src = obs.get("source_cluster_id")
-                if obs_src is not None and str(obs_src).strip() != expected_src:
+                if obs_src is not None and obs_src != expected_src:
                     o_refusals.append(
                         make_refusal(
                             "FCHEM-GYM-CLUSTER-REUSE",
@@ -2820,7 +2932,7 @@ def evaluate_registered_comparison(
                     o_details.append({"detail_kind": "source_cluster_contradiction", "message": f"{canon_sid}: {obs_src} != {expected_src}"})
 
                 if "source_alias" in obs and obs["source_alias"] is not None:
-                    sa = str(obs["source_alias"]).strip()
+                    sa = _reference(obs["source_alias"])
                     mapped_src = resolved_roster["source_alias_to_cluster"].get(sa)
                     if mapped_src is None:
                         o_refusals.append(
@@ -2849,11 +2961,11 @@ def evaluate_registered_comparison(
 
                 if "event_id" in obs and obs["event_id"] is not None:
                     raw_eid = obs["event_id"]
-                    if not isinstance(raw_eid, str) or not raw_eid.strip() or raw_eid != raw_eid.strip():
+                    if not _reference(raw_eid):
                         o_refusals.append(
                             make_refusal(
                                 "FCHEM-ID-SOURCE-AMBIGUOUS",
-                                reason=f"event_id {raw_eid!r} must be a non-empty unpadded string",
+                                reason=f"event_id {raw_eid!r} must be a visible unpadded string",
                                 remedy="supply a registered unpadded event_id from roster.events",
                                 comparison_key=cid,
                                 urgency="blocking_before_update",
@@ -2908,13 +3020,14 @@ def evaluate_registered_comparison(
                             {"detail_kind": "ambiguous_omitted_event_id", "message": f"{canon_sid}: {list(reg_events)}"}
                         )
 
-                if "revision" in obs and obs["revision"] is not None and srec["allowed_revisions"] is not None:
-                    rev_val = str(obs["revision"]).strip()
-                    if rev_val not in srec["allowed_revisions"]:
+                if "revision" in obs and obs["revision"] is not None:
+                    rev_val = obs["revision"]
+                    allowed = srec["allowed_revisions"]
+                    if not _reference(rev_val) or (allowed is not None and rev_val not in allowed):
                         o_refusals.append(
                             make_refusal(
                                 "FCHEM-ID-HISTORY-MISMATCH",
-                                reason=f"specimen {canon_sid!r} revision {rev_val!r} is outside allowed_revisions {sorted(srec['allowed_revisions'])}",
+                                reason=f"specimen {canon_sid!r} has an invalid or unregistered revision {rev_val!r}",
                                 remedy="use a registered specimen revision",
                                 comparison_key=cid,
                                 urgency="blocking_before_update",
@@ -2925,7 +3038,7 @@ def evaluate_registered_comparison(
 
         # Conflicting repeated results check on the same (canonical_specimen, event_id).
         if y_val is not None and canon_sid:
-            ev_tag = str(obs.get("event_id", "") or "").strip()
+            ev_tag = _reference(obs.get("event_id"))
             ev_key = (canon_sid, ev_tag)
             seen_events_by_specimen[canon_sid][ev_tag].add(y_val)
             if ev_key in seen_values_by_spec_event and seen_values_by_spec_event[ev_key] != y_val:
@@ -2973,7 +3086,7 @@ def evaluate_registered_comparison(
                 {
                     **obs,
                     "_canonical_specimen_id": canon_sid,
-                    "_event_key": str(obs.get("event_id", "") or "").strip(),
+                    "_event_key": _reference(obs.get("event_id")),
                     "_value_frac": y_val,
                 }
             )
@@ -3178,10 +3291,10 @@ def evaluate_registered_comparison(
         "design_valid": design_valid,
         "eligible_for_sequential": eligible,
         "no_data_yet": design_valid and len(observations) == 0,
-        "synthetic_demonstration": is_synthetic,
+        "synthetic_demonstration": report_synthetic,
         "authority_ceiling": (
             "Synthetic demonstration only — zero admitted or measured claims"
-            if is_synthetic
+            if report_synthetic
             else "Estimated, sealed-scored (unwitnessed)"
         ),
         "raw_observation_count": len(observations),
@@ -3266,18 +3379,21 @@ def _spec_errors(raw: bytes, reg: dict[str, Any]) -> list[str]:
     return errors
 
 
-def _read_checked_spec(spec_path: Path) -> tuple[list[str], dict[str, Any], bytes | None]:
-    reg = build_comparison_register()
+def _read_checked_spec(spec_path: Path, reg: dict[str, Any]) -> tuple[list[str], bytes | None]:
     try:
         raw = spec_path.read_bytes()
     except OSError as exc:
-        return [f"cannot read comparison spec: {exc}"], reg, None
-    return _spec_errors(raw, reg), reg, raw
+        return [f"cannot read comparison spec: {exc}"], None
+    return _spec_errors(raw, reg), raw
 
 
 def verify_spec_file(spec_path: Path = DEFAULT_SPEC_PATH) -> tuple[bool, list[str], dict[str, Any]]:
     """Check every recorded decision against the register and the §29.6 catalogue."""
-    errors, reg, _ = _read_checked_spec(spec_path)
+    try:
+        reg = build_comparison_register()
+    except (OSError, ValueError) as exc:
+        return False, [str(exc)], {}
+    errors, _ = _read_checked_spec(spec_path, reg)
     return not errors, errors, reg
 
 
@@ -3613,8 +3729,16 @@ def main(argv: list[str] | None = None) -> int:
     rev = _git_rev()
     cat = load_refusal_catalogue()
 
-    if args.cmd == "generate":
+    try:
         reg = build_comparison_register()
+    except (OSError, ValueError) as exc:
+        if args.cmd == "check" and args.json:
+            print(json.dumps({"ok": False, "errors": [str(exc)], "register": None}, sort_keys=True))
+        else:
+            print(f"FW-78.11: {exc}", file=sys.stderr)
+        return 1
+
+    if args.cmd == "generate":
         args.out.write_text(render_spec_toml(reg), encoding="utf-8")
         spec_b3 = vi.b3_file(args.out)
         if args.log is not None:
@@ -3641,7 +3765,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {args.out} ({spec_b3})")
         return 0
 
-    errors, reg, spec_bytes = _read_checked_spec(args.spec)
+    errors, spec_bytes = _read_checked_spec(args.spec, reg)
     ok = not errors
     elapsed = max(1, round(1000 * (time.monotonic() - t0)))
     log_cases: list[dict[str, Any]] = [

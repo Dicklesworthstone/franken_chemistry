@@ -23,7 +23,6 @@ import datetime as dt
 import glob
 import json
 import os
-import re
 import subprocess
 import sys
 import tempfile
@@ -35,84 +34,19 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from seal import validate_unit_label  # noqa: E402
+from forecast_inventory import VALID_TARGET_CLASSES, method_key_has_axis  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 INVENTORY_PATH = Path(__file__).resolve().parent / "inventory.toml"
 LOG_PATH = Path(__file__).resolve().parent / "log.jsonl"
 
 EXPECTED_LEADS = ("palle-2023", "serrano-2021", "vevere-2025")
-VALID_TARGET_CLASSES = frozenset({"IndependentEndpoint", "IndirectUnderModel"})
 VALID_MODEL_KINDS = frozenset(
     {"staged_kernel", "research_script", "null_0_lookup", "null_1_additive", "none"}
 )
 VALID_EXPOSURE_CLASSES = frozenset(
     {"none", "article_metadata_only", "synthetic_fixture_and_article_metadata", "corpus_or_pack"}
 )
-# Explicit method-axis tokens permitted in method_key (mirrors §8 / property_keys.toml / BD-561).
-RECOGNIZED_METHOD_AXES = frozenset(
-    {
-        "dsc",
-        "dma",
-        "tma",
-        "ftir",
-        "solvent_extraction",
-        "swelling",
-        "flory_rehner",
-        "gravimetric",
-        "astm_d1621",
-        "iso815_1",
-        "iso7214",
-        "iso1856",
-        "astm_d3574_d",
-        "iso8301",
-        "sem",
-        "heat_flux",
-        "kd2pro",
-        "tps",
-        "reactivity",
-        "thermocouple",
-        "rheometer",
-        "uniaxial_foam",
-        "substrate_pull",
-    }
-)
-# Bare / method-stripped keys that MUST be rejected even if non-empty.
-FORBIDDEN_BARE_KEYS = frozenset(
-    {
-        "tg",
-        "glass_transition_temperature",
-        "e_prime",
-        "storage_modulus",
-        "loss_modulus",
-        "loss_tangent",
-        "tan_delta",
-        "sol_fraction",
-        "crosslink_density",
-        "crosslink_density_effective",
-        "nu_e",
-        "ftir",
-        "density",
-        "bulk_density",
-        "compressive_stress",
-        "compressive_modulus",
-        "compression",
-        "cell_size",
-        "latent_heat_fusion",
-        "enthalpy",
-        "melting_onset_temperature",
-        "melting_point",
-        "thermal_conductivity",
-        "effective_k",
-        "k",
-        "start_time",
-        "rise_time",
-        "max_exotherm_temp",
-        "viscosity",
-        "tensile_strength",
-        "adhesion_strength",
-    }
-)
-SNAKE_CASE_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 REQUIRED_EXPOSURE_FIELDS = (
     "class",
     "in_fw50_pack",
@@ -143,44 +77,6 @@ def git_rev() -> str:
     return subprocess.check_output(
         ["git", "-C", str(REPO_ROOT), "rev-parse", "HEAD"], text=True
     ).strip()
-
-
-def method_key_has_axis(method_key: str, declared_axis: str | None = None) -> tuple[bool, str]:
-    """Check that method_key is valid snake_case and embeds a recognized method axis."""
-    if not isinstance(method_key, str) or not method_key.strip():
-        return False, "method_key is missing or blank"
-    if method_key.startswith("fchem_") or method_key.startswith("varnish_"):
-        return False, f"method_key '{method_key}' uses forbidden prefix (§8.1)"
-    if not SNAKE_CASE_RE.match(method_key):
-        return False, f"method_key '{method_key}' must be snake_case"
-    if method_key in FORBIDDEN_BARE_KEYS:
-        return False, f"method_key '{method_key}' lacks a method axis (bare property key)"
-
-    matched_axes = [
-        ax
-        for ax in RECOGNIZED_METHOD_AXES
-        if method_key == ax
-        or method_key.endswith("_" + ax)
-        or ("_" + ax + "_") in method_key
-        or method_key.startswith(ax + "_")
-    ]
-    if not matched_axes:
-        return (
-            False,
-            f"method_key '{method_key}' does not embed any recognized method axis",
-        )
-    # Reject a key consisting ONLY of a method axis with no quantity name.
-    if method_key in RECOGNIZED_METHOD_AXES:
-        return False, f"method_key '{method_key}' names only a method axis without a quantity"
-    if declared_axis is not None:
-        if declared_axis not in RECOGNIZED_METHOD_AXES:
-            return False, f"declared method_axis '{declared_axis}' is not recognized"
-        if declared_axis not in matched_axes:
-            return (
-                False,
-                f"method_key '{method_key}' does not embed declared method_axis '{declared_axis}'",
-            )
-    return True, ""
 
 
 def validate_inventory(doc: dict[str, Any], repo_root: Path = REPO_ROOT) -> list[str]:

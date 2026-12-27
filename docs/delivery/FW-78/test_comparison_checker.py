@@ -323,6 +323,107 @@ class TestFW7811ComparisonChecker(unittest.TestCase):
         self.assertIn("FCHEM-CLM-NO-TIME-WITNESS", [r["code"] for r in r_ba_forged["refusals"]])
         self.assertEqual(len(r_ba_forged["descriptive_scores"]), 1)
 
+    def test_witness_identity_and_digest_must_be_visible_and_complete(self) -> None:
+        for archive in (False, True):
+            if archive:
+                design = _synthetic_honest_design(evidence_basis="synthetic_blinded_archive_qualified")
+                observation = _obs(
+                    "dg-lab-1", "spec-1", "300",
+                    acquisition_ts="2023-05-01T00:00:00Z",
+                    first_access_ts="2026-12-26T12:00:00Z",
+                    receipt_ts="2026-12-26T12:05:00Z",
+                    blinded_archive_witness=cc.make_synthetic_blinded_archive_witness(),
+                )
+                witness = observation["blinded_archive_witness"]
+            else:
+                design = _synthetic_honest_design()
+                observation = _obs("dg-lab-1", "spec-1", "300")
+                witness = design["seal_witness"]
+
+            witness["custodian_id"] = "Léa γ"
+            honest = cc.evaluate_registered_comparison(design, [observation], expected_merkle_root=design["merkle_log_root"])
+            self.assertTrue(honest["eligible_for_sequential"])
+            self.assertEqual(honest["e_value_fixed_bet"], "13/12")
+            for key, value in (
+                ("witness_kind", "\u3164"),
+                ("custodian_id", "\u200b"),
+                ("custodian_id", "Léa γ\u034f"),
+                ("evidence_ref", "\x07"),
+                ("evidence_ref", witness["evidence_ref"] + "\n"),
+                ("commitment_digest", witness["commitment_digest"] + "\n"),
+            ):
+                with self.subTest(archive=archive, field=key, value=value):
+                    trial, row = copy.deepcopy((design, observation))
+                    claim = row["blinded_archive_witness"] if archive else trial["seal_witness"]
+                    claim[key] = value
+                    result = cc.evaluate_registered_comparison(trial, [row], expected_merkle_root=trial["merkle_log_root"])
+                    self.assertFalse(result["eligible_for_sequential"])
+                    self.assertIn("FCHEM-CLM-NO-TIME-WITNESS", {r["code"] for r in result["refusals"]})
+                    self.assertEqual(result["group_updates"], [])
+                    self.assertEqual((result["e_value_fixed_bet"], result["e_value_predictable"]), ("1", "1"))
+                    self.assertEqual(len(result["descriptive_scores"]), 1)
+
+    def test_demo_markers_cannot_be_relabelled_as_real_updates(self) -> None:
+        for archive in (False, True):
+            basis = "blinded_archive_qualified" if archive else "prospective_witnessed"
+            design = _synthetic_honest_design(evidence_basis=basis)
+            design["is_synthetic"] = False
+            design["authorization"]["scope"] = "comparison"
+            design["seal_witness"].update(
+                witness_kind="external_tsa_anchor",
+                evidence_ref="fixture:seal",
+                custodian_id="fixture keeper",
+                synthetic=False,
+            )
+            if archive:
+                witness = cc.make_synthetic_blinded_archive_witness()
+                witness.update(witness_kind="blinded_archive_escrow", evidence_ref="fixture:release", synthetic=False)
+                row = _obs(
+                    "dg-lab-1", "spec-1",
+                    acquisition_ts="2023-05-01T00:00:00Z",
+                    first_access_ts="2026-12-26T12:00:00Z",
+                    receipt_ts="2026-12-26T12:05:00Z",
+                    blinded_archive_witness=witness,
+                )
+            else:
+                row = _obs("dg-lab-1", "spec-1")
+
+            def check(d, obs):
+                return cc.evaluate_registered_comparison(d, [obs], expected_merkle_root=d["merkle_log_root"])
+
+            control = check(design, row)
+            self.assertTrue(control["eligible_for_sequential"])
+            self.assertFalse(control["synthetic_demonstration"])
+            self.assertEqual(control["e_value_fixed_bet"], "13/12")
+            for source, key, value in (
+                ("authorization", "scope", "synthetic_demonstration_only"),
+                ("design", "is_synthetic", True),
+                ("witness", "witness_kind", "synthetic_blinded_archive_escrow" if archive else "synthetic_time_anchor"),
+                ("witness", "evidence_ref", "synthetic://fw78-11/control"),
+                ("witness", "evidence_ref", "SynTHetic://fw78-11/control"),
+                ("witness", "synthetic", True),
+            ):
+                with self.subTest(archive=archive, source=source, key=key, value=value):
+                    trial, obs = copy.deepcopy((design, row))
+                    claim = obs["blinded_archive_witness"] if archive else trial["seal_witness"]
+                    target = {"authorization": trial["authorization"], "design": trial, "witness": claim}[source]
+                    target[key] = value
+                    result = check(trial, obs)
+                    self.assertFalse(result["eligible_for_sequential"])
+                    self.assertIn("FCHEM-CLM-SYNTHETIC-PROVENANCE", {r["code"] for r in result["refusals"]})
+                    self.assertTrue(result["synthetic_demonstration"])
+                    self.assertIn("Synthetic demonstration only", result["authority_ceiling"])
+                    self.assertEqual(result["group_updates"], [])
+                    self.assertEqual((result["e_value_fixed_bet"], result["e_value_predictable"]), ("1", "1"))
+                    self.assertEqual(len(result["descriptive_scores"]), 1)
+
+            for value in (0, 1, "false", None):
+                self.assertFalse(check(dict(design, is_synthetic=value), row)["design_valid"])
+            for key in ("scope", "registration_id"):
+                trial = copy.deepcopy(design)
+                trial["authorization"][key] = "\u3164"
+                self.assertFalse(check(trial, row)["design_valid"])
+
     def test_negative_absolute_observations_never_earn_updates(self) -> None:
         def evaluate(unit, value):
             design = _synthetic_honest_design(reversed_intervals=True)
@@ -330,7 +431,10 @@ class TestFW7811ComparisonChecker(unittest.TestCase):
             rows = [_obs(f"dg-lab-{i}", f"spec-{i}", value, unit=unit) for i in range(1, 10)]
             return cc.evaluate_registered_comparison(design, rows)
 
-        for unit in ("K", "kg/m^3", "g/cm^3", "mol/m^3", "W/(m*K)", "W/(m  K)", "W/(m\u00a0K)", "J/(kg*K)", "J/(kg K)", "s"):
+        for unit in (
+            "K", "kg/m^3", "g/cm^3", "mol/m^3", "W/(m*K)", "W/(m  K)", "W/(m\u00a0K)",
+            "J/(kg*K)", "J/(kg K)", "s", "\u212a", "W/(m*\u212a)", "J/(kg \u212a)",
+        ):
             with self.subTest(unit=unit):
                 rejected = evaluate(unit, "-105")
                 self.assertFalse(rejected["eligible_for_sequential"])
@@ -376,16 +480,42 @@ class TestFW7811ComparisonChecker(unittest.TestCase):
             self.assertEqual(result["e_value_predictable"], "1")
             self.assertIn(expected, {r["code"] for r in result["refusals"]})
 
-        # A singleton allows 16 instead of 144 only with a registered support reference.
+        # A point or interval support allows 16 instead of 144 only with a visible single-line proof reference.
         check_refused(design, "FCHEM-CLM-BOUND-UNPROVEN")
-        for value in (None, False, 123, [], {}, " "):
-            with self.subTest(proof=value):
-                support = {"min": "300", "max": "300", "proof": value}
-                check_refused(dict(design, observation_support=support), "FCHEM-CLM-BOUND-UNPROVEN")
-        design["observation_support"] = {"min": "300", "max": "300", "proof": "synthetic://singleton"}
-        control = cc.evaluate_registered_comparison(design, rows)
-        self.assertEqual(control["distinct_dependence_groups"], 9)
-        self.assertEqual(Fraction(control["e_value_fixed_bet"]), Fraction(7, 4) ** 9)
+        for lo, hi in (("300", "300"), ("298", "302")):
+            with self.subTest(bounds=(lo, hi), proof="<missing>"):
+                check_refused(dict(design, observation_support={"min": lo, "max": hi}), "FCHEM-CLM-BOUND-UNPROVEN")
+            for value in (
+                None,
+                False,
+                123,
+                [],
+                {},
+                "",
+                " ",
+                "\u200b",
+                "\u3164",
+                "synthetic://singleton\u200b",
+                " synthetic://singleton",
+                "synthetic://singleton ",
+                "synthetic://singleton\n",
+                "line 1\nline 2",
+            ):
+                with self.subTest(bounds=(lo, hi), proof=value):
+                    support = {"min": lo, "max": hi, "proof": value}
+                    check_refused(dict(design, observation_support=support), "FCHEM-CLM-BOUND-UNPROVEN")
+        for lo, hi, proof in (
+            ("298", "302", "DSC range 298-302 K (Léa γ)"),
+            ("300", "300", "synthetic://singleton"),
+        ):
+            with self.subTest(bounds=(lo, hi), proof=proof):
+                design["observation_support"] = {"min": lo, "max": hi, "proof": proof}
+                control = cc.evaluate_registered_comparison(design, rows)
+                self.assertTrue(control["design_valid"])
+                self.assertTrue(control["eligible_for_sequential"])
+                self.assertEqual(control["distinct_dependence_groups"], 9)
+                self.assertEqual(Fraction(control["e_value_fixed_bet"]), Fraction(7, 4) ** 9)
+                self.assertEqual(Fraction(control["e_value_predictable"]), Fraction(7, 4) ** 8)
 
         for key in ("scope", "registration_id"):
             for value in (None, False, {}, []):
@@ -472,10 +602,65 @@ class TestFW7811ComparisonChecker(unittest.TestCase):
             self.assertEqual(got["e_value_predictable"], r_base["e_value_predictable"])
             self.assertGreater(got["collapsed_within_group_rows"], 0)
 
+    def test_paired_loss_fields_must_belong_to_the_registered_rule(self) -> None:
+        rows = [_obs("dg-lab-1", "spec-1", "300")]
+        interval = _synthetic_honest_design(n_groups=2)
+        weights = {"median": "1/2", "pairs": ["1/20"], "denominator": "3/2"}
+        levels = ["0.05", "0.5", "0.95"]
+        grid = {"kind": "QuantileGrid", "levels": levels, "unit": "K", "weights": weights}
+        wis = dict(
+            interval, loss_level=None, loss_levels=levels, loss_weights=weights, support_bound="3",
+            model_scoring_rule="WeightedIntervalScore", reference_scoring_rule="WeightedIntervalScore",
+            model_prediction={**grid, "values": ["295", "300", "305"]},
+            reference_prediction={**grid, "values": ["290", "300", "310"]},
+        )
+        interval.update(loss_levels=None, loss_weights=None)
+        interval["model_prediction"]["weights"] = None
+        for good in (interval, wis):
+            control = cc.evaluate_registered_comparison(good, rows)
+            self.assertTrue(control["eligible_for_sequential"])
+            self.assertEqual(control["e_value_fixed_bet"], "13/12")
+
+        # With two parts median to one part interval score, a 10-unit width
+        # contributes 10/3 at the median. Omitted normalization sums the weights.
+        custom = {"median": "2", "pairs": ["1"]}
+        paired = dict(
+            wis, support_bound="30", loss_weights={**custom, "denominator": "3"},
+            model_prediction={**wis["model_prediction"], "weights": custom},
+            reference_prediction={**wis["reference_prediction"], "weights": custom},
+        )
+        control = cc.evaluate_registered_comparison(paired, rows)
+        self.assertTrue(control["eligible_for_sequential"])
+        self.assertEqual(control["e_value_fixed_bet"], "13/12")
+        described = control["descriptive_scores"][0]
+        self.assertEqual(described["model_registered_score"], "10/3")
+        self.assertEqual(described["reference_registered_score"], "20/3")
+
+        for case, design, arm in (
+            ("interval levels", dict(interval, loss_levels=levels), None),
+            ("interval weights", dict(interval, loss_weights=weights), None),
+            ("grid coverage", dict(wis, loss_level="9/10"), None),
+            ("weighted model", interval, "model"),
+            ("weighted reference", interval, "reference"),
+        ):
+            with self.subTest(case=case):
+                bad = copy.deepcopy(design)
+                if arm:
+                    bad[f"{arm}_prediction"]["weights"] = weights
+                result = cc.evaluate_registered_comparison(bad, rows)
+                self.assertFalse(result["design_valid"])
+                self.assertFalse(result["eligible_for_sequential"])
+                self.assertIn("FCHEM-GYM-SCORE-REPRESENTATION", {r["code"] for r in result["refusals"]})
+                self.assertEqual(result["group_updates"], [])
+                self.assertEqual((result["e_value_fixed_bet"], result["e_value_predictable"]), ("1", "1"))
+                described = result["descriptive_scores"][0]
+                for side in ("model", "reference"):
+                    self.assertEqual(f"{side}_registered_score" in described, side != arm)
+
     def test_malformed_score_inputs_refuse_without_losing_valid_descriptions(self) -> None:
         rows = [_obs("dg-lab-1", "spec-1", "300")]
 
-        def refused(design, code="FCHEM-GYM-SCORE-REPRESENTATION"):
+        def refused(design, code="FCHEM-GYM-SCORE-REPRESENTATION", *, has_scores=True):
             result = cc.evaluate_registered_comparison(design, rows)
             self.assertFalse(result["design_valid"])
             self.assertFalse(result["eligible_for_sequential"])
@@ -484,6 +669,9 @@ class TestFW7811ComparisonChecker(unittest.TestCase):
             self.assertEqual(result["distinct_dependence_groups"], 0)
             self.assertEqual(result["group_updates"], [])
             self.assertEqual((result["e_value_fixed_bet"], result["e_value_predictable"]), ("1", "1"))
+            if not has_scores:
+                self.assertEqual(result["descriptive_scores"], [])
+                return {}
             self.assertEqual(len(result["descriptive_scores"]), 1)
             return result["descriptive_scores"][0]
 
@@ -525,6 +713,26 @@ class TestFW7811ComparisonChecker(unittest.TestCase):
                         {"loss_weights": {**base["loss_weights"], "pairs": ["inf"]}}):
             desc = refused({**base, **invalid}, "FCHEM-NUM-NONFINITE")
             self.assertEqual(desc, control["descriptive_scores"][0])
+
+        # A typo would otherwise normalize by 1/2 + 1/20, yielding
+        # 10/11 instead of 1/3 for the model at the same observation.
+        typo = {"median": "1/2", "pairs": ["1/20"], "denom": "3/2"}
+        for key in ("loss_weights", "model_prediction", "reference_prediction", "all"):
+            with self.subTest(unknown_weight_key=key):
+                bad = copy.deepcopy(base)
+                if key in ("all", "loss_weights"):
+                    bad["loss_weights"] = typo if key == "all" else {**base[key], "scale": "1"}
+                for arm in ("model_prediction", "reference_prediction"):
+                    if key in ("all", arm):
+                        bad[arm]["weights"] = typo
+                bad["support_bound"] = "9"
+                desc = refused(bad, has_scores=key != "all")
+                for arm in ("model", "reference"):
+                    field = f"{arm}_registered_score"
+                    if key in ("all", f"{arm}_prediction"):
+                        self.assertNotIn(field, desc)
+                    else:
+                        self.assertEqual(desc[field], control["descriptive_scores"][0][field])
 
     def test_gate_arms_planted_defects_wis_grids_aliases_and_conflicting_repeats(self) -> None:
         base_d = _synthetic_honest_design(support_bound="144")
@@ -732,6 +940,211 @@ class TestFW7811ComparisonChecker(unittest.TestCase):
         r_pad_roster = cc.evaluate_registered_comparison(d_pad_roster, [], expected_merkle_root=d_pad_roster["merkle_log_root"])
         self.assertFalse(r_pad_roster["design_valid"])
         self.assertIn("FCHEM-ID-SOURCE-AMBIGUOUS", [r["code"] for r in r_pad_roster["refusals"]])
+
+    def test_invisible_roster_ids_cannot_clone_groups_or_inflate_events(self) -> None:
+        # Reversed [290, 310] vs [298, 302] K, support_bound=144, bet=3/4:
+        # d(303.5) = +14, d(298) = -16, d(310) = +144.
+        d = _synthetic_honest_design(reversed_intervals=True, support_bound="144", n_groups=2)
+
+        # 1. Honest single-group control vs cloned zero-width group with recomputed seals.
+        honest_one = [_obs("dg-lab-1", "spec-1", "310", event_id="evt-1")]
+        r_one = cc.evaluate_registered_comparison(d, honest_one, expected_merkle_root=d["merkle_log_root"])
+        self.assertTrue(r_one["design_valid"])
+        self.assertTrue(r_one["eligible_for_sequential"])
+        self.assertEqual(r_one["distinct_dependence_groups"], 1)
+        self.assertEqual((r_one["e_value_fixed_bet"], r_one["e_value_predictable"]), ("7/4", "1"))
+
+        d_clone = copy.deepcopy(d)
+        d_clone["roster"]["groups"]["dg-lab-1\u200b"] = {
+            "source_cluster_id": "src-lab-1\u200b",
+            "release_order_rank": 3,
+            "weight": "1",
+            "expected_events": ["evt-1\u200b"],
+        }
+        d_clone["roster"]["specimens"]["spec-1\u200b"] = {
+            "dependence_group_id": "dg-lab-1\u200b",
+            "source_cluster_id": "src-lab-1\u200b",
+            "role": "evaluation_specimen",
+            "aliases": [],
+            "allowed_revisions": ["rev-1"],
+        }
+        d_clone["roster"]["events"]["evt-1\u200b"] = {
+            "specimen_id": "spec-1\u200b",
+            "dependence_group_id": "dg-lab-1\u200b",
+            "source_cluster_id": "src-lab-1\u200b",
+            "role": "evaluation_specimen",
+        }
+        d_clone["roster_digest"] = cc.compute_roster_digest(d_clone["roster"])
+        d_clone["seal_witness"]["commitment_digest"] = cc.compute_design_digest(d_clone)
+        r_clone = cc.evaluate_registered_comparison(
+            d_clone,
+            honest_one + [_obs("dg-lab-1\u200b", "spec-1\u200b", "310", event_id="evt-1\u200b")],
+            expected_merkle_root=d_clone["merkle_log_root"],
+        )
+        clone_codes = {r["code"] for r in r_clone["refusals"]}
+        self.assertFalse(r_clone["design_valid"])
+        self.assertFalse(r_clone["eligible_for_sequential"])
+        self.assertEqual(r_clone["distinct_dependence_groups"], 0)
+        self.assertEqual(r_clone["group_updates"], [])
+        self.assertEqual((r_clone["e_value_fixed_bet"], r_clone["e_value_predictable"]), ("1", "1"))
+        self.assertIn("FCHEM-ID-SOURCE-AMBIGUOUS", clone_codes)
+        self.assertNotIn("FCHEM-GYM-SEALED-LINEAGE", clone_codes)
+
+        # 2. Honest two-reading loss control vs zero-width duplicate-event inflation with recomputed seals.
+        honest_two = [
+            _obs("dg-lab-1", "spec-1", "303.5", event_id="evt-1"),
+            _obs("dg-lab-1", "spec-1b", "298", event_id="evt-1b"),
+        ]
+        r_two = cc.evaluate_registered_comparison(d, honest_two, expected_merkle_root=d["merkle_log_root"])
+        self.assertTrue(r_two["design_valid"])
+        self.assertTrue(r_two["eligible_for_sequential"])
+        self.assertEqual(r_two["distinct_dependence_groups"], 1)
+        self.assertEqual(r_two["group_updates"][0]["unique_readings_in_group"], 2)
+        self.assertEqual(r_two["group_updates"][0]["group_mean_diff"], "-1")
+        self.assertEqual((r_two["e_value_fixed_bet"], r_two["e_value_predictable"]), ("191/192", "1"))
+
+        d_ev = copy.deepcopy(d)
+        d_ev["roster"]["events"]["evt-1\u200b"] = {
+            "specimen_id": "spec-1",
+            "dependence_group_id": "dg-lab-1",
+            "source_cluster_id": "src-lab-1",
+            "role": "evaluation_specimen",
+        }
+        d_ev["roster_digest"] = cc.compute_roster_digest(d_ev["roster"])
+        d_ev["seal_witness"]["commitment_digest"] = cc.compute_design_digest(d_ev)
+        r_ev = cc.evaluate_registered_comparison(
+            d_ev,
+            honest_two + [_obs("dg-lab-1", "spec-1", "303.5", event_id="evt-1\u200b")],
+            expected_merkle_root=d_ev["merkle_log_root"],
+        )
+        ev_codes = {r["code"] for r in r_ev["refusals"]}
+        self.assertFalse(r_ev["design_valid"])
+        self.assertFalse(r_ev["eligible_for_sequential"])
+        self.assertEqual(r_ev["distinct_dependence_groups"], 0)
+        self.assertEqual(r_ev["group_updates"], [])
+        self.assertEqual((r_ev["e_value_fixed_bet"], r_ev["e_value_predictable"]), ("1", "1"))
+        self.assertIn("FCHEM-ID-SOURCE-AMBIGUOUS", ev_codes)
+        self.assertNotIn("FCHEM-GYM-SEALED-LINEAGE", ev_codes)
+
+    def test_frozen_references_do_not_normalize_or_coerce(self) -> None:
+        d = _synthetic_honest_design(n_groups=2, reversed_intervals=True, support_bound="144")
+        row = _obs("dg-lab-1", "spec-1", "310", event_id="evt-1", revision="rev-1")
+        d["roster"]["source_aliases"] = {"batch-a": "src-lab-1"}
+        row["source_alias"] = "batch-a"
+
+        def evaluate(design, obs, pad_digest=False):
+            design["roster_digest"] = cc.compute_roster_digest(design["roster"]) + (" " if pad_digest else "")
+            design["seal_witness"]["commitment_digest"] = cc.compute_design_digest(design)
+            return cc.evaluate_registered_comparison(design, [obs], expected_merkle_root=design["merkle_log_root"])
+
+        def denied(res):
+            self.assertFalse(res["eligible_for_sequential"])
+            self.assertEqual(res["group_updates"], [])
+            self.assertEqual((res["e_value_fixed_bet"], res["e_value_predictable"]), ("1", "1"))
+
+        self.assertEqual(evaluate(d, row)["e_value_fixed_bet"], "7/4")
+        denied(evaluate(copy.deepcopy(d), row, pad_digest=True))
+        for name in ("comparison_id", "method_key", "protocol_id", "pressure_band"):
+            with self.subTest(field=name):
+                bad = copy.deepcopy(d)
+                bad[name] += " "
+                denied(evaluate(bad, {**row, name: bad[name]}))
+        for key, value in (("revision", "rev-1 "), ("revision", 1), ("source_alias", " batch-a"),
+                           ("source_cluster_id", "src-lab-1 "), ("dependence_group_id", " dg-lab-1"),
+                           ("specimen_id", "spec-1 "), ("event_id", "evt-1\u034f")):
+            with self.subTest(observation=key, value=value):
+                denied(evaluate(d, {**row, key: value}))
+        for section, identity, key, value in (
+            ("specimens", "spec-1", "aliases", ["sample\u200b"]),
+            ("specimens", "spec-1", "allowed_revisions", ["rev-1", 1]),
+            ("groups", "dg-lab-1", "release_order_rank", True),
+            ("groups", "dg-lab-1", "release_order_rank", "1"),
+            ("groups", "dg-lab-1", "expected_events", "evt-1"),
+            ("events", "evt-1", "source_cluster_id", "src-lab-1 "),
+            ("events", "evt-1", "role", "evaluation_specimen "),
+        ):
+            with self.subTest(section=section, key=key, value=value):
+                bad = copy.deepcopy(d)
+                bad["roster"][section][identity][key] = value
+                denied(evaluate(bad, row))
+
+    def test_all_expected_events_requires_valid_group_event_lists(self) -> None:
+        def make_design(
+            dg1_expected: list[str] | None,
+            dg2_expected: list[str] | None,
+        ) -> dict:
+            d = _synthetic_honest_design(reversed_intervals=True, support_bound="144", n_groups=2)
+            d["roster"]["group_completion_rule"] = "all_expected_events"
+            for gid, expected in (("dg-lab-1", dg1_expected), ("dg-lab-2", dg2_expected)):
+                if expected is None:
+                    d["roster"]["groups"][gid].pop("expected_events", None)
+                else:
+                    d["roster"]["groups"][gid]["expected_events"] = list(expected)
+            d["roster_digest"] = cc.compute_roster_digest(d["roster"])
+            d["seal_witness"]["commitment_digest"] = cc.compute_design_digest(d)
+            return d
+
+        obs_dg1 = [_obs("dg-lab-1", "spec-1", "303.5", event_id="evt-1")]
+        obs_dg1_both = obs_dg1 + [_obs("dg-lab-1", "spec-1b", "298", event_id="evt-1b")]
+
+        # Honest controls: a valid declared subset of roster.events passes alone or with valid optional extras.
+        d_subset = make_design(["evt-1"], ["evt-2"])
+        r_sub = cc.evaluate_registered_comparison(d_subset, obs_dg1, expected_merkle_root=d_subset["merkle_log_root"])
+        self.assertTrue(r_sub["design_valid"])
+        self.assertTrue(r_sub["eligible_for_sequential"])
+        self.assertEqual(r_sub["distinct_dependence_groups"], 1)
+        self.assertEqual(r_sub["group_updates"][0]["unique_readings_in_group"], 1)
+        self.assertEqual((r_sub["e_value_fixed_bet"], r_sub["e_value_predictable"]), ("103/96", "1"))
+
+        r_sub_extra = cc.evaluate_registered_comparison(
+            d_subset, obs_dg1_both, expected_merkle_root=d_subset["merkle_log_root"]
+        )
+        self.assertTrue(r_sub_extra["design_valid"])
+        self.assertTrue(r_sub_extra["eligible_for_sequential"])
+        self.assertEqual(r_sub_extra["distinct_dependence_groups"], 1)
+        self.assertEqual(r_sub_extra["group_updates"][0]["unique_readings_in_group"], 2)
+        self.assertEqual(r_sub_extra["group_updates"][0]["group_mean_diff"], "-1")
+        self.assertEqual((r_sub_extra["e_value_fixed_bet"], r_sub_extra["e_value_predictable"]), ("191/192", "1"))
+
+        d_both = make_design(["evt-1", "evt-1b"], ["evt-2"])
+        r_inc = cc.evaluate_registered_comparison(d_both, obs_dg1, expected_merkle_root=d_both["merkle_log_root"])
+        self.assertTrue(r_inc["design_valid"])
+        self.assertFalse(r_inc["eligible_for_sequential"])
+        self.assertEqual(r_inc["distinct_dependence_groups"], 0)
+        self.assertEqual(r_inc["group_updates"], [])
+        self.assertEqual((r_inc["e_value_fixed_bet"], r_inc["e_value_predictable"]), ("1", "1"))
+        self.assertIn("FCHEM-GYM-PANEL-INCOMPLETE", {r["code"] for r in r_inc["refusals"]})
+
+        r_both = cc.evaluate_registered_comparison(d_both, obs_dg1_both, expected_merkle_root=d_both["merkle_log_root"])
+        self.assertTrue(r_both["design_valid"])
+        self.assertTrue(r_both["eligible_for_sequential"])
+        self.assertEqual(r_both["distinct_dependence_groups"], 1)
+        self.assertEqual((r_both["e_value_fixed_bet"], r_both["e_value_predictable"]), ("191/192", "1"))
+
+        # Empty, missing, duplicated, unknown, or wrong-group expected_events fail even on an unobserved group.
+        for label, dg1_exp, dg2_exp in (
+            ("empty_observed", [], ["evt-2"]),
+            ("missing_observed", None, ["evt-2"]),
+            ("empty_unobserved", ["evt-1"], []),
+            ("missing_unobserved", ["evt-1"], None),
+            ("duplicate_observed", ["evt-1", "evt-1"], ["evt-2"]),
+            ("duplicate_unobserved", ["evt-1"], ["evt-2", "evt-2"]),
+            ("unknown_observed", ["evt-ghost"], ["evt-2"]),
+            ("unknown_unobserved", ["evt-1"], ["evt-ghost"]),
+            ("wrong_group_observed", ["evt-2"], ["evt-2"]),
+            ("wrong_group_unobserved", ["evt-1"], ["evt-1"]),
+        ):
+            with self.subTest(case=label):
+                bad_d = make_design(dg1_exp, dg2_exp)
+                res = cc.evaluate_registered_comparison(bad_d, obs_dg1, expected_merkle_root=bad_d["merkle_log_root"])
+                codes = {r["code"] for r in res["refusals"]}
+                self.assertFalse(res["design_valid"])
+                self.assertFalse(res["eligible_for_sequential"])
+                self.assertEqual(res["distinct_dependence_groups"], 0)
+                self.assertEqual(res["group_updates"], [])
+                self.assertEqual((res["e_value_fixed_bet"], res["e_value_predictable"]), ("1", "1"))
+                self.assertTrue(codes)
+                self.assertNotIn("FCHEM-GYM-SEALED-LINEAGE", codes)
 
     def test_descriptive_means_only_use_comparable_measurements(self) -> None:
         design = _synthetic_honest_design(n_groups=2)
@@ -1191,6 +1604,121 @@ class TestFW7811ComparisonChecker(unittest.TestCase):
                 self.assertTrue(r["urgency"])
             for d in comp["eligibility_details"]:
                 self.assertNotRegex(d["detail_kind"], r"FCHEM-")
+
+    @staticmethod
+    def _incomplete_model(history: str, overrides: dict | None = None) -> tuple[dict, dict[str, Path]]:
+        root = Path(tempfile.mkdtemp(prefix="fw78-incomplete-"))
+        inventory, requests = root / "inventory.toml", root / "requests.toml"
+        inventory.write_text(
+            '[leads.synthetic]\ndoi = "example"\ndependence_group_id = "one"\n'
+            '[leads.other]\ndoi = "example2"\ndependence_group_id = "two"\n'
+            '[[entry]]\nentry_id = "synthetic/q"\nlead_id = "synthetic"\n'
+            'target_class = "IndependentEndpoint"\nmethod_key = "tg_dsc"\nmethod_axis = "dsc"\nunit = "K"\n',
+            encoding="utf-8",
+        )
+        requests.write_text(history, encoding="utf-8")
+        forecasts = root / "forecasts"
+        forecasts.mkdir()
+        for arm in ("model", "NULL-1"):
+            body = {
+                "arm": arm, "entry_id": "synthetic/q", "family": arm + "|demo",
+                "resolution": {"lead_id": "synthetic", "unit": "K", "method_key": "tg_dsc"},
+                "scoring_target": {"method_key": "tg_dsc", "target_class": "IndependentEndpoint"},
+                "prediction": {"unit": "K"},
+                "commitment": {
+                    "label": cc.fw78_seal.UNWITNESSED_LABEL, "mode": "PreAccessRegistration",
+                    "requests_status_at_forecast": "QUEUED", "witness_status": "unwitnessed",
+                },
+            }
+            if arm == "model" and overrides:
+                body.update(overrides)
+            (forecasts / f"{arm}.json").write_text(json.dumps(body, sort_keys=True), encoding="utf-8")
+        doc = cc.fw78_seal.build_seal(
+            forecasts, requests, seal_ts="2026-12-22T09:00:00Z", commit_id="0" * 40,
+        )
+        seal = root / "SEAL.toml"
+        seal.write_text(cc.fw78_seal.render_seal_toml(doc), encoding="utf-8")
+        log = root / "log"
+        cc.merkle_log.append_files(log, sorted(forecasts.glob("*.json")), appended_at=doc["sealed_at"])
+        return doc, {
+            "inventory_path": inventory, "seal_path": seal, "forecasts_dir": forecasts,
+            "log_dir": log, "requests_path": requests,
+        }
+
+    def test_missing_null_excludes_incomplete_model_without_offering_pairs(self) -> None:
+        _, paths = self._incomplete_model('[[request]]\nlead_id = "synthetic"\nstatus = "QUEUED"\n')
+        reg = cc.build_comparison_register(**paths)
+        self.assertEqual(reg["reconciliation"]["partial_arm_quantities"], 1)
+        self.assertEqual(reg["quantities"][0]["exclusion_refusal_code"], "FCHEM-GYM-NULL-MISSING")
+        self.assertEqual(reg["comparisons"], [])
+        self.assertEqual(reg["reconciliation"]["offered_model_comparisons"], 0)
+
+    def test_inventory_cannot_repeat_drop_or_relabel_a_sealed_quantity(self) -> None:
+        _, paths = self._incomplete_model(
+            '[[request]]\nlead_id = "synthetic"\nstatus = "QUEUED"\n'
+            '[[request]]\nlead_id = "other"\nstatus = "QUEUED"\n'
+        )
+        original = paths["inventory_path"].read_text(encoding="utf-8")
+        row = original[original.index("[[entry]]"):]
+        for field, plant in [
+            ("duplicate", original + row),
+            ("orphan", original.replace("synthetic/q", "synthetic/other")),
+            ("resolution.lead_id", original.replace('lead_id = "synthetic"', 'lead_id = "other"')),
+            ("method_key", original.replace("tg_dsc", "onset_dsc")),
+            ("method_axis", original.replace('"dsc"', '"dma"')),
+            ("target_class", original.replace("IndependentEndpoint", "IndirectUnderModel")),
+            ("target_class", original.replace("IndependentEndpoint", "Direct")),
+            ("unit", original.replace('"K"', '"Pa"')),
+            ("unit", original.replace('"K"', '"K\u3164"')),
+            ("model", original + 'model = "none"\n'),
+        ]:
+            with self.subTest(field=field, plant=plant):
+                self.assertNotEqual(plant, original)
+                with tempfile.NamedTemporaryFile(mode="w", suffix=".toml", delete=False) as planted:
+                    planted.write(plant)
+                with self.assertRaisesRegex(ValueError, field):
+                    cc.build_comparison_register(**{**paths, "inventory_path": Path(planted.name)})
+
+    def test_sealed_prediction_resolution_and_scoring_target_match_inventory(self) -> None:
+        for key, value, error in [
+            ("prediction", {"unit": "degC"}, "prediction.unit"),
+            ("resolution", {"lead_id": "synthetic", "unit": "K"}, "resolution.method_key"),
+            ("scoring_target", {"method_key": "tg_dsc"}, "scoring_target.target_class"),
+        ]:
+            with self.subTest(key=key):
+                _, paths = self._incomplete_model(
+                    '[[request]]\nlead_id = "synthetic"\nstatus = "QUEUED"\n', {key: value},
+                )
+                with self.assertRaisesRegex(ValueError, error):
+                    cc.build_comparison_register(**paths)
+
+    def test_no_return_register_cannot_claim_queued_after_contact_or_exclusion(self) -> None:
+        def request(status: str, fields: str = "") -> str:
+            return f'[[request]]\nlead_id = "synthetic"\nstatus = "{status}"\n{fields}\n'
+
+        queued = request("QUEUED")
+        earlier = request("REPLIED", 'reply_received_on = "2026-12-20"')
+        later = request("RECEIVED", 'reply_received_on = "2026-12-24"')
+        for history, post_count in (
+            (request("SENT", 'sent_on = "2026-12-19"'), 0),
+            (request("QUEUED", 'sent_on = "2026-12-19"'), 0),
+            (request("QUEUED", 'replied_on = "2026-12-25"'), 0),
+            (request("DECLINED", 'replied_on = "2026-12-25"'), 0),
+            (earlier, 2),
+            (later, 0),
+            (earlier + queued, 2),
+            (queued + earlier, 2),
+            (later + queued, 0),
+        ):
+            with self.subTest(history=history):
+                doc, paths = self._incomplete_model(history)
+                self.assertEqual(doc["post_access_count"], post_count)
+                self.assertEqual(cc.fw78_seal.verify_seal(
+                    doc, paths["forecasts_dir"], paths["requests_path"],
+                ), [])
+                with self.assertRaisesRegex(ValueError, "historical register") as refused:
+                    cc.build_comparison_register(**paths)
+                self.assertIn("synthetic", str(refused.exception))
 
     def test_spec_requires_the_actual_decisions_and_exact_toml_types(self) -> None:
         reg = cc.build_comparison_register()

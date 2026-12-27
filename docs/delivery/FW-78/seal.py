@@ -50,16 +50,22 @@ INVISIBLE_UNIT_CHAR = re.compile(
 )
 
 
+def label_error(val: Any) -> str | None:
+    """A unit or witness reference must be visible as supplied. Never normalize its identity."""
+    if not isinstance(val, str) or not val:
+        return "missing_or_empty"
+    if val != val.strip():
+        return "padded_whitespace"
+    # An interior no-break space is visible spacing. Keep the original text.
+    if not val.replace("\u00a0", " ").isprintable() or INVISIBLE_UNIT_CHAR.search(val):
+        return "nonprinting_character"
+    return None
+
+
 def validate_unit_label(val: Any) -> tuple[str | None, str | None]:
     """Return `(unit, None)` for a non-empty unpadded unit string, else `(None, reason)`."""
-    if not isinstance(val, str) or not val:
-        return None, "missing_or_empty"
-    if val != val.strip():
-        return None, "padded_whitespace"
-    # An interior no-break space is visible spacing. Keep it in the returned unit.
-    if not val.replace("\u00a0", " ").isprintable() or INVISIBLE_UNIT_CHAR.search(val):
-        return None, "nonprinting_character"
-    return val, None
+    problem = label_error(val)
+    return (None, problem) if problem else (val, None)
 
 
 def valid_lead_id(value: Any) -> bool:
@@ -80,6 +86,46 @@ def resolution_error(body: Any) -> str | None:
         _, reason = validate_unit_label(res.get("unit"))
         if reason:
             return f"invalid resolution.unit ({reason})"
+    return None
+
+
+# The v1 registration has closed arm shapes. Custom weights apply only to
+# separately declared paired designs. Registration and both seal paths agree.
+_SCHEMA = json.loads((FW78_DIR / "forecast_schema.json").read_text(encoding="utf-8"))
+_PREDICTIONS = {
+    variant["properties"]["kind"]["const"]: variant
+    for variant in _SCHEMA["properties"]["prediction"]["oneOf"]
+}
+
+
+def prediction_error(body: dict[str, Any]) -> str | None:
+    pred = body.get("prediction")
+    # Timing-only fixtures make no scoring claim and at most name a unit.
+    if "schema" not in body and "scoring_rule" not in body and (
+        "prediction" not in body or isinstance(pred, dict) and set(pred) == {"unit"}
+    ):
+        return None
+    kind = pred.get("kind") if isinstance(pred, dict) else None
+    if not isinstance(kind, str) or kind not in _PREDICTIONS:
+        return "invalid prediction.kind"
+    shape = _PREDICTIONS[kind]
+    fields = shape["properties"]
+    if unknown := pred.keys() - fields.keys():
+        return f"unexpected {kind} prediction fields: {sorted(unknown)}"
+    if missing := set(shape["required"]) - pred.keys():
+        return f"missing {kind} prediction fields: {sorted(missing)}"
+    if "unit" in fields:
+        resolution = body.get("resolution")
+        if (label_error(pred["unit"]) or not isinstance(resolution, dict)
+                or pred["unit"] != resolution.get("unit")):
+            return "invalid prediction.unit or mismatch with resolution.unit"
+    if kind == "QuantileGrid":
+        if pred["repair"] not in fields["repair"]["enum"]:
+            return "invalid prediction.repair"
+        levels, values = pred["levels"], pred["values"]
+        if (not isinstance(levels, list) or not isinstance(values, list)
+                or len(levels) != len(values) or len(levels) < fields["levels"]["minItems"]):
+            return "prediction levels and values must be matching lists with at least two points"
     return None
 
 
@@ -271,6 +317,27 @@ def commitment_error(body: dict[str, Any], witness: str | None = None) -> str | 
     return None
 
 
+def forecast_slot_error(rows: list[dict[str, Any]]) -> str | None:
+    """Require visible identities, one lead per entry and only one file for each arm."""
+    leads: dict[str, str] = {}
+    files: dict[tuple[str, str], str] = {}
+    for row in rows:
+        entry, arm, lead = row["entry_id"], row["arm"], row["lead_id"]
+        if label_error(row.get("family")):
+            return f"invalid family for {row['file']}"
+        if label_error(entry):
+            return f"invalid entry_id for {row['file']}"
+        if arm not in ("model", "NULL-0", "NULL-1"):
+            return f"invalid arm for {row['file']}"
+        if leads.setdefault(entry, lead) != lead:
+            return f"conflicting leads for entry {entry!r}: {leads[entry]} and {lead}"
+        key = (entry, arm)
+        if key in files:
+            return f"duplicate arm {arm} for entry {entry!r}: {files[key]} and {row['file']}"
+        files[key] = row["file"]
+    return None
+
+
 def build_seal(
     forecasts_dir: Path = FORECASTS_DIR,
     requests_path: Path = REQUESTS_PATH,
@@ -291,7 +358,7 @@ def build_seal(
     for path in sorted(forecasts_dir.glob("*.json")):
         raw = path.read_bytes()
         body = json.loads(raw.decode("utf-8"))
-        if error := resolution_error(body) or commitment_error(body, witness_status):
+        if error := resolution_error(body) or prediction_error(body) or commitment_error(body, witness_status):
             raise ValueError(f"{error} for {path.name}")
         lead_id = body["resolution"]["lead_id"]
         if lead_id not in replied:
@@ -308,14 +375,16 @@ def build_seal(
             {
                 "file": path.name,
                 "blake3": digest,
-                "family": body["family"],
+                "family": body.get("family"),
                 "lead_id": lead_id,
-                "entry_id": body["entry_id"],
-                "arm": body["arm"],
+                "entry_id": body.get("entry_id"),
+                "arm": body.get("arm"),
                 "status": status,
                 "excluded_from_sealed_scoring": excluded,
             }
         )
+    if error := forecast_slot_error(rows):
+        raise ValueError(error)
 
     rows.sort(key=lambda r: r["file"])
     root = compute_root_digest(rows)
@@ -400,6 +469,8 @@ def verify_seal(
                 return errors + [f"row {index} needs a nonempty {field}"]
         if not valid_lead_id(row["lead_id"]):
             return errors + [f"row {index} has invalid lead_id"]
+    if error := forecast_slot_error(rows):
+        return errors + [error]
 
     try:
         with requests_path.open("rb") as fh:
@@ -433,7 +504,7 @@ def verify_seal(
         except ValueError:
             errors.append(f"invalid JSON in {r['file']}")
             continue
-        if error := resolution_error(body):
+        if error := resolution_error(body) or prediction_error(body):
             errors.append(f"{error} for {r['file']}")
             continue
         for field in ("family", "entry_id", "arm"):
