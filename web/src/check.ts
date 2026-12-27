@@ -22,6 +22,8 @@ assert(engine && wasmBytes.equals(readFileSync(join(out, engine))), "The downloa
 // Loading the page renderers also reads the notebook and its archived checks.
 // A different engine download can be rejected before any of that work.
 const { checkClaims, checkEvidence, checkUses, evidencePage } = await import("./claims");
+const { checkReadme } = await import("./readme-status");
+checkReadme();
 checkEvidence();
 checkClaims(landing);
 checkUses(readFileSync(join(out, "uses/index.html"), "utf8"));

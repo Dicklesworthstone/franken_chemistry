@@ -567,6 +567,13 @@ Use [the blend comparison](docs/delivery/BD-554/README.md#which-blends-trade-upt
 to see the trade-offs for every command, or [test explicit uptake and recovery targets](docs/delivery/BD-554/README.md#can-the-same-blend-meet-both-targets)
 on both grids.
 
+For a closed binary mixture at one pressure, [estimate how much of each ingredient melts](docs/lab-notebook/thermal-memory/extension/ACTIVITY.md#inventory-with-uncertain-pure-phases)
+and [calculate heat between baths](docs/lab-notebook/thermal-memory/extension/ACTIVITY.md#heat-between-two-baths).
+Supply pure liquid and crystal energies, the charge composition and molar masses.
+The optional [structure calculation](docs/delivery/BD-554/BATH.md#start-from-structures) supplies group counts and
+molar mass ranges. The liquid model still needs interaction parameters. These Python examples assume
+equilibrium. Use the device calculations to study contact time and cooling rates.
+
 For a contact experiment, [choose the next paired temperature reading](docs/lab-notebook/cooling-rate/PROBES.md#what-should-we-measure-next)
 from the histories that still match earlier observations. In a separate [measured panel comparison](docs/delivery/BD-554/README.md#could-a-constant-sensor-offset-explain-the-panel-history),
 the only forecast to meet both error targets still had a temperature discrepancy that no constant
@@ -736,18 +743,22 @@ A capability is *implemented* only when all seven items of plan §0.2 hold:
 7. docs: the `fchem --json` schema, stable exit and refusal codes, a Claim Passport rendering and an executed
    `robot-docs` example.
 
-Anything less is *partial*. Of the 18 claims-registry rows, 6 are `green`: every gate they name has a valid receipt in
-[`docs/delivery/BD-063/receipts`](docs/delivery/BD-063/receipts). The other 12 are not implemented and
-stay `ungated`. A green stage can demonstrate an exact calculation or a correctly refused question while the broader
-capability remains partial. Apply the seven conditions above to each capability and check gate evidence at the
-candidate revision.
+Anything less is *partial*. Of the 18 claims-registry rows, 6 are `green`: the
+[gate receipts](docs/delivery/BD-063/receipts) supported those six rows at `30adb700`. The other 12 are not implemented and
+stay `ungated`. The registry records that result. To apply it to another revision, run `check-chem-claims` there.
+A change to a dependency can invalidate the evidence even when the test names stay the same.
+Determine each capability's status from the seven conditions above, regardless of how much work it took.
 
 "Implemented" says nothing about physical authority. An implemented capability may still emit only `Estimated` claims,
 and usually will. At M0, before `fchem-cli` joins the root workspace (M1), item 7 is met by the `xtask journey`
-receipt schema ([`crates/fchem-vv/src/journey/receipt.rs`](crates/fchem-vv/src/journey/receipt.rs)) and its
-executed example: the J-B-02 transcript
-([`data/journeys/j-b-02-coating-refusal/transcript.jsonl`](data/journeys/j-b-02-coating-refusal/transcript.jsonl)),
-whose last line names its receipt hash. FrankenChemistry makes no regulatory, toxicological, REACH/RoHS or
+[receipt schema](crates/fchem-vv/src/journey/receipt.rs) and an executed example. The
+[BD-064.08 fixture](xtask/tests/journey_e2e.rs) produced this [J-Z-01 receipt](docs/delivery/BD-064/J-Z-01.json).
+It shows one evaluated stage, one typed refusal and one absent stage. The run recorded no Git revision, so the
+receipt illustrates the schema without attesting to the current build. The [BD-064 record](docs/delivery/BD-064/log.jsonl)
+lists the original test log digests. For a coating example,
+compare the [J-B-02 receipt](ledger/journeys/J-B-02/98282b2222fb843c35153e9415f1485bde2000824b2649b8ef1f3bfb06e28d89.30adb7000d44.json)
+with its [run log](ledger/journeys/J-B-02/98282b2222fb843c35153e9415f1485bde2000824b2649b8ef1f3bfb06e28d89.30adb7000d44.jsonl).
+FrankenChemistry makes no regulatory, toxicological, REACH/RoHS or
 safety-certification claim (NONGOAL-02, §4.2). Maturity words follow FrankenSim's L1–L5 names verbatim.
 
 ## TL;DR

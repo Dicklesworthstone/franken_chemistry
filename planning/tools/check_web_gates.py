@@ -156,6 +156,7 @@ def main():
     except (OSError, ValueError, subprocess.SubprocessError) as error:
         print(error, file=sys.stderr)
     sources = [ROOT / path for path in ("web/package.json", "web/src/check.ts", "web/src/claims.ts",
+               "web/src/readme-status.ts", "README.md", "fchem-claims.json", "docs/delivery/G-WEDGE-00.md",
                "web/src/claim-language.ts", "web/src/claim-review.json", "web/src/claim-language.json",
                "planning/tools/check_novelty.py", "docs/lab-notebook/NOVELTY_LOG.md")]
     record_check(__file__, "FW-68.01", "web-gates", start, status, sources, arguments=sys.argv[1:],
