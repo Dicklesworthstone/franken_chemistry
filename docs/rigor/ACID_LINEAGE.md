@@ -58,6 +58,26 @@ The citation is verified in their bibliography. The textbook entry itself remain
 A [Bologna thesis, Table 2](https://amsdottorato.unibo.it/2145/1/CHATGILIALOGLU_ALEXANDROS_TESI.pdf#page=34)
 also lists the range. Neither source establishes a chain of custody for the rows.
 
+### A named lot elsewhere in a dossier can mislead
+
+The [OECD melting sheet, p. 47](https://hpvchemicals.oecd.org/UI/handler.axd?id=59b97359-1315-439e-8dc5-93dc38926853#page=47)
+gives 79.95 °C and cites the 13th edition of the Merck Index (2001). It leaves the material source and
+method unspecified. A [separate material description, p. 58](https://hpvchemicals.oecd.org/UI/handler.axd?id=59b97359-1315-439e-8dc5-93dc38926853#page=58)
+identifies Tokyo Kasei Kogyo lot FBW01, purity 96.5%, with **79.5** °C. Assigning that lot to the
+melting sheet would conflate two distinct numbers. Neither has a documented link to the Bradley rows.
+
+[Tvrzicka et al., Table 1, p. 119](https://biomed.papers.upol.cz/pdfs/bio/2011/02/03.pdf#page=3)
+give 79.9–80.0 °C and, in parentheses, 74–78 °C for C22. The first range centers on 79.95 °C.
+The [table introduction](https://biomed.papers.upol.cz/pdfs/bio/2011/02/03.pdf#page=2) cites
+[reference 8](https://biomed.papers.upol.cz/pdfs/bio/2011/02/03.pdf#page=13), the **14th** edition.
+No row citation identifies the origin or endpoint of either range. This arithmetic cannot tell us what
+either handbook edition actually printed.
+
+A follow-up search of 30 public queries plus linked pages found no publication before August 2006
+that we could verify with both low endpoints and an identified source or procedure. That forecast
+**failed**. As forecast, the search yielded neither a linked historical lot with protocol nor a
+matched pair. The search leaves older editions and the original files open to further investigation.
+
 ## How often does this happen?
 
 The [source replay](../delivery/BD-554/acid_lineage.py) omits the target from every control.
@@ -196,6 +216,57 @@ equilibrium against the assumed pure solid and pure-liquid standard state. The f
 compositions and mechanisms possible. No transition assignment follows. This is an inverse use of measured
 inputs with a rectangular stress test, without joint coverage or a structure-only prediction.
 
+### Can an 85% label settle the midpoint?
+
+**The answer depends on the basis.** A separate commercial example shows why. NOF lists
+[74–78 °C for NAA-222S BEADS](https://www.nof.co.jp/files/business/oleo/english/comprehensive.pdf#page=6).
+In the [composition table](https://www.nof.co.jp/files/business/oleo/english/comprehensive.pdf#page=7)
+(November 2024, revision 19), **one** 13% cell spans C14, C16, C18 and C20. Text extraction initially
+missed C14. The next two cells give 85% C22 and 2% C24. The values are representative and the table
+does not establish the percentage basis. NOF also [led the ICCA work in the dossier](https://hpvchemicals.oecd.org/UI/handler.axd?id=59b97359-1315-439e-8dc5-93dc38926853#page=2).
+This provides no link to a particular specimen.
+
+Use these proportions as an **exact hypothetical recipe** of normal saturated acids. Ask only whether
+pure C22 could be the last crystal in equilibrium with a single ideal liquid of the overall composition.
+The necessary condition is `a22 = x22`. Allow an extra 0.001 on each side of the displayed midpoint
+envelope for rounding, giving 0.790–0.841.
+
+| Interpretation | Mole fraction of C22 | Necessary condition at 76 °C |
+|---|---:|---|
+| Mole percentages | 0.850 | Excluded |
+| Mass percentages | 0.800109–0.841462 (rounded) | Some splits remain possible |
+| Uncalibrated peak areas or unknown basis | Undetermined | Withhold comparison |
+
+On a 100 g mass basis, divide `85/M22` by `85/M22 + 2/M24 + Σ(wᵢ/Mᵢ)`, with `Σwᵢ = 13` g.
+For `CₙH₂ₙO₂`, use `Mₙ = 14.027 n + 31.998` g/mol. The denominator is linear in the four unknown
+masses. All C14 gives the smallest fraction, all C20 the largest. The midpoint exclusion for the
+mole recipe is sensitive to nonideality. An illustrative activity coefficient of 0.96 gives 0.816,
+inside the stress envelope. It is neither a fit nor evidence of a stable mixture.
+
+**Both endpoints fail this ideal C22-last test** on either specified basis. On the same solid branch
+`ln a(T) = ln a76 + u ln(a81/a76)`, with `u = (T − 349.15) × 354.15 / (5 T)` for T in kelvin.
+The extrapolated 81 °C activity supplies a slope bound even though it exceeds one.
+At both endpoints `|u| > 2/5`, and `(1.094/0.841)² > 1.11⁵` using the padded lower bound at 81 °C.
+So `a74 < 0.841/1.11 < 0.758` and `a78 > 0.790 × 1.11 > 0.876`. These inequalities say nothing about
+another last solid, solid solutions, an onset or an arbitrary catalogue interval.
+
+**Measure two quantities on the same sample** to bypass the unknown split. Let `w` be the C22 mass
+fraction and `q` the total acid equivalents (mol/g). If each molecule supplies exactly one measured
+equivalent, `x22 = w/(M22 q)`. In a further hypothetical stress let `161 ≤ 56100 q ≤ 169` (mg of
+base per gram at 56.1 g per equivalent). With `w = 0.85` this raises the lower limit to about 0.82844.
+It excludes the central estimate 0.815 but leaves overlap with the input stress. This assumes neither
+a measured titration nor a particular method for the catalogue. Neutral material, polyacids or
+incomplete response would break the identity.
+
+The [public controls](../delivery/BD-554/test_acid_lineage.py) check the bounds and recover the
+same mole fractions for all 1,771 ways to distribute twenty equal shares. Of 356 splits passing the
+hypothetical assay, 355 remain inside the padded midpoint envelope. Grid counts are not probabilities.
+The archive test checks the rounding allowances against the original corners. No historical row,
+score, phase assignment or provenance changes.
+
+For other recipes, [check the required activity coefficient](../implementation/WEIGHED_ACTIVITY.md)
+using weighed groups and optional bounds on the total moles of the same liquid.
+
 ### Can inert dilution explain the integrated heats?
 
 **No, under a deliberately simple transfer assumption.** After seeing the traces we tested whether
@@ -257,6 +328,16 @@ still have records.
 Use Python 3.11+ and keep all inputs under `quarantine/` in a directory outside the repository.
 Both calorimetry replays need Poppler's `pdftotext`. The scripts are offline. A changed file,
 missing input, disabled assertions or failed identity check stops the comparison.
+
+The grade and equivalent controls run without archives. To repeat the manual source checks, compare
+PDF page numbers above and inspect the cell boundaries visually. These files are outside the scored
+replays. The reviewed copies have the following SHA-256 digests.
+
+| Document | SHA-256 |
+|---|---|
+| OECD dossier | `442f71a5959d057286acbc7a016bd73d7c80301ecd82056a228d54d553638fd5` |
+| Tvrzicka et al. | `96800e9c3a63b8bee607c83b846b80339e889f437cac38577203ba8db73006b7` |
+| NOF, revision 19 | `f38ff30bc2dda64786b873a9cacaf2e064e373b5b63b962a4e0f39e5447e968a` |
 
 `acid-lineage` and `acid-endpoints` recompute the
 [original transfer forecast](../lab-notebook/thermal-memory/extension/crystal_transfer.py)

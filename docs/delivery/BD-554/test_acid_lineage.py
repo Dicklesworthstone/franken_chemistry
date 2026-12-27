@@ -7,6 +7,7 @@ import sys
 import unittest
 from fractions import Fraction
 from io import BytesIO
+from itertools import combinations_with_replacement
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -167,6 +168,52 @@ class SourceControls(unittest.TestCase):
 
 
 class Decisions(unittest.TestCase):
+    def test_grade_basis_and_last_crystal_limits(self):
+        # ACID_LINEAGE.md. Synthetic composition only. No mapping from a stock number to a lot.
+        def mass(n):
+            return Fraction(12011 * n + 1008 * 2 * n + 15999 * 2, 1000)
+
+        major = 85 / mass(22)
+        fixed = major + 2 / mass(24)
+        x_min, x_max = (major / (fixed + 13 / mass(n)) for n in (14, 20))
+        mole = Fraction("0.85")
+        self.assertAlmostEqual(float(x_min), 0.800109, places=6)
+        self.assertAlmostEqual(float(x_max), 0.841462, places=6)
+
+        # Enlarge the published stress envelopes by a display unit at either end.
+        lo, hi = Fraction("0.790"), Fraction("0.841")
+        self.assertTrue(lo < x_min < hi < x_max < mole)
+        self.assertTrue(lo < mole * Fraction("0.96") < hi)
+        # ln(a) is affine in 1/T on this branch. Bound both endpoints without rounding exp.
+        gain = Fraction("1.11")
+        for t in (74, 78):
+            u = (t - 76) * (81 + src.K0) / (5 * (t + src.K0))
+            self.assertGreater(abs(u), Fraction(2, 5))
+        self.assertGreater((Fraction("1.094") / hi) ** 2, gain**5)
+        self.assertLess(hi / gain, x_min)
+        self.assertGreater(lo * gain, mole)
+
+    def test_same_sample_single_acid_equivalent_per_molecule(self):
+        # Split the 13 g group into twenty shares among four even chain lengths.
+        # Acid equivalents recover total molecules only under the all-monocarboxylic assumption.
+        q22 = Fraction("0.85") / Fraction("340.592")  # mol/g
+        seen, inside = [], []
+        for i, j, k in combinations_with_replacement(range(21), 3):
+            parts = (i, j - i, k - j, 20 - k)
+            grams = [Fraction(13 * p, 20) for p in parts] + [85, 2]
+            masses = (228376, 256430, 284484, 312538, 340592, 368646)
+            moles = [Fraction(1000 * w, m) for w, m in zip(grams, masses, strict=True)]
+            x = moles[-2] / sum(moles)
+            base_mg_g = 56100 * sum(moles) / sum(grams)
+            self.assertEqual(x, q22 * 56100 / base_mg_g)
+            seen.append(x)
+            if 161 <= base_mg_g <= 169:
+                inside.append(x)
+        self.assertEqual((len(seen), len(inside)), (1771, 356))
+        self.assertTrue(min(seen) < Fraction("0.815") < min(inside) < Fraction("0.839") < max(inside))
+        self.assertEqual(max(seen), max(inside))
+        self.assertEqual(sum(Fraction("0.790") <= x <= Fraction("0.841") for x in inside), 355)
+
     def test_all_and_only_equal_blocks(self):
         parts = list(src.partitions([1, 2, 3]))
         self.assertEqual(len(parts), len(set(parts)))
@@ -287,6 +334,14 @@ class Archive(unittest.TestCase):
         rows = src.activity(values, bounds)["records"]
         self.assertTrue(all(r["input_stress"][1] < 1 for r in rows[:3]))
         self.assertGreater(rows[-1]["input_stress"][0], 1)
+        # Check the public grade diagnostic's padded bounds against the original corners.
+        by_record = {r["record"]: r["input_stress"] for r in rows}
+        lo, hi = by_record["midpoint"]
+        self.assertTrue(0.790 <= lo < 0.792 and 0.839 < hi <= 0.841)
+        self.assertGreaterEqual(by_record["PHYSPROP"][0], 1.094)
+        self.assertLess(by_record["lower"][1], 0.758)
+        self.assertGreater(by_record["upper"][0], 0.876)
+        self.assertLess(rows[1]["required_activity"], 0.828)
 
     def test_independent_totals(self):
         groups = src.controls(self.tables[src.BOOK])
