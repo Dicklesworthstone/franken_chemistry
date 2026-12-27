@@ -319,10 +319,13 @@ pub fn judge_stage(
             let Some(seen) = outcome.as_allowed() else {
                 return StageVerdict::Red("unclassifiable outcome".into());
             };
-            let derived = invalidations
-                .iter()
-                .any(|i| i.stage == stage.name && i.derives == seen);
-            if stage.allowed_at(phase).contains(&seen) || derived {
+            // A withdrawal may require an otherwise unexpected refusal.
+            // A downgrade only lowers the colour of an allowed evaluation.
+            let withdrawal = matches!(seen, AllowedOutcome::Refused(_))
+                && invalidations
+                    .iter()
+                    .any(|i| i.stage == stage.name && i.derives == seen && i.downgrade.is_none());
+            if stage.allowed_at(phase).contains(&seen) || withdrawal {
                 StageVerdict::Green
             } else {
                 StageVerdict::Red(format!("{seen} is outside the allowed set at {phase}"))

@@ -125,7 +125,7 @@ fn file_digest(bytes: &[u8]) -> String {
 }
 
 /// The events of `register` that touch this journey, with their roots and closures. `records` are the stage records of
-/// the run whose produced values an event's target names (the baseline when there is one).
+/// the run whose produced values an event's target names.
 #[must_use]
 pub fn derive(
     stages: &[JourneyStage],
@@ -133,16 +133,31 @@ pub fn derive(
     records: &[StageRecord],
     register: &EventRegister,
 ) -> Vec<Derived> {
+    derive_runs(stages, bundle, records, &[], register)
+}
+
+// Baseline records preserve a withdrawal even after the producer stops
+// emitting the ID. Current records catch targets first encountered on replay.
+// One pass over the register gives each event a single union of roots.
+fn derive_runs(
+    stages: &[JourneyStage],
+    bundle: &Bundle,
+    records: &[StageRecord],
+    current: &[StageRecord],
+    register: &EventRegister,
+) -> Vec<Derived> {
     let graph = StageGraph::from_stages(stages);
     let mut out = Vec::new();
     for (id, event) in register.events() {
         let mut roots = BTreeSet::new();
         for stage in stages {
-            let produced_it = records.iter().any(|r| {
+            // A rendered number or label can have the same text as a target.
+            // Only identifiers carry the identity the event withdraws.
+            let produced_it = records.iter().chain(current).any(|r| {
                 r.name == stage.name
-                    && r.produced
-                        .iter()
-                        .any(|p| p.value.as_deref() == Some(event.target.as_str()))
+                    && r.produced.iter().any(|p| {
+                        p.kind == "id" && p.value.as_deref() == Some(event.target.as_str())
+                    })
             });
             let reads_it = stage
                 .inputs
@@ -322,6 +337,7 @@ fn check_derived(
         let ok = match &record.outcome {
             StageOutcome::Refused { code, decides } => {
                 record.claim_colour.is_none()
+                    && record.admission_policy.is_none()
                     && refusals
                         .iter()
                         .any(|(c, event)| *c == code.as_str() && decides.contains(*event))
@@ -401,6 +417,27 @@ pub fn judge(
         derived: derived.to_vec(),
         ..RatchetReport::default()
     };
+    // Some callers supply records directly, without going through the
+    // receipt decoder. Never let the order of duplicate rows decide a grant.
+    if let Err(why) = super::receipt::check_stage_keys(current, current_contexts) {
+        report.integrity.push(format!("current receipt: {why}"));
+    }
+    if let Some((records, contexts)) = baseline
+        && let Err(why) = super::receipt::check_stage_keys(records, contexts)
+    {
+        report.integrity.push(format!("baseline receipt: {why}"));
+    }
+    // Only the current run must cover this specification. The installed
+    // baseline may predate a stage addition or removal.
+    let mut expected: BTreeMap<_, _> = stages.iter().map(|s| (s.name.as_str(), s)).collect();
+    if expected.len() != stages.len() {
+        report
+            .integrity
+            .push("duplicate stage in specification".into());
+    }
+    if !report.integrity.is_empty() {
+        return report;
+    }
     for inv in supplied {
         if !derived_invs.contains(inv) {
             report.rejected.push(format!(
@@ -416,9 +453,23 @@ pub fn judge(
             .map(|c| c.context.clone())
     };
     for record in current.iter_mut() {
-        let Some(stage) = stages.iter().find(|s| s.name == record.name) else {
+        let Some(stage) = expected.remove(record.name.as_str()) else {
+            report
+                .integrity
+                .push(format!("unexpected current stage: {}", record.name));
             continue;
         };
+        let scheduled = match &record.outcome {
+            StageOutcome::Absent { .. } => stage.absent_at(phase).as_ref() == Some(&record.outcome),
+            _ => phase >= stage.first_phase,
+        };
+        if record.owner_crate != stage.owner_crate || !scheduled {
+            report.integrity.push(format!(
+                "stage {} disagrees with the owner or schedule",
+                record.name
+            ));
+            continue;
+        }
         if matches!(record.outcome, StageOutcome::Absent { .. }) {
             continue;
         }
@@ -445,8 +496,8 @@ pub fn judge(
             {
                 let before = context_of(base_contexts, &record.name);
                 let now = context_of(current_contexts, &record.name);
-                // Fail closed: a baseline with no recorded context counts as unchanged.
-                if before.is_none() || before == now {
+                // Only a pair of recorded contexts can establish a change.
+                if before.is_none() || now.is_none() || before == now {
                     let why = format!(
                         "regression (INV-WEDGE-03): stage `{}` evaluated under context {} and is now {} under the \
                          same context with no registered invalidation event behind it",
@@ -474,6 +525,11 @@ pub fn judge(
             }
         }
     }
+    for name in expected.keys() {
+        report
+            .integrity
+            .push(format!("missing current stage: {name}"));
+    }
     report
 }
 
@@ -495,8 +551,8 @@ pub fn apply(
         .map(|s| s.for_profile(current.profile.as_deref()))
         .collect();
     let stages = stages.as_slice();
-    let source = baseline.map_or(current.stages.as_slice(), |b| b.stages.as_slice());
-    let derived = derive(stages, bundle, source, register);
+    let prior = baseline.map_or(&[][..], |b| b.stages.as_slice());
+    let derived = derive_runs(stages, bundle, prior, &current.stages, register);
     current.contexts = contexts(
         &current.journey,
         stages,

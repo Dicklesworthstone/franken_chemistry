@@ -16,6 +16,7 @@ use std::time::{Duration, Instant};
 use fchem_runtime::Envelope;
 use fchem_vv::harness::log::{LogLine, b3};
 use fchem_vv::journey::bundle::Bundle;
+use fchem_vv::journey::invalidation::{Derivation, EventKind, EventRegister, InvalidationEvent};
 use fchem_vv::journey::reach::{self, Consumed, Destination, StageTrace};
 use fchem_vv::journey::receipt::{JourneyReceipt, Json};
 use fchem_vv::journey::runner::{
@@ -1028,6 +1029,44 @@ fn one_stage_run(
     runner::run(&sp, &input_bundle(), &lib, cfg).0
 }
 
+#[test]
+fn denial_evidence_is_allowed_but_a_refusal_cannot_carry_a_claim() {
+    let policy = format!("b3:{}", "a".repeat(64));
+    for (colour, grant) in [
+        (None, None),
+        (Some("Estimated".to_owned()), None),
+        (None, Some(policy.clone())),
+    ] {
+        let clean = colour.is_none() && grant.is_none();
+        let stage = StageReport {
+            outcome: StageOutcome::Refused {
+                code: C1.into(),
+                decides: "check the destination".into(),
+            },
+            produced: vec![("x".into(), Value::Text(policy.clone()))],
+            consumed: Vec::new(),
+            spans: Vec::new(),
+            colour,
+            policy: grant,
+        };
+        let receipt = one_stage_run(
+            Box::new(Fixed(Execution::InProcess, stage)),
+            &[AllowedOutcome::Refused(C1.into())],
+            &config(HostClass::MacosDev),
+            Duration::from_secs(5),
+        );
+        let record = &receipt.stages[0];
+        assert_eq!(record.produced[0].value.as_ref(), Some(&policy));
+        if clean {
+            assert_eq!(record.verdict, StageVerdict::Green);
+        } else {
+            assert!(
+                matches!(&record.verdict, StageVerdict::Red(why) if why.contains("without an evaluation"))
+            );
+        }
+    }
+}
+
 /// The object at `path` in a receipt's `resources` (a number selects an array item).
 fn at<'a>(mut j: &'a mut Json, path: &[&str]) -> &'a mut BTreeMap<String, Json> {
     for key in path {
@@ -1435,4 +1474,120 @@ fn bd064_06_runner_rules_host_budget_cancel_and_claims_rows() {
             .input("case", b3(b"no implementation; undeclared key")),
     );
     log.finish();
+}
+
+#[test]
+fn withdrawn_consumer_cites_only_producers_event_and_falls_back_when_uncited() {
+    let code = "FCHEM-CLM-NO-ADMISSION";
+    let mut events = EventRegister::new();
+    let offer = |register: &mut EventRegister, rationale: &str| {
+        let event = InvalidationEvent {
+            version: 1,
+            kind: EventKind::Revocation,
+            target: b3(b"input"),
+            superseded: None,
+            author: "card-maintainer".into(),
+            reviewer: "admission-reviewer".into(),
+            rationale: rationale.into(),
+            derives: Derivation::Refuse(code.into()),
+        };
+        register.offer(&event.encode()).expect("registered event")
+    };
+    let event_a = offer(&mut events, "first revocation");
+    let event_b = offer(&mut events, "second revocation");
+    assert_ne!(event_a, event_b);
+
+    let inv = |stage_name: &str, event: &str| Invalidation {
+        stage: stage_name.into(),
+        event: event.into(),
+        derives: AllowedOutcome::Refused(code.into()),
+        downgrade: None,
+    };
+    let mut cfg = config(HostClass::MacosDev);
+    cfg.events = events;
+    // Place event A ahead of event B while both derive the same refusal code for the producer.
+    cfg.invalidations = vec![
+        inv("producer", &event_a),
+        inv("producer", &event_b),
+        inv("consumer", &event_a),
+        inv("consumer", &event_b),
+    ];
+
+    let ok = [AllowedOutcome::Evaluated];
+    let sp = spec(
+        vec![
+            stage("producer", "fchem-claim", &["in.txt"], &["x"], &ok),
+            stage("consumer", "fchem-claim", &["x"], &["y"], &ok),
+        ],
+        Duration::from_secs(5),
+        Duration::from_secs(10),
+    );
+    let run_with = |decides: String| {
+        let mut lib = Library::default();
+        lib.register(
+            "fchem-claim",
+            "producer",
+            Box::new(Fixed(
+                Execution::InProcess,
+                StageReport {
+                    outcome: StageOutcome::Refused {
+                        code: code.into(),
+                        decides,
+                    },
+                    produced: Vec::new(),
+                    consumed: Vec::new(),
+                    spans: Vec::new(),
+                    colour: None,
+                    policy: None,
+                },
+            )),
+        );
+        lib.register(
+            "fchem-claim",
+            "consumer",
+            Box::new(Fixed(Execution::InProcess, evaluated("y", "fchem-claim"))),
+        );
+        runner::run(&sp, &input_bundle(), &lib, &cfg).0
+    };
+
+    // Producer explicitly cites event B only: consumer must not run and must cite B, not A.
+    let cited = run_with(format!(
+        "withdrawn under registered invalidation event {event_b}"
+    ));
+    let consumer = &cited.stages[1];
+    assert_eq!(consumer.name, "consumer");
+    assert_eq!(consumer.attempts, 0);
+    assert!(consumer.produced.is_empty());
+    match &consumer.outcome {
+        StageOutcome::Refused { code: got, decides } => {
+            assert_eq!(got, code);
+            assert!(
+                decides.contains("withdrawn with its load-bearing input")
+                    && decides.contains(&event_b)
+                    && !decides.contains(&event_a),
+                "expected consumer to cite only {event_b}, not {event_a}: {decides}"
+            );
+        }
+        other => panic!("expected Refused({code}), observed {other:?}"),
+    }
+
+    // Control: producer omits event citation -> ordinary refusal fallback without any event id.
+    let uncited = run_with("evidence changed".into());
+    let fallback = &uncited.stages[1];
+    assert_eq!(fallback.name, "consumer");
+    assert_eq!(fallback.attempts, 0);
+    assert!(fallback.produced.is_empty());
+    match &fallback.outcome {
+        StageOutcome::Refused { code: got, decides } => {
+            assert_eq!(got, code);
+            assert!(
+                decides.starts_with("not run: ")
+                    && decides.contains("stage `producer`")
+                    && !decides.contains(&event_a)
+                    && !decides.contains(&event_b),
+                "expected ordinary refusal fallback without fabricated event: {decides}"
+            );
+        }
+        other => panic!("expected Refused({code}), observed {other:?}"),
+    }
 }

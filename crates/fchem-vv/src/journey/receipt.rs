@@ -412,6 +412,33 @@ pub struct ContextEntry {
     pub context: String,
 }
 
+/// Stage names, not their owners, are lookup keys for the outcome ratchet.
+/// A receipt without ratchet data can omit the contexts. A recorded context
+/// must refer to exactly one stage and must not shadow another entry.
+pub(super) fn check_stage_keys(
+    records: &[StageRecord],
+    contexts: &[ContextEntry],
+) -> Result<(), String> {
+    let mut names = BTreeSet::new();
+    for record in records {
+        if record.name.is_empty() || !names.insert(record.name.as_str()) {
+            return Err(format!(
+                "empty or duplicate journey stage {:?}",
+                record.name
+            ));
+        }
+    }
+    for entry in contexts {
+        if !names.remove(entry.stage.as_str()) {
+            return Err(format!(
+                "unknown or duplicate stage context {:?}",
+                entry.stage
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Evaluation coverage (INV-WEDGE-03; never a statistical interval coverage): of the stages scheduled at the run's
 /// phase (every stage not `Absent`), how many evaluated. Derived from the stage records; reported, never red.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -951,7 +978,7 @@ impl JourneyReceipt {
                     claims_row: p.opt_str_at("claims_row")?,
                 });
             }
-            stages.push(StageRecord {
+            let stage = StageRecord {
                 name: s.str_at("name")?,
                 owner_crate: s.str_at("owner_crate")?,
                 execution: s.str_at("execution")?,
@@ -968,7 +995,42 @@ impl JourneyReceipt {
                 charged_ms: s.int_at("charged_ms")?,
                 claim_colour: s.opt_str_at("claim_colour")?,
                 admission_policy: s.opt_str_at("admission_policy")?,
-            });
+            };
+            // The runner records a pre-phase stage without executing a provider.
+            // A neutral verdict cannot erase work, products or an admission.
+            if matches!(stage.outcome, StageOutcome::Absent { .. })
+                && (stage.verdict != StageVerdict::Neither
+                    || stage.attempts != 0
+                    || stage.charged_ms != 0
+                    || !stage.produced.is_empty()
+                    || !stage.consumed.is_empty()
+                    || !stage.spans.is_empty()
+                    || stage.claim_colour.is_some()
+                    || stage.admission_policy.is_some())
+            {
+                return Err(format!(
+                    "absent stage {} records activity or a verdict",
+                    stage.name
+                ));
+            }
+            if let StageOutcome::Absent { crate_name } = &stage.outcome
+                && crate_name != &stage.owner_crate
+            {
+                return Err(format!("absent stage {} names the wrong owner", stage.name));
+            }
+            if stage.verdict == StageVerdict::Green
+                && matches!(
+                    stage.outcome,
+                    StageOutcome::Refused { .. } | StageOutcome::Indeterminate { .. }
+                )
+                && (stage.claim_colour.is_some() || stage.admission_policy.is_some())
+            {
+                return Err(format!(
+                    "stage {} claims a result without evaluation",
+                    stage.name
+                ));
+            }
+            stages.push(stage);
         }
         let properties = match j.get("properties")? {
             Json::Obj(m) => m
@@ -1053,6 +1115,7 @@ impl JourneyReceipt {
             replay: j.get("replay")?.strs_at("entries")?,
             run_outcome,
         };
+        check_stage_keys(&receipt.stages, &receipt.contexts)?;
         let stored_evaluation = EvaluationCoverage {
             scheduled: cv.int_at("scheduled")?,
             evaluated: cv.int_at("evaluated")?,

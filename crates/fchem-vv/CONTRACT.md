@@ -95,8 +95,10 @@ every attempt, and `check_resources` names what is missing or disagrees); `reach
 host-class rule, claims-row withholding);
 `stages::library` (the fixture stage adapters over `fchem-claim` and `fchem-packs` public operations, and the BD-065 and
 BD-067 journey stage adapters listed under the tests below); `entry` (the
-environment contract between `xtask journey run` and the target). Outcomes: `Absent` is neither green nor red;
-`Failed` and a cancelled run are red; integrity `Fail` is red and a coverage gap is not; a registered invalidation
+environment contract between `xtask journey run` and the target). Only the scheduler can record `Absent`
+before a stage's first phase. That stage is neutral. If the implementation runs and returns `Absent`, its
+attempt fails and none of its products reach later stages. `Failed`, a cancelled run and integrity `Fail`
+are red. A coverage gap alone is neutral. A registered invalidation
 derives a green outcome (INV-WEDGE-03). A worker or child-process stage on `macos-dev` or an unqualified host refuses
 `FCHEM-SUB-HOST-UNQUALIFIED` (§29.6; no host class is qualified at M0, OPEN-SUB-100/170). A produced number with no
 `fchem-claims.json` row is withheld and its stage red, with `refusal` null (§37.3 names no code).
@@ -123,8 +125,9 @@ checked-scope-delta, target digest, optional superseded digest, author, reviewer
 `ledger/invalidations/`]; it only grows), `EventRejection` (free text, a missing or blank author, reviewer or rationale,
 a self-review, a `signature` field, an unknown or repeated field, a non-canonical record, a misnamed file) and
 `Attribution` (a recorded attribution; `AUTHENTICATED` is `false`, OPEN-OWN-100). `ratchet::StageGraph` and `closure`,
-`derive` (an event's roots: the stages that produced its target value or read a journey file whose digest is its
-target), `invalidations`, `contexts` (BLAKE3 over scope, input file digests, producer lineage, the `fchem-admit` policy,
+`derive` (an event starts at a stage that produced its target as an identifier or read a file with that digest.
+Matching number or text output has no effect), `invalidations`, `contexts` (BLAKE3 over scope, input file digests,
+producer lineage, the `fchem-admit` policy,
 the owner's `CONTRACT.md` digest in `ContextBasis`, and the registered events whose closure holds the stage), `judge`
 and `apply` (fills `contexts` and `invalidations`, drops an invalidation no registered event derives, marks a
 regression red, adds integrity failures; it never greens a stage) and `RatchetReport`. `JourneyReceipt::contexts` holds
@@ -399,9 +402,9 @@ outside the seal, card-order property, `w_pcm` = 3/10 `Verified` through K-VER, 
 `unstated` flip and back, 1,000 seeded exact rescalings), `tests/journey_pcm_recipe_arms.rs` (BD-067.07),
 `tests/journey_pcm_recipe_transcript.rs` (BD-067.08), `tests/journey_pu_stoichiometry.rs` (BD-065.03, .04, .06: the
 stoichiometry stage through K-VER with `ExactValue` nominals and `CertifiedEnclosure` ranges, the §31.5 water pair
-105 / 101.6 and its refusals, i128 overflow, BD-065.02's missing-licence-tier refusal both ways, every recipe OH number
-and NCO content bound to its card's row (planted moved, narrowed, unstated and missing rows refused at stage 1), 256
-rescalings and 256 reorderings, the transcript) and
+105 / 101.6 and its refusals, i128 overflow, BD-065.02's missing-licence-tier refusal both ways, each declared OH
+number, acid number, NCO content or equivalent weight bound to its card's unit and range, 256 rescalings and 256
+reorderings, the transcript) and
 `tests/journey_pu_stoichiometry_arms.rs` (BD-065.05). The
 outcome ratchet's unit and property tests are `src/journey/ratchet/tests.rs` (BD-068.07: regression under an
 unchanged context, closure derivation and integrity both ways with a sample receipt, free-text and unattributed records

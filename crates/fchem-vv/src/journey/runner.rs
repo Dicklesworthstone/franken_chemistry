@@ -377,10 +377,7 @@ impl Account {
         let attempts = self.attempts();
         if attempts > 0 {
             self.allocator
-                .with_contract(self.lineage, |c| {
-                    c.spend_campaign(CampaignEvent::Attempt, attempts)
-                })
-                .map_err(|e| e.to_string())?
+                .spend_campaign(self.lineage, CampaignEvent::Attempt, attempts)
                 .map_err(|e| e.to_string())?;
         }
         super::receipt::resources(&self.allocator, self.lineage, stages)
@@ -467,7 +464,18 @@ fn attempt_stage(
                         rights,
                         events,
                     };
-                    imp.run(&mut ctx)
+                    // Only the scheduler can mark a future stage absent. Once an
+                    // implementation has run it cannot opt out of evaluation, or
+                    // pass its products on as if no attempt had taken place.
+                    match imp.run(&mut ctx) {
+                        Attempt::Done(StageReport {
+                            outcome: StageOutcome::Absent { .. },
+                            ..
+                        }) => Attempt::Done(failed(&format!(
+                            "scheduled stage `{stage_name}` returned Absent"
+                        ))),
+                        attempt => attempt,
+                    }
                 },
             )
         });
@@ -515,14 +523,17 @@ fn withdrawn_with_producer(
     let mut named = Vec::new();
     for key in missing {
         let producer = producer_of.get(key.as_str())?;
-        let StageOutcome::Refused { code: c, .. } = outcomes.get(*producer)? else {
+        let StageOutcome::Refused { code: c, decides } = outcomes.get(*producer)? else {
             return None;
         };
+        // More than one registered event may derive the same code. Carry
+        // forward only a cause the producer actually named.
         let event = cfg.invalidations.iter().find(|i| {
             i.stage == *producer
                 && i.downgrade.is_none()
                 && i.derives == super::AllowedOutcome::Refused(c.clone())
                 && cfg.events.contains(&i.event)
+                && decides.contains(&i.event)
         })?;
         if code.is_some_and(|prev| prev != c.as_str()) {
             return None;
@@ -732,6 +743,14 @@ pub fn run(
                     _ => None,
                 },
             });
+        }
+        // Denial evidence belongs in produced, never in the grant fields.
+        if !matches!(report.outcome, StageOutcome::Evaluated)
+            && (report.colour.is_some() || report.policy.is_some())
+        {
+            red.push(
+                "a stage without an evaluation cannot carry a claim or admission policy".into(),
+            );
         }
         // §56.0: a colour outside the log schema's set is red (and `entry::execute` refuses to log it).
         if let Some(why) = super::ceiling::unknown_colour(report.colour.as_deref()) {

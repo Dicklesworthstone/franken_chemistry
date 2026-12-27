@@ -10,7 +10,9 @@ use super::super::bundle::Bundle;
 use super::super::invalidation::{
     Attribution, EVENT_ID_PREFIX, EVENT_SCHEMA, EventRegister, EventRejection,
 };
-use super::super::receipt::{BudgetUsed, ContextEntry, JourneyReceipt, StageRecord};
+use super::super::receipt::{
+    BudgetUsed, ContextEntry, EvaluationCoverage, JourneyReceipt, StageRecord,
+};
 use super::super::{
     AllowedOutcome, Coverage, IntegrityStatus, JourneyStage, Phase, RunOutcome, StageOutcome,
     StageVerdict, judge_stage,
@@ -80,6 +82,7 @@ fn record(
     produced: &[(&str, &str)],
 ) -> StageRecord {
     let spec = stages.iter().find(|s| s.name == name).expect("stage");
+    let attempts = u64::from(!matches!(outcome, StageOutcome::Absent { .. }));
     StageRecord {
         name: name.into(),
         owner_crate: spec.owner_crate.clone(),
@@ -97,7 +100,7 @@ fn record(
             .collect(),
         consumed: Vec::new(),
         spans: Vec::new(),
-        attempts: 1,
+        attempts,
         charged_ms: 0,
         claim_colour: colour.map(str::to_owned),
         admission_policy: None,
@@ -422,6 +425,114 @@ fn a_registered_event_derives_its_closure_and_integrity_needs_every_withdrawal()
     assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
+/// Unit (INV-WEDGE-03): a registered refusal whose stage still carries its former `Verified` colour fails integrity
+/// and turns the journey red, whereas the identical withdrawal with no colour passes integrity and stays green.
+#[test]
+fn a_registered_refusal_carrying_verified_colour_fails_integrity() {
+    let t = Instant::now();
+    let stages = chain();
+    let b = bundle(b"other");
+    let base = applied_baseline(&stages, &b);
+    let mut register = EventRegister::new();
+    let id = register.offer(&revocation()).expect("accepted");
+    let derived = derive(&stages, &b, &base.stages, &register);
+    let invs = invalidations(&stages, &derived);
+    let run = |a_colour: Option<&str>, policy: Option<String>| {
+        let mut r = receipt(vec![
+            record(&stages, "a", refused(&id), a_colour, &[]),
+            record(&stages, "b", refused(&id), None, &[]),
+            record(
+                &stages,
+                "c",
+                StageOutcome::Evaluated,
+                Some("Estimated"),
+                &[("z", "3")],
+            ),
+            record(&stages, "d", absent("d"), None, &[]),
+        ]);
+        r.stages[0].admission_policy = policy;
+        for (rec, spec) in r.stages.iter_mut().zip(&stages) {
+            rec.verdict = judge_stage(spec, Phase::M0, &rec.outcome, &invs);
+        }
+        r.invalidations = invs.clone();
+        let report = apply(&stages, &b, Some(&base), &mut r, &register, &basis());
+        (r, report)
+    };
+    let pair = |c: EvaluationCoverage| (c.scheduled, c.evaluated);
+    let (clean, clean_report) = run(None, None);
+    let (coloured, coloured_report) = run(Some("Verified"), None);
+    let (stale_policy, policy_report) = run(None, Some(b3(b"former policy")));
+    assert_eq!(stale_policy.verdict().label(), "red");
+    assert!(matches!(stale_policy.integrity, IntegrityStatus::Fail(_)));
+    assert!(!policy_report.withdrawn.contains("a"));
+    let mut failures = Vec::new();
+    let clean_ok = clean.integrity == IntegrityStatus::Pass
+        && clean.verdict().label() == "green"
+        && clean.stages[0].claim_colour.is_none()
+        && clean_report.integrity.is_empty()
+        && clean_report.regressions.is_empty()
+        && clean_report.withdrawn == BTreeSet::from(["a".to_owned(), "b".to_owned()])
+        && clean_report.lost == BTreeSet::from(["a".to_owned(), "b".to_owned()])
+        && clean_report.coverage_before.map(pair) == Some((3, 3))
+        && pair(clean_report.coverage_after) == (3, 1)
+        && pair(clean.evaluation_coverage()) == (3, 1);
+    if !clean_ok {
+        failures.push(format!(
+            "stage ratchet/refusal-colour/clean: expected Pass/green with no colour and coverage 3/3 -> 1/3, \
+             observed {:?} {} colour {:?} {clean_report:?}",
+            clean.integrity,
+            clean.verdict().label(),
+            clean.stages[0].claim_colour
+        ));
+    }
+    let refusal_detail = format!("Refused({NO_ADMISSION}) with colour Verified");
+    let coloured_integrity = matches!(
+        &coloured.integrity,
+        IntegrityStatus::Fail(reasons)
+            if reasons.len() == 1
+                && reasons[0].contains("stage `a`")
+                && reasons[0].contains("still emits the former grant `Verified`")
+                && reasons[0].contains(&refusal_detail)
+    );
+    let coloured_fails = coloured.stages[0].outcome == clean.stages[0].outcome
+        && coloured.stages[0].claim_colour.as_deref() == Some("Verified")
+        && coloured_integrity
+        && coloured.verdict().label() == "red"
+        && coloured_report.integrity.len() == 1
+        && coloured_report.regressions.is_empty()
+        && coloured_report.withdrawn == BTreeSet::from(["b".to_owned()])
+        && coloured_report.lost == BTreeSet::from(["a".to_owned(), "b".to_owned()])
+        && coloured_report.coverage_before.map(pair) == Some((3, 3))
+        && pair(coloured_report.coverage_after) == (3, 1)
+        && pair(coloured.evaluation_coverage()) == (3, 1);
+    if !coloured_fails {
+        failures.push(format!(
+            "stage ratchet/refusal-colour/verified: expected integrity Fail (former Verified grant) and red \
+             journey with same refusal outcome and coverage 3/3 -> 1/3, observed {:?} {} colour {:?} \
+             {coloured_report:?}",
+            coloured.integrity,
+            coloured.verdict().label(),
+            coloured.stages[0].claim_colour
+        ));
+    }
+    let lines = vec![
+        line(
+            "ratchet/refusal-colour/clean",
+            clean_ok,
+            &[("receipt", b3(clean.render().as_bytes()))],
+            t,
+        ),
+        line(
+            "ratchet/refusal-colour/verified",
+            coloured_fails,
+            &[("receipt", b3(coloured.render().as_bytes()))],
+            t,
+        ),
+    ];
+    log("bd068_07_refusal_colour.jsonl", &lines);
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
 /// Unit (§47.3; §30.8): a free-text "evidence changed" label and records missing (or blanking) the author, the
 /// reviewer or the rationale are each rejected, as are a self-review, a `signature` field, an unknown or repeated
 /// field and a non-canonical record. Each leaves the register empty, derives nothing, and a runner refusal offered
@@ -680,28 +791,69 @@ fn a_derived_downgrade_passes_integrity_only_when_the_grant_is_lowered() {
     let run = |a_colour: &str| {
         let mut now = receipt(baseline(&stages));
         now.stages[0].claim_colour = Some(a_colour.into());
-        let _ = apply(&stages, &b, Some(&base), &mut now, &register, &basis());
-        now
+        let report = apply(&stages, &b, Some(&base), &mut now, &register, &basis());
+        (now, report)
     };
-    let lowered = run("Estimated");
-    let stale = run("Verified");
+    let pair = |c: EvaluationCoverage| (c.scheduled, c.evaluated);
+    let (lowered, lowered_report) = run("Estimated");
+    let (stale, stale_report) = run("Verified");
     let mut failures = Vec::new();
+    let downgrade_invs = |r: &JourneyReceipt| {
+        r.invalidations.len() == 3
+            && r.invalidations.iter().all(|i| {
+                i.event == id
+                    && i.derives == AllowedOutcome::Evaluated
+                    && i.downgrade.as_deref() == Some("Estimated")
+            })
+    };
     let lowered_ok = lowered.integrity == IntegrityStatus::Pass
-        && lowered
-            .invalidations
-            .iter()
-            .all(|i| i.event == id && i.downgrade.as_deref() == Some("Estimated"));
-    let stale_fails = matches!(&stale.integrity, IntegrityStatus::Fail(r) if r.iter().any(|x| x.contains("still emits the former grant `Verified`")));
+        && lowered.verdict().label() == "green"
+        && lowered.stages[0].claim_colour.as_deref() == Some("Estimated")
+        && lowered.stages[1].claim_colour.as_deref() == Some("Estimated")
+        && downgrade_invs(&lowered)
+        && lowered_report.integrity.is_empty()
+        && lowered_report.regressions.is_empty()
+        && lowered_report.withdrawn == BTreeSet::from(["a".to_owned(), "b".to_owned()])
+        && lowered_report.lost.is_empty()
+        && lowered_report.coverage_before.map(pair) == Some((3, 3))
+        && pair(lowered_report.coverage_after) == (3, 3)
+        && pair(lowered.evaluation_coverage()) == (3, 3);
+    let stale_integrity = matches!(
+        &stale.integrity,
+        IntegrityStatus::Fail(r)
+            if r.len() == 1
+                && r[0].contains("stage `a`")
+                && r[0].contains("still emits the former grant `Verified`")
+                && r[0].contains("after a derived downgrade to Estimated")
+    );
+    let stale_fails = stale_integrity
+        && stale.verdict().label() == "red"
+        && stale.stages[0].claim_colour.as_deref() == Some("Verified")
+        && stale.stages[1].claim_colour.as_deref() == Some("Estimated")
+        && downgrade_invs(&stale)
+        && stale_report.integrity.len() == 1
+        && stale_report.regressions.is_empty()
+        && stale_report.withdrawn == BTreeSet::from(["b".to_owned()])
+        && stale_report.lost.is_empty()
+        && stale_report.coverage_before.map(pair) == Some((3, 3))
+        && pair(stale_report.coverage_after) == (3, 3)
+        && pair(stale.evaluation_coverage()) == (3, 3);
     if !lowered_ok {
         failures.push(format!(
-            "stage ratchet/downgrade/honest: expected integrity Pass, observed {:?}",
-            lowered.integrity
+            "stage ratchet/downgrade/honest: expected Pass/green Estimated with coverage 3/3 -> 3/3, \
+             observed {:?} {} colour {:?} {lowered_report:?}",
+            lowered.integrity,
+            lowered.verdict().label(),
+            lowered.stages[0].claim_colour
         ));
     }
     if !stale_fails {
         failures.push(format!(
-            "stage ratchet/downgrade/planted: expected integrity Fail, observed {:?}",
-            stale.integrity
+            "stage ratchet/downgrade/planted: expected Fail/red Verified with coverage 3/3 -> 3/3, \
+             observed {:?} {} colour {:?} {stale_report:?}",
+            stale.integrity,
+            stale.verdict().label(),
+            stale.stages[0].claim_colour
         ));
     }
     let lines = vec![
@@ -1026,4 +1178,377 @@ fn the_stage_graph_follows_produced_keys() {
         )],
     );
     assert!(ok, "stage ratchet/graph: closures over a -> b -> d, c -> d");
+}
+
+#[test]
+fn a_downgrade_cannot_authorize_a_refusal_only_stage_to_evaluate() {
+    let mut stages = chain();
+    stages[0].allowed.insert(
+        Phase::M0,
+        vec![AllowedOutcome::Refused(NO_ADMISSION.into())],
+    );
+    let mut register = EventRegister::new();
+    let event = event_text(
+        RECEIPT,
+        "maintainer",
+        "reviewer",
+        "scope narrowed",
+        "Downgrade(Estimated)",
+    );
+    register.offer(&event).expect("registered");
+    let effects = derive(&stages, &bundle(b"other"), &baseline(&stages), &register);
+    let changes = invalidations(&stages, &effects);
+    assert_eq!(changes.len(), 3);
+    let evaluate =
+        |stage: &JourneyStage| judge_stage(stage, Phase::M0, &StageOutcome::Evaluated, &changes);
+    assert!(matches!(evaluate(&stages[0]), StageVerdict::Red(_)));
+    assert_eq!(evaluate(&stages[1]), StageVerdict::Green);
+}
+
+#[test]
+fn judge_rejects_omitted_scheduled_stage_while_spec_removal_stays_clean() {
+    let stages = chain();
+    let b = bundle(b"other");
+    let base = applied_baseline(&stages, &b);
+    let prior = Some((base.stages.as_slice(), base.contexts.as_slice()));
+
+    // A scheduled stage also cannot disappear behind a fabricated Absent
+    // row. A pre-phase stage must still name its real owner.
+    for (index, name) in [(2, "c"), (3, "c")] {
+        let mut hidden = baseline(&stages);
+        hidden[index] = record(&stages, &hidden[index].name, absent(name), None, &[]);
+        let report = judge(
+            &stages,
+            Phase::M0,
+            prior,
+            &mut hidden,
+            &base.contexts,
+            &[],
+            &[],
+        );
+        assert!(!report.integrity.is_empty(), "{report:?}");
+    }
+
+    let mut dropped = baseline(&stages);
+    assert_eq!(dropped.remove(2).name, "c");
+    let mut evolved = dropped.clone();
+    let mut dropped_ctx = base.contexts.clone();
+    assert_eq!(dropped_ctx.remove(2).stage, "c");
+    let missing = judge(
+        &stages,
+        Phase::M0,
+        prior,
+        &mut dropped,
+        &dropped_ctx,
+        &[],
+        &[],
+    );
+    assert!(!missing.integrity.is_empty(), "{missing:?}");
+
+    let mut evolved_stages = stages;
+    assert_eq!(evolved_stages.remove(2).name, "c");
+    evolved_stages[2].inputs.retain(|key| key != "z");
+    let evolved_ctx = contexts(
+        &base.journey,
+        &evolved_stages,
+        &b,
+        base.profile.as_deref(),
+        Phase::M0,
+        &[],
+        &basis(),
+    );
+    let clean = judge(
+        &evolved_stages,
+        Phase::M0,
+        prior,
+        &mut evolved,
+        &evolved_ctx,
+        &[],
+        &[],
+    );
+    assert!(
+        clean.integrity.is_empty() && clean.regressions.is_empty(),
+        "{clean:?}"
+    );
+}
+
+#[test]
+fn duplicate_keys_cannot_hide_a_previously_evaluated_stage() {
+    let mut stages = chain();
+    stages[2]
+        .allowed
+        .entry(Phase::M0)
+        .or_default()
+        .push(AllowedOutcome::Refused(NO_ADMISSION.into()));
+    let b = bundle(b"other");
+    let base = applied_baseline(&stages, &b);
+    let refusal = record(&stages, "c", refused("none"), None, &[]);
+    assert_eq!(refusal.verdict, StageVerdict::Green);
+    let mut shadow = base.clone();
+    shadow.stages.insert(0, refusal.clone());
+    let mut duplicate_context = base.clone();
+    let mut earlier = base.contexts[2].clone();
+    earlier.context = base.contexts[0].context.clone();
+    duplicate_context.contexts.insert(0, earlier);
+    for bad in [&shadow, &duplicate_context] {
+        assert!(
+            JourneyReceipt::parse(&bad.render())
+                .unwrap_err()
+                .contains("duplicate")
+        );
+        let mut now = receipt(baseline(&stages));
+        now.stages[2] = refusal.clone();
+        let report = apply(
+            &stages,
+            &b,
+            Some(bad),
+            &mut now,
+            &EventRegister::new(),
+            &basis(),
+        );
+        assert!(report.integrity.iter().any(|why| why.contains("duplicate")));
+        assert_eq!(now.verdict().label(), "red");
+    }
+
+    let mut refused = base.clone();
+    refused.stages[2] = refusal;
+    assert_eq!(JourneyReceipt::parse(&refused.render()).unwrap(), refused);
+    refused.stages[2].claim_colour = Some("Verified".into());
+    assert!(JourneyReceipt::parse(&refused.render()).is_err());
+    let mut missing = base;
+    missing.stages[3].outcome = absent("c");
+    assert!(JourneyReceipt::parse(&missing.render()).is_err());
+}
+
+#[test]
+fn absent_stage_cannot_record_an_attempt_product_or_admission() {
+    let stages = chain();
+    let base = applied_baseline(&stages, &bundle(b"other"));
+    assert_eq!(JourneyReceipt::parse(&base.render()).unwrap(), base);
+    let mut planted = base.clone();
+    planted.stages[3].attempts = 1;
+    assert!(JourneyReceipt::parse(&planted.render()).is_err());
+
+    let mut planted = base.clone();
+    planted.stages[3].produced = base.stages[0].produced.clone();
+    assert!(JourneyReceipt::parse(&planted.render()).is_err());
+
+    let mut planted = base;
+    planted.stages[3].claim_colour = Some("Verified".into());
+    assert!(JourneyReceipt::parse(&planted.render()).is_err());
+}
+
+/// Derivation before execution can only see the predecessor. The final
+/// receipt must also account for a revoked ID first produced in this run.
+#[test]
+fn a_clean_baseline_does_not_hide_a_newly_emitted_revoked_id() {
+    let stages = chain();
+    let b = bundle(b"other");
+    let base = applied_baseline(&stages, &b);
+    let target = format!("fchem:admission-receipt:{}", "b".repeat(64));
+    let mut register = EventRegister::new();
+    let id = register
+        .offer(&revocation().replace(RECEIPT, &target))
+        .expect("accepted");
+    assert!(derive(&stages, &b, &base.stages, &register).is_empty());
+
+    for kind in ["text", "id"] {
+        let mut now = receipt(baseline(&stages));
+        let product = now.stages[0]
+            .produced
+            .iter_mut()
+            .find(|p| p.key == "rcpt")
+            .unwrap();
+        product.kind = kind.to_owned();
+        product.value = Some(target.clone());
+        let report = apply(&stages, &b, Some(&base), &mut now, &register, &basis());
+        if kind == "text" {
+            assert!(report.derived.is_empty());
+            assert!(matches!(now.integrity, IntegrityStatus::Pass));
+            continue;
+        }
+        assert_eq!(report.derived.len(), 1);
+        assert_eq!(report.derived[0].event, id);
+        assert_eq!(report.derived[0].roots, BTreeSet::from(["a".to_owned()]));
+        assert_eq!(now.invalidations.len(), 3);
+        assert!(report.integrity.iter().any(|s| s.contains("stage `a`")));
+        assert!(matches!(now.integrity, IntegrityStatus::Fail(_)));
+    }
+}
+
+/// One event hitting baseline producer `a` and newly emitted `c` merges into a
+/// single root union with one shared-consumer `d` invalidation, credits honest
+/// withdrawals on `a`/`b`, and turns the journey red on retained `c`.
+#[test]
+fn one_event_across_baseline_and_current_roots_unions_closure_without_duplicates() {
+    let stages = chain();
+    let b = bundle(b"other");
+    let base = applied_baseline(&stages, &b);
+    let mut register = EventRegister::new();
+    let id = register.offer(&revocation()).expect("accepted");
+
+    let prior = derive(&stages, &b, &base.stages, &register);
+    let pre_invs = invalidations(&stages, &prior);
+    assert_eq!(prior.len(), 1);
+    assert_eq!(prior[0].roots, BTreeSet::from(["a".to_owned()]));
+    assert_eq!(pre_invs.len(), 3);
+
+    let mut now = receipt(vec![
+        record(&stages, "a", refused(&id), None, &[]),
+        record(&stages, "b", refused(&id), None, &[]),
+        record(
+            &stages,
+            "c",
+            StageOutcome::Evaluated,
+            Some("Estimated"),
+            &[("z", RECEIPT)],
+        ),
+        record(&stages, "d", absent("d"), None, &[]),
+    ]);
+    for (rec, spec) in now.stages.iter_mut().zip(&stages) {
+        rec.verdict = judge_stage(spec, Phase::M0, &rec.outcome, &pre_invs);
+    }
+    now.invalidations = pre_invs;
+
+    let report = apply(&stages, &b, Some(&base), &mut now, &register, &basis());
+    let all_stages: BTreeSet<String> = ["a", "b", "c", "d"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(report.derived.len(), 1);
+    assert_eq!(report.derived[0].event, id);
+    assert_eq!(
+        report.derived[0].roots,
+        BTreeSet::from(["a".to_owned(), "c".to_owned()])
+    );
+    assert_eq!(report.derived[0].closure, all_stages);
+    assert_eq!(
+        now.invalidations
+            .iter()
+            .map(|i| i.stage.as_str())
+            .collect::<Vec<_>>(),
+        ["a", "b", "c", "d"]
+    );
+    assert!(now.invalidations.iter().all(|i| {
+        i.event == id
+            && i.derives == AllowedOutcome::Refused(NO_ADMISSION.into())
+            && i.downgrade.is_none()
+    }));
+    assert!(report.rejected.is_empty());
+    assert!(report.regressions.is_empty());
+    assert_eq!(
+        report.withdrawn,
+        BTreeSet::from(["a".to_owned(), "b".to_owned()])
+    );
+    assert_eq!(report.integrity.len(), 1);
+    assert!(report.integrity[0].contains("stage `c`") && report.integrity[0].contains(&id));
+    assert!(matches!(now.integrity, IntegrityStatus::Fail(_)));
+    assert_eq!(now.verdict().label(), "red");
+    assert_eq!(JourneyReceipt::parse(&now.render()).as_ref(), Ok(&now));
+}
+
+/// A receipt id in a label or number field carries no identity.
+#[test]
+fn derive_ignores_non_id_produced_outputs_matching_the_event_target() {
+    let stages = chain();
+    let b = bundle(b"other");
+    let mut register = EventRegister::new();
+    let id = register.offer(&revocation()).expect("accepted");
+
+    for kind in ["text", "number"] {
+        let mut records = baseline(&stages);
+        let rcpt = records[0].produced.iter_mut().find(|p| p.key == "rcpt");
+        rcpt.expect("rcpt output").kind = kind.into();
+        assert!(
+            derive(&stages, &b, &records, &register).is_empty(),
+            "{kind}"
+        );
+    }
+
+    let id_baseline = baseline(&stages);
+    let derived = derive(&stages, &b, &id_baseline, &register);
+    assert_eq!(derived.len(), 1);
+    assert_eq!(derived[0].event, id);
+    assert_eq!(derived[0].roots, BTreeSet::from(["a".to_owned()]));
+}
+
+/// When both a refusal and a downgrade hit a scheduled stage, withdrawal wins in either derivation order,
+/// while clean withdrawal still passes when a stage (or the run) lacks a former grant.
+#[test]
+fn refusal_and_downgrade_closures_require_withdrawal_in_either_order() {
+    let stages = chain();
+    let b = bundle(b"other");
+    let mut base = applied_baseline(&stages, &b);
+    base.stages[1].claim_colour = None;
+
+    let mut register = EventRegister::new();
+    let refusal = register.offer(&revocation()).expect("refusal");
+    register
+        .offer(&event_text(
+            RECEIPT,
+            "card-maintainer",
+            "admission-reviewer",
+            "scope narrowed",
+            "Downgrade(Estimated)",
+        ))
+        .expect("downgrade");
+
+    let mut derived = derive(&stages, &b, &base.stages, &register);
+    assert_eq!(derived.len(), 2);
+    // Vary the order presented to the judge, independently of event id ordering.
+    for _ in 0..2 {
+        derived.reverse();
+        let invs = invalidations(&stages, &derived);
+        assert_eq!(invs.len(), 6); // a, b and the pre-phase d for each event
+        for prior in [
+            Some((base.stages.as_slice(), base.contexts.as_slice())),
+            None,
+        ] {
+            let check = |a, b| {
+                let mut now = baseline(&stages);
+                now[0] = a;
+                now[1] = b;
+                for (rec, spec) in now.iter_mut().zip(&stages) {
+                    rec.verdict = judge_stage(spec, Phase::M0, &rec.outcome, &invs);
+                }
+                judge(
+                    &stages,
+                    Phase::M0,
+                    prior,
+                    &mut now,
+                    &base.contexts,
+                    &derived,
+                    &invs,
+                )
+            };
+            let withdraw = |stage| record(&stages, stage, refused(&refusal), None, &[]);
+            let evaluate =
+                |stage, colour| record(&stages, stage, StageOutcome::Evaluated, colour, &[]);
+            let clean = check(withdraw("a"), withdraw("b"));
+            assert!(clean.integrity.is_empty() && clean.regressions.is_empty());
+            assert_eq!(
+                clean.withdrawn,
+                BTreeSet::from(["a".to_owned(), "b".to_owned()])
+            );
+
+            let estimated = check(
+                evaluate("a", Some("Estimated")),
+                evaluate("b", Some("Estimated")),
+            );
+            assert_eq!(estimated.integrity.len(), 2);
+            assert!(
+                estimated
+                    .integrity
+                    .iter()
+                    .all(|reason| reason.contains(&refusal))
+            );
+            assert!(estimated.withdrawn.is_empty());
+
+            let missing = check(withdraw("a"), evaluate("b", None));
+            assert_eq!(missing.integrity.len(), 1);
+            assert!(missing.integrity[0].contains("stage `b`"));
+            assert!(missing.integrity[0].contains(&refusal));
+            assert_eq!(missing.withdrawn, BTreeSet::from(["a".to_owned()]));
+        }
+    }
 }

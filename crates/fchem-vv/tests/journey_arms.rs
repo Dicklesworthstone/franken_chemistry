@@ -185,6 +185,60 @@ fn arm_no_stub_honest_new_quantity_stays_green() {
 }
 
 #[test]
+fn an_executed_stage_cannot_report_itself_absent_or_supply_products() {
+    let mut report = produces(
+        "origin_class",
+        "computed",
+        vec![claim_into("origin_class")],
+        &["fchem-admit"],
+    );
+    report.outcome = StageOutcome::Absent {
+        crate_name: "fchem-claim".into(),
+    };
+    let run = |first| {
+        run_one(
+            stage("origin", first, &["in.txt"], &["origin_class"]),
+            report.clone(),
+            &[],
+        )
+    };
+
+    let future = run(Phase::M1);
+    assert_eq!(future.stages[0].outcome, report.outcome);
+    assert_eq!(future.stages[0].attempts, 0);
+    assert_eq!(future.stages[0].verdict, StageVerdict::Neither);
+    assert_eq!(future.evaluation_coverage().scheduled, 0);
+    assert_eq!(future.verdict(), JourneyVerdict::Neither);
+
+    let active = run(Phase::M0);
+    let recorded = &active.stages[0];
+    assert!(matches!(&recorded.outcome, StageOutcome::Failed { error }
+        if error.contains("scheduled stage `origin` returned Absent")));
+    assert_eq!(recorded.attempts, 1);
+    assert_eq!(active.budget_used.attempts, 1);
+    active
+        .check_resources()
+        .expect("the failed attempt is still charged");
+    use fchem_vv::journey::receipt::Json;
+    let Some(Json::Obj(resources)) = &active.resources else {
+        panic!("missing resource ledger");
+    };
+    let Json::Arr(charges) = &resources["attempts"] else {
+        panic!("missing attempt charges");
+    };
+    assert!(matches!(charges.as_slice(), [Json::Obj(charge)]
+        if charge.get("outcome") == Some(&Json::Str("failed".to_owned()))));
+    assert!(recorded.produced.is_empty());
+    assert!(recorded.consumed.is_empty());
+    assert!(recorded.spans.is_empty());
+    assert!(active.properties.is_empty());
+    assert!(active.crates_exercised.is_empty());
+    assert_eq!(active.evaluation_coverage().scheduled, 1);
+    assert_eq!(active.evaluation_coverage().evaluated, 0);
+    assert!(matches!(active.verdict(), JourneyVerdict::Red(_)));
+}
+
+#[test]
 fn arm_reach_planted_span_and_link_only_crates_are_not_exercised() {
     let mut log = Log::new("bd064_07_reach_planted.jsonl");
     let t = Instant::now();
