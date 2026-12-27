@@ -384,6 +384,28 @@ class RecoveryRematch(unittest.TestCase):
     def setUpClass(cls):
         cls.m = model("rematch")
 
+    def test_ten_ms_return_on_every_common_grid_knot(self):
+        step = self.m["STEP_MS"]
+        self.assertEqual(step, .02)
+        for end in range(2000, 4001):
+            levels = [(22., (end-500)*step, end*step), (41., 30., 60.)]
+            drive = self.m["command"](levels)
+            self.assertEqual(drive(.085), (0., 0.))
+            levels[0] = (22., (end-499)*step, end*step)
+            with self.assertRaises(ValueError):
+                self.m["command"](levels)
+        with self.assertRaises(ValueError):
+            self.m["command"]([(22., 54.01, 64.02), (41., 30., 60.)])
+
+    def test_half_tick_projection_preserves_a_full_return(self):
+        # Clipping the rise before rounding the knots independently can leave
+        # just 499 ticks at the next representable value above 41.01 ms.
+        end = np.nextafter(41.01, 42.)
+        levels = np.array([[22., end-10., end], [41., 76., 84.]])
+        self.m["snap_times"](levels)
+        np.testing.assert_array_equal(levels, [[22., 31., 41.], [41., 70., 80.]])
+        self.assertEqual(self.m["command"](levels)(.09), (0., 0.))
+
     def test_original_pulse_and_asymmetric_edge_derivatives(self):
         voltages = receipt("match")["Q59"]["soft_firm_V"]
         drive = self.m["command"]([(v, 30., 60.) for v in voltages])

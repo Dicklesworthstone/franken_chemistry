@@ -11,7 +11,9 @@ import numpy as np
 p = runpy.run_path(str(Path(__file__).resolve().with_name("power_loss.py")))
 zero, check = p["zero"], p["check"]
 PEAK_MM, TIME_MS = .002, .1
-STEP_MS = .02
+TICKS_PER_MS = 50
+STEP_MS = 1./TICKS_PER_MS
+MIN_EDGE_TICKS = 10*TICKS_PER_MS
 
 
 def command(levels):
@@ -19,10 +21,13 @@ def command(levels):
     check(len(levels) == 2 and 0 < levels[0][0] <= levels[1][0] <= 50., "invalid soft and firm rail peaks")
     knots = set()
     for _, rise, end in levels:
-        check(10. <= rise <= end-10. and 40. <= end <= 80., "unsupported pulse duration")
+        check(10. <= rise <= end and 40. <= end <= 80., "unsupported pulse duration")
         for t in (rise, end):
             check(abs(t-round(t/STEP_MS)*STEP_MS) < 1.e-10, "pulse knot outside the common time grid")
             knots.add(t/100.)
+        # Even when both knots are on the grid, e.g. 54.02 and 64.02 ms,
+        # subtracting in milliseconds can lose the last bit of a 10 ms return.
+        check(round(end/STEP_MS)-round(rise/STEP_MS) >= MIN_EDGE_TICKS, "unsupported pulse duration")
 
     def drive(t):
         if t >= .6:
@@ -92,6 +97,14 @@ def sensitivity(seed, sigma, ref, initial):
     return np.linalg.inv(matrix)
 
 
+def snap_times(update):
+    """Project both pulse edges onto allowed ticks, in place."""
+    rise, end = np.rint(update[:, 1:]/STEP_MS).T
+    end = np.clip(end, 40*TICKS_PER_MS, 80*TICKS_PER_MS)
+    update[:, 1] = STEP_MS*np.clip(rise, MIN_EDGE_TICKS, end-MIN_EDGE_TICKS)
+    update[:, 2] = STEP_MS*end
+
+
 def tune(ref, sigma, *, amplitudes_only=False):
     # Both commands start at the slot boundary. Deform the rising and
     # falling portions of the waveform without shifting a measured trace.
@@ -117,9 +130,7 @@ def tune(ref, sigma, *, amplitudes_only=False):
             delta = np.einsum("ijk,ik->ij", inverse, errors)
         update = levels-delta
         update[:, 0] = np.clip(update[:, 0], .01, 50.)
-        update[:, 2] = np.clip(update[:, 2], 40., 80.)
-        update[:, 1] = np.clip(update[:, 1], 10., update[:, 2]-10.)
-        update[:, 1:] = STEP_MS*np.rint(update[:, 1:]/STEP_MS)
+        snap_times(update)
         if (update[0, 0] > update[1, 0] or
                 (np.max(abs(update[:, 0]-levels[:, 0])) < .001 and
                  np.array_equal(update[:, 1:], levels[:, 1:]))):
