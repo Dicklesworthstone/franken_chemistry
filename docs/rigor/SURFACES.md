@@ -11,7 +11,7 @@ Claim crates (named by a statement's rust_fns): fchem-admit, fchem-elements, fch
 | wasm export | 12 | 0 | 0 |
 | binary | 3 | 0 | 0 |
 | statement fn | 29 | 0 | 0 |
-| pub fn | 3222 | 10 | 0 |
+| pub fn | 3227 | 10 | 0 |
 
 ## Nothing calls these
 
@@ -28,8 +28,8 @@ Nothing calls these; each records why and who would connect it.
 - pub fn `to_pattern` at `crates/fchem-claim/src/slot/conversion_table.rs:228`: Accessor of a conversion-table row's target pattern; no caller reads it yet. Owner: fchem-claim.
 - pub fn `kind_budget` at `crates/fchem-claim/src/budget/compile.rs:499`: Per-kind accessor of a compiled budget; callers and tests read the named fields such as standard_uncertainty. Owner: fchem-claim.
 - pub fn `control_held` at `crates/fchem-runtime/src/profile/reserve.rs:132`: Introspection of the control pool's held captures and bytes; no report prints it yet. Owner: fchem-runtime.
-- pub fn `now_ticks` at `crates/fchem-runtime/src/currency/allocator.rs:503`: Reads a lineage's elapsed ticks; the allocator reads its clock directly when it charges time, and no caller asks for the reading yet. Owner: fchem-runtime.
-- pub fn `compiled_digest` at `crates/fchem-packs/src/emit/material_tsv.rs:704`: Named helper for BLAKE3 of a pack's compiled bytes; the importers in import/lock.rs compute the same digest inline. Owner: fchem-packs.
+- pub fn `now_ticks` at `crates/fchem-runtime/src/currency/allocator.rs:506`: Reads a lineage's elapsed ticks; the allocator reads its clock directly when it charges time, and no caller asks for the reading yet. Owner: fchem-runtime.
+- pub fn `compiled_digest` at `crates/fchem-packs/src/emit/material_tsv.rs:709`: Named helper for BLAKE3 of a pack's compiled bytes; the importers in import/lock.rs compute the same digest inline. Owner: fchem-packs.
 - pub fn `import_pinned` at `crates/fchem-packs/src/import/lock.rs:489`: Imports parity-pinned packs through the pinned upstream compile binary (BD-181). No test or tool supplies that binary, and import_default refuses parity-pinned packs, so no shipped path imports one yet. Owner: fchem-packs (BD-181).
 
 ## Reached only from other shipped code
@@ -40,13 +40,13 @@ Nothing calls these; each records why and who would connect it.
 - pub fn `bond_index` at `crates/fchem-molgraph/src/graph.rs:518`
 - pub fn `from_content_hash` at `crates/fchem-molgraph/src/id.rs:79`
 - pub fn `is_ring_bond` at `crates/fchem-molgraph/src/rings.rs:50`
-- pub fn `atom_count` at `crates/fchem-molgraph/src/smarts/mod.rs:208`
-- pub fn `bond_count` at `crates/fchem-molgraph/src/smarts/mod.rs:212`
+- pub fn `atom_count` at `crates/fchem-molgraph/src/smarts/mod.rs:201`
+- pub fn `bond_count` at `crates/fchem-molgraph/src/smarts/mod.rs:205`
 - pub fn `numer` at `crates/fchem-xcheck/src/rational.rs:64`
 - pub fn `canonical_graph` at `crates/fchem-registry/src/equivalence.rs:185`
 - pub fn `normalized_form` at `crates/fchem-registry/src/equivalence.rs:224`
 - pub fn `into_refusal` at `crates/fchem-registry/src/estimand/comparable.rs:28`
-- pub fn `jointly_covers` at `crates/fchem-registry/src/estimand/comparable.rs:550`
+- pub fn `jointly_covers` at `crates/fchem-registry/src/estimand/comparable.rs:558`
 - pub fn `unidentified_parameters` at `crates/fchem-claim/src/identified.rs:174`
 - pub fn `sampled_count` at `crates/fchem-claim/src/identified.rs:191`
 - pub fn `evaluate_invariance` at `crates/fchem-claim/src/identified.rs:259`
@@ -60,7 +60,6 @@ Nothing calls these; each records why and who would connect it.
 - pub fn `order_index_k` at `crates/fchem-claim/src/evidence_bridge/conformal.rs:94`
 - pub fn `calibration_clusters` at `crates/fchem-claim/src/evidence_bridge/conformal.rs:95`
 - pub fn `frame_label` at `crates/fchem-claim/src/evidence_bridge/conformal.rs:96`
-- pub fn `regime_epoch` at `crates/fchem-claim/src/evidence_bridge/conformal.rs:282`
 - pub fn `likelihoods` at `crates/fchem-claim/src/evidence_bridge/oed_eig.rs:74`
 - pub fn `mechanism_ids` at `crates/fchem-claim/src/evidence_bridge/oed_eig.rs:121`
 - pub fn `total_cost` at `crates/fchem-claim/src/evidence_bridge/oed_eig.rs:192`
@@ -80,7 +79,6 @@ Nothing calls these; each records why and who would connect it.
 - pub fn `min_pairs` at `crates/fchem-claim/src/permission/types.rs:70`
 - pub fn `map_chain` at `crates/fchem-claim/src/permission/types.rs:382`
 - pub fn `delta_domain` at `crates/fchem-claim/src/permission/types.rs:425`
-- pub fn `endpoint_rung` at `crates/fchem-claim/src/permission/types.rs:602`
 - pub fn `compose_grants` at `crates/fchem-claim/src/permission/compose.rs:131`
 - pub fn `compose_grants_with_endpoint` at `crates/fchem-claim/src/permission/compose.rs:139`
 - pub fn `covers_selection` at `crates/fchem-claim/src/permission/guarantee.rs:254`
@@ -90,18 +88,16 @@ Nothing calls these; each records why and who would connect it.
 - pub fn `order_pair_with_budgets` at `crates/fchem-claim/src/permission/implication.rs:92`
 - pub fn `order_anchor_and_edit` at `crates/fchem-claim/src/permission/implication.rs:263`
 - pub fn `next_uniform_open` at `crates/fchem-claim/src/permission/selection_fixtures.rs:52`
-- pub fn `strata` at `crates/fchem-claim/src/permission/endpoint.rs:268`
-- pub fn `receipt_id` at `crates/fchem-claim/src/permission/endpoint.rs:302`
-- pub fn `claim_digest` at `crates/fchem-claim/src/permission/endpoint.rs:306`
-- pub fn `bound_claim` at `crates/fchem-claim/src/permission/endpoint.rs:310`
-- pub fn `endpoint_key` at `crates/fchem-claim/src/permission/endpoint.rs:357`
-- pub fn `risk_target` at `crates/fchem-claim/src/permission/endpoint.rs:369`
-- pub fn `endpoint_claim` at `crates/fchem-claim/src/permission/endpoint.rs:490`
-- pub fn `endpoint_rung` at `crates/fchem-claim/src/permission/endpoint.rs:522`
-- pub fn `threshold_spec` at `crates/fchem-claim/src/permission/endpoint.rs:526`
-- pub fn `verify_binding` at `crates/fchem-claim/src/permission/endpoint.rs:537`
-- pub fn `parse_policy_fingerprint_b3` at `crates/fchem-claim/src/permission/endpoint.rs:712`
-- pub fn `check_endpoint_scope` at `crates/fchem-claim/src/permission/endpoint.rs:753`
+- pub fn `strata` at `crates/fchem-claim/src/permission/endpoint.rs:267`
+- pub fn `receipt_id` at `crates/fchem-claim/src/permission/endpoint.rs:301`
+- pub fn `claim_digest` at `crates/fchem-claim/src/permission/endpoint.rs:305`
+- pub fn `bound_claim` at `crates/fchem-claim/src/permission/endpoint.rs:309`
+- pub fn `endpoint_key` at `crates/fchem-claim/src/permission/endpoint.rs:356`
+- pub fn `risk_target` at `crates/fchem-claim/src/permission/endpoint.rs:368`
+- pub fn `endpoint_claim` at `crates/fchem-claim/src/permission/endpoint.rs:489`
+- pub fn `verify_binding` at `crates/fchem-claim/src/permission/endpoint.rs:536`
+- pub fn `parse_policy_fingerprint_b3` at `crates/fchem-claim/src/permission/endpoint.rs:721`
+- pub fn `check_endpoint_scope` at `crates/fchem-claim/src/permission/endpoint.rs:762`
 - pub fn `sign_agreement` at `crates/fchem-claim/src/permission/grant.rs:109`
 - pub fn `with_min_separation` at `crates/fchem-claim/src/permission/grant.rs:352`
 - pub fn `with_population` at `crates/fchem-claim/src/permission/grant.rs:358`
@@ -123,7 +119,6 @@ Nothing calls these; each records why and who would connect it.
 - pub fn `symmetric_part` at `crates/fchem-claim/src/slot/conversions/mod.rs:281`
 - pub fn `asymmetry_ratio` at `crates/fchem-claim/src/slot/conversions/mod.rs:291`
 - pub fn `validate_and_check_balance` at `crates/fchem-claim/src/slot/conversions/diffusion_source.rs:340`
-- pub fn `package_basis` at `crates/fchem-formulation/src/basis.rs:38`
 - pub fn `initial_streams` at `crates/fchem-formulation/src/route/flow.rs:39`
 - pub fn `supplied_index_receipt` at `crates/fchem-formulation/src/pu/bound.rs:101`
 - pub fn `constraint_id` at `crates/fchem-formulation/src/simplex/feasibility.rs:215`
@@ -166,7 +161,7 @@ Nothing calls these; each records why and who would connect it.
 - pub fn `render_gate_enum` at `crates/fchem-vv/src/gauntlet/register.rs:173`
 - pub fn `render_pd_enum` at `crates/fchem-vv/src/gauntlet/register.rs:223`
 - pub fn `expected_kind_tag` at `crates/fchem-vv/src/gauntlet/oc_envelope.rs:42`
-- pub fn `to_gate_kind` at `crates/fchem-vv/src/gauntlet/oc_envelope.rs:713`
+- pub fn `to_gate_kind` at `crates/fchem-vv/src/gauntlet/oc_envelope.rs:736`
 - pub fn `committed_oc_alternative_fixture` at `crates/fchem-vv/src/gauntlet/mod.rs:110`
 - pub fn `lib_name` at `crates/fchem-vv/src/gauntlet/mod.rs:354`
 - pub fn `mul_u64` at `crates/fchem-vv/src/gauntlet/binomial.rs:84`
@@ -202,8 +197,8 @@ Nothing calls these; each records why and who would connect it.
 - pub fn `ticks_ceil` at `crates/fchem-runtime/src/currency/mod.rs:151`
 - pub fn `wall_cap_ticks` at `crates/fchem-runtime/src/currency/mod.rs:478`
 - pub fn `release_threads` at `crates/fchem-runtime/src/currency/mod.rs:561`
-- pub fn `of_envelope` at `crates/fchem-runtime/src/currency/allocator.rs:47`
-- pub fn `request_joined` at `crates/fchem-runtime/src/currency/allocator.rs:528`
+- pub fn `of_envelope` at `crates/fchem-runtime/src/currency/allocator.rs:48`
+- pub fn `request_joined` at `crates/fchem-runtime/src/currency/allocator.rs:531`
 - pub fn `open_pack` at `crates/fchem-packs/src/seal.rs:145`
 - pub fn `check_pack_in` at `crates/fchem-packs/src/seal.rs:292`
 - pub fn `is_complete` at `crates/fchem-packs/src/manifest.rs:100`
@@ -212,11 +207,9 @@ Nothing calls these; each records why and who would connect it.
 - pub fn `check_role_class` at `crates/fchem-packs/src/lint.rs:50`
 - pub fn `check_family_role` at `crates/fchem-packs/src/lint.rs:80`
 - pub fn `check_consumer` at `crates/fchem-packs/src/lint.rs:92`
-- pub fn `check_not_chemdb` at `crates/fchem-packs/src/lint.rs:131`
-- pub fn `is_chemdb` at `crates/fchem-packs/src/lint.rs:144`
-- pub fn `claims_unread_refusal` at `crates/fchem-packs/src/lint.rs:597`
-- pub fn `chemdb_bound` at `crates/fchem-packs/src/lint.rs:613`
-- pub fn `inferred_bound` at `crates/fchem-packs/src/lint.rs:619`
+- pub fn `claims_unread_refusal` at `crates/fchem-packs/src/lint.rs:632`
+- pub fn `chemdb_bound` at `crates/fchem-packs/src/lint.rs:648`
+- pub fn `inferred_bound` at `crates/fchem-packs/src/lint.rs:654`
 - pub fn `parse_card_fields` at `crates/fchem-packs/src/lint/durability_axes.rs:64`
 - pub fn `lint_durability_card` at `crates/fchem-packs/src/lint/durability_axes.rs:185`
 - pub fn `lint_card` at `crates/fchem-packs/src/lint/endpoint_axes.rs:142`
@@ -230,7 +223,6 @@ Nothing calls these; each records why and who would connect it.
 - pub fn `evidence_cap` at `crates/fchem-packs/src/identity/chain_root.rs:58`
 - pub fn `scale_f64` at `crates/fchem-packs/src/pack/units.rs:142`
 - pub fn `lost_extensions` at `crates/fchem-packs/src/pack/compat.rs:41`
-- pub fn `is_ledger_computed` at `crates/fchem-packs/src/pack/computed.rs:152`
 - pub fn `parse_origin` at `crates/fchem-packs/src/pack/mod.rs:196`
 - pub fn `digest_with` at `crates/fchem-packs/src/pack/mod.rs:413`
 - pub fn `required_extensions` at `crates/fchem-packs/src/pack/composite.rs:110`
@@ -248,24 +240,24 @@ Nothing calls these; each records why and who would connect it.
 - pub fn `get_array` at `crates/fchem-packs/src/licence/map.rs:233`
 - pub fn `from_linear_increment` at `crates/fchem-specimen/src/history/signature.rs:72`
 - pub fn `l1_distance` at `crates/fchem-specimen/src/history/signature.rs:217`
-- pub fn `missing_same_lab_components` at `crates/fchem-specimen/src/observation/scope.rs:131`
+- pub fn `missing_same_lab_components` at `crates/fchem-specimen/src/observation/scope.rs:190`
 
 ## Exercised
 
 | Surface | Name | By | Where |
 |---|---|---|---|
-| wasm export | `fc_input` | test | `web/wasm/src/lib.rs:359` |
-| wasm export | `fc_build_manifest` | site | `web/wasm/src/lib.rs:363` |
-| wasm export | `fc_formula` | test, check, site | `web/wasm/src/lib.rs:367` |
-| wasm export | `fc_pu` | test, check, site | `web/wasm/src/lib.rs:371` |
-| wasm export | `fc_recipe` | test, check, site | `web/wasm/src/lib.rs:375` |
-| wasm export | `fc_smiles` | test, check, site | `web/wasm/src/lib.rs:379` |
-| wasm export | `fc_admit` | test, check, site | `web/wasm/src/lib.rs:385` |
-| wasm export | `fc_history` | test, check, site | `web/wasm/src/lib.rs:389` |
-| wasm export | `fc_weighed` | test, check, site | `web/wasm/src/lib.rs:393` |
-| wasm export | `fc_mwd` | test, check, site | `web/wasm/src/lib.rs:397` |
-| wasm export | `fc_output_ptr` | test, site | `web/wasm/src/lib.rs:401` |
-| wasm export | `fc_output_len` | test, site | `web/wasm/src/lib.rs:405` |
+| wasm export | `fc_input` | test | `web/wasm/src/lib.rs:372` |
+| wasm export | `fc_build_manifest` | site | `web/wasm/src/lib.rs:376` |
+| wasm export | `fc_formula` | test, check, site | `web/wasm/src/lib.rs:380` |
+| wasm export | `fc_pu` | test, check, site | `web/wasm/src/lib.rs:384` |
+| wasm export | `fc_recipe` | test, check, site | `web/wasm/src/lib.rs:388` |
+| wasm export | `fc_smiles` | test, check, site | `web/wasm/src/lib.rs:392` |
+| wasm export | `fc_admit` | test, check, site | `web/wasm/src/lib.rs:398` |
+| wasm export | `fc_history` | test, check, site | `web/wasm/src/lib.rs:402` |
+| wasm export | `fc_weighed` | test, check, site | `web/wasm/src/lib.rs:406` |
+| wasm export | `fc_mwd` | test, check, site | `web/wasm/src/lib.rs:410` |
+| wasm export | `fc_output_ptr` | test, site | `web/wasm/src/lib.rs:414` |
+| wasm export | `fc_output_len` | test, site | `web/wasm/src/lib.rs:418` |
 | binary | `fchem-pack` | test, cli | `crates/fchem-packs/Cargo.toml` |
 | binary | `fchem-runtime-thread-env-fixture` | test | `crates/fchem-runtime/Cargo.toml` |
 | binary | `fchem-liveness` | test | `crates/fchem-vv/Cargo.toml` |
@@ -322,7 +314,7 @@ Each line lists a file's exercised public functions under the first kind of call
 - `crates/fchem-claim/src/claim/declaration.rs`: test: colour, decode, dispersion, encode, estimator, new
 - `crates/fchem-claim/src/claim/mod.rs`: test: as_str, calibrated, calibrated_with_sources, computed, computed_with_sources, declared, decode, decode_claim, encode, evidence, form, grants, id, key, measured_claim, measured_claim_with_sources, new, numerical_kind, origin, provider_level, quantity, rung, sources, subject, with_sources
 - `crates/fchem-claim/src/claim/rung.rs`: test: as_str, level
-- `crates/fchem-claim/src/evidence_bridge/conformal.rs`: test: alpha, cluster, conformal_risk_bound, current_bound, new, null_miss_rate, observe_cluster, permits, quantile, residual, state
+- `crates/fchem-claim/src/evidence_bridge/conformal.rs`: test: alpha, cluster, conformal_risk_bound, current_bound, new, null_miss_rate, observe_cluster, permits, quantile, regime_epoch, residual, state
 - `crates/fchem-claim/src/evidence_bridge/eprocess.rs`: test: cluster, commit_bet, digest, e_value, factor_e, lambda, log_wealth, max_e_value, new, observe, p0, predictable_lambda, rejected_at, side, steps
 - `crates/fchem-claim/src/evidence_bridge/multifidelity_cv.rs`: test: effective_alpha, empirical_rho, estimate, fallback_pairs, high, low, new, plain_high_mean, used_fallback
 - `crates/fchem-claim/src/evidence_bridge/oed_eig.rs`: test: certificate, confusion_set, cost, eig_nats, expected_information_gain_nats, experiment_ids, experiments, id, max_single_eig_nats, missing_intervention, new, select
@@ -333,7 +325,7 @@ Each line lists a file's exercised public functions under the first kind of call
 - `crates/fchem-claim/src/passport/artifact_graph.rs`: test: check_integrity, claim_id, evidence_id, from_json, new, node_digest, nodes, parent_digests, policy_id, push, render_json, root_digest, trace_id
 - `crates/fchem-claim/src/passport/galaxy_brain.rs`: test: as_str, badge, claim_id, evidence_id, flip_condition, from_json, ledger_digest, light, new, note, policy_id, render_json, render_markdown, render_tui, symbol, title, trace_id, unit, value
 - `crates/fchem-claim/src/permission/compose.rs`: test: check
-- `crates/fchem-claim/src/permission/endpoint.rs`: test: admission, as_bytes, as_str, components, digest, display, enclosure, endpoint, frame, from_bytes, guarantee, healthy, id, issue_for_admission_fixtures, kind, label, loss, margin, mint, new, pipeline_digest, policy_fingerprint, population, protocol, risk_contract, threshold, tolerance, units, version
+- `crates/fchem-claim/src/permission/endpoint.rs`: test: admission, as_bytes, as_str, components, digest, display, enclosure, endpoint, endpoint_rung, frame, from_bytes, guarantee, healthy, id, issue_for_admission_fixtures, kind, label, loss, margin, mint, new, pipeline_digest, policy_fingerprint, population, protocol, risk_contract, threshold, threshold_spec, tolerance, units, version
 - `crates/fchem-claim/src/permission/grant.rs`: test: accepting, accepts, anchor, arms, authorize, decide, family, grant, issue_for_admission_fixtures, kind, new, of, pairs, separation, uncertainty_stated
 - `crates/fchem-claim/src/permission/guarantee.rs`: test: diagnostics, digest_b3, event, exploratory_label, frame, get, grant_under_selection, grants, grouping, guarantee, id, insert, is_empirical_grant, level, new, passport_scope, register, resolve_empirical_grants, sampling, scope, selection, verify, without_policy
 - `crates/fchem-claim/src/permission/implication.rs`: test: basis, claim, higher, lower, order_pair, sigma, simultaneous
@@ -342,7 +334,7 @@ Each line lists a file's exercised public functions under the first kind of call
 - `crates/fchem-claim/src/permission/policy.rs`: test: allows, amendment_route, basis, ceilings, citation, fingerprint, from_path, id, kinds, outputs, policy, quote, reading, row, scope, status, uses, v1, via_composition
 - `crates/fchem-claim/src/permission/selection.rs`: test: as_bytes, as_str, batches, decode, digest_b3, effective_sample_size, encode, from_full_bytes, from_label, from_seed_and_index, hex, icc, independent_episodes, is_optimizer_selected, n_eff, new, parse, push, require_independent_episodes, tag_name, total_n_eff, total_picks, within_episode
 - `crates/fchem-claim/src/permission/selection_fixtures.rs`: test: count_oracle_accepts, exact_binomial_le, island_count, name, new, next_std_normal, next_u64, optimize_top_k, random_holdout, success_count, winners_curse_as_if_unselected_mutant_successes, winners_curse_frame_successes
-- `crates/fchem-claim/src/permission/types.rs`: test: alpha, anchor, arm, as_str, band, basis, claim, decision, edit_class, endpoint, entries, family, grant, guarantee, holds, interval, is_empty, kind, kinds, loss, margin, new, of_kind, p0, passes, policy_fingerprint, population, purpose, qoi, refusal, risk, separation, side, summary_json, threshold, through, tolerance, verified_enclosure, withheld
+- `crates/fchem-claim/src/permission/types.rs`: test: alpha, anchor, arm, as_str, band, basis, claim, decision, edit_class, endpoint, endpoint_rung, entries, family, grant, guarantee, holds, interval, is_empty, kind, kinds, loss, margin, new, of_kind, p0, passes, policy_fingerprint, population, purpose, qoi, refusal, risk, separation, side, summary_json, threshold, through, tolerance, verified_enclosure, withheld
 - `crates/fchem-claim/src/refs.rs`: test: display, from_full_bytes, from_id, id
 - `crates/fchem-claim/src/refusal.rs`: test: as_str, parse
 - `crates/fchem-claim/src/refusal/mr47.rs`: test: decide, refused_claim, screen
@@ -381,7 +373,7 @@ Each line lists a file's exercised public functions under the first kind of call
 - `crates/fchem-formula/src/lib.rs` (claim crate): test: atoms, canonical, charge, from_counts, neutral_element_counts, parse, parse_bytes
 - `crates/fchem-formula/src/matrix.rs` (claim crate): test: build, charge_vector, charges, column, elemental_matrix, elements, id, index_of, species, species_id, species_ids
 - `crates/fchem-formula/src/stoichiometry.rs` (claim crate): test: balance_reaction, certificate, coefficient, distinct_isotope_labels, formula, products, reactants
-- `crates/fchem-formulation/src/basis.rs` (claim crate): test: admitted, derivation_only, final_after_co2_rows
+- `crates/fchem-formulation/src/basis.rs` (claim crate): test: admitted, derivation_only, final_after_co2_rows, package_basis
 - `crates/fchem-formulation/src/basis/coupled.rs` (claim crate): test: enclose, evaluate, new
 - `crates/fchem-formulation/src/basis/foam.rs` (claim crate): test: admitted, bound, escaped_co2_mass_g, evaluate, from_bound, generated_co2_mass_g, nonwater_demand_equivalents, reaction, retained_co2_mass_g, supplied_nco_equivalents, water_extent_mol
 - `crates/fchem-formulation/src/basis/joint.rs` (claim crate): test: as_str, attained, bases, bind, bounds, cells, class, commanded, corrected_mass, denom_lower_bound, enclose_with, enclosures, evaluate, extents, from_marginals, law, method, minimum_g, nominal, residual_gap, retained, status, streams, support, uncertain_inputs, weighed
@@ -452,7 +444,7 @@ Each line lists a file's exercised public functions under the first kind of call
 - `crates/fchem-packs/src/import/rekey.rs`: test: added_axes, anchor_eligible, anchors_created, apply_rows, as_str, check_offer, claim_id, claims, compiled, compiled_content_hash, compiled_key, encode, evaluate_kill_id_01, fired, frankensim_rev, from_record, from_tsv, image, injectivity_collisions, inverse_row, invert, key, lines, lookup, manifest_bytes, measured, method_family, new, of, open, pack, pack_id, parity, parse, read, read_seed, record, records, reference, rekey_gated, rekeyer, resolve, row, rows, scalar_line, seal, source, source_bytes, source_key, source_label, store_seal, target_key, to_record, value_bits
 - `crates/fchem-packs/src/licence/map.rs`: test: digest, get, get_str, load, parse, resolve, rows, signatures
 - `crates/fchem-packs/src/licence/mod.rs`: test: admit, check_co_pack, check_source, detect, name, new, parse_tier, placement, relative_dir, total
-- `crates/fchem-packs/src/lint.rs`: test: as_str, blocked, check_not_frankensim, code, computed, empty, for_rule, from_checks, from_dir, from_files, into_result, new, parse, register, rules, run, run_record, select, stage, standard, standard_checks, with_licence_map, with_run_record, with_target, with_use
+- `crates/fchem-packs/src/lint.rs`: test: as_str, blocked, check_not_chemdb, check_not_frankensim, code, computed, empty, for_rule, from_checks, from_dir, from_files, into_result, is_chemdb, new, parse, register, rules, run, run_record, select, stage, standard, standard_checks, with_licence_map, with_run_record, with_target, with_use
 - `crates/fchem-packs/src/lint/card.rs`: test: as_str, cp_over_r, encode, failed, from_nasa9, in_unit, into_result, lint_kinetics, lint_species, ln_kc, nu, parse, passed, points, s_over_r
 - `crates/fchem-packs/src/lint/durability_axes.rs`: test: declared, lint_durability_text, parse, scalar
 - `crates/fchem-packs/src/lint/endpoint_axes.rs`: test: entries, get, lint_text, load, parse
@@ -464,7 +456,7 @@ Each line lists a file's exercised public functions under the first kind of call
 - `crates/fchem-packs/src/manifest/tripwire.rs`: test: as_str, count_tripwire, decode, digest_b3, encode, evaluate_tripwire, new, parse, scan_workspace_chemdb, validate_tripwire_evaluation
 - `crates/fchem-packs/src/pack/compat.rs`: test: bytes, committed, find, load, loss_report, migrate, parse
 - `crates/fchem-packs/src/pack/composite.rs`: test: as_str, check_use, downgrade_pack_dir, dropped_fields, encode, parse, part_name, restrict_permissions, retained_summary, supported_uses, verify_composite_for_use, withdrawn_permissions
-- `crates/fchem-packs/src/pack/computed.rs`: test: check_place_computed, claims, claims_text, files, input_selection, new, pack_id, place_computed, run, sidecar
+- `crates/fchem-packs/src/pack/computed.rs`: test: check_place_computed, claims, claims_text, files, input_selection, is_ledger_computed, new, pack_id, place_computed, run, sidecar
 - `crates/fchem-packs/src/pack/mod.rs`: test: as_str, base, check_lineage, encode, family, parse, part, revision, run, sidecar_text
 - `crates/fchem-packs/src/pack/units.rs`: test: from_si, is_coherent, parse_number, parse_unit, si_unit, to_si
 - `crates/fchem-packs/src/quarantine.rs`: test: admit, check_destination, check_tracked, encode, missing_ignores, new, root
@@ -507,7 +499,7 @@ Each line lists a file's exercised public functions under the first kind of call
 - `crates/fchem-runtime/src/budget/kernel.rs`: test: budget, bytes, held, limit, new, observed, refused, steps, try_alloc
 - `crates/fchem-runtime/src/campaign.rs`: test: attach, begin_attempt, canonical_text, checkpoint, declare_reference, digest, dry_run, envelope, execute, new, open, record_checkpoint, reference, restart, resume, spend, spent, stopping_criterion
 - `crates/fchem-runtime/src/currency/accounting.rs`: test: entries, estimate, is_empty, len, new, observe, record, samples, union_measure
-- `crates/fchem-runtime/src/currency/allocator.rs`: test: attempts, begin_attempt, contract, ended, envelope, finish_attempt, grants, map_partitions, meet, name, new, open_lineage, record_restart_gap, release, remaining_wall_ticks, request, run_pool, to_json, unresolved, with_clock, with_contract
+- `crates/fchem-runtime/src/currency/allocator.rs`: test: attempts, begin_attempt, contract, ended, envelope, finish_attempt, grants, map_partitions, meet, meter_bandwidth, name, new, open_lineage, record_partitions, record_restart_gap, record_storage, release, remaining_wall_ticks, request, run_pool, spend_campaign, to_json, unresolved, with_clock
 - `crates/fchem-runtime/src/currency/measure.rs`: test: advance, new, start
 - `crates/fchem-runtime/src/currency/mod.rs`: test: acquire_cores, acquire_tasks, acquire_threads, bind_campaign_cap, campaign_spend, caps, charge, charges, cpu, duration, estimate_cpu, get, is_diagnostic, leases, lineage, live_tasks, map_partitions, meter_bandwidth, name, new, observe_cpu, observe_group_memory, observe_lease, partitions, precision, process_exited, process_started, record_partitions, record_storage, record_wall, release_cores, release_tasks, reserve_unobserved_memory, set_process_enforcement, spend_campaign, threads, to_json, unit, wall; cli: tick_nanos
 - `crates/fchem-runtime/src/enter.rs`: test: enter, enter_attested, kernel_budget, run_bounded, with_profile
@@ -528,7 +520,7 @@ Each line lists a file's exercised public functions under the first kind of call
 - `crates/fchem-specimen/src/observation.rs`: test: censoring, condition_trace, display, event, id, instrument, into_anchor, into_reference, matdb_id, method, new, pack_safe, raw_artefact, rights, root, specimen
 - `crates/fchem-specimen/src/observation/measurement.rs`: test: accept_as_sigma, as_str, c128_l_lab_mean, c128_single_lab_mean, c128_single_new, canonical_content_hash, canonical_decode, canonical_encode, compile_c128_l_lab_mean, decompose_reproducibility, effective_sigma, measurement_model, new, observation, role, structural_identity_hash, validate, with_renamed_sources
 - `crates/fchem-specimen/src/observation/provenance.rs`: test: as_str, canonical_decode, canonical_encode, digest, kind, measurement_model_ref, new, origin_mapping, path_label, role_table_entry
-- `crates/fchem-specimen/src/observation/scope.rs`: test: evaluate_reference_scope, has_identified_between_lab_transfer, new
+- `crates/fchem-specimen/src/observation/scope.rs`: test: evaluate_reference_scope, has_identified_between_lab_transfer, new, validate
 - `crates/fchem-specimen/src/refusal.rs`: test: as_str, code, repair
 - `crates/fchem-specimen/src/specimen.rs`: test: build, conditioning, conditioning_id, cut, cut_label, design, display, geometry, id, is_synthetic, lot, material_state, measured, pack_safe, parents, recipe_revision, route_receipt, seed, solver, virtual_binding, virtual_specimen
 - `crates/fchem-vv/src/fixtures/mod.rs`: test: pd04_global_fit_claim, pd04_t_ladder
