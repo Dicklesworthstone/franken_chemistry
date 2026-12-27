@@ -144,6 +144,23 @@ class LoadedTouch(unittest.TestCase):
         doc["readings"][0]["mean_flux_W_m2"] = ["-5.5", "0.9"]
         self.refuses(doc, encoded(record), tool["POOLED"])
 
+    def test_average_signed_whole_bins_with_unequal_widths_only(self):
+        doc, record = json.loads(RAW), json.loads(WET)
+        bins = record["contact"]["interval_means_W_m2"]
+        bins[:1] = [["0", "0.5", "120", "-30"], ["0.5", "2", "120", "210"]]
+        linked = analyze(encoded(doc), BROAD, encoded(record))
+        self.assertEqual(linked["readings"][0]["mean_flux_W_m2"], (150, 150))
+        # Same mean in a window strictly inside the dwell, at two bin boundaries.
+        bins[:2] = [["0", "0.25", "120", "0"], ["0.25", "0.5", "120", "-30"],
+                    ["0.5", "1.25", "120", "210"], ["1.25", "2", "120", "0"]]
+        doc["flux_bin_s"] = ["0.25", "1.25"]
+        analyze(encoded(doc), BROAD, encoded(record))
+        for interval in (["0.24", "1.25"], ["0.25", "1.26"], ["0.25", "11"]):
+            with self.subTest(interval=interval):
+                self.refuses(dict(doc, flux_bin_s=interval), encoded(record), tool["POOLED"])
+        bins[1][-1] = "-29.999999999999"
+        self.refuses(doc, encoded(record), tool["POOLED"])
+
     def test_full_grid_and_impossible_single_cut(self):
         doc = json.loads(RAW)
         sample = doc["readings"][0]
@@ -158,6 +175,9 @@ class LoadedTouch(unittest.TestCase):
         self.assertIsNone(bad["separate"][0]["calibration"])
         doc["probe_K"].append("320")
         self.refuses(doc, code="FCHEM-WK-BUDGET")
+        for name in ("foam_K", "probe_K"):
+            oversized = dict(json.loads(RAW), **{name: [str(200+i) for i in range(65)]})
+            self.refuses(oversized, code="FCHEM-WK-BUDGET")
 
     def test_declaration_cannot_make_a_raw_grid_pass(self):
         # 41.67 kPa on both cuts would fit but the plate declares 50 kPa on C-4.
@@ -248,6 +268,30 @@ class LoadedTouch(unittest.TestCase):
         self.assertEqual(exact["comparison"]["status"], "unresolved")
         verify(exact)
         self.assertEqual(analyze(RAW, ["306", "0", "0"])["comparison"]["status"], "outside")
+
+    def test_one_shared_contact_even_with_padded_or_equivalent_ids(self):
+        for grid_id, plate_id in (("C-6", "C-6"), ("C-6", " C-6 "), ("C-6", "C-6\u3164"),
+                                  ("C-6\ufe0f", "C-6"), ("C-é", "C-e\u0301")):
+            with self.subTest(grid_id=grid_id, plate_id=plate_id):
+                grid, plate = json.loads(RAW), json.loads(WET)
+                grid["readings"][1]["coupon"] = grid_id
+                plate["reference"]["coupons"]["air"] = plate_id
+                self.refuses(grid, encoded(plate), tool["POOLED"])
+
+        grid, plate = json.loads(RAW), json.loads(WET)
+        grid["readings"][0]["coupon"] = "C-é"
+        grid["readings"][1]["coupon"] = "C-e\u0301"
+        self.refuses(grid, code=tool["POOLED"])
+
+        grid["readings"][0]["coupon"] = plate["candidate"]["coupons"]["contact"] = "試料/é-4"
+        linked = analyze(encoded(grid), BROAD, encoded(plate))["plate"]
+        self.assertEqual(linked["coupon"], "試料/é-4")
+        self.assertEqual(linked["at_declared_load"]["status"], "inside")
+        plate["reference"], plate["candidate"] = plate["candidate"], plate["reference"]
+        for row in plate["contact"]["interval_means_W_m2"]:
+            row[2], row[3] = row[3], row[2]
+        linked = analyze(encoded(grid), BROAD, encoded(plate))["plate"]
+        self.assertEqual((linked["role"], linked["coupon"]), ("reference", "試料/é-4"))
 
     def test_mismatched_plate(self):
         for key, new in (("origin", "reported"), ("contact_condition", "another face"),

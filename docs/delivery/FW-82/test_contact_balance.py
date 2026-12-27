@@ -3,6 +3,7 @@ from fractions import Fraction as F
 from hashlib import sha256
 from itertools import product
 import json
+import os
 from pathlib import Path
 from random import Random
 import runpy
@@ -227,6 +228,64 @@ class Balances(unittest.TestCase):
         for raw in (b"{}", b"\xff", b'{"a": "2", "a": "2"}', b'{"x": 0.1}', b"x"*524289):
             self.refuses(raw)
 
+    def test_fixed_measurements_checked_without_the_live_plate_or_heat_channel(self):
+        heat = json.loads(RAW)
+        heat["reference"]["melted_kg_m2"] = ["-1", "0"]
+        with self.assertRaisesRegex(Invalid, "nonnegative melted mass"):
+            tool["balance_record"](encoded(heat))
+        hot = json.loads((HERE / "hot-shape.json").read_bytes())
+        hot["reference"]["hot_mm"] = []
+        with self.assertRaisesRegex(Invalid, "length, width and thickness"):
+            tool["hot_record"](encoded(hot))
+
+    def test_invalid_requests_preserve_the_live_measurement(self):
+        plate = HERE / "breathe.py"
+        grid = HERE / "loaded_touch.py"
+        missing = HERE / "no-such-companion.json"
+        sentinel = b"coupon not yet available"
+        cases = (
+            (plate, "-", "--limits", "20", "20", "4", ".7"),
+            (plate, "-", "--request", "product", "--request", "measurements"),
+            (plate, "-", "--limits", "x", "0", "0", "0", "--limits", "20", "306", "4", ".7"),
+            (grid, "-", "--limits", "306", "0.5", "0.1"),
+            (grid, "-", "--replay", missing),
+            (grid, "-", "--replay", DATA),
+            (grid, missing, "--plate", "-"),
+            (grid, DATA, "--plate", "-"),
+            (grid, "-", "--plate", SCRIPT),
+            (SCRIPT, PLATE, "-", "--tolerance", "-1"),
+            (SCRIPT, "-", DATA, "--min-gains", "0", "0"),
+            (SCRIPT, PLATE, "-", "--limits", "0", "0", "0"),
+            (SCRIPT, PLATE, DATA, "--hot-shape", "-", "--limits", "1", "-1", "2"),
+            (SCRIPT, missing, "-"),
+            (SCRIPT, PLATE, missing, "--hot-shape", "-"),
+            (SCRIPT, PLATE, "-", "--hot-shape", SCRIPT),
+            (SCRIPT, PLATE, "-", "--replay", missing),
+            (SCRIPT, PLATE, "-", "--replay", SCRIPT),
+            (SCRIPT, PLATE, "-", "--touch-grid", DATA, "--tolerance", "0"),
+            (SCRIPT, PLATE, DATA, "--touch-grid", "-"),
+            (SCRIPT, PLATE, "-", "--tolerance", "0", "--touch-grid", HERE / "gain-touch.json"),
+            (SCRIPT, "-", DATA, "--tolerance", "0", "--touch-grid", HERE / "gain-touch.json"),
+            (SCRIPT, "-", DATA, "--tolerance", "0", "--touch-grid", "-"),
+            (SCRIPT, PLATE, DATA, "--tolerance", "0", "--touch-grid", "-", "--touch-limits", "50", "0", "1"),
+            (SCRIPT, PLATE, DATA, "--tolerance", "0", "--touch-grid", "-", "--hot-shape", missing),
+            (SCRIPT, PLATE, DATA, "--hot-shape", "-", "--tolerance", "0", "--touch-grid", HERE / "gain-touch.json"),
+        )
+        for args in cases:
+            with self.subTest(args=args):
+                source, writer = os.pipe()
+                with os.fdopen(source, "rb", buffering=0) as pending:
+                    with os.fdopen(writer, "wb") as stream:
+                        stream.write(sentinel)
+                    proc = subprocess.run([sys.executable, "-IB", "-Werror", *args, "--json"],
+                                          stdin=pending, capture_output=True, timeout=60)
+                    self.assertEqual(pending.read(), sentinel)
+                self.assertEqual((proc.returncode, proc.stderr), (2, b""))
+                doc = json.loads(proc.stdout)
+                self.assertEqual(doc["claim_class"], "Refused")
+                self.assertTrue(doc["code"].startswith("FCHEM-") and doc["next_actions"])
+                self.assertIsNone(doc.get("input_sha256"))
+
     def test_command_replays_only_faithful_answers(self):
         args = [str(PLATE), str(DATA), "--tolerance", "3"]
         self.assertIn(b"Candidate minus reference", command(*args))
@@ -350,6 +409,131 @@ class JointGains(unittest.TestCase):
             failure = json.loads(command(*bad, "--json", code=2))
             self.assertEqual(failure["claim_class"], "Refused")
             self.assertTrue(failure["next_actions"] and failure["code"].startswith("FCHEM-"))
+
+
+class ConditionedFlux(unittest.TestCase):
+    grid = HERE / "gain-touch.json"
+    loaded = HERE / "loaded-touch.json"
+    hot = HERE / "hot-shape.json"
+    wet, heat = JointGains.plate.read_bytes(), JointGains.balance.read_bytes()
+    targets = ("103", "3")
+
+    def test_whole_dwell_tie_and_both_sides(self):
+        raw = self.grid.read_bytes()
+        for tolerance, expected in (("1.49", None), ("1.50", (F("20.6"), F("20.6"))),
+                                    ("1.51", (F("20.6"), F("20.608")))):
+            with self.subTest(tolerance=tolerance):
+                options = dict(min_gains=self.targets)
+                report = analyze(self.heat, self.wet, tolerance, touch_raw=raw, **options)
+                item = report.pop("conditioned_flux")
+                self.assertEqual(report.pop("loaded_touch"), tool["touch"]["analyze"](raw, None, self.wet))
+                self.assertEqual(report, analyze(self.heat, self.wet, tolerance, **options))
+                self.assertEqual(item["observed_W_m2"], (19, 21))
+                self.assertEqual(item["compatible_W_m2"], expected)
+                if expected is None:
+                    self.assertEqual((item["status"], item["endpoint_readings"]), ("outside", None))
+                    continue
+                self.assertEqual(item["status"], "compatible")
+                for f, w in zip(expected, item["endpoint_readings"], strict=True):
+                    self.assertEqual(f, 20*w["front_gain"])
+                    a, b = (w["samples"][k] for k in tool["ROLES"])
+                    for cut in (a, b):
+                        self.assertLessEqual(abs(cut["residual_J_m2"]), F(tolerance))
+                    self.assertGreaterEqual(b["front_J_m2"]-a["front_J_m2"], 103)
+                    self.assertGreaterEqual(b["latent_J_m2"]-a["latent_J_m2"], 3)
+        plain = analyze(self.heat, self.wet, "0", touch_raw=raw)
+        self.assertEqual(plain["conditioned_flux"]["compatible_W_m2"], (19, 21))
+        heat = json.loads(self.heat)
+        heat["candidate"]["matrix_J_m2"] = ["700", "800"]
+        item = analyze(encoded(heat), self.wet, "0", touch_raw=raw, min_gains=self.targets)["conditioned_flux"]
+        self.assertEqual((item["status"], item["compatible_W_m2"], item["endpoint_readings"]),
+                         ("inconsistent", None, None))
+
+    def test_signed_window_is_distinct_from_the_dwell_on_either_cut(self):
+        wet, heat, grid = map(json.loads, (self.wet, self.heat, self.grid.read_bytes()))
+        wet["contact"]["interval_means_W_m2"] = [
+            ["0", "0.5", "10", "-30"], ["0.5", "2", "10", "210"], ["2", "10", "10", "-12.5"]]
+        plate = encoded(wet)
+        heat["plate_sha256"] = sha256(plate).hexdigest()
+        grid["flux_bin_s"] = ["0", "2"]
+        for role, interval, value in (("candidate", ["142.5", "157.5"], "154.5"),
+                                      ("reference", ["9.5", "10.5"], "10.3")):
+            arm = wet[role]
+            grid.update(state=arm["state"], material=arm["material"])
+            grid["readings"][0].update(coupon=arm["coupons"]["contact"], touch_K=arm["touch_K"],
+                                       mean_flux_W_m2=interval)
+            report = analyze(encoded(heat), plate, "1.5", touch_raw=encoded(grid), min_gains=self.targets)
+            item = report["conditioned_flux"]
+            self.assertEqual((item["role"], item["compatible_W_m2"]), (role, (F(value), F(value))))
+            self.assertEqual(item["endpoint_readings"][0]["front_gain"], F("1.03"))
+            self.assertEqual(item["endpoint_readings"][0]["rear_gain"], F("1.025"))
+
+    def test_negative_mean_and_gain_zero_dependence_with_other_residual(self):
+        wet, heat, grid = map(json.loads, (self.wet, self.heat, self.grid.read_bytes()))
+        wet["contact"]["interval_means_W_m2"] = [["0", "2", "10", "-30"], ["2", "10", "10", "32.5"]]
+        wet["contact"]["meter"]["zero_W_m2"] = ["-2", "2"]
+        wet["reference"]["residual_J_m2"] = ["-10", "10"]
+        heat["rear"]["meter"]["gain"] = ["1", "1"]
+        heat["candidate"]["melted_kg_m2"] = ["0.0001", "0.0001"]
+        grid["flux_bin_s"] = ["0", "2"]
+        grid["readings"][0]["mean_flux_W_m2"] = ["-33.6", "-26.6"]
+        plate = encoded(wet)
+        heat["plate_sha256"] = sha256(plate).hexdigest()
+        item = analyze(encoded(heat), plate, "0", touch_raw=encoded(grid))["conditioned_flux"]
+        # Exact candidate closure forces gain*(20-zero) = 20. At the
+        # same meter setting the early mean becomes 20 - 50*gain.
+        self.assertEqual(item["compatible_W_m2"], (F("-32.5"), F("-27.5")))
+        for gain, w in zip((F("1.05"), F("0.95")), item["endpoint_readings"], strict=True):
+            self.assertEqual(w["front_gain"], gain)
+            self.assertEqual(w["front_zero_W_m2"], 20-20/gain)
+            ref = w["samples"]["reference"]
+            self.assertEqual(ref["front_indicated_J_m2"], 200-100/gain)
+            self.assertEqual(ref["residual_J_m2"], 0)
+        wet["candidate"]["residual_J_m2"] = ["0", "0.0001"]
+        heat["plate_sha256"] = sha256(encoded(wet)).hexdigest()
+        with self.assertRaisesRegex(Invalid, "full-contact residual"):
+            analyze(encoded(heat), encoded(wet), "0", touch_raw=encoded(grid))
+
+    def test_load_limits_stay_separate_and_hot_sister_must_be_fresh(self):
+        grid, hot = self.loaded.read_bytes(), self.hot.read_bytes()
+        for low, high, expected in (("0.003", "0.006", "inside"), ("0.0038", "0.0042", "outside")):
+            args = dict(hot_raw=hot, touch_raw=grid, touch_limits=("306", low, high))
+            report = analyze(RAW, WET, "0", **args)
+            self.assertEqual(report["loaded_touch"]["plate"]["at_declared_load"]["status"], expected)
+            self.assertEqual(report["conditioned_flux"]["compatible_W_m2"], (150, 150))
+            self.assertEqual(report["hot_shape"], analyze(RAW, WET, "0", hot_raw=hot)["hot_shape"])
+        doc, row = json.loads(hot), json.loads(grid)
+        row["readings"][1]["coupon"] = "Co\u0308-6"
+        doc["candidate"]["coupon"] = "Cö-6"
+        with self.assertRaisesRegex(Invalid, "fresh hot sister"):
+            analyze(RAW, WET, "0", hot_raw=encoded(doc), touch_raw=encoded(row))
+        for opts in (dict(touch_raw=grid), dict(touch_limits=("306", "0", "1"))):
+            with self.assertRaises(Invalid):
+                analyze(RAW, WET, **opts)
+
+    def test_real_command_each_live_channel_and_replay(self):
+        args = [PLATE, DATA, "--tolerance", "0", "--touch-grid", self.loaded, "--touch-limits",
+                "306", "0.003", "0.006", "--hot-shape", self.hot]
+        saved = command(*args, "--json")
+        self.assertIn(b"with heat constraints 150", command(*args))
+        for index in (0, 1, 5, 11):
+            live = args.copy()
+            live[index] = "-"
+            self.assertEqual(saved, command(*live, "--json", raw=args[index].read_bytes()))
+        self.assertIn(b"Replay matched.", command(*args, "--replay", "-", raw=saved))
+        changed = args.copy()
+        changed[7] = "307"
+        self.assertIn(b"REPLAY-DIFFERS", command(*changed, "--json", "--replay", "-", raw=saved, code=2))
+        answer = json.loads(saved)
+        answer["conditioned_flux"]["endpoint_readings"][0]["front_gain"] = "2"
+        self.assertIn(b"REPLAY-DIFFERS", command(*args, "--json", "--replay", "-", raw=encoded(answer), code=2))
+        for invalid in (["--touch-grid", "-"], ["--touch-limits", "306", "0", "1"],
+                        ["--touch-grid", self.loaded, "--touch-grid", self.loaded]):
+            failure = json.loads(command(*args, *invalid, "--json", code=2))
+            self.assertEqual(failure["claim_class"], "Refused")
+            self.assertTrue(failure["next_actions"])
+        self.assertIn(b"FCHEM-WK-BUDGET", command(PLATE, DATA, "--tolerance", "1", "--touch-grid", "-",
+                                                  "--json", raw=b" "*(128*1024+1), code=2))
 
 
 if __name__ == "__main__":

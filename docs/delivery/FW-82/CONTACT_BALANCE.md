@@ -113,6 +113,56 @@ out a polygon. The best smaller clearance occurs at a vertex or where the
 two clearances tie on its boundary. `best_readings` gives one complete set
 of readings at that point. Other readings can fit too.
 
+## Does the contact flux fit both balances?
+
+Add a [loaded contact grid](LOADED_TOUCH.md) to either calculation. On the
+first plate the C-4 flux averages 150 W/m² over the first two seconds. The
+whole ten seconds contribute 530 J/m². Check the two together.
+
+```sh
+D=docs/delivery/FW-82
+python3 -IB "$D/contact_balance.py" "$D/foam-plate.json" "$D/contact-balance.json" \
+  --touch-grid "$D/loaded-touch.json" --touch-limits 306 0.003 0.006 --tolerance 0
+```
+
+At the declared load both cuts meet the trial temperature and compliance
+limits. Tighten the compliance range to 0.0038–0.0042 per kPa. That trial
+now fails even though the flux still fits. The heat and force meters have
+independent calibrations. Only one grid coupon links to the plate. The
+rest of the grid supplies no extra heat measurements for that coupon.
+If you also give `--hot-shape`, use fresh cuts outside the entire grid.
+
+For an example with an uncertain heat meter, the [GB-4 grid](gain-touch.json)
+records temperature at one second but gives **one mean over all ten seconds**.
+The reading spans 19–21 W/m². The requested gains and two residual bounds
+force the common front gain to 1.03, so only 20.6 W/m² fits.
+
+```sh
+D=docs/delivery/FW-82
+python3 -IB "$D/contact_balance.py" "$D/gain-plate.json" "$D/gain-balance.json" \
+  --touch-grid "$D/gain-touch.json" --min-gains 103 3 --tolerance 1.5 --json
+```
+
+Read `loaded_touch` for the original grid comparison. In `conditioned_flux`,
+`observed_W_m2` keeps the original interval. The two `endpoint_readings` give
+complete settings for the lower and upper ends of `compatible_W_m2`, in that
+order. Removing the floors leaves the entire 19–21 W/m² possible here.
+At 1.49 J/m² with both floors the range is null and the status is `outside`.
+An `inconsistent` result means no shared calibration fits the balances even
+before applying the floors. Check the readings and the independent calibration
+before drawing a conclusion. No result replaces a measured value.
+
+The calculation uses the same front gain `g` and zero `z` throughout.
+Let `T` be the dwell and `w = g z T`. At fixed `g,w` the two possible
+integrated front heats form a rectangle. Its sides depend linearly on
+`g,w`. The required heat pairs come from adding the allowed rear, sensible,
+latent and residual pairs, subject to any requested gain floors. The two
+sets meet exactly when their projections overlap along the rectangle axes
+and every edge normal of the required pairs. These checks clip the allowed
+meter settings to a polygon. For signed indicated window mean `m`, the
+extremes of `g m − w/T` occur at its vertices. A point or a line works too.
+A single window cannot recover a peak flux or the time of melting.
+
 ## Bring two matched contacts
 
 Start with the original [plate record](BREATHE.md). The second file names

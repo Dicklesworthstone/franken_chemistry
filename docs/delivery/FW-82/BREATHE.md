@@ -43,8 +43,11 @@ simultaneous lower and upper bound. Repeat a value for an exact input.
 
 * Name the source, origin (`synthetic` or `reported`), material, state and matching
   procedure. Use separate sister cuts for dry plate, wet plate, air, contact and remelt.
-  The distinct coupon IDs and common settings describe a matched experiment. The
-  reader cannot verify equivalence, evidence rights or calibration from those labels.
+  Give each cut a distinct, printable ID without padding, invisible fillers or variation
+  selectors. Equivalent Unicode spellings count as the same cut. Repeat the exact ID
+  when linking a contact to its grid or heat balance. The IDs and settings describe a
+  matched experiment. The reader cannot verify equivalence, evidence rights or
+  calibration from those labels.
 * Record chamber temperature in K, relative humidity in percent, air speed over the
   face in m/s, compression as a fraction, **loaded** thickness in mm and feed in
   g/(m² h). Keep these fixed across the pair. The air test uses volume flow in L/min

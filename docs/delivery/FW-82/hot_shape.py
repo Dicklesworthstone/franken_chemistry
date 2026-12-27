@@ -70,7 +70,17 @@ def limit(interval, target, *, minimum=False):
     return "inside" if high < target else "outside" if low > target else "unresolved"
 
 
-def assess(touch, data, report, used_coupons, limits):
+def trial_limits(touch, limits):
+    plate = touch["plate"]
+    plate["check"](isinstance(limits, (list, tuple)) and len(limits) == 3,
+                   "Give all three limits with the hot hold", plate["SCHEMA"], GUIDE)
+    values = tuple(map(plate["number"], limits))
+    plate["check"](min(values) >= 0, "Trial limits must be nonnegative", plate["DOMAIN"], GUIDE)
+    return values
+
+
+def prepare(touch, data):
+    """Check all hot measurements that can be decided before the heat record arrives."""
     plate = touch["plate"]
     number, pair, positive = (plate[k] for k in ("number", "bounds", "positive"))
     named = touch["named"]
@@ -92,8 +102,8 @@ def assess(touch, data, report, used_coupons, limits):
            "collector reference candidate")
     check(data["schema"] == "fchem.hot-shape.v1" and named(data["source"]) and named(data["geometry"]),
           "Identify the warm trial and dimension measurements", plate["SCHEMA"])
-    check(data["origin"] == report["origin"] and data["balance_sha256"] == report["input_sha256"],
-          "Use the same two contacts and origin as the original heat balance", plate["POOLED"])
+    check(data["origin"] in ("synthetic", "reported") and plate["digest_id"](data["balance_sha256"]),
+          "Identify the original heat balance and its origin", plate["POOLED"])
     check(data["mounting"] == "flat-base-free-edges-self-weight" and number(data["hold_s"]) > 0
           and data["temperature_basis"] == "whole-cut-throughout-hold",
           "State an unconfined hot hold under self-weight on a flat base", plate["AXIS"], HOT)
@@ -101,15 +111,16 @@ def assess(touch, data, report, used_coupons, limits):
     check(isinstance(points, list) and 1 <= len(points) <= 64 and all(map(named, points))
           and len(set(points)) == len(points), "Name 1 to 64 distinct positions for thickness", plate["AXIS"])
     gauges = ["length", "width", *("height at "+p for p in points)]
-    cuts, samples = set(used_coupons), {}
+    coupon_key = plate["coupon_key"]
+    cuts, samples = set(), {}
     for role in plate["ROLES"]:
-        cut, contact = data[role], report["samples"][role]
+        cut = data[role]
         fields(cut, "coupon contact_coupon material state temperature_source end_of_melting_K hold_K "
               "before_mm hot_mm collector_mg")
-        check(named(cut["coupon"]) and cut["coupon"] not in cuts and cut["contact_coupon"] == contact["coupon"]
-              and all(cut[k] == contact[k] for k in ("state", "material")),
-              "Match the contact and preparation and use a distinct sister cut", plate["POOLED"])
-        cuts.add(cut["coupon"])
+        key = coupon_key(cut["coupon"])
+        check(key not in cuts and all(named(cut[k]) for k in ("contact_coupon", "state", "material")),
+              "Name the contact and preparation and use a distinct sister cut", plate["POOLED"])
+        cuts.add(key)
         last, hold = pair(cut["end_of_melting_K"]), pair(cut["hold_K"])
         check(named(cut["temperature_source"]) and 100 <= last[0] and last[1] < hold[0],
               "The cut may not have stayed above the end of melting", plate["DOMAIN"], HOT)
@@ -132,18 +143,41 @@ def assess(touch, data, report, used_coupons, limits):
                            *(samples[k]["collector_change_mg"] for k in plate["ROLES"]))
     check(collected is not None, "Unresolved recovery dose or no physical common collection setting",
           plate["DOMAIN"], CONTROL)
+    return dict(record=data, gauges=gauges, samples=samples, collector=collected)
+
+
+def match_balance(plate, data, digest, origin, coupons):
+    plate["check"](data["origin"] == origin and data["balance_sha256"] == digest
+                   and all(data[k]["contact_coupon"] == coupons[k] for k in plate["ROLES"]),
+                   "Use the same two contacts and origin as the original heat balance", plate["POOLED"], GUIDE)
+
+
+def match_plate(plate, data, original):
+    key = plate["coupon_key"]
+    cuts = {key(c) for k in plate["ROLES"] for c in original[k]["coupons"].values()}
+    for role in plate["ROLES"]:
+        cut, arm = data[role], original[role]
+        plate["check"](data["origin"] == original["origin"] and key(cut["coupon"]) not in cuts
+                       and cut["contact_coupon"] == arm["coupons"]["contact"]
+                       and all(cut[k] == arm[k] for k in ("state", "material")),
+                       "Match the contact and preparation and use a distinct sister cut", plate["POOLED"], GUIDE)
+
+
+def assess(touch, prepared, report, original, limits):
+    data, samples, collected = prepared["record"], prepared["samples"], prepared["collector"]
+    plate = touch["plate"]
+    match_plate(plate, data, original)
+    match_balance(plate, data, report["input_sha256"], report["origin"],
+                  {k: report["samples"][k]["coupon"] for k in plate["ROLES"]})
     trial = None
     if limits is not None:
-        check(isinstance(limits, (list, tuple)) and len(limits) == 3,
-              "Give all three limits with the hot hold", plate["SCHEMA"])
-        heat, change, release = map(number, limits)
-        check(min(heat, change, release) >= 0, "Trial limits must be nonnegative")
+        heat, change, release = limits
         trial = dict(min_front_J_m2=heat, max_change_percent=change, max_release_mg=release)
         for role, cut in samples.items():
             cut["comparison"] = dict(front=limit(report["samples"][role]["front_J_m2"], heat, minimum=True),
                                      shape=limit(cut["largest_absolute_percent"], change),
                                      release=limit(collected[role]["release_mg"], release))
-    return dict(record=data, gauges=gauges, samples=samples, collector=collected, trial=trial,
+    return dict(**prepared, trial=trial,
                 scope="Hot sister cuts under self-weight. Dimensions only at the stated points and end of hold. "
                       "Release is total mass per cut assuming common recovery. No identification or lifetime rating.",
                 next_action="Check the coldest region, edge collapse and pad recovery with matched blanks and doses. "

@@ -138,6 +138,7 @@ class HotShape(unittest.TestCase):
             (None, "hold_s", "0"), (None, "height_points", ["same", "same"]),
             (None, "mounting", "in a pan"), (None, "temperature_basis", "set point"),
             ("reference", "coupon", "C-7"), ("reference", "coupon", "R-5"),
+            ("reference", "coupon", "R-5\u3164"), ("candidate", "coupon", "C-4\ufe0f"),
             ("candidate", "contact_coupon", "C-5"), ("candidate", "material", "other"),
             ("reference", "temperature_source", ""), ("reference", "state", "wet"),
             ("reference", "hold_K", ["302", "305"]), ("candidate", "end_of_melting_K", ["300", "310"]),

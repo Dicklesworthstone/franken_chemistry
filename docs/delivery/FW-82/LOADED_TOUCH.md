@@ -40,6 +40,10 @@ C-6 would give 0.00625 per kPa. The [plate record](BREATHE.md) declares
 be 1, and C-6 must also have carried 50 kPa. The two compliances become
 0.004 and 0.005 per kPa, both strictly inside. The two questions stay separate.
 
+To check whether the flux on C-4 also fits both complete heat balances,
+pass this grid to [contact_balance.py](CONTACT_BALANCE.md#does-the-contact-flux-fit-both-balances).
+The comparison keeps the original temperature, load and compliance results.
+
 ## Record a first contact
 
 Use one rectangular grid of initial foam and probe temperatures. Give every
@@ -54,9 +58,10 @@ mixing in ordinary room temperatures in °C.
   interface temperature in K. Force, loaded height and temperature refer to
   the same instant after first contact. Bound the thicknesses so every allowed
   pair implies compression or zero deflection.
-* Give a complete time bin containing that instant. Supply a calibrated **mean**
-  flux over the bin, positive into the foam. A negative measurement stays
-  negative. This value is neither a peak nor the energy over the whole contact.
+* Give a time window containing that instant. Supply a calibrated **mean**
+  flux over the window, positive into the foam. Retain the sign of each
+  measurement. A mean in W/m² gives no peak and requires a duration to
+  calculate the heat in J/m².
 * Declare the allowed pressure in kPa. Describe the force calibration and give
   bounds for gain, indicated unloaded zero in N and nominal loaded area in mm².
   The zero, gain and area are common to the entire grid. All other errors may
@@ -104,8 +109,11 @@ and zero intervals need not vary independently.
 
 With `--plate`, exactly one contact coupon must match. The reader checks
 material, state, origin, contact condition, initial temperatures, reading
-time, interface temperature and the same full flux bin after correcting
-the plate gain and zero. It refuses an unallocated whole-contact residual.
+time, interface temperature and the same mean flux after applying the plate
+gain and zero. Both window edges must be recorded bin boundaries. For
+example, −30 W/m² over 0.5 s followed by 210 W/m² over 1.5 s gives
+(−15 + 315) / 2 = 150 W/m². A partial bin or an unallocated whole-contact
+residual on the matched cut prevents the comparison.
 The declared area, pressure, compression and loaded height must be possible
 together. The second comparison holds these declarations fixed, including
 when examining a conflict on another coupon. Its pressure ranges include

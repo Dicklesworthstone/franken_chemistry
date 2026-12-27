@@ -9,8 +9,10 @@ from hashlib import sha256
 from itertools import product
 import json
 from pathlib import Path
+import re
 import runpy
 import sys
+import unicodedata
 
 contact = runpy.run_path(str(Path(__file__).with_name("recharged.py")))
 Invalid, fields, number, bounds = (contact[k] for k in ("Invalid", "fields", "number", "bounds"))
@@ -19,6 +21,7 @@ AXIS = "FCHEM-ID-MISSING-AXIS"
 GUIDE = "Supply the two matched records, blanks and stated units in BREATHE.md."
 LIMIT = 512 * 1024
 ROLES = ("reference", "candidate")
+FLUX_COLUMNS = ["start_s", "end_s", "reference_W_m2", "candidate_W_m2"]
 CHANNELS = ("R_ct_m2_K_W", "R_et_m2_Pa_W", "evaporation_W_m2", "air_m_s",
             "touch_K", "front_J_m2", "remelt_ratio")
 REFUSALS = {
@@ -37,6 +40,24 @@ def check(ok, message, code=DOMAIN, action=GUIDE):
 
 def named(label):
     return isinstance(label, str) and label.isprintable() and 0 < len(label.strip()) <= 240
+
+
+# Printable fillers and variation selectors can make two IDs look identical.
+HIDDEN = re.compile(
+    r"[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180d\u180f\u2800\u3164"
+    r"\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]"
+)
+
+
+def digest_id(value):
+    return isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value) is not None
+
+
+def coupon_key(value):
+    """Compare cuts by canonical spelling without rewriting the recorded ID."""
+    check(named(value) and value == value.strip() and not HIDDEN.search(value),
+          "Use visible coupon IDs without padding, fillers or variation selectors", POOLED)
+    return unicodedata.normalize("NFC", value)
 
 
 def unique(pairs):
@@ -149,9 +170,9 @@ def read_coupons(doc):
         check(named(row["material"]) and named(row["state"]), "Give each material and state", AXIS)
         fields(row["coupons"], "dry wet air contact remelt", "sister coupon IDs")
         for identifier in row["coupons"].values():
-            check(named(identifier) and identifier.strip() not in identifiers,
-                  "Supply distinct coupon IDs across the two matched sets", POOLED)
-            identifiers.add(identifier.strip())
+            key = coupon_key(identifier)
+            check(key not in identifiers, "Supply distinct coupon IDs across the two matched sets", POOLED)
+            identifiers.add(key)
 
 
 def plate_results(doc, settings):
@@ -178,7 +199,7 @@ def contact_signals(doc, duration):
     pair = doc["contact"]
     fields(pair, "temperature_at_s meter flux_columns interval_means_W_m2", "contact")
     check(0 < number(pair["temperature_at_s"]) <= duration, "Give a touch time within the recorded contact")
-    check(pair["flux_columns"] == ["start_s", "end_s", "reference_W_m2", "candidate_W_m2"],
+    check(pair["flux_columns"] == FLUX_COLUMNS,
           "Flux columns must be ordered time, time, reference, candidate", SCHEMA)
     gain, zero = contact["calibration"](pair["meter"], named, duration)
     areas = contact["integrate"](pair["interval_means_W_m2"], duration)
@@ -204,9 +225,11 @@ def per_coupon(row, settings):
     return dict(air_m_s=speed, touch_K=temperature, remelt_ratio=(after[0]/full[1], after[1]/full[0]))
 
 
-def limits(values, requested):
-    names = ("R_et_m2_Pa_W", "touch_K", "front_J_m2", "remelt_ratio")
-    check(len(requested) == 4 and all(isinstance(x, str) for x in requested), "Supply four trial limits", SCHEMA)
+def trial_limits(requested):
+    if requested is None:
+        return None
+    check(isinstance(requested, (list, tuple)) and len(requested) == 4 and all(isinstance(x, str) for x in requested),
+          "Supply four trial limits", SCHEMA)
     try:
         max_ret, max_touch, min_heat, min_return = (
             number("0"+x if x.startswith(".") else x) for x in requested)
@@ -215,8 +238,13 @@ def limits(values, requested):
                       SCHEMA, "Try --limits 20 306 500 0.7") from exc
     check(max_ret >= 0 and max_touch >= 100 and min_heat >= 0 and 0 <= min_return <= 1,
           "Check resistance, kelvin, absorbed heat and minimum returned fraction")
+    return max_ret, max_touch, min_heat, min_return
+
+
+def compare_limits(values, thresholds):
+    names = ("R_et_m2_Pa_W", "touch_K", "front_J_m2", "remelt_ratio")
     results = {}
-    for name, edge in zip(names, (max_ret, max_touch, min_heat, min_return), strict=True):
+    for name, edge in zip(names, thresholds, strict=True):
         upper = name in names[:2]
         margin = span(edge-x if upper else x-edge for x in values[name])
         status = "inside" if margin[0] > 0 else "outside" if margin[1] < 0 else "unresolved"
@@ -225,6 +253,12 @@ def limits(values, requested):
 
 
 def analyze(raw, requested=None):
+    _, result = measure(raw, trial_limits(requested))
+    return result
+
+
+def measure(raw, thresholds=None):
+    """Return the source and its reduction together for the paired contact tools."""
     check(0 < len(raw) <= LIMIT, "Supply one record up to 512 KiB", SCHEMA)
     try:
         doc = json.loads(raw.decode("utf-8"), object_pairs_hook=unique, parse_int=reject_number,
@@ -248,8 +282,8 @@ def analyze(raw, requested=None):
         values = {key: measurements[key][i] for key in CHANNELS}
         outcomes[role] = dict(material=doc[role]["material"], state=doc[role]["state"],
                               coupons=doc[role]["coupons"], readings=values)
-        if requested is not None:
-            outcomes[role]["limits"] = limits(values, requested)
+        if thresholds is not None:
+            outcomes[role]["limits"] = compare_limits(values, thresholds)
     differences = {k: measurements[k][2] for k in CHANNELS}
 
     def lower(key):
@@ -265,17 +299,18 @@ def analyze(raw, requested=None):
     summary = dict(higher_vapour_resistance=penalty, clear_leader_by_readout=better,
                    gains_with_moisture_penalty=[k for k, role in better.items() if penalty and role == penalty])
     # Bind all readings, including the signed bin stream, without echoing it.
-    return dict(schema="fchem.foam-plate.result.v1", claim_class="Estimated", admitted=False, grants=[],
-                writes_to_chemdb=False, product_verdict="Indeterminate", source_documents_verified=False,
-                input_sha256=sha256(raw).hexdigest(), origin=doc["origin"], source=doc["source"],
-                matched_by=doc["matched_by"], conditions=doc["conditions"], duty=doc["duty"],
-                plate=doc["plate"], remelt=doc["remelt"], calibration=doc["contact"]["meter"],
-                temperature_at_s=doc["contact"]["temperature_at_s"], plate_support=support,
-                samples=outcomes, candidate_minus_reference=differences, comparison=summary,
-                scope="Steady net readings and matched sister coupons only. Common blanks, drives and gains per "
-                      "channel. Remelt heat on original mass is distinct from net heat during contact.",
-                next_actions=["Repeat both plate blanks at the same compression and measure water storage and drainage.",
-                              "Repeat the signed contacts and remelt visits after the same rest on matched cuts."])
+    result = dict(schema="fchem.foam-plate.result.v1", claim_class="Estimated", admitted=False, grants=[],
+                  writes_to_chemdb=False, product_verdict="Indeterminate", source_documents_verified=False,
+                  input_sha256=sha256(raw).hexdigest(), origin=doc["origin"], source=doc["source"],
+                  matched_by=doc["matched_by"], conditions=doc["conditions"], duty=doc["duty"],
+                  plate=doc["plate"], remelt=doc["remelt"], calibration=doc["contact"]["meter"],
+                  temperature_at_s=doc["contact"]["temperature_at_s"], plate_support=support,
+                  samples=outcomes, candidate_minus_reference=differences, comparison=summary,
+                  scope="Steady net readings and matched sister coupons only. Common blanks, drives and gains per "
+                        "channel. Remelt heat on original mass is distinct from net heat during contact.",
+                  next_actions=["Repeat both plate blanks at the same compression and measure water storage and drainage.",
+                                "Repeat the signed contacts and remelt visits after the same rest on matched cuts."])
+    return doc, result
 
 
 def display(report):
@@ -311,6 +346,13 @@ def display(report):
     print("Product verdict · " + report["product_verdict"])
 
 
+class Once(argparse.Action):
+    def __call__(self, parser, namespace, values, option_string=None):
+        if getattr(namespace, self.dest) is not None:
+            parser.error(f"Specify {option_string} only once.")
+        setattr(namespace, self.dest, values)
+
+
 class Parser(argparse.ArgumentParser):
     def error(self, message):
         raise Invalid(message, SCHEMA, "Use --help for the required file and optional comparisons.")
@@ -319,9 +361,9 @@ class Parser(argparse.ArgumentParser):
 def main(argv):
     parser = Parser(description=__doc__, allow_abbrev=False)
     parser.add_argument("file", help="one matched pair as JSON, or - for standard input")
-    parser.add_argument("--limits", nargs=4, metavar=("MAX_RET", "MAX_TOUCH_K", "MIN_J_M2", "MIN_RETURN"),
+    parser.add_argument("--limits", nargs=4, action=Once, metavar=("MAX_RET", "MAX_TOUCH_K", "MIN_J_M2", "MIN_RETURN"),
                         help="hypothetical vapour, first-touch, contact heat and remelt limits. Equality is unresolved")
-    parser.add_argument("--request", choices=("measurements", *REFUSALS), default="measurements",
+    parser.add_argument("--request", choices=("measurements", *REFUSALS), action=Once,
                         help="only measurements are supported. Other requests explain what is missing")
     parser.add_argument("--json", action="store_true", help="include exact fractions, bounds, axes and source digest")
     raw = None
@@ -330,12 +372,13 @@ def main(argv):
         if args.request in REFUSALS:
             code, action = REFUSALS[args.request]
             raise Invalid("This record cannot support " + args.request, code, action)
+        thresholds = trial_limits(args.limits)
         if args.file == "-":
             raw = sys.stdin.buffer.read(LIMIT+1)
         else:
             with Path(args.file).open("rb") as f:
                 raw = f.read(LIMIT+1)
-        result = analyze(raw, args.limits)
+        _, result = measure(raw, thresholds)
     except (Invalid, OSError) as exc:
         if isinstance(exc, OSError):
             exc = Invalid(f"Cannot read paired record ({exc.strerror})", SCHEMA, GUIDE)

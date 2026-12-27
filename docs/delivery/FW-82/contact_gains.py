@@ -143,33 +143,95 @@ def hull(points):
     return chain(ordered)[:-1] + chain(reversed(ordered))[:-1]
 
 
+def axes(p):
+    """Separating axes of an axis-aligned box and a convex polygon."""
+    yield 1, 0
+    yield 0, 1
+    for (x, y), (u, v) in zip(p, p[1:]+p[:1], strict=True):
+        if (x, y) != (u, v):
+            yield y-v, u-x
+
+
 def least_error(front, latent, other):
     """Smallest origin-centred square meeting the attainable residuals."""
     p = hull((a-c-e, b-d-f) for (a, b), (c, d), (e, f) in product(front, latent, other))
-    # A separating axis is normal to the square or to an edge of the
-    # residual polygon. Include the square axes even for a single point.
-    axes = [(1, 0), (0, 1)]
-    axes.extend((y-v, u-x) for (x, y), (u, v) in zip(p, p[1:]+p[:1], strict=True) if (x, y) != (u, v))
     t = F(0)
-    for u, v in axes:
+    for u, v in axes(p):
         values = [u*x+v*y for x, y in p]
         t = max(t, max(min(values), -max(values))/(abs(u)+abs(v)))
     return t
 
 
-def support(front, latent, other, tolerance):
+def contributions(rear, rows):
+    melt = hull(product(*(row["latent_J_m2"] for row in rows)))
+    sensible = [row["sensible_J_m2"] for row in rows]
+    other = hull((a+s, b+t) for (a, b), s, t in product(meter_pairs(rear), *sensible))
+    return melt, other
+
+
+def allowance(other, tolerance):
     offsets = (-tolerance, tolerance)
-    expanded = ((a+x, b+y) for (a, b), x, y in product(other, offsets, offsets))
-    return profile(front), profile(latent), profile(expanded)
+    return ((a+x, b+y) for (a, b), x, y in product(other, offsets, offsets))
+
+
+def support(front, latent, other, tolerance):
+    return profile(front), profile(latent), profile(allowance(other, tolerance))
+
+
+def meter_region(front, required):
+    """Which (gain, gain × integrated zero) allow both front heats?
+
+    At fixed g,w the possible front pair is a rectangle g*signals - w.
+    It must meet the convex set of pairs required by the two balances.
+    Check both projection inequalities along every separating axis, even
+    for segments and points. Each is linear because the gain is positive.
+    """
+    gains, zeros, signals = front
+    p = hull((g, g*z) for g, z in product(gains, zeros))
+    for u, v in axes(required):
+        raw = [u*a+v*b for a, b in product(*signals)]
+        need = [u*a+v*b for a, b in required]
+        p = clip(p, min(raw), -(u+v), -max(need))
+        p = clip(p, -max(raw), u+v, min(need))
+    return p
+
+
+def window_flux(front, rear, rows, phases, duration, tolerance, targets, indicated):
+    """Attain both endpoints of a bin mean conditional on feasible heat trials."""
+    melt, other = contributions(rear, rows)
+    if targets is not None:
+        melt = clip(melt, 1, -1, targets[1])
+    expanded = hull(allowance(other, tolerance))
+    required = hull((a+x, b+y) for (a, b), (x, y) in product(melt, expanded))
+    if targets is not None:
+        required = clip(required, 1, -1, targets[0])
+    meters = meter_region(front, required)
+    if not meters:
+        raise ArithmeticError("feasible heat trial lost its front calibration")
+
+    def flux(point):
+        g, w = point
+        return g*indicated-w/duration
+
+    def witness(point):
+        g, w = point
+        fixed = ((g, g), (w/g, w/g), front[2])
+        face = hull(meter_pairs(fixed))
+        if targets is not None:
+            face = clip(face, 1, -1, targets[0])
+        profiles = support(face, melt, other, tolerance)
+        pair = region(*profiles)[0]
+        return recover(fixed, rear, rows, phases, duration, tolerance, profiles, *pair)
+
+    ends = min(meters, key=flux), max(meters, key=flux)
+    return tuple(map(flux, ends)), tuple(map(witness, ends))
 
 
 def compare(front, rear, rows, phases, duration, tolerance, targets):
     """Conditional on the specified balance bound. Leave all raw ranges intact."""
     q, l = targets
     face = hull(meter_pairs(front))
-    melt = hull(product(*(row["latent_J_m2"] for row in rows)))
-    sensible = [row["sensible_J_m2"] for row in rows]
-    other = hull((a+s, b+t) for (a, b), s, t in product(meter_pairs(rear), *sensible))
+    melt, other = contributions(rear, rows)
 
     # Sensitivity to the bound is a separate question. Impose each gain
     # on the original readings before taking any residual differences.

@@ -35,6 +35,16 @@ class Pair(unittest.TestCase):
         if code:
             self.assertEqual(caught.exception.code, code)
 
+    def test_distinct_sister_cuts_keep_their_original_ids(self):
+        cuts = self.doc["reference"]["coupons"]
+        cuts["air"] = "湿/é-7"
+        cuts["dry"] = "湿/e\u0301-8"
+        self.assertEqual(self.result()["samples"]["reference"]["coupons"], cuts)
+        for alias in (" 湿/é-7", "湿/é-7 ", "湿/é-7\u034f", "湿/é-7\U000e0100", "湿/e\u0301-7"):
+            with self.subTest(alias=alias):
+                cuts["dry"] = alias
+                self.rejected(plate["POOLED"])
+
     def test_two_layers_and_the_cooling_counterexample(self):
         result = self.result()
         a, b = (result["samples"][role] for role in plate["ROLES"])

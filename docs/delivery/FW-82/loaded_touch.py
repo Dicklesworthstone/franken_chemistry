@@ -17,6 +17,7 @@ plate = runpy.run_path(str(HERE / "breathe.py"))
 force = runpy.run_path(str(HERE / "firmness.py"))
 Invalid, SCHEMA, DOMAIN, POOLED, AXIS = (plate[k] for k in ("Invalid", "SCHEMA", "DOMAIN", "POOLED", "AXIS"))
 check, number, span, positive = (plate[k] for k in ("check", "number", "span", "positive"))
+coupon_key = plate["coupon_key"]
 GUIDE = "See loaded-touch.json and LOADED_TOUCH.md for the first-contact record."
 MATCH = "Use the same conditioned cut, probe footprint, load, clock and early readings as in the plate record."
 SIZE = 128 * 1024
@@ -84,17 +85,19 @@ def grid(raw):
     check(named(meter["source"]), "Missing force calibration", AXIS, GUIDE)
     scale = positive(meter, "area_mm2"), positive(meter, "gain"), plate["bounds"](meter["unloaded_N"])
     axes = []
+    count = 1
     for name in ("foam_K", "probe_K"):
-        check(isinstance(doc[name], list) and 1 <= len(doc[name]) <= 64, f"List the declared {name} settings", AXIS, GUIDE)
+        check(isinstance(doc[name], list) and doc[name], f"List the declared {name} settings", AXIS, GUIDE)
+        count *= len(doc[name])
+        check(count <= 64, "At most 64 measured contacts", "FCHEM-WK-BUDGET", GUIDE)
         coordinate = tuple(map(number, doc[name]))
         check(len(set(coordinate)) == len(coordinate), f"Repeated {name} setting", POOLED, GUIDE)
         axes.append(coordinate)
     points = set(product(*axes))
-    check(len(points) <= 64, "At most 64 measured contacts", "FCHEM-WK-BUDGET", GUIDE)
     check(isinstance(doc["readings"], list) and len(doc["readings"]) == len(points),
           "Supply one reading at each declared temperature pair", AXIS, GUIDE)
     rows = [reduce_row(r, *scale) for r in doc["readings"]]
-    check({r["initial_K"] for r in rows} == points and len({r["coupon"] for r in rows}) == len(rows),
+    check({r["initial_K"] for r in rows} == points and len({coupon_key(r["coupon"]) for r in rows}) == len(rows),
           "One distinct first contact per temperature pair is required", POOLED, GUIDE)
     return doc, scale, rows, positive(doc, "pressure_kPa")
 
@@ -219,14 +222,30 @@ def on_plate_scale(rows, anchor, limits, zero):
     return result
 
 
-def plate_link(raw, doc, rows, scale, pressure, trial):
+def interval_mean(data, role, interval):
+    """Average complete bins on a plate whose clock and coverage were checked by integrate."""
+    column = 2 + plate["ROLES"].index(role)
+    start, end = interval
+    cursor, heat = start, F(0)
+    for row in data["contact"]["interval_means_W_m2"]:
+        a, b = number(row[0]), number(row[1])
+        if a == cursor and b <= end:
+            heat += (b-a)*number(row[column])
+            cursor = b
+            if cursor == end:
+                return heat/(end-start)
+    raise Invalid("The flux window must contain only whole recorded bins", POOLED, MATCH)
+
+
+def plate_link(record, doc, rows, scale, pressure, trial):
     """Check declarations at the named contact, without treating them as new readings."""
-    report = plate["analyze"](raw)
+    data, report = record
     duty = report["duty"]
     samples = report["samples"]
     ids = {r["coupon"] for r in rows}
     matched = [k for k, v in samples.items() if v["coupons"]["contact"] in ids]
-    overlap = {x for v in samples.values() for x in v["coupons"].values()} & ids
+    # Require an exact link, but count equivalent spellings as reuse of the same cut.
+    overlap = {coupon_key(x) for v in samples.values() for x in v["coupons"].values()} & set(map(coupon_key, ids))
     check(len(matched) == len(overlap) == 1, "Match one contact coupon only", POOLED, MATCH)
     role = matched[0]
     row = samples[role]
@@ -238,17 +257,13 @@ def plate_link(raw, doc, rows, scale, pressure, trial):
           and number(report["temperature_at_s"]) == number(doc["temperature_at_s"])
           and point["touch_K"] == row["readings"]["touch_K"],
           "Plate and grid refer to different early contacts", POOLED, MATCH)
-    data = decode(raw)
     check(plate["bounds"](data[role]["residual_J_m2"]) == (0, 0),
           "A full-contact residual cannot be assigned to the early bin", "FCHEM-PROT-EXTRACT-UNDEFINED",
           "Report a resolved early flux bin with no unallocated residual.")
     meter = report["calibration"]
     gain, zero = (plate["bounds"](meter[k]) for k in ("gain", "zero_W_m2"))
-    column = 2 + plate["ROLES"].index(role)
-    interval = plate["bounds"](doc["flux_bin_s"])
-    indicated = next((number(r[column]) for r in data["contact"]["interval_means_W_m2"]
-                      if (number(r[0]), number(r[1])) == interval), None)
-    check(indicated is not None and point["mean_flux_W_m2"] == span(
+    indicated = interval_mean(data, role, plate["bounds"](doc["flux_bin_s"]))
+    check(point["mean_flux_W_m2"] == span(
         g*(indicated-z) for g, z in product(gain, zero)), "Early flux interval or calibration differs", POOLED, MATCH)
 
     face = 10**6 * number(duty["area_m2"])
@@ -274,32 +289,45 @@ def plate_link(raw, doc, rows, scale, pressure, trial):
                 at_declared_load=assess(fixed, conditioned, pressure, trial, anchor=conditional))
 
 
-def analyze(raw, limits=None, plate_raw=None):
+def trial_limits(limits):
+    if limits is None:
+        return None
+    check(isinstance(limits, (tuple, list)) and len(limits) == 3, "Use three trial limits", SCHEMA, GUIDE)
     try:
-        doc, scale, rows, pressure = grid(raw)
+        upper, low, high = map(number, limits)
+    except Invalid as exc:
+        raise Invalid(str(exc), exc.code, GUIDE) from exc
+    check(upper >= 100 and 0 <= low <= high, "Check the temperature in K and the compliance limits", DOMAIN, GUIDE)
+    return upper, (low, high)
+
+
+def analyze(raw, limits=None, plate_raw=None):
+    trial = trial_limits(limits)
+    paired = None if plate_raw is None else plate["measure"](plate_raw)
+    return compare(grid_record(raw), trial, paired)
+
+
+def grid_record(raw):
+    try:
+        return sha256(raw).hexdigest(), grid(raw)
     except Invalid as exc:
         if exc.action in (plate["GUIDE"], plate["contact"]["CHECK"]):
             raise Invalid(str(exc), exc.code, GUIDE) from exc
         raise
-    trial = None
-    if limits is not None:
-        check(isinstance(limits, (tuple, list)) and len(limits) == 3, "Use three trial limits", SCHEMA, GUIDE)
-        try:
-            upper, low, high = map(number, limits)
-        except Invalid as exc:
-            raise Invalid(str(exc), exc.code, GUIDE) from exc
-        check(upper >= 100 and 0 <= low <= high, "Check the temperature in K and the compliance limits", DOMAIN, GUIDE)
-        trial = upper, (low, high)
+
+
+def compare(record, trial, paired):
+    digest, (doc, scale, rows, pressure) = record
     answer = dict(schema="fchem.loaded-touch.result.v1", task="TASK-J-A-01-01", origin=doc["origin"],
-                  input_sha256=sha256(raw).hexdigest(), claim_class="Estimated", admitted=False, grants=[],
+                  input_sha256=digest, claim_class="Estimated", admitted=False, grants=[],
                   product_verdict="Indeterminate", writes_to_chemdb=False, source_documents_verified=False,
                   axes={k: v for k, v in doc.items() if k != "readings"}, readings=rows,
-                  limits=None if trial is None else dict(max_K=upper, compliance_per_kPa=(low, high)),
+                  limits=None if trial is None else dict(max_K=trial[0], compliance_per_kPa=trial[1]),
                   comparison=assess(scale, rows, pressure, trial),
                   scope="One calibration, a fixed probe footprint and separate first contacts at the listed settings. "
                         "Secant compliance at this load and time only. No comfort, duty heat or recharge inference.")
-    if plate_raw is not None:
-        answer["plate"] = plate_link(plate_raw, doc, rows, scale, pressure, trial)
+    if paired is not None:
+        answer["plate"] = plate_link(paired, doc, rows, scale, pressure, trial)
     if answer["comparison"].get("reason") == "temperature":
         answer["next_action"] = "Repeat the early temperature reading on the identified cut and a fresh matched cut."
     else:
@@ -372,6 +400,19 @@ def read(path, limit):
         return stream.read(limit + 1)
 
 
+def read_plate(path):
+    return plate["measure"](read(path, plate["LIMIT"]))
+
+
+def read_replay(path, schema):
+    saved = read(path, 8*SIZE)
+    check(len(saved) <= 8*SIZE, "Replay exceeds 1 MiB", "FCHEM-WK-BUDGET", GUIDE)
+    doc = decode(saved)
+    check(isinstance(doc, dict) and doc.get("schema") == schema, "Saved answer has the wrong schema",
+          "FCHEM-GYM-REPLAY-DIFFERS", GUIDE)
+    return json.dumps(doc, sort_keys=True)
+
+
 class Parser(argparse.ArgumentParser):
     def error(self, message):
         raise Invalid(message, SCHEMA, "Use --help for the grid, plate and trial options.")
@@ -389,13 +430,19 @@ def main(argv):
     try:
         args = cli.parse_args(argv)
         check((args.grid, args.plate, args.replay).count("-") <= 1, "Only one input may use stdin", SCHEMA, GUIDE)
-        other = None if args.plate is None else read(args.plate, plate["LIMIT"])
-        result = analyze(read(args.grid, SIZE), args.limits, other)
+        trial = trial_limits(args.limits)
+        schema = "fchem.loaded-touch.result.v1"
+        saved = None if args.replay in (None, "-") else read_replay(args.replay, schema)
+        paired = None if args.plate in (None, "-") else read_plate(args.plate)
+        record = grid_record(read(args.grid, SIZE))
+        if args.plate == "-":
+            paired = read_plate("-")
+        result = compare(record, trial, paired)
         report = json.dumps(result, default=str, sort_keys=True)
         if args.replay is not None:
-            saved = read(args.replay, 8*SIZE)
-            check(len(saved) <= 8*SIZE, "Replay exceeds 1 MiB", "FCHEM-WK-BUDGET", GUIDE)
-            check(json.dumps(decode(saved), sort_keys=True) == report, "Saved answer differs",
+            if args.replay == "-":
+                saved = read_replay("-", schema)
+            check(saved == report, "Saved answer differs",
                   "FCHEM-GYM-REPLAY-DIFFERS", "Use the original inputs, trial limits and unedited report.")
             if not args.json:
                 print("Replay matched.")
