@@ -13,6 +13,8 @@ use fchem_packs::identity::{
     EventFields, PhysicalMeasurementEvent, Reading, SourceF64, SourceWork, Specimen, WorkType,
 };
 use fchem_packs::licence::LicenseTier;
+use fchem_packs::licence::map::LicenceMap;
+use fchem_packs::lint::Registry;
 use fchem_packs::manifest::tripwire::{
     AuditStatus, CONTACT_KEYS, CurationStatus, ESTIMATED_CEILING_STATEMENT, FormulationItem,
     ItemOrigin, KillFireKind, PcmBenchmarkItem, PortfolioAction, RECORDS_DIR, ScientificConclusion,
@@ -21,7 +23,7 @@ use fchem_packs::manifest::tripwire::{
 };
 use fchem_packs::manifest::{MvcManifest, MvcRow, TargetClass, TypedRoot, UncertaintyStatus};
 use fchem_packs::pack::PackId;
-use fchem_packs::rights::CuratorId;
+use fchem_packs::rights::{CuratorId, narrower_tier};
 use fchem_packs::seal::{Partition, SealedCorpus};
 use std::path::Path;
 use std::time::Instant;
@@ -302,8 +304,13 @@ fn blind_reading(
     }
 }
 
-/// Write MVC rows for `(pack, claim, readings)` against `seal`, and the pairs they cite.
-fn write_records(ws: &Path, seal: [u8; 32], claims: &[(&str, &str, [TwoKeyExtraction; 2])]) {
+/// Write MVC rows for `(pack, claim, readings)` against `seal`, applying `edit` to each row before pushing.
+fn write_records_with(
+    ws: &Path,
+    seal: [u8; 32],
+    claims: &[(&str, &str, [TwoKeyExtraction; 2])],
+    mut edit: impl FnMut(&mut MvcRow),
+) {
     let mut manifest = MvcManifest::new();
     let mut pairs = String::new();
     for (pack, claim, [a, b]) in claims {
@@ -312,27 +319,32 @@ fn write_records(ws: &Path, seal: [u8; 32], claims: &[(&str, &str, [TwoKeyExtrac
         let occurrence = pair.transcriptions(SOURCE).unwrap()[0]
             .occurrence()
             .unwrap();
-        manifest
-            .push(MvcRow {
-                pack_id: PackId::parse(pack).unwrap(),
-                claim_id: (*claim).to_owned(),
-                tier: LicenseTier::OpenRedistributable,
-                typed_root: Some(TypedRoot::ReportedEvent {
-                    event: event.clone(),
-                    occurrence: occurrence.display(),
-                }),
-                uncertainty: UncertaintyStatus::Stated,
-                event_id: Some(event),
-                target: TargetClass::IndependentEndpoint,
-                seal_digest: seal,
-            })
-            .unwrap();
+        let mut row = MvcRow {
+            pack_id: PackId::parse(pack).unwrap(),
+            claim_id: (*claim).to_owned(),
+            tier: LicenseTier::OpenRedistributable,
+            typed_root: Some(TypedRoot::ReportedEvent {
+                event: event.clone(),
+                occurrence: occurrence.display(),
+            }),
+            uncertainty: UncertaintyStatus::Stated,
+            event_id: Some(event),
+            target: TargetClass::IndependentEndpoint,
+            seal_digest: seal,
+        };
+        edit(&mut row);
+        manifest.push(row).unwrap();
         pairs.push_str(&(a.encode().unwrap() + &b.encode().unwrap()));
     }
     let dir = ws.join(RECORDS_DIR);
     std::fs::create_dir_all(&dir).unwrap();
     std::fs::write(dir.join("item3.manifest.tsv"), manifest.encode()).unwrap();
     std::fs::write(dir.join("item3.extractions.tsv"), pairs).unwrap();
+}
+
+/// Write MVC rows for `(pack, claim, readings)` against `seal`, and the pairs they cite.
+fn write_records(ws: &Path, seal: [u8; 32], claims: &[(&str, &str, [TwoKeyExtraction; 2])]) {
+    write_records_with(ws, seal, claims, |_| {});
 }
 
 /// Sealed packs count once committed two-key pairs and MVC rows admit their claims, and by nothing else.
@@ -429,6 +441,326 @@ fn bd_124_04_only_committed_two_key_records_admit_a_sealed_pack() {
     write_records(&ws, corpus.digest, &own);
     std::fs::write(chemdb.join(A).join("two_key.tsv"), "").unwrap();
     assert!(TripwireManifest::scan_workspace_chemdb(&ws).is_err());
+}
+
+fn pcm_with_repeated_contact(chemdb: &Path, id: &str, specimen: &str, method: &str) {
+    let mut files = tsv(
+        id,
+        &format!("citation of {id}"),
+        "CC-BY-4.0",
+        &[
+            Scalar::new("melting_temperature_dsc", "301", "K").stated("1", "K"),
+            Scalar::new("contact_temperature", "305", "K").stated("1", "K"),
+        ],
+    );
+    let source = files.files.get_mut("properties.tsv").unwrap();
+    *source = String::from_utf8(source.clone())
+        .unwrap()
+        .replace(
+            "observation\to0\tspecimen 0\tmethod 0\tnone",
+            &format!(
+                "observation\to0\tspecimen 0\tmethod 0\tfirst\nobservation\to1\t{specimen}\t{method}\tsecond"
+            ),
+        )
+        .replace("scalar\tc1\to0\t", "scalar\tc1\to0,o1\t")
+        .into_bytes();
+    let pack = material_tsv::read(&files).unwrap();
+    let request = request(id, pack, measured(1), LicenseTier::OpenRedistributable);
+    place(&emit(&request).unwrap(), chemdb).unwrap();
+    let emitted = std::fs::read_to_string(chemdb.join(id).join("properties.tsv")).unwrap();
+    assert!(emitted.contains("scalar\tclaim-1\tobs-1,obs-2\tcontact_temperature\t"));
+}
+
+fn pcm_contact_only(chemdb: &Path, id: &str) {
+    let first = Scalar::new("contact_temperature", "305", "K").stated("1", "K");
+    let mut second = first.clone();
+    second.observation = 1;
+    let mut files = tsv(id, "two contact readings", "CC-BY-4.0", &[first, second]);
+    let source = files.files.get_mut("properties.tsv").unwrap();
+    *source = String::from_utf8(source.clone())
+        .unwrap()
+        .replace("specimen 1", "specimen 0")
+        .replace("method 0", "contact after DSC")
+        .into_bytes();
+    let pack = material_tsv::read(&files).unwrap();
+    let request = request(id, pack, measured(1), LicenseTier::OpenRedistributable);
+    place(&emit(&request).unwrap(), chemdb).unwrap();
+}
+
+#[test]
+fn bd_124_04_a_reprint_bridge_unites_both_benchmarks_in_either_order() {
+    const A: &str = "fchem-pcm-bridge-a";
+    const B: &str = "fchem-pcm-bridge-b";
+    const PARTIAL: &str = "fchem-pcm-bridge-x";
+    let mut representatives = Vec::new();
+    for bridge in ["fchem-pcm-bridge-0", "fchem-pcm-bridge-c"] {
+        let ws = scratch("bd124-04-bridge");
+        let chemdb = ws.join("data/chemdb");
+        for id in [A, B, bridge] {
+            pcm_with_repeated_contact(&chemdb, id, "specimen 0", "method 0");
+        }
+        pcm_contact_only(&chemdb, PARTIAL);
+        let corpus = SealedCorpus::scan(&chemdb, Partition::Root).unwrap();
+        corpus.write_seal_file().unwrap();
+        let scan = || TripwireManifest::scan_workspace_chemdb(&ws).unwrap();
+        let bare = scan();
+        assert_eq!(bare.formulations.len(), 8);
+        assert_eq!(count_tripwire(&bare).admitted_pcm_benchmarks, 0);
+
+        let read = |work: &str, property: &str, ticks| {
+            ["curator-a", "curator-b"]
+                .map(|c| blind_reading(c, work, "specimen 0", property, ticks))
+        };
+        let contact_b = read("work-b", "Tc", 305);
+        let dsc_a = read("work-a", "Tm", 301);
+        let rows = [
+            (A, "claim-1", read("work-a", "Tc", 305)),
+            (A, "claim-2", dsc_a.clone()),
+            (B, "claim-1", contact_b.clone()),
+            (B, "claim-2", read("work-b", "Tm", 301)),
+            (PARTIAL, "claim-1", read("work-a", "Tc", 305)),
+            (PARTIAL, "claim-2", contact_b.clone()),
+            (bridge, "claim-1", contact_b),
+            (bridge, "claim-2", dsc_a),
+        ];
+        // Two reprinted contacts cannot bridge two complete benchmarks.
+        for n in [4, 6, 7] {
+            write_records(&ws, corpus.digest, &rows[..n]);
+            let manifest = scan();
+            let partial = manifest
+                .pcm_benchmarks
+                .iter()
+                .find(|p| p.pack_id.as_str() == PARTIAL)
+                .unwrap();
+            assert!(partial.has_contact_or_effusivity && !partial.has_dsc);
+            assert_eq!(count_tripwire(&manifest).admitted_pcm_benchmarks, 2);
+        }
+        write_records(&ws, corpus.digest, &rows);
+        let connected = scan();
+        assert_eq!(connected.formulations.len(), 8);
+        let counts = count_tripwire(&connected);
+        assert_eq!(counts.admitted_pcm_benchmarks, 1);
+        assert_eq!(counts.matched_formulation_pairs, 0);
+        representatives.push(counts.counted_pcm_events);
+
+        // One reported property cannot witness both thermal axes.
+        let mut reused = rows;
+        reused[1].2 = reused[0].2.clone();
+        write_records(&ws, corpus.digest, &reused);
+        let err = TripwireManifest::scan_workspace_chemdb(&ws).unwrap_err();
+        assert!(
+            err.reason.contains("one event for DSC and contact"),
+            "{err}"
+        );
+    }
+    assert_eq!(representatives[0], representatives[1]);
+}
+
+#[test]
+fn bd_124_04_refuses_to_assign_a_mixed_claim_to_the_first_observation() {
+    const A: &str = "fchem-pcm-mixed";
+    for (specimen, method) in [("specimen 1", "method 0"), ("specimen 0", "method 1")] {
+        let ws = scratch("bd124-04-mixed");
+        let chemdb = ws.join("data/chemdb");
+        pcm_with_repeated_contact(&chemdb, A, specimen, method);
+        let corpus = SealedCorpus::scan(&chemdb, Partition::Root).unwrap();
+        corpus.write_seal_file().unwrap();
+        let bare = TripwireManifest::scan_workspace_chemdb(&ws).unwrap();
+        assert_eq!(bare.formulations.len(), 2);
+        assert_eq!(count_tripwire(&bare).admitted_pcm_benchmarks, 0);
+        let readings =
+            ["curator-a", "curator-b"].map(|c| blind_reading(c, "work-a", "specimen 0", "Tc", 305));
+        write_records(&ws, corpus.digest, &[(A, "claim-1", readings)]);
+        let refusal = TripwireManifest::scan_workspace_chemdb(&ws).unwrap_err();
+        assert!(
+            refusal.reason.contains("different specimens or methods"),
+            "{refusal}"
+        );
+    }
+}
+
+#[test]
+fn bd_124_04_admitted_claims_enforces_narrower_tier_and_matching_event_id() {
+    const CTRL: &str = "fchem-pcm-tier-ctrl";
+    const OPEN: &str = "fchem-pcm-tier-open";
+    const FACTS: &str = "fchem-pcm-tier-facts";
+    const CONTACT: &str = "claim-1";
+    const DSC: &str = "claim-2";
+
+    let ws = scratch("bd124-04-tier-event");
+    let chemdb = ws.join("data/chemdb");
+    let open = LicenseTier::OpenRedistributable;
+    for (id, foam, licence, tier) in [
+        (CTRL, "foam-ctrl", "CC-BY-4.0", open),
+        (OPEN, "foam-open", "CC-BY-4.0", open),
+        (
+            FACTS,
+            "foam-facts",
+            "Work-of-the-US-Government-Public-Use-Permitted",
+            LicenseTier::AttributedFactsBounded,
+        ),
+    ] {
+        let mut files = tsv(
+            id,
+            &format!("citation of {id}"),
+            licence,
+            &[
+                Scalar::new("melting_temperature_dsc", "301", "K").stated("1", "K"),
+                Scalar::new("contact_temperature", "305", "K").stated("1", "K"),
+            ],
+        );
+        let source = files.files.get_mut("properties.tsv").unwrap();
+        *source = String::from_utf8(source.clone())
+            .unwrap()
+            .replace("specimen 0", foam)
+            .into_bytes();
+        let pack = material_tsv::read(&files).unwrap();
+        let published = emit(&request(id, pack, measured(1), tier)).unwrap();
+        place(&published, &chemdb).unwrap();
+    }
+    let corpus = SealedCorpus::scan(&chemdb, Partition::Root).unwrap();
+    let map = LicenceMap::load(&workspace().join("data/chemreg/licence-map.toml")).unwrap();
+    for report in corpus.lint(&Registry::with_licence_map(map)).unwrap() {
+        report.into_result().unwrap();
+    }
+    corpus.write_seal_file().unwrap();
+
+    let read = |work: &str, foam: &str, property: &str, tier: LicenseTier| {
+        ["curator-a", "curator-b"].map(|c| {
+            let ticks = if property == "Tc" { 305 } else { 301 };
+            let mut r = blind_reading(c, work, foam, property, ticks);
+            r.tier = tier;
+            r
+        })
+    };
+    let totals = || {
+        let counts = count_tripwire(&TripwireManifest::scan_workspace_chemdb(&ws).unwrap());
+        (
+            counts.admitted_pcm_benchmarks,
+            counts.matched_formulation_pairs,
+        )
+    };
+    let set_facts_tier = |row: &mut MvcRow| {
+        if row.pack_id.as_str() == FACTS {
+            row.tier = LicenseTier::AttributedFactsBounded;
+        }
+    };
+
+    assert_eq!(
+        narrower_tier(
+            LicenseTier::AttributedFactsBounded,
+            LicenseTier::OpenRedistributable,
+        ),
+        LicenseTier::AttributedFactsBounded
+    );
+    let base = [
+        (CTRL, CONTACT, read("work-ctrl", "foam-ctrl", "Tc", open)),
+        (CTRL, DSC, read("work-ctrl", "foam-ctrl", "Tm", open)),
+        (OPEN, CONTACT, read("work-open", "foam-open", "Tc", open)),
+        (OPEN, DSC, read("work-open", "foam-open", "Tm", open)),
+        (FACTS, CONTACT, read("work-facts", "foam-facts", "Tc", open)),
+        (FACTS, DSC, read("work-facts", "foam-facts", "Tm", open)),
+    ];
+    write_records_with(&ws, corpus.digest, &base, set_facts_tier);
+    assert_eq!(totals(), (3, 6));
+
+    for reading_tier in [
+        LicenseTier::AttributedFactsBounded,
+        LicenseTier::ShareAlikeIsolated,
+        LicenseTier::QuarantinedNoRedistribute,
+    ] {
+        let mut widened = base.clone();
+        widened[3].2 = read("work-open", "foam-open", "Tm", reading_tier);
+        write_records_with(&ws, corpus.digest, &widened, set_facts_tier);
+        assert_eq!(totals(), (2, 4), "widening from {reading_tier} to T-OPEN");
+    }
+
+    for reading_tier in [
+        LicenseTier::ShareAlikeIsolated,
+        LicenseTier::QuarantinedNoRedistribute,
+    ] {
+        let mut blocked = base.clone();
+        blocked[5].2 = read("work-facts", "foam-facts", "Tm", reading_tier);
+        write_records_with(&ws, corpus.digest, &blocked, set_facts_tier);
+        assert_eq!(totals(), (2, 4), "blocked {reading_tier} into T-FACTS");
+    }
+
+    let wrong_event = base[1].2[0].event.id().display();
+    for bad_event in [None, Some(wrong_event)] {
+        write_records_with(&ws, corpus.digest, &base, |row| {
+            set_facts_tier(row);
+            if row.pack_id.as_str() == OPEN && row.claim_id == DSC {
+                row.event_id.clone_from(&bad_event);
+            }
+        });
+        assert_eq!(totals(), (2, 4));
+    }
+}
+
+#[test]
+fn bd_124_04_rejects_one_event_for_distinct_properties_outside_pcm() {
+    const A: &str = "fchem-pu-prop-a";
+    const B: &str = "fchem-pu-prop-b";
+    let ws = scratch("bd124-04-nonpcm-prop");
+    let chemdb = ws.join("data/chemdb");
+    let a_scalars = [
+        Scalar::new("storage_modulus", "1e6", "Pa").stated("1e4", "Pa"),
+        Scalar::new("tg_dsc_midpoint", "300", "K").stated("1", "K"),
+    ];
+    let b_scalars = [Scalar::new("storage_modulus", "2e6", "Pa").stated("1e4", "Pa")];
+    for (id, foam, scalars) in [
+        (A, "foam-a", a_scalars.as_slice()),
+        (B, "foam-b", b_scalars.as_slice()),
+    ] {
+        let mut files = tsv(id, &format!("citation of {id}"), "CC-BY-4.0", scalars);
+        let source = files.files.get_mut("properties.tsv").unwrap();
+        *source = String::from_utf8(source.clone())
+            .unwrap()
+            .replace("specimen 0", foam)
+            .into_bytes();
+        let pack = material_tsv::read(&files).unwrap();
+        let req = request(id, pack, measured(1), LicenseTier::OpenRedistributable);
+        place(&emit(&req).unwrap(), &chemdb).unwrap();
+    }
+    let emitted_a = std::fs::read_to_string(chemdb.join(A).join("properties.tsv")).unwrap();
+    assert!(emitted_a.contains("scalar\tclaim-1\tobs-1\tstorage_modulus\t"));
+    assert!(emitted_a.contains("scalar\tclaim-2\tobs-1\ttg_dsc_midpoint\t"));
+
+    let corpus = SealedCorpus::scan(&chemdb, Partition::Root).unwrap();
+    corpus.write_seal_file().unwrap();
+
+    let read = |work: &str, foam: &str, property: &str, unit: &str, ticks: i128| {
+        ["curator-a", "curator-b"].map(|c| {
+            let mut r = blind_reading(c, work, foam, property, ticks);
+            r.unit = unit.to_owned();
+            r
+        })
+    };
+    let tg_a = read("work-a", "foam-a", "tg_dsc_midpoint", "K", 300);
+    let dma_b = read("work-b", "foam-b", "storage_modulus", "Pa", 2_000_000);
+
+    write_records(
+        &ws,
+        corpus.digest,
+        &[(A, "claim-2", tg_a.clone()), (B, "claim-1", dma_b.clone())],
+    );
+    let honest = TripwireManifest::scan_workspace_chemdb(&ws).unwrap();
+    assert_eq!(count_tripwire(&honest).matched_formulation_pairs, 0);
+
+    write_records(
+        &ws,
+        corpus.digest,
+        &[
+            (A, "claim-1", tg_a.clone()),
+            (A, "claim-2", tg_a),
+            (B, "claim-1", dma_b),
+        ],
+    );
+    let err = TripwireManifest::scan_workspace_chemdb(&ws).unwrap_err();
+    assert!(
+        err.reason.contains("one event for distinct properties"),
+        "{err}"
+    );
 }
 
 /// "Contact or effusivity" is the registry's `contact` family, whatever instrument a source names.

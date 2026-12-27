@@ -680,3 +680,180 @@ fn bd_557_03_property_intersection_and_monotone_step_append_256_cases() {
         }
     }
 }
+
+#[test]
+fn bd_557_03_chemdb_models_refuses_frozen_expired_or_scope_violating_input_rights() {
+    use fchem_packs::rights::FreezeLatch;
+
+    let d = today();
+    let g1 = grp(0xab);
+    let fit_chain = ProvenanceChain {
+        root: lab_root(),
+        primary_event_groups: vec![g1],
+        steps: vec![
+            obs_step(TransformRole::Acquisition, StepReceiptKind::IngestReceipt),
+            ChainStep {
+                role: TransformRole::ConstitutiveFit,
+                receipt: StepReceiptKind::FitReceipt,
+                measurement_model: Some(MeasurementModelRef([0x66; 32])),
+                uncertainty_stated: true,
+                latent: None,
+            },
+        ],
+    };
+    let card_rights = open_rights("fitted-card-open");
+    let open_inp = open_rights("inp-open-ok");
+
+    // 1. NonCommercialOnly input must refuse commercial ChemdbModels placement, while non-commercial succeeds.
+    let nc_inp = mk_rights(
+        "inp-noncommercial",
+        &[Purpose::Retain, Purpose::Compute],
+        RightsBasis::Licence {
+            spdx_or_ref: "CC-BY-NC-4.0".to_owned(),
+            text_hash: b3_hex("cc-by-nc-4.0"),
+        },
+        vec![Condition::Attribution],
+        PurposeScope::NonCommercialOnly,
+    );
+    let err_nc = check_place_eligibility(
+        &PlacementCandidate {
+            chain: &fit_chain,
+            origin: OriginClass::Calibrated,
+            pack_role: PackRole::CalibratedModel,
+            sidecar: None,
+            rights: &card_rights,
+            input_rights: &[&open_inp, &nc_inp],
+            as_of: d,
+            commercial: true,
+            internal: true,
+            freeze: None,
+        },
+        Destination::ChemdbModels,
+    )
+    .expect_err("commercial ChemdbModels placement with NonCommercialOnly input must refuse");
+    assert_eq!(err_nc.code(), Some("FCHEM-DATA-RIGHTS-PURPOSE"));
+
+    check_place_eligibility(
+        &PlacementCandidate {
+            chain: &fit_chain,
+            origin: OriginClass::Calibrated,
+            pack_role: PackRole::CalibratedModel,
+            sidecar: None,
+            rights: &card_rights,
+            input_rights: &[&open_inp, &nc_inp],
+            as_of: d,
+            commercial: false,
+            internal: true,
+            freeze: None,
+        },
+        Destination::ChemdbModels,
+    )
+    .expect("non-commercial ChemdbModels placement with NonCommercialOnly input succeeds");
+
+    // 2. InternalOnly input must refuse external (internal=false) ChemdbModels placement.
+    let internal_inp = quarantine_rights("inp-internal-only");
+    let err_ext = check_place_eligibility(
+        &PlacementCandidate {
+            chain: &fit_chain,
+            origin: OriginClass::Calibrated,
+            pack_role: PackRole::CalibratedModel,
+            sidecar: None,
+            rights: &card_rights,
+            input_rights: &[&open_inp, &internal_inp],
+            as_of: d,
+            commercial: false,
+            internal: false,
+            freeze: None,
+        },
+        Destination::ChemdbModels,
+    )
+    .expect_err("external ChemdbModels placement with InternalOnly input must refuse");
+    assert_eq!(err_ext.code(), Some("FCHEM-DATA-RIGHTS-PURPOSE"));
+
+    // 3. Expired input record (and expired grant condition) must refuse ChemdbModels placement.
+    let past = Date::new(2026, 1, 1).unwrap();
+    let expired_record_inp = RightsRecord::build(RightsRecordDraft {
+        subject: RightsSubject::Source("inp-expired-rec".to_owned()),
+        grants: BTreeMap::from([(
+            Purpose::Retain,
+            Grant::new(true, PurposeScope::AnyUse, Vec::new()).unwrap(),
+        )]),
+        provisional: Vec::new(),
+        basis: RightsBasis::Contract {
+            reference: "short-term-2025".to_owned(),
+        },
+        jurisdiction: vec!["US".to_owned()],
+        expiry: Some(past),
+        attribution: None,
+        inherits_from: Vec::new(),
+        evidence: vec![b3_hex("inp-expired-rec")],
+        rationale: "expired input record".to_owned(),
+        signed_by: curators(),
+    })
+    .unwrap();
+    let err_exp_rec = check_place_eligibility(
+        &PlacementCandidate {
+            chain: &fit_chain,
+            origin: OriginClass::Calibrated,
+            pack_role: PackRole::CalibratedModel,
+            sidecar: None,
+            rights: &card_rights,
+            input_rights: &[&open_inp, &expired_record_inp],
+            as_of: d,
+            commercial: true,
+            internal: true,
+            freeze: None,
+        },
+        Destination::ChemdbModels,
+    )
+    .expect_err("expired input record must refuse ChemdbModels placement");
+    assert_eq!(err_exp_rec.code(), Some("FCHEM-DATA-RIGHTS-PURPOSE"));
+
+    let expired_cond_inp = mk_rights(
+        "inp-expired-cond",
+        &[Purpose::Retain],
+        RightsBasis::Contract {
+            reference: "cond-exp-2025".to_owned(),
+        },
+        vec![Condition::Expiry(past)],
+        PurposeScope::AnyUse,
+    );
+    let err_exp_cond = check_place_eligibility(
+        &PlacementCandidate {
+            chain: &fit_chain,
+            origin: OriginClass::Calibrated,
+            pack_role: PackRole::CalibratedModel,
+            sidecar: None,
+            rights: &card_rights,
+            input_rights: &[&open_inp, &expired_cond_inp],
+            as_of: d,
+            commercial: true,
+            internal: true,
+            freeze: None,
+        },
+        Destination::ChemdbModels,
+    )
+    .expect_err("input with expired Retain condition must refuse ChemdbModels placement");
+    assert_eq!(err_exp_cond.code(), Some("FCHEM-DATA-RIGHTS-PURPOSE"));
+
+    // 4. KILL-DATA-90 freeze latch on an input source must refuse ChemdbModels placement.
+    let mut latch = FreezeLatch::new();
+    latch.latch_kill_data_90(open_inp.subject.id(), "source retracted", d);
+    let err_frozen = check_place_eligibility(
+        &PlacementCandidate {
+            chain: &fit_chain,
+            origin: OriginClass::Calibrated,
+            pack_role: PackRole::CalibratedModel,
+            sidecar: None,
+            rights: &card_rights,
+            input_rights: &[&open_inp],
+            as_of: d,
+            commercial: true,
+            internal: true,
+            freeze: Some(&latch),
+        },
+        Destination::ChemdbModels,
+    )
+    .expect_err("KILL-DATA-90 frozen input must refuse ChemdbModels placement");
+    assert_eq!(err_frozen.code(), Some("FCHEM-DATA-RIGHTS-PURPOSE"));
+}

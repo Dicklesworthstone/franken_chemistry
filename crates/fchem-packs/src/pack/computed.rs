@@ -148,15 +148,18 @@ impl ComputedPack {
     }
 }
 
-/// `true` when `dir`'s last two components are `ledger/computed`.
+/// `true` when `dir` has no `..` parent-directory traversal and its last two components are `ledger/computed`.
 pub fn is_ledger_computed(dir: &Path) -> bool {
-    let parts: Vec<String> = dir
-        .components()
-        .filter_map(|c| match c {
-            std::path::Component::Normal(s) => Some(s.to_string_lossy().into_owned()),
-            _ => None,
-        })
-        .collect();
+    let mut parts = Vec::new();
+    for component in dir.components() {
+        match component {
+            std::path::Component::CurDir
+            | std::path::Component::RootDir
+            | std::path::Component::Prefix(_) => {}
+            std::path::Component::Normal(s) => parts.push(s.to_string_lossy().into_owned()),
+            std::path::Component::ParentDir => return false,
+        }
+    }
     parts.len() >= 2 && parts[parts.len() - 2] == "ledger" && parts[parts.len() - 1] == "computed"
 }
 

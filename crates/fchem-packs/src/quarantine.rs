@@ -96,12 +96,36 @@ impl QuarantineStore {
 }
 
 /// Refuse a T-QUARANTINE destination outside `quarantine/`, or any other tier inside it.
+/// Rejects empty, absolute, or parent-traversing (`..`) paths so a path cannot escape or enter
+/// `quarantine/` through normalization.
 pub fn check_destination(tier: LicenseTier, relative: &Path) -> Result<()> {
-    let first = relative
-        .components()
-        .next()
-        .map(|c| c.as_os_str().to_string_lossy().into_owned());
-    let in_quarantine = first.as_deref() == Some(QUARANTINE_DIR);
+    use std::path::Component;
+
+    let mut normal_components = Vec::new();
+    for component in relative.components() {
+        match component {
+            Component::CurDir => {}
+            Component::Normal(part) => normal_components.push(part),
+            Component::ParentDir | Component::RootDir | Component::Prefix(_) => {
+                return Err(Refusal::new(
+                    Rule::QuarantinePlacement,
+                    format!(
+                        "{tier} destination {} must be a normalized workspace-relative path",
+                        relative.display()
+                    ),
+                    "Supply a workspace-relative path without leading `/` or `..`; T-QUARANTINE bytes go only under quarantine/ (gitignored) and other tiers never do",
+                ));
+            }
+        }
+    }
+    if normal_components.is_empty() {
+        return Err(Refusal::new(
+            Rule::QuarantinePlacement,
+            format!("{tier} destination {} is empty", relative.display()),
+            "T-QUARANTINE bytes go only under quarantine/ (gitignored); other tiers never do",
+        ));
+    }
+    let in_quarantine = normal_components[0].to_string_lossy() == QUARANTINE_DIR;
     let quarantined = tier == LicenseTier::QuarantinedNoRedistribute;
     if quarantined != in_quarantine {
         return Err(Refusal::new(
@@ -118,8 +142,16 @@ pub fn check_tracked(listing: &str) -> Vec<String> {
     listing
         .lines()
         .filter(|line| {
-            let top = line.split('/').next().unwrap_or("");
-            line.contains('/') && UNTRACKED_DIRS.contains(&top)
+            let trimmed = line
+                .strip_prefix('"')
+                .and_then(|s| s.strip_suffix('"'))
+                .unwrap_or(line);
+            let mut rest = trimmed;
+            while let Some(stripped) = rest.strip_prefix("./") {
+                rest = stripped;
+            }
+            let top = rest.split('/').next().unwrap_or("");
+            rest.contains('/') && UNTRACKED_DIRS.contains(&top)
         })
         .map(str::to_owned)
         .collect()

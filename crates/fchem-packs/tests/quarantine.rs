@@ -156,3 +156,59 @@ fn staged_quarantine_file_is_caught() {
         .render();
     emit("bd052_03_tracked.jsonl", &[line]);
 }
+
+/// fc-bd-001-trkmo: destination checks cannot be bypassed via `..`, `./`, or absolute paths,
+/// and `check_tracked` catches git C-quoted and `./`-prefixed paths under untracked dirs.
+#[test]
+fn destination_traversal_and_git_quoted_tracked_paths_are_refused() {
+    for (tier, dest) in [
+        (
+            LicenseTier::QuarantinedNoRedistribute,
+            "quarantine/../data/chemdb/evil",
+        ),
+        (LicenseTier::OpenRedistributable, "./quarantine/x"),
+        (LicenseTier::OpenRedistributable, "data/../quarantine/x"),
+        (LicenseTier::OpenRedistributable, "/quarantine/x"),
+        (LicenseTier::QuarantinedNoRedistribute, "/quarantine/x"),
+        (LicenseTier::QuarantinedNoRedistribute, ""),
+        (LicenseTier::QuarantinedNoRedistribute, "."),
+    ] {
+        assert_eq!(
+            check_destination(tier, Path::new(dest))
+                .expect_err(dest)
+                .rule,
+            Rule::QuarantinePlacement,
+            "{tier:?} {dest:?}"
+        );
+    }
+
+    // Positive controls: normalized workspace-relative paths for both tiers still succeed.
+    check_destination(
+        LicenseTier::QuarantinedNoRedistribute,
+        Path::new("./quarantine/fchem-srd-x"),
+    )
+    .expect("CurDir-prefixed quarantine destination");
+    check_destination(
+        LicenseTier::OpenRedistributable,
+        Path::new("./data/chemdb/fchem-open-x"),
+    )
+    .expect("CurDir-prefixed chemdb destination");
+
+    // Git C-quoted non-ASCII/special paths and ./-prefixed paths under untracked dirs are caught.
+    let quoted_listing = concat!(
+        "README.md\n",
+        "\"quarantine/caf\\303\\251/pack.bin\"\n",
+        "\"evidence/raw\\t1.csv\"\n",
+        "./cache/upstream/r/p/pack.fsmatpk\n",
+        "\"quarantine.md\"\n",
+        "\"crates/fchem-runtime/evidence/caf\\303\\251.jsonl\"\n",
+    );
+    assert_eq!(
+        check_tracked(quoted_listing),
+        vec![
+            "\"quarantine/caf\\303\\251/pack.bin\"",
+            "\"evidence/raw\\t1.csv\"",
+            "./cache/upstream/r/p/pack.fsmatpk",
+        ]
+    );
+}

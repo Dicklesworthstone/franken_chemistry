@@ -364,12 +364,16 @@ pub fn check_place_eligibility(
                     "bind origin=Calibrated and role=calibrated-model in the seal (NL-10)",
                 ));
             }
-            // NL-10: fitted card holds only grants its inputs support and takes the most restrictive input tier.
+            // NL-10: fitted card holds only grants its inputs support (respecting freeze, expiry, and use scope)
+            // and takes the most restrictive input tier.
             let effective_tier = if cand.input_rights.is_empty() {
                 tier_of(cand.rights, cand.as_of)
             } else {
+                for inp in cand.input_rights {
+                    let _ = evaluate_use(inp, &ctx, cand.freeze)?;
+                }
                 let met = meet_grants(cand.input_rights);
-                if !met.contains_key(&purpose) {
+                let Some(met_grant) = met.get(&purpose) else {
                     return Err(Refusal::new(
                         Rule::RightsPurpose,
                         format!(
@@ -377,6 +381,24 @@ pub fn check_place_eligibility(
                             purpose.as_str()
                         ),
                         "ensure every input RightsRecord grants the required purpose",
+                    ));
+                };
+                if met_grant
+                    .conditions
+                    .iter()
+                    .any(|c| matches!(c, crate::rights::Condition::Expiry(d) if ctx.as_of >= *d))
+                    || !met_grant
+                        .all_scopes()
+                        .all(|sc| crate::rights::eval::scope_allows(sc, &ctx))
+                {
+                    return Err(Refusal::new(
+                        Rule::RightsPurpose,
+                        format!(
+                            "fitted card inputs' joint grant for {} does not cover requested commercial/internal use at {} (NL-10)",
+                            purpose.as_str(),
+                            ctx.as_of
+                        ),
+                        "restrict placement to a use context covered by every input RightsRecord",
                     ));
                 }
                 narrower_tier(

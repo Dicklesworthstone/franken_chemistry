@@ -14,6 +14,7 @@ use crate::manifest::{
 };
 use crate::pack::{PackId, PackKind, b3, hex};
 use crate::refusal::{Refusal, Result, Rule};
+use crate::rights::narrower_tier;
 use crate::seal::{Partition, SealedCorpus};
 use fchem_claim::origin::OriginClass;
 use std::collections::{BTreeMap, BTreeSet};
@@ -345,8 +346,8 @@ impl TripwireManifest {
         let mut records = admitted_claims(workspace_root, &corpus)?;
 
         let mut manifest = Self::new("month4-mvc0-data-chemdb");
-        // The benchmark that first reported each event. A later pack with the same event is a reprint of it.
-        let mut reported: BTreeMap<String, String> = BTreeMap::new();
+        let mut pcm_events = Vec::new();
+        let mut event_properties = BTreeMap::new();
         for (pack_id, pack) in &corpus.packs {
             if pack.composite.kind != PackKind::MaterialTsvV1 {
                 continue;
@@ -378,8 +379,33 @@ impl TripwireManifest {
 
             let mut claims = Vec::new();
             for (claim, observation, property) in scalars {
-                let Some(&(specimen, method)) = observations.get(observation) else {
-                    continue;
+                // A scalar can summarize several observations. It still names
+                // one claim and one physical event, never one item per reference.
+                let mut links = observation.split(',').map(|id| {
+                    observations.get(id).copied().ok_or_else(|| {
+                        bad_record(format!(
+                            "{pack_id} {claim} refers to missing observation {id}"
+                        ))
+                    })
+                });
+                let Some(first) = links.next() else {
+                    return Err(bad_record(format!("{pack_id} {claim} has no observations")));
+                };
+                let first = first?;
+                let mut uniform = true;
+                for link in links {
+                    uniform &= link? == first;
+                }
+                let (specimen, method) = if uniform {
+                    first
+                } else if records.contains_key(&(pack_id.clone(), claim.to_owned())) {
+                    return Err(bad_record(format!(
+                        "the MVC row {pack_id} {claim} combines different specimens or methods"
+                    )));
+                } else {
+                    // Keep the unadmitted row visible without assigning it to
+                    // any individual specimen or method.
+                    ("unresolved", "unresolved")
                 };
                 let record = records
                     .remove(&(pack_id.clone(), claim.to_owned()))
@@ -387,7 +413,27 @@ impl TripwireManifest {
                         ClaimRecord::missing(format!("event:{pack_id}:{observation}:{property}"))
                     });
                 let contact = CONTACT_KEYS.contains(&property);
-                claims.push((is_dsc(method, property), contact, record.clone()));
+                // A contact observation can mention a DSC run in its method.
+                // It still measures only one property (§30.9).
+                let dsc = !contact && is_dsc(method, property);
+                // The same measurement may be reprinted with different method
+                // wording. It cannot supply two different properties (§30.9).
+                if is_audited_primary(&record.audit) {
+                    let axis = (pack_id.family() == "pcm" && (dsc || contact)).then_some(contact);
+                    if let Some((previous, old_axis)) =
+                        event_properties.insert(record.event.clone(), (property.to_owned(), axis))
+                        && previous != property
+                    {
+                        let conflict = match (old_axis, axis) {
+                            (Some(a), Some(b)) if a != b => "DSC and contact".to_owned(),
+                            _ => format!("distinct properties {previous} and {property}"),
+                        };
+                        return Err(bad_record(format!(
+                            "the MVC row {pack_id} {claim} uses one event for {conflict}"
+                        )));
+                    }
+                }
+                claims.push((dsc, contact, record.clone()));
                 manifest.formulations.push(FormulationItem {
                     item_id: format!("{pack_id}:{claim}"),
                     formulation_id: specimen.to_owned(),
@@ -423,17 +469,20 @@ impl TripwireManifest {
                 }
                 let events: BTreeSet<&String> = claims.iter().map(|(_, _, r)| &r.event).collect();
                 let benchmark = events
-                    .iter()
-                    .find_map(|e| reported.get(*e))
-                    .or_else(|| events.first().copied())
+                    .first()
+                    .copied()
                     .cloned()
                     .unwrap_or_else(|| format!("event:{pack_id}"));
-                if admitted {
-                    for event in events {
-                        reported
-                            .entry(event.clone())
-                            .or_insert_with(|| benchmark.clone());
-                    }
+                let has_dsc = claims.iter().any(|(dsc, _, _)| *dsc);
+                let has_contact_or_effusivity = claims.iter().any(|(_, contact, _)| *contact);
+                if admitted
+                    && origin == ItemOrigin::Measured
+                    && is_rights_cleared(pack.rights.tier)
+                    && has_dsc
+                    && has_contact_or_effusivity
+                {
+                    let index = manifest.pcm_benchmarks.len();
+                    pcm_events.extend(events.into_iter().map(|event| (index, event.clone())));
                 }
                 let first = claims.first().map_or_else(
                     || ClaimRecord::missing(benchmark.clone()),
@@ -447,10 +496,15 @@ impl TripwireManifest {
                     origin,
                     curation: first.curation,
                     audit: first.audit,
-                    has_dsc: claims.iter().any(|(dsc, _, _)| *dsc),
-                    has_contact_or_effusivity: claims.iter().any(|(_, contact, _)| *contact),
+                    has_dsc,
+                    has_contact_or_effusivity,
                 });
             }
+        }
+        // Link only eligible benchmarks. A late pack can connect earlier
+        // reprints, but two partial reports cannot supply each other's axes.
+        for (index, event) in event_components(pcm_events) {
+            manifest.pcm_benchmarks[index].measurement_event_id = event;
         }
         Ok(manifest)
     }
@@ -500,8 +554,9 @@ impl ClaimRecord {
 }
 
 /// The claims the records in [`RECORDS_DIR`] admit. An MVC row admits its claim only if its reported occurrence is a
-/// reading of a committed two-key pair on which both curators agree, with the same event and target class. The
-/// occurrence id hashes the pair, so neither can be swapped for another. A missing directory admits nothing.
+/// reading of a committed two-key pair on which both curators agree, with matching event, target class, and a pack
+/// tier no wider than the reading's tier. The occurrence id hashes the pair, so neither can be swapped for another.
+/// A missing directory admits nothing.
 fn admitted_claims(
     workspace_root: &Path,
     corpus: &SealedCorpus,
@@ -558,10 +613,14 @@ fn admitted_claims(
         let Some(TypedRoot::ReportedEvent { event, occurrence }) = &row.typed_root else {
             continue;
         };
-        let Some((digest, reading)) = agreed
-            .get(occurrence)
-            .filter(|(_, r)| r.event.id().display() == *event && r.target == row.target)
-        else {
+        if row.event_id.as_ref() != Some(event) {
+            continue;
+        }
+        let Some((digest, reading)) = agreed.get(occurrence).filter(|(_, r)| {
+            r.event.id().display() == *event
+                && r.target == row.target
+                && narrower_tier(row.tier, r.tier) == row.tier
+        }) else {
             continue;
         };
         admitted.insert(
@@ -605,9 +664,11 @@ fn is_audited_primary(audit: &AuditStatus) -> bool {
     )
 }
 
-/// Number the formulations of `items`. One event is one measurement of one specimen, so labels that report the same
-/// event name the same formulation, whatever the row order.
-fn distinct_formulations<'a>(items: &[&'a FormulationItem]) -> BTreeMap<(&'a str, &'a str), usize> {
+/// Labels reporting the same event belong to one connected component,
+/// even if the only link is a chain of reprints.
+fn event_components<K: Ord, E: Ord + Clone>(
+    items: impl IntoIterator<Item = (K, E)>,
+) -> BTreeMap<K, E> {
     fn root(parent: &[usize], mut i: usize) -> usize {
         while parent[i] != i {
             i = parent[i];
@@ -617,23 +678,25 @@ fn distinct_formulations<'a>(items: &[&'a FormulationItem]) -> BTreeMap<(&'a str
     let mut parent = Vec::new();
     let mut labels = BTreeMap::new();
     let mut events = BTreeMap::new();
-    for item in items {
+    for (key, event) in items {
         let new = parent.len();
-        let label = *labels
-            .entry((item.polymer_family.as_str(), item.formulation_id.as_str()))
-            .or_insert(new);
+        let label = *labels.entry(key).or_insert(new);
         if label == new {
             parent.push(new);
         }
-        let first = *events
-            .entry(item.measurement_event_id.as_str())
-            .or_insert(label);
+        let first = *events.entry(event).or_insert(label);
         let (a, b) = (root(&parent, label), root(&parent, first));
         parent[a.max(b)] = a.min(b);
     }
+    // Iteration is sorted by event. Use the smallest physical event
+    // identifier, independent of the pack names and scan order.
+    let mut representatives = BTreeMap::new();
+    for (event, i) in events {
+        representatives.entry(root(&parent, i)).or_insert(event);
+    }
     labels
         .into_iter()
-        .map(|(key, i)| (key, root(&parent, i)))
+        .map(|(key, i)| (key, representatives[&root(&parent, i)].clone()))
         .collect()
 }
 
@@ -769,8 +832,13 @@ pub fn count_tripwire(manifest: &TripwireManifest) -> TripwireCounts {
         }
     }
 
-    let distinct = distinct_formulations(&admitted);
-    let mut groups: BTreeMap<(&str, &str), BTreeSet<usize>> = BTreeMap::new();
+    let distinct = event_components(admitted.iter().map(|item| {
+        (
+            (item.polymer_family.as_str(), item.formulation_id.as_str()),
+            item.measurement_event_id.as_str(),
+        )
+    }));
+    let mut groups: BTreeMap<(&str, &str), BTreeSet<&str>> = BTreeMap::new();
     for item in &admitted {
         groups
             .entry((item.polymer_family.as_str(), item.protocol_key.as_str()))

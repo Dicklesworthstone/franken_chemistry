@@ -109,14 +109,48 @@ fn components(path: &Path) -> Vec<String> {
         .collect()
 }
 
+fn normalized_components(path: &Path) -> Vec<Option<String>> {
+    let mut parts: Vec<Option<String>> = Vec::new();
+    let mut anchored = false;
+    for component in path.components() {
+        match component {
+            Component::CurDir => {}
+            Component::RootDir | Component::Prefix(_) => {
+                anchored = true;
+            }
+            Component::Normal(s) => parts.push(Some(s.to_string_lossy().into_owned())),
+            Component::ParentDir => {
+                if matches!(parts.last(), Some(Some(_))) {
+                    parts.pop();
+                } else if !anchored {
+                    parts.push(None);
+                }
+            }
+        }
+    }
+    parts
+}
+
+fn has_pair(parts: &[Option<String>], first: &str, second: &str) -> bool {
+    parts
+        .windows(2)
+        .any(|w| w[0].as_deref() == Some(first) && w[1].as_deref() == Some(second))
+}
+
 /// NL-03: nothing is written into FrankenSim's tree. Refuses a target under a `frankensim*` directory or any
-/// `data/matdb` directory.
+/// `data/matdb` directory, checking both raw components and lexically normalized `..` paths.
 pub fn check_not_frankensim(target: &Path) -> Result<()> {
-    let parts = components(target);
-    let in_tree = parts
+    let raw = components(target);
+    let norm = normalized_components(target);
+    let in_tree = raw
         .iter()
         .any(|p| p.to_ascii_lowercase().starts_with("frankensim"))
-        || parts.windows(2).any(|w| w[0] == "data" && w[1] == "matdb");
+        || raw.windows(2).any(|w| w[0] == "data" && w[1] == "matdb")
+        || norm.iter().any(|p| {
+            p.as_deref()
+                .is_some_and(|s| s.to_ascii_lowercase().starts_with("frankensim"))
+        })
+        || has_pair(&norm, "data", "matdb");
     if in_tree {
         return Err(Refusal::new(
             Rule::FrankensimTree,
@@ -129,8 +163,7 @@ pub fn check_not_frankensim(target: &Path) -> Result<()> {
 
 /// INV-DATA-05: an upstream pack is compiled into `cache/`, never copied into `data/chemdb`.
 pub fn check_not_chemdb(target: &Path) -> Result<()> {
-    let parts = components(target);
-    if parts.windows(2).any(|w| w[0] == "data" && w[1] == "chemdb") {
+    if is_chemdb(target) {
         return Err(Refusal::new(
             Rule::ChemdbCopy,
             format!("upstream output {} is inside data/chemdb", target.display()),
@@ -140,11 +173,13 @@ pub fn check_not_chemdb(target: &Path) -> Result<()> {
     Ok(())
 }
 
-/// `true` when `path` has a `data/chemdb` pair of components (any chemdb partition).
+/// `true` when `path` has a `data/chemdb` pair of components (any chemdb partition), either directly or after
+/// lexically normalizing `..` parent-directory components.
 pub fn is_chemdb(path: &Path) -> bool {
     components(path)
         .windows(2)
         .any(|w| w[0] == "data" && w[1] == "chemdb")
+        || has_pair(&normalized_components(path), "data", "chemdb")
 }
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -464,6 +464,59 @@ fn nl08_unit_computed_transient_with_sidecar_under_ledger_computed_passes() {
     emit_log("bd053_02_nl08_honest.jsonl", &lines);
 }
 
+#[test]
+fn nl03_nl08_and_chemdb_guards_reject_parent_dir_traversal_bypasses() {
+    let ws = scratch("nl03-nl08-parent-traversal");
+    let pack = computed_pack("fchem-computed-traversal", 11);
+
+    // A computed transient path with `..` cannot bypass is_ledger_computed / is_chemdb to land in data/chemdb or ledger/.
+    for target in [
+        "ledger/computed/..",
+        "ledger/computed/../..",
+        "data/x/../chemdb/ledger/computed/../..",
+        "data/chemdb/ledger/computed",
+        "foo/../ledger/computed",
+    ] {
+        let path = ws.join(target);
+        let refusal = check_place_computed(&pack, &path)
+            .expect_err(&format!("parent-traversal target `{target}` must refuse"));
+        assert_eq!(refusal.rule, Rule::ComputedUse, "{target}: {refusal}");
+    }
+
+    // Lexical `..` collapsing into data/chemdb must be caught by both is_chemdb and check_not_chemdb.
+    for target in [
+        "data/x/../chemdb",
+        "data/x/../chemdb/models",
+        "data/x/../chemdb/ledger/computed/../..",
+    ] {
+        let path = ws.join(target);
+        assert!(
+            fchem_packs::lint::is_chemdb(&path),
+            "is_chemdb missed traversal path `{target}`"
+        );
+        let err = fchem_packs::lint::check_not_chemdb(&path)
+            .expect_err(&format!("check_not_chemdb missed traversal path `{target}`"));
+        assert_eq!(err.rule, Rule::ChemdbCopy, "{target}: {err}");
+    }
+
+    // Lexical `..` collapsing into data/matdb or frankensim must be caught by check_not_frankensim (NL-03).
+    for target in ["data/x/../matdb", "cache/../frankensim/packs"] {
+        let path = ws.join(target);
+        let err = fchem_packs::lint::check_not_frankensim(&path)
+            .expect_err(&format!("check_not_frankensim missed traversal path `{target}`"));
+        assert_eq!(err.rule, Rule::FrankensimTree, "{target}: {err}");
+    }
+
+    // Positive controls: clean paths continue to behave identically.
+    assert!(!fchem_packs::lint::is_chemdb(&ws.join("ledger/computed")));
+    fchem_packs::lint::check_not_chemdb(&ws.join("cache/upstream/rev/pack"))
+        .expect("clean cache path allowed");
+    fchem_packs::lint::check_not_frankensim(&ws.join("data/chemdb"))
+        .expect("clean chemdb path allowed");
+    check_place_computed(&pack, &ws.join(LEDGER_COMPUTED))
+        .expect("clean ledger/computed path allowed");
+}
+
 /// Run the `fchem-pack` binary from `cwd`: (exit code, stdout, stderr).
 fn fchem_pack_in(cwd: &std::path::Path, args: &[&str]) -> (Option<i32>, String, String) {
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_fchem-pack"))
