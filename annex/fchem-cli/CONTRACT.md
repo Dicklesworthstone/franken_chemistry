@@ -154,6 +154,93 @@ calculated. Nothing is rounded to what a balance can show, and no loss in the mi
 in grams stands for one batch, and `recipe_total_g` says how large that one is. At any other size the grams are scaled, and
 `formulate weighed` does not take a record of them for this recipe file.
 
+## Last crystal at fixed pressure
+
+`screen fusion FILE|- --origin computed|measured|calibrated|synthetic --source TEXT` reads the
+[BD-554 request](../../docs/implementation/FUSION.md) by content. The file identifies one neutral,
+connected molecule with resolved stereochemistry. Its supplied phases have a common pressure and
+absolute energy and entropy references. The origin and source are the caller's declarations.
+Only the phase functions enter the calculation. The molecular identity is checked separately.
+
+`fchem.screen-fusion.v1` uses decimal strings to preserve the outer bounds on `tm_K` and
+`fusion_J_mol`. Its `possible_last` rows keep those two intervals per crystal. `earlier` and
+`dominated` record distinct reasons for exclusion. `liquid` and `crystals` give each reference
+energy at the first grid point, including the integrated range for a linear coupling path.
+An unresolved bracket, nonpositive heat bound or inconsistent phase branch refuses.
+The result is Estimated. A pure equilibrium crossing cannot supply a foam lot's melting midpoint or
+heat per gram without independent information. It is ineligible for `decide touch joint --screen`.
+
+With [finite states](../../docs/implementation/CELL_FUSION.md) the payload schema is
+`fchem.screen-cell-fusion.v1`. It retains `molecules_per_cell` and reports `delta_V_cm3_mol`
+and `dTm_dP_K_MPa` for each possible last crystal. Each response uses the same fixed cell states
+at the requested pressure. The intervals cover arithmetic and crossing uncertainty within this
+model. The caller is responsible for phase completeness and normalization.
+
+## Last melt of a mixture
+
+`screen liquidus FILE|- --origin computed|measured|calibrated|synthetic --source TEXT [--fractions] [--solidus] [--heat-from START_K] [--batch-g GRAMS]` uses
+the [mixture request](../../docs/implementation/LIQUIDUS.md). It binds a positive absolute pressure,
+a liquidus target, integer limits and the phase data for every competing pure form. Different
+spellings of the same molecular identity cannot supply separate components. The total counts equal
+mole portions. A volume or mass fraction needs conversion before use.
+
+`fchem.screen-liquidus.v1` reports the bounded minimum liquidus and a concrete composition attaining
+its upper bound. Each row gives the allowed counts, chosen count, possible last crystals for this recipe
+and the sufficient and necessary caps at the requested temperature. Preserve the total when applying
+caps. The result for the target is `supported`, `excluded` or `unresolved` in the specified model.
+Separate pure crystals compete with one homogeneous liquid. The default liquid is ideal. For a
+binary [regular solution](../../docs/implementation/REGULAR_LIQUID.md), add
+`inputs.liquid_interaction_J_mol` as two ordered numbers. The output echoes the interval as
+decimal strings `lo` and `hi` and identifies the assumption in `limits`, including for explicit zero.
+The coefficient multiplies x(1−x) in the molar excess Gibbs energy. An unresolved single-phase
+liquid or a possible reversal of the partial fusion heat gives `FCHEM-RUNG-OUT-OF-DOMAIN`.
+The calculation supplies no measurement of heat, phase fractions, lot performance or phase identity.
+
+An ingredient may supply complete finite cell states in place of molar functions. The result then
+uses `fchem.screen-cell-liquidus.v1`. Its `cells` array lists each such ingredient's SMILES and
+molecule count per cell. Counts in the recipe and caps remain equal mole portions.
+
+With `--fractions`, both schemas add [`fractions`](../../docs/implementation/PHASE_FRACTIONS.md)
+for the chosen recipe at `target_K`. Its `liquid_mole_fraction` uses the whole feed as denominator.
+The state is `solid`, `partial`, `liquid` or `unresolved`. The `amounts` rows follow recipe order.
+Each row bounds the liquid portions and the remainder in all pure crystals of that substance.
+Portions divide continuously between phases. A tie can leave more than one equilibrium amount.
+
+With `--solidus`, both schemas add [`solidus`](../../docs/implementation/SOLIDUS.md) for that recipe.
+`temperature_K` bounds the first melt and `melting_span_K` bounds the gap to its last melt.
+`first_liquid` gives mole fractions **within** the first liquid in recipe order, including zeros for absent
+ingredients. At this boundary any amount between zero and the maximum can coexist. The limits on that
+maximum, relative to the whole feed, are `max_liquid_mole_fraction`. Each switch can occur once.
+An unbracketed first melt gives `FCHEM-RUNG-OUT-OF-DOMAIN` only when that boundary was requested.
+
+Use `--heat-from 210K` to add [`heating`](../../docs/implementation/MIXTURE_HEATING.md) to either
+schema. Give a positive absolute temperature with the `K` suffix, on the common range and strictly
+below the target. It can share a request with the other options. The enthalpy change counts the
+supplied phase terms per mole of the original feed, with the same recipe at both temperatures.
+`gain_J_mol` is pooled minus separate. The pooled value already includes `mixing_change_J_mol`.
+A gain range containing zero gives `unresolved`. Omitted phase-independent terms can change each
+heat total even when they cancel from the gain. No rate or article-level performance follows.
+
+Use `--batch-g 100` to [weigh the chosen mole recipe](../../docs/implementation/WEIGH_A_MIXTURE.md)
+at a positive total in grams. `batch.ingredients` lists only nonzero components, with gram bounds,
+molar masses and the pinned mass conditions used by `structure inspect`. The individual ranges
+share a common total. `batch.mean_molar_mass_g_mol` uses the entire feed. With `--heat-from` the
+additional `batch.heating` divides the molar heat intervals by that mean. This conversion assumes
+pure components, with the labels in each SMILES and normal material for every unlabelled atom.
+
+## Second virial from a molecular graph
+
+`screen virial SMILES --kelvin T` selects neutral unlabelled N₂ or H₂ by canonical molecule ID.
+It checks the digests, identities and layout of the compiled counterpoise grids. Only plain decimal
+temperatures in the inclusive 20–5000 K (nitrogen) and 8–5000 K (hydrogen) ranges are accepted.
+The answer is Estimated. The range is computational and the physical domain remains unchecked.
+
+`fchem.screen-virial.v1` reports the primary second virial, its two magnitudes in cm³/mol, the
+numerical Boyle temperature in K, four controls, an angular averaging diagnostic, grid provenance
+and the original fluid-screen outcome. The passport points to the primary B₂. Control disagreement
+stays in the answer. The [worked examples](../../docs/implementation/PAIR_VIRIAL.md) distinguish
+the native dilute integral from a separate research query of the published fluid solver.
+
 ## Melting temperatures and touch decisions
 
 `screen melting` and `decide touch` take the FW-73 research rules out of Python. The rules and their numbers were fixed
@@ -251,9 +338,20 @@ commands above do not say that. Each may hold for another melting point within t
 ## Mixed and separate phase-change materials
 
 `meso melt-window` compares the equilibrium melting heat of two pure feeds between two temperatures in K.
+For this command and `meso melt-recipes`, give every pure melting point and heating endpoint below 200 K
+an explicit `K` suffix, such as `150K`. Higher temperatures take the suffix optionally. The same rule
+applies to the two pure melting points in `meso touch --ideal-pair`. Its contact temperatures remain
+in °C. The tool reports likely unit slips and never applies a suggested conversion automatically.
 Each feed has a name, molar mass in g/mol, melting point in K and heat of fusion in J/g. Supply their source.
 `--first-share LOW HIGH` is a continuous mass fraction of the combined feeds. Equal ends give one recipe.
 Use integers, decimals or fractions. No property or source has a default.
+
+In all three commands, attach `g/mol` to a positive molar mass below 1 g/mol and `J/g` to a heat of fusion
+above 3000 J/g. The same energy rule applies to each `--window` minimum. At the thresholds and for ordinary
+values those suffixes are optional. Confirm each field separately, without spaces. For example, `100g/mol`
+and `200J/g` give the same properties as `100` and `200`. The input digest distinguishes the spellings.
+The CLI refuses an explicit `kg/mol` or `J/kg` with a conversion suggestion. See the
+[worked comparison](../../docs/implementation/MELT_WINDOW.md#grams-or-kilograms).
 
 - `pooled_j_g` and `separate_j_g` describe one ideal liquid with pure crystals and two isolated pure feeds.
   Each `min` or `max` holds numerical bounds on one extreme.
@@ -267,6 +365,19 @@ Use integers, decimals or fractions. No property or source has a default.
 - A pure melting point or unresolved eutectic at an endpoint refuses with `FCHEM-RUNG-OUT-OF-DOMAIN`.
   Shift the temperature or measure the phases. No claim covers cooling, recharge, sensible heat, the shell or
   contact performance. See [the model and controls](../../docs/implementation/MELT_WINDOW.md).
+
+`meso melt-recipes` uses the same pure properties and phase model. Give a nominal batch, step and the
+maximum independent error of each weighing in grams. Repeat `--window COLD_K HOT_K MIN_J_G` for one to
+eight heating requirements. The passport preserves their order. All must hold at the same nominal setting.
+
+- `batch_steps` is exact. The inclusive `bands` cover each whole step of the first feed for which both actual
+  masses stay nonnegative. The second gets the nominal remainder. No tolerance is clipped at zero.
+- For `pooled` and `separate`, `covers` means every allowed weighing reaches all minima. `can-miss` means
+  each setting in the band has at least one allowed weighing below a target. `unresolved` leaves a numerical tie.
+- Each `example` gives one middle setting rounded down, its nominal grams, continuous `first_share` and
+  per-window minima in J/g of actual combined feeds. Separate heat is a rational string. Pooled heat has
+  outward rounding bounds. The worst compositions can differ by window and arrangement.
+- See [limits and checks](../../docs/implementation/MELT_RECIPES.md). No model-error correction or physical grant.
 
 ## The heat that a foam of one's own takes up
 
@@ -506,9 +617,13 @@ against observations that arrived after the seal. The interval score is `fchem-v
   compared.** `interval_90` therefore gives the interval score at level 0.90 for each forecast that contains this level, and
   `null` for the others. No forecast registered that comparison, so it describes the observations and tests nothing.
 - Observations with the same `group` are averaged first, then the groups. Their order in the file means nothing.
+  Each observation needs a unique `id`. Keep group and observation names consistent. If two names in either field
+  differ only by a space versus a no-break space, `score` refuses the file before averaging. It never merges groups.
 - It refuses a file whose digest is not in the seal, a seal whose rows do not give its root digest, a forecast marked
   post-access or excluded, a forecast whose `threat` does not say that it was made without the data, and observations dated
   at or before the seal (`FCHEM-GYM-PRESEAL-INGEST`).
+  Access is per lead at the seal time. All rows of a lead must agree, including other entries. Each row
+  must give a boolean `excluded_from_sealed_scoring` that is true exactly for `post-access`.
 - It refuses another entry, method or unit, and a target other than the next observation of an endpoint, such as a fitted
   parameter (`FCHEM-GYM-SCORING-TARGET`).
 - It refuses a rule that is not proper for the prediction, such as CRPS on a few quantiles, and quantiles that cross
@@ -592,8 +707,10 @@ the digest of that version.
   `FCHEM-WK-BUDGET` and exit 3. After `--` the option is a word like any other.
   A `?` without quotes is an open place: the file is refused as a usage error that names each line with one. A file that holds a
   refusal of `fchem` instead of a command is refused with the words of that refusal.
-- `fchem draft VERB RECIPE` prints such a file for a recipe, beyond the v1 contract. VERB is `migrate recipe`, `migrate
-  recipe-history`, `meso foam` or `meso foam-coupled-recharge`. A draft is text like the output of `robot-docs`: it has no envelope, makes no claim and cannot be saved with
+- `fchem draft VERB RECIPE [--batch-g GRAMS]` prints such a file for a recipe, beyond the v1 contract. VERB is `migrate recipe`, `migrate
+  recipe-history`, `meso foam` or `meso foam-coupled-recharge`. For a parts (`pphp`) recipe, `--batch-g GRAMS` is required
+  after `VERB` (canonically after `RECIPE`, e.g. `fchem draft meso foam crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml --batch-g 900`).
+  A draft is text like the output of `robot-docs`: it has no envelope, makes no claim and cannot be saved with
   `--out-receipt`. A refusal has the envelope. The recipe is read and bound as the command does it, so most recipes that the
   command cannot take are refused here already. Numbers that the recipe does not give are `?`. The rest that the draft chooses, such as
   298.15 K, 32 layers, a film that does not swell or a foam without CO₂, is in the text with the source `assumed` or a comment.
@@ -719,6 +836,25 @@ These records never fill in a chain or supply values to a formulation. The indep
 GPC trace. A SMILES error inside a unit keeps its graph code. Missing partners, indexed descriptors and unsupported
 site counts or bonds give `FCHEM-IO-BIGSMILES-DESC`. The identity limit of 200 heavy atoms applies per graph.
 
+## Calibrated GPC traces
+
+`polymer mwd FILE|- [--below-g-mol MASS] [--against FILE|-]` and `polymer solution` read up to 256 KiB of text
+per trace. Use standard input once. The first line is the amount basis (`number` or `weight`), optionally followed by
+one slice unit. The second line names the calibration standard. Each subsequent nonblank line gives a mass and a
+relative amount separated by whitespace. Use unsigned decimals with up to 12 fractional digits. At least one
+amount must be positive. Masses increase strictly, including at zero-amount slices.
+
+A missing unit means `g/mol`. With `kDa` or `kg/mol`, multiply each molar mass by 1000 exactly once on import.
+The minimum of 10 g/mol applies after conversion. Amounts, `--below-g-mol` and `--segment-g-mol` never scale with
+the header. The input digest still covers the original bytes. A unit cannot be inferred from the distribution.
+
+`polymer mwd` reports exact ratios conditional on these slices, with `claim_class` set to `NoClaim`.
+A strict cutoff excludes the slice on the boundary. `--against` requires the same named calibration and compares
+the two cumulative number and mass shares at every distinct positive-amount slice mass. It reports the earliest
+cutoff attaining the largest lead in each direction. Each input has its own basis and unit. Invalid traces or a
+calibration mismatch return `FCHEM-IO-MWD-INVALID`. An arithmetic overflow returns `FCHEM-NUM-OVERFLOW`.
+Either failure leaves the entire payload null.
+
 ## When chain lengths can redistribute
 
 `polymer solution` reads the same calibrated GPC file as `polymer mwd`. Each positive slice defines a
@@ -752,7 +888,10 @@ polymer for `--polymer-volume`. State the conditions and origin in `--source`.
 ## Checking mass gain after a humidity step
 
 `polymer uptake FILE|- [--fit]` accepts one `water-vapour-step v1` record. Supply 4–64 corrected film
-masses in mg at increasing times in seconds, starting at zero. A positive observation time must begin
+masses in mg at increasing times in seconds, starting at zero. Trailing blank lines are allowed and count
+toward the 64 KiB file limit and the input fingerprint. Interior blank lines are errors. Use kelvin for
+`temperature_k` and append `K` below 200 K. For 25 °C enter `298.15`. No automatic conversion is made.
+A positive observation time must begin
 a late window with at least two intervals. Every late pair must meet the rate criterion for its entire
 mass uncertainty range. The default answer reports all readings and the test, including a failed test.
 It does not assume equilibrium at the last reading.

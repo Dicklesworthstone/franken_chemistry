@@ -257,23 +257,29 @@ pub(crate) fn formulate_pu(args: &[String], _sources: &Sources) -> Outcome {
     run!(pu::execute(args))
 }
 
+pub(crate) fn recipe_size(args: &[String]) -> Result<Option<Rational>, Refused> {
+    match args {
+        [option] if option.starts_with("--") && option != batch::OPTION => Err(Refused::usage(
+            format!("unknown option {option:?}"),
+            "Give the recipe path first. Prefix a filename starting with -- with ./.",
+        )),
+        [path] if path != "weighed" && path != batch::OPTION => Ok(None),
+        [path, option, grams] if !path.starts_with("--") && option == batch::OPTION => {
+            batch::size(grams).map(Some)
+        }
+        _ => Err(Refused::usage(
+            "recipe takes one recipe file, and after it --batch-g with a number of grams if you want one",
+            "Run `fchem formulate recipe FILE`, `fchem formulate recipe FILE --batch-g 500`, or \
+             `fchem formulate weighed RECIPE RECORD`.",
+        )),
+    }
+}
+
 pub(crate) fn formulate_recipe(args: &[String], sources: &Sources) -> Outcome {
     if matches!(args, [only] if only == "--help") {
         return Ok(RECIPE_HELP.to_owned());
     }
-    let size = match args {
-        [path] if path != "weighed" && path != batch::OPTION => None,
-        [path, option, grams] if !path.starts_with("--") && option == batch::OPTION => {
-            Some(batch::size(grams)?)
-        }
-        _ => {
-            return Err(Refused::usage(
-                "recipe takes one recipe file, and after it --batch-g with a number of grams if you want one",
-                "Run `fchem formulate recipe FILE`, `fchem formulate recipe FILE --batch-g 500`, or \
-                 `fchem formulate weighed RECIPE RECORD`.",
-            ));
-        }
-    };
+    let size = recipe_size(args)?;
     // Check both ordinary and scaled doses before the wrapped command can
     // return a record. Leave syntax and file diagnostics to that command.
     if let Ok(text) = sources.text(&args[0])
@@ -696,7 +702,7 @@ fn explained(
     sources: &Sources,
     mut refused: Refused,
 ) -> Refused {
-    if let Some(what) = mistyped(verb, args) {
+    if let Some(what) = mistyped(verb, args, &refused.what) {
         let path = verb.path.join(" ");
         let fix = format!(
             "`fchem {path} --help` lists every option. Usage: {}",
@@ -968,6 +974,37 @@ fn unread_exponent(
         })
 }
 
+/// Run only the film declaration reader before capturing a recipe. As in
+/// `unread_exponent`, probe exact operands with a zero divisor. Blindly
+/// expanding every exponent would also rewrite bin IDs and source labels.
+pub(crate) fn valid_recipe_film(tail: &[String]) -> bool {
+    use fchem_rung_meso::cli::film_migration::validate_recipe_options;
+
+    let Err(mut refusal) = validate_recipe_options(tail) else {
+        return true;
+    };
+    let mut args = tail.to_vec();
+    for (at, word) in tail.iter().enumerate() {
+        if refusal.reason == ZERO_BELOW || !UNREAD.contains(&refusal.reason.as_str()) {
+            return false;
+        }
+        let Some(number) = in_full(word) else {
+            continue;
+        };
+        "1/0".clone_into(&mut args[at]);
+        if validate_recipe_options(&args).is_err_and(|e| e.reason == ZERO_BELOW) {
+            args[at] = number;
+            match validate_recipe_options(&args) {
+                Ok(()) => return true,
+                Err(error) => refusal = error,
+            }
+        } else {
+            args[at].clone_from(word);
+        }
+    }
+    false
+}
+
 /// A number with an exponent, written out: `1e-15` as `0.000000000000001`. `None` for any other word.
 pub(crate) fn in_full(word: &str) -> Option<String> {
     let (number, power) = word.split_once(['e', 'E'])?;
@@ -979,14 +1016,15 @@ pub(crate) fn in_full(word: &str) -> Option<String> {
         Some(parts) => parts,
         None => (unsigned, ""),
     };
-    let digits = [whole, part].concat();
-    // An exact number has at most 39 digits. The reader says so, but it takes no word of any length.
-    if whole.is_empty()
-        || sign.len() > 1
-        || digits.len() > 99
-        || power.unsigned_abs() > 99
-        || !digits.bytes().all(|b| b.is_ascii_digit())
-    {
+    // Ignore padding before the integer and after the fraction just as
+    // the exact reader does. Keep its input limit before expanding a power.
+    if whole.is_empty() || sign.len() > 1 || word.len() > 256 || power.unsigned_abs() > 99 {
+        return None;
+    }
+    let whole = whole.trim_start_matches('0');
+    let whole = if whole.is_empty() { "0" } else { whole };
+    let digits = [whole, part.trim_end_matches('0')].concat();
+    if digits.len() > 99 || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return None;
     }
     // Where the point goes, counted from the first digit.
@@ -1103,8 +1141,30 @@ fn swapped_word(word: &str) -> Option<String> {
     high_first.then(|| format!("{name}{hi}{sep}{lo}"))
 }
 
+/// Keep the first rejected argument from the wrapped reader. Its JSON
+/// response quotes option names with Rust's debug spelling, including any
+/// punctuation inside them. A later field can contain arbitrary source text.
+fn rejected_recipe_flag(reason: &str) -> Option<&str> {
+    if let Some(flag) = reason.strip_prefix("unknown recipe binding option ") {
+        return flag.strip_suffix(
+            "; chemistry, index and route come from the file and cannot be overridden",
+        );
+    }
+    if reason.starts_with("conditions block accepts only ")
+        || reason.starts_with("boundary block accepts only ")
+    {
+        return reason.split_once("; found ").map(|(_, flag)| flag);
+    }
+    reason.strip_prefix("unknown history action ").or_else(|| {
+        reason
+            .strip_prefix("unknown ")?
+            .split_once(" option ")
+            .map(|(_, flag)| flag)
+    })
+}
+
 /// An option that the help of the verb does not name, or a first word that its usage line has no place for.
-fn mistyped(verb: &Verb, args: &[String]) -> Option<String> {
+fn mistyped(verb: &Verb, args: &[String], reason: &str) -> Option<String> {
     let example = illustrative_at(verb.path, args).is_some();
     let example = example.then(|| illustrative_help(verb)).flatten();
     let known = match example {
@@ -1124,11 +1184,28 @@ fn mistyped(verb: &Verb, args: &[String]) -> Option<String> {
         .files
         .iter()
         .any(|file| matches!(file, FileArg::After("--recipe", 1)));
+    if takes_recipe && let Some(reported) = rejected_recipe_flag(reason) {
+        return args
+            .iter()
+            .find(|flag| {
+                flag.len() > 2
+                    && flag.starts_with("--")
+                    && format!("{flag:?}") == reported
+                    && !named(flag)
+            })
+            .map(|flag| format!("unknown option {flag:?}"));
+    }
+    let prefix = crate::sources::parsed_prefix_len(verb.path, args);
     let mut binding = None;
-    for (at, word) in args.iter().enumerate() {
+    for (at, word) in args.iter().enumerate().skip(prefix) {
         if let Some(next) = binding {
             if at < next {
                 continue;
+            }
+            if word == "--film" && verb.path == ["migrate", "recipe-history"] {
+                // The film reader already identifies unknown actions and
+                // options. Its other errors must survive dashed operands.
+                break;
             }
             // Widths include the option itself (bound_pu::recipe_file::compile).
             binding = match word.as_str() {

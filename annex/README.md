@@ -240,11 +240,23 @@ The example has equal numbers of chains at 100 and 200 g/mol. Strictly below 200
 chains and a third of the mass. The slice at the cutoff stays out. Change the first line to `weight` and the
 same two amounts now mean equal masses. Then two thirds of the chains carry half the mass below 200 g/mol.
 
-Use a file or `-` for standard input. Put `number` or `weight` on line 1 and the calibration standard on line 2.
-Name the standard even if you have a numeric lot ID. A row of numbers on line 2 could be a lost first slice.
-Each subsequent row gives a molar mass in g/mol and a relative amount on that basis, separated by whitespace.
-Use increasing masses of at least 10 g/mol and nonnegative amounts, with at least one positive amount.
-Use ordinary decimals with up to 12 fractional digits. Convert kDa to g/mol first. The trace limit is 256 KiB.
+Use a file or `-` for standard input. Start with `number` or `weight` and the slice unit, for example
+`weight kDa`. The units are `g/mol`, `kDa` and `kg/mol`. A basis alone means g/mol. Name the calibration
+standard on line 2, even if you have a numeric lot ID. A row of numbers there could be a lost first slice.
+Give one mass and relative amount per line, separated by a space or tab. Use increasing masses of at least
+10 g/mol after conversion and nonnegative amounts, at least one positive. Write ordinary decimals with a
+point and up to 12 fractional digits. Export masses directly, without taking a logarithm. The limit is 256 KiB.
+
+**Check the unit before reading a low-mass fraction.** In this invented trace, the first slice is 10 kDa.
+
+```bash
+fchem polymer mwd annex/fchem-cli/examples/inputs/standard-kda.gpc --below-g-mol 1000
+```
+
+No chain falls below 1000 g/mol. Remove `kDa` from the header and the same numbers mean 10 to 200 g/mol.
+Every chain now falls below the cutoff. Both averages shrink by a factor of 1000 but the dispersity stays
+at 5621/2880. An unmarked file cannot tell you which unit the instrument used. Check the export settings.
+Cutoffs and reported molar masses always use g/mol, even when the two files use different slice units.
 
 Without options the command gives the number average `mn`, weight average `mw` and dispersity `mw / mn`.
 To check whether the ranking depends on your cutoff, add `--against second.gpc`. Both files must name
@@ -330,6 +342,130 @@ hundredths. That range describes sensitivity to the two inputs. The rule itself 
 [earlier comparison](../docs/delivery/FW-73/NEIGHBOUR.md) of 20 acids and alcohols with even carbon counts,
 18 estimates were within 3 K and the largest error was 5.03 K. The comparison included this acid.
 Neither number bounds the error for a new sample.
+
+### Does the gas pressure start above or below the ideal value?
+
+The first correction to ideal gas pressure depends on the second virial coefficient, B₂. Try two
+structures with computed dimer energies.
+
+```bash
+fchem screen virial 'N#N' --kelvin 400
+fchem screen virial '[H][H]' --kelvin 30
+```
+
+At 400 K the nitrogen example gives **−2.30 cm³/mol**. Changing the electronic basis gives **+3.94**.
+The sign is sensitive to the calculation. Hydrogen at 30 K gives **−55.22 cm³/mol** and stays negative
+across the MP2 controls. The Boyle temperature is the zero of B₂ in the model.
+
+Both are estimates for rigid pairs. The original fluid forecasts missed their joint target.
+[Pair energies and the separate liquid–vapor study](../docs/implementation/PAIR_VIRIAL.md)
+explains the controls and shows where the predicted number of phases changes.
+
+### Which crystal melts last?
+
+```bash
+fchem screen fusion annex/fchem-cli/examples/inputs/two-solids.json --origin synthetic --source 'invented phases'
+```
+
+The [invented phase functions](fchem-cli/examples/inputs/two-solids.json) give **312.5 K** for the last
+crystal, beta, and **7,500 J/mol** for its fusion. Alpha would melt at 300 K in isolation, but beta
+becomes more stable first. The molecules' graph identifies the substance. The file supplies all the
+energies, so this example says nothing about the real melting point of hexanoic acid.
+
+[Compare phase functions](../docs/implementation/FUSION.md) shows what changes if two crystals can
+persist to the last melt and how to use a thermodynamic integration path.
+
+### Which mixture has the lowest last-melt temperature?
+
+```bash
+fchem screen liquidus annex/fchem-cli/examples/inputs/four-solids.json --origin synthetic --source 'invented mixture'
+```
+
+The four invented phase curves are identical. Each pure component melts at 300 K. Split 100 equal
+**mole** portions into 25 of each component and the last crystals disappear near 232.891 K in the
+ideal model. At the 235 K target no ingredient may exceed 26 portions. Requiring 30 of one
+ingredient therefore rules out that target. Each row shows how to check another allocation.
+
+[Design a mixture](../docs/implementation/LIQUIDUS.md) explains how uncertain energies can leave
+the target undecided. This example assumes an ideal liquid and separate pure crystals. Neither
+the invented curves nor this mixing assumption describes a tested formulation.
+
+### How much is still crystalline?
+
+```bash
+fchem screen liquidus annex/fchem-cli/examples/inputs/partial-melt.json --origin synthetic --source 'invented mixture' --fractions
+```
+
+Limit the first ingredient to ten portions. The best recipe is now 10 + 30 + 30 + 30.
+At 235 K no allowed recipe can melt completely. The chosen one is **48.29% liquid by mole**
+in the ideal model. All ten portions of the first ingredient dissolve. About 17.24 portions of
+each other ingredient remain crystalline. [Check the balance](../docs/implementation/PHASE_FRACTIONS.md)
+and see when the temperature leaves the amount undecided.
+
+### When would the first drop appear?
+
+```bash
+fchem screen liquidus annex/fchem-cli/examples/inputs/partial-melt.json --origin synthetic --source 'invented mixture' --fractions --solidus
+```
+
+The same recipe starts to melt near **232.891 K**. The first liquid contains 25% of each component by mole.
+Only ten portions of the first ingredient are available, so that liquid can account for at most 40 portions
+at the boundary. The actual amount there can be anywhere from zero to 40. At 235 K more material has melted.
+The last crystals disappear near 239.950 K, about 7.06 K above the [first melt](../docs/implementation/SOLIDUS.md).
+
+### Will this mixture take up more heat than the separate ingredients?
+
+```bash
+fchem screen liquidus annex/fchem-cli/examples/inputs/partial-melt.json --origin synthetic --source 'invented mixture' --fractions --heat-from 210K
+```
+
+From 210 K to 235 K, the pooled recipe absorbs about **5794 J per mole of feed**. Its separate
+ingredients remain solid and have zero heat capacity in this synthetic example. The comparison
+reverses if you warm the same charge from 235 K to 310 K. The pooled material has already used
+some of its melting heat by the start. [Compare the two windows](../docs/implementation/MIXTURE_HEATING.md)
+and check what the input phase data include.
+
+### What does that recipe weigh?
+
+```bash
+fchem screen liquidus annex/fchem-cli/examples/inputs/partial-melt.json --origin synthetic --source 'invented mixture' --fractions --heat-from 210K --batch-g 100
+```
+
+For a 100 g charge the first ingredient contributes 10% of the molecules and about **7.405 g**.
+The two heaviest molecules are isomers and each contributes about 32.6 g. The early heat advantage
+is about **71.45 J/g** of feed. The [weighing guide](../docs/implementation/WEIGH_A_MIXTURE.md)
+explains the ranges, isotope labels and the difference between grams of feed and grams of liquid.
+
+### Could a change in mixing energy change the answer?
+
+```bash
+fchem screen liquidus annex/fchem-cli/examples/inputs/regular-liquid.json --origin synthetic --source 'invented regular liquid' --fractions
+```
+
+The first ingredient can supply at most 30 of 100 mole portions. In this invented binary
+liquid a positive interaction of 2000 J/mol makes mixing less favorable. The best split is
+30/70 and the last crystal disappears near **283.483 K**. At 278 K only **73.44%** of the
+feed is liquid by mole. Change `liquid_interaction_J_mol` to `[-2000, -2000]` and the
+same recipe melts completely by 278 K. Give the entire range `[-2000, 2000]` and the
+answer is unresolved. [Check the assumptions](../docs/implementation/REGULAR_LIQUID.md)
+before using a regular solution for a real mixture.
+
+### What if I have the energies of individual states?
+
+```bash
+fchem screen fusion annex/fchem-cli/examples/inputs/levels.json --origin synthetic --source 'invented cells'
+fchem screen liquidus annex/fchem-cli/examples/inputs/level-mixture.json --origin synthetic --source 'invented cells'
+```
+
+The first example uses a crystal with one state and a liquid with three. At **334.836 K**
+the liquid and crystal have equal free energy. Melting absorbs about **2894.56 J/mol**.
+A different liquid can melt at exactly the same temperature and absorb a third more heat.
+
+The second example gives two ingredients the same set of cell energies. A cell of the second
+ingredient contains twice as many molecules. Even in an ideal liquid this changes the best
+split from 50/50 to **38/62** in equal mole portions. Only that split meets the 199 K target.
+Both examples use invented states. [Work through the sums](../docs/implementation/CELL_FUSION.md)
+to see how to normalize a cell and check the effect of pressure.
 
 ### What have others measured?
 
@@ -769,9 +905,32 @@ near 21.53% A, where the last B crystal melts at 310 K. At 295 K the sign depend
 already liquid, while the separate capsules still have 100 J/g to take up. Each row compares the same recipe
 both ways. The liquid amounts and heats use the combined core mass.
 
+Read `A 100 300 200` as 100 g/mol, 300 K and 200 J/g. A value of 200000 J/kg in a datasheet goes in as `200`.
+If even one heat is off by a factor of 1000, the ranking can reverse. See the
+[unit checks](../docs/implementation/MELT_WINDOW.md#grams-or-kilograms) for both feeds and the heating targets.
+
 The [calculation](../docs/implementation/MELT_WINDOW.md) assumes one ideal liquid and pure crystals. It
 leaves out sensible heat and the shell. Use matched heating scans to check the comparison. A cooling experiment
 and a second heating are needed to find out how much heat comes back.
+
+### Which quantities can I weigh to cover two heating windows?
+
+Start with the same invented pair. For a 100 g batch, weigh both feeds in 1 g steps. Each weighing can miss
+by up to 0.5 g in either direction. Ask for at least 110 J/g from 250 to 310 K and 65 J/g from 310 to 330 K.
+
+```bash
+fchem meso melt-recipes --first A 100 300 200 --second B 100 320 200 \
+  --batch-g 100 --step-g 1 --error-g 0.5 --window 250 310 110 --window 310 330 65 \
+  --source 'invented pair'
+```
+
+In one mixed core, set A to **13 or 14 g** and B to the balance. In separate capsules, **56 through 67 g**
+of A cover both targets. Before 310 K the mixed liquid can dissolve B, so less A is needed. Too much A
+uses up the heat needed in the second window. Try `--error-g 2` and every mixed setting can fall short.
+
+Read `low` and `high` as inclusive **step counts for A**. Multiply by the step size for grams. The
+[worked example](../docs/implementation/MELT_RECIPES.md) shows how to audit each band with `meso melt-window`.
+These are equilibrium estimates. A cooling pad still needs a timed contact test and a recharge measurement.
 
 ### Does a blend stay one phase?
 
@@ -1010,7 +1169,11 @@ host math at the existing tolerances. They provide no cross-ISA replay guarantee
 | Gel conversion of two ingredients known only by averages | `ambiguity_gel`, `fchem network gel-range` | Every mixture of the declared kinds of molecule with the declared molar-mass and functionality moments; exact bounds, ideal network; one exact group ratio, no water |
 | Whether a mixture stays one phase | `phase_stability`, `migration::{phase_tpd, coexistence}` | Binary or ternary Flory–Huggins feed with declared segment counts and interactions; proves a split or global stability over their ranges, including splits a local spinodal check misses, or refuses `FCHEM-CLM-BOUND-UNPROVEN`; for two components, bounds on both phases and their shares of the volume |
 | Water uptake from a humidity step | `fchem polymer uptake` | Late mass rates and optional apparent Fick mutual diffusivity for one fixed film |
+| Dilute gas second virial | `fchem screen virial` | Rigid N₂ and H₂ pair integrals, numerical Boyle temperature and model controls |
+| Final fusion at fixed pressure | `fchem screen fusion` | Possible final crystals, temperature and molar heat ranges from phase functions or cell energies |
+| First and last melt of a mixture | `fchem screen liquidus` | Choose whole mole portions and bound first melt, last melt and phase amounts for 2–16 ideal components or a binary regular liquid |
 | Mixing two phase-change materials | `fchem meso melt-window` | Equilibrium heat between two temperatures, pure crystals and an ideal liquid, with separate capsules as a control |
+| Weighing a charge against several heat targets | `fchem meso melt-recipes` | All whole-step settings covering each heating minimum throughout both weighing errors |
 | Heat that one layer takes up from skin | `touch`, `fchem meso touch` | One layer with a melting range, complete heating scan or fixed binary recipe. Constant skin temperature and contact resistance, insulated back and estimated numerical error |
 | Probability that a coated part has failed by a given time | `coating_crossing`, `fchem durability crossing` | From inspected shares or histories; exact value or bounds, first, terminal or lasting failure; no sampling error, no service life |
 | Conductivity, thermal contact and cellular scaling | `thermal`, `foam_thermal`, `j0_thermal` | Each member preserves its declared regime and refuses unsupported extrapolation |
