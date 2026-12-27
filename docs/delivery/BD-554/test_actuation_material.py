@@ -333,6 +333,76 @@ class Overlap(unittest.TestCase):
         with self.assertRaises(lap["Refused"]):
             assess(doc)
 
+    def test_balance_requires_a_common_real_height(self):
+        doc = support("balanced")
+        t = doc["tracks"]
+        t.update(quadrature_error_pm=10, mismatch_ppm=[0]*2, swelling_pm=[0]*2,
+                 unladen_pm=[4000000]*2, slope_pm_N=[40000]*2, cell_mN=[99975]*2)
+        # With Im Z+ = 12 and Im Z- = 4 the bands overlap, but not at zero.
+        # Z+ = 1000 + 4i and Z- = 1000 - 4i fit, whereas balance cannot.
+        for a, b, expected in (
+            ([1000, 12], [1000, 4], "nonzero_modulo_sign"),
+            ([1000, -4], [1000, -12], "nonzero_modulo_sign"),
+            ([1000, 10], [1020, 4], "unobservable"),
+            ([1000, 10], [1021, 4], "nonzero_modulo_sign"),
+        ):
+            with self.subTest(plus=a, minus=b):
+                t.update(plus_pm=a, minus_pm=b)
+                self.assertEqual(assess(doc)["witness"]["phase"], expected)
+
+    def test_spare_stops_at_zero_tension_in_both_directions(self):
+        doc = support("paired")
+        doc["torque_mN_mm"] = [1000]*2
+        for k, slip in (("start", 0), ("held", 100000)):
+            doc[k] = dict(left_nm=[slip]*2, right_nm=[slip]*2, span_nm=None)
+        doc["tracks"].update(plus_pm=[3000000, 0], minus_pm=[3000000, 0],
+                             mismatch_ppm=[0]*2, swelling_pm=[0]*2, quadrature_error_pm=0,
+                             unladen_pm=[4000000]*2, slope_pm_N=[40000]*2, cell_mN=[19000]*2)
+        for when, floor in (("at_transfer", 0), ("before_hold", 10000)):
+            with self.subTest(when=when):
+                doc["preload"].update(when=when, force_mN=[floor]*2,
+                                      takeup_nm=[0]*2 if floor else None,
+                                      spring_N_m=[100000]*2 if floor else None)
+                t = assess(doc)["transfer"]
+                self.assertEqual(t["angular_preload_window_mN"][0], floor)
+                self.assertIsNone(t["angular_window_with_track_error_mN"])
+                self.assertEqual(t["limiting_spare_mN"], 0)
+                for leg in ("out", "back"):
+                    self.assertEqual(t[leg]["spare_mN"], 0)
+                    self.assertEqual(t[leg]["spare_after_track_error_mN"], -6000)
+                doc["preload"]["force_mN"] = [floor+3, floor+5]
+                self.assertEqual(assess(doc)["transfer"]["limiting_spare_mN"], 3)
+
+    def test_registered_quarter_pitch_has_exact_real_height(self):
+        for sign in (-1, 1):
+            with self.subTest(sign=sign):
+                # S = 1 ± i, H = -1 and tan(±π/4) = ±1, so h1 = 1 pm.
+                t = dict(plus_pm=[0, sign], minus_pm=[2, sign], quadrature_error_pm=0,
+                         mismatch_ppm=[250000*sign]*2, swelling_pm=[0]*2, unladen_pm=[1000]*2,
+                         slope_pm_N=[1000]*2, cell_mN=[999]*2)
+                w = lap["tracks"](t, False)
+                self.assertEqual(w["height_with_swelling_pm"], (1, 1))
+                self.assertEqual(w["estimated_minus_cell_N"], (0, 0))
+                self.assertEqual(w["blind_check"], "compatible")
+
+    def test_one_ppm_from_half_a_pitch_keeps_a_feasible_blind_reading(self):
+        for sign in (-1, 1):
+            with self.subTest(sign=sign):
+                t = dict(plus_pm=[0, -3140*sign], minus_pm=[0, 3140*sign], quadrature_error_pm=1,
+                         mismatch_ppm=sorted([499998*sign, 499999*sign]), swelling_pm=[0, 1],
+                         unladen_pm=[999811353, 999811354], slope_pm_N=[1, 2], cell_mN=[-501, -499])
+                w = lap["tracks"](t, True)
+                # A feasible pair has real parts 1 and imaginary parts ∓3141.
+                # 1 + 3141 cot(π/10⁶) lies strictly between 999811353.499997
+                # and 999811353.499998 pm (expand cot x = 1/x - x/3 - x³/45 - ...).
+                self.assertGreater(w["height_with_swelling_pm"][1], 999811353.499997)
+                self.assertLess(w["height_with_swelling_pm"][1], 999811353.499998)
+                self.assertLess(w["estimated_N"][0], -.499997)
+                self.assertGreater(w["estimated_N"][0], -.499998)
+                self.assertEqual(w["blind_check"], "compatible")
+                t["cell_mN"] = [-502, -501]
+                self.assertEqual(lap["tracks"](t, True)["blind_check"], "contradiction")
+
     def test_true_normal_approach_is_independent_of_the_load_split(self):
         doc = support("balanced")
         self.assertEqual(assess(doc)["clearance"]["state"], "clear")
@@ -683,6 +753,44 @@ class DryCycle(unittest.TestCase):
                     return v-max(9000, q-upper)
                 brute = max(spare(q) for q in range(200000, 480001, 1000))
                 self.assertAlmostEqual(t["best_margin_uJ"], brute, delta=1.e-6)
+
+    def test_missing_channel_does_not_hide_malformed_observations(self):
+        def refused(doc, code):
+            with self.subTest(code=code):
+                with self.assertRaises(dry["Refused"]) as exc:
+                    examine(doc)
+                self.assertEqual(exc.exception.result["code"], dry["cycle"][code])
+
+        doc = trial()
+        doc["charge"]["counterelectrode"] = False
+        refused(doc, "CONVENTION")
+        doc = trial()
+        doc["charge"]["isolate_nC"] = None
+        self.assertEqual(examine(doc)["transport"]["state"], "Unknown")
+        doc["charge"]["drive_nC"] = [[1, 2]]
+        refused(doc, "UNCERTAIN")
+
+        doc = trial()
+        doc["thermal"]["work_uJ"] = None
+        self.assertEqual(examine(doc)["thermal"]["state"], "Unknown")
+        doc["thermal"]["hot_mK"] = [-1, 0]
+        refused(doc, "UNCERTAIN")
+
+        doc = trial()
+        arms = doc["panel"]["arms"]
+        arms["swollen"] = None
+        self.assertEqual(examine(doc)["panel"]["state"], "Unknown")
+        arms["friction"]["sample"] = arms["active"]["sample"]
+        refused(doc, "CONVENTION")
+        arms["friction"] = [[1, 2]]
+        refused(doc, "CONVENTION")
+
+        doc = trial()
+        arms = doc["panel"]["arms"]
+        arms["active"]["before"] = None
+        self.assertEqual(examine(doc)["panel"]["state"], "Unknown")
+        arms["combined"]["returned"][0] = [False, 1]
+        refused(doc, "UNCERTAIN")
 
     def test_matched_contrasts_keep_signed_changes(self):
         active = examine(trial())["panel"]

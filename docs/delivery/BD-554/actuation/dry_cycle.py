@@ -114,14 +114,20 @@ def transport(doc, external):
           and type(c["electrons"]) is int and c["electrons"] in (1, 2)
           and type(c["target_ppm"]) is int and 0 < c["target_ppm"] <= ONE,
           "mixed charge convention", "Count events, state electrons per event and use the --show-input layout.")
-    if not (type(c["counterelectrode"]) is str and 0 < len(c["counterelectrode"].strip()) <= 300
-            and all(v is not None for v in c.values())):
-        return unknown("incomplete bidirectional inventory", "Identify the counterelectrode and close every channel.")
-    check(all(interval(c[k], 1, 10**15, external=external) for k in (*TRANSPORT, "counter_capacity_nC"))
-          and all(interval(c[k], -10**18, 10**18, external=external) for k in (*CHARGES, *ISOLATED))
-          and interval(c["access_ppm"], external=external) and c["switched_nm"][1] <= doc["thickness_nm"][0],
+    electrode = c["counterelectrode"]
+    check(electrode is None or type(electrode) is str and 0 < len(electrode.strip()) <= 300,
+          "invalid counterelectrode", "Give its identifier or use null when it is missing.")
+    # A null channel prevents inference. It cannot excuse malformed observations.
+    def bounded(k, lo, hi):
+        return c[k] is None or interval(c[k], lo, hi, external=external)
+    check(all(bounded(k, 1, 10**15) for k in (*TRANSPORT, "counter_capacity_nC"))
+          and all(bounded(k, -10**18, 10**18) for k in (*CHARGES, *ISOLATED))
+          and bounded("access_ppm", 0, ONE)
+          and (c["switched_nm"] is None or c["switched_nm"][1] <= doc["thickness_nm"][0]),
           "impossible layer or unbounded inventory", "Bound a switched layer inside the film and use nC and nm.",
           cycle["UNCERTAIN"])
+    if any(v is None for v in c.values()):
+        return unknown("incomplete bidirectional inventory", "Identify the counterelectrode and close every channel.")
     full, bulk, fractions, times = [], [], [], []
     faraday = Fraction(str(portfolio["F"]))
     inventory = []
@@ -211,12 +217,12 @@ def thermal(doc, external):
     if t is None:
         return unknown("no thermal observations", "Bound the supplied and rejected heat, work and temperatures.")
     check(type(t) is dict and t.keys() == set(THERMAL), "incomplete thermal record", "Use --show-input thermal keys.")
-    if any(x is None for x in t.values()):
-        return unknown("thermal channel missing", "Measure both heat directions and net work over the same cycle.")
-    check(all(interval(t[k], 1 if k in ("hot_mK", "sink_mK", "capacity_uJ_K") else 0,
-                       10**12, external=external) for k in THERMAL),
+    check(all(t[k] is None or interval(t[k], 1 if k in ("hot_mK", "sink_mK", "capacity_uJ_K") else 0,
+                                       10**12, external=external) for k in THERMAL),
           "invalid heat budget", "Supply positive absolute temperatures and capacity, and nonnegative µJ and drop.",
           cycle["UNCERTAIN"])
+    if any(x is None for x in t.values()):
+        return unknown("thermal channel missing", "Measure both heat directions and net work over the same cycle.")
     hot = t["hot_mK"][1]-t["drop_mK"][0]
     cold = t["sink_mK"][0]
     c = t["capacity_uJ_K"][1]
@@ -259,18 +265,23 @@ def matched(doc, external):
           "Give traction in Pa and opening work per area in µJ/m², including both predeclared limits.")
     records = p["arms"]
     missing = [k for k in ARMS if records.get(k) is None]
-    if missing:
-        return unknown("missing controls "+", ".join(missing), "Measure the full matched panel, including joint effects.")
     rows = {}
+    samples = set()
     for key in ARMS:
-        arm = records[key]
+        arm = records.get(key)
+        if arm is None:
+            continue
         check(type(arm) is dict and arm.keys() == {*STATES, "sample"}
               and type(arm["sample"]) is str and 0 < len(arm["sample"].strip()) <= 300,
               "unknown control or clock", "Name each sample and all four synchronized states.")
+        sample = arm["sample"].strip()
+        check(sample not in samples, "a sample is its own control", "Give independent sample identifiers.")
+        samples.add(sample)
         for state in STATES:
             data = arm[state]
             if data is None:
-                return unknown(f"missing {key} {state}", "Include a zero-bias dwell and the state after return.")
+                missing.append(f"{key} {state}")
+                continue
             check(type(data) is list and len(data) == len(COLUMNS) and all(
                 interval(box, lo, hi, external=external) for box, (lo, hi) in zip(data, (
                     (-10**12, 10**12), (-10**12, 10**12), (0, 10**12), (0, ONE), (1, 10**7),
@@ -278,8 +289,8 @@ def matched(doc, external):
                 "invalid interface observation", "Bound every channel on the same registered area and time base.",
                 cycle["UNCERTAIN"])
             rows[key, state] = data
-    check(len({a["sample"].strip() for a in records.values()}) == len(ARMS),
-          "a sample is its own control", "Give independent sample identifiers.")
+    if missing:
+        return unknown("missing controls "+", ".join(missing), "Measure all four states on the full matched panel.")
     tolerance = p["bias_tolerance_mV"]
     for state in STATES:
         for index, keys in ((2, ARMS), (3, ARMS), (4, ("active", "combined", "heated")),

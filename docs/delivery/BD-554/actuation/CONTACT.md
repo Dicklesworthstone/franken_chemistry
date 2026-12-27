@@ -530,9 +530,17 @@ h₁ = S + i tan(πδ) H.
 ```
 
 The imaginary part must include zero. Subtract common swelling before converting
-height to force. At half a pitch the inverse is singular. When H can be zero,
-phase is unresolved even if h₁ is well determined. The cell reading enters only
-after this inference. Check the inferred force against a blind cell and repeat
+height to force. At half a pitch the inverse is singular. Beyond a quarter pitch
+the reader uses the cotangent of the remaining angle to the singularity. It
+bounds sine and cosine by consecutive alternating sums, carries rational bounds
+through the cell comparison and rounds the displayed intervals outward.
+At a signed quarter pitch the tangent is exactly +1 or −1.
+
+When H can be zero,
+phase is unresolved even if h₁ is well determined. At balance both tracks
+equal the same real h₁. Their real intervals must overlap and each imaginary
+interval must contain zero. The cell reading enters only after this inference.
+Check the inferred force against a blind cell and repeat
 under pitch offsets and reverse steering. The additional margin with track error
 asks what would happen if the full observed discrepancy could recur at transfer.
 It is conditional on that error bound and a calibrated link to the support force.
@@ -557,8 +565,10 @@ that reaches 0.2°. At each radius the angular window runs from
 `E + (1000 T − C)/R` to `E + (1000 T + C)/R`. Intersect the windows at
 both radius endpoints, both torque and creep limits and both legs, keeping
 the support in tension or just unloaded. The endpoints suffice because
-each bound is monotone in R. `spare_mN` measures the smaller signed distance
-from the preload interval to the two angular limits for that leg.
+each bound is monotone in R. Each leg also needs P ≥ 0 and P ≥ E at the
+largest creep debit. Measure `spare_mN` as the smaller signed distance
+from the preload interval to the limits for that leg after applying this
+floor. At zero delivered tension there is no room for a downward error.
 `max_shortfall_mN` is the allowance for a fixed force error at the largest
 radius. It need not occur at the radius with the largest force error.
 

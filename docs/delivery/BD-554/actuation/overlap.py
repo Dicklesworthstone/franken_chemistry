@@ -3,9 +3,10 @@
 The transfer starts at rest with the weight supported. Neither the weight nor any
 of the prescribed torque trajectories measures the capacity of the overlap.
 """
+from fractions import Fraction
 from functools import lru_cache
 import hashlib
-from math import cos, exp, pi, sin, sqrt, tan
+from math import cos, exp, inf, nextafter, pi, sin, sqrt
 from pathlib import Path
 import runpy
 import sys
@@ -46,6 +47,48 @@ def overlaps(x, y):
     return max(x[0], y[0]) <= min(x[1], y[1])
 
 
+@lru_cache(maxsize=32)
+def pitch_tangent(ppm):
+    """Bound tan(πδ) at a registered mismatch strictly inside half a pitch."""
+    if ppm < 0:
+        lo, hi = pitch_tangent(-ppm)
+        return -hi, -lo
+    if ppm in (0, 250000):
+        value = Fraction(ppm, 250000)
+        return value, value
+    if ppm > 250000:
+        lo, hi = pitch_tangent(500000-ppm)
+        return 1/hi, 1/lo
+
+    # On (0, π/4) tan is increasing and both alternating expansions
+    # decrease in term magnitude. Odd partial sums bound from below,
+    # even ones from above (first term indexed by zero).
+    def bound(x, upper):
+        sine = ds = x
+        cosine = dc = Fraction(1)
+        square = -x*x
+        for i in range(2, 21, 2):
+            ds *= square/(i*(i+1))
+            dc *= square/(i*(i-1))
+            sine += ds
+            cosine += dc
+        return sine/(cosine-dc) if upper else (sine-ds)/cosine
+
+    # Consecutive decimal bounds on π. Keep the result rational through
+    # the subtraction of the unladen height and the blind comparison.
+    lower = 3_1415926535_8979323846_2643383279
+    delta = Fraction(ppm, 10**6)
+    return (bound(delta*Fraction(lower, 10**30), False),
+            bound(delta*Fraction(lower+1, 10**30), True))
+
+
+def outward(interval):
+    """Convert rational endpoints to report numbers without narrowing the interval."""
+    a, b = interval
+    lo, hi = float(a), float(b)
+    return (nextafter(lo, -inf) if lo > a else lo, nextafter(hi, inf) if hi < b else hi)
+
+
 def tracks(t, external):
     """Estimate the load from the two tracks first. The separate cell is used only for comparison."""
     if t is None:
@@ -67,21 +110,28 @@ def tracks(t, external):
     # With S=(Z+ + Z-)/2 and H=(Z+ - Z-)/2, the first height plus swelling
     # is S + i tan(pi*mismatch) H. Its imaginary part must contain zero.
     plus, other = t["plus_pm"], t["minus_pm"]
-    sr, si = (band((a+b)/2) for a, b in zip(plus, other, strict=True))
-    hr, hi = (band((a-b)/2) for a, b in zip(plus, other, strict=True))
-    tangent = tuple(tan(pi*x/10**6) for x in t["mismatch_ppm"])
+    sr, si = (band(Fraction(a+b, 2)) for a, b in zip(plus, other, strict=True))
+    hr, hi = (band(Fraction(a-b, 2)) for a, b in zip(plus, other, strict=True))
+    lo_ppm, hi_ppm = t["mismatch_ppm"]
+    tangent = pitch_tangent(lo_ppm)[0], pitch_tangent(hi_ppm)[1]
     imag = add(si, mul(tangent, hr))
     check(imag[0] <= 0 <= imag[1], "no common real signed height fits both tracks",
           "Check pitch mismatch, reference phase, swelling and the two local height maps.", cycle["EXTRACT"])
+    # At balance H = 0, so both tracks must equal the same real S.
+    # Overlapping imaginary bands alone can place their intersection away from zero.
+    balanced = hr[0] <= 0 <= hr[1] and abs(plus[1]) <= error and abs(other[1]) <= error
     height = minus(sr, mul(tangent, hi))
     def force(x):
-        return divide(minus(t["unladen_pm"], minus(x, t["swelling_pm"])), t["slope_pm_N"])
+        low, high = t["slope_pm_N"]
+        return mul(minus(t["unladen_pm"], minus(x, t["swelling_pm"])), (Fraction(1, high), Fraction(1, low)))
     inferred = force(height)
     cell = t["cell_mN"]
-    delta = None if cell is None else minus(inferred, scaled(cell, .001))
-    return dict(estimated_N=inferred, ignoring_mismatch_N=force(sr), one_track_N=force(band(plus[0])),
-                blind_cell_mN=cell, estimated_minus_cell_N=delta, height_with_swelling_pm=height,
-                phase="unobservable" if hr[0] <= 0 <= hr[1] and hi[0] <= 0 <= hi[1] else "nonzero_modulo_sign",
+    delta = None if cell is None else minus(inferred, scaled(cell, Fraction(1, 1000)))
+    return dict(estimated_N=outward(inferred), ignoring_mismatch_N=outward(force(sr)),
+                one_track_N=outward(force(band(plus[0]))), blind_cell_mN=cell,
+                estimated_minus_cell_N=None if delta is None else outward(delta),
+                height_with_swelling_pm=outward(height),
+                phase="unobservable" if balanced else "nonzero_modulo_sign",
                 blind_check="missing" if delta is None else "compatible" if delta[0] <= 0 <= delta[1]
                 else "contradiction")
 
@@ -203,7 +253,10 @@ def transfer(record, hold, external):
     applied = scaled(record["torque_mN_mm"], 1000)
     delivered = minus(p["force_mN"], extra)
     torque = scaled(minus(applied, mul(radius, delivered)), 1.e-9)
-    low, high = max(0., extra[1]), float("inf")
+    # Neither measured nor delivered tension can be negative. Apply this
+    # floor to each leg before measuring spare, independently of the other leg.
+    floor = max(0., extra[1])
+    low, high = floor, float("inf")
     for key, reverse in (("out", False), ("back", True)):
         r = response(p["schedule"], reverse)
         peak = scaled(torque, (-1 if reverse else 1)*r["deg_per_Nm"])
@@ -211,7 +264,7 @@ def transfer(record, hold, external):
         # Require -C <= 1000*T - R*(P - E) <= C. Each bound on P
         # is monotone in positive R. Its direction depends on the numerator.
         cap = .2e9/r["deg_per_Nm"]
-        least = extra[1]+max((applied[1]-cap)/x for x in radius)
+        least = max(floor, extra[1]+max((applied[1]-cap)/x for x in radius))
         most = extra[0]+min((applied[0]+cap)/x for x in radius)
         spare = min(p["force_mN"][0]-least, most-p["force_mN"][1])
         low, high = max(low, least), min(high, most)
