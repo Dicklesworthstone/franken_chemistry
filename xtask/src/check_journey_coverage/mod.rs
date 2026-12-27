@@ -26,7 +26,7 @@ use crate::check_licenses::eval::strip_comments;
 use crate::check_runtime_identity::KNOWN_WORKSPACES;
 use crate::journey::b3::digest;
 use crate::journey::run_log::RunLine;
-use crate::json::{JsonValue, format_json_string as jstr, parse_json};
+use crate::json::{JsonValue, format_json_string as jstr, parse_json_strict};
 use crate::loc::LocBudget;
 use crate::loc::count::count_non_test_rust_loc;
 use crate::loc::records::{DebtStatus, UtcDate};
@@ -84,26 +84,69 @@ fn str_set(obj: &BTreeMap<String, JsonValue>, key: &str) -> BTreeSet<String> {
         .unwrap_or_default()
 }
 
+fn checked_log_date(text: &str, receipt: &JsonValue, body: &str) -> Result<UtcDate, String> {
+    let fields = receipt
+        .as_object()
+        .ok_or("receipt root must be an object")?;
+    let versioned = ["schema", "journey", "spec_hash", "git_rev"]
+        .iter()
+        .any(|key| fields.contains_key(*key));
+    let mut lines = text.lines().filter(|line| !line.trim().is_empty());
+    let day = |line: &str| {
+        let row = parse_json_strict(line).map_err(|e| e.to_string())?;
+        let data = row.as_object().ok_or("invalid journey log row")?;
+        // A timestamp-only receipt has no way to establish that a bound
+        // journey log belongs to it. Generic §56.0 metadata can still occur.
+        if !versioned && let Some(inputs) = data.get("inputs").and_then(JsonValue::as_object) {
+            let target = data.get("journey").and_then(JsonValue::as_str).is_some()
+                && inputs.contains_key("spec_hash");
+            let trailer = data.get("stage").and_then(JsonValue::as_str) == Some("receipt")
+                && inputs.contains_key("receipt");
+            if target || trailer {
+                return Err("bound journey log beside an unversioned receipt".to_owned());
+            }
+        }
+        data.get("ts")
+            .and_then(JsonValue::as_str)
+            .and_then(crate::journey::log::timestamp_day)
+            .ok_or_else(|| "a line without a valid `ts` date".to_owned())
+    };
+    if versioned {
+        if fields.get("schema").and_then(JsonValue::as_str) != Some("fchem.journey-receipt.v1") {
+            return Err("unknown journey receipt schema".to_owned());
+        }
+        let rev = fields
+            .get("git_rev")
+            .and_then(JsonValue::as_str)
+            .ok_or("receipt missing git_rev")?;
+        // A log found next to a receipt can belong to a different run. Bind
+        // every stage and the exact body before crediting the final timestamp.
+        crate::journey::run::verify_log(lines.clone(), rev, receipt, body)?;
+        return day(lines.next_back().ok_or("no lines")?);
+    }
+    // Older coverage records carry only the crate sets and timestamp lines.
+    // Validate every line, but only the final line names the run date.
+    let mut last = None;
+    for line in lines {
+        last = Some(day(line)?);
+    }
+    last.ok_or_else(|| "no lines".to_owned())
+}
+
 /// The date of the last line of the run log beside a receipt; `None` when there is no log.
-fn run_log_date(receipt: &Path) -> Result<Option<UtcDate>, String> {
+fn run_log_date(receipt: &Path, value: &JsonValue, raw: &str) -> Result<Option<UtcDate>, String> {
     let log = receipt.with_extension("jsonl");
-    if !log.is_file() {
-        return Ok(None);
+    match log.symlink_metadata() {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(format!("stat run log `{}`: {e}", log.display())),
+        Ok(md) if !md.is_file() => {
+            return Err(format!("not a regular run log: `{}`", log.display()));
+        }
+        Ok(_) => {}
     }
     let at = |e: String| format!("run log `{}`: {e}", log.display());
     let text = std::fs::read_to_string(&log).map_err(|e| at(e.to_string()))?;
-    let mut last = None;
-    for line in text.lines().filter(|l| !l.trim().is_empty()) {
-        let v = parse_json(line).map_err(|e| at(e.to_string()))?;
-        let day = v
-            .as_object()
-            .and_then(|o| o.get("ts"))
-            .and_then(JsonValue::as_str)
-            .and_then(|ts| ts.get(..10))
-            .ok_or_else(|| at("a line without a `ts` date".to_owned()))?;
-        last = last.max(Some(UtcDate::parse(day).map_err(at)?));
-    }
-    last.map(Some).ok_or_else(|| at("no lines".to_owned()))
+    checked_log_date(&text, value, raw).map(Some).map_err(at)
 }
 
 /// The modification date, for a receipt not yet committed.
@@ -126,12 +169,29 @@ pub fn parse_receipt(
     raw: &str,
     fallback_date: UtcDate,
 ) -> Result<ReceiptCoverage, String> {
-    let v = parse_json(raw).map_err(|e| format!("receipt `{path_label}` malformed: {e}"))?;
+    let v = read_receipt(path_label, raw)?;
+    receipt_coverage(path_label, &v, fallback_date)
+}
+
+fn read_receipt(path_label: &str, raw: &str) -> Result<JsonValue, String> {
+    parse_json_strict(raw).map_err(|e| format!("receipt `{path_label}` malformed: {e}"))
+}
+
+fn receipt_coverage(
+    path_label: &str,
+    v: &JsonValue,
+    fallback_date: UtcDate,
+) -> Result<ReceiptCoverage, String> {
     let obj = v
         .as_object()
         .ok_or_else(|| format!("receipt `{path_label}` root must be object"))?;
-    let recorded_on = match obj.get("recorded_on").and_then(JsonValue::as_str) {
-        Some(d) => UtcDate::parse(d)?,
+    let recorded_on = match obj.get("recorded_on") {
+        Some(JsonValue::String(d)) => UtcDate::parse(d)?,
+        Some(_) => {
+            return Err(format!(
+                "receipt `{path_label}` needs a string `recorded_on`"
+            ));
+        }
         None => fallback_date,
     };
     let crates_linked = str_set(obj, "crates_linked");
@@ -382,18 +442,149 @@ fn git_crate_pub_items(
     Some((pub_items, loc))
 }
 
-/// Every receipt under `dir`, dated by its run log, then its first commit, then its file date.
-pub(crate) fn find_receipts(dir: &Path, root: &Path, out: &mut Vec<ReceiptCoverage>) -> Result<(), String> {
-    let Ok(rd) = std::fs::read_dir(dir) else {
-        return Ok(());
-    };
-    let mut entries: Vec<_> = rd.flatten().collect();
+/// Return false only for an absent ledger. An inaccessible entry must not disappear from a freshness check.
+pub(crate) fn find_receipts(
+    dir: &Path,
+    root: &Path,
+    out: &mut Vec<ReceiptCoverage>,
+) -> Result<bool, String> {
+    // Check the path within the workspace too, so e.g. a linked ledger/ cannot redirect journeys/.
+    let mut dirs = vec![dir];
+    dirs.extend(
+        dir.ancestors()
+            .skip(1)
+            .take_while(|p| *p != root && p.starts_with(root)),
+    );
+    for path in dirs.into_iter().rev() {
+        match path.symlink_metadata() {
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(false),
+            Err(e) => return Err(format!("stat journey directory `{}`: {e}", path.display())),
+            Ok(md) if !md.is_dir() => {
+                return Err(format!("not a journey directory: `{}`", path.display()));
+            }
+            Ok(_) => {}
+        }
+    }
+    // A later unreadable log invalidates the walk. Publishing a prefix would
+    // let doctor date crates before seeing their superseding receipts.
+    let mut complete = Vec::new();
+    collect_receipts(dir, root, &mut complete)?;
+    out.append(&mut complete);
+    Ok(true)
+}
+
+#[cfg(test)]
+#[test]
+fn a_non_directory_ledger_is_not_an_absent_ledger() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut receipts = Vec::new();
+    let err = find_receipts(&root.join("Cargo.toml"), root, &mut receipts).unwrap_err();
+    assert!(err.contains("Cargo.toml"), "{err}");
+    assert!(receipts.is_empty());
+}
+
+#[cfg(test)]
+#[test]
+fn coverage_uses_the_fallback_only_when_recorded_on_is_absent() {
+    let fallback = UtcDate::parse("2026-12-19").unwrap();
+    let parse = |text: &str| parse_receipt("legacy", text, fallback).map(|r| r.recorded_on);
+    assert_eq!(parse("{}").unwrap(), fallback);
+    assert_eq!(
+        parse(r#"{"recorded_on":"2024-02-29"}"#).unwrap(),
+        UtcDate::parse("2024-02-29").unwrap()
+    );
+    for bad in ["null", "false", "20261219", "[]", "{}", r#""2026-02-29""#] {
+        let text = format!(r#"{{"recorded_on":{bad}}}"#);
+        assert!(parse(&text).is_err(), "{text}");
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn coverage_requires_the_log_of_this_receipt_before_dating_it() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../ledger/journeys");
+    let posted = root.join(
+        "J-B-01/7889c5c66c6afdd3daa96f4c948693bcba4eb88f1b4959d8196b15d6799230ed.30adb7000d44.json",
+    );
+    let body = std::fs::read_to_string(&posted).unwrap();
+    let receipt = read_receipt("J-B-01", &body).unwrap();
+    let log = std::fs::read_to_string(posted.with_extension("jsonl")).unwrap();
+    let day = UtcDate::parse("2026-12-26").unwrap();
+    assert_eq!(run_log_date(&posted, &receipt, &body).unwrap(), Some(day));
+    let legacy = read_receipt("legacy", "{}").unwrap();
+    for line in [log.as_str(), log.lines().next_back().unwrap()] {
+        let err = checked_log_date(line, &legacy, "{}").unwrap_err();
+        assert!(err.contains("unversioned receipt"), "{err}");
+    }
+    let other = root.join("J-A-01/0574049214ba0aa44f2fbd0db90e9b1b02d991e42829a4777dc00dfe9a515a93.known-answer.30adb7000d44.jsonl");
+    let swapped = std::fs::read_to_string(other).unwrap();
+    let bare = "{\"ts\":\"2026-12-26T12:00:00Z\"}\n";
+    for wrong in [bare, &swapped] {
+        assert!(checked_log_date(wrong, &receipt, &body).is_err());
+    }
+    // The same parsed value with a different byte representation also needs its own log.
+    let changed = format!(" {body}");
+    assert_eq!(read_receipt("changed", &changed).unwrap(), receipt);
+    let error = checked_log_date(&log, &receipt, &changed).unwrap_err();
+    assert!(error.contains("different receipt"), "{error}");
+}
+
+#[cfg(test)]
+#[test]
+fn coverage_dates_legacy_records_by_the_last_timestamp_not_the_largest() {
+    let receipt = read_receipt("legacy", "{}").unwrap();
+    let log = concat!(
+        "{\"ts\":\"2026-12-27T00:00:00Z\"}\n",
+        "{\"ts\":\"2026-12-26T23:59:59Z\"}\n\n",
+    );
+    let day = checked_log_date(log, &receipt, "{}").unwrap();
+    assert_eq!(day, UtcDate::parse("2026-12-26").unwrap());
+    assert!(checked_log_date(&format!("{{}}\n{log}"), &receipt, "{}").is_err());
+    let generic =
+        r#"{"ts":"2026-12-26T23:59:59Z","git_rev":"unrecorded","journey":null,"inputs":{}}"#;
+    assert_eq!(checked_log_date(generic, &receipt, "{}").unwrap(), day);
+    assert!(checked_log_date(" \n", &receipt, "{}").is_err());
+    for (stamp, expected) in [
+        ("2026-01-01T00:29:59.9+00:30", "2025-12-31"),
+        ("2026-12-31T23:30:00-00:30", "2027-01-01"),
+        ("2024-02-29T23:59:60Z", "2024-02-29"),
+    ] {
+        let line = format!(r#"{{"ts":"{stamp}"}}"#);
+        assert_eq!(
+            checked_log_date(&line, &receipt, "{}").unwrap(),
+            UtcDate::parse(expected).unwrap()
+        );
+    }
+    for stamp in [
+        "2026-02-29T12:00:00Z",
+        "2026-12-26",
+        "2026-12-26T00:00:00+24:00",
+    ] {
+        let line = format!(r#"{{"ts":"{stamp}"}}"#);
+        assert!(checked_log_date(&line, &receipt, "{}").is_err(), "{line}");
+    }
+}
+
+/// Date each regular receipt by its run log, then its first commit, then its file date.
+fn collect_receipts(dir: &Path, root: &Path, out: &mut Vec<ReceiptCoverage>) -> Result<(), String> {
+    let mut entries = std::fs::read_dir(dir)
+        .and_then(|rd| rd.collect::<Result<Vec<_>, _>>())
+        .map_err(|e| format!("read journey directory `{}`: {e}", dir.display()))?;
     entries.sort_by_key(|e| e.path());
     for entry in entries {
         let p = entry.path();
-        if p.is_dir() {
-            find_receipts(&p, root, out)?;
+        let kind = entry
+            .file_type()
+            .map_err(|e| format!("stat `{}`: {e}", p.display()))?;
+        if kind.is_symlink() {
+            return Err(format!("symlink in journey ledger: `{}`", p.display()));
+        }
+        if kind.is_dir() {
+            collect_receipts(&p, root, out)?;
         } else if p.extension().is_some_and(|e| e == "json") {
+            if !kind.is_file() {
+                return Err(format!("not a regular journey receipt: `{}`", p.display()));
+            }
             let text =
                 std::fs::read_to_string(&p).map_err(|e| format!("read `{}`: {e}", p.display()))?;
             let rel = p
@@ -401,14 +592,15 @@ pub(crate) fn find_receipts(dir: &Path, root: &Path, out: &mut Vec<ReceiptCovera
                 .unwrap_or(&p)
                 .to_string_lossy()
                 .replace('\\', "/");
-            let date = match run_log_date(&p)? {
+            let value = read_receipt(&rel, &text)?;
+            let date = match run_log_date(&p, &value, &text)? {
                 Some(d) => d,
                 None if p.starts_with(root) => {
                     git_first_date(root, &rel)?.unwrap_or_else(|| receipt_file_date(&p))
                 }
                 None => receipt_file_date(&p),
             };
-            out.push(parse_receipt(&rel, &text, date)?);
+            out.push(receipt_coverage(&rel, &value, date)?);
         }
     }
     Ok(())
@@ -512,7 +704,9 @@ pub fn load_live(opts: &Opts) -> Result<JourneyCoverageInput, String> {
         .clone()
         .unwrap_or_else(|| root.join(RECEIPTS_DIR));
     let mut receipts = Vec::new();
-    find_receipts(&r_dir, root, &mut receipts)?;
+    if !find_receipts(&r_dir, root, &mut receipts)? && opts.receipts_dir.is_some() {
+        return Err(format!("missing journey directory: `{}`", r_dir.display()));
+    }
 
     let mut present_dirs: BTreeMap<String, PathBuf> = BTreeMap::new();
     for (_, ws_rel) in KNOWN_WORKSPACES {

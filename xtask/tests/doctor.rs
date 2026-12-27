@@ -420,6 +420,61 @@ fn linked_source_directories_are_refused_before_recursion() {
     assert!(wasm_closure(&dir).unwrap_err().contains("symlink"));
 }
 
+#[cfg(unix)]
+#[test]
+fn a_fresh_receipt_outside_the_ledger_cannot_thaw_a_crate() {
+    use std::fs;
+    use std::os::unix::fs::symlink;
+
+    for kind in ["receipt", "directory", "log"] {
+        let dir = build_coherent_fixture(&format!("doctor-linked-{kind}"));
+        let folder = dir.join("ledger/journeys/J-A-01");
+        let outside = dir.join("elsewhere");
+        fs::create_dir(&outside).unwrap();
+        for ext in ["json", "jsonl"] {
+            fs::copy(
+                folder.join(format!("known-answer.{ext}")),
+                outside.join(format!("fresh.{ext}")),
+            )
+            .unwrap();
+        }
+        write_receipt(&dir, "known-answer", "2026-12-01");
+        let name = match kind {
+            "directory" => {
+                symlink(&outside, folder.join("borrowed")).unwrap();
+                "borrowed"
+            }
+            "receipt" => {
+                symlink(outside.join("fresh.json"), folder.join("added.json")).unwrap();
+                fs::copy(outside.join("fresh.jsonl"), folder.join("added.jsonl")).unwrap();
+                "added.json"
+            }
+            _ => {
+                fs::copy(outside.join("fresh.json"), folder.join("added.json")).unwrap();
+                symlink(outside.join("fresh.jsonl"), folder.join("added.jsonl")).unwrap();
+                "added.jsonl"
+            }
+        };
+        let date = UtcDate {
+            year: 2026,
+            month: 12,
+            day: 19,
+        };
+        let opts = DoctorOptions::live(dir)
+            .with_eval_date(date, 1_797_650_000)
+            .with_infra_override(clean_infra());
+        let rep = run_doctor(&opts);
+        assert_eq!(rep.exit_code(), 1, "{kind}");
+        assert!(
+            rep.top_unblock_actions().iter().any(|action| {
+                action.check_id() == "check-journey-coverage" && action.reason().contains(name)
+            }),
+            "{}",
+            rep.to_text(true)
+        );
+    }
+}
+
 #[test]
 fn actual_engine_sources_match_the_local_lock() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
@@ -467,5 +522,62 @@ fn unreadable_inputs_fail_and_superseded_receipts_pass() {
         assert_eq!(rep.exit_code(), 1, "{file}");
         assert_eq!(rep.tier_a_gates().get(check).map(String::as_str), Some("FAIL"), "{file}");
         assert!(rep.top_unblock_actions().iter().any(|a| a.check_id() == check), "{file}");
+    }
+}
+
+/// A broken companion run log after an older stale receipt must report the unreadable log path,
+/// never an age-based `H1-JOURNEY-STALE` obstruction derived from the partial prefix before the error.
+#[test]
+fn broken_journey_log_reports_unreadable_without_prefix_staleness() {
+    let eval_date = UtcDate {
+        year: 2026,
+        month: 12,
+        day: 19,
+    };
+    for (tag, bad_log) in [("empty", ""), ("malformed", "not json\n")] {
+        let dir = build_coherent_fixture(&format!("doctor-broken-log-{tag}"));
+        write_receipt(&dir, "a-stale", "2026-11-01");
+        write_receipt(&dir, "b-broken", "2026-12-18");
+        std::fs::write(dir.join("ledger/journeys/J-A-01/b-broken.jsonl"), bad_log).unwrap();
+        write_receipt(&dir, "z-fresh", "2026-12-18");
+        let rep = run_doctor(
+            &DoctorOptions::live(dir)
+                .with_eval_date(eval_date, 1_797_650_000)
+                .with_infra_override(clean_infra()),
+        );
+        assert_eq!(rep.exit_code(), 1, "{tag}");
+        assert_eq!(
+            rep.tier_a_gates()
+                .get("check-journey-coverage")
+                .map(String::as_str),
+            Some("FAIL"),
+            "{tag}"
+        );
+        assert!(
+            rep.obstructions().iter().any(|o| {
+                o.cover_edge() == "ledger/journeys <-> crates"
+                    && o.left_digest() == "unreadable"
+                    && o.detail().contains("b-broken.jsonl")
+            }),
+            "{tag}: {:?}",
+            rep.obstructions()
+        );
+        assert!(
+            !rep.obstructions().iter().any(|o| {
+                o.obstruction_id() == "H1-JOURNEY-STALE"
+                    && (o.left_digest().starts_with("age:")
+                        || o.detail().contains("days ago")
+                        || o.left_view().contains("a-stale.json"))
+            }),
+            "{tag}: {:?}",
+            rep.obstructions()
+        );
+        assert!(
+            rep.top_unblock_actions().iter().any(|a| {
+                a.check_id() == "check-journey-coverage" && a.reason().contains("b-broken.jsonl")
+            }),
+            "{tag}: {:?}",
+            rep.top_unblock_actions()
+        );
     }
 }

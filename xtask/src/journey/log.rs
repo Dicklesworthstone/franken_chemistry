@@ -8,6 +8,7 @@ use crate::journey::schema::{
     RULE_1_1_MAX_CORES, RULE_1_1_MAX_RSS_MIB, RULE_1_1_MAX_WALL_S, is_canonical_refusal_code,
 };
 use crate::json::{JsonValue, format_json_string as jstr, parse_json_strict};
+use crate::loc::records::UtcDate;
 
 /// The 15 required §56.0 top-level field names fixed by BD-018.06.
 pub const REQUIRED_LOG_FIELDS: &[&str] = &[
@@ -215,7 +216,7 @@ pub fn validate_log_line(line_no: usize, raw_line: &str) -> Vec<LogFinding> {
 
     if let Some(v) = obj.get("ts") {
         match v.as_str() {
-            Some(s) if is_valid_rfc3339(s) => {}
+            Some(s) if timestamp_day(s).is_some() => {}
             _ => findings.push(LogFinding::new(
                 line_no,
                 "ts",
@@ -622,65 +623,53 @@ fn is_valid_colour(s: &str) -> bool {
             .is_some_and(|inner| !inner.trim().is_empty())
 }
 
-fn is_valid_rfc3339(s: &str) -> bool {
+/// Parse a §56.0 timestamp once for both log validation and receipt dating.
+/// The offset can place the run on the previous or next UTC calendar day.
+pub(crate) fn timestamp_day(s: &str) -> Option<UtcDate> {
     let b = s.as_bytes();
-    if b.len() < 20
-        || b[4] != b'-'
-        || b[7] != b'-'
-        || b[10] != b'T'
-        || b[13] != b':'
-        || b[16] != b':'
-    {
-        return false;
+    if !s.is_ascii() || b.len() < 20 || b[10] != b'T' || b[13] != b':' || b[16] != b':' {
+        return None;
     }
-    let digits = |r: std::ops::Range<usize>| -> Option<u32> {
-        let sl = &s[r];
-        sl.bytes()
-            .all(|c| c.is_ascii_digit())
-            .then(|| sl.parse().ok())
-            .flatten()
+    let date = UtcDate::parse(&s[..10]).ok()?;
+    let pair = |at: usize| -> Option<i64> {
+        let digits = s.get(at..at + 2)?;
+        if !digits.bytes().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        digits.parse().ok()
     };
-    let (Some(yr), Some(mo), Some(dy), Some(hr), Some(mn), Some(sc)) = (
-        digits(0..4),
-        digits(5..7),
-        digits(8..10),
-        digits(11..13),
-        digits(14..16),
-        digits(17..19),
-    ) else {
-        return false;
+    let minutes = |at| {
+        let (h, m) = (pair(at)?, pair(at + 3)?);
+        (h <= 23 && m <= 59).then_some(h * 60 + m)
     };
-    if !(2000..=2200).contains(&yr)
-        || !(1..=12).contains(&mo)
-        || !(1..=31).contains(&dy)
-        || hr > 23
-        || mn > 59
-        || sc > 60
-    {
-        return false;
+    if !(2000..=2200).contains(&date.year) || pair(17)? > 60 {
+        return None;
     }
-    let mut i = 19usize;
-    if b.get(i) == Some(&b'.') {
+    let local = minutes(11)?;
+    let mut i = 19;
+    if b[i] == b'.' {
         i += 1;
-        let fstart = i;
-        while i < b.len() && b[i].is_ascii_digit() {
+        let first = i;
+        while b.get(i).is_some_and(u8::is_ascii_digit) {
             i += 1;
         }
-        if i == fstart {
-            return false;
+        if i == first {
+            return None;
         }
     }
-    let tz = &s[i..];
-    if tz == "Z" {
-        return true;
-    }
-    let tb = tz.as_bytes();
-    if tb.len() == 6 && matches!(tb[0], b'+' | b'-') && tb[3] == b':' {
-        let th = tz[1..3].parse::<u32>().ok();
-        let tm = tz[4..6].parse::<u32>().ok();
-        return th.is_some_and(|h| h <= 23) && tm.is_some_and(|m| m <= 59);
-    }
-    false
+    let offset = match &b[i..] {
+        b"Z" => 0,
+        [sign @ (b'+' | b'-'), _, _, b':', _, _] => {
+            let value = minutes(i + 1)?;
+            if *sign == b'-' { -value } else { value }
+        }
+        _ => return None,
+    };
+    // A leap second is part of its stated minute.
+    let shift = (local - offset).div_euclid(24 * 60);
+    Some(UtcDate::from_days_since_epoch(
+        date.days_since_epoch() + shift,
+    ))
 }
 
 #[cfg(test)]

@@ -546,11 +546,11 @@ fn check_journeys_freshness(
     actions: &mut Vec<UnblockAction>,
 ) -> String {
     let dir = root.join(check_journey_coverage::RECEIPTS_DIR);
-    if !dir.is_dir() {
-        return "SKIP".to_owned();
-    }
     let mut receipts = Vec::new();
     let loaded = check_journey_coverage::find_receipts(&dir, root, &mut receipts);
+    if matches!(loaded, Ok(false)) {
+        return "SKIP".to_owned();
+    }
     let mut latest: BTreeMap<&str, (UtcDate, &str)> = BTreeMap::new();
     for r in receipts.iter().filter(|r| r.recorded_on <= eval_date) {
         for krate in &r.genuinely_exercised {
@@ -567,9 +567,9 @@ fn check_journeys_freshness(
         .collect();
     let reason = match loaded {
         Err(e) => e,
-        Ok(()) if latest.is_empty() => "no journey receipt exercises any crate".to_owned(),
-        Ok(()) if stale.is_empty() => return "PASS".to_owned(),
-        Ok(()) => format!("{} crate(s) last exercised >= {FREEZE_DAYS} days ago", stale.len()),
+        Ok(_) if latest.is_empty() => "no journey receipt exercises any crate".to_owned(),
+        Ok(_) if stale.is_empty() => return "PASS".to_owned(),
+        Ok(_) => format!("{} crate(s) last exercised >= {FREEZE_DAYS} days ago", stale.len()),
     };
     let fix = "cargo xtask journey run --all --out-root .";
     let witness = |right_view: String, left_view: String, left_digest: String, detail: String| CocycleObstruction {

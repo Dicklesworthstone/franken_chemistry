@@ -840,7 +840,9 @@ fn bd_027_36_fresh_ledger_receipts_unfreeze_all_exercised_m0_crates() {
                     .max()
                     .expect("log must have ts")
             } else {
-                d("2026-12-04")
+                // The one historical baseline without a companion log first appeared in 0a67f6c2.
+                assert!(path.ends_with("J-B-02/baseline.json"), "missing log for {path:?}");
+                d("2026-12-03")
             };
             let rel = path.strip_prefix(&ws).unwrap_or(&path).to_string_lossy();
             receipts.push(parse_receipt(&rel, &raw, fallback).expect("parse receipt"));
