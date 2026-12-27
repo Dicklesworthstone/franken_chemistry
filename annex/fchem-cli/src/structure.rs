@@ -4,7 +4,7 @@
 //! defines the reactive groups that a recipe file has a number for, and writes the record.
 
 use fchem_elements::isotope::{
-    AtomKey, IsotopicDeclaration, LabelledCounts, MassBasis, molar_mass_claim,
+    AtomKey, IsotopicDeclaration, LabelledCounts, MassBasis, MolarMassClaim, molar_mass_claim,
 };
 use fchem_elements::molar_mass::MolarMassUnit;
 use fchem_elements::nuclide::NuclideMassTable;
@@ -388,6 +388,28 @@ fn reactive_groups(
     })
 }
 
+/// Apply the pinned mass convention to the atoms of an already parsed structure.
+pub(crate) fn formula_mass(formula: &Formula) -> Result<MolarMassClaim, Refused> {
+    let counts: LabelledCounts = formula
+        .atoms()
+        .iter()
+        .map(|(atom, count)| {
+            let key = AtomKey {
+                element: atom.element,
+                mass_number: atom.isotope,
+            };
+            (key, *count)
+        })
+        .collect();
+    Ok(molar_mass_claim(
+        AtomicWeightTable::pinned()?,
+        NuclideMassTable::pinned()?,
+        &counts,
+        &IsotopicDeclaration::Undeclared,
+        MolarMassUnit::GramPerMole,
+    )?)
+}
+
 /// `structure inspect`.
 pub(crate) fn inspect(args: &[String], _sources: &Sources) -> Outcome {
     let wrong = |what: String| Refused::usage(what, format!("Usage: {USAGE}"));
@@ -422,24 +444,7 @@ pub(crate) fn inspect(args: &[String], _sources: &Sources) -> Outcome {
         .map_err(|e| Refused::internal(format!("{given:?} could not be written again: {e}")))?;
 
     let formula = molecule.formula()?;
-    let counts: LabelledCounts = formula
-        .atoms()
-        .iter()
-        .map(|(atom, count)| {
-            let key = AtomKey {
-                element: atom.element,
-                mass_number: atom.isotope,
-            };
-            (key, *count)
-        })
-        .collect();
-    let claim = molar_mass_claim(
-        AtomicWeightTable::pinned()?,
-        NuclideMassTable::pinned()?,
-        &counts,
-        &IsotopicDeclaration::Undeclared,
-        MolarMassUnit::GramPerMole,
-    )?;
+    let claim = formula_mass(&formula)?;
     let mass = claim.enclosure.exact();
     let basis = match claim.basis {
         MassBasis::StandardAtomicWeights => "standard atomic weights",

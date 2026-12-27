@@ -35,13 +35,39 @@ fn root() -> PathBuf {
 
 /// Run `fchem ARGS --format json` at the repository root.
 pub fn fchem(args: &[&str]) -> Ran {
+    fchem_input(args, None)
+}
+
+/// As `fchem`, with optional text on standard input. Close the pipe before
+/// waiting so a reader consuming the complete document sees EOF.
+pub fn fchem_input(args: &[&str], input: Option<&str>) -> Ran {
+    let mut words = args.to_vec();
+    words.extend(["--format", "json"]);
+    fchem_exact(&words, input)
+}
+
+/// Run literal arguments, including verb arguments after a global `--`.
+pub fn fchem_exact(args: &[&str], input: Option<&str>) -> Ran {
     let start = Instant::now();
-    let out = Command::new(env!("CARGO_BIN_EXE_fchem"))
-        .args(args)
-        .args(["--format", "json"])
-        .current_dir(root())
-        .output()
-        .unwrap();
+    let mut command = Command::new(env!("CARGO_BIN_EXE_fchem"));
+    command.args(args).current_dir(root());
+    let out = if let Some(text) = input {
+        let mut child = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(text.as_bytes())
+            .unwrap();
+        child.wait_with_output().unwrap()
+    } else {
+        command.output().unwrap()
+    };
     let elapsed_ms = start.elapsed().as_millis();
     let line = String::from_utf8(out.stdout).unwrap();
     let said = String::from_utf8_lossy(&out.stderr);
