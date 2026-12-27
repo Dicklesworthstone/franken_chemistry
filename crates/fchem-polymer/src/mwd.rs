@@ -336,7 +336,7 @@ impl Mwd {
     /// With intervals, a refusal needs the stated enclosures to exclude every valid value (Mw's upper end below Mn's
     /// lower end, or Đ's upper end below 1); otherwise the derived Đ enclosure is intersected with Đ ≥ 1.
     pub fn new(basis: MwdBasis, form: MwdForm) -> Result<Self, Refusal> {
-        let (mn, mw) = match &form {
+        let (mn, mw, stated_dispersity) = match &form {
             MwdForm::Tabulated { trace, calibration } => {
                 if calibration.text().trim().is_empty() {
                     return Err(Refusal::mwd(
@@ -346,10 +346,14 @@ impl Mwd {
                     ));
                 }
                 let (mn, mw) = trace.moments(basis)?;
-                (RationalInterval::point(mn), RationalInterval::point(mw))
+                (
+                    RationalInterval::point(mn),
+                    RationalInterval::point(mw),
+                    None,
+                )
             }
             MwdForm::Parametric { moments, .. } => match *moments {
-                Moments::MnMw { mn, mw } => (mn.enclosure(), mw.enclosure()),
+                Moments::MnMw { mn, mw } => (mn.enclosure(), mw.enclosure(), None),
                 Moments::MnDispersity { mn, dispersity } => {
                     let d = dispersity.value().enclosure();
                     if d.hi() < Rational::ONE {
@@ -364,7 +368,7 @@ impl Mwd {
                     let d = interval(d.lo().max(Rational::ONE), d.hi())?;
                     let mn = mn.enclosure();
                     check_mn(mn)?;
-                    (mn, mn.checked_mul(d).map_err(Refusal::exact)?)
+                    (mn, mn.checked_mul(d).map_err(Refusal::exact)?, Some(d))
                 }
             },
         };
@@ -390,8 +394,13 @@ impl Mwd {
                 UNIT_REPAIR,
             ));
         }
-        let ratio = mw.checked_div(mn).map_err(Refusal::exact)?;
-        let dispersity = interval(ratio.lo().max(Rational::ONE), ratio.hi())?;
+        let dispersity = match stated_dispersity {
+            Some(d) => d,
+            None => {
+                let ratio = mw.checked_div(mn).map_err(Refusal::exact)?;
+                interval(ratio.lo().max(Rational::ONE), ratio.hi())?
+            }
+        };
         Ok(Self {
             basis,
             form,

@@ -511,3 +511,85 @@ fn sub_10_g_per_mol_kda_slips_refuse_while_10_g_mol_passes() {
         );
     }
 }
+
+#[test]
+fn mn_dispersity_preserves_stated_dispersity_and_tabulated_record_checks_stated_dispersity() {
+    // Regression: MnDispersity with an interval Mn must preserve the stated dispersity enclosure
+    // instead of blowing it up through mw / mn interval dependency.
+    let exact_d = parametric(
+        MwdBasis::Number,
+        ParametricFamily::FlorySchulz,
+        Moments::MnDispersity {
+            mn: MolarMass::interval(between("1000", "2000")),
+            dispersity: Dispersity::exact(q("2")),
+        },
+    )
+    .expect("valid interval Mn + exact dispersity");
+    assert_eq!(exact_d.mw(), between("2000", "4000"));
+    assert_eq!(exact_d.dispersity(), RationalInterval::point(q("2")));
+
+    let interval_d = parametric(
+        MwdBasis::Weight,
+        ParametricFamily::SchulzZimm,
+        Moments::MnDispersity {
+            mn: MolarMass::interval(between("1950", "2050")),
+            dispersity: Dispersity::interval(between("3/2", "8/5")),
+        },
+    )
+    .expect("valid interval Mn + interval dispersity");
+    assert_eq!(interval_d.dispersity(), between("3/2", "8/5"));
+
+    let clipped_d = parametric(
+        MwdBasis::Number,
+        ParametricFamily::SchulzZimm,
+        Moments::MnDispersity {
+            mn: MolarMass::interval(between("1000", "2000")),
+            dispersity: Dispersity::interval(between("4/5", "3/2")),
+        },
+    )
+    .expect("dispersity interval crossing 1 clamps cleanly at 1");
+    assert_eq!(clipped_d.dispersity(), between("1", "3/2"));
+
+    // Regression: MwdRecord with a tabulated trace (exact Đ = 2500 / 2000 = 5/4) must refuse
+    // contradictory or below-1 stated dispersity instead of ignoring self.dispersity.
+    let trace_points = vec![(q("1000"), q("1")), (q("3000"), q("1"))];
+    let cal = CalibrationBasis::Absolute("MALS".to_owned());
+
+    let err_pd21 = MwdRecord {
+        basis: Some(MwdBasis::Number),
+        trace: Some(trace_points.clone()),
+        calibration: Some(cal.clone()),
+        dispersity: Some(Dispersity::exact(q("1/2"))),
+        ..MwdRecord::default()
+    }
+    .into_mwd()
+    .expect_err("tabulated record with stated Đ < 1 must refuse");
+    assert_eq!(err_pd21.code, Code::MwdInvalid);
+
+    let err_mismatch = MwdRecord {
+        basis: Some(MwdBasis::Number),
+        trace: Some(trace_points.clone()),
+        calibration: Some(cal.clone()),
+        dispersity: Some(Dispersity::exact(q("2"))),
+        ..MwdRecord::default()
+    }
+    .into_mwd()
+    .expect_err("tabulated record with stated Đ contradicting trace must refuse");
+    assert_eq!(err_mismatch.code, Code::MwdInvalid);
+    assert!(
+        err_mismatch.reason.contains("does not enclose"),
+        "unexpected reason: {}",
+        err_mismatch.reason
+    );
+
+    let ok_enclosing = MwdRecord {
+        basis: Some(MwdBasis::Number),
+        trace: Some(trace_points),
+        calibration: Some(cal),
+        dispersity: Some(Dispersity::interval(between("1", "3/2"))),
+        ..MwdRecord::default()
+    }
+    .into_mwd()
+    .expect("enclosing stated dispersity on tabulated record passes");
+    assert_eq!(ok_enclosing.dispersity(), RationalInterval::point(q("5/4")));
+}

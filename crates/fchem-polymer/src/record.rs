@@ -57,7 +57,7 @@ impl MwdRecord {
                         calibration,
                     },
                 )?;
-                check_stated(&mwd, self.mn, self.mw)?;
+                check_stated(&mwd, self.mn, self.mw, self.dispersity)?;
                 Ok(mwd)
             }
             (None, Some(family)) => {
@@ -89,8 +89,13 @@ impl MwdRecord {
     }
 }
 
-/// Moments stated next to a trace must enclose the trace's exact moments.
-fn check_stated(mwd: &Mwd, mn: Option<MolarMass>, mw: Option<MolarMass>) -> Result<(), Refusal> {
+/// Moments stated next to a trace must enclose the trace's exact moments (and Đ must satisfy Đ ≥ 1).
+fn check_stated(
+    mwd: &Mwd,
+    mn: Option<MolarMass>,
+    mw: Option<MolarMass>,
+    dispersity: Option<Dispersity>,
+) -> Result<(), Refusal> {
     for (name, stated, computed) in [("Mn", mn, mwd.mn()), ("Mw", mw, mwd.mw())] {
         if let Some(stated) = stated {
             let enclosure = stated.enclosure();
@@ -104,6 +109,29 @@ fn check_stated(mwd: &Mwd, mn: Option<MolarMass>, mw: Option<MolarMass>) -> Resu
                     "Reconcile the stated moment with the trace (calibration or integration limits differ).",
                 ));
             }
+        }
+    }
+    if let Some(stated) = dispersity {
+        let enclosure = stated.value().enclosure();
+        if enclosure.hi() < Rational::ONE {
+            return Err(Refusal::mwd(
+                format!(
+                    "stated dispersity {} is below 1 (Đ < 1, PD-21)",
+                    stated.value()
+                ),
+                "Re-read Mn, Mw and Đ from the artefact: Mw ≥ Mn ≥ 10 g/mol and Đ = Mw/Mn ≥ 1 hold for every distribution.",
+            ));
+        }
+        let computed = mwd.dispersity().lo();
+        if !enclosure.contains(computed) {
+            return Err(Refusal::mwd(
+                format!(
+                    "stated Đ {} does not enclose the trace's Đ {}",
+                    stated.value(),
+                    computed
+                ),
+                "Reconcile the stated dispersity with the trace (calibration or integration limits differ).",
+            ));
         }
     }
     Ok(())
