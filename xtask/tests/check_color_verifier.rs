@@ -599,3 +599,104 @@ fn the_cli_passes_the_honest_workspace_with_exit_zero() {
         "one line per fchem-* package and the summary: {lines:?}"
     );
 }
+
+#[test]
+fn inside_fchem_admit_trait_method_fn_ptr_impl_dyn_and_const_handle_leaks_fail() {
+    const ADMIT_SNEAKY_LEAKS: &str =
+        "use fs_evidence::{AdmissionDecision, AdmissionReceipt, AdmissionVerifier, Color};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ClaimAdmissionHandle {
+    receipt: u64,
+}
+
+impl ClaimAdmissionHandle {
+    pub(crate) const fn issue(receipt: u64) -> Self {
+        Self { receipt }
+    }
+}
+
+pub struct PublicMarker;
+
+impl Into<ClaimAdmissionHandle> for PublicMarker {
+    fn into(self) -> ClaimAdmissionHandle {
+        ClaimAdmissionHandle::issue(1)
+    }
+}
+
+pub trait HandleFactory {
+    fn make_handle(&self) -> ClaimAdmissionHandle;
+}
+
+impl HandleFactory for PublicMarker {
+    fn make_handle(&self) -> ClaimAdmissionHandle {
+        ClaimAdmissionHandle::issue(6)
+    }
+}
+
+pub fn forge_fn_ptr() -> fn() -> ClaimAdmissionHandle {
+    || ClaimAdmissionHandle::issue(2)
+}
+
+pub fn forge_impl_fn() -> impl Fn() -> ClaimAdmissionHandle {
+    || ClaimAdmissionHandle::issue(3)
+}
+
+pub fn forge_dyn_iter() -> Box<dyn Iterator<Item = ClaimAdmissionHandle>> {
+    Box::new(std::iter::once(ClaimAdmissionHandle::issue(4)))
+}
+
+pub const LEAKED_CONST: ClaimAdmissionHandle = ClaimAdmissionHandle::issue(5);
+
+pub fn ref_fn_ptr() -> fn(&ClaimAdmissionHandle) -> &ClaimAdmissionHandle {
+    |h| h
+}
+
+struct Gate;
+
+impl AdmissionVerifier for Gate {
+    fn verify(&self, _: &Color, _: &AdmissionReceipt) -> AdmissionDecision {
+        AdmissionDecision::Deny
+    }
+}
+
+pub fn gate() -> usize {
+    std::mem::size_of_val(&Gate)
+}
+";
+    let crates = [fs_evidence(), admit(ADMIT_SNEAKY_LEAKS)];
+    let r = run_rule(
+        "verifier-admit-sneaky-leaks",
+        &crates,
+        "bd050_04_one_verifier_sneaky_leaks.jsonl",
+    );
+    let f = findings(&r, "fchem-admit");
+    let expected = [
+        "`impl Into",
+        "`make_handle`",
+        "`forge_fn_ptr`",
+        "`forge_impl_fn`",
+        "`forge_dyn_iter`",
+        "`LEAKED_CONST`",
+    ];
+    for needle in expected {
+        assert!(
+            f.iter()
+                .any(|s| s.starts_with("[inv-clm-02/handle]") && s.contains(needle)),
+            "missing handle leak finding for {needle}: {f:?}"
+        );
+    }
+    assert!(
+        f.iter()
+            .all(|s| expected.iter().any(|needle| s.contains(needle))),
+        "unexpected handle finding outside planted leaks: {f:?}"
+    );
+    assert!(
+        !f.iter().any(|s| s.contains("`ref_fn_ptr`")),
+        "a fn pointer returning &ClaimAdmissionHandle is behind a reference: {f:?}"
+    );
+    assert!(
+        !f.iter().any(|s| s.contains("`clone`")),
+        "Clone derive on ClaimAdmissionHandle must remain allowed: {f:?}"
+    );
+}

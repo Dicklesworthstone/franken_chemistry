@@ -286,3 +286,47 @@ fn the_real_workspace_has_no_positive_literal_outside_fchem_admit_and_tests() {
     );
     log_lines("bd023_01_real_workspace_summary.jsonl", &lines);
 }
+
+#[test]
+fn match_scrutinee_blocks_arm_continuations_and_let_const_arrays_cannot_hide_constructions() {
+    let sneaky = "use fs_evidence::{Color, ValidityDomain};
+
+pub fn bypass_attempts(k: u8, cond: bool, fallback: Color) -> Color {
+    let _a = match { Color::Validated { regime: ValidityDomain, dataset: String::new() } } {
+        Color::Verified { .. } => fallback.clone(),
+        other => other,
+    };
+    let _b = match if cond { Color::Verified { lo: 0.0, hi: 1.0 } } else { fallback.clone() } {
+        Color::Validated { .. } => fallback.clone(),
+        other => other,
+    };
+    let _c = match k {
+        0 => { 0usize } + consume(Color::Validated { regime: ValidityDomain, dataset: String::new() }),
+        1 => if cond { 1usize } else { 2usize } + consume(Color::Verified { lo: 0.0, hi: 1.0 }),
+        _ => 0usize,
+    };
+    let _arr: [u8; { let _ = Color::Verified { lo: 0.0, hi: 1.0 }; 1 }] = [0];
+    let _ = _a;
+    let _ = _b;
+    let _ = _c;
+    let _ = _arr;
+    fallback
+}
+fn consume(_: Color) -> usize { 0 }
+";
+    let r = run(&[PackageSource::new(
+        "fchem-sneaky",
+        &[("src/lib.rs", sneaky)],
+    )]);
+    assert_eq!(
+        hits(&r.literal[0]),
+        vec![
+            ("src/lib.rs".to_owned(), 4, "Validated".to_owned()),
+            ("src/lib.rs".to_owned(), 8, "Verified".to_owned()),
+            ("src/lib.rs".to_owned(), 13, "Validated".to_owned()),
+            ("src/lib.rs".to_owned(), 14, "Verified".to_owned()),
+            ("src/lib.rs".to_owned(), 17, "Verified".to_owned()),
+        ],
+        "block scrutinees, block+op arm continuations, and const array lengths must all be scanned as expressions (while real match-arm patterns on lines 5 and 9 stay exempt)"
+    );
+}

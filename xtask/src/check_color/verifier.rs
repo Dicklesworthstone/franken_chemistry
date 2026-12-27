@@ -337,6 +337,110 @@ pub fn check_from_receipt(pkg: &PackageSource) -> Vec<VerifierFinding> {
 /// Whether `ty` holds a value of a type `hit` accepts, not behind a reference or pointer. A type alias that reaches the
 /// handle at all counts (fail closed: the walk does not look inside aliases for references).
 fn by_value(u: &Universe, doc: usize, ty: &JsonValue, hit: &dyn Fn(&TypeRef) -> bool) -> bool {
+    fn walk_args(
+        u: &Universe,
+        doc: usize,
+        args: &JsonValue,
+        hit: &dyn Fn(&TypeRef) -> bool,
+        depth: usize,
+    ) -> bool {
+        if depth > 64 {
+            return true;
+        }
+        match tagged(args) {
+            Some(("angle_bracketed", a)) => {
+                let Some(o) = a.as_object() else { return false };
+                let in_args = o
+                    .get("args")
+                    .and_then(JsonValue::as_array)
+                    .unwrap_or(&[])
+                    .iter()
+                    .any(|a| {
+                        matches!(tagged(a), Some(("type", t)) if walk(u, doc, t, hit, depth + 1))
+                    });
+                if in_args {
+                    return true;
+                }
+                o.get("constraints")
+                    .and_then(JsonValue::as_array)
+                    .unwrap_or(&[])
+                    .iter()
+                    .any(|c| {
+                        let Some(c) = c.as_object() else { return false };
+                        if c.get("args")
+                            .filter(|t| !matches!(t, JsonValue::Null))
+                            .is_some_and(|a| walk_args(u, doc, a, hit, depth + 1))
+                        {
+                            return true;
+                        }
+                        match c.get("binding").and_then(tagged) {
+                            Some(("equality", eq)) => {
+                                matches!(tagged(eq), Some(("type", t)) if walk(u, doc, t, hit, depth + 1))
+                            }
+                            Some(("constraint", bs)) => walk_bounds(u, doc, bs, hit, depth + 1),
+                            _ => false,
+                        }
+                    })
+            }
+            Some(("parenthesized", a)) => a
+                .as_object()
+                .and_then(|o| o.get("output"))
+                .filter(|t| !matches!(t, JsonValue::Null))
+                .is_some_and(|out| walk(u, doc, out, hit, depth + 1)),
+            _ => false,
+        }
+    }
+
+    fn walk_path(
+        u: &Universe,
+        doc: usize,
+        p: &JsonValue,
+        hit: &dyn Fn(&TypeRef) -> bool,
+        depth: usize,
+    ) -> bool {
+        if depth > 64 {
+            return true;
+        }
+        let Some(o) = p.as_object() else { return false };
+        if let Some(r) = id_of(o.get("id")).and_then(|id| u.docs[doc].type_ref(&id)) {
+            if hit(&r) {
+                return true;
+            }
+            if r.kind == "type_alias" {
+                let wrapped = JsonValue::Object(std::collections::BTreeMap::from([(
+                    "resolved_path".to_owned(),
+                    p.clone(),
+                )]));
+                let mut reached = false;
+                let _ = u.visit_type(doc, &wrapped, &mut |t: &TypeRef| reached |= hit(t));
+                if reached {
+                    return true;
+                }
+            }
+        }
+        o.get("args")
+            .filter(|t| !matches!(t, JsonValue::Null))
+            .is_some_and(|a| walk_args(u, doc, a, hit, depth + 1))
+    }
+
+    fn walk_bounds(
+        u: &Universe,
+        doc: usize,
+        v: &JsonValue,
+        hit: &dyn Fn(&TypeRef) -> bool,
+        depth: usize,
+    ) -> bool {
+        if depth > 64 {
+            return true;
+        }
+        v.as_array().unwrap_or(&[]).iter().any(|b| {
+            matches!(tagged(b), Some(("trait_bound", tb)) if tb
+                .as_object()
+                .and_then(|o| o.get("trait"))
+                .is_some_and(|tr| walk_path(u, doc, tr, hit, depth + 1)))
+        })
+    }
+
     fn walk(
         u: &Universe,
         doc: usize,
@@ -351,41 +455,48 @@ fn by_value(u: &Universe, doc: usize, ty: &JsonValue, hit: &dyn Fn(&TypeRef) -> 
             return false;
         };
         match kind {
-            "resolved_path" => {
-                let Some(o) = v.as_object() else { return false };
-                if let Some(r) = id_of(o.get("id")).and_then(|id| u.docs[doc].type_ref(&id)) {
-                    if hit(&r) {
-                        return true;
-                    }
-                    if r.kind == "type_alias" {
-                        let mut reached = false;
-                        let _ = u.visit_type(doc, ty, &mut |t: &TypeRef| reached |= hit(t));
-                        if reached {
-                            return true;
-                        }
-                    }
-                }
-                let args = o
-                    .get("args")
-                    .and_then(tagged)
-                    .filter(|(k, _)| *k == "angle_bracketed")
-                    .and_then(|(_, a)| a.as_object())
-                    .and_then(|a| a.get("args"))
-                    .and_then(JsonValue::as_array);
-                args.unwrap_or(&[]).iter().any(
-                    |a| matches!(tagged(a), Some(("type", t)) if walk(u, doc, t, hit, depth + 1)),
-                )
-            }
+            "resolved_path" => walk_path(u, doc, v, hit, depth + 1),
             "tuple" => v
                 .as_array()
                 .unwrap_or(&[])
                 .iter()
                 .any(|t| walk(u, doc, t, hit, depth + 1)),
             "slice" => walk(u, doc, v, hit, depth + 1),
-            "array" => v
+            "array" | "pat" => v
                 .as_object()
                 .and_then(|o| o.get("type"))
                 .is_some_and(|t| walk(u, doc, t, hit, depth + 1)),
+            "function_pointer" => v
+                .as_object()
+                .and_then(|o| o.get("sig"))
+                .and_then(JsonValue::as_object)
+                .and_then(|s| s.get("output"))
+                .filter(|t| !matches!(t, JsonValue::Null))
+                .is_some_and(|out| walk(u, doc, out, hit, depth + 1)),
+            "impl_trait" => walk_bounds(u, doc, v, hit, depth + 1),
+            "dyn_trait" => v
+                .as_object()
+                .and_then(|o| o.get("traits"))
+                .and_then(JsonValue::as_array)
+                .unwrap_or(&[])
+                .iter()
+                .any(|t| {
+                    t.as_object()
+                        .and_then(|o| o.get("trait"))
+                        .is_some_and(|tr| walk_path(u, doc, tr, hit, depth + 1))
+                }),
+            "qualified_path" => {
+                let Some(o) = v.as_object() else { return false };
+                o.get("self_type")
+                    .is_some_and(|t| walk(u, doc, t, hit, depth + 1))
+                    || o.get("trait")
+                        .filter(|t| !matches!(t, JsonValue::Null))
+                        .is_some_and(|tr| walk_path(u, doc, tr, hit, depth + 1))
+                    || o.get("args")
+                        .filter(|t| !matches!(t, JsonValue::Null))
+                        .is_some_and(|a| walk_args(u, doc, a, hit, depth + 1))
+            }
+            "borrowed_ref" | "raw_pointer" => false,
             _ => false,
         }
     }
@@ -458,6 +569,61 @@ pub fn check_handle(u: &Universe) -> (Vec<VerifierFinding>, Vec<String>) {
     let crate_name = d.crate_name.clone();
     let is_handle = |r: &TypeRef| r.krate == crate_name && r.name() == HANDLE;
     let mut handles = 0usize;
+    let mut covered_trait_methods: BTreeSet<String> = BTreeSet::new();
+    let mut private_local_traits: BTreeSet<String> = BTreeSet::new();
+    for (id, item) in d.local_items() {
+        if let Some(("trait", tr)) = inner(item)
+            && visibility(item) != "public"
+        {
+            private_local_traits.insert(id.clone());
+            for mid in tr
+                .as_object()
+                .and_then(|o| o.get("items"))
+                .and_then(JsonValue::as_array)
+                .unwrap_or(&[])
+                .iter()
+                .filter_map(|x| id_of(Some(x)))
+            {
+                covered_trait_methods.insert(mid);
+            }
+        }
+        if let Some(("impl", ip)) = inner(item)
+            && let Some(o) = ip.as_object()
+            && (matches!(o.get("is_synthetic"), Some(JsonValue::Bool(true)))
+                || o.get("blanket_impl")
+                    .is_some_and(|b| !matches!(b, JsonValue::Null)))
+        {
+            for mid in o
+                .get("items")
+                .and_then(JsonValue::as_array)
+                .unwrap_or(&[])
+                .iter()
+                .filter_map(|x| id_of(Some(x)))
+            {
+                covered_trait_methods.insert(mid);
+            }
+        }
+    }
+    for (_, item) in d.local_items() {
+        if let Some(("impl", ip)) = inner(item)
+            && let Some(o) = ip.as_object()
+            && let Some(tid) = o
+                .get("trait")
+                .and_then(JsonValue::as_object)
+                .and_then(|tr| id_of(tr.get("id")))
+            && private_local_traits.contains(&tid)
+        {
+            for mid in o
+                .get("items")
+                .and_then(JsonValue::as_array)
+                .unwrap_or(&[])
+                .iter()
+                .filter_map(|x| id_of(Some(x)))
+            {
+                covered_trait_methods.insert(mid);
+            }
+        }
+    }
     for (_, item) in d.local_items() {
         if item.get("name").and_then(JsonValue::as_str) != Some(HANDLE) {
             continue;
@@ -521,6 +687,18 @@ pub fn check_handle(u: &Universe) -> (Vec<VerifierFinding>, Vec<String>) {
                     let Some(tr) = o.get("trait").and_then(JsonValue::as_object) else {
                         continue;
                     };
+                    // Trait impls directly on ClaimAdmissionHandle are judged here (allowed if
+                    // NON_CONSTRUCTING, otherwise reported once above); record their method IDs so
+                    // the default-visibility method scan below does not double-report or flag Clone.
+                    for mid in o
+                        .get("items")
+                        .and_then(JsonValue::as_array)
+                        .unwrap_or(&[])
+                        .iter()
+                        .filter_map(|x| id_of(Some(x)))
+                    {
+                        covered_trait_methods.insert(mid);
+                    }
                     let name = id_of(tr.get("id"))
                         .and_then(|id| d.type_ref(&id))
                         .map(|r| r.name().to_owned())
@@ -563,29 +741,50 @@ pub fn check_handle(u: &Universe) -> (Vec<VerifierFinding>, Vec<String>) {
     }
     let mut ctors = BTreeSet::new();
     for (id, item) in d.local_items() {
-        if visibility(item) != "public" {
-            continue;
-        }
-        let Some(("function", f)) = inner(item) else {
-            continue;
-        };
-        let Some(out) = f
-            .as_object()
-            .and_then(|o| o.get("sig"))
-            .and_then(JsonValue::as_object)
-            .and_then(|s| s.get("output"))
-            .filter(|t| !matches!(t, JsonValue::Null))
-        else {
-            continue;
-        };
-        if by_value(u, ai, out, &is_handle) {
-            ctors.insert(format!(
-                "`{}` at {}",
-                item.get("name")
-                    .and_then(JsonValue::as_str)
-                    .map_or_else(|| d.display_path(&id), str::to_owned),
-                Doc::span(item)
-            ));
+        let vis = visibility(item);
+        match inner(item) {
+            Some(("function", f))
+                if vis == "public"
+                    || (vis == "default" && !covered_trait_methods.contains(&id)) =>
+            {
+                let Some(out) = f
+                    .as_object()
+                    .and_then(|o| o.get("sig"))
+                    .and_then(JsonValue::as_object)
+                    .and_then(|s| s.get("output"))
+                    .filter(|t| !matches!(t, JsonValue::Null))
+                else {
+                    continue;
+                };
+                if by_value(u, ai, out, &is_handle) {
+                    ctors.insert(format!(
+                        "`{}` at {}",
+                        item.get("name")
+                            .and_then(JsonValue::as_str)
+                            .map_or_else(|| d.display_path(&id), str::to_owned),
+                        Doc::span(item)
+                    ));
+                }
+            }
+            Some(("constant" | "static", c)) if vis == "public" => {
+                let Some(ty) = c
+                    .as_object()
+                    .and_then(|o| o.get("type"))
+                    .filter(|t| !matches!(t, JsonValue::Null))
+                else {
+                    continue;
+                };
+                if by_value(u, ai, ty, &is_handle) {
+                    ctors.insert(format!(
+                        "`{}` at {}",
+                        item.get("name")
+                            .and_then(JsonValue::as_str)
+                            .map_or_else(|| d.display_path(&id), str::to_owned),
+                        Doc::span(item)
+                    ));
+                }
+            }
+            _ => {}
         }
     }
     for c in ctors {

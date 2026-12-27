@@ -289,7 +289,10 @@ fn classify(
             continue;
         }
         if t.is_ident("let") {
-            let end = find(seq, i + 1, hi, |t| t.is_punct("=") || t.is_punct(";")).unwrap_or(hi);
+            let end = find(seq, i + 1, hi, |t| {
+                t.is_punct(":") || t.is_punct("=") || t.is_punct(";")
+            })
+            .unwrap_or(hi);
             mark(ctx, i + 1, end, Ctx::Pattern);
             i = end;
             continue;
@@ -306,7 +309,7 @@ fn classify(
             }
         }
         if t.is_ident("match")
-            && let Some(k) = find(seq, i + 1, hi, |t| t.group('{').is_some())
+            && let Some(k) = find_header_body(seq, i + 1, hi)
         {
             special.insert(k, Special::Arms);
         }
@@ -324,28 +327,118 @@ fn classify(
     }
 }
 
-/// The end (exclusive) of a block-like expression starting at `i` (`if`, `match`, `loop`, `while`, `for`,
-/// `unsafe`, `async`, a labelled loop, or a bare block).
-fn block_like_end(seq: &[Tree], mut i: usize) -> usize {
-    let n = seq.len();
-    if matches!(&seq[i], Tree::Leaf(t) if t.kind == Kind::Lifetime) {
+fn is_expr_prefix(t: &Tree) -> bool {
+    if let Some(id) = t.ident() {
+        return matches!(
+            id,
+            "in" | "return" | "break" | "yield" | "mut" | "ref" | "move" | "box"
+        );
+    }
+    matches!(
+        t,
+        Tree::Leaf(tok)
+            if tok.kind == Kind::Punct
+                && matches!(
+                    tok.text.as_str(),
+                    "+" | "-"
+                        | "*"
+                        | "/"
+                        | "%"
+                        | "^"
+                        | "&"
+                        | "|"
+                        | "!"
+                        | "&&"
+                        | "||"
+                        | "=="
+                        | "!="
+                        | "<"
+                        | "<="
+                        | ">"
+                        | ">="
+                        | "<<"
+                        | ">>"
+                        | "="
+                        | "+="
+                        | "-="
+                        | "*="
+                        | "/="
+                        | "%="
+                        | "^="
+                        | "&="
+                        | "|="
+                        | "<<="
+                        | ">>="
+                        | ".."
+                        | "..="
+                        | ","
+                        | ":"
+                )
+    )
+}
+
+/// Index of the `{ ... }` body of a `match` / `if` / `while` / `for` header starting at `from`,
+/// skipping block-like expressions inside the header expression itself (e.g. `match { expr } { arms }`,
+/// `match if c { a } else { b } { arms }`, `match x + { expr } { arms }`).
+fn find_header_body(seq: &[Tree], from: usize, hi: usize) -> Option<usize> {
+    let mut j = from;
+    let mut expect_expr = true;
+    while j < hi {
+        let t = &seq[j];
+        if t.is_punct(";") {
+            return None;
+        }
+        if t.is_ident("let") {
+            let eq = find(seq, j + 1, hi, |t| t.is_punct("="))?;
+            j = eq + 1;
+            expect_expr = true;
+            continue;
+        }
+        if expect_expr && is_block_like_start(seq, j) {
+            let end = block_like_end_in(seq, j, hi);
+            j = end.max(j + 1);
+            expect_expr = false;
+            continue;
+        }
+        if !expect_expr && t.group('{').is_some() {
+            return Some(j);
+        }
+        expect_expr = is_expr_prefix(t);
+        j += 1;
+    }
+    None
+}
+
+/// The end (exclusive) of a block-like expression starting at `i` within `[0, hi)` (`if`, `match`,
+/// `loop`, `while`, `for`, `unsafe { ... }`, `async [move] { ... }`, `const { ... }`, `try { ... }`,
+/// a labelled block/loop, or a bare block).
+fn block_like_end_in(seq: &[Tree], mut i: usize, hi: usize) -> usize {
+    if i >= hi {
+        return hi;
+    }
+    if matches!(&seq[i], Tree::Leaf(t) if t.kind == Kind::Lifetime)
+        && seq.get(i + 1).is_some_and(|n| n.is_punct(":"))
+    {
         i += 2;
     }
-    if seq.get(i).and_then(|t| t.group('{')).is_some() {
+    if i >= hi {
+        return hi;
+    }
+    if seq[i].group('{').is_some() {
         return i + 1;
     }
-    if seq.get(i).is_some_and(|t| t.is_ident("if")) {
+    if seq[i].is_ident("if") {
         loop {
-            let Some(k) = find(seq, i + 1, n, |t| t.group('{').is_some()) else {
-                return n;
+            let Some(k) = find_header_body(seq, i + 1, hi) else {
+                return hi;
             };
             let j = k + 1;
-            if seq.get(j).is_some_and(|t| t.is_ident("else")) {
-                if seq.get(j + 1).is_some_and(|t| t.is_ident("if")) {
+            if j < hi && seq[j].is_ident("else") {
+                if j + 1 < hi && seq[j + 1].is_ident("if") {
                     i = j + 1;
                     continue;
                 }
-                if seq.get(j + 1).and_then(|t| t.group('{')).is_some() {
+                if j + 1 < hi && seq[j + 1].group('{').is_some() {
                     return j + 2;
                 }
                 return j + 1;
@@ -353,7 +446,16 @@ fn block_like_end(seq: &[Tree], mut i: usize) -> usize {
             return j;
         }
     }
-    find(seq, i + 1, n, |t| t.group('{').is_some()).map_or(n, |k| k + 1)
+    if seq[i].is_ident("match") || seq[i].is_ident("while") {
+        return find_header_body(seq, i + 1, hi).map_or(hi, |k| k + 1);
+    }
+    if seq[i].is_ident("for") {
+        if let Some(in_idx) = find(seq, i + 1, hi, |t| t.is_ident("in")) {
+            return find_header_body(seq, in_idx + 1, hi).map_or(hi, |k| k + 1);
+        }
+        return hi;
+    }
+    find(seq, i + 1, hi, |t| t.group('{').is_some()).map_or(hi, |k| k + 1)
 }
 
 fn is_block_like_start(seq: &[Tree], i: usize) -> bool {
@@ -366,27 +468,44 @@ fn is_block_like_start(seq: &[Tree], i: usize) -> bool {
     {
         return true;
     }
-    ["if", "match", "loop", "while", "for", "unsafe", "async"]
+    if t.is_ident("for") {
+        return !seq.get(i + 1).is_some_and(|n| n.is_punct("<"));
+    }
+    if ["if", "match", "loop", "while"]
         .iter()
         .any(|k| t.is_ident(k))
+    {
+        return true;
+    }
+    if ["unsafe", "const", "try"].iter().any(|k| t.is_ident(k)) {
+        return seq.get(i + 1).and_then(|n| n.group('{')).is_some();
+    }
+    if t.is_ident("async") {
+        return seq.get(i + 1).and_then(|n| n.group('{')).is_some()
+            || (seq.get(i + 1).is_some_and(|n| n.is_ident("move"))
+                && seq.get(i + 2).and_then(|n| n.group('{')).is_some());
+    }
+    false
 }
 
 /// The end (exclusive, before any separating comma) of the arm body starting at `i`.
-fn arm_body_end(seq: &[Tree], i: usize) -> usize {
+pub(crate) fn arm_body_end(seq: &[Tree], i: usize) -> usize {
     let n = seq.len();
     let to_comma = |from: usize| find(seq, from, n, |t| t.is_punct(",")).unwrap_or(n);
     if i >= n {
         return n;
     }
     if is_block_like_start(seq, i) {
-        let j = block_like_end(seq, i);
-        if seq
-            .get(j)
-            .is_some_and(|t| t.is_punct(".") || t.is_punct("?"))
-        {
-            return to_comma(j);
-        }
-        return j;
+        let j = block_like_end_in(seq, i, n);
+        // If the block-like expression continues into a larger expression (e.g. `{ 0 } + expr,`,
+        // `if c { a } else { b }.foo(),`, or `{ 0 } + expr` on the last arm), no top-level `=>`
+        // appears before the terminating `,` (or end of match). If `=>` appears first, `j` is the
+        // start of the next comma-less arm's pattern.
+        return match find(seq, j, n, |t| t.is_punct(",") || t.is_punct("=>")) {
+            Some(k) if seq[k].is_punct("=>") => j,
+            Some(k) => k,
+            None => n,
+        };
     }
     to_comma(i)
 }
@@ -399,22 +518,18 @@ fn classify_arms(seq: &[Tree], ctx: &mut [Ctx], special: &mut BTreeMap<usize, Sp
             mark(ctx, i, i + 2, Ctx::Skip);
             i += 2;
         }
-        let start = i;
-        while i < n && !seq[i].is_punct("=>") && !seq[i].is_ident("if") {
-            i += 1;
-        }
-        mark(ctx, start, i, Ctx::Pattern);
-        if i < n && seq[i].is_ident("if") {
-            let g = i;
-            while i < n && !seq[i].is_punct("=>") {
-                i += 1;
-            }
-            classify(seq, g, i, ctx, special);
-        }
-        if i >= n {
+        let Some(arrow) = find(seq, i, n, |t| t.is_punct("=>")) else {
+            // Fail closed: tokens without a following `=>` are never hidden as patterns.
+            classify(seq, i, n, ctx, special);
             break;
+        };
+        let guard = find(seq, i, arrow, |t| t.is_ident("if"));
+        let pat_end = guard.unwrap_or(arrow);
+        mark(ctx, i, pat_end, Ctx::Pattern);
+        if let Some(g) = guard {
+            classify(seq, g, arrow, ctx, special);
         }
-        i += 1;
+        i = arrow + 1;
         let end = arm_body_end(seq, i);
         classify(seq, i, end, ctx, special);
         i = end;
