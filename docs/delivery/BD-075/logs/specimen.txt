@@ -1,0 +1,202 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling fchem-specimen v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-specimen)
+    Finished `test` profile [unoptimized] target(s) in 26.69s
+     Running unittests src/lib.rs (target/debug/build/fchem-specimen/bd874cc31973fc2c/out/fchem_specimen-bd874cc31973fc2c)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/checkpoint.rs (target/debug/build/fchem-specimen/d2b3dac889b7b4ed/out/checkpoint-d2b3dac889b7b4ed)
+
+running 3 tests
+test checkpoint_unit_fields_parent_binding_and_81_byte_pack_safe_form ... ok
+test checkpoint_unit_history_mismatch_refusals ... ok
+test checkpoint_property_chains_diverge_exactly_at_the_first_divergent_segment ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.16s
+
+     Running tests/contract_readback.rs (target/debug/build/fchem-specimen/b253989f36b4a0e6/out/contract_readback-b253989f36b4a0e6)
+
+running 2 tests
+test contract_reads_back_headings_journey_families_codes_and_gate_rows ... ok
+test contract_planted_drift_fails_the_read_back ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/e2e_j0_touch_identity.rs (target/debug/build/fchem-specimen/1bc18ea541ad433a/out/e2e_j0_touch_identity-1bc18ea541ad433a)
+
+running 1 test
+test bd_453_06_e2e_j0_touch_identity_logs_gf02a_components_and_scope_deterministically ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/e2e_requirement_subject.rs (target/debug/build/fchem-specimen/62e10cde094608a1/out/e2e_requirement_subject-62e10cde094608a1)
+
+running 2 tests
+test e2e_j_b_02_planted_ambient_rh_as_specimen_moisture_is_refused ... ok
+test e2e_j_b_02_requirement_subject_parts_are_built_and_logged ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/exposure_history.rs (target/debug/build/fchem-specimen/369c12b75600d162/out/exposure_history-369c12b75600d162)
+
+running 3 tests
+test exposure_unit_fields_forms_and_the_b4_pair ... ok
+test exposure_unit_segment_refusals ... ok
+test exposure_metamorphic_reorder_changes_the_cache_key ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+
+     Running tests/exposure_signature.rs (target/debug/build/fchem-specimen/51faf06f8e4e89fa/out/exposure_signature-51faf06f8e4e89fa)
+
+running 5 tests
+test fw_68_04_levy_l1_distance_honest_and_planted_mismatch ... ok
+test reversed_jb_aging_orders_have_identical_level1_and_opposite_levy_area ... ok
+test subdivision_reparameterization_invariance_2_5_10_steps ... ok
+test two_stage_rectangle_loop_has_exact_opposite_levy_area ... ok
+test property_1000_seeded_histories_chen_identity_associativity_and_time_reversal ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.95s
+
+     Running tests/g_id_01_order.rs (target/debug/build/fchem-specimen/2d6aeaa3f1e1b899/out/g_id_01_order-2d6aeaa3f1e1b899)
+
+running 3 tests
+test g_id_01_honest_arm_order_reversal_gives_distinct_bindings_and_cache_keys ... ok
+test g_id_01_planted_arm_additive_dose_identity_fails ... ok
+test fw60_02e_g_id_01_null_variants_over_respelled_histories ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.94s
+
+     Running tests/g_id_04_bracket.rs (target/debug/build/fchem-specimen/37aa2c565f01011a/out/g_id_04_bracket-37aa2c565f01011a)
+
+running 5 tests
+test g_id_04_honest_arm_incomplete_budget_refused_er_v_and_bracketed_er_e1 ... ok
+test g_id_04_bracket_contract_conformance_entries_resolve ... ok
+test g_id_04_honest_arm_shared_calibration_never_falls_below_u_cal ... ok
+test g_id_04_planted_arm_bracket_bypass_for_er_v_fails ... ok
+test g_id_04_planted_arm_pd175_shared_calibration_averaged_away_fails ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/g_id_04_scope.rs (target/debug/build/fchem-specimen/53ea1b58fb9121b6/out/g_id_04_scope-53ea1b58fb9121b6)
+
+running 5 tests
+test g_id_04_honest_arm_same_lab_admitted_and_arbitrary_lab_refused ... ok
+test g_id_04_planted_arm_scope_overreach_fails ... ok
+test g_id_04_planted_arm_sigma_readd_fails ... ok
+test g_id_04_honest_arm_sigma_r_decomposes_to_8_28_k_without_readd ... ok
+test g_id_04_scope_contract_conformance_entries_resolve ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/g_id_06_state.rs (target/debug/build/fchem-specimen/350ee897a10622d7/out/g_id_06_state-350ee897a10622d7)
+
+running 2 tests
+test g_id_06_planted_arm_specimen_cut_in_material_state_fails ... ok
+test g_id_06_honest_arm_specimen_cut_and_exposure_never_enter_material_state ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+     Running tests/history_relations.rs (target/debug/build/fchem-specimen/61dece9451eeb2ac/out/history_relations-61dece9451eeb2ac)
+
+running 1 test
+test history_concatenation_and_order ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests/interpretation.rs (target/debug/build/fchem-specimen/e9877474be39ce01/out/interpretation-e9877474be39ce01)
+
+running 7 tests
+test competing_interpretations_share_evidence_and_preserve_specimen_history ... ok
+test decoder_rejects_reordered_duplicate_and_truncated_evidence ... ok
+test imported_observation_cannot_relabel_a_synthetic_specimen_as_physical_evidence ... ok
+test interpretation_identity_binds_every_field_and_canonicalizes_evidence_sets ... ok
+test missing_and_cross_specimen_links_refuse_without_changing_the_store ... ok
+test supersession_without_citations_preserves_the_original_evidence ... ok
+test adding_many_revision_branches_never_changes_evidence_units ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/measurement_c128.rs (target/debug/build/fchem-specimen/0f438b0e06991c75/out/measurement_c128-0f438b0e06991c75)
+
+running 3 tests
+test bd_453_02_c128_decomposition_and_shared_u_cal_plan_figures ... ok
+test bd_453_02_refuses_between_method_offset_range_and_sigma_r_lt_repeatability ... ok
+test bd_453_02_property_pd175_shared_u_cal_floor_and_no_sigma_r_readd ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/measurement_model.rs (target/debug/build/fchem-specimen/db025e14bcf80234/out/measurement_model-db025e14bcf80234)
+
+running 3 tests
+test bd_453_01_all_six_component_kinds_construct_and_double_count_refuses ... ok
+test bd_453_01_canonical_roundtrip_preserves_section_8_4_field_order ... ok
+test bd_453_01_property_component_permutation_and_source_renaming_invariance ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/measurement_scope.rs (target/debug/build/fchem-specimen/4d337e79c8bd012e/out/measurement_scope-4d337e79c8bd012e)
+
+running 3 tests
+test bd_453_03_incomplete_budget_and_open_id_04_dsc_same_lab_bracket_arm ... ok
+test bd_453_03_scope_follows_budget_same_lab_cross_lab_and_transfer_condition ... ok
+test bd_453_03_property_scope_coverage_and_permutation_renaming_invariance ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/mutation_kills.rs (target/debug/build/fchem-specimen/04b13e7721483108/out/mutation_kills-04b13e7721483108)
+
+running 6 tests
+test exposure_display_observation_method_refusal_display_repair_and_specimen_receipt ... ok
+test interpretation_accessors_and_store_specimen_count ... ok
+test measurement_validators_structural_hash_anchor_role_and_c128_welch_satterthwaite ... ok
+test checkpoint_accessors_reservoirs_verify_chain_and_decode_guards ... ok
+test provenance_strings_and_scope_between_lab_and_new_lab_guards ... ok
+test signature_channels_level1_bounds_max_levy_discrepancy_and_medium_matching ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/observation.rs (target/debug/build/fchem-specimen/992f342a1b037015/out/observation-992f342a1b037015)
+
+running 3 tests
+test observation_unit_nl05_and_missing_field_refusals ... ok
+test observation_unit_wraps_the_matdb_id_and_every_field_moves_the_id ... ok
+test observation_property_round_trip_over_random_observations ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/provenance_step.rs (target/debug/build/fchem-specimen/bb585883c87f43f7/out/provenance_step-bb585883c87f43f7)
+
+running 2 tests
+test bd_557_01_each_of_six_transform_roles_matches_section_36_8_role_table_and_origin_map ... ok
+test bd_557_01_property_provenance_step_roundtrip_preserves_output_hash_and_id ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/segment_kelvin.rs (target/debug/build/fchem-specimen/8dda785517010602/out/segment_kelvin-8dda785517010602)
+
+running 1 test
+test celsius_is_not_the_kelvin_of_a_segment ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/specimen.rs (target/debug/build/fchem-specimen/7d2b88c14ff5e297/out/specimen-7d2b88c14ff5e297)
+
+running 4 tests
+test specimen_conditioning_is_ordered_and_bound ... ok
+test specimen_unit_hashed_fields_forms_and_synthetic_mark ... ok
+test specimen_unit_virtual_refusals_name_the_missing_input ... ok
+test specimen_property_round_trip_c1_replay_and_sibling_seeds ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.29s
+
+   Doc-tests fchem_specimen
+
+running 3 tests
+test crates/fchem-specimen/src/observation/measurement.rs - observation::measurement (line 8) - compile fail ... ok
+test crates/fchem-specimen/src/interpretation.rs - interpretation::InterpretationRevisionId (line 34) - compile fail ... ok
+test crates/fchem-specimen/src/specimen.rs - specimen (line 10) - compile fail ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+

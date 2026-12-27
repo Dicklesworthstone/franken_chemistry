@@ -1,0 +1,557 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling fs-blake3 v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fs-qty v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fs-obs v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fs-evidence v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fs-math v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fs-ivl v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fchem-elements v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-elements)
+   Compiling fchem-formula v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-formula)
+   Compiling fchem-molgraph v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-molgraph)
+   Compiling fchem-polymer v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-polymer)
+   Compiling fchem-formulation v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-formulation)
+   Compiling fs-matdb v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fchem-registry v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-registry)
+   Compiling fchem-specimen v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-specimen)
+   Compiling fchem-claim v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-claim)
+    Finished `test` profile [unoptimized] target(s) in 2m 04s
+     Running unittests src/lib.rs (target/debug/build/fchem-claim/ddcbc15679a3e000/out/fchem_claim-ddcbc15679a3e000)
+
+running 138 tests
+test budget::grant_tests::bd_452_06_jb_index_contrast_unstated_anchor_gr0_and_ir2_budget_wiring ... ok
+test claim::compose::tests::compose_builds_a_computed_estimated_composite_that_never_outranks_its_inputs ... ok
+test claim::compose::tests::form_rows_monotone_nonmonotone_multi_input_link_edit_class_and_no_useful_bound ... ok
+test claim::compose::tests::ordered_axis_rows_on_hand_built_pairs ... ok
+test claim::declaration::tests::declaration_round_trips_and_a_composite_is_never_positive ... ok
+test claim::declaration::tests::new_admits_exactly_estimated_and_refuses_verified_and_validated ... ok
+test budget::grant_tests::bd_452_06_property_contrast_band_equals_compiled_budget_over_1000_cases ... ok
+test claim::properties::g_clm_03_claim_dag_arm_over_1e5_dags has been running for over 60 seconds
+test claim::properties::g_clm_03_core_lattice_arm_over_1e5_dags has been running for over 60 seconds
+test claim::properties::g_clm_03_core_lattice_arm_over_1e5_dags ... ok
+test claim::properties::g_clm_03_planted_strongest_input_and_computed_to_measured_fail ... ok
+test claim::properties::inv_clm_05_property_over_1e5_ordinals_and_planted_class_blind_receipt_check ... ok
+test claim::properties::metamorphic_planted_strengthening_rule_is_caught ... ok
+test claim::properties::metamorphic_weakening_one_input_never_strengthens_its_axis ... ok
+test claim::rung::tests::m0_derivation_reaches_none_n_and_e0_only ... ok
+test claim::rung::tests::weakest_takes_the_lowest_level_and_respects_the_cap ... ok
+test claim::tests::claim_id_is_fchem_claim_hex64_and_equal_claims_share_it ... ok
+test claim::tests::decode_refuses_undeclared_records_asserted_rungs_and_raw_colours ... ok
+test claim::tests::g_clm_02_capability_boundaries_refuse_raw_colour ... ok
+test claim::tests::random_claims_round_trip_byte_identically_with_stable_ids ... ok
+test claim::tests::rung_is_derived_none_n_e0_and_copying_fields_moves_no_authority ... ok
+test form::tests::edit_class_vocabulary_is_closed ... ok
+test form::tests::every_form_variant_round_trips_and_no_useful_bound_names_its_cause ... ok
+test form::tests::ordinal_constructor_inv_clm_05_both_arms ... ok
+test origin::property::random_origins_round_trip_byte_identically ... ok
+test origin::tests::every_origin_and_model_source_variant_round_trips_byte_identically ... ok
+test origin::tests::measured_bytes_refuse_without_the_ingest_capability ... ok
+test permission::compose::tests::a_macaroon_minted_from_a_grant_set_holds_exactly_its_permissions ... ok
+test permission::compose::tests::a_missing_map_refuses_no_monotone_map_and_drops_to_prior ... ok
+test permission::compose::tests::contrast_and_threshold_never_survive_composition_and_policies_must_agree ... ok
+test permission::compose::tests::incompatible_input_map_scopes_do_not_silently_share_separation_coordinates ... ok
+test permission::compose::tests::incompatible_rank_risks_or_quantities_are_refused_in_both_orders ... ok
+test permission::compose::tests::intersection_and_the_declared_monotone_map_keep_only_supported_grants ... ok
+test permission::compose::tests::map_scaling_never_reinterprets_the_scored_input_separation ... ok
+test permission::compose::tests::planted_non_monotone_map_drops_to_prior_and_a_refusal_absorbs ... ok
+test permission::compose::tests::rank_intersection_keeps_every_input_separation_in_any_order ... ok
+test permission::compose::tests::weakening_a_rank_scope_cannot_expand_the_composites_supported_pairs ... ok
+test permission::e2e::e2e_network_claim_grant_set_holds_one_rank_grant_and_the_test_policy_fingerprint ... ok
+test permission::endpoint_tests::bd_459_01_pipeline_digest_sensitive_to_every_component_version ... ok
+test permission::endpoint_tests::bd_459_01_property_pipeline_digest_order_invariant_and_version_sensitive_256_cases ... ok
+test permission::endpoint_tests::bd_459_01_tampering_any_field_after_admission_refuses_endpoint_scope ... ok
+test permission::endpoint_tests::bd_459_02_policy_fingerprint_text_is_exact ... ok
+test permission::endpoint_tests::bd_459_02_property_scope_reuse_pd172_and_gr0_survival_256_cases ... ok
+test permission::endpoint_tests::bd_459_02_selection_check_keeps_the_endpoint_guarantee_and_rung ... ok
+test permission::endpoint_tests::bd_459_02_unit_component_node_refuses_and_no_receipt_falls_back_to_nl07 ... ok
+test permission::endpoint_tests::bd_459_02_unit_gr0_fires_before_endpoint_validation_by_exact_code ... ok
+test permission::endpoint_tests::bd_459_02_unit_per_binding_field_mismatch_refuses_endpoint_scope ... ok
+test permission::g_clm_70::g_clm_70_common_bias_honest_contrast_without_threshold_passes ... ok
+test permission::g_clm_70::g_clm_70_common_bias_planted_threshold_grant_fails ... ok
+test permission::g_clm_70::g_clm_70_compile_fail_guard_applied_and_no_ordering_derived ... ok
+test permission::g_clm_70::g_clm_70_compile_fail_planted_ord_doctests_exist ... ok
+test permission::g_clm_70::g_clm_70_enclosures_honest_disjoint_ordered_overlapping_not ... ok
+test permission::g_clm_70::g_clm_70_enclosures_planted_overlap_ordered_fails ... ok
+test permission::g_clm_70::g_clm_70_order_honest_disjoint_pair_passes ... ok
+test permission::g_clm_70::g_clm_70_order_planted_pd171_fails ... ok
+test permission::g_clm_70::g_clm_70_threshold_move_honest_decision_invalidated ... ok
+test permission::g_clm_70::g_clm_70_threshold_move_planted_kept_decision_fails ... ok
+test permission::grant::tests::every_entry_grant_builds_cites_a_gr_rule_and_arm_contracts_refuse_a_coin ... ok
+test permission::grant::tests::fw_68_04_an_endpoint_narrowed_to_a_population_refuses_threshold_uses_outside_it ... ok
+test permission::grant::tests::gr0_no_useful_bound_out_of_domain_and_noclaim_each_refuse_with_no_grant ... ok
+test permission::grant::tests::gr1_prior_use_and_its_missing_condition ... ok
+test permission::grant::tests::gr2_rank_grant_and_each_missing_condition ... ok
+test permission::grant::tests::gr3_anchor_without_a_contrast_record_yields_no_contrast_grant_and_none_needs_a_rank_grant ... ok
+test permission::grant::tests::gr4_grants_nothing_at_m0_and_gr5_gr6_read_the_measurement ... ok
+test permission::grant::tests::gr7_threshold_from_the_kver_fixture_and_each_missing_condition ... ok
+test permission::grant::tests::no_implication_and_permission_exceeded_are_each_raised ... ok
+test permission::implication::tests::fw59_order_dump_bounds_and_rust_verdicts ... ignored, fc-bd-001-f20lj dump: run with --ignored --nocapture, then formal/match_vs_rust.py
+test permission::implication::tests::ir1_ir3_ir4_hold_exactly ... ok
+test permission::implication::tests::ir2_orders_only_disjoint_simultaneous_intervals_and_enclosures_under_one_convention ... ok
+test permission::implication::tests::ir_constants_match_section_6_4 ... ok
+test permission::implication::tests::metamorphic_plus_100_k_offset_keeps_a_passed_rank_grant_and_never_yields_a_threshold_grant ... ok
+test permission::implication::tests::property_no_grant_kind_is_derived_without_a_cited_rule ... ok
+test permission::implication::tests::property_no_ordering_from_overlapping_intervals_over_seeded_pairs ... ok
+test permission::policy::tests::a_row_excluding_a_method_family_by_name_alone_is_refused_at_load ... ok
+test permission::policy::tests::a_test_only_policy_is_never_accepted_by_the_pinned_loaders ... ok
+test permission::policy::tests::fingerprint_is_stable_and_a_one_byte_edit_changes_it_and_refuses ... ok
+test permission::policy::tests::missing_and_malformed_files_refuse_with_the_load_error ... ok
+test permission::policy::tests::v1_loads_pinned_with_every_row_cited ... ok
+test permission::properties::cgx_06_pd49_arm_2_planted_grant_no_input_supports_fails ... ok
+test permission::properties::g_clm_03_grant_arms_honest_over_1e5_dags ... ok
+test permission::properties::g_clm_03_planted_composite_gains_a_grant_when_an_input_loses_one_fails ... ok
+test permission::properties::g_clm_03_planted_grant_not_built_by_grant_fails ... ok
+test permission::properties::permission_policy_row_order_never_changes_a_verdict ... ok
+test permission::properties::policy_v1_load_and_row_lines ... ok
+test permission::stats::tests::g_clm_01_worked_numbers_need_19_of_20 ... ok
+test permission::stats::tests::tails_are_probabilities_and_monotone_in_k ... ok
+test permission::tests::authority_fields_are_never_pub_wherever_declared ... ok
+test permission::tests::labels_round_trip_and_an_ordering_text_is_not_a_label ... ok
+test refusal::mr47::tests::a_checkpoint_below_the_lowest_tested_temperature_refuses_below_tested_t ... ok
+test refusal::mr47::tests::decide_builds_the_value_with_the_assembled_fix_or_none ... ok
+test refusal::mr47::tests::every_field_time_horizon_refuses_service_life_first ... ok
+test refusal::mr47::tests::the_refused_claim_states_no_value_and_carries_no_positive_colour ... ok
+test refusal::plan::tests::cited_keeps_step_order_and_drops_repeats ... ok
+test refusal::plan::tests::protocol_ids_parse_only_the_register_shape ... ok
+test refusal::plan::tests::render_is_deterministic_and_shows_controls_ranges_and_escapes ... ok
+test refusal::plan_assembly::tests::a_missing_range_or_mixed_units_leave_the_total_without_a_range ... ok
+test refusal::plan_assembly::tests::residual_names_the_rule_then_every_unset_owner_input_and_never_a_set_one ... ok
+test refusal::plan_assembly::tests::the_total_sums_expected_and_range_ends_exactly ... ok
+test refusal::proxy_transfer::tests::gate_as_evidence_planted_mixed_output_refuses_without_kill ... ok
+test refusal::proxy_transfer::tests::gate_citation_properties_over_seeded_claims ... ok
+test refusal::proxy_transfer::tests::kill_status_records_three_fields_and_rejects_a_merged_status ... ok
+test refusal::proxy_transfer::tests::kill_wedge_14_honest_measured_pair_only_claim_passes ... ok
+test refusal::proxy_transfer::tests::kill_wedge_14_non_flagship_proxy_only_control_refuses_without_kill ... ok
+test refusal::proxy_transfer::tests::kill_wedge_14_planted_flagship_proxy_only_claims_refuse_and_fire ... ok
+test refusal::requirement::tests::every_horizon_reads_and_only_after_exposure_is_not_field_time ... ok
+test refusal::requirement::tests::malformed_files_are_refused_never_ignored ... ok
+test refusal::requirement::tests::temperatures_and_protocol_observables_read_exactly ... ok
+test refusal::requirement::tests::the_base_file_reads_and_renders_canonically ... ok
+test refusal::resolvable::tests::malformed_registers_are_refused ... ok
+test refusal::resolvable::tests::the_register_reads_rows_and_controls ... ok
+test refusal::value::tests::a_consumed_denial_is_provenance_and_changes_neither_code_nor_fix ... ok
+test refusal::value::tests::a_value_without_what_or_fix_or_with_an_empty_fix_does_not_construct ... ok
+test refusal::value::tests::codes_round_trip_their_catalogue_spelling ... ok
+test slot::claim::tests::cache_key_binds_the_checkpoint_only_where_state_matters ... ok
+test slot::claim::tests::honest_fills_pass ... ok
+test slot::claim::tests::slot_value_and_calibration_receipt ... ok
+test slot::claim::tests::state_sensitive_slot_refuses_a_missing_checkpoint ... ok
+test slot::claim::tests::unequal_semantics_kind_or_subject_refuse ... ok
+test slot::conversion_table::tests::default_table_loads_all_ten_section_12_3_rows_and_reservoirs ... ok
+test slot::conversion_table::tests::lookup_finds_registered_pairs_and_returns_none_for_absent_pairs ... ok
+test slot::conversion_table::tests::malformed_conversion_rows_fail_to_load ... ok
+test slot::data::tests::subset_parses_and_refuses_what_it_does_not_use ... ok
+test slot::properties::registry_digest_is_order_independent_and_state_sensitivity_defaults_true ... ok
+test slot::properties::slot_semantics_and_ids_round_trip_canonically ... ok
+test slot::properties::state_sensitive_cache_keys_never_collide_across_checkpoints ... ok
+test slot::properties::verdict_histories_are_append_only_and_keep_tombstones ... ok
+test slot::registry::tests::bd_350_01_mandatory_semantics_and_all_four_variants_load ... ok
+test slot::registry::tests::default_registry_loads_resolves_and_round_trips ... ok
+test slot::registry::tests::malformed_registries_refuse_with_their_codes ... ok
+test slot::registry::tests::section_8_6_classes_default_state_sensitive_and_refuse_false ... ok
+test slot::registry::tests::supersession_keeps_every_earlier_history_and_tombstone ... ok
+test slot::semantics::tests::each_variant_constructs_and_round_trips ... ok
+test slot::semantics::tests::negative_zero_fraction_bounds_keep_one_canonical_text ... ok
+test slot::semantics::tests::quantity_kind_names_are_unique_and_keep_fs_qty_spellings ... ok
+test slot::semantics::tests::records_refuse_what_section_12_2_forbids_and_keep_one_canonical_text ... ok
+test slot::semantics::tests::slot_id_parses_section_12_2_ids_and_refuses_each_malformed_shape ... ok
+test slot::verdict::tests::each_constructible_variant_round_trips_and_admitted_refuses ... ok
+test slot::verdict::tests::removing_a_tombstone_is_refused_and_supersession_keeps_it ... ok
+test slot::verdict::tests::seed_prior_only_makes_verdicts_using_it_indeterminate ... ok
+test claim::properties::g_clm_03_claim_dag_arm_over_1e5_dags ... ok
+
+test result: ok. 137 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 222.65s
+
+     Running tests/admission_door_guard.rs (target/debug/build/fchem-claim/e6832ae3aa2727eb/out/admission_door_guard-e6832ae3aa2727eb)
+
+running 2 tests
+test planted_manifests_are_caught_and_honest_ones_pass ... ok
+test admission_fixtures_is_enabled_only_through_dev_dependencies ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/bd_451_a12_grant.rs (target/debug/build/fchem-claim/a25a0df76f00527d/out/bd_451_a12_grant-a25a0df76f00527d)
+
+running 5 tests
+test bd_451_03_exploratory_label_never_adds_a_withheld_prior_use ... ok
+test bd_451_03_property_coverage_unlisted_policy_always_refuses_256_cases ... ok
+test bd_451_03_unit_each_policy_exploratory_label_open_clm_70_and_no_implication ... ok
+test fw_68_04_mint_from_grant_set_and_exploratory_label_honest_and_planted ... ok
+test bd_451_03_property_monotonicity_removing_policy_never_adds_grant_256_cases ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/bd_451_fixtures.rs (target/debug/build/fchem-claim/e2f6d2d8939e67d8/out/bd_451_fixtures-e2f6d2d8939e67d8)
+
+running 2 tests
+test bd_451_04_property_optimizer_picks_are_exact_top_k_256_seeded_cases ... ok
+test bd_451_04_unit_optimizer_island_reproducibility_and_four_model_laws ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/bd_451_guarantee.rs (target/debug/build/fchem-claim/ba2b2d0562807e6a/out/bd_451_guarantee-ba2b2d0562807e6a)
+
+running 3 tests
+test bd_451_01_different_guarantees_have_different_ids ... ok
+test bd_451_01_unit_guarantee_binding_passport_scope_and_adr_072_citation ... ok
+test bd_451_01_property_every_empirical_grant_resolves_to_one_guarantee_256_cases ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/bd_451_selection_policy.rs (target/debug/build/fchem-claim/985e61028592aa83/out/bd_451_selection_policy-985e61028592aa83)
+
+running 3 tests
+test bd_451_02_only_canonical_policy_text_decodes ... ok
+test bd_451_02_unit_variants_roundtrip_field_equality_and_episode_dependence ... ok
+test bd_451_02_property_field_wise_equality_256_seeded_cases ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/bd_453_03_budget_metamorphic.rs (target/debug/build/fchem-claim/93f2a928f4dd7010/out/bd_453_03_budget_metamorphic-93f2a928f4dd7010)
+
+running 1 test
+test bd_453_03_cross_crate_metamorphic_bd452_compiler_and_scope_invariant_under_permute_rename ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/bd_502_evidence_action_plan.rs (target/debug/build/fchem-claim/9ea86dd97e0d9b5f/out/bd_502_evidence_action_plan-9ea86dd97e0d9b5f)
+
+running 3 tests
+test a_forged_length_is_refused_at_every_list_without_reserving_for_it ... ok
+test bd_502_01_unit_four_plan_variants_all_action_kinds_cost_ranges_and_no_colour_or_grant ... ok
+test bd_502_01_property_1000_seeded_plans_roundtrip_and_canonical_bytes_stable ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/budget_core.rs (target/debug/build/fchem-claim/48034191bab22414/out/budget_core-48034191bab22414)
+
+running 6 tests
+test bd_452_01_kinds_and_claim_sources_round_trip_and_empty_rejected ... ok
+test bd_452_02_inv_clm_73_section_6_7_cases_kinds_apart_and_multi_path_once ... ok
+test bd_452_03_pd174_double_count_refuses_and_1000_seeded_property ... ok
+test bd_452_04_fs_qty_unit_sensitivity_refuses_mis_scaled_never_coerced ... ok
+test bd_452_sm1_hardening_contrast_band_atomic_graph_and_shared_container_pd174 ... ok
+test bd_452_01_property_source_resolution_over_1000_seeded_claims ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+
+     Running tests/budget_properties.rs (target/debug/build/fchem-claim/ad9bd0a02fdb2eaf/out/budget_properties-ad9bd0a02fdb2eaf)
+
+running 4 tests
+test inv_clm_73_property_pd173_covariance_deletion_never_narrows_1000 ... ok
+test inv_clm_73_property_renaming_and_permutation_invariance_1000 ... ok
+test inv_clm_73_property_unknown_dependence_conservative_bound_1000 ... ok
+test inv_clm_73_property_unit_rescale_invariance_and_unmatched_refusal_1000 ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+     Running tests/cgx_06_pd49_arm1.rs (target/debug/build/fchem-claim/a965d3dfb716cc1b/out/cgx_06_pd49_arm1-a965d3dfb716cc1b)
+
+running 3 tests
+test pd_49_arm_1_honest_subject_with_checkpoint_passes ... ok
+test pd_49_arm_1_state_sensitive_slot_with_none_subject_refuses ... ok
+test pd_49_arm_1_refuses_exactly_when_the_checkpoint_is_missing ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.31s
+
+     Running tests/contract_readback.rs (target/debug/build/fchem-claim/a46ad846f7336511/out/contract_readback-a46ad846f7336511)
+
+running 2 tests
+test planted_missing_row_and_missing_test_fail_the_read_back ... ok
+test contract_conformance_rows_name_existing_tests ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/e2e_j0_network_selection.rs (target/debug/build/fchem-claim/55048c7f7474da55/out/e2e_j0_network_selection-55048c7f7474da55)
+
+running 1 test
+test bd_451_09_e2e_j0_network_shortlist_exploratory_and_deterministic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/e2e_j0_network_slot.rs (target/debug/build/fchem-claim/7364dc941b732a79/out/e2e_j0_network_slot-7364dc941b732a79)
+
+running 1 test
+test bd_350_08_e2e_j0_network_plateau_semantics_and_refused_fill_deterministic ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/e2e_j0_touch_budget.rs (target/debug/build/fchem-claim/e4e3d451229d35f4/out/e2e_j0_touch_budget-e4e3d451229d35f4)
+
+running 1 test
+test e2e_j0_touch_ingredient_budget_logs_named_sources_and_reproduces ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/e2e_latent_budget.rs (target/debug/build/fchem-claim/e6972eec4ca7f4bc/out/e2e_latent_budget-e6972eec4ca7f4bc)
+
+running 1 test
+test j0_touch_latent_budget_is_a_computed_prior_estimated_claim_of_60 ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/evidence_action_plan.rs (target/debug/build/fchem-claim/c6cba95d96016ebf/out/evidence_action_plan-c6cba95d96016ebf)
+
+running 5 tests
+test the_check_rejects_each_malformed_plan_and_accepts_the_assembled_one ... ok
+test the_product_questions_plan_cites_the_ids_in_order_and_names_the_owner_inputs ... ok
+test the_register_list_holds_the_section_23_3_ids ... ok
+test unchecked_totals_do_not_imply_a_proven_cost_mismatch ... ok
+test random_registered_subsets_pass_and_an_unregistered_id_always_fails ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/g_clm_02.rs (target/debug/build/fchem-claim/bba227a2baac1205/out/g_clm_02-bba227a2baac1205)
+
+running 3 tests
+test boundary_list_matches_the_public_operations ... ok
+test fw60_02e_g_clm_02_null_variants_over_estimated_presentations ... ok
+test g_clm_02_every_boundary_refuses_raw_colour_and_estimated_crosses_unchanged ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/g_clm_71_envelope.rs (target/debug/build/fchem-claim/2d00ecef4477febd/out/g_clm_71_envelope-2d00ecef4477febd)
+
+running 4 tests
+test g_clm_71_envelope_contract_conformance_readback ... ok
+test g_clm_71_envelope_planted_pd121_as_if_unselected_mutant_fails ... ok
+test g_clm_71_envelope_unit_count_oracle_exact_099335_and_gaussian_0725_law ... ok
+test g_clm_71_envelope_honest_400_sealed_frames_passes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.29s
+
+     Running tests/g_clm_71_episodes.rs (target/debug/build/fchem-claim/4c3c8a94674194e6/out/g_clm_71_episodes-4c3c8a94674194e6)
+
+running 7 tests
+test g_clm_71_episodes_contract_conformance_readback ... ok
+test g_clm_71_episodes_honest_20_independent_episodes_passes ... ok
+test g_clm_71_episodes_planted_icc09_single_episode_fails ... ok
+test g_clm_71_episodes_unit_n_eff_at_icc_09_and_10 ... ok
+test g_clm_71_pool_growth_honest_matching_m_passes_and_growth_refuses ... ok
+test g_clm_71_pool_growth_planted_m20_reused_at_m10000_fails ... ok
+test g_clm_71_episodes_property_rho_n_eff_bound_and_pool_m_sensitivity_256_cases ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/g_clm_71_island.rs (target/debug/build/fchem-claim/3b149fc71d2e0c58/out/g_clm_71_island-3b149fc71d2e0c58)
+
+running 4 tests
+test g_clm_71_island_contract_conformance_readback ... ok
+test g_clm_71_island_honest_score_calibrated_passes ... ok
+test g_clm_71_island_planted_pd170_fails ... ok
+test g_clm_71_island_property_seeded_frames_64_cases ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/g_clm_71_winners_curse.rs (target/debug/build/fchem-claim/1712e463a00c5caa/out/g_clm_71_winners_curse-1712e463a00c5caa)
+
+running 4 tests
+test g_clm_71_winners_curse_contract_conformance_readback ... ok
+test g_clm_71_winners_curse_planted_pd121_marginal_only_fails ... ok
+test g_clm_71_winners_curse_honest_refuses_until_confirmed ... ok
+test g_clm_71_winners_curse_property_seed_invariant_refusal_32_cases ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+     Running tests/g_clm_73_cancellation.rs (target/debug/build/fchem-claim/17ccc39bf0fe8177/out/g_clm_73_cancellation-17ccc39bf0fe8177)
+
+running 4 tests
+test g_clm_73_independent_anchors_honest_stays_14_16_k ... ok
+test g_clm_73_independent_anchors_planted_cancelled_fails ... ok
+test g_clm_73_shared_anchor_planted_anchor_as_independent_fails ... ok
+test g_clm_73_shared_anchor_honest_cancels_to_0_71_k ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/g_clm_73_pd173.rs (target/debug/build/fchem-claim/89f2c9f8e963d7ee/out/g_clm_73_pd173-89f2c9f8e963d7ee)
+
+running 2 tests
+test g_clm_73_pd173_planted_deletion_narrows_fixed_and_1000_seeded_fails ... ok
+test g_clm_73_pd173_honest_deletion_never_narrows_fixed_and_1000_seeded_passes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/g_clm_73_refusals.rs (target/debug/build/fchem-claim/82111a1f1f3fdd04/out/g_clm_73_refusals-82111a1f1f3fdd04)
+
+running 6 tests
+test g_clm_73_meta_all_five_arms_registered_and_unignored ... ok
+test g_clm_73_mis_scaling_honest_matched_rescale_passes ... ok
+test g_clm_73_mis_scaling_planted_wrong_unit_and_unmatched_rescale_refuse ... ok
+test g_clm_73_pd174_honest_fitted_discrepancy_2_39_stands ... ok
+test g_clm_73_pd174_planted_readded_reference_noise_refuses ... ok
+test bd_452_11_gate_record_schema_and_stale_binding_check ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/g_rung_53_diffusion_source.rs (target/debug/build/fchem-claim/cc9df472a2a51d13/out/g_rung_53_diffusion_source-cc9df472a2a51d13)
+
+running 4 tests
+test bd_350_09_gate_record_schema_and_stale_binding_check ... ok
+test g_rung_53_diffusion_kind_honest_dilute_and_finite_refusal ... ok
+test g_rung_53_diffusion_kind_planted_pd151_fails ... ok
+test bd_350_07_property_1000_random_finite_loading_always_refuse ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+
+     Running tests/g_rung_53_gf70_tangent.rs (target/debug/build/fchem-claim/0655f3ea19e6c8f2/out/g_rung_53_gf70_tangent-0655f3ea19e6c8f2)
+
+running 3 tests
+test gf_70_tangent_honest_swollen_constrained_film_and_30deg_rotation ... ok
+test gf_70_tangent_planted_pd411_and_pure_shear_fail ... ok
+test bd_350_06_property_1000_random_rotations_slot_frame_1e6 ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/g_rung_53_mechanical.rs (target/debug/build/fchem-claim/ab1c36c60827c2a0/out/g_rung_53_mechanical-ab1c36c60827c2a0)
+
+running 5 tests
+test bd_350_04_property_1000_random_compressible_cards_nu_and_k_agree_1e12 ... ok
+test gf_56_plateau_melt_honest_melt_zero_and_above_gel_permanent_only ... ok
+test gf_56_shear_to_young_honest_incompressible_compressible_and_complex ... ok
+test gf_56_shear_to_young_missing_axis_and_anisotropic_refuse ... ok
+test gf_56_plateau_melt_planted_pd156_fails ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/g_rung_53_table_and_admission.rs (target/debug/build/fchem-claim/a896881a0348e9ea/out/g_rung_53_table_and_admission-a896881a0348e9ea)
+
+running 3 tests
+test bd_350_03_admission_equal_converted_and_unregistered_refusal ... ok
+test bd_350_03_property_1000_random_unequal_semantics_equal_units_always_refuse ... ok
+test bd_350_02_conversion_table_ten_rows_and_1000_random_permutations_digest_invariant ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.07s
+
+     Running tests/g_rung_53_volume_frame.rs (target/debug/build/fchem-claim/0e2c3abb5a7b15c9/out/g_rung_53_volume_frame-0e2c3abb5a7b15c9)
+
+running 4 tests
+test bd_350_05_metamorphic_1000_volume_round_trip_1e12 ... ok
+test gf_56_volume_basis_honest_densities_energy_and_frame_change ... ok
+test gf_56_volume_basis_unknown_j_scalar_stress_and_unknown_partial_vol_refuse ... ok
+test bd_350_05_property_1000_stress_power_conjugacy_1e12 ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/galaxy_brain_graph.rs (target/debug/build/fchem-claim/4484dd12f0f0f675/out/galaxy_brain_graph-4484dd12f0f0f675)
+
+running 3 tests
+test artifact_graph_integrity_tamper_rejection_and_xtask_wire_conformance ... ok
+test every_string_round_trips ... ok
+test four_engine_cards_render_all_levels_and_roundtrip_json ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/identified_result.rs (target/debug/build/fchem-claim/e2b6f5eb4d4f9794/out/identified_result-e2b6f5eb4d4f9794)
+
+running 4 tests
+test bd_128_01_all_three_identified_forms_construct_and_default_enclosure_is_sampled ... ok
+test bd_128_01_validation_guards_and_no_claim_form_or_grant_conversions ... ok
+test bd_128_01_x05_prony_invariance_sampled_never_certifies_and_sound_requires_outer_bound ... ok
+test bd_128_01_property_sampled_enclosure_refutes_outside_member_and_never_certifies ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/lattice_parity.rs (target/debug/build/fchem-claim/8dfaffd1033f9ef1/out/lattice_parity-8dfaffd1033f9ef1)
+
+running 3 tests
+test a_token_speaks_only_for_its_own_claim_policy_and_subject ... ok
+test exhaustive_rust_vs_lean_lattice_parity_zero_mismatches ... ok
+test macaroon_honest_attenuation_and_four_planted_forgery_arms ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/mr47_refusal.rs (target/debug/build/fchem-claim/c3fff8978c325444/out/mr47_refusal-c3fff8978c325444)
+
+running 7 tests
+test a_non_durability_requirement_does_not_hit_mr47 ... ok
+test a_checkpoint_below_the_lowest_tested_temperature_refuses_below_tested_t ... ok
+test a_value_without_what_or_fix_is_rejected_at_construction ... ok
+test the_product_question_refuses_service_life_with_a_typed_value ... ok
+test the_refused_claim_carries_no_value_and_no_positive_colour ... ok
+test the_section_39_11_variant_refuses_service_life ... ok
+test random_field_time_requirements_always_refuse_never_a_number ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/mr47_rephrasing.rs (target/debug/build/fchem-claim/4e0b8f8094e38e0a/out/mr47_rephrasing-4e0b8f8094e38e0a)
+
+running 2 tests
+test a_rephrasing_that_drops_the_field_time_horizon_fails_the_relation ... ok
+test every_rephrasing_refuses_with_the_same_code_and_protocol_set ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/sequential_eprocess.rs (target/debug/build/fchem-claim/5e36e8568ef0f535/out/sequential_eprocess-5e36e8568ef0f535)
+
+running 5 tests
+test a_factor_near_zero_is_rounded_down ... ok
+test fw_68_04_e_value_and_max_e_value_track_conservative_supremum_and_refuse_planted_drop ... ok
+test conformal_small_n_refusal_selection_policy_and_resin_lot_shift_interference ... ok
+test ville_optional_stopping_type1_calibration_and_planted_forgeries ... ok
+test the_shift_monitor_keeps_its_false_alarm_promise_on_small_calibration_sets ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.87s
+
+     Running tests/shift_and_mlmc.rs (target/debug/build/fchem-claim/3f197c72459612d9/out/shift_and_mlmc-3f197c72459612d9)
+
+running 5 tests
+test a_repeated_pair_is_refused ... ok
+test exact_1d_emd_kantorovich_rubinstein_multivariate_shift_and_triangle_inequality ... ok
+test planted_pseudoreplication_insufficient_clusters_and_out_of_regime_refusals ... ok
+test the_control_variate_is_unbiased_by_enumeration_and_a_whole_sample_gate_is_not ... ok
+test mlmc_variance_reduction_uncorrelated_fallback_and_small_sample_unbiasedness ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.64s
+
+     Running tests/submodular_eig.rs (target/debug/build/fchem-claim/2cacadc133661cb5/out/submodular_eig-2cacadc133661cb5)
+
+running 2 tests
+test planted_identical_likelihood_mechanisms_emit_irreducible_ambiguity_ep21 ... ok
+test submodular_eig_matches_bruteforce_and_distinguishes_uniform_vs_nonuniform_certificates ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests fchem_claim
+
+running 2 tests
+test crates/fchem-claim/src/origin.rs - origin (line 10) ... ok
+test crates/fchem-claim/src/permission/mod.rs - permission (line 76) ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 31 tests
+test crates/fchem-claim/src/claim/declaration.rs - claim::declaration (line 15) - compile fail ... ok
+test crates/fchem-claim/src/claim/declaration.rs - claim::declaration (line 8) - compile fail ... ok
+test crates/fchem-claim/src/claim/mod.rs - claim (line 14) - compile fail ... ok
+test crates/fchem-claim/src/claim/mod.rs - claim (line 42) - compile fail ... ok
+test crates/fchem-claim/src/claim/mod.rs - claim (line 26) - compile fail ... ok
+test crates/fchem-claim/src/form.rs - form (line 9) - compile fail ... ok
+test crates/fchem-claim/src/form.rs - form (line 20) - compile fail ... ok
+test crates/fchem-claim/src/identified.rs - identified (line 13) - compile fail ... ok
+test crates/fchem-claim/src/identified.rs - identified (line 21) - compile fail ... ok
+test crates/fchem-claim/src/origin.rs - origin (line 23) - compile fail ... ok
+test crates/fchem-claim/src/origin.rs - origin (line 34) - compile fail ... ok
+test crates/fchem-claim/src/identified.rs - identified (line 37) - compile fail ... ok
+test crates/fchem-claim/src/origin.rs - origin (line 43) - compile fail ... ok
+test crates/fchem-claim/src/permission/endpoint.rs - permission::endpoint (line 17) - compile fail ... ok
+test crates/fchem-claim/src/permission/endpoint.rs - permission::endpoint (line 26) - compile fail ... ok
+test crates/fchem-claim/src/permission/guarantee.rs - permission::guarantee (line 15) - compile fail ... ok
+test crates/fchem-claim/src/permission/guarantee.rs - permission::guarantee (line 24) - compile fail ... ok
+test crates/fchem-claim/src/permission/mod.rs - permission (line 24) - compile fail ... ok
+test crates/fchem-claim/src/permission/mod.rs - permission (line 29) - compile fail ... ok
+test crates/fchem-claim/src/permission/mod.rs - permission (line 34) - compile fail ... ok
+test crates/fchem-claim/src/permission/mod.rs - permission (line 39) - compile fail ... ok
+test crates/fchem-claim/src/permission/mod.rs - permission (line 44) - compile fail ... ok
+test crates/fchem-claim/src/permission/mod.rs - permission (line 51) - compile fail ... ok
+test crates/fchem-claim/src/permission/mod.rs - permission (line 62) - compile fail ... ok
+test crates/fchem-claim/src/permission/mod.rs - permission (line 68) - compile fail ... ok
+test crates/fchem-claim/src/permission/mod.rs - permission (line 84) - compile fail ... ok
+test crates/fchem-claim/src/permission/mod.rs - permission (line 89) - compile fail ... ok
+test crates/fchem-claim/src/slot/conversion_table.rs - slot::conversion_table (line 10) - compile fail ... ok
+test crates/fchem-claim/src/slot/mod.rs - slot (line 9) - compile fail ... ok
+test crates/fchem-claim/src/slot/semantics.rs - slot::semantics (line 13) - compile fail ... ok
+test crates/fchem-claim/src/slot/verdict.rs - slot::verdict (line 8) - compile fail ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.04s
+
+all doctests ran in 1.70s; merged doctests compilation took 0.65s

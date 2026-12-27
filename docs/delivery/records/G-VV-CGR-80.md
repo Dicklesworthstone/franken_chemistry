@@ -1,6 +1,6 @@
 # G-VV-CGR-80 — Gate Kinds and Operating-Characteristic Envelopes (BD-505.01–BD-505.07)
 
-- **Outcome:** `PASS`
+- **Outcome:** `Historical(2026-12-10)`
 - **Method:** `measured`
 - **Value:** `honest=9/500<=11 PASS (P=0.994792); planted=19/500>11 DETECTED (P=0.998856); PD-185b refused; rule-7 1-seed refused; PD-185 DEFERRED (CG5-05/BD-153)`
 - **Artefact:** `docs/delivery/BD-505/gate_evidence.json`
@@ -16,3 +16,5 @@
 - `PD-185` (`G-VV-CG5-05` multi-seed trapped sampler) is **DEFERRED** to `BD-153` (`2026-12-10`, M2/M3; `CG5-05` not live in M1 per §48.14), never `PASS`.
 - Hand-offs recorded: `G-VV-CG2-61` pilot sampler arms (`BD-402`), §10.3 betting monitor (`BD-159`), M1 gate activation (`BD-136`), and `fchem-ledger` ingestion (`BD-142`, per §50.0 / `D1P-025`).
 - Stale copy check verified (`stage = "gate-record-stale"`): a copy of `gate_evidence.json` checked against another candidate revision reads `PENDING`, never `PASS`.
+- The gate passed at its own commit above. The record is dated and is not restamped as `PASS` at the M0 candidate, where no M0 row needs it.
+  Its test `cgr_80_e2e_bernoulli_500_seeds_honest_planted_and_near_null` also passes there (`docs/delivery/BD-075/logs/vv.txt`).

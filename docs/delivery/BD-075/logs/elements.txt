@@ -1,0 +1,232 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling fchem-elements v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-elements)
+    Finished `test` profile [unoptimized] target(s) in 17.27s
+     Running unittests src/lib.rs (target/debug/build/fchem-elements/e54a7112d3b82e59/out/fchem_elements-e54a7112d3b82e59)
+
+running 7 tests
+test exact::tests::boundary_arithmetic_cancels_before_multiplication ... ok
+test exact::tests::exact_decimal_and_ratio_encoding ... ok
+test exact::tests::interval_bounds_are_exact_for_all_signs ... ok
+test exact::tests::comparison_is_exact_at_i128_limits ... ok
+test tests::all_symbols_are_unique_and_round_trip ... ok
+test tests::names_cannot_silently_be_repaired_or_used_as_elements ... ok
+test exact::tests::small_arithmetic_matches_integer_reference ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/bound_rule.rs (target/debug/build/fchem-elements/bd6912811ad27481/out/bound_rule-bd6912811ad27481)
+
+running 6 tests
+test rule_1_a_deterministic_biased_operation_gains_no_authority_from_cross_isa_replay ... ok
+test rule_2_a_statistical_non_bitwise_estimator_is_declared_and_stays_estimated ... ok
+test rule_4_mixed_replay_scopes_are_refused_until_the_coupling_design_lands ... ok
+test rule_3_pd_483_an_interval_operation_declared_exact_value_is_refused ... ok
+test rule_5_refuses_every_unsound_provenance_and_passes_verified_interval_over_its_domain ... ok
+test the_rule_5_verdict_depends_only_on_the_weakest_step ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/cg3_04.rs (target/debug/build/fchem-elements/0fafb9e0defe0262/out/cg3_04-0fafb9e0defe0262)
+
+running 3 tests
+test cg3_04_honest_si_and_gram_inputs_agree_through_runtime_paths ... ok
+test cg3_04_planted_gram_kilogram_mislabel_is_detected ... ok
+test fw60_02d_cg3_04_null_variants_over_seeded_formulas ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/codec.rs (target/debug/build/fchem-elements/2c004f9e6b7f2a8e/out/codec-2c004f9e6b7f2a8e)
+
+running 7 tests
+test document_hash_preserves_the_source_bytes ... ok
+test framing_rules_hold_byte_for_byte ... ok
+test full_32_byte_ids_round_trip_and_cgx_04_short_prefix_cannot_be_a_key ... ok
+test id_forms_match_their_patterns_and_refuse_truncation ... ok
+test arbitrary_bytes_never_panic_the_decoder ... ok
+test strict_decoding_refuses_non_canonical_bytes ... ok
+test property_round_trip_order_independence_and_field_sensitivity ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.20s
+
+     Running tests/codec_versions.rs (target/debug/build/fchem-elements/445ac27798765079/out/codec_versions-445ac27798765079)
+
+running 3 tests
+test a_decoder_that_silently_migrates_the_record_is_rejected ... ok
+test fixed_version_and_historical_bytes_and_ids_are_unchanged ... ok
+test unsupported_kinds_versions_and_noncanonical_tags_refuse ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/contract_readback.rs (target/debug/build/fchem-elements/7eaf6529facf7f8e/out/contract_readback-7eaf6529facf7f8e)
+
+running 2 tests
+test contract_conformance_rows_name_existing_tests ... ok
+test planted_missing_row_and_missing_test_fail_the_read_back ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/e2e_j0_network_properties.rs (target/debug/build/fchem-elements/d4bce770db6dd16b/out/e2e_j0_network_properties-d4bce770db6dd16b)
+
+running 2 tests
+test a_row_missing_a_property_fails_naming_the_operation ... ok
+test j0_network_stoichiometry_events_carry_each_operation_five_property_row ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/e2e_j0_network_stoichiometry.rs (target/debug/build/fchem-elements/c3b6c183a56bb551/out/e2e_j0_network_stoichiometry-c3b6c183a56bb551)
+
+running 1 test
+test j0_network_stoichiometry_logs_each_ingredient_molar_mass_interval ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/enclosure_soundness.rs (target/debug/build/fchem-elements/80882a541f45113d/out/enclosure_soundness-80882a541f45113d)
+
+running 4 tests
+test fs_ivl_operations_enclose_the_double_double_reference_in_every_domain_class ... ok
+test rational_and_interval_enclosures_contain_double_double_reference_across_i128_range ... ok
+test the_checker_catches_a_rounded_but_not_outward_enclosure ... ok
+test element_operations_enclose_the_double_double_reference_in_every_domain_class ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+
+     Running tests/isotope.rs (target/debug/build/fchem-elements/ec75e7010d8ddbaa/out/isotope-ec75e7010d8ddbaa)
+
+running 5 tests
+test an_isotope_without_a_row_refuses_unknown_element ... ok
+test ordinary_and_deuterated_formulas_give_distinct_claims_each_enclosing_its_point_value ... ok
+test planted_nuclide_table_defects_refuse_the_whole_table ... ok
+test the_nuclide_table_loads_sourced_and_consistent_with_the_atomic_weight_pack ... ok
+test relabelling_any_atom_with_an_isotope_changes_the_claim ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/model_input_enclosures.rs (target/debug/build/fchem-elements/3388dd16b8ac55c5/out/model_input_enclosures-3388dd16b8ac55c5)
+
+running 4 tests
+test contact_and_transport_keep_the_outward_bracket_and_decay_domain ... ok
+test full_i128_range_remains_finite_and_zero_remains_exact ... ok
+test interval_endpoints_survive_without_midpoint_selection ... ok
+test model_input_bounds_contain_exact_signed_rationals ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/molar_mass.rs (target/debug/build/fchem-elements/74410b18f76edc82/out/molar_mass-74410b18f76edc82)
+
+running 6 tests
+test molar_mass_is_relative_mass_times_the_pinned_molar_mass_constant ... ok
+test fixed_count_vectors_match_hand_sums ... ok
+test planted_midpoint_molar_mass_is_caught_by_the_enclosure_property ... ok
+test refusals_are_typed ... ok
+test water_bounds_equal_the_outward_rounded_sum_of_the_table_bounds ... ok
+test property_interval_molar_mass_encloses_every_point_value ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/mutation_kills.rs (target/debug/build/fchem-elements/e88b2ce7cc868b35/out/mutation_kills-e88b2ce7cc868b35)
+
+running 17 tests
+test comparisons_of_large_fractions_whose_high_bits_cancel_under_xor ... ok
+test codec_nested_canonical_bool_count_and_rational_boundaries_are_pinned ... ok
+test enclosure_containment_is_closed_at_the_exact_ends_and_false_outside ... ok
+test exact_f64_conversion_at_its_shift_and_overflow_boundaries ... ok
+test id_kind_length_boundary_and_id_trait_impls_are_pinned ... ok
+test enclosure_equality_reads_the_exact_interval_and_both_f64_bounds ... ok
+test nuclide_pack_display_edition_line_numbers_and_planted_defects_are_pinned ... ok
+test isotope_display_labels_zero_counts_and_refusal_names_are_pinned ... ok
+test pack_metadata_is_read_back_by_key ... ok
+test phase_tpd_four_component_chi_indexing_accessors_and_validation_guards ... ok
+test outward_rounding_returns_a_representable_value_whose_neighbours_overflow ... ok
+test properties_estimand_portability_mentions_json_and_decode_whitespace_are_pinned ... ok
+test rational_text_boundaries_and_refusal_reasons ... ok
+test refusal_display_and_domain_id_as_str_are_pinned ... ok
+test the_most_negative_numerator_is_representable ... ok
+test unit_symbols_and_interval_display_are_pinned ... ok
+test planted_pack_value_defects_refuse_and_name_their_line ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/pack_metadata.rs (target/debug/build/fchem-elements/610f8fc5f4eca016/out/pack_metadata-610f8fc5f4eca016)
+
+running 3 tests
+test a_pack_missing_version_hash_or_predicate_refuses_to_load ... ok
+test the_loaded_pack_exposes_version_hash_and_predicate_and_every_claim_carries_them ... ok
+test every_single_byte_mutation_changes_the_hash_and_never_loads_under_the_pin ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.41s
+
+     Running tests/phase_tpd.rs (target/debug/build/fchem-elements/c9b65a5c009083b0/out/phase_tpd-c9b65a5c009083b0)
+
+running 2 tests
+test a_real_trial_phase_proves_the_split_and_a_forged_one_does_not ... ok
+test a_trial_without_the_polymer_or_with_a_trace_of_it_stays_finite ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/predicate.rs (target/debug/build/fchem-elements/caec2fcbfdf275bf/out/predicate-caec2fcbfdf275bf)
+
+running 2 tests
+test the_predicate_admits_normal_material_refuses_modified_material_without_isotope_data ... ok
+test the_ordinary_material_interval_encloses_every_point_value_under_the_table ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/properties.rs (target/debug/build/fchem-elements/12fd9abff95a8b63/out/properties-12fd9abff95a8b63)
+
+running 5 tests
+test contract_cells_read_by_leading_token_and_unknown_values_are_refused ... ok
+test each_property_composes_by_its_own_rule_on_hand_built_pairs ... ok
+test every_value_is_constructible_and_round_trips_through_the_canonical_encoding ... ok
+test the_45_1_mapping_holds_and_a_statistical_operation_without_an_estimand_is_refused ... ok
+test encode_decode_is_the_identity_exhaustively_and_over_seeded_records ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/property_mirror_parity.rs (target/debug/build/fchem-elements/c8ca870eee5a3bd9/out/property_mirror_parity-c8ca870eee5a3bd9)
+
+running 2 tests
+test a_drifted_mirror_is_detected ... ok
+test the_xtask_string_mirrors_equal_the_typed_property_sets ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/replay_scope.rs (target/debug/build/fchem-elements/2b7779cedfddf3be/out/replay_scope-2b7779cedfddf3be)
+
+running 2 tests
+test a_thread_dependent_operation_is_caught ... ok
+test every_operation_repeats_its_bytes_across_runs_and_thread_counts_on_this_host ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.98s
+
+     Running tests/table.rs (target/debug/build/fchem-elements/3bf050f996604dec/out/table-3bf050f996604dec)
+
+running 9 tests
+test an_element_without_a_standard_atomic_weight_refuses_unknown_element ... ok
+test abridged_values_agree_with_every_checked_interval_within_their_rounding ... ok
+test every_weighted_element_loads_with_its_interval_and_provenance_row ... ok
+test isotope_labels_in_the_pack_resolve_and_absent_ones_refuse_unknown_element ... ok
+test planted_pack_defects_refuse_the_whole_pack ... ok
+test planted_value_change_under_the_pinned_digest_refuses ... ok
+test published_intervals_stay_intervals_and_uncertainty_values_become_their_interval ... ok
+test source_tier_digest_and_edition_are_readable_from_the_pack_metadata ... ok
+test planted_unprovenanced_element_refuses_the_pack_naming_the_element ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests fchem_elements
+
+running 2 tests
+test crates/fchem-elements/src/codec/properties.rs - codec::properties (line 20) ... ok
+test crates/fchem-elements/src/codec/id.rs - codec::id (line 9) ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+
+running 3 tests
+test crates/fchem-elements/src/codec/properties.rs - codec::properties (line 27) - compile fail ... ok
+test crates/fchem-elements/src/codec/id.rs - codec::id (line 19) - compile fail ... ok
+test crates/fchem-elements/src/codec/properties.rs - codec::properties (line 34) - compile fail ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+all doctests ran in 0.60s; merged doctests compilation took 0.45s

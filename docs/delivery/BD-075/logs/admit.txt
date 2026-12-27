@@ -1,0 +1,203 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling fchem-claim v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-claim)
+   Compiling fchem-admit v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-admit)
+    Finished `test` profile [unoptimized] target(s) in 1m 06s
+     Running unittests src/lib.rs (target/debug/build/fchem-admit/b42f3ad04518ea0c/out/fchem_admit-b42f3ad04518ea0c)
+
+running 7 tests
+test admit::checks::tests::either_changed_endpoint_loses_the_second_pass ... ok
+test admit::checks::tests::encode_disjoint_half_matches_and_empty_dependency_search_are_pinned ... ok
+test admit::checks::tests::repeat_code_or_a_copied_table_never_adds_a_pass ... ok
+test verifier::tests::gate_accepts_only_its_own_active_kver_receipt ... ok
+test verifier::tests::matching_binary64_mass_bounds_must_still_cover_both_exact_endpoints ... ok
+test verifier::tests::positive_colour_scan_reads_string_and_tagged_frames ... ok
+test verifier::tests::mint_refuses_an_unsound_bound_and_mints_the_declared_one ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/a1_late_ingest.rs (target/debug/build/fchem-admit/b1c97b1a730fa37a/out/a1_late_ingest-b1c97b1a730fa37a)
+
+running 1 test
+test a1_late_ingested_pre_seal_measurement_is_refused ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/a2_raw_color.rs (target/debug/build/fchem-admit/e8211565413b06e2/out/a2_raw_color-e8211565413b06e2)
+
+running 1 test
+test a2_caller_minted_validated_is_rejected_at_every_boundary ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/cech_conflict.rs (target/debug/build/fchem-admit/bf8cd5d4f642e27f/out/cech_conflict-bf8cd5d4f642e27f)
+
+running 2 tests
+test planted_overlapping_then_disjoint_third_assay_emits_helly_pair_witness ... ok
+test property_1000_random_interval_covers_match_naive_intersection_and_helly_witness ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/contract_readback.rs (target/debug/build/fchem-admit/cc08c15ac5132a71/out/contract_readback-cc08c15ac5132a71)
+
+running 1 test
+test contract_names_existing_tests_codes_and_gates ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/e2e_stoichiometry.rs (target/debug/build/fchem-admit/e4aec293fc11b18e/out/e2e_stoichiometry-e4aec293fc11b18e)
+
+running 1 test
+test j0_network_stoichiometry_is_admitted_verified_through_kver ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/e2e_stoichiometry_isotope.rs (target/debug/build/fchem-admit/cda7c2e9c648b7b8/out/e2e_stoichiometry_isotope-cda7c2e9c648b7b8)
+
+running 1 test
+test j0_network_stoichiometry_prints_table_version_and_predicate_for_every_kver_value ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/farkas_kver.rs (target/debug/build/fchem-admit/30e01d8a76581a9c/out/farkas_kver-30e01d8a76581a9c)
+
+running 1 test
+test independent_farkas_verifier_accepts_honest_and_rejects_all_planted_forgeries ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/g_clm_04_forgeries.rs (target/debug/build/fchem-admit/2e5688464ad7658c/out/g_clm_04_forgeries-2e5688464ad7658c)
+
+running 1 test
+test forgery_arms_refuse_with_their_codes_and_honest_molar_mass_admits ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/g_clm_04_l12.rs (target/debug/build/fchem-admit/790a504b752f9d6e/out/g_clm_04_l12-790a504b752f9d6e)
+
+running 3 tests
+test admission_never_enters_composition_and_the_cross_axis_case_is_recorded ... ok
+test l12_transfer_and_revocation_refuse_at_every_boundary ... ok
+test no_mutation_or_revocation_admits_at_any_boundary ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
+
+     Running tests/g_id_92.rs (target/debug/build/fchem-admit/038e8818128842b4/out/g_id_92-038e8818128842b4)
+
+running 6 tests
+test g_id_92_distinct_claims_planted_shared_claim_fails ... ok
+test g_id_92_isotope_convention_honest_enriched_lot_is_refused ... ok
+test g_id_92_isotope_convention_planted_standard_mass_for_an_enriched_lot_fails ... ok
+test g_id_92_no_batch_value_honest_conditional_renderings_pass ... ok
+test g_id_92_distinct_claims_honest_labelled_butanediol_is_distinct ... ok
+test g_id_92_no_batch_value_planted_renderings_fail ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/gr7_ir2_live_kver.rs (target/debug/build/fchem-admit/2f8561409022b2ce/out/gr7_ir2_live_kver-2f8561409022b2ce)
+
+running 2 tests
+test a_wrong_interval_and_handles_not_in_force_fail_the_comparison ... ok
+test gr7_and_ir2_over_live_handles_give_the_fixture_results ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/handle.rs (target/debug/build/fchem-admit/2482eaec8c7e14ef/out/handle-2482eaec8c7e14ef)
+
+running 4 tests
+test digest_covers_the_named_fields_only ... ok
+test handle_admits_only_its_bound_claim ... ok
+test revocation_and_scope_refuse_with_their_cause ... ok
+test readmission_after_round_trip_matches_and_frames_never_admit ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.87s
+
+     Running tests/independent_checks.rs (target/debug/build/fchem-admit/8505b26b6f22886e/out/independent_checks-8505b26b6f22886e)
+
+running 2 tests
+test unsupported_isotopes_and_other_families_do_not_borrow_agreement ... ok
+test site_formulas_have_two_passes_in_either_unit ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/inv_clm_02.rs (target/debug/build/fchem-admit/aac0978c41b2d5c5/out/inv_clm_02-aac0978c41b2d5c5)
+
+running 1 test
+test exactly_one_verifier_in_the_workspace_and_planted_ones_fail ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.31s
+
+     Running tests/kver.rs (target/debug/build/fchem-admit/c6d6334fe8a13e18/out/kver-c6d6334fe8a13e18)
+
+running 4 tests
+test caller_intervals_models_and_measurements_are_refused ... ok
+test honest_claims_in_all_four_families_admit ... ok
+test pu_semantics_are_exact_at_points_and_an_enclosure_over_ranges ... ok
+test only_the_recomputed_interval_admits ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.37s
+
+     Running tests/kver_receipt.rs (target/debug/build/fchem-admit/933d58df6d3c7c83/out/kver_receipt-933d58df6d3c7c83)
+
+running 4 tests
+test a_kver_index_receipt_keeps_its_oh_nco_input_claims_and_an_unstated_input_gives_no_claim ... ok
+test a_kver_molar_mass_receipt_names_table_version_hash_and_predicate ... ok
+test the_rendering_helper_conditions_every_kver_value ... ok
+test every_kver_receipt_names_the_loaded_pack_for_random_formulas ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.84s
+
+     Running tests/mass_relations.rs (target/debug/build/fchem-admit/8d6b0670b008d035/out/mass_relations-8d6b0670b008d035)
+
+running 2 tests
+test hydrate_expansion_and_element_permutations_preserve_the_mass ... ok
+test exact_round_trip_and_admission_do_not_transfer_between_units ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.27s
+
+     Running tests/mutation_kills.rs (target/debug/build/fchem-admit/d41f834895fcd125/out/mutation_kills-d41f834895fcd125)
+
+running 8 tests
+test cech_conflict_source_tag_and_tie_breaking_indices_are_pinned ... ok
+test claim_digest_kind_tag_quantity_framing_bytes_and_hex_are_pinned ... ok
+test enclosure_strings_unit_tag_recipe_encoding_semantics_and_outward_pair_are_pinned ... ok
+test admit_query_handle_record_policy_refusal_and_check_outcome_are_pinned ... ok
+test farkas_dims_accessors_validation_and_zero_vertex_are_pinned ... ok
+test render_surface_finding_display_and_names_verified_boundaries_are_pinned ... ok
+test evidence_observational_steps_timestamp_ties_and_zero_tpd_boundary_are_pinned ... ok
+test verifier_kver_value_within_bits_and_value_qoi_bounds_are_pinned ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/null_variants.rs (target/debug/build/fchem-admit/6d71d520cf61b98e/out/null_variants-6d71d520cf61b98e)
+
+running 1 test
+test fw60_02e_admit_gates_raise_no_false_alarm_on_formula_spellings ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.60s
+
+     Running tests/phase_tpd_kver.rs (target/debug/build/fchem-admit/70bc240561d8dda4/out/phase_tpd_kver-70bc240561d8dda4)
+
+running 2 tests
+test asymmetric_polymer_solvent_and_ternary_witnesses_and_scope_refusal ... ok
+test symmetric_binary_metastable_binodal_spinodal_and_forged_witness_rejection ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/verifier.rs (target/debug/build/fchem-admit/0d16f283c2186877/out/verifier-0d16f283c2186877)
+
+running 4 tests
+test fingerprint_hashes_the_checked_in_policy_text ... ok
+test fingerprint_mismatch_refuses_and_honest_fingerprint_passes ... ok
+test kobs_and_kpromo_deny_every_request ... ok
+test every_kobs_and_kpromo_request_is_denied ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+   Doc-tests fchem_admit
+
+running 2 tests
+test crates/fchem-admit/src/admit/render.rs - admit::render (line 8) - compile fail ... ok
+test crates/fchem-admit/src/admit/mod.rs - admit (line 11) - compile fail ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+

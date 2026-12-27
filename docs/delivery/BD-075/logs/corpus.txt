@@ -1,0 +1,17 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+    Finished `dev` profile [unoptimized] target(s) in 0.42s
+     Running `.rch-target/debug/xtask check-corpus-licenses --tracked-list tracked.txt --log slot-out-extra/corpus.jsonl`
+PASS check-corpus-licenses (G-DATA-06): live checks pass, findings=0, not live: 
+  [     harness] PASS              cases=44    findings=0    inputs readable; no hard-reject source registered (§33.2)
+  [           1] PASS              cases=32    findings=0    tier matches licence-map.toml on the verbatim string (INV-DATA-08/-09)
+  [           2] PASS              cases=5492  findings=0    no T-QUARANTINE bytes in git or packs, by path and hash; NL-11
+  [           3] PASS              cases=4     findings=0    no T-SHAREALIKE co-packed with T-OPEN; own partition and seal
+  [           4] PASS              cases=0     findings=0    T-FACTS <= 32 claims per source document (per corpus)
+  [           5] PASS              cases=4     findings=0    NL-02 fchem- pack ids; NL-03 nothing under frankensim/data/matdb/
+  [           6] PASS              cases=4     findings=0    citations non-blank; CC-BY attribution reaches derived packs
+  [           7] PASS              cases=5     findings=0    oracle fixtures carry tool, version, input hash, convention vector
+  [           8] PASS              cases=0     findings=0    no corpus marked evidence without its lineage audit (INV-DATA-10)
+  [           9] PASS              cases=5537  findings=0    RightsRecord on every record and artefact; uses within grants (§33.7)
+  [          10] PASS              cases=5537  findings=0    no restricted evidence/ payload reachable from a published artefact
+  [kill-data-05] PASS              cases=5488  findings=0    KILL-DATA-05: no listed GPL/ASL/proprietary artefact in the repo or CI
+  [   ci-record] PASS              cases=1     findings=0    CI record: no GitHub Actions workflow; CI.md triggers (§47.6 rule 1)

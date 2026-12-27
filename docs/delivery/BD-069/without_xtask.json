@@ -1,0 +1,52 @@
+{
+ "commit": "30adb7000d441d10922b702347518be064d109d1",
+ "command": "cargo test --workspace --exclude xtask --no-run --locked",
+ "warm_exit": 0,
+ "build_jobs": 4,
+ "runs": {
+  "crates/fchem-elements/src/lib.rs": [
+   {
+    "wall_ms": 22753,
+    "exit": 0
+   },
+   {
+    "wall_ms": 23218,
+    "exit": 0
+   },
+   {
+    "wall_ms": 22777,
+    "exit": 0
+   },
+   {
+    "wall_ms": 21848,
+    "exit": 0
+   },
+   {
+    "wall_ms": 22403,
+    "exit": 0
+   }
+  ],
+  "crates/fchem-specimen/src/lib.rs": [
+   {
+    "wall_ms": 24480,
+    "exit": 0
+   },
+   {
+    "wall_ms": 14073,
+    "exit": 0
+   },
+   {
+    "wall_ms": 13208,
+    "exit": 0
+   },
+   {
+    "wall_ms": 12867,
+    "exit": 0
+   },
+   {
+    "wall_ms": 14159,
+    "exit": 0
+   }
+  ]
+ }
+}

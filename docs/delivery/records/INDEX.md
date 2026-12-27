@@ -31,3 +31,4 @@ Verified by `python3 docs/delivery/records/verify_index.py --commit <SHA40>` (5/
 | `BD-063-M0-29-GATES` | `docs/delivery/records/BD-063-M0-29-GATES.md` | `b3:8d5d0ba344ce8a3758b2b17c97f122dabd9ba56c9a0fe541bae8faaa6e3c6ddc` | `30adb7000d441d10922b702347518be064d109d1` | `PASS` |
 | `BD-069-BUILD-TIME` | `docs/delivery/records/BD-069-BUILD-TIME.md` | `b3:980623c2f1b137a45d261b72499e62e0866f5221b44862367cf40c28af148e58` | `30adb7000d441d10922b702347518be064d109d1` | `PASS` |
 | `BD-192-WEEK2-DRAG` | `docs/delivery/records/BD-192-WEEK2-DRAG.md` | `b3:9faa367231341d3c564d08cf2cca1d2b97c10f50c169062d7258f859d8f7af93` | `6d029021c4901d9a26ac8a67d93860405972db92` | `Historical(Week-2)` |
+| `G-VV-CGR-80` | `docs/delivery/records/G-VV-CGR-80.md` | `b3:1f30abb3e08088f23859f9f312a0cb268084ecbce3a749def31f605edc2899e0` | `2d233820e272bbf629974b516e28899a4fef89a1` | `Historical(2026-12-10)` |

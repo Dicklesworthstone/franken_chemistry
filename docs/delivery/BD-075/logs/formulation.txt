@@ -1,0 +1,515 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling fchem-formulation v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-formulation)
+    Finished `test` profile [unoptimized] target(s) in 1m 28s
+     Running unittests src/lib.rs (target/debug/build/fchem-formulation/0ae9b63e98bcfa2f/out/fchem_formulation-0ae9b63e98bcfa2f)
+
+running 2 tests
+test formulation::polymer_tests::parse_canonical_molecule_smiles_accepts_valid_and_refuses_malformed ... ok
+test formulation::polymer_tests::parse_linear_flory_schulz_polymer_accepts_valid_and_refuses_invalid_with_canonical_codes ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bound_pu_sites.rs (target/debug/build/fchem-formulation/6995bec4cc986a64/out/bound_pu_sites-6995bec4cc986a64)
+
+running 7 tests
+test excluded_acid_is_reported_without_erasing_the_same_slots_hydroxyl_demand ... ok
+test disjoint_sites_sum_under_one_physical_slot_and_keep_their_sources ... ok
+test existing_single_channel_labels_balances_and_receipts_are_unchanged ... ok
+test generated_looking_and_maximum_length_slot_names_stay_distinct ... ok
+test reactive_capsule_sites_cannot_hide_behind_qualified_kernel_labels ... ok
+test total_active_h_and_inactive_overlaps_refuse_for_every_site_family ... ok
+test maximum_physical_recipe_accepts_two_sites_per_slot_but_raw_kernel_keeps_its_cap ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/cg3_11_paths.rs (target/debug/build/fchem-formulation/c0e31e5d612b46e8/out/cg3_11_paths-c0e31e5d612b46e8)
+
+running 2 tests
+test cg3_11_planted_wrong_conversions_disagree_with_the_mass_path ... ok
+test cg3_11_honest_every_conversion_path_gives_one_composition_and_index ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/constrained_ranges.rs (target/debug/build/fchem-formulation/0ae6009ade89c4f6/out/constrained_ranges-0ae6009ade89c4f6)
+
+running 6 tests
+test a_subdivision_covers_the_interior_maximum_of_x_times_one_minus_x ... ok
+test a_subdivision_covers_the_interior_maximum_of_g_times_r ... ok
+test constraints_count_towards_positive_totals_and_masses ... ok
+test a_total_that_can_vanish_is_always_refused ... ok
+test the_linear_program_matches_every_vertex_of_random_supports ... ok
+test splitting_never_excludes_a_supported_realization ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 42.69s
+
+     Running tests/contract_readback.rs (target/debug/build/fchem-formulation/af35abdf94d5513e/out/contract_readback-af35abdf94d5513e)
+
+running 3 tests
+test contract_lists_the_ten_template_headings_and_the_module_families ... ok
+test contract_rows_name_existing_tests_and_every_gate_test_is_named ... ok
+test contract_planted_rows_and_names_fail_the_read_back ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/design.rs (target/debug/build/fchem-formulation/d2969bad423eda53/out/design-d2969bad423eda53)
+
+running 5 tests
+test candidate_design_has_no_architecture_at_m0_and_ids_are_independent ... ok
+test a_candidate_carrying_an_architecture_is_refused_at_m0 ... ok
+test malformed_route_steps_refuse ... ok
+test process_route_id_changes_on_every_hashed_field ... ok
+test the_plan_routes_parse_into_typed_operations ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/dsc_trace.rs (target/debug/build/fchem-formulation/4335252e685f8793/out/dsc_trace-4335252e685f8793)
+
+running 6 tests
+test absent_or_incompatible_tail_cannot_be_reported_as_a_full_transition ... ok
+test a_negative_window_is_summed_before_applying_the_common_gain ... ok
+test inserting_interpolated_samples_preserves_the_branch_integral ... ok
+test oriented_signal_window_and_response_tail_have_distinct_budgets ... ok
+test terminal_power_uncertainty_reaches_the_tail_separately_from_window_area ... ok
+test paired_melting_scans_cancel_one_specimen_mass_and_gain_and_preserve_above_one ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/e2e_j0_network_index.rs (target/debug/build/fchem-formulation/141c1ddd8618e736/out/e2e_j0_network_index-141c1ddd8618e736)
+
+running 1 test
+test j0_network_stoichiometry_index ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/e2e_realized_foam.rs (target/debug/build/fchem-formulation/784e29275eb8740e/out/e2e_realized_foam-784e29275eb8740e)
+
+running 1 test
+test the_illustrative_foam_logs_its_realized_composition ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/feasibility_farkas.rs (target/debug/build/fchem-formulation/88de84f666947450/out/feasibility_farkas-88de84f666947450)
+
+running 5 tests
+test ja_foam_and_jb_coating_feasible_and_infeasible_with_exact_restoring_changes ... ok
+test multi_conflict_polytope_reports_independent_secondary_conflict_and_caps_pivots ... ok
+test the_card_is_valid_json_for_any_label ... ok
+test the_named_conflict_is_irreducible_on_random_families ... ok
+test barrier_screen_zero_false_exclusions_across_5000_candidates_and_sub_50ns_latency ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.12s
+
+     Running tests/foam_pcm_budget.rs (target/debug/build/fchem-formulation/05baf61126e10705/out/foam_pcm_budget-05baf61126e10705)
+
+running 1 test
+test bound_pu_foam_realized_composition_and_dsc_latent_budget_work_end_to_end ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/formulation.rs (target/debug/build/fchem-formulation/25e3da6fb51c64a9/out/formulation-25e3da6fb51c64a9)
+
+running 21 tests
+test absent_water_is_refused_instead_of_silently_using_dry_recipe ... ok
+test acid_counting_is_explicit_and_reported ... ok
+test coating_nominal_matches_independent_exact_oracle ... ok
+test convention_identity_is_full_and_explicitly_unadmitted ... ok
+test coating_datasheet_endpoints_are_exact_and_enclose_nominal ... ok
+test duplicates_and_excessive_slots_refuse ... ok
+test duplicate_labels_across_equivalent_channels_refuse ... ok
+test foam_datasheet_endpoints_are_exact_and_enclose_nominal ... ok
+test foam_nominal_counts_two_water_equivalents_and_deoa_nh ... ok
+test fw59_simplex_dump_amounts_and_rust_fractions ... ignored, fc-bd-001-f20lj dump: run with --ignored --nocapture, then formal/match_vs_rust.py
+test mass_basis_is_explicit_and_recovers_pure_and_zero_endpoints ... ok
+test measured_moisture_bounds_and_source_survive_the_full_trace ... ok
+test exact_simplex_rejects_nonclosure_and_negative_amounts ... ok
+test pphp_is_not_a_simplex_and_retains_its_reference_basis ... ok
+test semantic_domains_refuse_invalid_or_division_by_zero_inputs ... ok
+test separately_declared_functional_site_contributions_are_allowed ... ok
+test slot_order_does_not_change_any_balance_or_receipt ... ok
+test source_is_required_for_noncommand_inputs ... ok
+test splitting_a_declared_polyol_preserves_equivalents_and_dose ... ok
+test zero_active_h_is_not_a_defined_dosage_problem ... ok
+test overflow_is_typed_and_never_wrapped ... ok
+
+test result: ok. 20 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/g_data_15.rs (target/debug/build/fchem-formulation/8301fefd34f3dd14/out/g_data_15-8301fefd34f3dd14)
+
+running 4 tests
+test section_31_5_reproduces_bit_identically ... ok
+test the_fixture_spec_hashes_are_the_datasheet_hashes ... ok
+test section_31_6_reproduces_bit_identically ... ok
+test the_three_planted_recipes_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/g_data_90.rs (target/debug/build/fchem-formulation/2a7a24e133de1e22/out/g_data_90-2a7a24e133de1e22)
+
+running 5 tests
+test arm_a_a_reading_written_over_the_command_is_refused ... ok
+test arm_a_a_shared_scale_cancels_and_per_ingredient_noise_does_not ... ok
+test arm_b_pd_440_a_vertex_only_solver_is_refused_on_a_curved_share ... ok
+test arm_c_a_finite_fraction_over_a_vanishing_total_is_caught ... ok
+test arm_a_joint_realizations_close_and_independent_marginals_are_refused ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+
+     Running tests/gates.rs (target/debug/build/fchem-formulation/ecde2c0a36bd8487/out/gates-ecde2c0a36bd8487)
+
+running 4 tests
+test pd_09_f64_mass_fractions_are_refused ... ok
+test pd_31_same_identity_slots_merge ... ok
+test overflow_is_refused_and_large_recipes_within_headroom_pass ... ok
+test pd_542_negative_amounts_are_refused_never_clipped ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/ingredient.rs (target/debug/build/fchem-formulation/b623a8a7cb61e126/out/ingredient-b623a8a7cb61e126)
+
+running 11 tests
+test a_new_datasheet_revision_is_a_new_ingredient ... ok
+test an_ensemble_member_is_an_unverified_composition ... ok
+test blank_labels_refuse_missing_axis ... ok
+test an_opaque_grade_is_first_class_but_refuses_composition_dependent_operations ... ok
+test card_groups_are_exact_equivalents_per_kilogram ... ok
+test capsule_bounds_and_nesting_are_checked ... ok
+test forged_ingredient_encodings_refuse ... ok
+test ingredient_ref_codec_round_trips_every_case ... ok
+test licence_tiers_keep_their_tags_and_names ... ok
+test the_matrix_role_is_appended_and_a_capsule_matrix_composite_closes ... ok
+test ingredient_ids_distinguish_every_case_and_hashed_field ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/joint_realization.rs (target/debug/build/fchem-formulation/3b162282f0bc9354/out/joint_realization-3b162282f0bc9354)
+
+running 13 tests
+test a_law_needs_a_receipt_that_fits_its_support ... ok
+test a_corner_the_constraints_forbid_is_never_called_attained ... ok
+test a_record_too_large_to_read_back_is_refused_when_bound ... ok
+test a_weighed_feed_has_the_same_exact_bounds_as_its_own_analysis ... ok
+test an_affine_share_too_fine_for_its_corners_falls_back_to_intervals ... ok
+test an_inequality_limits_the_variance_of_its_sum ... ok
+test foam_bounds_equal_the_analytic_ones ... ok
+test random_batches_never_change_the_command_and_every_realization_closes ... ok
+test running_out_of_digits_gives_wider_bounds_that_say_so ... ok
+test section_31_6_is_reproduced_on_its_own_support ... ok
+test the_command_is_never_accepted_as_its_own_weighing ... ok
+test unaccounted_matter_negative_masses_and_empty_totals_are_refused ... ok
+test a_record_reads_back_whole_and_edited_bounds_are_refused ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 42.83s
+
+     Running tests/joint_sample.rs (target/debug/build/fchem-formulation/cde922988502940e/out/joint_sample-cde922988502940e)
+
+running 9 tests
+test feed_replay_preserves_absence_and_recomputes_normalization_and_empirical_means ... ok
+test finished_law_preserves_pairing_and_normalizes_before_weighting ... ok
+test finished_observations_require_all_and_only_the_same_labels_and_batch ... ok
+test finished_replay_matches_the_counted_feed_and_checkpoint_before_joining_readings ... ok
+test finite_means_use_a_fresh_denominator_per_batch_and_leave_the_support_alone ... ok
+test observation_limit_is_independent_of_total_multiplicity ... ok
+test reject_an_entire_bad_receipt_before_producing_a_law ... ok
+test replay_rejects_mixed_batches_bad_frames_and_forged_counts ... ok
+test changing_complete_balance_selections_keeps_command_identity_and_closure ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.71s
+
+     Running tests/kinds.rs (target/debug/build/fchem-formulation/ca371d966b78ae13/out/kinds-ca371d966b78ae13)
+
+running 11 tests
+test acid_nco_and_equivalent_weight_conversions ... ok
+test a_nominal_is_labelled_and_never_a_midpoint ... ok
+test conventional_o_and_k_lie_outside_the_pinned_pack_intervals ... ok
+test ew_oh_and_eq_oh_keep_the_datasheet_range ... ok
+test index_and_achieved_index_reproduce_the_committed_coating_dose ... ok
+test mix_ratio_by_volume_needs_both_densities_at_one_temperature ... ok
+test functionality_comes_from_the_polymer_artefacts_only ... ok
+test pphp_phr_ppm_and_solids_are_exact_ratios_with_receipts ... ok
+test pcm_loading_on_the_feed_basis_and_core_loading ... ok
+test units_keep_their_sr0_spellings ... ok
+test pu_conv_1_constants_are_exact_derivations_from_the_conventional_weights ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/null_variants.rs (target/debug/build/fchem-formulation/c859a4c9348d8a49/out/null_variants-c859a4c9348d8a49)
+
+running 3 tests
+test g_data_15_equivalence::fw60_08_g_data_15_null_variants_and_planted_controls ... ok
+test g_data_15_equivalence::fw60_08_unit_independent_reference_and_hand_calculated_subset ... ok
+test fw60_02d_formulation_gates_raise_no_false_alarm_on_null_variants ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.84s
+
+     Running tests/partial_retention_replay.rs (target/debug/build/fchem-formulation/d9fd8345840a99b2/out/partial_retention_replay-d9fd8345840a99b2)
+
+running 4 tests
+test cli::weighed::command::tests::mismatched_verdict_is_refused_before_serialization ... ok
+test counted_articles_average_retained_shares_and_replay_all_retention_premises ... ok
+test malformed_or_inconsistent_retention_refuses_before_any_report ... ok
+test source_document_drives_partial_loss_and_preserves_the_recipe ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/pcm_joint.rs (target/debug/build/fchem-formulation/e9c4a4a64c050fd6/out/pcm_joint-e9c4a4a64c050fd6)
+
+running 9 tests
+test anticorrelated_core_and_heat_have_an_exact_interior_maximum ... ok
+test common_mass_scale_cancels_in_specific_capacity ... ok
+test invalid_support_and_unbounded_work_refuse_without_changing_the_parent ... ok
+test quadratic_certificate_covers_plan_interior_maxima_and_monotone_limits ... ok
+test nonlinear_mass_normalization_is_enclosed_and_every_joint_article_closes ... ok
+test reversing_and_splitting_preserve_the_declared_support ... ok
+test varying_basis_can_certify_both_extrema_without_grid_work ... ok
+test zero_heat_has_zero_capacity_without_a_normalization_singularity ... ok
+test varying_basis_bounds_hold_on_the_entire_segment ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/properties.rs (target/debug/build/fchem-formulation/1cde982c2f2e405a/out/properties-1cde982c2f2e405a)
+
+running 5 tests
+test cg0_03_negative_amounts_are_refused_never_clipped ... ok
+test cg0_04_every_derived_basis_sums_to_exactly_one ... ok
+test cg3_07_pure_endpoint_zero_component_and_same_identity_split ... ok
+test inv_data_04_and_15_intervals_contain_endpoints_and_nominal_with_receipts ... ok
+test formulation_id_and_index_are_invariant_under_slot_order ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.94s
+
+     Running tests/pu_cli.rs (target/debug/build/fchem-formulation/7d4c8ae4d1e99cc1/out/pu_cli-7d4c8ae4d1e99cc1)
+
+running 10 tests
+test arbitrary_names_are_json_escaped_without_extra_lines ... ok
+test arguments_are_bounded_before_processing ... ok
+test coating_cli_returns_one_json_line_with_exact_units_and_full_provenance ... ok
+test duplicate_singletons_and_unknown_flags_refuse ... ok
+test duplicate_slot_across_oh_and_equivalent_channels_refuses ... ok
+test every_required_singleton_must_be_present ... ok
+test exact_fraction_equivalent_argument_reproduces_foam_oracle ... ok
+test full_datasheet_ranges_survive_the_cli ... ok
+test malformed_or_semantically_invalid_numeric_inputs_refuse ... ok
+test help_and_explicit_dry_declaration_have_defined_outcomes ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/realized_support.rs (target/debug/build/fchem-formulation/9d0c136e6a06a71a/out/realized_support-9d0c136e6a06a71a)
+
+running 3 tests
+test final_mass_must_be_strictly_positive_on_the_closed_support ... ok
+test shared_scale_cancels_but_offset_changes_unequal_dispenses ... ok
+test reaction_and_article_close_on_the_same_ten_thousand_rational_points ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.17s
+
+     Running tests/recipe.rs (target/debug/build/fchem-formulation/f86ef619dc839be4/out/recipe-f86ef619dc839be4)
+
+running 14 tests
+test equivalent_weight_nominal_doses_once_and_keeps_both_index_endpoints ... ok
+test declared_totals_must_match_and_are_never_normalized ... ok
+test equivalent_weight_requires_a_labelled_in_range_nominal_for_the_index ... ok
+test existing_recipe_ids_still_match_their_weighings ... ok
+test explicit_tables_cannot_reopen_inline_tables ... ok
+test formulation_content_round_trips_through_the_codec ... ok
+test header_and_value_share_one_nesting_limit ... ok
+test the_coating_fixture_compiles_to_exact_commanded_bases ... ok
+test the_compiled_pu_inputs_recompile_to_the_reported_balances ... ok
+test formulation_id_ignores_batch_size_entry_basis_and_route ... ok
+test the_foam_fixture_compiles_on_a_pphp_entry_basis ... ok
+test the_toml_subset_reader_is_strict ... ok
+test the_strict_reader_refuses_and_never_repairs ... ok
+test water_must_be_declared_and_counted ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/recipe_bound_pu.rs (target/debug/build/fchem-formulation/373df64a6e23ad52/out/recipe_bound_pu-373df64a6e23ad52)
+
+running 11 tests
+test additional_moisture_is_in_physical_grams_and_does_not_rewrite_the_nominal_dose ... ok
+test binding_runs_the_same_card_identity_and_role_validation_as_the_strict_compiler ... ok
+test every_positive_unassayed_slot_needs_an_explicit_nonoverlapping_exclusion ... ok
+test gram_recipe_resolves_its_exact_batch_and_retains_candidate_cards_and_ranges ... ok
+test a_validated_64_slot_recipe_can_use_disjoint_sites_without_opening_the_raw_kernel_limit ... ok
+test invalid_or_conflicting_batch_totals_and_missing_target_refuse ... ok
+test one_card_keeps_disjoint_oh_and_acid_sources_and_physical_slot_accounting ... ok
+test mass_fraction_input_is_scaled_to_the_explicit_batch_not_the_one_gram_reference ... ok
+test pphp_requires_a_physical_batch_and_scaling_preserves_commands_identity_and_index ... ok
+test positive_unsupported_chemistry_is_refused_even_if_the_slot_is_excluded ... ok
+test the_original_recipe_flows_into_gas_composition_and_a_separate_identified_dsc_card ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/recipe_cli.rs (target/debug/build/fchem-formulation/2d6768efc502f852/out/recipe_cli-2d6768efc502f852)
+
+running 33 tests
+test coating_report_keeps_exact_command_ranges_and_achieved_index_separate ... ok
+test cli::weighed::command::tests::mismatched_verdict_is_refused_before_serialization ... ok
+test commanded_ratio_has_exactly_one_denominator ... ok
+test core_and_shell_cannot_drop_provenance_from_a_non_grade_identity ... ok
+test foam_report_preserves_pphp_reference_capsule_inputs_and_molecular_identity ... ok
+test file_and_stdin_use_the_same_compiler_and_document_identity ... ok
+test help_and_bad_arguments_never_read_stdin ... ok
+test invalid_utf8_and_read_errors_return_single_line_typed_refusals ... ok
+test identities_and_recipe_bases_come_from_the_compiled_document ... ok
+test missing_file_and_user_labels_are_escaped_without_corrupting_json_lines ... ok
+test no_target_index_is_an_identity_report_not_a_fabricated_balance ... ok
+test oversized_stream_reads_no_more_than_one_byte_past_the_limit ... ok
+test point::feed_only_keeps_one_selection_separate_from_the_full_projections ... ok
+test point::incomplete_duplicate_or_unsupported_selections_refuse_without_partial_results ... ok
+test point::invalid_command_flags_are_rejected_before_input_is_read ... ok
+test point::counted_sample_preserves_each_full_report_and_fails_atomically ... ok
+test point::one_milligram_shift_is_jointly_impossible_despite_six_individually_possible_masses ... ok
+test point::replay::invalid_point_neither_creates_a_file_nor_reads_ambiguous_stdin ... ok
+test point::replay::point_and_counted_replays_have_distinct_contracts ... ok
+test point::replay::rejection_does_not_publish_a_partial_sample_or_consume_ambiguous_input ... ok
+test point::replay::saved_counts_recompute_both_checkpoints_and_allow_fresh_checks ... ok
+test point::replay::single_replay_preserves_feed_article_and_partial_retention_without_counts ... ok
+test point::selected_balance_reconciles_all_six_weighings_and_the_whole_article ... ok
+test point::selected_foam_balance_explains_a_retention_requirement_without_claiming_conversion ... ok
+test point::the_shared_command_witness_does_not_replace_the_selected_balance_point ... ok
+test point::water_co2_check_keeps_the_joint_minimum_and_each_selection_separate ... ok
+test point::zero_excess_is_inconclusive_and_partial_records_cannot_answer ... ok
+test recipe_semantic_refusals_survive_the_command_boundary ... ok
+test weighed_command_binds_the_record_and_preserves_common_scale ... ok
+test weighed_command_reconciles_a_whole_article_and_its_retained_components ... ok
+test weighed_command_reports_achieved_pu_index_only_with_batch_chemistry ... ok
+test weighed_pcm_record_reports_scan_specific_capacity_on_the_finished_article ... ok
+test point::joint_weighings_change_the_balance_but_preserve_the_command ... ok
+
+test result: ok. 33 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.85s
+
+     Running tests/recipe_integrity.rs (target/debug/build/fchem-formulation/58df19ef8ae189b9/out/recipe_integrity-58df19ef8ae189b9)
+
+running 11 tests
+test another_ingredients_datasheet_cannot_be_used_under_the_recipe_identity ... ok
+test card_roles_must_include_the_slots_role_but_may_include_additional_roles ... ok
+test counterfactual_inherits_mass_fraction_pphp_and_declared_total_refusals ... ok
+test explicit_nonwater_and_labelled_water_refuse_in_both_balance_paths ... ok
+test file_compiler_preserves_distinct_nominals_and_joint_site_ranges ... ok
+test hydroxyl_and_acid_sites_share_a_slot_without_double_counting ... ok
+test malformed_counterfactuals_refuse_before_reading_incomplete_amount_maps ... ok
+test ordinary_water_is_accepted_and_opaque_water_retains_its_composition_assumption ... ok
+test maximum_length_slot_names_keep_bounded_distinct_site_labels ... ok
+test site_labels_cannot_collide_with_slot_names_and_permutations_keep_the_result ... ok
+test total_equivalent_weight_cannot_overlap_with_specific_site_capacities ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/route_flow.rs (target/debug/build/fchem-formulation/8e9fed5584da2a9b/out/route_flow-8e9fed5584da2a9b)
+
+running 8 tests
+test branch_fractions_input_binding_and_step_order_are_hashed ... ok
+test declaration_tokens_keep_the_original_annex_domain_and_byte_framing ... ok
+test decoding_rechecks_flow_and_never_silently_upgrades_a_route ... ok
+test detailed_commands_round_trip_and_each_setpoint_changes_candidate_identity ... ok
+test compiling_a_candidate_requires_the_complete_declared_recipe_binding ... ok
+test environment_knots_keep_endpoint_commands_and_reject_invalid_axes ... ok
+test unknown_consumed_reused_duplicate_and_unclosed_streams_refuse ... ok
+test legacy_route_bytes_and_ids_are_preserved_without_inventing_streams ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/shared_balance.rs (target/debug/build/fchem-formulation/eb46a68d1f757985/out/shared_balance-eb46a68d1f757985)
+
+running 5 tests
+test a_private_error_for_one_slot_does_not_close ... ok
+test a_total_too_fine_for_the_arithmetic_is_refused ... ok
+test readings_never_change_the_programmed_masses ... ok
+test the_law_carries_one_source_per_balance ... ok
+test a_common_scale_leaves_every_fraction_alone_and_an_offset_does_not ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.17s
+
+     Running tests/unit_slips.rs (target/debug/build/fchem-formulation/8756b8b8e30a6792/out/unit_slips-8756b8b8e30a6792)
+
+running 9 tests
+test a_percentage_is_not_a_balance_scale ... ok
+test a_percentage_is_not_a_calorimeter_gain ... ok
+test both_ends_of_a_ramp_and_every_knot_are_in_kelvin ... ok
+test a_recipe_file_with_celsius_in_its_route_has_no_route_id ... ok
+test celsius_is_not_the_kelvin_of_a_route_step ... ok
+test celsius_is_not_the_kelvin_of_a_rest ... ok
+test grams_are_not_milligrams_of_sample ... ok
+test the_records_as_written_are_accepted ... ok
+test no_core_stores_more_than_three_kilojoules_per_gram ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/weighed_feed.rs (target/debug/build/fchem-formulation/d735b19688a459a3/out/weighed_feed-d735b19688a459a3)
+
+running 17 tests
+test article_binding_refuses_inconsistent_whole_batch_accounting ... ok
+test command::an_interior_calibration_can_be_the_only_witness ... ok
+test article_loss_and_fractions_share_one_balance_at_both_weighings ... ok
+test command::exhaustion_is_a_typed_error_and_never_an_empty_intersection ... ok
+test command::fw59_04_dump_records_and_rust_verdicts ... ignored, FW-59.04 dump: run with --ignored --nocapture, then formal/match_vs_rust.py
+test command::hand_built_certificates_for_the_three_kinds_of_conflict ... ok
+test command::matching_total_and_each_projection_can_hide_parallel_contradictions ... ok
+test command::seeded_scale_extrema_and_exact_witnesses_preserve_the_command ... ok
+test command::zero_indication_fixes_the_offset_and_can_leave_an_interval_of_scales ... ok
+test mismatched_records_and_nonphysical_supports_refuse ... ok
+test proportional_gram_commands_cannot_share_a_weighing_record ... ok
+test relations::fw_60_05_planted_deciders_break_their_relations ... ok
+test command::every_verdict_carries_evidence_that_a_separate_checker_confirms ... ok
+test relative_commands_are_scaled_separately_and_a_common_scale_cancels ... ok
+test retained_pcm_capacity_uses_its_identified_core_and_one_shared_article_balance ... ok
+test shared_calibration_returns_sharp_bounds_and_feasible_joint_points ... ok
+test relations::fw_60_05_weighing_relations_hold_for_the_engine ... ok
+
+test result: ok. 16 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 44.27s
+
+     Running tests/weighed_groups.rs (target/debug/build/fchem-formulation/87287a50db409ad6/out/weighed_groups-87287a50db409ad6)
+
+running 2 tests
+test a_group_is_never_the_sum_of_unrelated_upper_bounds ... ok
+test all_63_groups_have_attained_extrema_over_64_shared_balance_corners ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/weighed_partial_retention.rs (target/debug/build/fchem-formulation/8d4c9c8d654ca92a/out/weighed_partial_retention-8d4c9c8d654ca92a)
+
+running 8 tests
+test impossible_retention_and_assigned_loss_refuse_the_whole_support ... ok
+test every_projection_matches_independent_joint_corner_oracle ... ok
+test invalid_declarations_and_out_of_support_realizations_refuse ... ok
+test legacy_full_retention_is_unchanged_and_partial_one_is_equivalent ... ok
+test multiple_partial_slots_combine_fractional_weights_for_the_shared_offset ... ok
+test shared_scale_cancels_in_fully_accounted_loss ... ok
+test proportional_mass_units_preserve_fractions_and_formulation_identity ... ok
+test zero_and_one_are_explicit_mass_accounting_premises ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/weighed_pu_index.rs (target/debug/build/fchem-formulation/ede9b4cf83c261d7/out/weighed_pu_index-ede9b4cf83c261d7)
+
+running 9 tests
+test actual_nco_delivered_changes_the_index_and_common_scale_cancels ... ok
+test selecting_an_index_cannot_rewrite_the_original_batch_support ... ok
+test measured_gas_retention_uses_the_delivered_masses_and_clips_only_feasible_extents ... ok
+test shared_offset_assays_and_moisture_have_attained_index_extrema ... ok
+test water_reading_can_switch_inside_its_box_and_residual_is_already_in_the_feed ... ok
+test the_minimum_excess_can_be_strictly_inside_a_calibration_edge ... ok
+test zero_delivered_isocyanate_is_a_valid_zero_index_with_positive_demand ... ok
+test weighed_accounting_preserves_total_equivalent_weight_and_disjoint_acid_policy ... ok
+test zero_demand_or_moisture_that_cannot_fit_the_weighed_batch_refuses ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/weighed_realization.rs (target/debug/build/fchem-formulation/a14e4d361d54c1b5/out/weighed_realization-a14e4d361d54c1b5)
+
+running 1 test
+test a_shared_calibration_and_loss_history_change_the_article_but_never_the_command ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+   Doc-tests fchem_formulation
+
+running 5 tests
+test crates/fchem-formulation/src/basis/joint/law.rs - basis::joint::law::JointLaw (line 44) - compile fail ... ok
+test crates/fchem-formulation/src/basis/joint/law.rs - basis::joint::law::JointLaw (line 35) - compile fail ... ok
+test crates/fchem-formulation/src/basis/weighed/joint.rs - basis::weighed::joint::JointLaw (line 37) - compile fail ... ok
+test crates/fchem-formulation/src/design.rs - design (line 12) - compile fail ... ok
+test crates/fchem-formulation/src/formulation.rs - formulation (line 19) - compile fail ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+

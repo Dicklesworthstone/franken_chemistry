@@ -1,0 +1,226 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling fchem-registry v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-registry)
+    Finished `test` profile [unoptimized] target(s) in 54.66s
+     Running unittests src/lib.rs (target/debug/build/fchem-registry/03b1cdb4f890628f/out/fchem_registry-03b1cdb4f890628f)
+
+running 2 tests
+test record::tests::get_of_bytes_that_do_not_rehash_to_their_id_is_a_sev0_collision ... ok
+test record::tests::insert_over_distinct_bytes_under_one_id_is_a_sev0_collision ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/chemreg_seal.rs (target/debug/build/fchem-registry/1a321d7283ddfd67/out/chemreg_seal-1a321d7283ddfd67)
+
+running 2 tests
+test committed_chemreg_seal_agrees_with_the_registry ... ok
+test chemreg_changes_move_the_seal_and_planted_layouts_refuse ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/chemreg_vocabulary.rs (target/debug/build/fchem-registry/19c471480ff6603c/out/chemreg_vocabulary-19c471480ff6603c)
+
+running 3 tests
+test chemreg_vocabulary_record_check_passes_on_the_committed_file ... ok
+test review_requires_a_calendar_date_and_plain_toml ... ok
+test chemreg_vocabulary_planted_defects_fail_and_a_reviewed_extension_passes ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/comparable_properties.rs (target/debug/build/fchem-registry/22eaaceef44d13d5/out/comparable_properties-22eaaceef44d13d5)
+
+running 3 tests
+test bd_454_06_property_differing_operators_never_same_over_1000_seeded_pairs ... ok
+test bd_454_06_metamorphic_rekeying_seed_v1_leaves_every_estimand_unchanged ... ok
+test bd_454_06_property_same_symmetry_over_1000_seeded_pairs ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/contract_readback.rs (target/debug/build/fchem-registry/2c5846d619e6f24c/out/contract_readback-2c5846d619e6f24c)
+
+running 3 tests
+test contract_lists_the_ten_template_headings_and_the_module_families ... ok
+test contract_conformance_rows_name_existing_tests ... ok
+test contract_planted_missing_row_and_missing_test_fail_the_read_back ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/e2e_identity.rs (target/debug/build/fchem-registry/cb41aeabdf4cea3b/out/e2e_identity-cb41aeabdf4cea3b)
+
+running 4 tests
+test e2e_j0_network_identity_resolves_every_ingredient_ref ... ok
+test e2e_j0_touch_identity_refuses_an_opaque_grade_row_it_cannot_fill ... ok
+test e2e_log_git_rev_is_the_env_value_or_the_unrecorded_sentinel ... ok
+test e2e_j0_touch_identity_hashes_opaque_grades_and_refuses_only_their_structure ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/e2e_j0_touch_identity.rs (target/debug/build/fchem-registry/7deaf067f8656434/out/e2e_j0_touch_identity-7deaf067f8656434)
+
+running 1 test
+test e2e_j0_touch_identity_logs_each_tg_key_estimand_digest_and_reproduces ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/equivalence.rs (target/debug/build/fchem-registry/b5df4876cb3c12c6/out/equivalence-b5df4876cb3c12c6)
+
+running 9 tests
+test declarations_cannot_mint_graph_proofs_or_registered_transfer_models ... ok
+test decoder_rechecks_graph_receipt_and_rejects_forged_preimage ... ok
+test graph_proof_is_scoped_to_invariant_subjects_and_version ... ok
+test open_attachment_graphs_do_not_prove_complete_species_invariants ... ok
+test purpose_and_normalizer_are_part_of_identity ... ok
+test equivalent_spellings_share_class_but_keep_distinct_receipts_and_preimages ... ok
+test retrieval_of_salt_parent_never_drops_counterions_or_transfers_properties ... ok
+test seeded_retrieval_queries_never_authorize_transport ... ok
+test seeded_serialization_and_version_properties_preserve_historical_bytes ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.27s
+
+     Running tests/equivalence_mapping.rs (target/debug/build/fchem-registry/7e848de94bc0fd56/out/equivalence_mapping-7e848de94bc0fd56)
+
+running 7 tests
+test every_context_and_attribution_field_affects_identity_without_rewriting_history ... ok
+test decoder_rejects_noncanonical_sets_unknown_variant_and_missing_review_fields ... ok
+test four_variants_round_trip_with_full_class_preimages_and_attribution ... ok
+test missing_attribution_invalid_cardinality_and_mixed_contexts_refuse ... ok
+test oversized_counts_refuse_before_allocating_or_decoding_candidate_classes ... ok
+test planted_omission_of_attribution_is_detectable ... ok
+test seeded_splits_are_order_invariant_and_never_alias_old_authority ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.48s
+
+     Running tests/estimand_core.rs (target/debug/build/fchem-registry/099a2fe22a54fa30/out/estimand_core-099a2fe22a54fa30)
+
+running 5 tests
+test bd_454_02_estimand_digest_hashed_into_keys_order_independent_and_1000_injective ... ok
+test bd_454_03_comparable_verdicts_cross_method_legacy_anchor_heating_rate_and_budget_uncertainty ... ok
+test bd_454_04_source_ambiguous_planted_two_source_selector_and_1000_permutation_property ... ok
+test bd_454_05_joint_support_planted_marginal_only_and_1000_marginal_addition_property ... ok
+test bd_454_01_estimand_and_protocol_transfer_construct_refuse_unlisted_and_1000_round_trip ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+
+     Running tests/formulation_concept.rs (target/debug/build/fchem-registry/1da36a78f0868bb1/out/formulation_concept-1da36a78f0868bb1)
+
+running 9 tests
+test concept_hash_has_only_the_founder_under_the_pinned_domain ... ok
+test caller_cannot_substitute_unhashed_prior_batch_metadata ... ok
+test reencoding_decoder_rejects_self_links_truncation_and_trailing_bytes ... ok
+test recipe_amounts_basis_and_every_slot_axis_are_preserved ... ok
+test second_third_and_branched_reencodings_leave_every_old_identity_and_byte_unchanged ... ok
+test split_merge_unresolved_and_retrieval_relations_never_authorize_recipe_reencoding ... ok
+test unreachable_prior_duplicate_successor_cycle_and_missing_mapping_refuse_atomically ... ok
+test unrelated_molecule_changes_and_unsupported_ingredient_replacements_refuse ... ok
+test thousand_seeded_lineages_keep_founder_hash_and_all_historical_bytes ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.98s
+
+     Running tests/g_id_05.rs (target/debug/build/fchem-registry/c65c56c6ec293fef/out/g_id_05-c65c56c6ec293fef)
+
+running 4 tests
+test g_id_05_ast_grep_rule_reads_back ... ok
+test g_id_05_honest_arm_full_width_join_lookup_and_seal ... ok
+test g_id_05_planted_arm_provenance_prefix_join_cache_and_seal_fail ... ok
+test fw60_02e_g_id_05_null_variants_over_seeded_stores ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/g_id_70.rs (target/debug/build/fchem-registry/4851ab54503a76d9/out/g_id_70-4851ab54503a76d9)
+
+running 8 tests
+test g_id_70_meta_all_three_arms_registered_and_unignored ... ok
+test g_id_70_relabelled_convention_honest_refuses_estimand_mismatch ... ok
+test g_id_70_relabelled_convention_planted_pd176_fails ... ok
+test g_id_70_software_revision_honest_with_registered_transfer_pools ... ok
+test g_id_70_software_revision_without_transfer_refuses ... ok
+test g_id_70_uncalibrated_axis_honest_is_incomparable ... ok
+test g_id_70_uncalibrated_axis_planted_same_code_equiv_fails ... ok
+test bd_454_09_gate_record_schema_and_stale_binding_check ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/ingredient_ref.rs (target/debug/build/fchem-registry/a2180457bd1039b2/out/ingredient_ref-a2180457bd1039b2)
+
+running 2 tests
+test ingredient_ref_ids_round_trip_and_every_field_enters_the_identity ... ok
+test ingredient_ref_planted_blank_fields_and_malformed_bytes_refuse ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/matdb_pack_round_trip.rs (target/debug/build/fchem-registry/d4fe4d394057d361/out/matdb_pack_round_trip-d4fe4d394057d361)
+
+running 2 tests
+test matdb_pack_round_trip_planted_reordered_map_is_caught ... ok
+test matdb_pack_round_trip_honest_arm_replays_bit_identically ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.59s
+
+     Running tests/material_state.rs (target/debug/build/fchem-registry/d398d635e8189e2a/out/material_state-d398d635e8189e2a)
+
+running 3 tests
+test material_state_unit_distinct_recipes_and_routes_give_distinct_states ... ok
+test material_state_unit_fields_revision_and_refusals ... ok
+test material_state_metamorphic_route_order_recipe_swap_and_attachments ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+
+     Running tests/record.rs (target/debug/build/fchem-registry/fe48abec68d2ac7e/out/record-fe48abec68d2ac7e)
+
+running 3 tests
+test record_unit_both_spellings_of_a_reused_key_resolve_to_one_record ... ok
+test record_unit_ids_are_32_bytes_and_short_forms_are_refused_as_keys ... ok
+test record_property_encode_decode_encode_and_field_sensitivity_over_every_kind ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+
+     Running tests/rekey_record.rs (target/debug/build/fchem-registry/008da3aefe2ab28c/out/rekey_record-008da3aefe2ab28c)
+
+running 6 tests
+test rekey_unit_anchor_on_a_midpoint_needs_a_stated_heating_rate ... ok
+test rekey_unit_legacy_record_validates_and_a_sixth_method_family_is_refused ... ok
+test rekey_unit_missing_field_is_refused_and_the_address_is_stable ... ok
+test rekey_unit_source_label_dash_is_refused_so_the_text_form_is_one_to_one ... ok
+test rekey_unit_unregistered_target_key_is_refused ... ok
+test rekey_property_encode_decode_encode_is_byte_identical ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.35s
+
+     Running tests/rekey_records.rs (target/debug/build/fchem-registry/300fb5cab8141c7c/out/rekey_records-300fb5cab8141c7c)
+
+running 2 tests
+test rekey_records_unit_planted_promotion_anchor_and_misnamed_file_are_caught ... ok
+test rekey_records_unit_five_records_canonical_axes_both_spellings_zero_anchors ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/structure_ref.rs (target/debug/build/fchem-registry/30658c9d1e6b5fcb/out/structure_ref-30658c9d1e6b5fcb)
+
+running 3 tests
+test structure_ref_unit_equal_hashes_under_different_kinds_are_distinct ... ok
+test structure_ref_unit_one_per_kind_from_its_source_identity ... ok
+test structure_ref_property_encode_decode_encode_for_every_kind ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/tg_keys.rs (target/debug/build/fchem-registry/2a6b284015a4d1db/out/tg_keys-2a6b284015a4d1db)
+
+running 5 tests
+test tg_keys_unit_each_key_has_exactly_its_axes_and_names_follow_the_rules ... ok
+test tg_keys_unit_historical_records_keep_unknown_context_as_known_00 ... ok
+test tg_keys_unit_legacy_key_records_both_spellings ... ok
+test tg_keys_unit_missing_or_unknown_heating_rate_refuses_naming_it ... ok
+test tg_keys_property_mandatory_axis_check_matches_the_oracle ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+   Doc-tests fchem_registry
+
+running 5 tests
+test crates/fchem-registry/src/equivalence.rs - equivalence::EquivalenceClass (line 158) - compile fail ... ok
+test crates/fchem-registry/src/equivalence_mapping.rs - equivalence_mapping::EquivalenceMapping (line 70) - compile fail ... ok
+test crates/fchem-registry/src/formulation_concept.rs - formulation_concept::FormulationConcept (line 29) - compile fail ... ok
+test crates/fchem-registry/src/registry.rs - registry (line 19) - compile fail ... ok
+test crates/fchem-registry/src/structure.rs - structure (line 15) - compile fail ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+

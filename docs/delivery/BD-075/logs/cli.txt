@@ -1,0 +1,419 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+   Compiling unicode-ident v1.0.27
+   Compiling libc v0.2.191
+   Compiling cfg-if v1.0.5
+   Compiling typenum v1.20.1
+   Compiling syn v2.0.119
+   Compiling getrandom v0.4.3
+   Compiling hybrid-array v0.4.15
+   Compiling rand_core v0.10.1
+   Compiling zeroize_derive v1.5.0
+   Compiling zeroize v1.9.2
+   Compiling crypto-common v0.2.2
+   Compiling version_check v0.9.5
+   Compiling generic-array v0.14.7
+   Compiling syn v3.0.10
+   Compiling cmov v0.5.4
+   Compiling ctutils v0.4.8
+   Compiling block-buffer v0.12.1
+   Compiling serde_core v1.0.229
+   Compiling cpufeatures v0.3.1
+   Compiling autocfg v1.5.1
+   Compiling block-buffer v0.10.4
+   Compiling crypto-common v0.1.7
+   Compiling digest v0.10.7
+   Compiling inout v0.2.6
+   Compiling serde v1.0.229
+   Compiling serde_derive v1.0.229
+   Compiling zerocopy v0.8.66
+   Compiling semver v1.0.28
+   Compiling base64ct v1.8.3
+   Compiling pem-rfc7468 v0.7.0
+   Compiling rustc_version v0.4.1
+   Compiling cipher v0.5.2
+   Compiling universal-hash v0.6.1
+   Compiling getrandom v0.2.17
+   Compiling bitflags v2.13.2
+   Compiling zmij v1.0.23
+   Compiling rustix v1.1.6
+   Compiling const-oid v0.9.6
+   Compiling der v0.7.10
+   Compiling rand_core v0.6.4
+   Compiling curve25519-dalek v4.1.3
+   Compiling signature v2.2.0
+   Compiling num-traits v0.2.19
+   Compiling cpubits v0.1.1
+   Compiling cpufeatures v0.2.17
+   Compiling const-oid v0.10.3
+   Compiling anyhow v1.0.105
+   Compiling memchr v2.8.3
+   Compiling rustversion v1.0.23
+   Compiling serde_json v1.0.154
+   Compiling linux-raw-sys v0.12.1
+   Compiling digest v0.11.3
+   Compiling ppv-lite86 v0.2.21
+   Compiling spki v0.7.3
+   Compiling memoffset v0.9.1
+   Compiling curve25519-dalek-derive v0.1.1
+   Compiling itoa v1.0.19
+   Compiling cfg_aliases v0.2.2
+   Compiling parking_lot_core v0.9.12
+   Compiling crossbeam-utils v0.8.23
+   Compiling subtle v2.6.1
+   Compiling either v1.19.0
+   Compiling itertools v0.15.0
+   Compiling nix v0.31.4
+   Compiling pkcs8 v0.10.2
+   Compiling rand_chacha v0.3.1
+   Compiling sha2 v0.10.9
+   Compiling polyval v0.7.3
+   Compiling ed25519 v2.2.3
+   Compiling aead v0.6.1
+   Compiling errno v0.3.15
+   Compiling smallvec v1.16.6
+   Compiling virtue-next v0.1.3
+   Compiling portable-atomic v1.15.0
+   Compiling scopeguard v1.2.0
+   Compiling fastrand v2.5.0
+   Compiling crc32fast v1.5.6
+   Compiling thiserror v2.0.21
+   Compiling bincode-next v3.2.0
+   Compiling signal-hook v0.4.6
+   Compiling lock_api v0.4.14
+   Compiling bincode_derive-next v3.2.0
+   Compiling signal-hook-registry v1.4.8
+   Compiling ed25519-dalek v2.2.0
+   Compiling ghash v0.6.0
+   Compiling rapidhash v4.5.1
+   Compiling prost-derive v0.14.6
+   Compiling rmp v0.8.15
+   Compiling rand v0.8.8
+   Compiling signatory v0.27.1
+   Compiling franken-evidence v0.7.0 (https://github.com/Dicklesworthstone/asupersync?rev=9c64d5d890577de8d5ae414adf8250c14bc196bd#9c64d5d8)
+   Compiling aes v0.9.4
+   Compiling poly1305 v0.9.1
+   Compiling chacha20 v0.10.2
+   Compiling ctr v0.10.1
+   Compiling franken-kernel v0.7.0 (https://github.com/Dicklesworthstone/asupersync?rev=9c64d5d890577de8d5ae414adf8250c14bc196bd#9c64d5d8)
+   Compiling thiserror-impl v2.0.21
+   Compiling pin-project-internal v1.2.0
+   Compiling parking v2.2.1
+   Compiling foldhash v0.2.0
+   Compiling log v0.4.35
+   Compiling pastey v0.2.3
+   Compiling once_cell v1.21.4
+   Compiling asupersync v0.7.0 (https://github.com/Dicklesworthstone/asupersync?rev=9c64d5d890577de8d5ae414adf8250c14bc196bd#9c64d5d8)
+   Compiling pin-project-lite v0.2.18
+   Compiling data-encoding v2.11.1
+   Compiling futures-io v0.3.34
+   Compiling equivalent v1.0.3
+   Compiling bytes v1.12.2
+   Compiling tinyvec v1.13.3
+   Compiling unty-next v0.1.2
+   Compiling allocator-api2 v0.2.22
+   Compiling futures-core v0.3.34
+   Compiling futures-lite v2.6.1
+   Compiling hashbrown v0.17.2
+   Compiling unicode-normalization v0.1.26
+   Compiling prost v0.14.6
+   Compiling nkeys v0.4.5
+   Compiling tempfile v3.27.0
+   Compiling pin-project v1.2.0
+   Compiling franken-decision v0.7.0 (https://github.com/Dicklesworthstone/asupersync?rev=9c64d5d890577de8d5ae414adf8250c14bc196bd#9c64d5d8)
+   Compiling aes-gcm v0.11.1
+   Compiling chacha20poly1305 v0.11.0
+   Compiling crossbeam-queue v0.3.14
+   Compiling rmp-serde v1.3.1
+   Compiling parking_lot v0.12.5
+   Compiling hmac v0.13.0
+   Compiling sha1 v0.11.0
+   Compiling sha2 v0.11.3
+   Compiling polling v3.11.0
+   Compiling xattr v1.7.0
+   Compiling sysinfo v0.40.5
+   Compiling fchem-admit v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-admit)
+   Compiling socket2 v0.6.5
+   Compiling slab v0.4.12
+   Compiling base64 v0.23.1
+   Compiling hex v0.4.3
+   Compiling fchem-vv v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-vv)
+   Compiling fchem-xcheck v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-xcheck)
+   Compiling fchem-runtime v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-runtime)
+   Compiling fchem-packs v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-packs)
+   Compiling fs-vvreg v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fchem-cli v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/annex/fchem-cli)
+    Finished `test` profile [unoptimized] target(s) in 13m 52s
+     Running tests/catalog.rs (annex/target/debug/build/fchem-cli/dac31917faaec48d/out/catalog-dac31917faaec48d)
+
+running 5 tests
+test a_pack_that_may_not_be_published_shows_nothing ... ok
+test a_changed_pack_shows_nothing ... ok
+test a_question_that_no_pack_answers_is_refused ... ok
+test every_sealed_value_is_printed_as_it_was_checked_against_its_article ... ok
+test the_filters_only_leave_rows_out ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.01s
+
+     Running tests/compare.rs (annex/target/debug/build/fchem-cli/0337d62a00c743ba/out/compare-0337d62a00c743ba)
+
+running 35 tests
+test a_heat_of_melting_in_joules_per_kilogram_is_refused ... ok
+test a_labelled_range_doses_at_the_nominal_and_compares_at_both_ends ... ok
+test a_measurement_in_the_stated_part_settles_the_sol_question ... ok
+test a_tie_at_the_end_of_a_range_is_left_out ... ok
+test advice_names_the_dose_that_it_holds_for ... ok
+test an_exact_equivalent_weight_can_settle_the_sol_order ... ok
+test an_unlabelled_equivalent_weight_range_is_refused ... ok
+test comparisons_that_mean_nothing_are_refused ... ok
+test a_conversion_that_leaves_both_ungelled_settles_a_tie ... ok
+test gel_is_refused_exactly_when_some_stated_value_does_not_gel ... ok
+test gel_points_that_do_not_exist_are_refused ... ok
+test gel_thresholds_match_the_textbook_case ... ok
+test gel_over_ranges_and_shared_lots ... ok
+test latent_heat_matches_the_published_budget ... ok
+test latent_heat_of_two_capsules ... ok
+test measuring_the_named_assay_does_settle_it ... ok
+test index_with_acids_and_an_equivalent_weight ... ok
+test one_recipe_in_two_batch_sizes_is_equal ... ok
+test one_recipe_against_itself_is_equal_only_if_nothing_can_differ ... ok
+test random_pairs_first_500 has been running for over 60 seconds
+test random_pairs_fourth_500 has been running for over 60 seconds
+test random_pairs_first_500 ... ok
+test random_pairs_fourth_500 ... ok
+test random_pairs_second_500 has been running for over 60 seconds
+test random_pairs_third_500 has been running for over 60 seconds
+test random_pairs_second_500 ... ok
+test ranges_that_share_nothing_are_never_said_to_overlap_once_the_order_is_settled ... ok
+test sharing_every_lot_does_not_settle_the_order_across_index_one ... ok
+test random_pairs_third_500 ... ok
+test sol_comparisons_that_lack_a_fact_are_refused ... ok
+test sol_order_depends_on_what_the_batches_share ... ok
+test sol_with_acids_and_an_equivalent_weight ... ok
+test swapping_or_repeating_a_recipe_behaves ... ok
+test the_program_prints_the_same_answers ... ok
+test the_separate_search_looks_between_its_samples ... ok
+test sol_agrees_with_the_separate_search_on_random_pairs ... ok
+test the_worked_case_depends_on_whether_the_lot_is_shared ... ok
+test ungelled_coatings_have_equal_sol_and_full_cure_leaves_the_excess ... ok
+test the_separate_search_rejects_planted_errors ... ok
+
+test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 270.19s
+
+     Running tests/decide.rs (annex/target/debug/build/fchem-cli/6796fdde815a6703/out/decide-6796fdde815a6703)
+
+running 5 tests
+test a_value_that_is_not_given_is_asked_for ... ok
+test bad_questions_are_refused_by_kind ... ok
+test an_input_taken_as_zero_fails_the_comparison ... ok
+test the_readme_questions_say_what_would_settle_them ... ok
+test every_question_agrees_with_the_python_program ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.29s
+
+     Running tests/duty.rs (annex/target/debug/build/fchem-cli/cde9a9ee1a7d6c34/out/duty-cde9a9ee1a7d6c34)
+
+running 10 tests
+test a_measured_freezing_point_is_used_as_such ... ok
+test a_record_can_come_through_a_pipe ... ok
+test a_measurement_that_tells_the_alternatives_apart_is_named ... ok
+test an_edited_screen_gives_no_answer ... ok
+test a_screen_leads_to_a_decision_that_can_be_replayed_and_explained ... ok
+test only_the_owner_sets_a_limit_for_a_product ... ok
+test units_and_the_order_of_the_tables_change_nothing ... ok
+test one_foam_has_to_meet_both_duties ... ok
+test wrong_arguments_are_usage_errors ... ok
+test what_is_missing_is_named_with_its_measurement ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.86s
+
+     Running tests/fw78_02_forecasts.rs (annex/target/debug/build/fchem-cli/9b234109bc1bcea7/out/fw78_02_forecasts-9b234109bc1bcea7)
+
+running 1 test
+test fw78_02_emit_all_ten_staged_rust_kernel_forecasts ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/golden.rs (annex/target/debug/build/fchem-cli/78efe763f3c95062/out/golden-78efe763f3c95062)
+
+running 2 tests
+test a_changed_number_or_code_names_its_verb ... ok
+test every_golden_answer_is_unchanged ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.79s
+
+     Running tests/input_binding.rs (annex/target/debug/build/fchem-cli/9152274b2cb6d30a/out/input_binding-9152274b2cb6d30a)
+
+running 3 tests
+test only_one_module_reads_inputs ... ok
+test a_file_that_changes_during_a_run_gives_one_version_or_the_other ... ok
+test the_time_spent_on_reading_counts ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.29s
+
+     Running tests/journey.rs (annex/target/debug/build/fchem-cli/b6657b450fbe251b/out/journey-b6657b450fbe251b)
+
+running 6 tests
+test a_red_journey_is_refused_with_its_record ... ok
+test a_wrong_question_names_the_right_ones ... ok
+test every_run_repeats_the_recorded_transcript_and_writes_nothing ... ok
+test provenance_covers_what_decides_the_run_and_nothing_else ... ok
+test stage_passports_follow_the_stage_records ... ok
+test the_ledger_is_read_as_xtask_reads_it ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.63s
+
+     Running tests/parity.rs (annex/target/debug/build/fchem-cli/d2ac3b0578a768ad/out/parity-d2ac3b0578a768ad)
+
+running 3 tests
+test payloads_are_the_original_records ... ok
+test recipe::weighed::command::tests::mismatched_verdict_is_refused_before_serialization ... ok
+test a_thousand_seeded_formulas_agree ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.97s
+
+     Running tests/passport.rs (annex/target/debug/build/fchem-cli/83ad0eab6183f4bd/out/passport-83ad0eab6183f4bd)
+
+running 6 tests
+test a_table_shows_the_short_form ... ok
+test a_passport_that_overstates_is_rejected ... ok
+test provenance_counts_a_file_by_its_content ... ok
+test provenance_follows_the_inputs ... ok
+test the_passport_says_what_is_known_about_the_range ... ok
+test every_documented_example_carries_a_passport ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.09s
+
+     Running tests/replay.rs (annex/target/debug/build/fchem-cli/5a7d86db188f4d37/out/replay-5a7d86db188f4d37)
+
+running 6 tests
+test a_replay_writes_no_file ... ok
+test an_answer_whose_inputs_changed_is_not_compared ... ok
+test each_changed_value_is_named ... ok
+test the_same_answer_in_other_words_is_the_same ... ok
+test what_cannot_be_replayed_is_refused ... ok
+test every_documented_answer_is_given_again ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.11s
+
+     Running tests/robot_docs.rs (annex/target/debug/build/fchem-cli/3912595c54806434/out/robot_docs-3912595c54806434)
+
+running 6 tests
+test a_missing_or_an_old_section_is_named ... ok
+test rarer_answers_fit_their_schemas ... ok
+test every_verb_publishes_its_schema_its_codes_and_its_section ... ok
+test the_page_is_the_same_for_every_build ... ok
+test the_validator_rejects_what_a_schema_does_not_allow ... ok
+test the_page_is_current_and_every_example_fits_its_schema ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.20s
+
+     Running tests/routes.rs (annex/target/debug/build/fchem-cli/f79271ab4f2fb67f/out/routes-f79271ab4f2fb67f)
+
+running 3 tests
+test no_annex_example_is_compiled_into_the_command ... ok
+test every_import_has_a_route ... ok
+test planted_defects_are_found ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/score.rs (annex/target/debug/build/fchem-cli/564b18966748399e/out/score-564b18966748399e)
+
+running 11 tests
+test a_missing_companion_is_an_error ... ok
+test a_companion_over_the_size_limit_is_refused_for_its_size ... ok
+test a_row_cannot_swallow_the_next_one ... ok
+test a_tie_names_every_arm_and_a_missing_level_gives_null ... ok
+test another_sealed_file_cannot_stand_in_for_a_null_forecast ... ok
+test a_number_in_another_form_is_told_the_right_one ... ok
+test neither_the_order_of_the_observations_nor_the_arm_asked_for_changes_a_score ... ok
+test the_example_gives_the_scores_computed_by_hand ... ok
+test planted_defects_are_refused_with_their_codes ... ok
+test the_weighted_interval_score_is_the_mean_of_twice_the_quantile_losses ... ok
+test the_true_quantile_scores_best ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.40s
+
+     Running tests/screen.rs (annex/target/debug/build/fchem-cli/d32241cb4c3c56a4/out/screen-d32241cb4c3c56a4)
+
+running 4 tests
+test an_answer_says_how_wrong_it_may_be ... ok
+test bad_questions_are_refused_by_kind ... ok
+test more_than_two_references_leave_the_choice_to_the_rule ... ok
+test every_recorded_structure_agrees_with_the_python_comparator ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.26s
+
+     Running tests/staged_cli.rs (annex/target/debug/build/fchem-cli/22d299225f031d65/out/staged_cli-22d299225f031d65)
+
+running 23 tests
+test a_file_counts_by_content_wherever_it_comes_from ... ok
+test a_code_in_another_spelling_is_told_the_right_one ... ok
+test a_late_result_is_refused_and_a_crash_is_reported ... ok
+test a_mistyped_command_line_is_a_usage_error_for_every_verb ... ok
+test a_receipt_is_saved_once_and_can_be_explained ... ok
+test a_record_of_ones_own_batch_is_told_what_it_needs ... ok
+test a_tampered_envelope_is_caught ... ok
+test a_weighed_batch_shows_its_gas_balance_and_its_conflict_in_a_table ... ok
+test a_number_that_cannot_be_read_is_named ... ok
+test an_ion_with_two_readings_is_refused_with_both ... ok
+test every_journey_log_digest_is_bound_to_its_stage ... ok
+test help_and_schema_print_plainly ... ok
+test json_can_be_asked_for_in_one_word ... ok
+test only_checked_observations_vary_in_journey_repeats ... ok
+test properties_copied_in_the_unit_of_the_data_sheet_are_refused ... ok
+test refusals_say_what_is_wrong_and_exit_by_kind ... ok
+test section_56_names_a_base_commit_only_for_a_complete_build_revision ... ok
+test the_contract_lists_every_code_the_catalogue_lacks ... ok
+test the_digest_of_the_inputs_can_be_computed_from_the_files ... ok
+test the_first_session_matches_its_transcript ... ok
+test the_recipe_to_copy_works_and_is_described ... ok
+test the_table_of_a_film_history_accounts_for_every_mole ... ok
+test every_documented_example_runs_and_prints_a_valid_envelope ... ok
+
+test result: ok. 23 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.75s
+
+     Running tests/structure.rs (annex/target/debug/build/fchem-cli/1f2896c25114332c/out/structure-1f2896c25114332c)
+
+running 11 tests
+test a_pattern_of_the_user_is_counted ... ok
+test fourteen_equal_parts_have_an_answer ... ok
+test known_compounds_have_their_published_mass_groups_and_numbers ... ok
+test copies_of_one_stereo_part_keep_the_identity_of_the_full_search ... ok
+test one_molecule_has_one_identity_however_it_is_written ... ok
+test stereo_charge_parts_rings_and_isotopes_are_stated ... ok
+test the_formula_is_in_hill_order_and_can_be_read_again ... ok
+test the_printed_numbers_dose_a_recipe_mole_for_mole ... ok
+test water_and_structures_that_react_with_themselves_follow_pu_conv_1 ... ok
+test what_it_cannot_read_or_finish_is_refused ... ok
+test the_wall_limit_stops_a_command_that_does_not_end ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.79s
+
+     Running tests/tack.rs (annex/target/debug/build/fchem-cli/fe01899c986da539/out/tack-fe01899c986da539)
+
+running 20 tests
+test a_number_can_be_written_in_several_ways ... ok
+test a_noisy_tail_gives_bounds_of_the_work ... ok
+test a_panel_names_the_visit_that_leaves_the_count_open ... ok
+test a_person_sees_the_stress_in_its_unit ... ok
+test a_refusal_quotes_no_sample ... ok
+test a_trace_in_the_units_of_the_machine_is_refused ... ok
+test a_trace_with_the_sign_turned_round_is_refused ... ok
+test a_trace_with_too_many_digits_is_told_to_round ... ok
+test a_value_at_the_limit_is_not_above_it ... ok
+test another_file_under_the_same_name_is_noticed ... ok
+test each_missing_visit_keeps_its_own_reason ... ok
+test any_one_document_can_come_through_a_pipe ... ok
+test only_the_owner_sets_a_limit_and_the_lifetime_stays_refused ... ok
+test one_trace_gives_its_peak_and_its_work ... ok
+test panel_refuses_nonpositive_area_and_film_thickness_with_file_and_extract_code ... ok
+test the_order_of_the_traces_changes_nothing ... ok
+test unsuitable_documents_are_refused_and_named ... ok
+test what_comes_after_the_horizon_counts_for_nothing_but_must_be_sound ... ok
+test wrong_arguments_are_usage_errors ... ok
+test oversized_documents_are_refused_as_such ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.30s
+

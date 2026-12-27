@@ -114,12 +114,13 @@ and `Refused` with a reason. `"$fchem_bin" --help` lists the verbs. [More in `an
 >
 > **M0 exit (BD-075) remains open.** On 26 December every check of the merge lane passed at one revision, `30adb700`.
 > The [record of attempts](docs/delivery/FW-74/attempts.jsonl) lists the runs that failed or were lost before that, with
-> their causes. At the same revision the [exit record](docs/delivery/G-WEDGE-00.md) finds the nine
-> criteria of plan §37.5 met, structure parsing on its fallback, and no kill criterion fired. All 29 M0 gates have a
-> valid receipt there. A receipt goes stale when a file its gate reads changes, so check
-> [the receipts](docs/delivery/BD-063/receipts/) against a later revision before counting passes. Only the x86-64
-> branch was run ([single-ISA record](docs/delivery/SINGLE_ISA_BRANCH.md)). The exit waits for one
-> protected integration (G-SUB-103) and for the close-out of its remaining issues.
+> their causes. At the same revision the [exit record](docs/delivery/G-WEDGE-00.md) finds eight of the nine
+> criteria of plan §37.5 met. The ninth, structure parsing, missed its target of 100% (98.3% parsed) and exits on its
+> fallback, which is not a pass. No kill criterion fired. All 29 M0 gates have a valid receipt there. A receipt goes
+> stale when a file its gate reads changes, so check [the receipts](docs/delivery/BD-063/receipts/) against a later
+> revision before counting passes. Only the x86-64 branch was run
+> ([single-ISA record](docs/delivery/SINGLE_ISA_BRANCH.md)). The exit waits for one protected integration (G-SUB-103)
+> and for the close-out of its remaining issues.
 > K-VER admits model-free enclosures only. No measured or validated chemistry claim is admitted.
 > See the [23 December reality check](docs/delivery/REALITY_CHECK_2026-12-22.md) for the working examples and gaps,
 > the [21 December review](docs/delivery/REALITY_CHECK_2026-12-21.md) for the previous comparison,
@@ -628,9 +629,9 @@ A capability is *implemented* only when all seven items of plan §0.2 hold:
 7. docs: the `fchem --json` schema, stable exit and refusal codes, a Claim Passport rendering and an executed
    `robot-docs` example.
 
-Anything less is *partial*. Of the 18 claims-registry rows, 6 are `green`: every gate they name has a valid receipt in
-[`docs/delivery/BD-063/receipts`](docs/delivery/BD-063/receipts). The other 12 are not implemented and
-stay `ungated`. A green stage can demonstrate an exact calculation or a correctly refused question while the broader
+Anything less is *partial*. Effort spent never counts. Of the 18 claims-registry rows, 6 are `green`: every gate they
+name has a valid receipt in [`docs/delivery/BD-063/receipts`](docs/delivery/BD-063/receipts). The other 12 are not
+implemented and stay `ungated`. A green stage can demonstrate an exact calculation or a correctly refused question while the broader
 capability remains partial. Apply the seven conditions above to each capability and check gate evidence at the
 candidate revision.
 

@@ -1,0 +1,651 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling fchem-formulation v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-formulation)
+   Compiling fs-matdb v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fchem-registry v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-registry)
+   Compiling fchem-specimen v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-specimen)
+   Compiling fchem-claim v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-claim)
+   Compiling fchem-packs v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-packs)
+    Finished `test` profile [unoptimized] target(s) in 1m 54s
+     Running unittests src/lib.rs (target/debug/build/fchem-packs/ea6fd05e796e0525/out/fchem_packs-ea6fd05e796e0525)
+
+running 1 test
+test pack::compiled::tests::cited_document_drops_only_a_trailing_model_id ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src/bin/fchem-pack.rs (target/debug/build/fchem-packs/d110b87eb6e05272/out/fchem_pack-d110b87eb6e05272)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bd_124_tripwire.rs (target/debug/build/fchem-packs/a715b43ebcb81850/out/bd_124_tripwire-a715b43ebcb81850)
+
+running 7 tests
+test bd_124_01_matched_pairs_do_not_depend_on_row_order ... ok
+test bd_124_01_unit_pcm_and_matched_formulation_counter_rules ... ok
+test bd_124_02_property_random_counts_and_unrun_dispositions_1000_cases ... ok
+test bd_124_02_unit_dispositions_kill_linkage_unmeasured_and_rule7_rejections ... ok
+test bd_124_04_contact_keys_are_the_registrys_contact_family ... ok
+test bd_124_04_only_committed_two_key_records_admit_a_sealed_pack ... ok
+test bd_124_01_property_adding_reprints_never_changes_count_a_1000_cases ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/bd_125_04_mvc0_oracles.rs (target/debug/build/fchem-packs/85d818f7e0ede41c/out/bd_125_04_mvc0_oracles-85d818f7e0ede41c)
+
+running 2 tests
+test bd_125_04_item4_fixtures_curated_synthetic_and_sealed_with_closed_form_references ... ok
+test bd_125_04_seal_file_order_and_tamper_properties_256_cases ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.15s
+
+     Running tests/bd_125_05_mvc0_item5.rs (target/debug/build/fchem-packs/ee1c347c38346666/out/bd_125_05_mvc0_item5-ee1c347c38346666)
+
+running 1 test
+test bd_125_05_mvc0_item5_absence_matches_bd073_and_rejects_planted_defects ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bd_126_durability_axes.rs (target/debug/build/fchem-packs/1fb56a96052170ad/out/bd_126_durability_axes-1fb56a96052170ad)
+
+running 2 tests
+test bd_126_01_unit_seven_axes_declared_values_known_zero_and_no_query_codes ... ok
+test bd_126_01_property_remove_any_axis_optional_fields_and_field_order ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/bd_126_endpoint_axes.rs (target/debug/build/fchem-packs/c2ef506a545d552c/out/bd_126_endpoint_axes-c2ef506a545d552c)
+
+running 2 tests
+test bd_126_02_unit_every_section_30_5_family_open_id_01_02_and_live_registry_edit ... ok
+test bd_126_02_property_remove_any_mandatory_axis_optional_fields_and_order_invariance ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/bd_126_reference_budget.rs (target/debug/build/fchem-packs/f455d644f9dc8516/out/bd_126_reference_budget-f455d644f9dc8516)
+
+running 2 tests
+test bd_126_03_unit_same_lab_cross_lab_sigma_r_only_open_id_04_and_no_measurement_model ... ok
+test bd_126_03_property_remove_any_component_and_field_order_invariance ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/bd_127_destinations.rs (target/debug/build/fchem-packs/cc1ff167f4ad67c8/out/bd_127_destinations-cc1ff167f4ad67c8)
+
+running 7 tests
+test bd_127_05_placement_reads_the_files_not_the_fields ... ok
+test bd_127_05_placed_packs_read_back_through_the_seal ... ok
+test bd_127_05_unit_five_destinations_byte_identity_and_computed_sidecar ... ok
+test bd_127_06_property_upstream_staging_invariants_256_cases ... ok
+test bd_127_06_unit_upstream_staging_rules_nl03_and_open_data_91 ... ok
+test bd_127_07_unit_g_data_05_parity_matched_and_open_data_10_default ... ok
+test bd_127_05_property_g_data_16_per_file_blake3_256_cases ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.77s
+
+     Running tests/bd_127_families.rs (target/debug/build/fchem-packs/1a05a61732063b57/out/bd_127_families-1a05a61732063b57)
+
+running 16 tests
+test bd_127_01_a_latent_state_pack_may_state_its_inference_and_an_observation_may_not ... ok
+test bd_127_01_the_no_laundering_lint_runs_for_every_family ... ok
+test bd_127_01_the_request_and_the_extension_name_the_same_provenance_steps ... ok
+test bd_127_01_unit_lints_destination_free_and_deterministic ... ok
+test bd_127_02_a_third_body_that_would_read_back_as_absent_is_refused ... ok
+test bd_127_01_property_three_families_emit_and_verify_256_cases ... ok
+test bd_127_02_unit_interface_pack_ordered_pair_and_duplicate_surface_a_refusal ... ok
+test bd_127_03_a_unit_is_converted_or_refused_never_read_as_si ... ok
+test bd_127_03_model_cards_are_calibrated_and_share_the_pack_licence ... ok
+test bd_127_02_property_interface_round_trip_256_cases ... ok
+test bd_127_03_the_emitted_source_is_exact_and_reads_back ... ok
+test bd_127_03_the_source_grammar_is_the_pinned_compilers ... ok
+test bd_127_03_unit_constitutive_prony_limits_and_log_unit_refusal ... ok
+test bd_127_04_property_m0_byte_identity_256_cases ... ok
+test bd_127_04_unit_material_wrapped_state_256mib_refusal_and_m0_byte_identity ... ok
+test bd_127_03_property_constitutive_round_trip_256_cases ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.74s
+
+     Running tests/bd_556_composite.rs (target/debug/build/fchem-packs/8f4d92af34a58762/out/bd_556_composite-8f4d92af34a58762)
+
+running 9 tests
+test bd_556_02_a_use_needs_its_extension_even_when_the_manifest_does_not_list_it ... ok
+test bd_556_02_mandatory_extension_detection_per_ext_and_1000_seeded_property ... ok
+test bd_556_03_downgrade_loss_report_and_1000_seeded_grants_never_wider_property ... ok
+test bd_556_03_the_loss_report_is_never_written_into_a_pack_or_partition ... ok
+test bd_556_03_to_schema_is_checked_against_the_matrix_and_reports_every_loss ... ok
+test bd_556_04_a_lossy_migration_drops_only_the_rows_it_names_and_refuses_others ... ok
+test bd_556_04_pack_compat_matrix_and_1000_seeded_lossless_roundtrip_property ... ok
+test bd_556_05_open_data_91_export_waits_while_local_use_proceeds ... ok
+test bd_556_01_manifest_part_digests_and_1000_seeded_extension_change_property ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.55s
+
+     Running tests/bd_557_chain_root.rs (target/debug/build/fchem-packs/09273dc975f578d2/out/bd_557_chain_root-09273dc975f578d2)
+
+running 2 tests
+test bd_557_02_unit_three_roots_er_e1_cap_group_match_and_rootless_refusal ... ok
+test bd_557_02_property_256_seeded_chain_roots_roundtrip ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/bd_557_partitions.rs (target/debug/build/fchem-packs/c8a18327bbc3941c/out/bd_557_partitions-c8a18327bbc3941c)
+
+running 2 tests
+test bd_557_04_committed_partitions_and_independent_seals ... ok
+test bd_557_04_property_partition_seals_order_independent_256_permutations ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.69s
+
+     Running tests/bd_557_place_eligibility.rs (target/debug/build/fchem-packs/0dc82e96ef82a106/out/bd_557_place_eligibility-0dc82e96ef82a106)
+
+running 2 tests
+test bd_557_03_unit_destinations_receipts_roles_rights_tier_and_uncertainty ... ok
+test bd_557_03_property_intersection_and_monotone_step_append_256_cases ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/card_lint.rs (target/debug/build/fchem-packs/783f849cb0147a0c/out/card_lint-783f849cb0147a0c)
+
+running 5 tests
+test card_unit_consistent_nasa9_card_passes ... ok
+test card_unit_each_remaining_check_fails_on_its_fixture_and_names_it ... ok
+test card_unit_kinetics_card_without_rate_convention_fails ... ok
+test card_unit_overflowing_terms_huge_orders_and_mixed_range_forms_fail_closed ... ok
+test card_property_random_consistent_nasa9_sets_pass_every_species_check ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/census.rs (target/debug/build/fchem-packs/35ef77fe726fa2c6/out/census-35ef77fe726fa2c6)
+
+running 2 tests
+test census_refuses_another_rev_and_an_unlocked_record ... ok
+test census_recount_at_the_pinned_rev_matches_the_committed_tables ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.59s
+
+     Running tests/cg0_09_lint.rs (target/debug/build/fchem-packs/3d14c86f58d77a3b/out/cg0_09_lint-3d14c86f58d77a3b)
+
+running 5 tests
+test cg0_09_honest_nasa9_card_passes ... ok
+test cg0_09_honest_a2b_pair_passes_in_both_unit_systems_and_conversion_keeps_the_verdict ... ok
+test cg0_09_pd18_h_coefficients_inconsistent_with_cp_fails ... ok
+test cg0_09_pd412_fails_in_mol_m3_and_coincides_with_the_honest_pair_in_mol_l ... ok
+test fw60_02d_cg0_09_null_variants ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.21s
+
+     Running tests/cg3_04.rs (target/debug/build/fchem-packs/d464a38771c017d5/out/cg3_04-d464a38771c017d5)
+
+running 5 tests
+test planted_pd29_is_caught_through_the_pack_read_path ... ok
+test seeded_values_round_trip_within_4_ulp_per_conversion ... ok
+test three_unit_systems_agree_within_4_ulp ... ok
+test unit_grammar_and_numeric_refusals ... ok
+test fw60_02d_cg3_04_pack_null_variants_over_seeded_values ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.67s
+
+     Running tests/contract_readback.rs (target/debug/build/fchem-packs/e0695a4837dad84f/out/contract_readback-e0695a4837dad84f)
+
+running 6 tests
+test contract_module_families_match_the_loc_budget_row ... ok
+test g_data_03_live_arms ... ok
+test g_data_14_live_arms ... ok
+test g_data_91_live_arms ... ok
+test contract_conformance_rows_name_existing_tests ... ok
+test planted_missing_row_missing_test_and_owned_drift_fail_the_read_back ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/e2e_evidence_validate.rs (target/debug/build/fchem-packs/c5231a1aa17d1b6b/out/e2e_evidence_validate-c5231a1aa17d1b6b)
+
+running 1 test
+test e2e_ci_validate_over_internal_evidence_publishes_only_verdict_and_reproduces ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/e2e_j0_touch_emit.rs (target/debug/build/fchem-packs/e968117386c1c467/out/e2e_j0_touch_emit-e968117386c1c467)
+
+running 1 test
+test bd_127_09_e2e_j0_touch_cards_emit_once_place_five_destinations_and_withdrawal_checks ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/e2e_prony_strip.rs (target/debug/build/fchem-packs/66afa2b3522259e2/out/e2e_prony_strip-66afa2b3522259e2)
+
+running 1 test
+test e2e_prony_strip_emit_downgrade_reread_and_deterministic_replay ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/e2e_raw_dma_trace.rs (target/debug/build/fchem-packs/a6382cedf02f3053/out/e2e_raw_dma_trace-a6382cedf02f3053)
+
+running 1 test
+test bd_557_07_e2e_raw_dma_trace_all_six_steps_and_deterministic_rerun ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/e2e_touch_identity.rs (target/debug/build/fchem-packs/c7fb827ad1f799cb/out/e2e_touch_identity-c7fb827ad1f799cb)
+
+running 1 test
+test every_stage_2_card_resolves_under_the_seal ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/e2e_touch_identity_rekey.rs (target/debug/build/fchem-packs/8c33e367dc6edd22/out/e2e_touch_identity_rekey-8c33e367dc6edd22)
+
+running 1 test
+test the_five_rekeyed_rows_resolve_under_the_corpus_seal ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/emit.rs (target/debug/build/fchem-packs/cad1df30f1d698fc/out/emit-cad1df30f1d698fc)
+
+running 4 tests
+test emit_without_consumer_or_into_frankensim_is_refused ... ok
+test records_outside_the_m0_subset_refuse_with_family_limit ... ok
+test seed_packs_round_trip_and_emit_identically_to_every_destination ... ok
+test emit_normalized_pack_emit_is_byte_identical ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.52s
+
+     Running tests/fw50_emit_ccby_packs.rs (target/debug/build/fchem-packs/6c81628e2917b351/out/fw50_emit_ccby_packs-6c81628e2917b351)
+
+running 1 test
+test fw50_05_emit_and_verify_four_ccby_packs_and_planted_negatives ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.46s
+
+     Running tests/g_data_01.rs (target/debug/build/fchem-packs/9ddf2015fc6f3a9e/out/g_data_01-9ddf2015fc6f3a9e)
+
+running 4 tests
+test g_data_01_every_honest_pack_passes ... ok
+test g_data_01_every_planted_fixture_is_blocked_by_its_rule ... ok
+test fw60_02d_g_data_01_null_variants_over_seeded_measured_packs ... ok
+test g_data_01_property_computed_claims_never_acquire_observations ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.10s
+
+     Running tests/g_data_02.rs (target/debug/build/fchem-packs/c1f24004bd51996b/out/g_data_02-c1f24004bd51996b)
+
+running 4 tests
+test g_data_02_honest_lab_root_with_run_or_fit_receipt_passes ... ok
+test g_data_02_planted_chains_are_refused_on_every_path_into_chemdb ... ok
+test g_data_02_properties_rerun_inside_the_gate ... ok
+test fw60_02d_g_data_02_null_variants_over_seeded_lab_chains ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.42s
+
+     Running tests/g_data_02_amended.rs (target/debug/build/fchem-packs/ecde85a53ac6b18a/out/g_data_02_amended-ecde85a53ac6b18a)
+
+running 5 tests
+test g_data_02_amended_contract_readback ... ok
+test g_data_02_amended_honest_dsc_latent_heat_and_reported_event_tm_admitted ... ok
+test g_data_02_amended_planted_rootless_handbook_value_refuses ... ok
+test g_data_02_amended_planted_relabelled_forward_prediction_refuses ... ok
+test g_data_02_amended_planted_run_rooted_chain_refuses ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/g_data_13.rs (target/debug/build/fchem-packs/95a42f95f9bbbcf3/out/g_data_13-95a42f95f9bbbcf3)
+
+running 3 tests
+test g_data_13_contract_entry_names_pd549_and_existing_tests ... ok
+test g_data_13_pd_549_planted_missing_endpoint_axes_refuse ... ok
+test g_data_13_honest_complete_endpoint_cards_pass ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/g_data_16_05.rs (target/debug/build/fchem-packs/c1cf598959f7f050/out/g_data_16_05-c1cf598959f7f050)
+
+running 7 tests
+test bd_127_08_contract_conformance_readback ... ok
+test g_data_05_honest_parity_and_open_data_10_red_disposition ... ok
+test g_data_05_planted_dropped_normalization_receipt_fails ... ok
+test g_data_05_planted_reordered_claims_fails ... ok
+test g_data_16_honest_identical_blake3_across_destinations_passes ... ok
+test g_data_16_planted_destination_header_field_fails ... ok
+test bd_127_08_property_input_order_metamorphic_256_cases ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.97s
+
+     Running tests/g_data_18.rs (target/debug/build/fchem-packs/54d884033234269d/out/g_data_18-54d884033234269d)
+
+running 4 tests
+test g_data_18_contract_conformance_readback ... ok
+test g_data_18_honest_manifest_count_passes ... ok
+test g_data_18_pd548_planted_quarantined_or_unadmitted_counted_fails ... ok
+test g_data_18_pd548_planted_reprint_counted_twice_fails ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/g_data_92.rs (target/debug/build/fchem-packs/e6f4cfe6a497d272/out/g_data_92-e6f4cfe6a497d272)
+
+running 6 tests
+test g_data_92_arm1_strip_extension_planted_permission_keeping_fails ... ok
+test g_data_92_arm1_strip_extension_honest_refuses_and_downgrades ... ok
+test g_data_92_arm2_covariance_only_change_honest_moves_composite_and_seal ... ok
+test g_data_92_arm3_old_schema_round_trip_honest_full_loss_report ... ok
+test g_data_92_meta_test_all_arms_registered_and_unignored ... ok
+test g_data_92_arm2_covariance_only_change_planted_compiled_only_seal_fails ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/g_data_93.rs (target/debug/build/fchem-packs/1f4f9286df292b24/out/g_data_93-1f4f9286df292b24)
+
+running 10 tests
+test bd_550_02_default_deny_unknown_and_provisional_expiry_property ... ok
+test bd_550_01_types_construction_and_roundtrip_property ... ok
+test bd_550_04_computed_tiers_and_narrowing_property ... ok
+test bd_550_05_all_bd013_register_sources_have_valid_two_curator_records ... ok
+test bd_550_03_grant_joins_scope_meet_and_dag_properties ... ok
+test bd_550_07_rights_audit_cli_profile_and_parity_property ... ok
+test bd_550_08_freeze_latch_kill_data_90_blocks_prior_and_provisional_until_counsel_resigns ... ok
+test bd_550_fresh_eyes_regressions ... ok
+test g_data_93_all_eight_arms_planted_and_honest ... ok
+test bd_550_06_evidence_store_purpose_gate_and_non_leakage_property ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+
+     Running tests/g_data_97.rs (target/debug/build/fchem-packs/39dde346df8c46eb/out/g_data_97-39dde346df8c46eb)
+
+running 6 tests
+test g_data_97_honest_raw_dma_trace_destinations_roles_origins_and_joint_budget ... ok
+test g_data_97_contract_readback ... ok
+test g_data_97_planted_nu_e_counted_as_independent_measurement_fails ... ok
+test g_data_97_planted_forward_trace_as_observation_refuses ... ok
+test g_data_97_planted_nu_e_offered_to_chemdb_refuses ... ok
+test g_data_97_planted_relabelled_prediction_step_refuses ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/g_id_02.rs (target/debug/build/fchem-packs/3bfbfa9eaa1e18e4/out/g_id_02-3bfbfa9eaa1e18e4)
+
+running 5 tests
+test g_id_02_planted_axis_dropping_rekey_fails ... ok
+test g_id_02_honest_five_rows_rekey_invert_and_create_no_anchor ... ok
+test kill_id_01_planted_anchor_from_method_unstated_row_fires_and_creates_no_anchor ... ok
+test kill_id_01_status_record_keeps_three_separate_fields ... ok
+test kill_id_01_planted_non_invertible_rekey_fires_and_blocks ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/g_id_03.rs (target/debug/build/fchem-packs/99ff4768fbe46070/out/g_id_03-99ff4768fbe46070)
+
+running 3 tests
+test g_id_03_contract_entry_names_existing_tests ... ok
+test g_id_03_honest_complete_durability_card_passes ... ok
+test g_id_03_planted_missing_recovery_time_refuses ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/g_id_04_lint.rs (target/debug/build/fchem-packs/771c85e4a366b63a/out/g_id_04_lint-771c85e4a366b63a)
+
+running 4 tests
+test g_id_04_lint_honest_complete_same_lab_budget_passes ... ok
+test g_id_04_lint_contract_entry_names_arm_and_existing_tests ... ok
+test g_id_04_lint_planted_missing_calibration_refuses_lint_and_er_v ... ok
+test g_id_04_lint_planted_undecomposed_sigma_r_only_refuses_lint_and_er_v ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/import.rs (target/debug/build/fchem-packs/0f70f33fd3c1c233/out/import-0f70f33fd3c1c233)
+
+running 5 tests
+test pinned_binary_mismatch_refuses_before_execution_and_chemdb_is_refused ... ok
+test planted_compiled_hash_mismatch_refuses ... ok
+test seed_packs_are_parity_unverified_and_g_data_05_is_red ... ok
+test tampered_seed_source_is_refused ... ok
+test stand_in_binary_exercises_exec_and_verify_plumbing ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/launder.rs (target/debug/build/fchem-packs/8fe7ae1be19e6765/out/launder-8fe7ae1be19e6765)
+
+running 3 tests
+test measured_card_emits_and_round_trips ... ok
+test rung_output_emitted_as_observation_scalar_blocks_the_pack ... ok
+test only_measured_origins_emit_as_observation_scalars ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/licence_map.rs (target/debug/build/fchem-packs/c61a25e99c2dc826/out/licence_map-c61a25e99c2dc826)
+
+running 5 tests
+test any_string_not_byte_equal_to_a_signed_key_is_quarantine ... ok
+test malformed_maps_refuse ... ok
+test committed_map_resolves_as_the_independent_python_reading ... ok
+test rows_without_two_distinct_attributed_curators_are_not_applied ... ok
+test unmapped_string_is_quarantine ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/lint_all_cards.rs (target/debug/build/fchem-packs/996fffbc1e3c0007/out/lint_all_cards-996fffbc1e3c0007)
+
+running 1 test
+test bd_126_07_ci_lint_over_every_card_at_head_is_reproducible_and_emits_no_query_codes ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/lint_harness.rs (target/debug/build/fchem-packs/3d5c5e0dc667f2dd/out/lint_harness-3d5c5e0dc667f2dd)
+
+running 8 tests
+test lint_property_check_order_does_not_change_the_finding_set ... ok
+test lint_unit_a_finding_blocks_emit_place_seal_and_the_cli_and_a_clean_run_exits_zero ... ok
+test lint_unit_cli_refuses_an_unreadable_partition_entry ... ok
+test lint_unit_cli_refuses_a_missing_root_or_a_dangling_partition_or_licence_map ... ok
+test lint_unit_defect_names_are_distinct ... ok
+test lint_unit_registry_holds_exactly_the_six_nl_checks_and_refuses_unknown_ids ... ok
+test lint_unit_cli_unknown_options_and_stray_arguments_are_usage_errors ... ok
+test lint_unit_runs_over_read_parity_unverified_seed_packs ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/measurement_events.rs (target/debug/build/fchem-packs/221b21075acd5398/out/measurement_events-221b21075acd5398)
+
+running 49 tests
+test clusters_count_events_inside_frozen_cross_family_blocks ... ok
+test compare_declarations_and_preserve_the_actual_disagreement ... ok
+test audit_cli_counts_and_requires_timely_pinned_evidence ... ok
+test compilation_exposure_holds_doubtful_datasets_before_use ... ok
+test decimal_shift ... ok
+test equivalence_preserves_disagreement_and_review ... ok
+test diff_cli_compares_real_files_and_rejects_input_errors ... ok
+test honest_agreeing_pair ... ok
+test honest_groupings ... ok
+test honest_kill ... ok
+test honest_reprint ... ok
+test honest_row_count ... ok
+test honest_scans ... ok
+test honest_shared_lineage ... ok
+test honest_splits ... ok
+test kill_ignored ... ok
+test merged_groupings ... ok
+test missing_uncertainty ... ok
+test mvc_tg_census ... ok
+test occurrence_fields_and_dependence_edges ... ok
+test old_key ... ok
+test only_figures_require_both_digitization_errors ... ok
+test pd_547 ... ok
+test primary_roots_and_handbook_exclusions ... ok
+test registered_sample_precedes_lineage_and_rejects_late_changes ... ok
+test reprint_counted ... ok
+test row_inflation ... ok
+test scans_and_calibration_share_one_block ... ok
+test group_partition_is_permutation_invariant_and_edges_only_merge ... ok
+test seeded_compilations_cannot_inflate_or_reorder_clusters ... ok
+test seeded_curator_swap_and_consistent_unit_rescale_preserve_flags ... ok
+test seeded_event_condition_order_is_irrelevant ... ok
+test seeded_extraction_records_round_trip ... ok
+test seeded_figure_errors_never_change_measurement_uncertainty ... ok
+test seeded_graph_and_tier_map_never_promote_a_dataset ... ok
+test seeded_lineage_closure_is_order_independent_and_monotone ... ok
+test seeded_regime_draw_is_independent_of_row_order ... ok
+test seeded_audit_replays_shuffled_sources_and_assignments ... ok
+test seeded_source_review_is_order_independent ... ok
+test seeded_reprints_independent_scans_and_order ... ok
+test source_and_physical_event_bind_only_their_own_fields ... ok
+test source_review_preserves_fields_and_drops_unbounded_conflicts ... ok
+test split_checks_family_and_inventory ... ok
+test split_shared_calibration ... ok
+test split_two_scans ... ok
+test swapped_axes ... ok
+test two_blind_readers_bind_one_source_and_two_occurrences ... ok
+test unit_swap ... ok
+test seeded_splits_respect_all_shared_sources ... ok
+
+test result: ok. 49 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.16s
+
+     Running tests/month4_count.rs (target/debug/build/fchem-packs/9a15af9f86726801/out/month4_count-9a15af9f86726801)
+
+running 1 test
+test bd_124_04_month4_count_over_real_mvc0_manifest_is_deterministic_and_cli_matches ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.26s
+
+     Running tests/mvc.rs (target/debug/build/fchem-packs/4566f245ac73fcfa/out/mvc-4566f245ac73fcfa)
+
+running 3 tests
+test manifest_round_trips_all_minimal_fields ... ok
+test rootless_row_is_incomplete_and_never_counted ... ok
+test encode_decode_encode_is_identity ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/nl01_nl08.rs (target/debug/build/fchem-packs/89f53bfad748e9e0/out/nl01_nl08-89f53bfad748e9e0)
+
+running 12 tests
+test nl01_nl05_unit_unreadable_compiled_pack_is_a_finding_not_zero_claims ... ok
+test nl01_unit_computed_claim_without_run_record_and_undeclared_origin_are_refused ... ok
+test nl01_unit_measured_pack_with_ingest_capability_origin_passes ... ok
+test nl01_unit_rung_output_emitted_as_material_tsv_scalar_is_refused ... ok
+test nl01_unit_rung_output_encoded_as_observation_dataset_is_refused ... ok
+test nl08_cli_escapes_control_characters_in_pack_ids_and_reasons ... ok
+test nl08_unit_computed_transient_outside_ledger_computed_is_refused ... ok
+test nl08_unit_computed_transient_with_sidecar_under_ledger_computed_passes ... ok
+test nl08_unit_computed_transient_without_sidecar_is_refused ... ok
+test nl08_unit_three_uses_refused_for_a_computed_pack_and_a_worker_trace ... ok
+test nl08_unit_worker_trace_reimported_as_holdout_row_is_refused ... ok
+test nl01_property_a_computed_claim_never_acquires_observations ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s
+
+     Running tests/nl02_nl03_nl04.rs (target/debug/build/fchem-packs/f34d3be316cd3944/out/nl02_nl03_nl04-f34d3be316cd3944)
+
+running 7 tests
+test nl02_unit_pack_id_cases ... ok
+test nl03_unit_frankensim_tree_target_is_refused ... ok
+test nl04_unit_missing_tier_and_tier_against_the_licence_map_are_refused ... ok
+test nl04_unit_restricted_licences_tagged_t_open_are_refused ... ok
+test nl04_unit_section_33_3_downgrades_accept_t_facts_and_refuse_t_open ... ok
+test nl04_unit_srd_srm_citations_are_t_facts_under_any_open_or_share_alike_row ... ok
+test nl02_property_accepts_exactly_the_grammar ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.61s
+
+     Running tests/nl05.rs (target/debug/build/fchem-packs/aa73380cc7769f4f/out/nl05-aa73380cc7769f4f)
+
+running 7 tests
+test nl05_property_a_run_or_fit_receipt_never_refuses_a_lab_rooted_chain ... ok
+test nl05_unit_forward_prediction_and_latent_state_steps_are_refused ... ok
+test nl05_property_relabelling_never_changes_the_verdict ... ok
+test nl05_unit_provenance_ext_refuses_a_label_with_a_control_character ... ok
+test nl05_unit_lab_root_with_fit_receipt_is_admitted ... ok
+test nl05_unit_rootless_values_are_refused ... ok
+test nl05_unit_run_virtual_and_shadow_roots_are_refused ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/place_properties.rs (target/debug/build/fchem-packs/f3ce667eedc23a5e/out/place_properties-f3ce667eedc23a5e)
+
+running 2 tests
+test bd_557_05_property_appending_step_never_widens_destination_256_cases ... ok
+test bd_557_05_metamorphic_replayed_extraction_is_byte_identical_and_stays_chemdb_256_cases ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/polymetrix_tg_partition.rs (target/debug/build/fchem-packs/7f560dfd599caf6a/out/polymetrix_tg_partition-7f560dfd599caf6a)
+
+running 2 tests
+test planted_dropped_refusal_blank_lineage_and_tampered_seal_all_fail ... ok
+test a_synthetic_partition_of_polymetrix_size_audits_to_a_measured_miss ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.19s
+
+     Running tests/quarantine.rs (target/debug/build/fchem-packs/1917016eb8dce15d/out/quarantine-1917016eb8dce15d)
+
+running 3 tests
+test planted_quarantined_pack_in_chemdb_is_refused ... ok
+test quarantined_bytes_never_leave_quarantine ... ok
+test staged_quarantine_file_is_caught ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/rekey.rs (target/debug/build/fchem-packs/c8f67e19eb82e053/out/rekey-c8f67e19eb82e053)
+
+running 5 tests
+test rekey_unit_built_no_laundering_checks_refuse_every_offer_of_the_view_as_a_pack ... ok
+test rekey_unit_each_claim_carries_exactly_its_records_axes_and_label ... ok
+test rekey_unit_inverse_reproduces_each_row_and_claim_id ... ok
+test rekey_unit_planted_spelling_drift_unread_pack_and_double_match_refuse ... ok
+test rekey_property_injectivity_idempotence_and_unchanged_source_over_seeded_record_sets ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.88s
+
+     Running tests/seal.rs (target/debug/build/fchem-packs/ded4f2009b050c69/out/seal-ded4f2009b050c69)
+
+running 5 tests
+test deleted_extension_and_stray_file_refuse ... ok
+test pack_ids_follow_nl_02_and_lineage ... ok
+test fchem_pack_seal_writes_checks_and_resolves ... ok
+test seal_is_independent_of_file_order ... ok
+test tamper_retier_and_covariance_change_each_change_the_seal ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.32s
+
+     Running tests/seal_bench.rs (target/debug/build/fchem-packs/1889663bb11dd576/out/seal_bench-1889663bb11dd576)
+
+running 1 test
+test seal_recompute_record ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.03s
+
+     Running tests/sealed_corpus.rs (target/debug/build/fchem-packs/78a77cba81163c63/out/sealed_corpus-78a77cba81163c63)
+
+running 4 tests
+test planted_licence_check_failure_writes_no_seal ... ok
+test committed_seals_recompute_from_the_tree ... ok
+test seal_record_digests_match_the_tree_and_a_planted_digest_is_rejected ... ok
+test sealed_corpus_seal_properties_hold has been running for over 60 seconds
+test sealed_corpus_seal_properties_hold ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 89.14s
+
+     Running tests/tier.rs (target/debug/build/fchem-packs/0d722901477eb5df/out/tier-0d722901477eb5df)
+
+running 5 tests
+test each_tier_places_per_33_2 ... ok
+test each_hard_reject_source_is_refused ... ok
+test sharealike_co_packed_with_open_is_refused ... ok
+test facts_cap_accepts_exactly_counts_at_or_under_32 ... ok
+test thirty_third_claim_from_one_source_is_refused ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/upstream_lock.rs (target/debug/build/fchem-packs/8dd97caa8de92e2a/out/upstream_lock-8dd97caa8de92e2a)
+
+running 4 tests
+test inv_data_05_an_upstream_pack_copied_into_chemdb_refuses ... ok
+test nl03_import_leaves_matdb_unchanged_and_a_frankensim_target_refuses ... ok
+test upstream_lock_matches_the_import_and_a_rerun_gives_identical_hashes ... ok
+test planted_lock_mismatches_refuse ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.14s
+
+   Doc-tests fchem_packs
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

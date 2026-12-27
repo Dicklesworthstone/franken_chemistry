@@ -1,0 +1,20 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling xtask v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/xtask)
+    Finished `test` profile [unoptimized] target(s) in 3.02s
+     Running tests/ci_gate.rs (target/debug/build/xtask/ab48c2588044540e/out/ci_gate-ab48c2588044540e)
+
+running 11 tests
+test a_check_that_cannot_start_fails_and_is_never_skipped ... ok
+test a_failing_check_is_named_and_the_lane_exits_1 ... ok
+test an_arm_that_misses_its_plant_or_does_not_run_fails_its_check ... ok
+test an_ignored_arm_fails_the_registry_step ... ok
+test ci_cli_refuses_bad_lanes_jobs_timeouts_and_unknown_checks ... ok
+test an_rch_refusal_is_unavailable_and_the_lane_is_blocked_not_green ... ok
+test no_github_actions_arm_a_workflow_file_fails ... ok
+test no_github_actions_arm_no_workflow_passes ... ok
+test passing_checks_with_live_arms_pass_the_lane ... ok
+test incomplete_arm_runs_cannot_certify_a_check_from_partial_output ... ok
+test web_gates_require_all_four_rejections_and_the_clean_candidate ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
+

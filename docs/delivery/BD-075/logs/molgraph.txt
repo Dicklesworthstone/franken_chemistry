@@ -1,0 +1,329 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling fchem-molgraph v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-molgraph)
+    Finished `test` profile [unoptimized] target(s) in 51.94s
+     Running unittests src/lib.rs (target/debug/build/fchem-molgraph/c0bd1d7ea0254f28/out/fchem_molgraph-c0bd1d7ea0254f28)
+
+running 20 tests
+test canon::tests::a_repeat_of_the_first_leaf_can_still_backjump_after_it_loses ... ok
+test canon::tests::isolated_atoms_keep_the_first_minimum_and_respect_distinct_states ... ok
+test canon::tests::distance_profiles_keep_wl_tied_ring_components_to_one_leaf_class ... ok
+test canon::tests::planted_colour_refinement_only_mixes_the_ring_kinds ... ok
+test canon::tests::one_configured_center_preserves_the_winning_label_and_certificate ... ok
+test canon::tests::vertex_bound_prunes_interleavings_of_two_center_states ... ok
+test canon::tests::vertex_cert_bound_preserves_exact_canonical_certificate ... ok
+test encoding::tests::framing_is_length_prefixed_and_key_ordered ... ok
+test encoding::tests::framing_separates_field_boundaries ... ok
+test id::tests::h_convention_and_aromaticity_model_version_are_hashed ... ok
+test matching::tests::azulene_skeleton_has_a_perfect_matching ... ok
+test matching::tests::odd_cycle_with_tail_needs_a_blossom ... ok
+test perceive::tests::cg3_11_planted_pd541_unperceived_aromaticity_fails ... ok
+test smiles::tests::aromatic_and_aliphatic_implicit_hydrogens ... ok
+test smiles::tests::mark_sides_follow_the_opensmiles_rule ... ok
+test stereo::tests::local_flip_search_preserves_global_assignments_certificate_and_label ... ok
+test valence::tests::builtin_table_parses_with_a_source_on_every_row ... ok
+test valence::tests::no_row_lists_consecutive_valences ... ok
+test valence::tests::planted_row_without_source_fails_to_parse ... ok
+test canon::tests::planted_legacy_256_automorphism_limit_blows_up ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.58s
+
+     Running tests/alkane_census.rs (target/debug/build/fchem-molgraph/df4d8345feef496b/out/alkane_census-df4d8345feef496b)
+
+running 2 tests
+test census_rejects_erased_branches_and_literal_input_identity ... ok
+test all_acyclic_saturated_carbon_skeletons_through_c12_agree_with_a000602 ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.42s
+
+     Running tests/aromaticity.rs (target/debug/build/fchem-molgraph/37d793bd496b849c/out/aromaticity-37d793bd496b849c)
+
+running 5 tests
+test aromatic_input_without_an_assignment_refuses ... ok
+test kekule_and_aromatic_spellings_perceive_to_one_graph ... ok
+test model_id_and_version_are_exposed_and_documented ... ok
+test resonance_needs_an_alternating_cycle_not_a_ring_size ... ok
+test kekule_and_aromatic_forms_agree_and_perception_is_idempotent ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/canonical_smiles.rs (target/debug/build/fchem-molgraph/c8cb8b76315f7a95/out/canonical_smiles-c8cb8b76315f7a95)
+
+running 9 tests
+test canonical_write_obeys_identity_cap_before_labelling ... ok
+test canonical_text_depends_on_stereo_meaning_and_aromatic_form ... ok
+test input_order_writer_fails_the_permutation_control ... ok
+test cyclooctene_directions_survive_a_walk_cut_at_the_alkene_ligand ... ok
+test partial_ring_spec_drops_to_unspecified_possible_and_roundtrips ... ok
+test property_1000_seeded_canonical_smiles_roundtrip_and_smiles_codes_unchanged ... ok
+test shared_marks_propagate_across_a_triene_in_any_atom_order ... ok
+test writer_errors_name_the_input_vertex ... ok
+test one_thousand_permutations_preserve_text_and_input_atom_mapping ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.77s
+
+     Running tests/cg3_01_canonical_smiles.rs (target/debug/build/fchem-molgraph/df66784efe522483/out/cg3_01_canonical_smiles-df66784efe522483)
+
+running 2 tests
+test cg3_01_canonical_smiles_planted_pd27_input_order_tie_break_fails ... ok
+test cg3_01_canonical_smiles_honest_1000_permutations_byte_identical ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.60s
+
+     Running tests/cg3_01_permutation.rs (target/debug/build/fchem-molgraph/cb4a75328d685554/out/cg3_01_permutation-cb4a75328d685554)
+
+running 2 tests
+test cg3_01_planted_pd27_input_order_tie_break_fails ... ok
+test cg3_01_honest_one_thousand_permutations_give_one_id ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.97s
+
+     Running tests/cg3_02_completeness.rs (target/debug/build/fchem-molgraph/7059c74f507932c1/out/cg3_02_completeness-7059c74f507932c1)
+
+running 4 tests
+test cg3_02_planted_pd27_breaks_the_equivalence ... ok
+test cg3_02_honest_id_equality_matches_the_oracle ... ok
+test oracle_on_known_pairs ... ok
+test fw60_02c_cg3_02_null_variants_over_relabelled_fixtures ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.84s
+
+     Running tests/cg3_11_paths.rs (target/debug/build/fchem-molgraph/897024b16aa6e828/out/cg3_11_paths-897024b16aa6e828)
+
+running 2 tests
+test cg3_11_honest_every_path_gives_one_id ... ok
+test fw60_02c_cg3_11_null_variants_over_fresh_graphs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.98s
+
+     Running tests/cgx_04_full_width.rs (target/debug/build/fchem-molgraph/c72fa2458f9c8a4f/out/cgx_04_full_width-c72fa2458f9c8a4f)
+
+running 5 tests
+test cgx_04_honest_last_byte_difference_stays_distinct ... ok
+test cgx_04_planted_pd47_short_prefix_alias_is_reported ... ok
+test cgx_04_public_api_has_no_sub_32_byte_key ... ok
+test cgx_04_honest_shared_prefix_pairs_stay_distinct_on_every_key_path ... ok
+test fw60_02c_cgx_04_null_variants_over_respelled_ids ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/contract.rs (target/debug/build/fchem-molgraph/2b0344dc8943cb13/out/contract-2b0344dc8943cb13)
+
+running 3 tests
+test determinism_class_table_covers_all_bd182_operations ... ok
+test contract_conformance_rows_name_existing_tests ... ok
+test planted_contract_defects_fail_the_read_back ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/e2e_j0_network_identity.rs (target/debug/build/fchem-molgraph/caf4eb8675aa8421/out/e2e_j0_network_identity-caf4eb8675aa8421)
+
+running 1 test
+test j0_network_identity_parses_hashes_writes_and_rereads_each_ingredient ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/e2e_smarts_polymetrix.rs (target/debug/build/fchem-molgraph/b139bb7bf3d29cc0/out/e2e_smarts_polymetrix-b139bb7bf3d29cc0)
+
+running 1 test
+test e2e_polymetrix_smarts_group_matching_deterministic_with_refusal_and_schema ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/formula_projection.rs (target/debug/build/fchem-molgraph/10363093918ec30f/out/formula_projection-10363093918ec30f)
+
+running 1 test
+test projects_exact_formula_preserving_isotopes_charges_and_hydrogens ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/g_rung_01_round_trip.rs (target/debug/build/fchem-molgraph/8457930540258386/out/g_rung_01_round_trip-8457930540258386)
+
+running 5 tests
+test g_rung_01_honest_round_trip_preserves_id_with_full_coverage ... ok
+test g_rung_01_planted_isotope_dropping_writer_is_caught ... ok
+test g_rung_01_planted_kekulizing_writer_is_caught ... ok
+test planted_writers_change_known_fixtures ... ok
+test fw60_02c_g_rung_01_null_variants_over_fresh_graphs ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.19s
+
+     Running tests/generator.rs (target/debug/build/fchem-molgraph/25477b71e5a5a02a/out/generator-25477b71e5a5a02a)
+
+running 4 tests
+test each_class_can_be_forced_alone_and_appears ... ok
+test equal_seeds_replay_and_different_seeds_differ ... ok
+test every_graph_is_valid_and_sized_by_mode ... ok
+test coverage_over_ten_thousand_graphs ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
+
+     Running tests/graph.rs (target/debug/build/fchem-molgraph/939437b716d2793b/out/graph-939437b716d2793b)
+
+running 5 tests
+test components_are_never_merged_or_dropped ... ok
+test each_content_kind_reads_back_exactly ... ok
+test malformed_construction_returns_an_error_and_no_graph ... ok
+test heavy_atom_count_excludes_hydrogens_and_sites ... ok
+test two_insertion_orders_give_graphs_equal_up_to_relabelling ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/identity.rs (target/debug/build/fchem-molgraph/c7a26e925005b2ee/out/identity-c7a26e925005b2ee)
+
+running 7 tests
+test id_is_32_bytes_with_display_and_pack_safe_forms ... ok
+test every_hashed_field_changes_the_id ... ok
+test size_cap_refuses_201_without_hashing_and_evaluates_200 ... ok
+test spellings_agree_and_isomers_differ ... ok
+test quick_permutation_invariance ... ok
+test truncated_ids_do_not_parse ... ok
+test symmetric_multi_part_structures_finish_fast_and_are_order_invariant ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.86s
+
+     Running tests/log_schema.rs (target/debug/build/fchem-molgraph/ee3c6c1100ff59fb/out/log_schema-ee3c6c1100ff59fb)
+
+running 5 tests
+test honest_lines_conform_and_render_every_required_field ... ok
+test log_helpers_emit_conformant_lines ... ok
+test log_helpers_refuse_a_planted_bad_line - should panic ... ok
+test planted_schema_breaks_are_reported ... ok
+test rfc3339_timestamps_match_known_dates ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/pubchem_nih_smoke.rs (target/debug/build/fchem-molgraph/674d8cb3c3939071/out/pubchem_nih_smoke-674d8cb3c3939071)
+
+running 5 tests
+test planted_outcome_drift_is_caught_and_names_the_cid ... ok
+test parsed_records_keep_their_molecule_id_through_the_plain_writer ... ok
+test the_fixture_holds_only_the_kept_fields ... ok
+test the_tier_sidecar_names_t_open_its_basis_and_depositor_fields_excluded ... ok
+test pubchem_records_parse_or_refuse_as_committed ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/rings.rs (target/debug/build/fchem-molgraph/a2684c5f9ddddac5/out/rings-a2684c5f9ddddac5)
+
+running 4 tests
+test crate_source_never_sets_environment_variables ... ok
+test hand_derived_ring_fixtures ... ok
+test rayon_thread_cap_is_set_for_the_test_binary ... ok
+test basis_size_and_membership_over_seeded_random_graphs ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/smarts_fuzz.rs (target/debug/build/fchem-molgraph/8f837d1a4197b5f0/out/smarts_fuzz-8f837d1a4197b5f0)
+
+running 2 tests
+test subset_refusal_arm_planted_token_ignoring_fails_and_honest_passes ... ok
+test bounded_smarts_parser_fuzz_zero_panics_on_corpus_and_20000_inputs ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/smarts_invariance.rs (target/debug/build/fchem-molgraph/e660f9ed5e5b0fd0/out/smarts_invariance-e660f9ed5e5b0fd0)
+
+running 3 tests
+test match_invariance_planted_defects_are_caught_and_honest_control_passes ... ok
+test metamorphic_1000_seeded_atom_renumbering_invariance ... ok
+test vismara_cage_and_macrocycle_renumbering_invariance ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.82s
+
+     Running tests/smarts_match.rs (target/debug/build/fchem-molgraph/d62a69a74281f513/out/smarts_match-d62a69a74281f513)
+
+running 3 tests
+test stereo_cap_is_neither_a_negative_match_nor_a_positive_under_negation ... ok
+test unit_tests_every_primitive_matching_and_non_matching ... ok
+test property_1000_seeded_pattern_self_match ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/smarts_parse.rs (target/debug/build/fchem-molgraph/4a58e735970a6609/out/smarts_parse-4a58e735970a6609)
+
+running 5 tests
+test all_enumerated_primitives_parse_cleanly ... ok
+test every_emitted_io_code_exists_in_plan_catalogue_section_29_6 ... ok
+test recursion_depth_bound_enforced_exactly ... ok
+test unsupported_constructs_refuse_smarts_unsupported_with_offset ... ok
+test property_1000_seeded_parse_print_parse_roundtrip ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/smiles_read.rs (target/debug/build/fchem-molgraph/c299c3b75023db7d/out/smiles_read-c299c3b75023db7d)
+
+running 8 tests
+test conflicting_or_unreadable_stereo_refuses_stereo_ambig ... ok
+test accepted_inputs_yield_the_documented_graphs ... ok
+test marks_across_a_small_ring_double_bond_set_no_configuration ... ok
+test grammar_failures_refuse_syntax ... ok
+test ring_label_directions_are_relative_to_the_atom_carrying_the_label ... ok
+test stereo_states_and_aromatic_spellings_read_as_documented ... ok
+test valence_violation_refuses_and_nothing_is_altered ... ok
+test never_panics_never_repairs_and_is_deterministic ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/smiles_write.rs (target/debug/build/fchem-molgraph/037cc5ab44c40fa4/out/smiles_write-037cc5ab44c40fa4)
+
+running 6 tests
+test a_flag_smiles_cannot_carry_is_refused_not_dropped ... ok
+test a_configuration_on_a_small_ring_double_bond_is_refused_not_dropped ... ok
+test benzene_stays_aromatic ... ok
+test each_hashed_field_survives_one_write_and_reread ... ok
+test every_reader_fixture_writes_and_reads_back_equal ... ok
+test kekule_form_with_specified_vinyls_on_adjacent_ring_atoms_round_trips ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/stereo.rs (target/debug/build/fchem-molgraph/f45925fe24a805c5/out/stereo-f45925fe24a805c5)
+
+running 6 tests
+test e_z_and_unspecified_give_three_ids ... ok
+test r_s_and_unspecified_give_three_ids ... ok
+test not_stereogenic_and_possible_cases ... ok
+test tautomer_flag_is_in_the_encoding ... ok
+test unspecified_stereo_survives_every_operation ... ok
+test states_are_permutation_invariant_and_every_state_change_changes_the_id ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/substituted_census.rs (target/debug/build/fchem-molgraph/a4ff03b44c10c45d/out/substituted_census-a4ff03b44c10c45d)
+
+running 4 tests
+test censuses_reject_dropped_stereo_marks_and_dropped_substituents ... ok
+test every_alkyl_group_gives_one_alcohol_and_one_chloride_per_a000598 ... ok
+test polya_counts_reproduce_the_three_oeis_sequences ... ok
+test every_alkane_stereoisomer_through_c12_is_one_identity_per_a000628 ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 42.38s
+
+     Running tests/valence.rs (target/debug/build/fchem-molgraph/569e6930dac39be5/out/valence-569e6930dac39be5)
+
+running 7 tests
+test an_element_or_charge_without_a_row_refuses ... ok
+test every_allowed_valence_passes_and_the_next_refuses ... ok
+test every_row_carries_a_source_and_a_row_without_one_fails ... ok
+test isolated_helium_and_argon_are_zero_valent_only ... ok
+test pentavalent_carbon_refuses_and_nothing_is_repaired ... ok
+test polymetrix_divalent_cadmium_polyurethane_smiles_pass_valence ... ok
+test never_repaired_over_seeded_random_graphs ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/vertex_order.rs (target/debug/build/fchem-molgraph/1f7ccc40a427b716/out/vertex_order-1f7ccc40a427b716)
+
+running 3 tests
+test parse_numbers_vertices_in_text_order ... ok
+test hydrogens_that_carry_information_stay_vertices_in_order ... ok
+test perception_folds_only_plain_hydrogens_and_keeps_order ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests fchem_molgraph
+
+running 1 test
+test crates/fchem-molgraph/src/id.rs - id::MoleculeId (line 39) - compile fail ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+

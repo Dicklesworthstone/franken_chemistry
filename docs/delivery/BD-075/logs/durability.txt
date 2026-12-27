@@ -1,0 +1,322 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling fchem-durability v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/annex/fchem-durability)
+    Finished `test` profile [unoptimized] target(s) in 37.87s
+     Running unittests src/lib.rs (annex/target/debug/build/fchem-durability/e5a6adefa9dbfc02/out/fchem_durability-e5a6adefa9dbfc02)
+
+running 31 tests
+test cli::coating_crossing::tests::synthetic_exposure_retains_scoped_first_and_terminal_events ... ok
+test cli::coating_crossing::tests::marginal_only_file_retains_uncertainty_and_mixed_sources_refuse ... ok
+test cli::probe_tack::tests::control_reports_exact_sampled_endpoints_and_original_origin ... ok
+test cli::probe_tack::tests::incomplete_axes_duplicates_and_unfinished_traces_refuse ... ok
+test cli::probe_tack::tests::optional_calibration_is_complete_or_refused ... ok
+test cli::tack_panel::tests::malformed_bindings_unrepresented_units_and_missing_calibrations_refuse ... ok
+test cli::tack_panel::tests::linked_withdrawals_produce_replayable_panel_bounds_for_three_events ... ok
+test cli::tests::an_endless_file_is_read_one_byte_past_its_limit ... ok
+test cli::tack_panel::tests::measured_acquisitions_must_independently_match_the_planned_site_and_exposure ... ok
+test inventory::tests::composition_includes_bound_groups_labels_charge_and_separate_mass_bins ... ok
+test inventory::tests::deltas_are_atomic_and_zero_entries_are_canonical ... ok
+test inventory::tests::distinct_species_with_the_same_formula_do_not_merge ... ok
+test inventory::tests::audit_rejects_unbooked_relocation_and_changed_declarations ... ok
+test inventory::tests::initial_duplicates_refuse_even_if_the_first_entry_is_zero ... ok
+test inventory::tests::network_groups_and_free_species_have_distinct_locations ... ok
+test inventory::tests::input_limits_are_checked_before_accepting_state ... ok
+test inventory::tests::water_is_a_borrowed_view_after_uptake_and_consumption ... ok
+test inventory::tests::signed_deltas_keep_their_exact_basis ... ok
+test inventory::tests::water_view_refuses_duplicate_molecular_water_even_when_alias_is_empty ... ok
+test mechanism::tests::balanced_atoms_do_not_bypass_charge_conservation ... ok
+test mechanism::tests::bound_reacting_groups_participate_with_their_exact_formulas ... ok
+test mechanism::tests::duplicate_and_zero_terms_are_refused_before_cancellation ... ok
+test mechanism::tests::equal_formula_binding_keeps_the_bound_identity ... ok
+test mechanism::tests::exact_delta_overflow_is_a_typed_refusal ... ok
+test mechanism::tests::isomer_identity_survives_equal_composition_cancellation ... ok
+test mechanism::tests::ions_use_exact_mole_deltas_without_mutating_inventory ... ok
+test mechanism::tests::isotope_identity_cannot_be_erased_by_a_species_change ... ok
+test mechanism::tests::mass_only_bins_cannot_drive_even_a_formally_cancelling_mechanism ... ok
+test mechanism::tests::missing_source_and_negative_extent_are_refused ... ok
+test mechanism::tests::same_formula_with_wrong_coefficients_is_not_an_identity_change ... ok
+test mechanism::tests::same_species_relocation_is_a_transfer_not_a_mechanism ... ok
+
+test result: ok. 31 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/audit_bounds.rs (annex/target/debug/build/fchem-durability/54ea1a129fcafb88/out/audit_bounds-54ea1a129fcafb88)
+
+running 3 tests
+test opposite_large_channels_close_without_intermediate_residual_overflow ... ok
+test minimum_signed_channel_cancels_without_negation_and_its_limit_is_atomic ... ok
+test unrepresentable_cumulative_channel_refuses_before_publishing_history ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/crossing.rs (annex/target/debug/build/fchem-durability/c10287642f175f96/out/crossing-c10287642f175f96)
+
+running 6 tests
+test absorbing_checks_even_outside_query_and_uses_dwell_onset ... ok
+test irregular_time_grid_exhaustively_recovers_dwell_on_deterministic_paths ... ok
+test identical_marginals_admit_three_distinct_first_crossing_probabilities ... ok
+test point_only_requires_identification_under_the_declared_path_rule ... ok
+test recovered_excursion_and_dwell_depend_on_cadence_and_horizon ... ok
+test refuses_malformed_and_out_of_horizon_requests ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/extent_limit_cli.rs (annex/target/debug/build/fchem-durability/5b8a4a29324dd68e/out/extent_limit_cli-5b8a4a29324dd68e)
+
+running 11 tests
+test a_query_only_history_preserves_the_exact_final_state_and_empty_ledger ... ok
+test a_positive_limit_does_not_authorize_a_reverse_transition ... ok
+test an_unrepresentable_query_reports_its_action_without_inventing_a_physical_step ... ok
+test original_transition_only_input_keeps_its_transition_count_and_balances ... ok
+test queries_report_chronological_water_availability_without_counting_as_steps ... ok
+test extent_queries_preserve_coupled_network_topology_and_physical_step_numbers ... ok
+test query_help_is_explicit_about_units_scope_and_no_mutation ... ok
+test the_input_coefficient_scale_is_retained_in_the_public_query ... ok
+test unknown_mechanisms_malformed_queries_and_late_declarations_refuse ... ok
+test zero_inventory_is_reported_and_does_not_execute_a_zero_extent_transition ... ok
+test queries_share_the_existing_bounded_action_budget ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running tests/extent_limits.rs (annex/target/debug/build/fchem-durability/dc6bad329e3290ae/out/extent_limits-dc6bad329e3290ae)
+
+running 10 tests
+test absent_known_reactants_use_existing_sparse_zero_semantics ... ok
+test a_known_zero_bound_does_not_need_irrelevant_unrepresentable_positive_ratios ... ok
+test all_ties_are_canonical_and_do_not_depend_on_term_order ... ok
+test an_unrepresentable_extent_bound_refuses_without_mutating_the_inventory ... ok
+test bound_groups_limit_the_extent_only_at_their_declared_network ... ok
+test the_most_negative_coefficient_can_have_a_representable_extent_bound ... ok
+test the_same_species_at_two_locations_is_two_independent_constraints ... ok
+test the_whole_mechanism_is_validated_even_when_a_known_reactant_is_absent ... ok
+test water_limits_hydrolysis_without_changing_inventory_or_history ... ok
+test original_coefficient_scale_controls_extent_without_normalization ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/film_history.rs (annex/target/debug/build/fchem-durability/c984a9aa4de4a1b4/out/film_history-c984a9aa4de4a1b4)
+
+running 11 tests
+test changed_face_cannot_duplicate_the_other_physical_reservoir ... ok
+test conditions_use_active_transport_cards_and_refused_changes_are_atomic ... ok
+test continuing_a_history_cannot_refresh_its_declared_attempt_budget ... ok
+test existing_evolution_continues_without_resetting_the_profile_or_work_count ... ok
+test hydrolysis_then_rinse_and_drying_preserves_water_residue_and_removed_material ... ok
+test isotope_labelled_new_charge_is_counted_without_upgrading_or_rewriting_the_checkpoint ... ok
+test incomplete_conflicting_and_out_of_domain_boundary_changes_are_transactional ... ok
+test new_receivers_never_borrow_retained_material_or_reclassify_old_compartments ... ok
+test phase_changes_never_refresh_the_checkpoint_history_attempt_budget ... ok
+test molecular_phase_changes_preserve_reaction_water_damage_and_full_material_ledger ... ok
+test zero_duration_actions_still_consume_the_bounded_event_budget ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/film_transport.rs (annex/target/debug/build/fchem-durability/4d77b579c5781202/out/film_transport-4d77b579c5781202)
+
+running 9 tests
+test a_single_ledger_reservoir_cannot_be_duplicated_across_faces_even_when_empty ... ok
+test a_shared_named_receiver_has_one_physical_volume_across_species ... ok
+test bound_groups_opaque_bins_and_unknown_species_cannot_enter_the_mobile_model ... ok
+test help_and_refused_reaction_histories_never_expose_a_partial_checkpoint ... ok
+test neutral_isotope_identity_and_retained_charge_survive_the_numerical_audit ... ok
+test omitted_retention_and_duplicate_or_conflicting_classification_refuse ... ok
+test profile_and_receiver_amounts_must_match_the_exact_checkpoint ... ok
+test same_formula_names_remain_separate_species_and_zero_time_retains_source_history ... ok
+test booked_hydrolysis_products_and_water_feed_transport_without_reconstructing_moles ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/ledger_sequences.rs (annex/target/debug/build/fchem-durability/0a5e18f6d1136d2a/out/ledger_sequences-0a5e18f6d1136d2a)
+
+running 10 tests
+test hydrolysis_consumes_one_water_store_and_product_wipe_preserves_composition ... ok
+test mass_bins_cannot_react_or_bind_and_refusals_leave_state_unchanged ... ok
+test extraction_then_drying_keeps_extracted_sol_and_persistent_residue ... ok
+test oxygen_uptake_and_oxidation_consume_reactants_by_declared_stoichiometry ... ok
+test reversible_binding_accounts_for_network_groups_and_charge ... ok
+test missing_laws_impossible_extents_and_failed_batches_are_atomic ... ok
+test sorption_reverse_and_separately_declared_desorption_restore_inventory ... ok
+test surface_bloom_counterface_and_wipe_are_distinct_conserved_reservoirs ... ok
+test unbooked_acid_loss_and_stale_second_water_store_refuse ... ok
+test seeded_mixed_histories_close_independently_predicted_amounts ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.35s
+
+     Running tests/migrant_cli.rs (annex/target/debug/build/fchem-durability/be0b447fa98d9d2f/out/migrant_cli-be0b447fa98d9d2f)
+
+running 15 tests
+test all_six_reservoirs_retain_transferred_water_with_one_total ... ok
+test bounded_reader_and_parser_reject_oversized_or_non_utf8_documents ... ok
+test cleaner_drying_retains_extracted_sol_and_persistent_residue ... ok
+test declared_reverse_binding_restores_free_and_network_amounts ... ok
+test help_and_missing_arguments_do_not_select_a_fixture_implicitly ... ok
+test hydrolysis_updates_single_water_inventory_and_keeps_wiped_acid ... ok
+test mapped_cleavage_updates_topology_and_water_without_rewriting_conversion ... ok
+test mass_only_reactants_and_unknown_declarations_do_not_run ... ok
+test missing_reverse_law_and_malformed_amount_are_typed_refusals ... ok
+test overconsumption_stops_at_failed_step_without_a_success_summary ... ok
+test restoring_intact_groups_does_not_silently_apply_the_deletion_model ... ok
+test strings_are_escaped_and_input_order_is_retained ... ok
+test the_final_record_says_what_the_declared_reactions_conserve ... ok
+test unsupported_bond_population_and_inconsistent_initial_mapping_refuse_before_output ... ok
+test a_network_over_the_limits_is_reported_without_undoing_the_ledger ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/migrant_film_cli.rs (annex/target/debug/build/fchem-durability/54b0c4fdcab7f5d5/out/migrant_film_cli-54b0c4fdcab7f5d5)
+
+running 10 tests
+test a_late_plateau_query_refusal_cannot_start_transport_from_a_partial_checkpoint ... ok
+test a_stale_bulk_amount_or_unaccounted_prior_wipe_refuses ... ok
+test diffusion_kind_and_molar_basis_are_checked_without_implicit_conversion ... ok
+test every_species_requires_both_faces_and_complete_transport_declarations ... ok
+test help_input_bounds_and_stdin_selection_are_explicit ... ok
+test a_film_in_micrometres_or_a_temperature_in_celsius_is_refused_and_named ... ok
+test physical_domains_and_no_reaction_premise_are_not_defaulted ... ok
+test source_quotes_and_backslashes_are_preserved_in_the_result ... ok
+test supplied_hydrolysis_checkpoint_and_used_wipe_remain_visible_in_molar_output ... ok
+test unsupported_numerical_budget_and_negative_time_return_no_partial_transport ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/migrant_film_conditions_cli.rs (annex/target/debug/build/fchem-durability/b86e7f40e882096e/out/migrant_film_conditions_cli-b86e7f40e882096e)
+
+running 8 tests
+test a_source_only_isotope_species_keeps_its_receiver_origin_and_atomic_inventory ... ok
+test changed_partition_cannot_hide_water_in_a_previously_charged_receiver ... ok
+test an_independent_zero_diffusion_phase_pauses_the_same_profile_then_resumes_it ... ok
+test condition_change_retains_the_evolved_film_bath_and_exact_checkpoint ... ok
+test new_and_retained_temperature_domains_use_the_current_active_card ... ok
+test independent_diffusion_phases_match_the_integrated_diffusion_time_without_restart ... ok
+test phase_block_syntax_and_completeness_are_transactional ... ok
+test partial_refills_preserve_inventory_and_constrain_the_next_hot_phase ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/migrant_film_exchange_cli.rs (annex/target/debug/build/fchem-durability/907c8034b199f757/out/migrant_film_exchange_cli-907c8034b199f757)
+
+running 7 tests
+test complete_composition_fraction_and_mixed_domain_are_checked_transactionally ... ok
+test complete_supplied_refill_and_drying_fixture_preserves_its_order_and_original_acid_wipe ... ok
+test exchange_provenance_round_trips_quotes_and_unicode_but_refuses_control_characters ... ok
+test exchange_cannot_reset_solver_attempts_and_atomic_blocks_each_consume_one_event ... ok
+test partial_refill_retains_the_actual_evolved_bath_and_books_only_the_new_incoming_charge ... ok
+test repeated_refills_accumulate_exact_water_and_element_totals_without_rescaling_the_charge ... ok
+test malformed_exchange_blocks_are_refused_before_initial_transport ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/migrant_film_history_cli.rs (annex/target/debug/build/fchem-durability/67b6501b533ce587/out/migrant_film_history_cli-67b6501b533ce587)
+
+running 11 tests
+test a_history_cannot_repair_a_stale_binding_to_the_exact_checkpoint ... ok
+test all_segments_share_the_original_attempt_budget ... ok
+test chronological_state_controls_whether_a_receiver_can_be_replaced ... ok
+test complete_maps_and_one_physical_receiver_are_required_for_boundary_changes ... ok
+test action_count_and_document_bounds_include_zero_duration_history_actions ... ok
+test control_characters_in_provenance_refuse_and_are_escaped_in_the_input_receipt ... ok
+test newly_supplied_receiver_water_is_declared_exactly_and_counted_separately ... ok
+test source_escaping_is_preserved_in_history_receipts ... ok
+test the_no_tail_document_keeps_its_original_single_transport_record ... ok
+test malformed_history_blocks_refuse_before_any_initial_transport_work ... ok
+test wet_rinse_dry_history_keeps_the_exact_checkpoint_and_orders_its_receipts ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/network_mechanics.rs (annex/target/debug/build/fchem-durability/37be1f65526dde0b/out/network_mechanics-37be1f65526dde0b)
+
+running 6 tests
+test complete_temperature_frequency_and_volume_supports_survive_without_midpoint_selection ... ok
+test a_checkpoint_card_cannot_cross_history_positions_networks_or_damaged_phase_scopes ... ok
+test quarter_scission_reaches_independent_shear_oracle_and_preserves_full_chain ... ok
+test reverse_gel_eliminates_permanent_shear_without_inventing_a_finite_strand_mass ... ok
+test sources_measured_tg_and_strict_plateau_margin_are_mandatory ... ok
+test separately_mapped_retained_mass_changes_density_not_topology_and_mc_cancels_volume ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/network_mechanics_cli.rs (annex/target/debug/build/fchem-durability/1eb882b8aef5eb55/out/network_mechanics_cli-1eb882b8aef5eb55)
+
+running 5 tests
+test authored_checkpoint_queries_show_loss_of_permanent_shear_and_preserve_chemical_state ... ok
+test file_and_stdin_document_reader_share_the_authored_query_path ... ok
+test incomplete_duplicate_or_mismatched_material_cards_refuse_before_any_action ... ok
+test reusing_a_damaged_state_card_after_another_transition_refuses_at_the_query ... ok
+test out_of_domain_margin_and_unmapped_mass_cannot_be_silently_accepted ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/network_scission.rs (annex/target/debug/build/fchem-durability/7ce8a1aa14c4052a/out/network_scission-7ce8a1aa14c4052a)
+
+running 11 tests
+test binding_in_the_mapped_network_is_not_relabelled_as_scission ... ok
+test a_cleavage_that_changes_a_second_network_refuses ... ok
+test booked_quarter_loss_matches_independent_a3_b3_solution_and_retains_sources ... ok
+test molecular_names_mass_bins_and_unsupported_bond_classes_do_not_establish_edges ... ok
+test positive_regeneration_refuses_even_when_final_bond_count_is_still_lower ... ok
+test the_denominator_counts_formed_bonds_not_all_unreacted_functional_groups ... ok
+test signed_receipt_deltas_control_loss_and_preserve_reverse_law_provenance ... ok
+test uncertain_zero_or_mismatched_initial_bond_censuses_refuse ... ok
+test unclassified_changes_and_additional_consumed_network_groups_refuse ... ok
+test unchanged_and_cumulative_deletion_reach_reverse_gel_without_resetting_mass ... ok
+test unrelated_free_molecule_reactions_do_not_change_topology_and_zero_extent_is_identity ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/probe_tack.rs (annex/target/debug/build/fchem-durability/781c336fb4fccedf/out/probe_tack-781c336fb4fccedf)
+
+running 10 tests
+test compression_has_zero_sampled_tack_and_truncation_refuses ... ok
+test a_noisy_tail_gives_tight_bounds_and_no_refusal ... ok
+test inspected_panel::calibrated_crossing_uses_inspection_history_and_every_rostered_specimen ... ok
+test inspected_panel::refuses_reused_or_unmatched_acquisitions_and_undeclared_missing_visits ... ok
+test integrates_only_tension_between_interpolated_crossings ... ok
+test many_decimals_give_bounds_and_no_refusal ... ok
+test invalid_method_area_and_missing_context_refuse ... ok
+test shared_calibration_moves_both_zero_crossings_before_gain_and_area_scaling ... ok
+test refinement_translation_and_multiple_lobes_preserve_area ... ok
+test the_longest_noisy_trace_stays_tight ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/receiver_exchange.rs (annex/target/debug/build/fchem-durability/4d3e2d01a17c340b/out/receiver_exchange-4d3e2d01a17c340b)
+
+running 8 tests
+test exact_total_overflow_refuses_even_when_the_new_live_receiver_is_small_and_numerically_finite ... ok
+test combined_receiver_concentration_checks_partition_support_before_publishing_the_exchange ... ok
+test exchange_keeps_detached_original_liquid_and_later_retired_liquid_separate ... ok
+test invalid_composition_and_sources_refuse_without_borrowing_retained_or_charged_species ... ok
+test partial_water_refill_preserves_the_checkpoint_and_changes_the_next_transport_segment ... ok
+test repeated_refills_can_introduce_an_initially_absent_tracked_isotope_without_renaming_it ... ok
+test zero_incoming_exchange_matches_clean_replacement_and_full_exchange_books_only_new_material ... ok
+test exchange_does_not_refresh_solver_work_and_still_consumes_the_event_budget ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/tack_documents.rs (annex/target/debug/build/fchem-durability/3cd61be30778adc6/out/tack_documents-3cd61be30778adc6)
+
+running 17 tests
+test a_panel_counts_all_planned_specimens ... ok
+test a_measurement_needs_the_site_and_exposure_of_its_own_acquisition ... ok
+test a_wider_calibration_never_gives_a_narrower_answer ... ok
+test a_withdrawal_keeps_every_declared_field ... ok
+test an_impossible_calibration_is_refused ... ok
+test a_panel_refuses_what_its_plan_does_not_cover ... ok
+test calibration_bounds_are_reached_at_the_sixteen_corners ... ok
+test every_mandatory_field_is_required_and_named ... ok
+test machines_write_powers_of_ten ... ok
+test malformed_contacts_and_methods_are_refused ... ok
+test moved_and_split_traces_give_the_same_answer ... ok
+test only_complete_tension_counts ... ok
+test an_open_visit_says_what_it_would_settle ... ok
+test the_commands_print_the_reader_s_answer_and_admit_nothing ... ok
+test the_order_of_the_documents_carries_no_meaning ... ok
+test the_threshold_itself_is_no_failure ... ok
+test size_limits_hold_at_the_last_byte_and_the_last_sample ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.63s
+
+   Doc-tests fchem_durability
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

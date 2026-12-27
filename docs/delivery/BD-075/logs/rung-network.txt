@@ -1,0 +1,270 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling fs-blake3 v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fs-qty v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fs-obs v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fs-evidence v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fs-math v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fs-ivl v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fchem-elements v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-elements)
+   Compiling fchem-formula v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-formula)
+   Compiling fchem-molgraph v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-molgraph)
+   Compiling fchem-polymer v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-polymer)
+   Compiling fchem-formulation v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-formulation)
+   Compiling fchem-rung-network v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/annex/fchem-rung-network)
+    Finished `test` profile [unoptimized] target(s) in 3m 58s
+     Running unittests src/lib.rs (annex/target/debug/build/fchem-rung-network/fca1a15a1961590f/out/fchem_rung_network-fca1a15a1961590f)
+
+running 9 tests
+test cli::bound_pu::design::tests::an_opaque_water_grade_keeps_its_declared_identity ... ok
+test cli::bound_pu::design::tests::a_cure_in_celsius_is_refused_with_its_temperature_in_kelvin ... ok
+test cli::bound_pu::design::tests::foam_requires_the_complete_positive_mass_stream ... ok
+test cli::bound_pu::design::tests::interpolation_and_package_binding_stay_explicit ... ok
+test cli::bound_pu::design::tests::package_names_and_equivalent_decimal_commands_are_preserved ... ok
+test cli::bound_pu::design::tests::mix_setpoints_bind_the_full_core_route_and_candidate ... ok
+test cli::bound_pu::design::tests::representable_cure_uses_the_actual_core_codec_and_candidate ... ok
+test cli::bound_pu::design::tests::unsupported_composition_is_refused_instead_of_discarded ... ok
+test cli::bound_pu::recipe_file::tests::bounded_reader_stops_before_parsing_and_refuses_invalid_utf8 ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/ambiguity.rs (annex/target/debug/build/fchem-rung-network/d63a930ef8f98bd8/out/ambiguity-d63a930ef8f98bd8)
+
+running 5 tests
+test exact_member_controls_match_the_existing_network_solver ... ok
+test no_branch_unbounded_threshold_and_criticality_are_distinct ... ok
+test group_moment_refinement_contracts_without_a_point_distribution_fit ... ok
+test stoichiometric_limits_and_unsupported_query_domains_refuse ... ok
+test plan_triol_and_diol_tetrol_are_inside_one_exact_gel_range ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/ambiguity_gel_input_cli.rs (annex/target/debug/build/fchem-rung-network/da164ffdcc68e158/out/ambiguity_gel_input_cli-da164ffdcc68e158)
+
+running 12 tests
+test authored_families_drive_exact_bounds_and_preserve_every_source ... ok
+test an_additional_measurement_or_exclusion_changes_the_bound_and_verdict ... ok
+test bounded_intake_refuses_excess_work_and_text_before_solving ... ok
+test contradictory_moments_refuse_without_widening_or_partial_output ... ok
+test document_identity_tracks_authored_provenance_outside_core_model_identity ... ok
+test duplicate_population_coordinates_ids_and_constraint_ids_refuse ... ok
+test file_and_reader_paths_share_the_authored_solver_and_bounded_utf8_reads ... ok
+test missing_or_duplicate_required_declarations_and_unknown_rows_refuse ... ok
+test numeric_and_schema_errors_never_select_defaults ... ok
+test source_quotes_backslashes_tabs_and_unicode_are_preserved_in_one_record ... ok
+test optional_query_and_help_preserve_the_existing_synthetic_entrypoint ... ok
+test zero_group_denominators_refuse_but_jointly_declared_exclusions_can_resolve_them ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/bound.rs (annex/target/debug/build/fchem-rung-network/cd04ec1faee63c13/out/bound-cd04ec1faee63c13)
+
+running 11 tests
+test each_isocyanate_bin_must_hold_the_mass_of_its_own_nco_groups ... ok
+test gel_range_respects_nonbranching_and_changing_participation ... ok
+test mixed_functionalities_separate_number_weighting_from_mass_weighting ... ok
+test nominal_recipe_reaches_the_plan_gel_and_sol_oracles ... ok
+test nominal_selection_respects_the_acid_convention_and_the_physical_slot ... ok
+test nominal_selection_never_invents_an_assay_or_a_moisture_realization ... ok
+test property_ranges_require_explicit_points_and_preserve_the_original_support ... ok
+test residual_water_changes_the_carrier_mass_once_and_closes_the_full_batch ... ok
+test selected_nco_groups_fit_inside_the_isocyanate_moisture_carrier ... ok
+test water_connectivity_and_functionality_assignment_are_explicit ... ok
+test uncertain_residual_water_requires_an_explicit_carrier_selection_even_at_zero ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/cure_tg_cli.rs (annex/target/debug/build/fchem-rung-network/68e069aa7c330318/out/cure_tg_cli-68e069aa7c330318)
+
+running 5 tests
+test command_reports_exact_model_value_and_complete_input_provenance ... ok
+test incomplete_duplicate_and_oversized_commands_refuse_and_help_describes_all_inputs ... ok
+test swapped_or_celsius_glass_transitions_are_refused_and_named ... ok
+test source_labels_are_consumed_as_values_and_json_escaped ... ok
+test unlike_methods_invalid_domains_and_unsupported_phases_refuse ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/entanglement.rs (annex/target/debug/build/fchem-rung-network/cdb5c7a2748ef5ef/out/entanglement-cdb5c7a2748ef5ef)
+
+running 8 tests
+test a_plateau_record_cannot_be_reused_outside_its_reference_or_on_another_solution ... ok
+test below_gel_entanglements_are_temporary_and_never_manufacture_equilibrium_elasticity ... ok
+test four_independent_tails_match_the_exact_asymmetric_branching_solution ... ok
+test invalid_sources_weights_parameters_and_architectures_refuse_typed ... ok
+test conversion_and_constraint_supports_enclose_all_interior_realizations ... ok
+test mixed_linear_populations_use_declared_contour_not_number_or_mass_fractions ... ok
+test junction_factor_endpoints_reuse_the_existing_affine_and_phantom_members ... ok
+test perfect_network_traps_all_declared_contour_and_can_exceed_the_affine_member ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/gel.rs (annex/target/debug/build/fchem-rung-network/d655743caab71434/out/gel-d655743caab71434)
+
+running 4 tests
+test no_branching_and_unreachable_thresholds_are_explicit ... ok
+test rational_and_irrational_thresholds_retain_the_exact_radicand ... ok
+test section_31_5_includes_water_in_its_group_weighting ... ok
+test large_integer_casts_and_one_thousand_exact_squared_root_checks ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/inputs.rs (annex/target/debug/build/fchem-rung-network/87ef4a13d1f720fd/out/inputs-87ef4a13d1f720fd)
+
+running 4 tests
+test functionality_uses_groups_and_species_mass_uses_grams ... ok
+test conversion_keeps_its_family_when_a_groups_are_in_excess ... ok
+test malformed_populations_and_unsupported_conversion_are_refused ... ok
+test ordering_zero_populations_and_inert_species_keep_a_consistent_inventory ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/j0_network_cli.rs (annex/target/debug/build/fchem-rung-network/390b29e0bffed759/out/j0_network_cli-390b29e0bffed759)
+
+running 4 tests
+test functionality_choice_changes_the_recipe_binding_and_executes_the_requested_network ... ok
+test malformed_options_and_out_of_support_states_return_typed_refusals ... ok
+test native_entrypoint_retains_conversion_point_and_scission_supports_in_one_json_line ... ok
+test native_fixture_uses_typed_recipe_identity_and_exact_water_aware_dose ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/krawczyk_certificate.rs (annex/target/debug/build/fchem-rung-network/d1764a99b73c7c36/out/krawczyk_certificate-d1764a99b73c7c36)
+
+running 6 tests
+test gel_bifurcation_boundary_refuses_singular_krawczyk_and_falls_back_soundly ... ok
+test general_3x3_stack_allocated_krawczyk_certifies_and_rejects_non_root ... ok
+test krawczyk_certifies_exact_closed_form_a3_b2_root_with_strict_uniqueness ... ok
+test planted_non_enclosing_trivial_and_non_contracting_boxes_refuse ... ok
+test proof_carrying_exact_q_rewrite_witness_accepts_honest_and_rejects_planted ... ok
+test the_root_stays_tight_at_every_distance_above_gel ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/network_cli.rs (annex/target/debug/build/fchem-rung-network/982f2f2ed801e9da/out/network_cli-982f2f2ed801e9da)
+
+running 14 tests
+test a_ranged_property_needs_a_point_selection_that_is_preserved_in_the_output ... ok
+test a_volume_or_a_mass_that_is_not_that_of_the_batch_is_refused ... ok
+test declared_scission_reports_surviving_network_without_replacing_initial_conversion ... ok
+test entanglement_parameter_refusals_preserve_the_two_chemical_members ... ok
+test deformed_shear_uses_the_labelled_prestate_on_the_recipe_bound_network ... ok
+test incomplete_selective_duplicate_or_invalid_scission_declarations_refuse ... ok
+test linear_precursor_entanglement_member_is_wired_into_the_recipe_command ... ok
+test mixture_number_and_mass_fractions_remain_distinct_and_duplicate_options_refuse ... ok
+test equilibrium_young_reports_one_permanent_member_and_its_bulk_declaration ... ok
+test recipe_bound_network_and_permanent_shear_are_reported_with_sources_and_units ... ok
+test optional_plateau_refusals_preserve_the_network_and_valid_density_outputs ... ok
+test retained_dry_mass_is_separate_from_precursor_inventory_in_a_water_recipe ... ok
+test service_face_load_emits_labelled_nominal_and_current_stresses ... ok
+test water_connectivity_and_functionality_are_required_declarations ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/plateau.rs (annex/target/debug/build/fchem-rung-network/635c1a1e6ce1daec/out/plateau-635c1a1e6ce1daec)
+
+running 11 tests
+test dry_mass_requires_its_own_supported_source_and_does_not_change_strand_mechanics ... ok
+test commands_cannot_establish_reference_volume_or_retained_mass_even_without_a_network ... ok
+test equilibrium_young_uses_relaxed_bulk_and_only_permanent_shear ... ok
+test loaded_bonded_film_resolves_stress_per_current_and_dry_area ... ok
+test invalid_reference_volume_and_frequency_refuse ... ok
+test no_network_has_zero_permanent_shear_and_no_finite_strand_molar_mass ... ok
+test perfect_trifunctional_network_keeps_strands_junctions_and_phantom_amount_distinct ... ok
+test plateau_premise_needs_the_matching_measured_method_and_explicit_temperature_margin ... ok
+test sourced_reference_supports_preserve_their_kind_and_provenance ... ok
+test undrained_shear_resolves_the_constrained_film_in_its_current_frame ... ok
+test volume_scales_densities_but_cancels_from_molar_mass_and_si_constant_matches_gf05 ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/range.rs (annex/target/debug/build/fchem-rung-network/c5d330edde31c0db/out/range-c5d330edde31c0db)
+
+running 12 tests
+test a_point_with_long_fractions_is_still_solved_again ... ok
+test a_balanced_network_has_the_closed_form_sol ... ok
+test a_shared_lot_and_a_shared_cure_separate_what_separate_ones_do_not ... ok
+test an_exact_conversion_below_the_gel_point_settles_a_tie ... ok
+test one_composition_in_two_batch_sizes_is_equal ... ok
+test two_recipes_that_do_not_gel_are_equal_and_one_that_may_is_not ... ok
+test unusable_networks_are_refused ... ok
+test equal_exact_values_are_equal_whichever_input_holds_them ... ok
+test verdicts_and_ranges_hold_at_sampled_points_of_the_second_recipes ... ok
+test verdicts_and_ranges_hold_at_sampled_points_of_the_first_recipes ... ok
+test verdicts_and_ranges_hold_at_sampled_points_of_the_third_recipes ... ok
+test what_an_assay_settles_holds_at_sampled_points ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.21s
+
+     Running tests/recipe_network_cli.rs (annex/target/debug/build/fchem-rung-network/c08064157b5d9152/out/recipe_network_cli-c08064157b5d9152)
+
+running 14 tests
+test a_recipe_file_with_a_step_in_celsius_is_refused ... ok
+test coating_file_keeps_original_candidate_route_and_exact_assay_supports ... ok
+test declared_conversion_sweep_stays_sol_below_gel_and_approaches_one_at_onset ... ok
+test every_positive_unassayed_slot_and_additional_moisture_need_explicit_accounting ... ok
+test file_bound_network_reaches_conditional_mechanics_without_inventing_dry_mass ... ok
+test expected_identity_and_explicit_gram_total_must_match_the_original_file ... ok
+test file_ranges_require_explicit_supported_equivalent_selections_for_physical_slots ... ok
+test journey_file_uses_the_commanded_trimer_dose_and_crosses_the_ideal_gel_point ... ok
+test missing_thermal_premise_keeps_the_journey_network_and_assay_range ... ok
+test network_uses_physical_slot_accounts_and_counts_commanded_water_once ... ok
+test nominal_selection_matches_manual_counts_and_rejects_conflicting_sources ... ok
+test recipe_mode_refuses_manual_chemistry_and_a_second_design_source ... ok
+test unsupported_assay_corner_refuses_only_the_optional_range ... ok
+test uncertain_recipe_moisture_cannot_silently_select_the_dry_endpoint ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/recursion.rs (annex/target/debug/build/fchem-rung-network/057316c4f63939cc/out/recursion-057316c4f63939cc)
+
+running 9 tests
+test closed_form_f3_network_counts_strands_junctions_and_dangling_units ... ok
+test asymmetric_f3_f2_network_matches_its_exact_probability_polynomial ... ok
+test inert_and_zero_species_and_excess_a_groups_keep_their_original_basis ... ok
+test perfect_network_preserves_exact_zero_sol_through_point_and_range_solutions ... ok
+test perfect_network_retains_inert_sol_even_at_a_positive_tiny_mass ... ok
+test plan_network_sol_includes_water_and_preserves_species_inventory ... ok
+test conversion_ranges_include_the_interior_maximum_of_dangling_mass ... ok
+test threshold_is_exact_and_approaching_it_is_continuous ... ok
+test seeded_distributions_keep_probability_and_density_bounds_and_permutation_identity ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/scission.rs (annex/target/debug/build/fchem-rung-network/b8e03811c7018e60/out/scission-b8e03811c7018e60)
+
+running 8 tests
+test exact_a3_b3_scission_matches_independent_closed_form_and_preserves_sources ... ok
+test increasing_scission_increases_sol_and_decreases_effective_strands ... ok
+test initial_conversion_uncertainty_and_scission_uncertainty_both_propagate ... ok
+test irrational_reverse_gel_is_enclosed_without_rational_fabrication ... ok
+test nonstoichiometric_and_excess_a_networks_preserve_group_balance_at_reverse_gel ... ok
+test reverse_gel_distinguishes_existing_no_network_from_loss_of_network ... ok
+test scission_fraction_rejects_out_of_domain_and_commanded_conversion ... ok
+test zero_loss_is_identity_and_complete_loss_preserves_all_precursor_mass_in_sol ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/tg.rs (annex/target/debug/build/fchem-rung-network/c985fe807bdfb89d/out/tg-c985fe807bdfb89d)
+
+running 12 tests
+test a_curing_that_must_lower_the_glass_transition_is_refused ... ok
+test a_glass_transition_in_celsius_is_refused_with_its_value_in_kelvin ... ok
+test endpoint_queries_preserve_their_own_uncertainty_without_midpoint_or_extra_width ... ok
+test a_value_in_a_message_keeps_all_its_digits ... ok
+test exact_dibenedetto_endpoints_and_nonlinear_midpoint_match_analytic_values ... ok
+test invalid_parameters_commanded_states_and_extrapolation_refuse ... ok
+test lambda_one_reduces_to_linear_interpolation_at_eleven_conversions ... ok
+test overlapping_endpoint_bands_and_constant_tg_do_not_assume_temperature_order ... ok
+test predicted_tg_cannot_satisfy_the_measured_plateau_premise_even_at_endpoints ... ok
+test rational_box_envelope_includes_eighty_one_interior_realizations ... ok
+test unlike_tg_methods_and_family_labels_cannot_be_combined ... ok
+test source_method_scope_and_declared_validity_survive_prediction ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests fchem_rung_network
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

@@ -1,0 +1,56 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling fchem-xcheck v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-xcheck)
+    Finished `test` profile [unoptimized] target(s) in 3.39s
+     Running unittests src/lib.rs (target/debug/build/fchem-xcheck/6e9d88035b90c800/out/fchem_xcheck-6e9d88035b90c800)
+
+running 8 tests
+test data::tests::embedded_files_parse ... ok
+test data::tests::mutated_mu_files_are_typed_refusals ... ok
+test rational::tests::arithmetic_is_exact ... ok
+test data::tests::mutated_tables_are_typed_refusals ... ok
+test rational::tests::decimal_parse_and_print_round_trip ... ok
+test rational::tests::comparison_never_multiplies ... ok
+test rational::tests::overflow_is_refused_not_wrapped ... ok
+test rational::tests::reduces_and_normalises_sign ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/enclosure.rs (target/debug/build/fchem-xcheck/cfb820632bff8c57/out/enclosure-cfb820632bff8c57)
+
+running 18 tests
+test copper_sulfate_pentahydrate_enclosure_is_hand_computed ... ok
+test charges_refuse ... ok
+test empty_input_parts_and_stray_characters_refuse ... ok
+test equivalent_spellings_read_the_same ... ok
+test h2o_enclosure_is_hand_computed ... ok
+test every_element_at_two_pow_53_is_exact_or_a_typed_overflow ... ok
+test interval_elements_keep_their_printed_ends ... ok
+test isotope_labels_refuse ... ok
+test malformed_parentheses_refuse ... ok
+test midpoint_lies_inside_but_does_not_suffice ... ok
+test mu_interval_is_value_plus_minus_five_standard_uncertainties ... ok
+test single_value_element_enclosure_is_hand_computed ... ok
+test table_has_84_weights_and_34_weightless_elements ... ok
+test tdi_enclosure_is_hand_computed ... ok
+test treating_mu_as_one_changes_the_enclosure_and_fails_to_enclose ... ok
+test unknown_and_weightless_elements_refuse ... ok
+test zero_and_out_of_range_counts_refuse ... ok
+test value_elements_use_v_plus_minus_u_at_the_last_digit ... ok
+
+test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/property.rs (target/debug/build/fchem-xcheck/6daaaf2f5142b874/out/property-6daaaf2f5142b874)
+
+running 3 tests
+test planted_charges_always_refuse_as_charges ... ok
+test enclosure_is_strictly_monotone_in_counts ... ok
+test random_formulas_round_trip_through_the_reader ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+
+   Doc-tests fchem_xcheck
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

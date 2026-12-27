@@ -1,0 +1,24 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+    Finished `test` profile [unoptimized] target(s) in 3.55s
+     Running tests/g_clm_73_refusals.rs (target/debug/build/fchem-claim/82111a1f1f3fdd04/out/g_clm_73_refusals-82111a1f1f3fdd04)
+
+running 6 tests
+test g_clm_73_meta_all_five_arms_registered_and_unignored ... ok
+test g_clm_73_mis_scaling_honest_matched_rescale_passes ... ok
+test g_clm_73_mis_scaling_planted_wrong_unit_and_unmatched_rescale_refuse ... ok
+test g_clm_73_pd174_honest_fitted_discrepancy_2_39_stands ... ok
+test g_clm_73_pd174_planted_readded_reference_noise_refuses ... ok
+test bd_452_11_gate_record_schema_and_stale_binding_check ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/g_rung_53_diffusion_source.rs (target/debug/build/fchem-claim/cc9df472a2a51d13/out/g_rung_53_diffusion_source-cc9df472a2a51d13)
+
+running 4 tests
+test bd_350_09_gate_record_schema_and_stale_binding_check ... ok
+test g_rung_53_diffusion_kind_honest_dilute_and_finite_refusal ... ok
+test g_rung_53_diffusion_kind_planted_pd151_fails ... ok
+test bd_350_07_property_1000_random_finite_loading_always_refuse ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+

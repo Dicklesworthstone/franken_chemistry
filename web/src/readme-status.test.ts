@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { read } from "./claims";
-import { readmeStatus, registryRows } from "./readme-status";
+import { metRows, readmeStatus, registryRows } from "./readme-status";
 
 const readme = read("README.md").toString();
 
@@ -24,4 +24,13 @@ test("a capability called implemented that the registry does not call so fails",
   const promoted = registryRows();
   promoted.find(row => row.implementation_status !== "implemented")!.implementation_status = "implemented";
   expect(readmeStatus(readme, promoted)).toHaveLength(1);
+});
+
+test("a row of the M0 exit on its fallback is not told as met", () => {
+  expect(metRows("## The nine rows\n| 1 | a | b | CriterionMet | c |\n| 4 | a | b | CriterionNotMet | c |\n\n## Next\n| 5 | a | CriterionMet | c |")).toBe(1);
+  const told = readme.replace(/finds \w+ of the nine\n> criteria of plan §37\.5 met\./,
+    "finds the nine\n> criteria of plan §37.5 met, structure parsing on its fallback.");
+  expect(told).not.toBe(readme);
+  expect(readmeStatus(told, registryRows())).toEqual([`the M0 exit record has ${metRows()} of its nine rows met`]);
+  expect(readmeStatus(readme, registryRows(), 9)).toHaveLength(1);
 });

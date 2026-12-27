@@ -1,0 +1,195 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+    Finished `test` profile [unoptimized] target(s) in 0.97s
+     Running unittests src/lib.rs (target/debug/build/fchem-formula/06f49812e6411504/out/fchem_formula-06f49812e6411504)
+
+running 8 tests
+test conservation::tests::charge_is_checked_even_when_elements_balance ... ok
+test conservation::tests::balanced_urethane_step_passes_and_missing_hydrogen_refuses ... ok
+test conservation::tests::denominator_and_proof_overflow_are_typed ... ok
+test conservation::tests::duplicate_splitting_spectators_and_zero_terms_are_inert ... ok
+test conservation::tests::isotope_labels_are_never_erased_to_certify_conservation ... ok
+test conservation::tests::duplicate_cancellation_avoids_spurious_intermediate_overflow ... ok
+test conservation::tests::vacuous_and_one_sided_reactions_refuse ... ok
+test conservation::tests::rational_scale_and_permutation_preserve_the_certificate ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/balance.rs (target/debug/build/fchem-formula/dcd85f8a2ee9c421/out/balance-dcd85f8a2ee9c421)
+
+running 4 tests
+test charge_balance_is_checked_alongside_element_balance ... ok
+test balanced_steps_certify_and_an_unbalanced_one_names_its_element ... ok
+test rational_coefficients_certify_as_their_lcm_scaled_primitive_integers ... ok
+test reaction_sets_share_one_basis_and_name_the_failing_reaction ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/cg0_01.rs (target/debug/build/fchem-formula/38dbf82335694fe9/out/cg0_01-38dbf82335694fe9)
+
+running 3 tests
+test cg0_01_honest_balanced_urethane_step_certifies ... ok
+test cg0_01_planted_pd13_missing_hydrogen_refuses_naming_h ... ok
+test fw60_02c_cg0_01_null_variants_over_seeded_balanced_reactions ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.12s
+
+     Running tests/cg3_01.rs (target/debug/build/fchem-formula/ea9ba77a9fca501c/out/cg3_01-ea9ba77a9fca501c)
+
+running 2 tests
+test cg3_01_planted_pd540_order_dependent_builder_is_detected ... ok
+test cg3_01_honest_outputs_are_bitwise_identical_over_1000_permutations has been running for over 60 seconds
+test cg3_01_honest_outputs_are_bitwise_identical_over_1000_permutations ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 327.27s
+
+     Running tests/contract_readback.rs (target/debug/build/fchem-formula/b4ff467708c6bdb3/out/contract_readback-b4ff467708c6bdb3)
+
+running 2 tests
+test contract_conformance_rows_name_existing_tests ... ok
+test planted_missing_row_and_missing_test_fail_the_read_back ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/crnt_deficiency.rs (target/debug/build/fchem-formula/31979c6d4aa824a4/out/crnt_deficiency-31979c6d4aa824a4)
+
+running 5 tests
+test a_dropped_water_or_carbon_dioxide_is_reported_element_by_element ... ok
+test a_held_species_still_counts_in_every_balance ... ok
+test irreversible_foaming_has_deficiency_zero_and_no_positive_equilibrium ... ok
+test deficiency_one_networks_get_no_deficiency_zero_verdict ... ok
+test the_laws_of_ester_hydrolysis_are_its_element_counts ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/e2e_j0_network_balance.rs (target/debug/build/fchem-formula/2dae76a8de158c8b/out/e2e_j0_network_balance-2dae76a8de158c8b)
+
+running 1 test
+test j0_network_stoichiometry_parses_ingredients_and_logs_the_urethane_balance ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/formula_cli.rs (target/debug/build/fchem-formula/b5bf30a27562bf45/out/formula_cli-b5bf30a27562bf45)
+
+running 16 tests
+test balance_cli_handles_multiple_products_and_charge_without_guessing_chemistry ... ok
+test all_input_is_parsed_before_any_success_is_returned ... ok
+test balance_cli_refuses_ambiguity_unused_species_duplicate_compositions_and_wrong_sides ... ok
+test balance_cli_preserves_isotope_labels_without_changing_manual_reaction_scope ... ok
+test balance_cli_requires_one_separator_complete_sides_and_bounded_formula_inputs ... ok
+test element_and_charge_defects_return_repairable_refusals ... ok
+test help_and_input_bounds_have_defined_outcomes ... ok
+test hydrate_cli_emits_canonical_composition_with_exact_count_strings ... ok
+test isotope_labels_and_literal_sign_first_charges_survive_the_cli ... ok
+test missing_extra_and_unknown_arguments_are_typed_refusals ... ok
+test numeric_overflow_is_distinct_from_syntax_failure ... ok
+test reaction_cli_emits_a_full_certificate_without_authority ... ok
+test refusal_text_cannot_inject_html_json_fields_or_output_lines ... ok
+test reordering_fractional_scale_duplicates_and_spectators_preserve_the_certificate ... ok
+test zero_identity_one_sided_and_isotope_reactions_do_not_gain_certificates ... ok
+test balance_cli_solves_primitive_coefficients_with_the_manual_verifiers_certificate ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.72s
+
+     Running tests/formulas.rs (target/debug/build/fchem-formula/82347904f2e7b212/out/formulas-82347904f2e7b212)
+
+running 11 tests
+test adduct_multiplicity_scales_atoms_and_charge ... ok
+test cancelling_large_adduct_charges_are_order_independent ... ok
+test every_checked_integer_path_refuses_overflow ... ok
+test generated_compositions_roundtrip_without_loss ... ok
+test isotope_identity_is_preserved_without_a_mass_claim ... ok
+test malformed_inputs_refuse_without_partial_results ... ok
+test parser_enforces_bounded_nesting_and_encoding ... ok
+test plain_and_nested_formulas_have_exact_compositions ... ok
+test sign_first_charges_are_not_guessed_from_atom_counts ... ok
+test term_group_and_adduct_permutations_are_identical ... ok
+test bounded_arbitrary_bytes_never_panic ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/grammar.rs (target/debug/build/fchem-formula/9479d401471bb688/out/grammar-9479d401471bb688)
+
+running 2 tests
+test every_grammar_construct_parses_to_its_exact_counts_and_charge ... ok
+test every_listed_defect_refuses_with_its_code_and_no_value ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/matrix.rs (target/debug/build/fchem-formula/0cd79bf9a8c94039/out/matrix-0cd79bf9a8c94039)
+
+running 6 tests
+test hydrate_parts_sum_into_one_column ... ok
+test axes_are_canonical_and_the_fs_qty_views_agree_value_for_value ... ok
+test ids_and_labels_have_their_documented_forms ... ok
+test isotope_labelled_species_refuse_rather_than_lose_the_label ... ok
+test labels_exist_only_for_parser_valid_formulas ... ok
+test spellings_of_one_composition_are_one_bitwise_identical_column ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/mutation_kills.rs (target/debug/build/fchem-formula/911c61fdc2c1fe8e/out/mutation_kills-911c61fdc2c1fe8e)
+
+running 5 tests
+test crnt_exact_species_and_reaction_limits_are_pinned ... ok
+test formula_lib_bounds_from_counts_display_and_leading_zero_reason_are_pinned ... ok
+test matrix_decode_guards_and_species_limits_are_pinned ... ok
+test conservation_limits_one_sided_reasons_scaling_and_label_budgets_are_pinned ... ok
+test stoichiometry_bounds_nullity_work_budget_and_lcm_are_pinned ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.35s
+
+     Running tests/properties.rs (target/debug/build/fchem-formula/d1af1c2499d8ed70/out/properties-d1af1c2499d8ed70)
+
+running 2 tests
+test property_arbitrary_bytes_yield_a_matrix_or_a_typed_refusal ... ok
+test property_generated_formulas_round_trip_through_counts_and_canonical_forms ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.12s
+
+     Running tests/reaction_network.rs (target/debug/build/fchem-formula/d2168e52aca5a8f2/out/reaction_network-d2168e52aca5a8f2)
+
+running 5 tests
+test a_reaction_that_loses_matter_or_charge_refuses_by_name ... ok
+test limits_and_overflow_refuse ... ok
+test published_and_hand_worked_networks_have_the_right_structure ... ok
+test the_laws_of_random_networks_are_complete_and_ignore_declaration_order ... ok
+test a_deficiency_zero_network_settles_to_one_state_and_its_free_energy_never_rises ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.32s
+
+     Running tests/stoichiometry_balance.rs (target/debug/build/fchem-formula/ffc7222b9592c5ce/out/stoichiometry_balance-ffc7222b9592c5ce)
+
+running 7 tests
+test balances_isotopic_exchange_preserving_distinct_labels_and_refuses_mismatch ... ok
+test balances_combustion_and_isocyanate_hydrolysis_uniquely ... ok
+test refuses_ambiguous_nullspace_and_wrong_side_species ... ok
+test cancelling_labelled_spectators_do_not_fork_an_ordinary_certificate ... ok
+test side_permutations_preserve_coefficients_by_species_and_certificate ... ok
+test the_explicit_isotope_path_preserves_multiple_labels_and_its_certificate ... ok
+test solved_coefficients_share_the_existing_canonical_conservation_certificate ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/xcheck_differential.rs (target/debug/build/fchem-formula/f068ea2e65a8f7fc/out/xcheck_differential-f068ea2e65a8f7fc)
+
+running 2 tests
+test fw_58_03_both_implementations_agree_exactly ... ok
+test fw_58_03_null_calibration_a_one_digit_change_is_caught_and_no_change_is_not ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.83s
+
+     Running tests/xcheck_exhaustive.rs (target/debug/build/fchem-formula/a8e3663b4ec63555/out/xcheck_exhaustive-a8e3663b4ec63555)
+
+running 2 tests
+test fw_64_03_a_one_digit_change_in_carbon_is_caught_on_the_domain ... ok
+test fw_64_03_every_one_and_two_element_formula_to_count_64_agrees_exactly has been running for over 60 seconds
+test fw_64_03_every_one_and_two_element_formula_to_count_64_agrees_exactly ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 183.34s
+
+   Doc-tests fchem_formula
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

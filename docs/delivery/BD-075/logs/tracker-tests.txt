@@ -1,0 +1,25 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling xtask v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/xtask)
+    Finished `test` profile [unoptimized] target(s) in 1m 52s
+     Running tests/beads_hygiene.rs (target/debug/build/xtask/3beb0fb42af6768e/out/beads_hygiene-3beb0fb42af6768e)
+
+running 2 tests
+test planted_stale_wetlab_dangling_and_closed_open_blocker_fail ... ok
+test honest_clean_beads_graph_and_live_workspace_pass ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.34s
+
+     Running tests/cgr_08.rs (target/debug/build/xtask/65d30580d539b09f/out/cgr_08-65d30580d539b09f)
+
+running 8 tests
+test bd_027_24_check_reason_agrees_with_the_check_on_every_fixture_closure ... ok
+test cgr_08_cli_runs_every_arm_writes_counts_and_logs_each_closure ... ok
+test cgr_08_honest_cited_closures_pass_and_counts_attribute_the_ci_catch ... ok
+test cgr_08_planted_pd59_generic_close_reason_fails ... ok
+test cgr_08_planted_pd59_shared_close_reason_fails_both_beads ... ok
+test closure_inventory_matches_on_checkout_and_export_and_rejects_substitution ... ok
+test fw60_null_closures ... ok
+test bd_027_25_live_issues_planted_check_reason_and_sha_sampling ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.36s
+

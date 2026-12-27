@@ -1,0 +1,306 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+    Finished `test` profile [unoptimized] target(s) in 1.13s
+     Running unittests src/lib.rs (target/debug/build/fchem-runtime/46c6b6284e78de1d/out/fchem_runtime-46c6b6284e78de1d)
+
+running 4 tests
+test envelope::tests::lineage_id_wraps_the_fs_blake3_content_hash ... ok
+test envelope::tests::envelope_meet_takes_each_tighter_field ... ok
+test envelope::tests::remaining_wall_saturates ... ok
+test envelope::tests::rule_1_1_is_16_gib_8_cores_3600_s ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/accounting.rs (target/debug/build/fchem-runtime/7be87fc84ef45ebe/out/accounting-7be87fc84ef45ebe)
+
+running 6 tests
+test a_retry_never_clears_prior_charges ... ok
+test an_observed_overrun_is_an_explicit_breach_never_clipped ... ok
+test a_restart_gap_is_charged_and_tagged_estimated ... ok
+test the_worked_fixture_charges_11_s_then_14_s_with_3_s_estimated ... ok
+test wall_is_the_union_and_cpu_the_sum_against_the_tick_oracle_over_500_sets ... ok
+test splitting_a_job_into_two_sequential_attempts_leaves_the_total_unchanged ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/allocator.rs (target/debug/build/fchem-runtime/72c23521c636f4ab/out/allocator-72c23521c636f4ab)
+
+running 5 tests
+test failed_attempts_stay_charged ... ok
+test an_attempt_is_reserved_atomically_before_it_starts ... ok
+test nested_reservations_compose_by_meet_and_draw_from_their_parent ... ok
+test requests_above_8_cores_are_refused_and_top_level_grants_share_the_entitlement ... ok
+test thirty_two_partitions_run_on_8_threads_and_9_runnable_threads_are_refused ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/budget.rs (target/debug/build/fchem-runtime/bc1b6566c3f9cb3e/out/budget-bc1b6566c3f9cb3e)
+
+running 8 tests
+test a_lineage_charge_reduces_the_remaining_wall ... ok
+test cost_and_priority_come_from_the_estimate_and_verb ... ok
+test deadline_is_the_minimum_of_the_three_terms ... ok
+test meet_at_a_nesting_point_session_3600_study_600 ... ok
+test loosens_detects_each_field ... ok
+test meet_is_commutative_associative_idempotent_and_never_loosens ... ok
+test rule_1_1_is_16_gib_8_cores_3600_s ... ok
+test nesting_order_does_not_change_the_result ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/campaign.rs (target/debug/build/fchem-runtime/b046f281bb351e25/out/campaign-b046f281bb351e25)
+
+running 8 tests
+test a_mismatched_checkpoint_refuses_checkpoint_mismatch_with_cause_and_fix ... ok
+test a_matching_checkpoint_resumes_within_the_remaining_envelope ... ok
+test a_restart_or_warm_cache_creates_no_new_budget ... ok
+test a_resume_past_the_remaining_envelope_is_refused ... ok
+test a_resubmission_or_new_job_id_cannot_reset_a_campaign_budget ... ok
+test an_undeclared_restart_reference_is_rejected_before_the_first_attempt ... ok
+test executing_a_campaign_refuses_unapproved_with_cause_fix_and_report ... ok
+test the_dry_run_report_carries_quantiles_criterion_information_and_gap ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/cg4_05.rs (target/debug/build/fchem-runtime/a8b19052191af93a/out/cg4_05-a8b19052191af93a)
+
+running 3 tests
+test cg4_05_planted_pd38_an_uncharged_retry_fails_the_gate ... ok
+test null_variants_charged_wall_ignores_observer_order ... ok
+test cg4_05_honest_failed_and_retried_attempts_are_charged_cumulatively ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+     Running tests/contract.rs (target/debug/build/fchem-runtime/8a0204268df73171/out/contract-8a0204268df73171)
+
+running 2 tests
+test contract_has_the_ten_headings_rows_and_gates ... ok
+test a_renamed_heading_or_a_crate_level_class_fails ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/contract_resource.rs (target/debug/build/fchem-runtime/b5b1dd767a507fcb/out/contract_resource-b5b1dd767a507fcb)
+
+running 4 tests
+test a_missing_entry_or_a_missing_test_fails_the_conformance_read_back ... ok
+test a_missing_row_or_an_empty_cell_fails_the_determinism_read_back ... ok
+test the_resource_conformance_entries_read_back ... ok
+test every_new_public_operation_has_a_five_property_row ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/currency.rs (target/debug/build/fchem-runtime/a3f65f27104fd9e6/out/currency-a3f65f27104fd9e6)
+
+running 12 tests
+test campaign_budget_is_spent_by_every_attempt_checkpoint_and_resume ... ok
+test charged_memory_is_the_group_peak_not_the_sum_of_lease_peaks ... ok
+test cpu_bandwidth_is_metered_apart_from_entitlement ... ok
+test cpu_entitlement_is_the_simultaneous_peak_capped_at_8 ... ok
+test cpu_seconds_are_user_plus_system_summed_over_every_process ... ok
+test elapsed_wall_is_the_measure_of_the_union_of_intervals ... ok
+test kernel_tasks_are_counted_by_class ... ok
+test processes_are_counted_with_their_enforcement_status ... ok
+test runnable_threads_are_counted_and_bounded_by_the_grant ... ok
+test storage_bytes_are_summed_per_lineage ... ok
+test thirty_two_partitions_map_onto_at_most_8_threads ... ok
+test the_eleven_currencies_have_distinct_names_and_units ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/e2e_j_b_01_fixture.rs (target/debug/build/fchem-runtime/83f521a3029afd29/out/e2e_j_b_01_fixture-83f521a3029afd29)
+
+running 2 tests
+test j_b_01_fixture_runs_under_rule_1_1_and_logs_its_grant ... ok
+test a_closure_needing_more_than_its_envelope_is_stopped_by_the_budget ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.27s
+
+     Running tests/e2e_lineage_j_b_01.rs (target/debug/build/fchem-runtime/872d3c5ece5ed8d1/out/e2e_lineage_j_b_01-872d3c5ece5ed8d1)
+
+running 1 test
+test j_b_01_one_retry_charges_one_lineage ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/e2e_resource_j_b_01.rs (target/debug/build/fchem-runtime/07fcb5e558a3437b/out/e2e_resource_j_b_01-07fcb5e558a3437b)
+
+running 1 test
+test j_b_01_resource_contract_charges_every_currency ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/enter.rs (target/debug/build/fchem-runtime/6495d0ac94e19420/out/enter-6495d0ac94e19420)
+
+running 13 tests
+test a_second_constructor_fails_the_scan ... ok
+test a_background_run_keeps_its_priority_inside_enter ... ok
+test enter_drains_every_task_spawned_under_it ... ok
+test enter_runs_a_closure_under_a_declared_profile ... ok
+test enter_is_the_only_constructor_in_this_crate ... ok
+test run_bounded_hands_the_kernel_a_checkpoint_and_kernel_budget ... ok
+test run_bounded_meets_the_callers_budget ... ok
+test run_bounded_refuses_to_start_a_kernel_in_a_cancelled_region ... ok
+test run_bounded_returns_panicked_for_a_panicking_kernel ... ok
+test run_bounded_stops_a_kernel_at_its_envelope_wall ... ok
+test run_bounded_stops_a_kernel_at_the_deadline ... ok
+test string_literals_are_blanked_and_code_beside_them_is_still_scanned ... ok
+test no_other_workspace_crate_constructs_or_names_a_cx ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.48s
+
+     Running tests/g_sub_08_in_process.rs (target/debug/build/fchem-runtime/20d01f4350a65b2e/out/g_sub_08_in_process-20d01f4350a65b2e)
+
+running 9 tests
+test g_sub_08_honest_a_resume_within_the_envelope_runs ... ok
+test g_sub_08_honest_an_8_thread_pool_runs ... ok
+test g_sub_08_honest_retries_inside_the_envelope_complete ... ok
+test g_sub_08_planted_a_9_thread_pool_is_refused ... ok
+test g_sub_08_planted_a_bad_rayon_num_threads_execs_once_or_is_refused ... ok
+test g_sub_08_honest_a_correct_rayon_num_threads_runs_without_exec ... ok
+test g_sub_08_planted_a_resumed_chain_past_the_remaining_envelope_is_refused ... ok
+test g_sub_08_planted_a_retry_storm_past_3600_s_is_stopped_and_charged ... ok
+test null_variants_granted_pool_covers_the_same_partitions ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.43s
+
+     Running tests/g_sub_101.rs (target/debug/build/fchem-runtime/bb63a255810128d4/out/g_sub_101-bb63a255810128d4)
+
+running 7 tests
+test g_sub_101_honest_two_independent_eight_core_jobs_fit_a_sixteen_core_host ... ok
+test g_sub_101_honest_32_partitions_on_8_threads_and_nested_reservations_pass ... ok
+test g_sub_101_planted_accounting_mutants_are_killed ... ok
+test g_sub_101_planted_fragments_of_one_lineage_and_the_unauthorized_pair_are_refused ... ok
+test g_sub_101_planted_nine_runnable_threads_on_an_8_core_grant_are_refused ... ok
+test g_sub_101_honest_union_and_sum_match_the_tick_oracle ... ok
+test null_variants_charge_is_independent_of_record_order ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/g_sub_102.rs (target/debug/build/fchem-runtime/049a36fc713b0f59/out/g_sub_102-049a36fc713b0f59)
+
+running 3 tests
+test g_sub_102_honest_the_dry_run_report_runs ... ok
+test g_sub_102_planted_executing_a_campaign_is_refused_unapproved ... ok
+test null_variants_dry_run_depends_on_ranks_and_never_runs_a_campaign ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/host.rs (target/debug/build/fchem-runtime/94b84000facac6db/out/host-94b84000facac6db)
+
+running 4 tests
+test a_failed_allocator_scheduler_join_leaves_both_ledgers_unchanged ... ok
+test the_same_pair_cannot_coexist_without_the_capacity_authority ... ok
+test two_independent_eight_core_jobs_fit_a_recorded_sixteen_core_host ... ok
+test two_fragments_of_one_lineage_as_independent_jobs_are_refused ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/kernel_budget.rs (target/debug/build/fchem-runtime/865443b3dcf0f8ca/out/kernel_budget-865443b3dcf0f8ca)
+
+running 4 tests
+test a_kernel_past_its_steps_stops_at_the_next_checkpoint ... ok
+test a_kernel_past_its_wall_stops_at_the_next_checkpoint ... ok
+test an_arena_allocation_past_bytes_is_refused_and_the_kernel_stops ... ok
+test run_bounded_stops_a_kernel_past_its_steps_or_bytes ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+     Running tests/lab_cg4_01.rs (target/debug/build/fchem-runtime/70aed3847c958c4a/out/lab_cg4_01-70aed3847c958c4a)
+
+running 8 tests
+test cg4_01_conformance_entry_reads_back ... ok
+test cg4_01_honest_m0_tree_passes_the_12_fed_oracles ... ok
+test cg4_01_honest_m0_tree_passes_under_injection_at_every_await_point ... ok
+test cg4_01_planted_pd34_fails_under_the_injection_runner ... ok
+test cg4_01_read_back_fails_on_a_missing_entry_or_a_missing_test ... ok
+test cg4_01_planted_pd34_task_outliving_its_region_fails ... ok
+test the_fed_oracle_set_is_the_12_at_the_pinned_rev ... ok
+test null_variants_lab_joins_the_same_three_kernels ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.49s
+
+     Running tests/lab_replay.rs (target/debug/build/fchem-runtime/29e09a4550584e80/out/lab_replay-29e09a4550584e80)
+
+running 2 tests
+test same_seed_same_report_and_the_seed_is_recorded ... ok
+test replay_holds_for_64_seeds_from_the_logged_master_seed ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.54s
+
+     Running tests/lineage.rs (target/debug/build/fchem-runtime/9c39e045bce93438/out/lineage-9c39e045bce93438)
+
+running 7 tests
+test a_judged_attempt_is_charged_as_its_caller_judges_it ... ok
+test a_failed_attempt_stays_charged_and_retry_and_resume_charge_the_same_lineage ... ok
+test a_refused_reservation_runs_nothing_and_charges_nothing ... ok
+test a_retry_is_reserved_atomically_before_it_starts ... ok
+test admission_refuses_an_estimate_above_the_remaining_envelope_and_admits_one_within_it ... ok
+test each_attempt_writes_its_accounting_with_the_enforcing_mechanism ... ok
+test the_lineage_total_is_split_invariant_and_never_decreases_on_retry ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.94s
+
+     Running tests/profile.rs (target/debug/build/fchem-runtime/9f75376f3bf2d2c6/out/profile-9f75376f3bf2d2c6)
+
+running 8 tests
+test a_zero_queue_bound_refuses_runtime_profile ... ok
+test an_absent_profile_refuses_runtime_profile ... ok
+test an_ambient_default_profile_refuses_runtime_profile ... ok
+test an_effective_config_mismatch_refuses_runtime_profile ... ok
+test an_inline_fallback_pool_refuses_runtime_profile ... ok
+test a_declared_profile_is_admitted_and_its_version_attested ... ok
+test capture_reservations_bound_counts_and_bytes_and_release_on_retire ... ok
+test forbidden_admission_starts_no_thread ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/region.rs (target/debug/build/fchem-runtime/477ae49f75d2ff03/out/region-477ae49f75d2ff03)
+
+running 6 tests
+test a_kernel_panic_poisons_the_run_and_cancels_its_running_sibling ... ok
+test a_halt_policy_halts_the_study_after_a_poisoned_run ... ok
+test a_run_envelope_is_the_meet_of_its_parents ... ok
+test a_study_budget_is_the_meet_of_session_and_study ... ok
+test a_run_reports_closure_only_after_its_kernels_finish_and_its_receipt_commits ... ok
+test lease_expiry_cancels_the_subtree_and_fences_the_session ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+
+     Running tests/reserve.rs (target/debug/build/fchem-runtime/3d61cdc5bc907b1c/out/reserve-3d61cdc5bc907b1c)
+
+running 3 tests
+test a_control_capture_is_admitted_when_the_general_queue_is_full ... ok
+test a_capture_reservation_is_released_when_its_job_retires ... ok
+test the_profile_reservations_are_charged_in_the_contract ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/threads.rs (target/debug/build/fchem-runtime/f073f8749f7f87e1/out/threads-f073f8749f7f87e1)
+
+running 6 tests
+test ensure_thread_env_does_not_exec_for_a_correct_value ... ok
+test ensure_thread_env_execs_once_in_place_for_an_unset_or_too_large_value ... ok
+test enter_refuses_a_rayon_num_threads_above_the_grant_without_re_executing ... ok
+test ensure_thread_env_never_execs_twice ... ok
+test verify_and_apply_follow_the_grant ... ok
+test enter_refuses_an_unset_rayon_num_threads_in_a_subprocess ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/types.rs (target/debug/build/fchem-runtime/f8efc52f07fd5d2f/out/types-f8efc52f07fd5d2f)
+
+running 6 tests
+test checkpoint_and_kernel_budget_are_cx_free ... ok
+test envelope_meet_never_loosens_rule_1_1 ... ok
+test a_second_asupersync_id_fails_the_identity_check ... ok
+test exactly_one_asupersync_id_at_the_fd16_rev ... ok
+test lineage_id_is_a_content_hash ... ok
+test rule_1_1_is_16_gib_8_cores_3600_s ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+   Doc-tests fchem_runtime
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

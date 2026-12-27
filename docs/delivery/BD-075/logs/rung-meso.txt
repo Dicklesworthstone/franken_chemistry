@@ -1,0 +1,937 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling fs-matdb v0.0.1 (https://github.com/Dicklesworthstone/frankensim?rev=dca8bbb841e4f1303660983800cd6b8f6343fa16#dca8bbb8)
+   Compiling fchem-registry v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-registry)
+   Compiling fchem-specimen v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-specimen)
+   Compiling fchem-claim v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/crates/fchem-claim)
+   Compiling fchem-rung-meso v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/annex/fchem-rung-meso)
+    Finished `test` profile [unoptimized] target(s) in 3m 22s
+     Running unittests src/lib.rs (annex/target/debug/build/fchem-rung-meso/2f5bb06c63e9866e/out/fchem_rung_meso-2f5bb06c63e9866e)
+
+running 4 tests
+test migration::network::tests::absent_precursor_and_numerical_upper_overshoot_respect_physical_caps ... ok
+test migration::network::tests::binary_endpoints_are_exact_and_capacity_failures_are_explicit ... ok
+test pcm_inventory::tests::shared_heat_cancels_only_for_a_closed_partition ... ok
+test cli::composition::command::tests::mismatched_verdict_is_refused_before_serialization ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/apart.rs (annex/target/debug/build/fchem-rung-meso/78484a54af1275ca/out/apart-78484a54af1275ca)
+
+running 7 tests
+test a_list_that_is_no_choice_is_refused ... ok
+test alternatives_replace_values_and_keep_errors ... ok
+test a_measurement_that_reads_the_difference_is_enough_and_others_are_left_out ... ok
+test readings_that_can_coincide_tell_nothing_apart ... ok
+test the_named_set_is_the_smallest_and_each_part_of_it_is_needed ... ok
+test two_readings_with_one_scale_tell_more_than_each_alone ... ok
+test two_temperatures_of_one_lot_also_give_their_difference ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.66s
+
+     Running tests/cellular.rs (annex/target/debug/build/fchem-rung-meso/3770d75e6b9708f0/out/cellular-3770d75e6b9708f0)
+
+running 6 tests
+test dense_domain_requires_the_solid_endpoint_for_every_supported_parameter_value ... ok
+test gas_and_pure_edge_or_face_limits_are_exact_even_with_inactive_uncertainty ... ok
+test phase_source_sign_and_density_domain_failures_are_typed_refusals ... ok
+test pd66_interior_oracle_uses_edges_for_bending_and_faces_for_stretching ... ok
+test shared_phi_has_an_interior_minimum_and_parameter_boxes_keep_exact_extrema ... ok
+test source_bound_young_storage_and_loss_scale_together_under_the_declared_assumption ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/cellular_cli.rs (annex/target/debug/build/fchem-rung-meso/bb4a9033be42121a/out/cellular_cli-bb4a9033be42121a)
+
+running 6 tests
+test closed_cell_pd66_reports_exact_factor_sources_and_density_domain ... ok
+test both_young_channels_are_required_and_invalid_or_ambiguous_flags_refuse ... ok
+test duplicate_and_missing_options_refuse_and_help_exposes_the_complete_grammar ... ok
+test dense_cards_and_queries_above_the_declared_limit_refuse ... ok
+test explicit_young_channels_keep_measurement_and_illustrative_sources ... ok
+test open_cells_recover_gas_and_solid_without_closed_cell_parameters ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/conductivity.rs (annex/target/debug/build/fchem-rung-meso/dda44768cd178f11/out/conductivity-dda44768cd178f11)
+
+running 6 tests
+test invalid_conductivity_and_fraction_supports_refuse ... ok
+test exact_oracle_distinguishes_both_continuous_phase_choices ... ok
+test phase_swap_preserves_bounds_and_exchanges_maxwell_topologies ... ok
+test pure_phase_and_equal_conductivity_limits_are_exact ... ok
+test seeded_rational_boxes_enclose_interior_points_even_when_conductivities_cross ... ok
+test seeded_bounds_are_monotone_and_recover_both_pure_endpoints ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/contact.rs (annex/target/debug/build/fchem-rung-meso/c9216780539d196a/out/contact-c9216780539d196a)
+
+running 6 tests
+test flux_falls_and_absorbed_heat_and_diffusion_lengths_grow_as_square_root_of_time ... ok
+test body_exchange_preserves_temperature_and_reverses_heat_and_equilibrium_is_exact ... ok
+test invalid_properties_times_and_incomplete_temperature_validity_refuse ... ok
+test independent_uncertain_boxes_contain_all_corners_with_overlapping_temperatures ... ok
+test plan_contact_sensitivities_and_appendix_heat_fluxes_match_closed_form_oracles ... ok
+test sensible_properties_keep_sources_and_exact_diffusivity ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/coupled_recharge_cli.rs (annex/target/debug/build/fchem-rung-meso/2138e2d1454a5a8c/out/coupled_recharge_cli-2138e2d1454a5a8c)
+
+running 10 tests
+test coupled_cli_help_is_complete_and_inputs_have_no_hidden_defaults ... ok
+test coupled_cli_refuses_duplicate_unknown_and_unused_declarations ... ok
+test coupled_cli_refuses_uncertainty_partial_melting_undeclared_growth_and_insufficient_work ... ok
+test coupled_cli_keeps_quoted_backslash_and_newline_sources_json_escaped ... ok
+test finite_growth_cli_refuses_missing_sources_ambiguous_modes_unused_cards_and_unsupported_support ... ok
+test finite_growth_cli_separates_induction_growth_and_crystals_across_stage_boundaries ... ok
+test mixed_class_growth_keeps_each_declared_law_and_the_complete_original_inventory ... ok
+test optional_growth_clock_rejects_unused_duplicate_and_incompatible_class_cards ... ok
+test coupled_cli_runs_a_full_history_and_preserves_sources_in_one_estimated_record ... ok
+test prepared_input_composes_derived_specimen_values_without_relabelling_or_shadow_inputs ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.44s
+
+     Running tests/decide_touch.rs (annex/target/debug/build/fchem-rung-meso/b0a01ffda7454c94/out/decide_touch-b0a01ffda7454c94)
+
+running 8 tests
+test a_question_that_the_coarse_grid_settled_the_wrong_way ... ok
+test an_edited_study_is_refused ... ok
+test hand_computed_contact ... ok
+test hand_computed_recharge ... ok
+test questions_outside_the_study_are_refused ... ok
+test swapping_the_two_foams_negates_the_difference ... ok
+test the_readme_questions_are_open_only_because_of_their_errors ... ok
+test a_wider_error_never_settles_an_open_question ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.14s
+
+     Running tests/film_boundary_history.rs (annex/target/debug/build/fchem-rung-meso/3214fc9cf8c8db47/out/film_boundary_history-3214fc9cf8c8db47)
+
+running 6 tests
+test a_new_finite_receiver_cannot_recycle_mass_from_an_old_absorbing_sink ... ok
+test cleanup_and_loaded_refills_keep_each_species_face_and_source_distinct ... ok
+test live_continuation_does_not_sum_the_obsolete_exact_profile_with_a_new_charge ... ok
+test partial_unknown_unsourced_and_out_of_domain_changes_refuse_atomically ... ok
+test repeated_loaded_refills_continue_above_the_original_inventory_cap ... ok
+test external_uptake_can_switch_to_evaporation_and_dry_without_recreating_the_source ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/film_conditions_cli.rs (annex/target/debug/build/fchem-rung-meso/1dfe63f8ce6df879/out/film_conditions_cli-1dfe63f8ce6df879)
+
+running 5 tests
+test help_explains_retained_receivers_explicit_coefficients_and_temperature_scope ... ok
+test partition_change_keeps_loaded_receiver_and_reverses_driving_force ... ok
+test conditions_blocks_refuse_missing_faces_duplicates_wrong_types_and_extra_material_inputs ... ok
+test retained_sink_and_evaporation_keep_collected_material_and_continue ... ok
+test unchanged_coefficients_at_supported_temperature_preserve_the_same_trajectory ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/film_conditions_history.rs (annex/target/debug/build/fchem-rung-meso/5344ada2d5133218/out/film_conditions_history-5344ada2d5133218)
+
+running 5 tests
+test a_conditions_change_preserves_prior_wipes_retirements_refills_and_transport ... ok
+test retained_sink_and_evaporation_conditions_keep_collected_material_in_place ... ok
+test species_coverage_contact_variants_and_required_premises_refuse_atomically ... ok
+test temperature_endpoints_and_the_full_conservative_concentration_domain_are_checked ... ok
+test a_closed_contact_repartitions_and_returns_without_resetting_any_mass ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+     Running tests/film_evaporation.rs (annex/target/debug/build/fchem-rung-meso/31c7dd1703d64267/out/film_evaporation-31c7dd1703d64267)
+
+running 7 tests
+test evaporation_cli_reports_the_effective_law_and_refuses_nonzero_ambient_or_zero_h ... ok
+test continuation_preserves_escaped_vapour_and_does_not_make_it_a_replaceable_receiver ... ok
+test evaporation_retains_sourced_h_support_and_requires_explicit_zero_ambient ... ok
+test evaporation_mirrors_faces_without_changing_the_outward_sign_or_mass ... ok
+test finite_surface_resistance_controls_release_and_converges_to_the_perfect_sink_limit ... ok
+test zero_diffusion_prevents_evaporation_despite_positive_surface_transfer ... ok
+test robin_eigenmode_verifies_second_order_spatial_convergence_with_half_cell_resistance ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+
+     Running tests/film_history.rs (annex/target/debug/build/fchem-rung-meso/5b5ce6fc17c07c78/out/film_history-5b5ce6fc17c07c78)
+
+running 11 tests
+test a_removed_external_source_is_not_recreated_from_the_original_problem ... ok
+test continuing_a_history_and_importing_an_evolution_keep_the_actual_state ... ok
+test exact_zero_one_and_near_endpoint_fractions_do_not_erase_small_amounts ... ok
+test full_replacement_has_no_instantaneous_desorption_but_later_transport_replenishes_it ... ok
+test a_history_refuses_an_event_beyond_its_declared_lifetime_limit ... ok
+test inconsistent_or_noncontact_receivers_refuse_atomically ... ok
+test invalid_replacements_and_an_exhausted_shared_advance_leave_the_history_unchanged ... ok
+test replacing_a_receiver_changes_only_that_reservoir_and_books_a_sourced_receipt ... ok
+test sealed_species_are_skipped_when_other_species_share_a_replaceable_receiver ... ok
+test two_face_replacements_keep_separate_wipe_ledgers_and_signed_transport ... ok
+test repeated_advance_and_wipe_cycles_close_against_the_original_inventory ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/film_history_cli.rs (annex/target/debug/build/fchem-rung-meso/920a7f3a07b8d8ef/out/film_history_cli-920a7f3a07b8d8ef)
+
+running 8 tests
+test history_help_and_total_input_envelope_include_the_tail ... ok
+test boundary_blocks_reject_partial_duplicate_mismatched_and_unterminated_changes ... ok
+test history_requires_ordered_actions_and_rejects_unsupported_or_unsourced_replacement ... ok
+test new_loaded_receiver_introduces_only_its_explicit_charge_and_can_drive_ingress ... ok
+test partial_receiver_replacement_preserves_the_profile_and_drives_further_migration ... ok
+test replacing_the_original_external_source_causes_reverse_transfer_without_refilling_it ... ok
+test used_sink_retirement_then_sealing_and_clean_receiver_cannot_reinject_escaped_mass ... ok
+test solvent_uptake_then_exposed_drying_preserves_profile_and_retires_old_medium ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/film_migration_cli.rs (annex/target/debug/build/fchem-rung-meso/939d3a483171e81f/out/film_migration_cli-939d3a483171e81f)
+
+running 8 tests
+test finite_help_documents_source_only_ingress_and_numerical_limits ... ok
+test finite_film_depletes_past_the_early_time_cutoff_and_closes_mass ... ok
+test finite_receiver_releases_back_toward_partition_equilibrium ... ok
+test initially_empty_film_takes_up_external_species_at_either_declared_face ... ok
+test missing_duplicate_or_orphan_premises_cannot_default_to_a_boundary_or_midpoint ... ok
+test point_selections_preserve_original_supports_and_zero_time_is_identity ... ok
+test unsafe_diffusion_thermodynamics_and_mass_selections_refuse ... ok
+test reversing_faces_mirrors_film_and_reports_each_destination_separately ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/film_model.rs (annex/target/debug/build/fchem-rung-meso/f8f6029971f7f162/out/film_model-f8f6029971f7f162)
+
+running 15 tests
+test every_inventory_bin_requires_an_explicit_selection_without_extra_names ... ok
+test exact_zero_after_sol_total_projection_is_kept_and_requires_a_selection ... ok
+test explicit_zero_diffusivity_is_retained_without_inventing_a_midpoint ... ok
+test feasible_joint_realization_keeps_original_mass_and_coefficient_supports ... ok
+test gamma_support_must_establish_stability_without_hiding_an_unstable_endpoint ... ok
+test geometry_caps_and_checked_exact_volume_refuse_invalid_model_sizes ... ok
+test incoming_reservoir_domain_is_checked_even_when_initial_bulk_concentration_is_zero ... ok
+test external_source_face_and_initial_locations_must_be_resolved ... ok
+test individually_feasible_marginal_masses_cannot_violate_the_coupled_sol_total ... ok
+test nonuniform_profile_uses_cell_average_concentrations_and_exact_total_mass ... ok
+test physical_coefficient_support_and_realization_are_both_retained_and_validated ... ok
+test public_boundary_variants_are_validated_at_problem_construction ... ok
+test initial_profiles_reject_negative_amounts_and_shape_mismatches_without_clipping ... ok
+test source_only_ingress_preserves_a_genuinely_empty_film_at_either_face ... ok
+test source_only_bins_share_the_same_unique_species_and_work_budget ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/film_solver.rs (annex/target/debug/build/fchem-rung-meso/b5fd9da198272a2e/out/film_solver-b5fd9da198272a2e)
+
+running 10 tests
+test directed_rates_and_initial_states_validate_the_numerical_domain ... ok
+test an_upper_domain_bound_rejects_coarse_overshoot_even_with_positive_rhs ... ok
+test numerical_controls_and_exhausted_budgets_refuse_without_a_partial_result ... ok
+test oversized_step_is_rejected_without_clipping_a_depleting_species ... ok
+test irreversible_receiver_keeps_every_departed_amount_in_the_chain ... ok
+test temporal_error_is_second_order_for_an_independent_finite_chain_eigenmode ... ok
+test tightening_local_error_control_improves_an_independent_transient ... ok
+test two_reservoir_exchange_matches_independent_closed_form_and_face_amount ... ok
+test zero_transport_and_zero_duration_return_exact_identity_states ... ok
+test seeded_closed_inventories_and_their_mirrors_close_every_node_and_face ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.14s
+
+     Running tests/film_transport.rs (annex/target/debug/build/fchem-rung-meso/9b486851ae6bf6fc/out/film_transport-9b486851ae6bf6fc)
+
+running 6 tests
+test finite_slab_release_matches_the_series_after_the_early_time_limit_has_failed ... ok
+test sealed_continuum_cosine_has_second_order_cell_average_spatial_convergence ... ok
+test swapping_faces_and_reversing_the_profile_mirrors_fluxes_and_reservoir_amounts ... ok
+test two_finite_reservoirs_reach_the_partition_weighted_closed_system_equilibrium ... ok
+test zero_diffusivity_preserves_nonuniform_film_and_both_initial_reservoir_charges ... ok
+test finite_transfer_partition_reservoir_matches_an_independent_continuum_eigenmode ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.57s
+
+     Running tests/film_transport_cli.rs (annex/target/debug/build/fchem-rung-meso/a26e055fd24b6413/out/film_transport_cli-a26e055fd24b6413)
+
+running 5 tests
+test changed_d_and_unchanged_d_temperature_actions_have_distinct_supported_domains ... ok
+test documented_warm_and_immobile_phases_keep_sources_live_profiles_and_original_supports ... ok
+test incomplete_duplicate_or_unknown_species_and_face_blocks_refuse ... ok
+test phase_help_and_escaped_sources_remain_complete_json_records ... ok
+test unsupported_phase_values_and_missing_sources_refuse_without_a_success_record ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/film_transport_history.rs (annex/target/debug/build/fchem-rung-meso/20ac9bbf3e2e4506/out/film_transport_history-20ac9bbf3e2e4506)
+
+running 6 tests
+test new_domain_can_cover_a_temperature_where_old_d_is_inapplicable_without_resetting_state ... ok
+test new_transport_must_cover_both_retained_partition_envelopes_and_every_species ... ok
+test phase_support_selection_stability_state_and_required_sources_are_enforced ... ok
+test new_d_changes_relaxation_speed_but_not_partition_equilibrium_or_total_mass ... ok
+test zero_diffusion_hold_freezes_the_profile_then_resumes_from_that_same_profile ... ok
+test two_diffusion_phases_equal_the_independent_integrated_diffusion_time ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.34s
+
+     Running tests/finite_bath_recharge_cli.rs (annex/target/debug/build/fchem-rung-meso/8b612d3c1eecb1b0/out/finite_bath_recharge_cli-8b612d3c1eecb1b0)
+
+running 6 tests
+test receiver_cli_help_and_required_inputs_are_explicit ... ok
+test receiver_cli_matches_independent_two_body_heat_exchange_and_preserves_sources ... ok
+test receiver_cli_preserves_option_like_source_text_without_resetting_state ... ok
+test receiver_cli_refuses_a_late_invalid_stage_without_a_completed_prefix ... ok
+test receiver_cli_refuses_shadow_baths_ambiguous_capacity_and_duplicate_inputs ... ok
+test receiver_cli_adds_latent_heat_to_the_thermal_pair_and_keeps_remaining_inventory ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/foam.rs (annex/target/debug/build/fchem-rung-meso/65cef4c972697660/out/foam-65cef4c972697660)
+
+running 8 tests
+test a_changed_core_inventory_does_not_invent_a_latent_specific_heat ... ok
+test binds_the_selected_composition_and_preserves_bulk_property_sources ... ok
+test cumulative_contact_heat_needs_an_observed_history_starting_at_zero ... ok
+test ideal_diagnostic_is_available_while_missing_and_early_windows_refuse ... ok
+test observation_requires_measured_source_and_whole_time_temperature_and_label_support ... ok
+test same_card_cannot_reuse_a_window_after_batch_or_composition_support_changes ... ok
+test stale_identity_and_out_of_support_composition_refuse ... ok
+test same_labels_cannot_reuse_a_window_after_card_or_counterface_changes ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/foam_thermal_cli.rs (annex/target/debug/build/fchem-rung-meso/7dc21cc86706b091/out/foam_thermal_cli-7dc21cc86706b091)
+
+running 11 tests
+test a_specific_heat_in_grams_is_refused_for_the_foam_and_for_the_counterface ... ok
+test a_matching_measured_window_remains_a_conditional_unadmitted_model ... ok
+test cumulative_heat_is_scoped_only_when_the_measured_window_starts_at_contact ... ok
+test contact_temperatures_in_celsius_are_refused_and_named ... ok
+test joint_latent_cli_preserves_the_full_box_and_the_bound_thermal_record ... ok
+test invalid_joint_cli_declarations_refuse_before_emitting_a_budget ... ok
+test missing_early_and_partial_observation_scopes_preserve_the_ideal_diagnostic ... ok
+test preserves_the_full_bound_recipe_and_dsc_budget_beside_bulk_sensible_properties ... ok
+test specimen_and_source_strings_are_escaped_without_losing_scope ... ok
+test stale_thermal_identity_and_a_different_original_foam_point_refuse ... ok
+test varying_joint_loss_reports_a_conservative_specific_capacity_gap ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.06s
+
+     Running tests/handoff.rs (annex/target/debug/build/fchem-rung-meso/a5311d1e65abdc7c/out/handoff-a5311d1e65abdc7c)
+
+running 17 tests
+test a_full_record_gives_the_inputs_and_says_that_they_are_assumed ... ok
+test a_freezing_temperature_must_agree_with_the_rest ... ok
+test a_measured_value_has_a_method ... ok
+test a_recharge_alone_needs_no_reference ... ok
+test a_screen_alone_asks_for_measurements ... ok
+test a_record_cannot_claim_authority_or_hide_a_key ... ok
+test a_value_that_fits_is_enough ... ok
+test a_screen_with_a_declared_transfer_stays_conditional ... ok
+test a_wider_range_is_another_record_with_the_same_standing ... ok
+test another_endpoint_or_mass_basis_is_not_converted ... ok
+test an_error_that_is_not_known_is_never_zero ... ok
+test data_of_two_lots_never_meet ... ok
+test either_value_is_enough_for_the_freezing_temperature ... ok
+test two_values_for_one_input_are_not_chosen_between ... ok
+test units_change_nothing_but_the_digits ... ok
+test what_nobody_can_know_is_said ... ok
+test the_two_starts_are_not_one_history ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/j0_foam_recharge_cli.rs (annex/target/debug/build/fchem-rung-meso/ec9de71808e2aeaf/out/j0_foam_recharge_cli-ec9de71808e2aeaf)
+
+running 4 tests
+test default_runs_recipe_core_dsc_and_both_population_classes_into_available_inventory ... ok
+test batch_scale_and_co2_controls_reach_the_same_bound_library_calculation ... ok
+test help_and_invalid_physical_domains_return_one_bounded_json_record ... ok
+test surface_growth_zero_time_and_changed_dsc_controls_are_source_preserving ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/j0_network_migration_cli.rs (annex/target/debug/build/fchem-rung-meso/2a3a745e5ec0944b/out/j0_network_migration_cli-2a3a745e5ec0944b)
+
+running 7 tests
+test explicit_command_scaling_preserves_composition_and_intensive_accumulation ... ok
+test finite_slab_is_explicit_and_the_old_early_time_default_keeps_its_limit ... ok
+test malformed_inputs_and_unsupported_model_times_refuse_with_bounded_help ... ok
+test model_flags_never_silently_fall_back_or_override_one_another ... ok
+test finite_slab_runs_through_depletion_without_changing_the_recipe_or_input_authority ... ok
+test original_recipe_identity_and_each_precursor_are_retained_through_transport ... ok
+test time_is_consumed_by_the_model_and_zero_time_stays_zero ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s
+
+     Running tests/j0_recharge_cli.rs (annex/target/debug/build/fchem-rung-meso/9719e50a39dd5b95/out/j0_recharge_cli-9719e50a39dd5b95)
+
+running 7 tests
+test default_journey_preserves_the_two_populations_sources_and_separate_states ... ok
+test exact_hold_values_and_declared_endpoints_reach_the_population_unchanged ... ok
+test intake_limits_apply_before_dispatch_and_help_is_one_json_record ... ok
+test finite_growth_changes_crystallization_but_preserves_nucleation_survival ... ok
+test invalid_physical_queries_propagate_typed_refusals_without_partial_results ... ok
+test malformed_duplicate_or_unsupported_options_cannot_rewrite_the_fixture ... ok
+test surface_option_changes_small_capsule_scaling_and_recharge_without_changing_capacity ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/j0_thermal_cli.rs (annex/target/debug/build/fchem-rung-meso/7192ed7066f9f3d7/out/j0_thermal_cli-7192ed7066f9f3d7)
+
+running 6 tests
+test impossible_article_and_invalid_property_are_top_level_refusals ... ok
+test native_default_preserves_the_same_typed_foam_and_separates_observation ... ok
+test observed_scope_is_all_or_none_and_never_promotes_authority ... ok
+test query_refusals_preserve_foam_record_and_zero_time_never_becomes_a_prediction ... ok
+test supports_ranged_inputs_full_retention_and_exact_article_selection ... ok
+test wrapper_input_errors_and_help_are_bounded_json ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/joint_duty.rs (annex/target/debug/build/fchem-rung-meso/3dbe04d92b39de14/out/joint_duty-3dbe04d92b39de14)
+
+running 20 tests
+test a_margin_that_only_touches_zero_stays_open ... ok
+test a_measured_freezing_point_gets_the_verdict_of_the_same_supercooling ... ok
+test a_recharge_that_equals_its_target_stays_open ... ok
+test a_confirmed_value_fixes_the_error_that_it_shares ... ok
+test a_shared_error_moves_both_foams_together ... ok
+test a_tie_is_open_and_no_measurement_settles_it ... ok
+test a_value_outside_the_table_is_shown_with_its_unit ... ok
+test a_state_between_the_ends_can_be_the_only_one_that_holds ... ok
+test all_129_small_sets_of_states_get_the_verdict_of_the_definition ... ok
+test each_duty_is_possible_and_both_together_are_not ... ok
+test no_state_freezes_above_its_melting_point ... ok
+test numbers_with_too_many_digits_are_refused ... ok
+test a_wider_error_can_open_a_verdict_and_never_turn_it ... ok
+test one_duty_alone_gets_the_answer_of_the_python_program ... ok
+test the_advice_names_what_was_measured ... ok
+test the_example_holds_and_says_nothing_more ... ok
+test the_values_of_two_alternatives_are_never_mixed ... ok
+test two_errors_together_can_undo_what_each_alone_leaves_standing ... ok
+test what_the_table_does_not_cover_is_refused_whole ... ok
+test sampled_states_never_contradict_a_verdict ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 5.94s
+
+     Running tests/melting_neighbour.rs (annex/target/debug/build/fchem-rung-meso/68d3e456e9f171ff/out/melting_neighbour-68d3e456e9f171ff)
+
+running 13 tests
+test a_chain_is_known_by_its_structure_and_not_by_its_spelling ... ok
+test an_edited_record_is_refused ... ok
+test equally_near_pairs_go_to_the_shorter_chains ... ok
+test estimates_rise_with_chain_length ... ok
+test every_estimate_has_a_record ... ok
+test chains_have_the_recorded_molecular_identities ... ok
+test every_recorded_structure_matches_the_python_program ... ok
+test hand_computed_estimates ... ok
+test limits_are_where_the_rule_puts_them ... ok
+test order_and_unused_entries_change_nothing ... ok
+test questions_outside_the_rule_are_refused ... ok
+test the_recorded_errors_go_with_the_version_of_the_rule ... ok
+test every_explicit_question_matches_the_python_program ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+
+     Running tests/migration_accumulation.rs (annex/target/debug/build/fchem-rung-meso/9809e08b463a06d4/out/migration_accumulation-9809e08b463a06d4)
+
+running 12 tests
+test diffusion_support_including_zero_retains_the_immobile_tail_and_finite_positive_release ... ok
+test early_time_cutoff_and_inventory_depletion_are_refused_without_clipping ... ok
+test constrained_three_bin_range_contains_seeded_allocations_and_independent_additive ... ok
+test fixed_domain_error_is_preserved_separately_from_numerical_enclosures ... ok
+test gf52_equal_sol_inventories_give_ratio_055_at_every_supported_time ... ok
+test empty_and_exactly_absent_mobile_inventories_keep_zero_mass_without_subnormal_ghosts ... ok
+test identical_bin_splitting_preserves_release_and_each_species_ledger ... ok
+test property_uncertainty_is_propagated_without_inventing_an_unknown_mass_split ... ok
+test query_checks_whole_depletion_concentration_path_temperature_and_state ... ok
+test invalid_geometry_early_time_declaration_or_source_cannot_construct ... ok
+test unresolved_split_returns_true_simplex_extrema_and_refuses_a_point ... ok
+test zero_time_and_zero_diffusion_have_exactly_zero_release ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/migration_cli.rs (annex/target/debug/build/fchem-rung-meso/261aa06657afcdfc/out/migration_cli-261aa06657afcdfc)
+
+running 16 tests
+test exact_inventory_point_request_stays_a_conditional_model_enclosure ... ok
+test external_intake_face_is_required_and_retained ... ok
+test finite_slab_keeps_diffusivity_uncertainty_and_the_immobile_endpoint ... ok
+test duplicate_and_orphan_bin_declarations_refuse ... ok
+test finite_slab_preserves_the_shared_total_and_underidentified_point_refusal ... ok
+test finite_slab_reaches_depletion_with_a_positive_retained_tail_and_mass_closure ... ok
+test gf52_ratio_survives_cli_at_each_declared_early_time ... ok
+test input_envelope_unknown_options_and_help_are_bounded ... ok
+test late_times_and_excess_swelling_refuse ... ok
+test model_selection_rejects_duplicates_unknown_models_and_contradictory_cutoffs ... ok
+test provider_temperature_concentration_and_state_support_are_enforced ... ok
+test scalar_positive_sol_without_bins_is_not_a_point_source ... ok
+test omitted_semantics_support_or_nonreacting_assumption_refuse ... ok
+test self_diffusion_and_unconverted_frames_and_bases_refuse ... ok
+test shared_total_has_extremal_range_and_never_silently_becomes_point_flux ... ok
+test support_sources_and_bin_mapping_survive_json_escaping ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/migration_finite_slab.rs (annex/target/debug/build/fchem-rung-meso/cbdca5324b0d5a23/out/migration_finite_slab-cbdca5324b0d5a23)
+
+running 7 tests
+test finite_model_is_explicit_and_preserves_physical_domain_refusals ... ok
+test early_limit_and_branch_boundary_have_no_cancellation_or_jump ... ok
+test finite_slab_encloses_independent_high_precision_image_series ... ok
+test positive_retained_tail_survives_when_release_rounds_to_one ... ok
+test shared_total_extrema_stay_coupled_through_depletion ... ok
+test identical_bins_geometry_and_time_scalings_preserve_mass ... ok
+test zero_and_uncertain_diffusion_preserve_the_immobile_population ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/migration_inventory.rs (annex/target/debug/build/fchem-rung-meso/eaadbc5d04271e32/out/migration_inventory-eaadbc5d04271e32)
+
+running 12 tests
+test duplicate_bins_negative_amounts_and_missing_premises_refuse ... ok
+test external_material_needs_its_intake_face_and_counts_inside_current_film ... ok
+test exact_transfers_cover_all_six_reservoirs_and_preserve_each_bin ... ok
+test fallible_arithmetic_cannot_partially_apply_a_transfer ... ok
+test film_bound_uses_feasible_shared_total_and_rejects_overlapping_mass_support ... ok
+test negative_initial_reservoir_or_blank_nonreacting_premise_refuses ... ok
+test refused_transfers_leave_amounts_and_history_unchanged ... ok
+test shared_sol_total_tightens_marginals_without_losing_declared_support ... ok
+test scalar_sol_and_inconsistent_bin_totals_are_unresolved_sources ... ok
+test shared_total_can_identify_one_bin_and_intersect_a_wider_total_declaration ... ok
+test three_chemical_bins_and_additive_keep_distinct_mass_bases_and_sources ... ok
+test uncertain_additive_remains_underidentified_with_exact_chemical_sol ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/migration_network.rs (annex/target/debug/build/fchem-rung-meso/43671856bc3ad5e4/out/migration_network-43671856bc3ad5e4)
+
+running 13 tests
+test a_conversion_range_keeps_network_support_and_never_selects_a_midpoint ... ok
+test a_smaller_film_cannot_discard_conserved_precursor_mass_to_scale_an_aliquot ... ok
+test complete_scission_releases_all_original_precursor_mass_without_diluting_the_basis ... ok
+test conserved_gel_mass_is_not_spare_film_capacity_for_declared_additives ... ok
+test damaged_inventory_requires_the_original_binding_even_when_surviving_states_match ... ok
+test duplicate_bin_names_or_chemical_sol_supplements_cannot_hide_mass_identity ... ok
+test every_population_needs_an_assignment_and_extra_keys_refuse ... ok
+test increasing_scission_releases_more_sol_and_its_support_retains_all_declared_endpoints ... ok
+test participating_mass_scales_sol_shares_while_additive_and_recipe_evidence_stay_separate ... ok
+test recipe_network_bins_reach_the_sink_with_the_per_bin_diffusivities ... ok
+test scission_cannot_bypass_complete_mappings_or_retained_precursor_capacity ... ok
+test source_solution_must_match_the_retained_network_binding ... ok
+test zero_scission_preserves_inventory_while_retaining_the_original_and_damage_sources ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/migration_semantics.rs (annex/target/debug/build/fchem-rung-meso/10d0bfa2cea5cd2f/out/migration_semantics-10d0bfa2cea5cd2f)
+
+running 5 tests
+test bare_command_and_negative_diffusion_never_become_material_models ... ok
+test every_unsupported_diffusion_kind_frame_and_basis_is_refused ... ok
+test fixed_domain_reports_exact_dilution_floor_for_expansion_and_contraction ... ok
+test tightening_fixed_domain_bound_never_silently_accepts_swelling ... ok
+test provider_retains_source_and_requires_full_depletion_domain_and_state ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/molar_exchange.rs (annex/target/debug/build/fchem-rung-meso/8a7a503a1b86aa25/out/molar_exchange-8a7a503a1b86aa25)
+
+running 15 tests
+test a_shared_receiver_role_across_disjoint_species_and_faces_refuses_withdrawal ... ok
+test collector_or_vapour_boundaries_are_not_finite_refillable_carriers ... ok
+test complete_exchange_books_removal_without_retiring_or_reintroducing_survivors ... ok
+test distinct_receiver_roles_at_opposite_faces_preserve_independent_withdrawals ... ok
+test a_nonbinary_domain_edge_remains_usable_by_exchange_and_continuation ... ok
+test invalid_refills_refuse_without_changing_any_prior_state ... ok
+test isotope_named_species_keep_distinct_removal_and_incoming_amounts ... ok
+test exchange_preserves_the_spent_attempt_budget_and_uses_an_event_slot ... ok
+test partial_water_refill_keeps_the_surviving_mixture_and_adds_total_incoming_moles ... ok
+test mirrored_faces_receive_identical_refills_in_the_correct_removal_ledger ... ok
+test repeated_refills_match_the_closed_form_mixing_limit_and_cumulative_inventory ... ok
+test sealed_species_receive_only_zero_and_shared_receiver_role_and_volume_must_match ... ok
+test the_combined_mixture_and_partition_factor_determine_concentration_applicability ... ok
+test refilling_the_evolved_bath_changes_later_uptake_without_resetting_the_film ... ok
+test zero_incoming_exchange_matches_clean_replacement_without_changing_its_receipt ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+     Running tests/molar_film.rs (annex/target/debug/build/fchem-rung-meso/5daafa96666eb2f1/out/molar_film-5daafa96666eb2f1)
+
+running 7 tests
+test invalid_profiles_unsupported_states_and_unstable_gamma_refuse_before_evolution ... ok
+test molar_absolute_tolerance_and_attempt_budget_are_explicit ... ok
+test molar_domains_reject_mass_tracer_and_other_flux_frames ... ok
+test named_species_keep_their_distinct_diffusivities_and_zero_species_is_legal ... ok
+test finite_receiver_obeys_the_independent_molar_partition_capacity ... ok
+test zero_time_and_zero_diffusivity_preserve_profiles_and_existing_collections ... ok
+test sealed_molar_cosine_matches_the_continuum_and_second_order_spatial_convergence ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+     Running tests/molar_history.rs (annex/target/debug/build/fchem-rung-meso/2ca1cf90196d0e14/out/molar_history-2ca1cf90196d0e14)
+
+running 10 tests
+test a_fresh_boundary_charge_is_an_input_not_an_interface_flux ... ok
+test almost_complete_replacement_preserves_a_positive_unreplaced_tail ... ok
+test receiver_replacement_requires_one_common_finite_contact_layer ... ok
+test advancing_continues_the_evolved_profile_and_matches_an_unsplit_run ... ok
+test replacement_removes_only_the_receiver_and_books_the_same_moles ... ok
+test refusing_an_incomplete_or_out_of_domain_change_preserves_every_byte_of_state ... ok
+test rinse_order_changes_the_profile_without_changing_the_closed_amount ... ok
+test work_is_shared_across_species_and_segments_and_cannot_be_refreshed ... ok
+test zero_work_events_still_obey_the_history_size_cap ... ok
+test wet_rinse_dry_preserves_retired_liquid_and_new_vapour_separately ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+
+     Running tests/molar_transport_history.rs (annex/target/debug/build/fchem-rung-meso/17e612cbf891711f/out/molar_transport_history-17e612cbf891711f)
+
+running 9 tests
+test both_face_ratios_use_the_same_previous_envelope_and_no_float_source ... ok
+test complete_species_faces_sources_and_applicability_are_required_atomically ... ok
+test conditions_keep_the_active_cards_and_zero_diffusion_preserves_spent_state ... ok
+test long_refill_history_keeps_a_source_bound_for_later_phases ... ok
+test changed_diffusion_matches_integrated_diffusive_time_without_resetting_the_profile ... ok
+test phase_checks_include_new_boundary_charges_and_receiver_refills ... ok
+test phase_changes_keep_preexisting_sink_and_vapour_collection_separate ... ok
+test phase_events_cannot_reset_attempts_or_bypass_the_event_cap ... ok
+test retained_receivers_repartition_without_recharging_or_losing_moles ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
+
+     Running tests/partial_retention_inventory.rs (annex/target/debug/build/fchem-rung-meso/5ac07766390426ba/out/partial_retention_inventory-5ac07766390426ba)
+
+running 2 tests
+test noncapsule_partial_retention_preserves_provenance_and_shared_mass_ledger ... ok
+test partial_capsule_retention_binds_mass_but_refuses_intact_core_recharge ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/pcm_coupled.rs (annex/target/debug/build/fchem-rung-meso/c948429dd1438a41/out/pcm_coupled-c948429dd1438a41)
+
+running 36 tests
+test a_nearly_complete_class_keeps_its_positive_tail_and_bracketed_energy_release ... ok
+test a_zero_hazard_tail_is_not_renormalized_or_lost_in_thermal_feedback ... ok
+test chronological_stages_preserve_every_class_source_and_original_energy_inventory ... ok
+test constant_temperature_scales_growth_independently_of_nucleation ... ok
+test continuation_preserves_mixed_classes_growth_clocks_and_latent_feedback_bit_for_bit ... ok
+test continuation_retains_finite_birth_cohorts_against_independent_convolution ... ok
+test continuation_retains_original_thermal_reference_against_newton_cooling ... ok
+test continuation_stage_limit_covers_the_entire_retained_history ... ok
+test continuation_work_allowance_is_cumulative_and_cannot_restart_per_call ... ok
+test dormant_growth_clocks_preserve_exact_newton_cooling_and_unreleased_inventory ... ok
+test earlier_nuclei_keep_growing_when_a_hot_bath_suppresses_new_nucleation ... ok
+test exponential_overflow_is_a_typed_domain_refusal ... ok
+test class_permutation_splitting_and_mass_scaling_preserve_the_physics ... ok
+test finite_growth_crosses_bath_boundaries_without_renucleating_or_resetting_cohorts ... ok
+test finite_growth_after_maturation_matches_independent_delay_equation ... ok
+test finite_growth_is_retained_while_duplicate_classes_and_incomplete_energy_shares_are_refused ... ok
+test finite_growth_feedback_matches_independent_ode_and_closes_sensible_plus_latent_energy ... ok
+test finite_growth_matches_independent_convolution_and_existing_isothermal_population ... ok
+test finite_growth_requires_point_duration_and_whole_temperature_domain_and_charges_cohort_work ... ok
+test finite_growth_preserves_tiny_initial_crystals_and_late_growing_tails ... ok
+test finite_growth_retains_second_order_feedback_convergence ... ok
+test internal_resistance_melting_and_temperature_extrapolation_are_refused ... ok
+test negative_energy_conductance_relaxation_and_reference_rates_are_refused ... ok
+test independent_small_step_limit_has_second_order_convergence ... ok
+test refused_continuations_leave_the_checkpoint_available_for_a_supported_branch ... ok
+test retained_growth_history_controls_refinement_even_when_endpoint_fractions_agree ... ok
+test recalescence_matches_independent_quadrature_and_rejects_the_prescribed_temperature_control ... ok
+test small_positive_hazard_retains_exposure_without_forcing_unobservable_fraction_precision ... ok
+test thermal_clock_matches_independent_adiabatic_time_integral_after_maturation ... ok
+test thermal_growth_requires_a_sourced_positive_scale_and_an_in_domain_reference ... ok
+test tiny_hazards_and_weak_heat_transfer_are_not_rounded_into_missing_inputs ... ok
+test uncertain_inputs_and_unsourced_commands_are_refused_without_nominal_selection ... ok
+test work_and_precision_limits_return_refusals_instead_of_partial_success ... ok
+test zero_energy_retains_temperature_dependent_nucleation_along_newton_cooling ... ok
+test zero_hazard_gives_exact_newton_cooling_and_keeps_the_full_latent_inventory ... ok
+test splitting_an_unchanged_bath_stage_does_not_restart_the_population ... ok
+
+test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.39s
+
+     Running tests/pcm_coupled_inventory.rs (annex/target/debug/build/fchem-rung-meso/e5c47258b9d2f991/out/pcm_coupled_inventory-e5c47258b9d2f991)
+
+running 6 tests
+test no_feedback_agrees_with_independent_nucleation_curve_and_distinct_melting_weights ... ok
+test missing_extra_negative_and_renormalized_class_melting_allocations_refuse ... ok
+test recipe_derives_crystallization_and_sensible_energy_from_distinct_conserved_masses ... ok
+test separate_batch_budgets_and_unrelated_total_heat_inputs_cannot_shadow_recipe ... ok
+test wrong_recipe_capsule_scan_branch_and_outside_support_points_refuse ... ok
+test scaling_the_physical_batch_preserves_temperature_and_mass_specific_capacity ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/pcm_finite_bath.rs (annex/target/debug/build/fchem-rung-meso/0edc18612d82082b/out/pcm_finite_bath-0edc18612d82082b)
+
+running 16 tests
+test checkpoint_retains_sub_ulp_receiver_energy_beside_an_independent_exchange_solution ... ok
+test complete_receiver_path_and_specimen_domains_are_checked_before_returning_a_history ... ok
+test continuation_cannot_reset_stage_or_numerical_work_allowances ... ok
+test checkpoint_continuation_preserves_growing_cohorts_and_both_thermal_states_exactly ... ok
+test finite_receiver_matches_two_capacity_newton_exchange_and_retains_state ... ok
+test exotherm_and_two_temperatures_match_independent_rk4_and_close_joint_energy ... ok
+test finite_receiver_warming_limits_recharge_against_the_fixed_temperature_control ... ok
+test huge_receiver_approaches_fixed_bath_and_retains_sub_ulp_temperature_energy ... ok
+test refused_continuation_keeps_the_original_receiver_and_checkpoint_reusable ... ok
+test receiver_contact_stages_share_the_numerical_work_budget ... ok
+test stage_splitting_keeps_growth_cohorts_and_temperature_dependent_clock ... ok
+test scaling_both_bodies_exotherm_and_conductance_preserves_temperatures_and_fractions ... ok
+test tiny_conductance_keeps_the_leading_latent_heat_transferred_to_the_receiver ... ok
+test unsupported_receiver_inputs_and_ambiguous_stage_labels_refuse ... ok
+test sub_ulp_receiver_domain_limits_use_the_retained_temperature_change ... ok
+test zero_conductance_keeps_receiver_unchanged_and_matches_the_adiabatic_population ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s
+
+     Running tests/pcm_history.rs (annex/target/debug/build/fchem-rung-meso/1b410cafba6cb42f/out/pcm_history-1b410cafba6cb42f)
+
+running 17 tests
+test changing_hazards_accumulate_exactly_and_do_not_restart_survival ... ok
+test a_faster_zero_hazard_hold_finishes_existing_nuclei_without_creating_new_ones ... ok
+test cumulative_time_domains_locations_and_full_temperature_support_are_enforced ... ok
+test growth_changes_and_uncertain_or_unsourced_stage_boundaries_are_refused ... ok
+test hazard_scaling_is_at_the_same_history_without_rescaling_stage_temperatures ... ok
+test finite_history_matches_independent_convolution_across_the_maturation_boundary ... ok
+test missing_extra_and_duplicate_class_cards_cannot_silently_change_the_population ... ok
+test nucleation_order_changes_growth_even_when_final_survival_is_identical ... ok
+test one_stage_agrees_with_isothermal_for_instantaneous_and_finite_growth ... ok
+test previously_nucleated_cohorts_keep_growing_in_a_zero_hazard_stage ... ok
+test interval_history_encloses_rate_radius_and_shared_growth_corners ... ok
+test representable_fixed_holds_do_not_require_an_exact_normalized_growth_clock ... ok
+test sources_states_tails_and_latent_budget_survive_every_stage ... ok
+test splitting_a_hold_preserves_its_survival_and_growth_without_resets ... ok
+test stage_growth_cards_require_positive_sourced_durations_and_a_linear_population ... ok
+test stage_rate_ranges_enclose_independent_birth_time_quadrature_with_partial_maturation ... ok
+test stage_and_work_caps_precede_integration_and_elapsed_overflow_is_typed ... ok
+
+test result: ok. 17 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+     Running tests/pcm_inventory.rs (annex/target/debug/build/fchem-rung-meso/dd27676611a850f6/out/pcm_inventory-dd27676611a850f6)
+
+running 10 tests
+test conserved_core_and_population_determine_available_melting_capacity ... ok
+test crystallization_heat_cannot_be_substituted_for_next_melt_capacity ... ok
+test history_retains_growth_memory_and_one_original_inventory_at_every_stage ... ok
+test gas_loss_changes_normalization_but_never_creates_or_removes_core_energy ... ok
+test scaling_the_batch_scales_joules_but_preserves_the_recipe_and_mass_specific_capacity ... ok
+test mismatched_recipe_capsule_dsc_record_and_scan_axes_refuse_before_evaluation ... ok
+test weighed_article_recharge_preserves_whole_article_mass_and_shared_scale ... ok
+test splitting_a_class_preserves_its_capacity_and_zero_hazard_tail_is_retained ... ok
+test zero_hold_has_exactly_zero_available_capacity_and_long_hold_recovers_slow_tail ... ok
+test zero_hazard_population_and_history_have_exactly_zero_available_inventory ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/pcm_population.rs (annex/target/debug/build/fchem-rung-meso/4f74742cd1f1c377/out/pcm_population-4f74742cd1f1c377)
+
+running 11 tests
+test class_permutation_cannot_change_checked_weight_accumulation ... ok
+test gf60_volume_and_surface_populations_keep_the_slow_tail ... ok
+test hazard_components_scale_by_volume_surface_and_nucleant_separately ... ok
+test hazard_scaling_accelerates_time_but_does_not_accelerate_growth ... ok
+test interval_inputs_enclose_all_extreme_rate_radius_time_growth_combinations ... ok
+test scalar_fits_fail_held_out_holds_and_integrity_stays_unidentified ... ok
+test finite_growth_matches_independent_midpoint_convolution_including_early_times ... ok
+test thermal_ratio_and_entire_query_domains_fail_closed ... ok
+test tiny_positive_rate_retains_finite_growth_and_full_uncertainty ... ok
+test zero_hazard_is_an_explicit_tail_and_never_lowers_the_initial_capacity ... ok
+test seeded_monotonicity_class_splitting_and_order_invariance ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/pcm_recipe_continuation.rs (annex/target/debug/build/fchem-rung-meso/9135236d6cfe5ded/out/pcm_recipe_continuation-9135236d6cfe5ded)
+
+running 2 tests
+test numerically_identical_thermal_populations_do_not_replace_the_bound_source_inventory ... ok
+test continued_recipe_refreshes_all_capacities_with_the_original_selected_melting_basis ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/phase_tpd.rs (annex/target/debug/build/fchem-rung-meso/55c9f7278892d26b/out/phase_tpd-55c9f7278892d26b)
+
+running 11 tests
+test a_certified_stable_feed_has_no_lower_phase_on_a_grid ... ok
+test a_feed_inside_the_spinodal_splits_and_still_refuses_an_ordinary_transient ... ok
+test a_metastable_feed_passes_the_local_check_and_is_proved_to_split ... ok
+test malformed_mixtures_and_compositions_are_refused ... ok
+test named_binary_feeds_split_no_deeper_than_the_lowest_distance ... ok
+test renaming_the_components_keeps_the_verdict ... ok
+test the_command_reports_a_hidden_split_and_types_its_refusals ... ok
+test the_distance_encloses_fifty_digit_values_of_its_definition ... ok
+test the_equal_ternary_splits_above_four_ln_two_and_not_below ... ok
+test verdicts_fall_on_the_right_side_of_the_exact_binodal ... ok
+test an_undecidable_or_unfinished_search_refuses_and_never_says_stable ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+
+     Running tests/recharge_cli.rs (annex/target/debug/build/fchem-rung-meso/3a3dd6156239754a/out/recharge_cli-3a3dd6156239754a)
+
+running 8 tests
+test cli_escapes_sources_and_does_not_relabel_illustrations_as_measurements ... ok
+test finite_growth_is_applied_after_nucleation_and_keeps_its_domain ... ok
+test help_is_json_and_missing_duplicate_or_unsupported_arguments_refuse ... ok
+test nonclosed_or_duplicate_classes_refuse_without_renormalizing ... ok
+test radii_in_micrometres_are_refused_and_named ... ok
+test recharge_command_reports_population_sources_tail_and_latent_ledger ... ok
+test recharge_refuses_thermal_feedback_relaxation_and_extrapolation ... ok
+test temperatures_in_celsius_are_refused_and_named ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/recharge_history_cli.rs (annex/target/debug/build/fchem-rung-meso/e1d9188f3c54cbe2/out/recharge_history_cli-e1d9188f3c54cbe2)
+
+running 6 tests
+test explicit_stages_replace_defaults_and_retain_exact_durations_and_escaped_sources ... ok
+test default_history_preserves_chronology_sources_unknown_integrity_and_growth_memory ... ok
+test stage_and_argument_limits_and_help_remain_bounded_json ... ok
+test stage_growth_option_changes_recharge_but_preserves_nucleation_and_chronology ... ok
+test surface_history_changes_size_scaling_but_preserves_cumulative_time_and_capacity ... ok
+test invalid_history_refuses_before_emitting_any_success_record ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/recipe_coupled_fixture.rs (annex/target/debug/build/fchem-rung-meso/b334b22e55805e7e/out/recipe_coupled_fixture-b334b22e55805e7e)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/recipe_coupled_recharge_cli.rs (annex/target/debug/build/fchem-rung-meso/a52efa9db94dc105/out/recipe_coupled_recharge_cli-a52efa9db94dc105)
+
+running 16 tests
+test cli::composition::command::tests::mismatched_verdict_is_refused_before_serialization ... ok
+test authored_recipe_finite_growth_and_separate_dsc_branches_reach_next_melt_capacity ... ok
+test counted_recharge::a_bad_observation_cannot_leave_a_partial_thermal_answer ... ok
+test counted_recharge::counted_article_checks_use_each_observations_own_loss_and_calibration ... ok
+test counted_recharge::occurrence_counts_are_weights_and_all_histories_share_one_work_limit ... ok
+test counted_recharge::stage_means_weight_each_trajectory_after_its_own_mass_normalization ... ok
+test foam_selection::no_implicit_composition_conflicting_points_or_discarded_melting_selection ... ok
+test foam_selection::joint_segment_drives_every_stage_without_changing_the_cooling_law ... ok
+test foam_selection::reaction_streams_drive_the_same_history_as_the_equivalent_mass_selection ... ok
+test foam_selection::segment_requires_one_coordinate_one_source_and_feasible_endpoints ... ok
+test missing_separate_branch_selection_and_class_allocations_refuse ... ok
+test only_user_authored_inputs_run_and_help_explains_conditional_scope ... ok
+test quoted_flag_like_and_escaped_sources_remain_data ... ok
+test recipe_growth_clock_changes_released_heat_and_available_melting_capacity ... ok
+test stale_typed_totals_and_ignored_foam_conditioning_are_refused ... ok
+test measured_joint_point_drives_exotherm_sensible_mass_and_next_melt ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 9.77s
+
+     Running tests/recipe_film_history_cli.rs (annex/target/debug/build/fchem-rung-meso/cd40adfb33470a3e/out/recipe_film_history_cli-cd40adfb33470a3e)
+
+running 7 tests
+test delimiter_spelling_inside_recipe_film_and_event_sources_does_not_split_the_history ... ok
+test an_exhausted_declared_budget_allows_zero_time_and_zero_rates_but_refuses_active_continuation ... ok
+test help_records_the_initial_recipe_and_cumulative_history_contract ... ok
+test explicit_temperature_and_diffusion_phases_keep_all_existing_masses_and_original_recipe ... ok
+test missing_or_incomplete_history_actions_refuse_without_partial_success ... ok
+test smaller_attempt_allowance_is_shared_across_species_and_multiple_positive_segments ... ok
+test recipe_cleaner_wash_drying_and_reexposure_continue_actual_profiles_and_close_every_ledger ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/recipe_film_migration_cli.rs (annex/target/debug/build/fchem-rung-meso/3e97a4d5b281cee9/out/recipe_film_migration_cli-3e97a4d5b281cee9)
+
+running 7 tests
+test an_exactly_insoluble_recipe_accepts_new_external_ingress_without_fabricated_bulk_mass ... ok
+test help_has_both_workflow_sections_and_typed_refusal_uses_exit_two ... ok
+test incomplete_or_unknown_selected_bins_refuse_without_partial_results ... ok
+test delimiter_like_source_text_is_consumed_as_a_value ... ok
+test independently_dosed_scission_inventory_reaches_the_finite_receiver_equilibrium ... ok
+test numerical_work_limits_are_not_reset_by_recipe_preparation ... ok
+test recipe_supports_and_sources_cannot_be_overridden_in_the_finite_section ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.11s
+
+     Running tests/recipe_finite_bath_cli.rs (annex/target/debug/build/fchem-rung-meso/7d3d80d773d9cf5e/out/recipe_finite_bath_cli-7d3d80d773d9cf5e)
+
+running 9 tests
+test cli::composition::command::tests::mismatched_verdict_is_refused_before_serialization ... ok
+test incomplete_receivers_mixed_boundaries_and_external_inventory_totals_refuse ... ok
+test receiver_sources_that_look_like_flags_do_not_change_option_boundaries ... ok
+test recipe_continuation_retains_receiver_cohorts_sources_and_all_capacity_checkpoints ... ok
+test counted_articles_keep_independent_receivers_and_share_one_total_work_allowance ... ok
+test recipe_inventory_reaches_finite_receiver_and_independently_allocated_next_melt ... ok
+test weighed_stdin_retains_joint_mass_and_partial_retention_in_finite_report ... ok
+test weighed_checkpoint_preserves_one_selection_and_refuses_equal_but_unbound_totals ... ok
+test zero_cooling_heat_keeps_positive_melting_inventory_and_matches_independent_growth_integral ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/recipe_foam_cli.rs (annex/target/debug/build/fchem-rung-meso/e1ddb0b5aa5bef42/out/recipe_foam_cli-e1ddb0b5aa5bef42)
+
+running 6 tests
+test complete_recipe_record_survives_the_existing_thermal_consumer ... ok
+test document_read_errors_and_duplicate_or_ambiguous_arguments_are_typed_refusals ... ok
+test original_capsule_identity_drives_dsc_and_the_correlated_latent_budget ... ok
+test recipe_mode_refuses_manual_assay_overrides_and_stale_identities ... ok
+test recipe_foam_requires_explicit_mass_moisture_exclusions_and_whole_batch_scope ... ok
+test strict_recipe_drives_foam_without_reentering_chemistry_or_changing_identity ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.07s
+
+     Running tests/recipe_foam_recharge_cli.rs (annex/target/debug/build/fchem-rung-meso/e27ad8820d7bf8fe/out/recipe_foam_recharge_cli-e27ad8820d7bf8fe)
+
+running 15 tests
+test co2_loss_changes_the_final_article_denominator_without_making_or_losing_pcm_capacity ... ok
+test class_specific_stage_growth_changes_only_the_selected_class_and_its_latent_inventory ... ok
+test complete_recipe_capsule_identity_sources_and_physical_inventory_reach_every_stage ... ok
+test explicit_point_and_correlated_latent_conditioning_are_never_silently_discarded ... ok
+test option_boundaries_and_single_record_help_preserve_arbitrary_source_text ... ok
+test physical_batch_scaling_changes_extensive_capacity_without_changing_the_recipe_or_fractions ... ok
+test radii_in_micrometres_are_refused_for_every_option ... ok
+test missing_sources_and_cards_never_fall_back_to_fixture_parameters ... ok
+test stage_growth_override_rejects_unknown_keys_and_an_uncovered_stage_temperature ... ok
+test stage_order_changes_growth_history_without_resetting_survival_or_inventory ... ok
+test synthetic_invocation_is_complete_and_replayable ... ok
+test temperatures_in_celsius_are_refused_for_every_option ... ok
+test uncertain_kinetics_and_noncrystallizing_classes_keep_their_support_and_tail ... ok
+test stale_materials_unsupported_domains_and_ambiguous_cards_refuse ... ok
+test weighed_article_inputs_reach_the_chronological_recharge_command ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.30s
+
+     Running tests/recipe_network_migration_cli.rs (annex/target/debug/build/fchem-rung-meso/50e10e05120ba6ef/out/recipe_network_migration_cli-50e10e05120ba6ef)
+
+running 16 tests
+test a3_b3_damage_and_transport_match_independent_closed_forms ... ok
+test another_recipe_uses_its_explicit_physical_batch_without_inheriting_fixture_water ... ok
+test conversion_and_scission_ranges_retain_interior_physical_realizations ... ok
+test complete_scission_keeps_the_physical_recipe_and_all_original_precursor_masses ... ok
+test conversion_and_time_are_consumed_without_altering_the_commanded_recipe ... ok
+test diffusion_semantics_and_full_state_support_remain_mandatory ... ok
+test every_precursor_including_water_needs_its_own_complete_assignment ... ok
+test excluded_slot_mobility_and_immobile_remainder_close_to_its_own_mass ... ok
+test help_is_bounded_and_flag_shaped_sources_are_consumed_as_values ... ok
+test mixed_functionality_populations_use_slot_and_functionality_selectors ... ok
+test labelled_assays_follow_physical_batch_scaling_into_migration ... ok
+test omitted_or_incompatible_mass_recipe_and_model_premises_refuse ... ok
+test original_recipe_candidate_and_full_physical_batch_survive_every_stage ... ok
+test scission_requires_a_sourced_fraction_and_explicit_supported_model ... ok
+test uncertain_residual_water_requires_explicit_selection_through_transport ... ok
+test zero_scission_preserves_recipe_inventory_and_transport_but_retains_its_declaration ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.19s
+
+     Running tests/thermal_cli.rs (annex/target/debug/build/fchem-rung-meso/76e93e341d45f078/out/thermal_cli-76e93e341d45f078)
+
+running 13 tests
+test a_specific_heat_or_a_density_in_grams_is_refused_and_named ... ok
+test conductivity_known_answer_preserves_each_continuous_phase ... ok
+test conductivity_intervals_retain_sources_and_exact_support ... ok
+test contact_known_answer_reports_signed_heat_and_characteristic_lengths ... ok
+test help_states_source_kinds_units_support_and_diagnostic_scope ... ok
+test invalid_properties_fractions_time_and_temperature_supports_refuse ... ok
+test contact_plan_sensitivity_controls_match_their_unrounded_interface_temperatures ... ok
+test materials_at_the_edge_of_what_exists_are_answered ... ok
+test missing_duplicate_unknown_and_oversized_inputs_are_typed_refusals ... ok
+test one_body_preserves_ranges_sources_and_exact_diffusivity ... ok
+test one_body_requires_its_own_valid_sensible_inputs ... ok
+test ranged_contact_keeps_all_sources_and_both_heat_directions ... ok
+test published_precision_can_reverse_the_ideal_effusivity_order ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests fchem_rung_meso
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

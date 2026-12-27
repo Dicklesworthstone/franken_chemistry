@@ -364,13 +364,39 @@ subcommand is undocumented or omits any of the five required fields.
 
 ## M0 Battery Arms & Planned M0 Peer Checks (`BD-074.02`)
 
-The nightly batteries below run via `cargo xtask ci --lane nightly` (`xtask/src/ci/registry.rs`), and the
-planned M0 peer subcommands are listed here pending their owning beads; when each subcommand joins
-`xtask/src/lib.rs`, its entry moves into **Live `xtask` Subcommands** above:
+The batteries below are checks of the nightly lane, `cargo xtask ci --lane nightly` (`xtask/src/ci/registry.rs`), and
+no subcommands of their own. Each entry has the same five fields and names the owners of its later arms.
 
-- **`envelope-battery` (live M0 in-process half; process half planned `BD-183`/`BD-606`):** `G-SUB-08`; planted 9-thread pool, retry storm past 3600 s, and resumed chain past remaining envelope refused vs honest 8-thread pool, in-envelope retries, and valid resume (`crates/fchem-runtime/tests/g_sub_08_in_process.rs`; `BD-030`).
-- **`lab-battery` (live M0):** `CG4-01`; planted `PD-34` task outliving its region fails vs honest M0 tree passing 12 fed oracles and await-point injection (`crates/fchem-runtime/tests/lab_cg4_01.rs`; `BD-029`).
-- **`accounting-battery` (live M0; campaign execution gated on `OPEN-OWN-02`):** `G-SUB-101`, `G-SUB-102`; planted accounting mutants, 9 runnable threads on an 8-core grant, and unapproved campaign execution refused vs honest tick-oracle union/sum, 32 partitions on 8 threads, and dry-run report (`crates/fchem-runtime/tests/g_sub_101.rs`, `g_sub_102.rs`; `BD-602`).
-- **`boundary-battery` (planned `BD-606`, `Unavailable` until host qualifies):** `G-SUB-100` OS hard execution boundary (nightly science arms `BD-606`).
+### `envelope-battery`
+
+- **Command & enforces:** `cargo xtask ci --lane nightly` — the in-process half of RULE 1.1: at most 8 threads per process, and one lineage's attempts, retries and resumes together stay inside its wall envelope.
+- **IDs:** `G-SUB-08`, `RULE 1.1`
+- **Planted defect:** a 9-thread pool, a retry storm past 3600 s, and a resumed chain past the remaining envelope are refused; a wrong `RAYON_NUM_THREADS` is set right by one restart or refused (`g_sub_08_planted_*`, `crates/fchem-runtime/tests/g_sub_08_in_process.rs`).
+- **Honest control:** an 8-thread pool, retries inside the envelope, a resume within it and a correct `RAYON_NUM_THREADS` run (`g_sub_08_honest_*`, same file).
+- **Owning bead:** `BD-030`. Planned: the process half, `BD-183` and `BD-606`.
+
+### `lab-battery`
+
+- **Command & enforces:** `cargo xtask ci --lane nightly` — no task outlives its region: the M0 task tree runs in the deterministic lab under the 12 fed oracles and with a cancel injected at every await point.
+- **IDs:** `G-VV-CG4-01`, `PD-34`
+- **Planted defect:** `PD-34`, a task that outlives its region, fails under the oracles and under the injection runner (`cg4_01_planted_pd34_*`, `crates/fchem-runtime/tests/lab_cg4_01.rs`).
+- **Honest control:** the M0 tree passes both (`cg4_01_honest_*`, same file).
+- **Owning bead:** `BD-029`.
+
+### `accounting-battery`
+
+- **Command & enforces:** `cargo xtask ci --lane nightly` — grants, charges and runnable threads add up for concurrent and nested reservations, and a campaign cannot be executed without approval.
+- **IDs:** `G-SUB-101`, `G-SUB-102`, `OPEN-OWN-02`
+- **Planted defect:** accounting mutants, 9 runnable threads on an 8-core grant, and fragments of one lineage on two grants are refused (`g_sub_101_planted_*`, `crates/fchem-runtime/tests/g_sub_101.rs`); executing an unapproved campaign is refused (`g_sub_102_planted_executing_a_campaign_is_refused_unapproved`, `crates/fchem-runtime/tests/g_sub_102.rs`).
+- **Honest control:** union and sum match a tick oracle, 32 partitions run on 8 threads, two independent 8-core jobs fit a 16-core host (`g_sub_101_honest_*`), and the campaign's dry-run report runs (`g_sub_102_honest_the_dry_run_report_runs`).
+- **Owning bead:** `BD-602`. Campaign execution stays closed until the owner decides `OPEN-OWN-02`.
+
+### `boundary-battery`
+
+- **Command & enforces:** the build arm at M0: `python3 -I planning/tools/verify_bd_003_07.py --out <new folder>` — a build that could break RULE 1.1 starts only inside a hard OS boundary. **State: `Unavailable`, never `PASS`:** no host has a qualified boundary, so the arms that need one are refused before they start (receipt `docs/delivery/BD-003.07/g_sub_100_build_arm.toml`). The builds themselves run under the owner's cooperative exception (`ADR-120`, `docs/delivery/BUILD_PATH.md`).
+- **IDs:** `G-SUB-100`, `PD-250`, `OPEN-SUB-100`
+- **Planted defect:** run: an unqualified path is refused before the build script's start marker, and a cooperative-exception receipt is refused as a hard boundary, both with `FCHEM-SUB-HOST-UNQUALIFIED`. Not run, because they need the boundary (`PD-250`): build scripts that exceed the memory, process and CPU limits.
+- **Honest control:** a bounded build with every §46.1 receipt field. Not run: it needs the same boundary.
+- **Owning bead:** `BD-003` (build arm). Planned: the nightly science arms and the lane's `boundary-battery`, `BD-606` (M1).
 
 *Utility note:* `cargo xtask help` prints the subcommand table and exits `0`; it is not a governance check and is the sole utility entry excluded by `xtask/tests/docs_checks.rs`.

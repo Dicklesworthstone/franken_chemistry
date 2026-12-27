@@ -1,0 +1,113 @@
+slot revision 30adb7000d441d10922b702347518be064d109d1
+   Compiling xtask v0.1.0 (/data/projects/.release-staging/franken_chemistry_slot/xtask)
+    Finished `test` profile [unoptimized] target(s) in 26.98s
+     Running tests/check_slots.rs (target/debug/build/xtask/ec1916ad462bb126/out/check_slots-ec1916ad462bb126)
+
+running 16 tests
+test bd_350_01_honest_all_slots_carry_semantics_passes ... ok
+test bd_350_01_planted_slot_spec_without_semantics_fails ... ok
+test adding_a_slot_spec_greens_the_orphan_and_removing_it_reds_it ... ok
+test bd_350_03_lint_hook_checks_provider_slot_semantics_against_table ... ok
+test boundary_discovery_enumerates_marked_and_unmarked_types ... ok
+test e2e_workspace_registry_passes_the_lint ... ok
+test empty_workspace_control_passes ... ok
+test honest_toy_workspace_passes ... ok
+test matching_logic_on_hand_built_lists ... ok
+test peel_return_type_reads_the_item_binding_not_an_item_substring ... ok
+test peel_return_type_strips_wrappers_references_and_tuples ... ok
+test planted_orphan_output_type_fails ... ok
+test planted_unmarked_boundary_type_fails ... ok
+test planted_unresolved_consumer_fails ... ok
+test qualified_and_generic_entry_points_are_boundaries ... ok
+test bd_350_01_property_random_registries_fail_iff_missing_semantics ... ok
+
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.10s
+
+     Running tests/chem_claims_rule8_grants.rs (target/debug/build/xtask/82d71512aa01d33c/out/chem_claims_rule8_grants-82d71512aa01d33c)
+
+running 3 tests
+test rule_8_absolute_threshold_x_est_row_without_an_endpoint_receipt_is_refused ... ok
+test inv_clm_70_lint_catches_each_planted_ordering_and_passes_the_live_tree ... ok
+test rule_8_refuses_every_ordering_encoding_and_passes_the_honest_unordered_set ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.39s
+
+     Running tests/g_data_06.rs (target/debug/build/xtask/6a01d03a8123cd57/out/g_data_06-6a01d03a8123cd57)
+
+running 5 tests
+test cli_runs_on_disk_with_an_injected_listing ... ok
+test kill_data_05_arms_fail_for_the_right_reason ... ok
+test kill_wedge_04_arms_fail_for_the_right_reason ... ok
+test disk_loader_agrees_with_the_in_memory_reader ... ok
+test planted_arms_are_rejected_100_percent ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 7.34s
+
+     Running tests/g_data_95_leads.rs (target/debug/build/xtask/2ca71d3d2b963fd2/out/g_data_95_leads-2ca71d3d2b963fd2)
+
+running 5 tests
+test bd_561_09_verify_sent_gate_and_planted_correspondence_rejections ... ok
+test g_data_95_honest_workspace_passes_and_emits_56_0_log ... ok
+test fc_bd_001_f7i4b_verify_sent_requires_exact_adr_129_and_forbids_hold_on_sent ... ok
+test property_max_allowed_clusters_deduplicates_root_works_256_seeded_cases ... ok
+test g_data_95_planted_counting_dependence_and_domain_defects_fail ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running tests/g_port_102_schedule.rs (target/debug/build/xtask/59bdfd44aec18018/out/g_port_102_schedule-59bdfd44aec18018)
+
+running 6 tests
+test bd_075_12_a_live_claim_needs_its_own_grant ... ok
+test bd_075_12_empty_phases_and_dropped_work_earn_no_date_and_no_speedup ... ok
+test bd_601_01_and_02_capacity_loader_64_permutations_and_edge_classification ... ok
+test bd_075_11_the_schedule_command_checks_a_grant_ledger ... ok
+test bd_601_03_to_13_scenarios_reconciliation_five_g_port_102_arms_and_cli_e2e ... ok
+test bd_601_04_ab_fixture_preemption_and_256_seeded_rcpsp_properties ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.75s
+
+     Running tests/g_sub_06_journey_coverage.rs (target/debug/build/xtask/8159dbcb3f2e6381/out/g_sub_06_journey_coverage-8159dbcb3f2e6381)
+
+running 8 tests
+test bd_027_36_fail_on_frozen_names_every_stale_crate ... ok
+test bd_027_36_fresh_ledger_receipts_unfreeze_all_exercised_m0_crates ... ok
+test bd_068_03_planted_three_cases_freeze_and_honest_consumed_passes ... ok
+test bd_027_35_cli_fail_on_frozen_dates_a_receipt_by_its_run ... ok
+test bd_068_13_ten_day_warning_and_planted_span_only_xcheck_rejection ... ok
+test g_sub_06_honest_exercised_and_13d_and_exempt_pass ... ok
+test g_sub_06_planted_14d_linked_only_and_noop_freeze_fail_with_rule7 ... ok
+test bd_068_04_property_1000_seeded_receipt_histories ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
+
+     Running tests/g_sub_105_integrity.rs (target/debug/build/xtask/b312c5aee5551e96/out/g_sub_105_integrity-b312c5aee5551e96)
+
+running 5 tests
+test g_sub_105_arm_a_integrity_one_byte_edit_fails_and_untouched_passes ... ok
+test g_sub_105_arm_c_shared_rev_worker_admission_and_probe_locks ... ok
+test g_sub_105_constellation_sibling_staging_and_v0_crate_scoping ... ok
+test g_sub_105_hardening_regressions ... ok
+test g_sub_105_arm_b_readonly_audit_opens_bead_on_v0_change_and_keeps_locks_immutable ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.92s
+
+     Running tests/g_sub_10_licenses.rs (target/debug/build/xtask/8646eb63082faea5/out/g_sub_10_licenses-8646eb63082faea5)
+
+running 2 tests
+test g_sub_10_planted_gpl_dev_dep_null_file_override_and_clean_room_fail ... ok
+test g_sub_10_honest_closure_fd19_rider_and_live_repo_pass ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.21s
+
+     Running tests/plan_compiler.rs (target/debug/build/xtask/15609cf3f0772328/out/plan_compiler-15609cf3f0772328)
+
+running 6 tests
+test bd_600_03_status_vocabulary_rejections_conclusions_and_fallback_as_policy ... ok
+test bd_600_06_and_11_g_vv_102_compiler_8_checks_3_50_5_rules_and_pd456 ... ok
+test bd_600_07_and_11_g_vv_100_evaluator_and_200_seeded_metamorphic ... ok
+test bd_600_01_and_02_schema_loader_all_18_kinds_and_rejections ... ok
+test bd_600_12_m0_exit_record_form_and_coercion_refusals ... ok
+test bd_600_08_and_09_render_determinism_200_seeded_roundtrip_regen_and_cli ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.40s
+
