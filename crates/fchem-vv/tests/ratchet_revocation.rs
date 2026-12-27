@@ -15,6 +15,7 @@
 mod revocation;
 mod support;
 
+use std::collections::BTreeSet;
 use std::time::Instant;
 
 use fchem_vv::harness::log::{LogLine, b3, json_str};
@@ -153,4 +154,24 @@ fn revoking_the_w_pcm_kver_receipt_withdraws_exactly_two_stages_and_integrity_pa
     println!("fixture receipt {} {receipt_digest}", path.display());
     log.finish();
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert_eq!(report.derived.len(), 1);
+    assert_eq!(report.derived[0].event, fx.event_id);
+    assert_eq!(
+        report.derived[0].roots,
+        BTreeSet::from(["recipe".to_owned()])
+    );
+    let expected_active: BTreeSet<String> = WITHDRAWN.iter().map(|&s| s.to_owned()).collect();
+    assert_eq!(report.withdrawn, expected_active);
+    let active_invalidated: BTreeSet<String> = now
+        .invalidations
+        .iter()
+        .filter(|i| !matches!(stage(&now, &i.stage).outcome, StageOutcome::Absent { .. }))
+        .map(|i| i.stage.clone())
+        .collect();
+    assert_eq!(active_invalidated, expected_active);
+    for inv in &now.invalidations {
+        assert_eq!(inv.event, fx.event_id);
+        assert_eq!(inv.derives, AllowedOutcome::Refused(NO_ADMISSION.into()));
+        assert_eq!(inv.downgrade, None);
+    }
 }
