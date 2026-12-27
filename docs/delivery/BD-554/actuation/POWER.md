@@ -113,15 +113,140 @@ change remains unassigned. It cannot establish a leakage mechanism.
 
 The result gives exact rational strings for the ledger intervals. A matched comparison requires a
 confirmed touch, no confirmed extra engagement, idle clearance, receiver and storage bounds within
-limits, and the **entire** travel and duration differences within tolerance. Compression duration
-lies between the totals of the forced and possible intervals. The test does not prove identical
-trajectories or exclude an undetected second hit.
+limits, and the **entire** travel, duration and timing differences within tolerance. Compression
+duration lies between the totals of the forced and possible intervals.
+
+#### Can the electrical rest reverse the result?
+
+Yes in this synthetic test. Each film takes and returns exactly the same energy in all three runs.
+What changes is how much of the return reaches the supply. Each driver holds the returned energy
+until rest and dumps the remainder as heat.
+
+```sh
+D=docs/delivery/BD-554/actuation
+python3 -IB "$D/power_trace.py" --example rests |
+  jq '{balanced_source_pJ, ordinary_minus_polar_pJ, ranking}'
+python3 -IB "$D/power_trace.py" --rests open.json short.json biased.json
+```
+
+| Declared rest | Back to supply, polar / ordinary (µJ) | Net from supply, polar / ordinary (µJ) | Ordinary minus polar (µJ) |
+|---|---:|---:|---:|
+| Open circuit | 0 / 40 | 30 / 10 | −20 |
+| Short circuit | 0 / 0 | 30 / 50 | +20 |
+| Biased | 10 / 30 | 20 / 20 | 0 |
+
+The difference shifts **40 µJ** between open and short. This example assigns the driver responses
+by hand. The measurements alone cannot establish why they differ. These costs include the full
+command through idle. Adding a recovery credit to them again would count the same energy twice.
+
+Use three ordinary two-film records, one per condition in the order shown. One may come from
+standard input (`-`). Each keeps its own byte digest in `input_sha256_by_rest`. Alternatively,
+`--example rests --show-input` gives a single combined input with one digest. Both forms require
+the same fixture, starting state per film, protocol, acceptance limits and timing boundaries.
+Use one specimen per arm across the three conditions. Record switch positions, the rest circuit,
+driver settings and temperature independently.
+
+- **Through cutoff** each film needs the same voltage sampling times and a common possible rail
+  reading at each time across rests. The two films may have different drives.
+- **After cutoff and before the shutdown request** include samples clear of both timing errors.
+  At these times an open circuit needs film current compatible with zero, a short needs voltage
+  compatible with zero and a bias needs resolved voltage of one sign. These are sample checks.
+  They cannot establish switch topology or continuous behavior between readings.
+- **Through zero rail and idle** retain the full motion, power, heat and storage records. All six
+  histories must admit a common mounting zero. Each pair of touches must meet the same peak, duration
+  and simultaneous-contact limits. Two conditions can each match a reference and miss one another.
+
+`runs` preserves the individual ledgers. `balanced_source_pJ` intersects signed supply readings with
+gross less return and with the compatible net film energy plus driver heat and storage change.
+These are conditional interval bounds. The sign of `ordinary_minus_polar_pJ` determines which
+source cost is lower. An interval touching zero is unresolved unless it is exactly zero.
+`reversal_resolved` requires strictly opposite rankings in two conditions.
+
+When `ranking` is null, read `reasons` and `cross_condition_mismatches` for the offending readings
+or pair of touches. A single comparison also withholds both driver prices for different rest labels
+or an unresolved or contradictory rest interval. Coincident cutoff and shutdown leave no separate
+rest to test in a single comparison. A three-condition comparison always needs a resolved rest.
+A changed specimen, incompatible fixture or impossible balance stops the calculation.
+
+#### Do the contacts happen together?
+
+Two commands can each compress for 20 ms and lift the receiver 100 µm while one starts 10 ms late.
+Try this synthetic control alongside `--example drivers`.
+
+```sh
+python3 -IB "$D/power_trace.py" --example shifted
+```
+
+The polar contact lasts from 10 to 30 ms and the ordinary contact from 20 to 40 ms. They compress
+together for **10 ms**. Exactly one compresses for **20 ms**, split across the leading and trailing
+edges. A duration-only comparison misses this difference. The first certain disagreement is polar
+compression alone from 10 to 20 ms. Both meters still report their original inputs and the ordinary
+source took 20 µJ more. The reader withholds both recovery comparisons for these unequal touches.
+
+Set `timing_tolerance_us` before the trial to limit the **total time with only one arm in
+compression**. A shift can count at both ends. When omitted, the reader now uses the declared
+`duration_tolerance_us` for this additional check. A record that used to pass on duration can thus
+become a mismatch or unresolved. A separate timing limit leaves the duration requirement in force.
+
+`comparison.contact_timing` contains intervals for shared and unshared compression in µs. The
+reader merges the four lists of forced and possible compression intervals from the
+[contact reader](CONTACT.md#read-a-command-through-shutdown) on the common clock. It never slides
+one record to improve the match. At each instant, disagreement is certain if one arm must compress
+and the other cannot. It is possible if one arm can compress while the other need not. Even when
+both arms are uncertain this instant counts at most once. Only the upper bound at or below the
+limit passes. A lower bound above the limit establishes a mismatch. For an unresolved comparison,
+tighten the relative clock or speed bounds and sample near each opening and closure. These are
+conservative duration bounds. They cannot prove equal forces, identical paths or a single hit.
 
 The hypothetical driver prices each command as gross film energy divided by forward efficiency
 (`forward_ppm` in parts per million), plus fixed overhead, less common recovery times returned
 energy. Each input may have a range. `possible_equal_cost_fraction` encloses the crossings in
 [0, 1] under this model. An empty set gives `null` within `modeled`. When the comparison itself
 fails, the entire `modeled` field is `null`. No duty, driver rating, lifetime or material claim follows.
+
+### What if the two drivers recover different shares?
+
+On the [Power plot](workbench.html#power), choose **Set polar recovery separately**. The polar
+line goes horizontal. Set polar recovery to 95% and move the ordinary slider. In the insulating
+example at εᵣ 3 the two costs now meet at **69.56% ordinary recovery**, compared with **58.44%**
+when both change together. With 50% ordinary recovery the two source powers are 292.7 mW for polar
+and 476.0 mW for ordinary. The saved JSON names the varying recovery, both inputs and the motion
+mismatch. Above 2 µm of peak mismatch these are costs for unequal travel.
+
+For your own full-cycle records, add a top-level `recovery_ppm` object to the matched input above.
+Give a lower and upper fraction in integer parts per million for each driver. These are hypothetical
+**useful** shares of the energy returned at the film terminals. For an exact setting use the same
+number at both ends. Try the analytic control with 95% polar and 40% ordinary recovery.
+
+```sh
+python3 -IB "$D/power_trace.py" --example drivers
+python3 -IB "$D/power_trace.py" --example drivers --show-input
+```
+
+This separate example uses 30 and 50 µJ of gross film input. The hypothetical prices are 20.5 and
+30 µJ. They tie at 59% ordinary recovery. Changing ordinary recovery to 95% puts ordinary ahead by
+18 µJ. None of these assumptions changes the source meter readings. To see the uncertainty around a
+tie, replace the example's recovery field with
+
+```json
+"recovery_ppm": {"polar": [940000, 960000], "ordinary": [580000, 600000]}
+```
+
+In `comparison.drivers`, the ordinary cost minus the polar cost now spans −0.6 to +0.6 µJ.
+`lower_modeled_cost` is unresolved. A driver gets the advantage only if the whole difference lies
+strictly on its side of zero. `possible_equal_ordinary_fraction` spans 58.8% to 59.2%. This search
+varies ordinary recovery from 0 to 1 with polar recovery in its stated interval. An empty set means
+that even a different ordinary recovery cannot give a tie. A failed touch match suppresses the
+whole driver comparison. The original `modeled` calculation still uses one common fraction.
+
+**Why the net reading helps.** For gross input G and return R, require G−R to fit the same
+`common_film_net_pJ` as the pad and driver balances. If gross and return are each uncertain by
+1 µJ but the net is known exactly, full recovery with unit forward efficiency and no overhead
+costs exactly that net. Combining the lowest gross with an incompatible highest return would
+invent a saving. [The reader](power_trace.py) uses the same two feasible extremes for both
+the common and separate driver comparisons. In G/η + overhead − cR the slope with respect to G at
+fixed net is 1/η−c ≥ 0.
+The bounds remain conditional on the input intervals and unchanged motion and voltage records.
 
 ## How little conduction matters · Q60
 
@@ -156,6 +281,49 @@ recovery the additive accounting agrees. The [implementation](power_loss.py) che
 charge work independently and repeats the histories at finer resolution. Estimating from
 a low-field DC resistance alone could miss strain dependence, field dependence, electrode
 injection, dispersion and temperature feedback.
+
+### Can both commands match the same touch?
+
+Run [rematch.py](rematch.py) for a separate calculation on the hypothetical 10% B surface. The
+ordinary dielectric at εᵣ = 3 keeps its original command. Both terminals start each powered slot
+at zero. On the polar side, choose one soft and one firm pulse, each with a voltage, time to peak
+and time back to zero. The rising and falling half cosines join with zero slope. Knots fall on
+the common 20 µs grid. No measured trace is shifted.
+
+```sh
+D=docs/delivery/BD-554/actuation
+python3 -IB -Werror "$D/rematch.py" --sigma 0 --amplitudes-only
+python3 -IB -Werror "$D/rematch.py" --sigma 1e-10
+python3 -IB -Werror "$D/rematch.py"
+```
+
+The solver uses the means of the two repetitions at each level to tune the command. It reruns
+the whole history for each trial. The match test checks **every** scored slot, including both
+repetitions. Require at most 2 µm error in peak travel and 0.1 ms error in each entry, departure
+and compression duration, with one clean contact, release, strict reset and clean idle. Apply
+these limits again with the same command on the finer grid. The two entries in
+`crossover_by_grid` are separate numerical estimates on the two grids. They give no confidence
+interval. A null value leaves the two ledgers available and gives the reason in `unresolved`.
+
+With only voltage adjustment at zero conductivity, the firm pulse releases 4.37 ms late despite
+matching peak travel to better than 0.04 µm. Allowing the two timing parameters to change
+moves the estimated common recovery crossing from Q59's 58.44% to **54.26%**. The forecast
+that at least one conductivity would miss the new match test failed. All five matched.
+
+| Active conductivity (S/m) | Largest travel error (µm) | Largest timing error (ms) | Common recovery at equal cost | Polar minus ordinary at 95% (mW) |
+|---:|---:|---:|---:|---:|
+| 0 | 0.033 | 0.008 | 54.26% | +262.38 |
+| 10⁻¹¹ | 0.338 | 0.021 | 56.73% | +242.93 |
+| 10⁻¹⁰ | 1.437 | 0.054 | 82.54% | +68.93 |
+| 2 × 10⁻¹⁰ | 1.244 | 0.048 | None | −123.74 |
+| 10⁻⁹ | 0.074 | 0.006 | None | −1676.24 |
+
+Errors are rounded maxima across both grids. In the last two cases the polar command costs less
+at both ends of the common recovery range. Both linear cost functions use the four scored slots.
+Startup, shutdown, conversion overhead, package temperature and rated limits still need separate
+checks. Matching travel and timing leaves room for different force and work histories. An independent
+test needs synchronized terminal and source measurements plus receiver motion, force and heat over
+a complete return on the same fixture.
 
 ## Why the ordinary comparison matters · Q57–58
 

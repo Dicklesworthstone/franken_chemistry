@@ -10,7 +10,10 @@ hydraulic circuit or pneumatic supply plays no part in either model.
 **[Explore compression and release](compression.html)** to compare the first two commands
 with a train of twelve, change the starting gap and inspect 4,620 static geometries.
 The [15-view workbench](workbench.html) covers electrical recovery, leakage,
-group size, molecular restraints and contact conditions. Both run offline.
+group size, molecular restraints and contact conditions. The [Handoff view](workbench.html#hold)
+compares release and pickup under the same shortfall. Change when the support
+force was read, then [replay the selected case](CONTACT.md#test-both-directions-of-transfer)
+with the dry overlap reader. Both viewers run offline.
 [All 225 questions and checks](REPLAY.md) · [The 13 material ideas and mechanical controls](PORTFOLIO.md)
 
 Everything numerical from these models is **Estimated**. No specimen was made, purchased

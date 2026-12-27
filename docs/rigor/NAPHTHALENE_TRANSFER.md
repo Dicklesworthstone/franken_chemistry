@@ -84,6 +84,28 @@ At the first setting seven cooler pairs fail order alone. Ten more fail Gibbs–
 span is 0.0191, below the 0.02 trigger for the conditional sign forecast. The 343.15 K control still
 fails order in six pairs at the widest setting.
 
+### One pressure for both vapor components
+
+The two fugacities share a measured pressure and complementary vapor fractions. Use x for the liquid
+naphthalene fraction and y for the vapor ethanol fraction. Define
+`H(x,y) = x ln(1−y) + (1−x) ln y`. Evaluating the Gibbs tangent from liquid b at liquid a requires
+
+`ln P_b − ln P_a ≤ H(x_a,y_a) − H(x_a,y_b) + 2δ`,
+
+where δ = 0.001 is the assumed log allowance per component. For fixed vapor readings the right side
+is affine in x, so test both endpoints of a's liquid interval. At each x, H is concave in y. Use the
+maximum at 1−x clipped to a's vapor interval, and the lesser of the two endpoint values for b.
+Apply the bound both ways. The log fugacity ratio also eliminates pressure and must be nondecreasing
+in x. Test a common set of log pressures for each candidate subset by propagating all pairwise upper
+bounds. A negative cycle or a value below a lower limit excludes that subset. Each pair may still
+choose different compositions and corrections within their intervals. Feasibility remains inconclusive.
+
+With vapor stress alone this excludes two more pairs, rows 1 and 3 at 353.15 K and rows 16 and 18
+at 298.15 K. Even the relaxed supports need **at least** 0.00017936 and 0.00002015 respectively added
+to δ, holding all input widths fixed. Calibrating the instruments still requires separate evidence.
+This gives 12/28, 3/6, 7/10 and 2/10 in increasing bath order. The other three scenarios and all
+four minimum row counts in each scenario stay unchanged. The cooler combined case remains 0/34.
+
 For each model and bath, each row must admit the same pure reference `ln(P y) − ln(x γ)` for each
 component separately. Total pressure alone is an additional solvent proxy conditional on negligible
 solute vapor. The counts below are **excluded pairs**, in order of 27 original and seven extra. The
@@ -109,9 +131,17 @@ use the existing Cui and group tables with no fitting. Base `bb1f5d7cd324d79de22
 with local changes. The ethanol page SHA-256 was `f5ecb7ec8f55fd6c25e72481c67d535142453574ebeaa9aec2a3a7d1c171862e`.
 The reader pins the table separately and checks axes, precision and completeness. Keep inputs outside git.
 
+The `--vapor-only` calculation needs only that table. It omits the liquid-model design and leaves
+the model maps empty. The 12 public tests and both additional vapor tests passed, including
+an independent 95-digit evaluation of the bounds and exhaustive assignments on integer pressure
+cycles. The vapor-only JSON SHA-256 was
+`77d5d165d7bde52ecc2ca41de66e835775f367de3af72ee860bbbd42df770d0a`.
+
 ```sh
 B="$PWD/docs/delivery/BD-554"
 rch exec -- python3 -IB -Werror "$B/test_naphthalene_transfer.py"
+rch exec -- python3 -IB -Werror "$B/test_naphthalene_transfer.py" --vle "$ETHANOL_PAGE" --vapor-only
+rch exec -- python3 -IB -Werror "$B/naphthalene_transfer.py" --vle "$ETHANOL_PAGE" --vapor-only
 cd "$TRANSFER_WORK"
 rch exec -- python3 -IB -Werror "$B/test_naphthalene_transfer.py" --vle "$ETHANOL_PAGE"
 rch exec -- python3 -IB -Werror "$B/naphthalene_transfer.py" --vle "$ETHANOL_PAGE"

@@ -2758,14 +2758,19 @@ def _residual_activity(pair, scenarios, masses, species, feed, bath, solid):
     xs = [eq.outward(xlo, True), eq.outward(xhi, False)]
     if not 0 < xs[0] <= xs[1] < 1:
         return dict(unresolved="unresolved trace composition in the residual liquid")
+    # x is already the identified species' residual mole fraction. Enclose
+    # ln(x) on those exact ratios before subtracting it from ln(a_sat).
+    log_lo = eq.mixing_shift(xlo, 0, Fraction(1))[0]
+    log_hi = eq.mixing_shift(xhi, 0, Fraction(1))[1]
     required = {}
     for name, phases in scenarios.items():
         # Positive fusion enthalpy is checked by prepare(). Thus ln(a_sat)
         # increases with T, including across switches of the stable pure form.
         cold, hot = eq.phase_activity(species, phases[species], bath)["points"]
-        lower = cold["ln_activity_interval"][0] - log(xs[1])
-        upper = hot["ln_activity_interval"][1] - log(xs[0])
-        required[name] = dict(ln_gamma_interval=[lower, upper], includes_ideal=lower <= 0 <= upper)
+        lower = Fraction(cold["ln_activity_interval"][0]) - log_hi
+        upper = Fraction(hot["ln_activity_interval"][1]) - log_lo
+        required[name] = dict(ln_gamma_interval=[eq.outward(lower, True), eq.outward(upper, False)],
+                              includes_ideal=lower <= 0 <= upper)
     return dict(species=species, liquid_mole_fraction=xs, required_by_scenario=required)
 
 

@@ -19,6 +19,15 @@ Use `test_route_selection.request()` to generate the synthetic input and save th
 before generating a release. Submit a second object with `request`, `commitment` and `release`.
 No private study or simulator is needed. Timing, rights and provenance remain synthetic.
 
+Each decision checks the training histories once per bath and uses those same checks to score the
+held traces in that call. A later request repeats the checks. The locks include source digests, so
+a code change can also change the masked device labels. Replay old results with their original code
+and inputs. Never use newly generated labels to count an exposed panel as fresh evidence.
+
+For the exact milligram search, a feasible allocation near the continuous optimum gives a lower bound.
+The search discards only rows that cannot tie that bound even with fractional thymol-bed allocations.
+If no nearby allocation is feasible, it checks all rows. The final comparison always uses integer doses.
+
 In one process, pass the same `route_comparison.Openings()` to `freeze(request, openings=holder)`,
 `decide(..., openings=holder)` and `route_transport.Rehearsal(holder)`. A training delivery
 containing a held timing or performance trace spends its disclosed IDs, even in a malformed

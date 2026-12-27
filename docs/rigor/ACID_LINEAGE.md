@@ -37,6 +37,17 @@ The [modern specification](https://assets.thermofisher.com/chem-specs-pdf/retrie
 gives a different clear-melt interval. Applying that definition or today's assay to the earlier record would
 require independent historical documentation.
 
+The [Alfa Aesar Bio catalogue, p. 118](https://documents.thermofisher.com/TFS-Assets/LCD/brochures/alfa-aesar-biochemicals-brochure.pdf#page=132)
+lists A12850, CAS 112-85-6, technical 85% and 74–78 °C together. Its
+[grade table and notes, p. VI](https://documents.thermofisher.com/TFS-Assets/LCD/brochures/alfa-aesar-biochemicals-brochure.pdf#page=8)
+give a general assay threshold above 83.0% for the technical 85% grade. They describe
+catalogue purities and melting points as typical values. The specification may
+omit a listed physical property. The supplier directs readers to the certificate
+for an individual lot. The [catalogue copy dates from 2012](../lab-notebook/thermal-memory/extension/ACIDS.md#docosanoic-acid-c22),
+after the compilation. Neither 85% nor the general threshold supplies a composition
+bound for the historical sample. The listing assigns no onset, peak or clear melt
+to either endpoint. It contributes no additional measurement to the comparison.
+
 The arithmetic is clear. The two 76 °C entries could both arise by midpoint reduction. Earlier publication
 of the Oxford page establishes chronology only. It leaves common sourcing, copying, rounding and genuinely
 separate observations unresolved. Neither independence nor permanent loss of the historical lot is established.

@@ -168,7 +168,10 @@ class TestEndpoint(unittest.TestCase):
             anchor.pop("error_J_g")
             anchor["wet_form"] = anchor["dry_form"] = {"M": "form-M", "T": "form-T"}
         traces = matched_controls(self.plan, data)
-        result = e.from_traces(*self.args, data, template, traces)
+        with patch.object(e.history, "analyze", wraps=e.history.analyze) as analyze:
+            result = e.from_traces(*self.args, data, template, traces)
+            analyze.assert_called_once_with(self.plan, data["history"])
+        self.assertEqual(result["endpoint"], e.assess(*self.args, data))
         self.assertEqual(result["control_envelopes_J_g"], [["6/5"] * 2, ["12/5"] * 2, ["18/5"] * 2])
         self.assertEqual(result["issued"]["q_infinity_J_g"], [str(e.F(6 * 794 + 12 * 5679, 5 * 6473))] * 2)
         ids = list(traces)

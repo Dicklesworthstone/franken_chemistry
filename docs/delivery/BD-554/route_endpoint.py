@@ -139,6 +139,11 @@ def terminal_check(item, entry):
 
 
 def assess(packet, plan, dx, data):
+    return _assess(packet, plan, dx, data)[0]
+
+
+def _assess(packet, plan, dx, data, *, histories=None):
+    """Return the verdict and its timelines together, local to one assessment."""
     synthetic = (isinstance(data, dict) and isinstance(data.get("history"), dict)
                  and data["history"].get("origin") == "synthetic")
     trusted = support.verify(packet, allow_synthetic=synthetic)
@@ -153,7 +158,7 @@ def assess(packet, plan, dx, data):
         "incomplete or changed endpoint panel",
         FIX,
     )
-    result = history.analyze(plan, data["history"])
+    result = history.analyze(plan, data["history"]) if histories is None else histories
     entries, failures = [], {}
     records = {r["unit"]: r for r in data["history"]["records"]}
     for uid, label in proto["key"].items():
@@ -176,7 +181,7 @@ def assess(packet, plan, dx, data):
     verdict = result["single_liquid"]
     if failures and verdict != "rejected":
         verdict = "unresolved"
-    return report(
+    verdict = report(
         scope="conditional endpoint compatibility at declared limits only",
         bath_K=row["bath_K"],
         dx=dx,
@@ -194,6 +199,7 @@ def assess(packet, plan, dx, data):
         histories_sha256=history.digest(result),
         physical_use=DomainError("independent specimen evidence unavailable", FIX).detail,
     )
+    return verdict, result
 
 
 def example(packet, plan, dx, phase="below_detection"):
@@ -222,7 +228,10 @@ def example(packet, plan, dx, phase="below_detection"):
 
 def compare_heat(packet, plan, dx, observations, panel):
     """A declaration of a common endpoint never overrides a failed assay."""
-    verdict = assess(packet, plan, dx, observations)
+    return _compare_heat(packet, dx, observations, panel, assess(packet, plan, dx, observations))
+
+
+def _compare_heat(packet, dx, observations, panel, verdict):
     check(verdict["heat_cancellation"] == "conditional", "unresolved final state", FIX)
     model = heat.compile_plane(packet, panel)
     check(
@@ -273,6 +282,10 @@ def matched_apparatus(traces):
 
 def from_traces(packet, plan, dx, observations, controls, traces):
     """Post-reveal comparison on unseeded controls. Keep the issued route out of the fit."""
+    return _from_traces(packet, plan, dx, observations, controls, traces, None)
+
+
+def _from_traces(packet, plan, dx, observations, controls, traces, assessment):
     protocol = plan["private"]
     expected = {
         uid: tuple(map(F, protocol["fractions_C"][v["arm"]]))
@@ -293,7 +306,9 @@ def from_traces(packet, plan, dx, observations, controls, traces):
         FIX,
     )
     panel = deepcopy(controls)
-    histories = history.analyze(plan, observations["history"])
+    # A split forecast has just assessed the same observations. Direct trace
+    # callers still check the history here, before examining the first trace.
+    histories = history.analyze(plan, observations["history"]) if assessment is None else assessment[1]
     check(not histories["agreement_refusal"], "unresolved history before trace join", FIX)
     pool = {p: [] for p in heat.VERTICES}
     used = set(protocol["key"])
@@ -324,7 +339,9 @@ def from_traces(packet, plan, dx, observations, controls, traces):
         check(p in pool, "unsupported control location", FIX)
         lo, hi = min(pool[p]), max(pool[p])
         anchor.update(q_J_g=str((lo + hi) / 2), error_J_g=str((hi - lo) / 2))
-    verdict = compare_heat(packet, plan, dx, observations, panel)
+    if assessment is None:
+        assessment = _assess(packet, plan, dx, observations, histories=histories)
+    verdict = _compare_heat(packet, dx, observations, panel, assessment[0])
     return dict(
         verdict,
         scope="terminal trace envelope, post-selection only",

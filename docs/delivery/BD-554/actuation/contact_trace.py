@@ -1,7 +1,8 @@
 """Read a complete pad command, shutdown and idle on one clock. Positive gap means separated."""
+from dataclasses import dataclass
 from fractions import Fraction
 import hashlib
-from math import sqrt
+from math import inf, nextafter, sqrt
 from pathlib import Path
 import runpy
 import sys
@@ -70,7 +71,34 @@ def read(raw):
     return doc, times, [times.index(t) for t in marks]
 
 
-def geometry(doc, times):
+@dataclass
+class MountFit:
+    """Tightened independent and relative gap channels before selecting the mounting zero."""
+    t: list
+    speed: int
+    lo: list
+    hi: list
+    relative_lo: list
+    relative_hi: list
+    mount: list
+
+    def limits(self, mount):
+        low, high = mount
+        lo = [max(a, low+b) for a, b in zip(self.lo, self.relative_lo, strict=True)]
+        hi = [min(a, high+b) for a, b in zip(self.hi, self.relative_hi, strict=True)]
+        return lo, hi
+
+    def tail(self, start, mount):
+        return gap["bounds"](self.t, *self.limits(mount), self.speed, start)
+
+    def turn(self, start, mount):
+        # The highest possible tail minimum is min(C, D + M). It is attained
+        # at a sample. Its slope changes from one to zero at C - D.
+        pivot = min(self.hi[start:])-min(self.relative_hi[start:])
+        return max(mount[0], min(pivot, mount[1]))
+
+
+def fit_mount(doc, times):
     """Fit the same mounting zero to all simultaneous readings and all speed cones."""
     e = doc["absolute_bounds"]
     speed = doc["speed_mm_s"]
@@ -100,10 +128,12 @@ def geometry(doc, times):
         high = min(high, hi[i]-relative_lo[i])
     check(low <= high, "no single mounting zero fits the speed bounds",
           "Check drift, position registration and the independent relative speed.", cycle["EXTRACT"])
-    for i in range(len(times)):
-        lo[i] = max(lo[i], low+relative_lo[i])
-        hi[i] = min(hi[i], high+relative_hi[i])
-    return lo, hi, [low, high]
+    return MountFit(times, speed, lo, hi, relative_lo, relative_hi, [low, high])
+
+
+def geometry(doc, times):
+    fit = fit_mount(doc, times)
+    return *fit.limits(fit.mount), fit.mount
 
 
 def excursions(times, values, speed, *, forced):
@@ -137,8 +167,7 @@ def excursions(times, values, speed, *, forced):
     return [[str(Fraction(x, speed)) for x in span] for span in spans]
 
 
-def receiver(doc, *, initial_velocity=None, initial_error=None):
-    """Endpoint energy and equivalent undamped free amplitude. Use exact pJ for decisions."""
+def squares(doc, initial_velocity=None, initial_error=None):
     e = doc["absolute_bounds"]
 
     def square(value, delta):
@@ -150,18 +179,43 @@ def receiver(doc, *, initial_velocity=None, initial_error=None):
     else:
         x2 = square(doc["samples"][0][2], e["receiver_nm"])
         v2 = square(initial_velocity, initial_error)
+    return x2, v2
+
+
+def _endpoint(value, upper, *, root=False):
+    """Enclose the exact nonnegative endpoint as both a float and a JSON decimal."""
+    x = sqrt(value) if root else float(value)
+    # A square root can round twice, first its radicand and then the root.
+    # Compare the squares in exact arithmetic before choosing the last bit.
+    for _ in range(4):
+        edge = (min if upper else max)(Fraction(x), Fraction(str(x)))
+        candidate = edge*edge if root else edge
+        if (candidate >= value if upper else candidate <= value):
+            return x
+        x = nextafter(x, inf if upper else -inf)
+    raise Refused(cycle["EXTRACT"], "unresolved receiver interval",
+                  "Check the mass, spring rate, displacement and velocity bounds.")
+
+
+def receiver(doc, *, initial_velocity=None, initial_error=None):
+    """Endpoint energy and equivalent undamped free amplitude. Use exact pJ for decisions."""
+    x2, v2 = squares(doc, initial_velocity, initial_error)
     m, k = doc["receiver_mass_mg"], doc["spring_mN_m"]
     twice = [k[j]*x2[j]+1000*m[j]*v2[j] for j in range(2)]
     limit = 2*10**9*doc["energy_limit_pJ"]
-    return dict(energy_pJ=[q/(2*10**9) for q in twice],
-                equivalent_amplitude_nm=[sqrt(x2[j]+1000*m[j]*v2[j]/k[1-j]) for j in range(2)],
+    amplitude2 = [x2[j]+Fraction(1000*m[j]*v2[j], k[1-j]) for j in range(2)]
+    energy = [Fraction(q, 2*10**9) for q in twice]
+    return dict(energy_pJ=[_endpoint(q, j) for j, q in enumerate(energy)],
+                exact_energy_pJ=list(map(str, energy)),
+                equivalent_amplitude_nm=[_endpoint(a, j, root=True) for j, a in enumerate(amplitude2)],
                 limit_pJ=doc["energy_limit_pJ"],
                 result="within" if twice[1] <= limit else ("exceeds" if twice[0] > limit else "unresolved"))
 
 
-def analyze(raw):
-    doc, t, (cut, off, idle) = read(raw)
-    lo, hi, mount = geometry(doc, t)
+def summarize(raw, doc, t, marks, fit):
+    cut, off, idle = marks
+    mount = fit.mount
+    lo, hi = fit.limits(mount)
     rows, speed, e = doc["samples"], doc["speed_mm_s"], doc["absolute_bounds"]
     reach = doc["range_nm"]
     # A separate hit needs a witness of prior departure. Requiring evidence
@@ -212,8 +266,139 @@ def analyze(raw):
     return result
 
 
+def analyze(raw):
+    doc, t, marks = read(raw)
+    return summarize(raw, doc, t, marks, fit_mount(doc, t))
+
+
+def shared(a, b, name):
+    lo, hi = max(a[0], b[0]), min(a[1], b[1])
+    check(lo <= hi, "no common "+name, "Check receiver identity, mounting drift and calibration across commands.",
+          cycle["EXTRACT"])
+    return [lo, hi]
+
+
+def clearance_change(reference, i, challenge, j, mount, *, drift=None, relative=False):
+    """At a fixed gap shift d the mounting zeros are M and M+d. Both minima have slopes in [0,1]."""
+    def difference(side):
+        # To minimize the actual change, decrease the second zero or increase
+        # the first until d is smallest. For motion relative to each unloaded
+        # gap the monotonicities reverse. Exchange roles for the maximum.
+        endpoint = 1-side if relative else side
+        delta = drift.change[endpoint] if drift else 0
+        allowed = drift.at(delta) if drift else mount
+        if side == 0:
+            m = reference.turn(i, allowed)
+        else:
+            m = challenge.turn(j, [n+delta for n in allowed])-delta
+        a = reference.tail(i, [m, m])
+        b = challenge.tail(j, [m+delta, m+delta])
+        low = b if side == 0 else a
+        change = b["rest_minimum_nm"][side]-a["rest_minimum_nm"][1-side]
+        result = dict(mount_nm=m, change_nm=change-delta if relative else change,
+                      lower_in="challenge" if side == 0 else "reference", interval_us=low["worst_interval_us"],
+                      time_us=low["worst_time_us"])
+        if drift:
+            result.update(challenge_mount_nm=m+delta, gauge_zero_nm=drift.gauge(m, m+delta),
+                          reference_minimum_nm=a["rest_minimum_nm"][1-side],
+                          challenge_minimum_nm=b["rest_minimum_nm"][side])
+        return result
+
+    lower, upper = difference(0), difference(1)
+    lo, hi = lower["change_nm"], upper["change_nm"]
+    result = dict(minimum_change_nm=[lo, hi], lower=lower, upper=upper,
+                  result="larger" if lo > 0 else "smaller" if hi < 0 else "unchanged" if lo == hi == 0 else "unresolved")
+    if not relative:
+        result["reference_minimum_nm"] = reference.tail(i, drift.reference if drift else mount)["rest_minimum_nm"]
+        result["challenge_minimum_nm"] = challenge.tail(j, drift.challenge if drift else mount)["rest_minimum_nm"]
+    return result
+
+
+def compare(raw, other, *, controls=None):
+    """Challenge minus reference, sharing only the declared mechanical calibration."""
+    a, t, start = read(raw)
+    b, u, later = read(other)
+    for field in ("source", "specimen", "mounting", "protocol", "force_kind", "force_floor_uN",
+                  "energy_limit_pJ", "cutoff_us", "shutdown_us", "zero_rail_us"):
+        check(a[field] == b[field], "different "+field,
+              "Use the same specimen, mounting, timing protocol, detection floor and energy limit.", cycle["UNCERTAIN"])
+    check(t[-1] == u[-1], "unequal idle windows", "Compare to the same end of idle on both command clocks.",
+          cycle["UNCERTAIN"])
+    reference, challenge = fit_mount(a, t), fit_mount(b, u)
+    mount = shared(reference.mount, challenge.mount, "mounting zero") if controls is None else None
+    mass = shared(a["receiver_mass_mg"], b["receiver_mass_mg"], "receiver mass")
+    spring = shared(a["spring_mN_m"], b["spring_mN_m"], "spring rate")
+    first = summarize(raw, a, t, start, reference)
+    second = summarize(other, b, u, later, challenge)
+    drift = None
+    if controls is not None:
+        calibrate = runpy.run_path(str(D/"mount_drift.py"))["calibrate"]
+        records = [first | dict(end_us=t[-1], time_error_us=a["absolute_bounds"]["time_us"]),
+                   second | dict(end_us=u[-1], time_error_us=b["absolute_bounds"]["time_us"])]
+        drift, calibration = calibrate(controls, records, gap["reader"])
+    changes = {}
+    for name, i, j in zip(("after_command", "after_request", "idle"), start, later, strict=True):
+        change = clearance_change(reference, i, challenge, j, mount, drift=drift)
+        if drift:
+            change["relative_to_unloaded"] = clearance_change(reference, i, challenge, j, mount,
+                                                               drift=drift, relative=True)
+        changes[name] = change
+
+    # Subtract squared motions before applying common m and k. Endpoint
+    # position and velocity errors need not be the same across records.
+    x, v = squares(a)
+    y, w = squares(b)
+    mul, minus = gap["reader"]["mul"], gap["reader"]["minus"]
+    elastic = mul(spring, minus(y, x))
+    kinetic = mul(mass, minus(w, v))
+    energy = [str(Fraction(p+1000*q, 2*10**9)) for p, q in zip(elastic, kinetic, strict=True)]
+    charge = minus(second["end_terminal_nC"], first["end_terminal_nC"])
+    rails = {row[0]: row[-1] for row in a["samples"]}
+    error = a["absolute_bounds"]["rail_mV"]+b["absolute_bounds"]["rail_mV"]
+    mismatch = next((row[0] for row in b["samples"] if row[0] in rails
+                     and abs(row[-1]-rails[row[0]]) > error), None)
+    common = dict(source=a["source"], status="Estimated", admitted=False, grants=[],
+                  reference=first, challenge=second, identical_records=a == b,
+                  common_receiver_mass_mg=mass, common_spring_mN_m=spring, first_rail_disagreement_us=mismatch,
+                  challenge_minus_reference=dict(**changes, end_receiver_energy_pJ=energy, end_terminal_nC=list(charge)))
+    if drift:
+        check(mismatch is None, "different rails at a shared time",
+              "Resolve the command mismatch before comparing motions.", cycle["EXTRACT"])
+        return dict(schema="quiet.contact.drift.result.v1", **common, calibration=calibration,
+                    scope="Standalone traces retain their own bounds. The comparison uses one steady unloaded "
+                          "opening per visit, a common gauge zero, mass and spring and the supplied controls. "
+                          "Equal sampled rails cannot establish equal drive. No cause of wear, temperature "
+                          "effect, independent custody or repeatability is established.",
+                    next=("Check the surface survey, fixture motion and permanent set at matched temperature."
+                          if not calibration["recession_alone_compatible"] else
+                          "Repeat the unloaded thermal cycle without a command and challenge the bounds on a new visit."))
+    return dict(schema="quiet.contact.pair.v1", **common, common_mount_nm=mount,
+                scope="Standalone reports use each record separately. Differences assume a fixed mounting, mass and "
+                      "spring. Equal sampled rails do not establish equal drive histories. No evidence of custody, "
+                      "wear, trapped charge or repeatability follows.",
+                next=("Check the rail disagreement before attributing a change to contact."
+                      if mismatch is not None else "Check late hits, wear, temperature and independent challenge custody "
+                      "before interpreting release differences."))
+
+
 def example(kind):
     """Use only reported channels and endpoint speed. Never import the event detector's answers."""
+    if kind in ("fresh", "aged"):
+        # Synthetic nanometre-scale sensitivity control. After the same witnessed
+        # touch the nominal idle gap increases by 15 nm on a fixed mounting.
+        end = 50 if kind == "fresh" else 65
+        times = [0, 50, 60, 100, 120, 130, 140, 150, 160]
+        samples = [[t, 100-g, 0, g, 20 if t in (50, 60) else 0, 0, 5 if t < 130 else 0]
+                   for t, g in zip(times, [50, -45, -40, 25, 47, end, end, end, end], strict=True)]
+        return dict(schema=SCHEMA, source="synthetic", columns=COLUMNS, positive_gap="separated",
+                    force_kind="signed_normal", specimen="paired illustration", mounting="shared fixture",
+                    state=kind, protocol="same pulse and idle interval", speed_source="assumed for this example",
+                    range_source="illustrative range", uncertainty_source="only the mounting and gap are uncertain",
+                    speed_mm_s=2, mount_nm=100, range_nm=[6, 6], receiver_mass_mg=[1000, 1000],
+                    spring_mN_m=[800000, 800000], end_velocity_um_s=0, energy_limit_pJ=40000,
+                    force_floor_uN=10, cutoff_us=60, shutdown_us=120, zero_rail_us=130,
+                    absolute_bounds={**dict.fromkeys(sorted(ERRORS), 0), "mount_nm": 40, "gap_nm": 60},
+                    samples=samples)
     rest = runpy.run_path(str(D/"restcurves.py"))
     pkg, net, micro = (rest[k] for k in ("pkg", "net", "micro"))
     mat = net["source"]()[.32]
@@ -246,8 +431,15 @@ def example(kind):
                 samples=rows)
 
 
+def with_drift(records):
+    first, second, controls = records
+    return compare(first, second, controls=controls)
+
+
 def main(argv=None):
-    return gap["reader"]["run_cli"](argv, __doc__, ("biased", "neutral"), "synthetic Q51 or Q52 shutdown", example, analyze)
+    return gap["reader"]["run_cli"](argv, __doc__, ("biased", "neutral", "fresh", "aged"),
+                                    "synthetic Q51, Q52 or paired mounting example", example, analyze, compare=compare,
+                                    series=("--drift", ("REFERENCE", "CHALLENGE", "UNLOADED"), with_drift))
 
 
 if __name__ == "__main__":

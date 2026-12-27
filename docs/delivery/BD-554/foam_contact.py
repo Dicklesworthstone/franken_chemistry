@@ -3,6 +3,7 @@ import argparse
 import json
 import runpy
 import subprocess
+from copy import deepcopy
 from itertools import groupby
 from math import fsum, isclose, isfinite, sqrt
 from pathlib import Path
@@ -376,11 +377,19 @@ def layout_inventory(layers):
 
 
 def layout_contacts(layers, test, inventory, load=None, *, record_probe=False):
+    return _layout_sweep(layers, test, inventory, load, record_probe, None)[0]
+
+
+def _layout_sweep(layers, test, inventory, load, record_probe, faces):
     actual = layout_inventory(layers)
     check(all(isclose(actual[k], expected, rel_tol=1e-12) for k, expected in inventory.items()),
           "layout changed material inventory")
-    history = cycles["history"](layers, test["hot_K"], test["times_s"], test["step_s"],
-                                record_probe=record_probe, **conditions(test["protocol"], layers, load))
+    histories = cycles["surface_histories"](layers, test["hot_K"], test["times_s"], test["step_s"], faces,
+                                            record_probe=record_probe, **conditions(test["protocol"], layers, load))
+    return [_contact_rows(history, test, layers, record_probe) for history in histories]
+
+
+def _contact_rows(history, test, layers, record_probe):
     contacts = list(cycles["energy_rows"](history))
     if record_probe:
         for row, session in zip(contacts, history, strict=True):
@@ -435,7 +444,9 @@ def layout_histories(report, specimen, test, design, freezing, compression, *, r
     law, protocol, times = test["relaxation"], test["protocol"], test["times_s"]
     # Surface composition can change probe contact at fixed nominal pressure.
     # The original protocol always describes the uniform reference.
-    trials = {name: dict(test, protocol=dict(protocol, contact_resistance=value)) for name, value in faces.items()}
+    groups = {}
+    for name, values in profiles.items():
+        groups.setdefault(tuple(values), []).append(name)
     rates = freezing_times(law, freezing)
     uses = protocol["cycles"]
     check(type(uses) is int and 2 <= uses <= 20 and type(protocol["probe"]["cells"]) is int
@@ -459,29 +470,31 @@ def layout_histories(report, specimen, test, design, freezing, compression, *, r
     budget = dict(mass_kg_m2=a+b, thickness_m=depth, sensible_J_m2K=a*loaded["cp_J_kgK"]+b*plain["cp_J_kgK"],
                   latent_J_m2=1000*a*loaded["melt"][-1][1])
 
-    def trial(duty, values, mixing, resistance, tau):
+    def trials(values, mixing, resistance, tau, surface=None):
         layers = foam_stack(loaded, plain, values, parts, mixing, resistance, tau)
         load = None if mechanics is None else compressed(mechanics, layers, values, parts, mixing, loaded, plain)
-        result = {"contacts": layout_contacts(layers, duty, budget, load, record_probe=record_probe)}
-        if load is not None:
-            result["load"] = load
-        return result
+        contacts = _layout_sweep(layers, test, budget, load, record_probe, surface)
+        return [dict(contacts=row, load=deepcopy(load)) if load is not None else dict(contacts=row)
+                for row in contacts]
 
-    controls, options, unmixed = [], {}, {}
+    controls, unmixed = [], {}
+    options = {name: [] for name in profiles}
     for mixing in ("series", "parallel"):
         for tau in rates:
-            controls.append(dict(mixing=mixing, freeze_s=tau, **trial(test, baseline, mixing, 0., tau)))
-            for name, values in profiles.items():
-                rows = options.setdefault(name, [])
+            control, = trials(baseline, mixing, 0., tau)
+            controls.append(dict(mixing=mixing, freeze_s=tau, **control))
+            for names in groups.values():
+                first = names[0]
                 for resistance in sorted(interfaces):
-                    key = (name, resistance, tau)
+                    key = (first, resistance, tau)
                     if key in unmixed:
-                        case = unmixed[key]
+                        cases = unmixed[key]
                     else:
-                        case = trial(trials[name], values, mixing, resistance, tau)
-                        if name in pure:
-                            unmixed[key] = case
-                    rows.append(dict(uniform_index=len(controls)-1, interface_m2K_W=resistance, **case))
+                        cases = trials(profiles[first], mixing, resistance, tau, [faces[name] for name in names])
+                        if first in pure:
+                            unmixed[key] = cases
+                    for name, case in zip(names, cases, strict=True):
+                        options[name].append(dict(uniform_index=len(controls)-1, interface_m2K_W=resistance, **case))
     out = {"colour": "Estimated", "admitted": False, "grants": [], "specimen": specimen, "foil": foil,
            "evidence": evidence, "phase_model": model, "base_test": test, "layout": design,
            "inventory": budget, "uniform": controls}

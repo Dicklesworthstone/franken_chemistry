@@ -203,6 +203,17 @@ def required_activities(records):
                 records=results)
 
 
+def check_catalog_grade(item, notes):
+    """Bind the printed grade to the supplier's general table, never to a lot assay."""
+    if not re.search(r"^A12850 Behenic acid, tech\. 85%(?!\w)", item) or "[112-85-6]" not in item:
+        raise ValueError("Expected the technical behenic acid entry")
+    thresholds = re.findall(r"\bTech\.\s+85%\s*([<>]=?)\s*([0-9.]+)%", notes)
+    if thresholds != [(">", "83.0")]:
+        raise ValueError("Expected a single strict lower threshold for the technical grade")
+    if not all(phrase in notes for phrase in ("PRODUCT GRADES", "typical", "melting point", "particular lot")):
+        raise ValueError("Missing supplier notes on typical properties and lot information")
+
+
 def historical_sources():
     """Compare the published book, catalog and workbook without replacing any target."""
     def page(pdf, number):
@@ -222,8 +233,10 @@ def historical_sources():
     assert parse_qs(urlparse(by_id[6406]["link"]).query)["DSSTK"] == ["A12850"]
     assert by_id[15763]["link"] == "http://msds.chem.ox.ac.uk/"
     assert [by_id[k]["source"] for k in (6406, 15763, 20339)] == ["Alfa Aesar", "academic website", "PHYSPROP"]
-    item = page(catalog, 132).split("A12850 Behenic acid, tech. 85%", 1)[1][:220]
-    assert "[112-85-6]" in item
+    listing = page(catalog, 132)
+    assert listing.count("A12850") == 1
+    item = listing[listing.index("A12850"):][:250]
+    check_catalog_grade(item, page(catalog, 8))
     limits = re.search(r"m\.p\. (\d+)-(\d+)", item)
     low, high = map(int, limits.groups())
     assert low < high and (low+high)/2 + 273.15 == by_id[6406]["value_K"]

@@ -1,0 +1,40 @@
+{
+  "schema": "quiet.contact.drift.v1",
+  "source": "synthetic",
+  "specimen": "paired illustration",
+  "mounting": "shared fixture",
+  "protocol": "same pulse and idle interval",
+  "normal": "positive_opening",
+  "calibration": "Illustrative common gauge. Reading equals unloaded opening plus zero.",
+  "temperature_source": "Synthetic surface measurements at each plateau and through idle",
+  "profile_source": "Illustrative differential surface scan at the same sites and reference temperature",
+  "uncertainty_source": "Joint illustrative bounds including registration and residual temperature mismatch",
+  "zero_nm": [-30, 30],
+  "match_mK": 200,
+  "profile_temperature_mK": [293050, 293250],
+  "face_recession_nm": [8, 12],
+  "reference": {
+    "input_sha256": "4e20e25f697ed7d641ec271c670605ae5938e766e195fd12b84bb2e6d57d17fc",
+    "state": "fresh",
+    "operating_us": 0,
+    "command_us": 1000000,
+    "return_us": 2000000,
+    "operating_mK": [293050, 293250],
+    "trace_mK": [293050, 293250],
+    "return_mK": [293050, 293250],
+    "operating_nm": [99, 101],
+    "return_nm": [99, 101]
+  },
+  "challenge": {
+    "input_sha256": "414994796e10de9cb91dede42a89e667e11e25e580af148bdb93dd2d3b322be0",
+    "state": "aged",
+    "operating_us": 3600000000,
+    "command_us": 3601000000,
+    "return_us": 3800000000,
+    "operating_mK": [313050, 313250],
+    "trace_mK": [313050, 313250],
+    "return_mK": [293050, 293250],
+    "operating_nm": [69, 71],
+    "return_nm": [109, 111]
+  }
+}

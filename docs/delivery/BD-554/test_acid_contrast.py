@@ -199,6 +199,36 @@ class Stocks(unittest.TestCase):
         self.assertEqual(cold / warm, shared)
         self.assertEqual(c.impurity_ratios(x, y, MASS, F(0)), (x / y, x / y))
 
+    def test_first_possible_stock_errors_use_finite_molar_masses(self):
+        x, y = F(3, 5), F(2, 5)
+        for ratio in (F(1), F("1.2649"), x / y):
+            limits = c.stock_switch(x, y, MASS, ratio)
+            for i, name in enumerate(("independent", "shared_c4")):
+                lo, hi = map(F, (limits[name]["excluded_through"], limits[name]["ordering_possible_at"]))
+                self.assertLessEqual(hi - lo, F(1, 2**40))
+                self.assertGreaterEqual(c.impurity_ratios(x, y, MASS, lo)[i], ratio)
+                # Explicit balance on each stock. Use 18 g/mol impurity in
+                # the cold stocks and actual C4 as the warm partner impurity.
+                a = 1 - hi
+                cold = x * a / (a + hi * (x * MASS[4] + (1 - x) * MASS[5]) / 18)
+                target = y * (a if i else 1) + (1 - y) * hi * MASS[1] / MASS[4]
+                other = (1 - y) * a + (y * hi * MASS[4] / 18 if i else 0)
+                self.assertLess(cold / (target / (target + other)), ratio)
+            self.assertLessEqual(limits["independent"]["ordering_possible_at"],
+                                 limits["shared_c4"]["ordering_possible_at"])
+        self.assertEqual(c.stock_switch(x, y, MASS, x / y)["independent"]["excluded_through"], 0)
+        already = c.stock_switch(y, x, MASS, F(1))
+        for item in already.values():
+            self.assertIsNone(item["excluded_through"])
+            self.assertEqual(item["ordering_possible_at"], 0)
+
+    def test_no_switch_claim_for_inexact_inputs_or_infeasible_masses(self):
+        for ratio in (F(99, 100), True, 1.2649):
+            with self.assertRaises(c.DomainError):
+                c.stock_switch(F(3, 5), F(2, 5), MASS, ratio)
+        with self.assertRaises(c.DomainError):
+            c.stock_switch(F(99, 100), F(1, 100), {1: 17, 4: 18, 5: 18}, F(1))
+
     def test_generated_common_lots_allow_mixed_contamination(self):
         rng = random.Random(55426)
         for _ in range(1000):
@@ -285,6 +315,17 @@ def archive_checks():
             self.assertAlmostEqual(stress["shared_c4_stock_above"], 1.22551258205)
             self.assertLess(stress["unifac_unsplit_lower"], 0)
             self.assertGreater(stress["unifac_min_log_ratio"][0], 0.02983)
+
+        def test_stress_stock_switches_against_nominal_and_supplier_allowances(self):
+            limits = self.output["stock_limits"]
+            self.assertEqual(limits["x_half_width"], 0.05)
+            for name, equal, stated in (("independent", 0.04087598, 7.47), ("shared_c4", 0.08518279, 13.98)):
+                neutral = limits["equal_activity_coefficients"][name]
+                numeric = limits["ratio_1_2649"][name]
+                self.assertLess(numeric["ordering_possible_at"], 0.01)
+                self.assertGreater(neutral["excluded_through"], 0.01)
+                self.assertAlmostEqual(neutral["excluded_through"], equal, places=7)
+                self.assertAlmostEqual(1e6 * numeric["ordering_possible_at"], stated, places=2)
 
         def test_each_temperature_and_fraction_box_against_direct_activities(self):
             checked = 0

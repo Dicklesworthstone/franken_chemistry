@@ -1,0 +1,27 @@
+{
+  "origin": "synthetic",
+  "articles": {"candidate": "loaded-39", "uniform": "uniform-1"},
+  "readings": {
+    "source": "Illustrative simulation, probe.jsonl record 5, case 39",
+    "profile": "loaded-front",
+    "specimen": "PUF-PCM5.0",
+    "pressure_Pa": 50000,
+    "contact_s": 300,
+    "rest_s": 300,
+    "layered_face_m2K_W": ["0.0329", "0.0331"],
+    "samples": [
+      {"use": 1, "channel": "probe_center", "time_s": 60, "candidate_K": 302.448287754792, "uniform_K": 302.41601274942343},
+      {"use": 1, "channel": "rest_face", "time_s": 300, "candidate_K": 293.4496586855289, "uniform_K": 293.36541643493706},
+      {"use": 2, "channel": "probe_center", "time_s": 300, "candidate_K": 301.9644018577278, "uniform_K": 301.9646085913422}
+    ]
+  },
+  "fixed_offset_K": 0.008,
+  "thermometer_source": "Hypothetical 0.008 K stable offset within a total error of 0.010 K per reading",
+  "calibration": {
+    "source": "Synthetic common flux meter with a shared gain and zero, separate integration errors",
+    "gain": ["0.999", "1.001"],
+    "shared_zero_W_m2": ["-0.01", "0.01"],
+    "candidate_error_J_m2": ["-0.05", "0.05"],
+    "uniform_error_J_m2": ["-0.05", "0.05"]
+  }
+}

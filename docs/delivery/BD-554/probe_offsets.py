@@ -144,13 +144,7 @@ def _replay_constraints(histories, wins, losses, keys, noise):
     return required
 
 
-def _prepare(grids, error, offset, samples):
-    _require(_number(error) and _number(offset) and 0 <= offset <= error and isfinite(2 * error),
-             "the fixed offset must be between zero and the total sensor error")
-    _require(1 <= len(grids) <= 2, "supply one or two grids")
-    n = len(grids[0][0])
-    keys = sorted(set.intersection(*(set(columns) for _, columns in grids)))
-    _require(0 < n <= 512 and 1 <= len(keys) <= 16, "need 1 to 16 common times and 1 to 512 cases")
+def _observed(keys, samples):
     observed = {}
     if samples is not None:
         _require(isinstance(samples, list) and samples, "supply pre-final readings")
@@ -162,12 +156,26 @@ def _prepare(grids, error, offset, samples):
             key = s["use"], s["channel"], s["time_s"]
             _require(key in keys and key not in observed, "use distinct pre-final readings resolved on every grid")
             observed[key] = s["candidate_K"], s["uniform_K"]
+    return observed
+
+
+def _prepare_many(grids, error, offset, sample_sets):
+    """Validate distinct histories against the same grid inputs, sharing only the exact units."""
+    _require(_number(error) and _number(offset) and 0 <= offset <= error and isfinite(2 * error),
+             "the fixed offset must be between zero and the total sensor error")
+    _require(1 <= len(grids) <= 2, "supply one or two grids")
+    n = len(grids[0][0])
+    keys = sorted(set.intersection(*(set(columns) for _, columns in grids)))
+    _require(0 < n <= 512 and 1 <= len(keys) <= 16, "need 1 to 16 common times and 1 to 512 cases")
+    _require(1 <= len(sample_sets) <= 512, "need 1 to 512 observation sets")
+    rows = [_observed(keys, samples) for samples in sample_sets]
 
     # Compare closed intervals in integer units of the decimal inputs. Even
     # subtracting two temperatures near 300 K can otherwise turn a tie into a miss.
     numbers = {0, error, offset}
-    for pair in observed.values():
-        numbers.update(pair)
+    for observed in rows:
+        for pair in observed.values():
+            numbers.update(pair)
     for gains, columns in grids:
         _require(len(gains) == n and all(map(_number, gains)) and all(len(columns[k]) == n for k in keys),
                  "align sensor histories and gains")
@@ -180,7 +188,11 @@ def _prepare(grids, error, offset, samples):
     ratios = {x: Decimal(str(x)).as_integer_ratio() for x in numbers}
     scale = lcm(*(den for _, den in ratios.values()))
     units = {x: num * (scale // den) for x, (num, den) in ratios.items()}
-    return keys, observed, scale, units
+    return [(keys, observed, scale, units) for observed in rows]
+
+
+def _prepare(grids, error, offset, samples):
+    return _prepare_many(grids, error, offset, [samples])[0]
 
 
 def _fit_offsets(columns, i, observed, units, noise, bounds):

@@ -47,6 +47,23 @@ nav{justify-content:space-between;gap:4px}
 #pair .band,#near .band,#mix .band{letter-spacing:0}
 #near .reading,#mix .reading{margin-top:4px}
 .legend .dot{width:10px;height:10px;border-radius:10px}
+.driver-choice{display:flex;align-items:center;gap:8px;width:fit-content;font-size:14px;cursor:pointer;padding:6px 0}
+.driver-choice input{margin:0;width:18px;height:18px}
+#polarControl .bar{margin-top:10px}
+#billFile{display:inline-block;margin-top:12px;font-size:14px}
+#nextPull{margin-top:18px}
+#nextPull h2{font:normal clamp(23px,2.5vw,33px)/1.16 var(--serif);margin:0 0 8px}
+#nextPull .fine{margin:16px 0 6px}#nextPull .digits{font-size:13px}
+#nextPull .work-track{position:relative;background:#eeede6;border-radius:4px;height:14px}
+#nextPull .work-track i{position:absolute;height:100%;border-radius:3px;min-width:2px;background:var(--teal)}
+#nextPull .open-band i{background:var(--amber)}
+#nextPull .work-track::after{position:absolute;content:"";top:-4px;bottom:-4px;width:1px;left:calc(var(--threshold) - .5px);background:var(--ink)}
+#nextPull .scale{display:flex;justify-content:space-between;color:var(--tone);font:12px var(--mono);margin-top:9px}
+#nextPull .choices{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#nextPull label{display:block;min-width:0}
+#nextPull select{margin-top:5px;width:100%}
+#nextPull .reading{margin:14px 0 10px}
+#nextPull a{font-size:14px}
 .legend .held{width:12px;height:12px;border-radius:12px;border:2px solid #b65d15;background:#f5d5a9}
 .meter{display:grid;grid-template-columns:minmax(70px,1fr) 2fr minmax(69px,1fr);align-items:center;gap:10px;margin:10px 0;font-size:13px}
 .meter div{height:13px;background:#f0efe7;border-radius:3px;overflow:hidden}.meter b{text-align:right;font:13px var(--mono)}
@@ -78,15 +95,21 @@ nav{justify-content:space-between;gap:4px}
 <div class="layout"><div class="pane">
 <div class="line"><h3 id="billTitle">Mean source power · mW</h3><div class="legend"><span><i></i>Polar shear</span><span><i class="alt"></i>Ordinary dielectric</span></div></div>
 <div id="billplot" class="chart tall" role="img" aria-label="Mean supply power as a function of recovered electrical energy"></div>
-<div class="bar"><label for="credit">Returned energy recovered</label><output id="creditValue" for="credit"></output></div>
+<div class="bar"><label id="creditLabel" for="credit">Returned energy recovered</label><output id="creditValue" for="credit"></output></div>
 <input type="range" id="credit" min="0" max="100" value="95">
+<label class="driver-choice"><input id="separateDrivers" type="checkbox"> Set polar recovery separately</label>
+<div id="polarControl" hidden>
+<div class="bar"><label for="polarCredit">Polar recovery</label><output id="polarValue" for="polarCredit"></output></div>
+<input type="range" id="polarCredit" min="0" max="100" value="95">
+</div>
 <div class="metrics" id="billMetrics"></div></div>
 <div class="card">
 <label for="conductivity">Active conductivity in both films</label><select id="conductivity"><option value="0">Insulating</option><option value="1">10⁻¹¹ S/m</option><option value="2">10⁻¹⁰ S/m</option><option value="3">2 × 10⁻¹⁰ S/m</option><option value="4">10⁻⁹ S/m</option></select>
 <fieldset><legend>Ordinary film · relative permittivity</legend><div class="radio" id="permittivity"><button data-v="normal">3</button><button data-v="high_k">8</button></div></fieldset>
 <div id="billRead" class="reading" role="status"></div>
 <div id="billTable"></div>
-<p class="hint">Source power is gross supply minus the recovered share of the returned power. Joule heat is already included.</p></div></div>
+<p class="hint">Gross minus reused power. Joule heat is included. The model assumes lossless forward conversion and zero overhead.</p>
+<a download="quiet-source-comparison.json" id="billFile">Save this comparison</a></div></div>
 <div class="facts"><div><h3>What was matched?</h3><p>In the insulating comparison the spring moves 1.673 mm and 0.811 mm. Waveforms, contact times and net work differ. The driver keeps the original commands as conductivity changes.</p></div>
 <div><h3>What could change the result?</h3><p>Measure leakage under strain, heating, real driver recovery and the loaded motion on the same clock. The ordinary film needs a larger field. The polar film pays for rotation. <a href="POWER.md">Read the comparison</a></p></div>
 <div><h3>Does the chemistry suffice?</h3><p>The polar model assumes a stable ordered phase. Test how much the groups must turn together in <a href="#order">Domains</a>. For contact after the final command see <a href="#rest">Rest</a>.</p></div></div>
@@ -193,16 +216,37 @@ nav{justify-content:space-between;gap:4px}
 <div class="card"><fieldset><legend>Command on the reference pad</legend><div id="profile" class="radio three"><button data-v="hold">Hold</button><button data-v="shoulder">Shoulder</button><button data-v="scaled">Scaled</button></div></fieldset>
 <div id="pullResult" class="reading" role="status"></div><div id="releaseTable"></div>
 <p class="hint">Late hits start after the 45 ms cutoff. “Inside” means the receiver remains within interaction range at 100 ms. Moving the speed slider does not change the pulse simulations.</p></div></div>
+<div id="nextPull" class="layout">
+<div class="pane">
+<h2>Which fourth pull would help?</h2>
+<p class="hint">Start at 0.25, 1 and 4 mm/s. The bars show all possible values of W, the work at zero speed, before and after one more synthetic reading. Both the loss and its speed scale can vary.</p>
+<div id="workBands"></div>
+<div class="scale" aria-hidden="true"><span id="fitLow"></span><span id="wellThreshold"></span><span id="fitHigh"></span></div>
+<p class="hint">Above the dark line the unpowered model has a second stable position. The bars use the 100 µm gap and 20 µm range. A well allows trapping. The pulse table above checks where the pad is at 100 ms. Neither establishes permanent attachment.</p>
+</div>
+<div class="card">
+<div class="choices"><label>Surface<select id="fitSkin"><option>A</option><option selected>B</option></select></label>
+<label>Work error<select id="fitError"><option value="0">Exact</option><option value="1">±1%</option><option value="2" selected>±2%</option><option value="5">±5%</option></select></label></div>
+<label>Fourth speed (mm/s)<select id="fitRate"><option value="1/16">0.0625</option><option value="1/8" selected>0.125</option><option value="1/2">0.5</option><option value="8">8</option></select></label>
+<div id="fitResult" class="reading" role="status"></div>
+<a id="fitFile" download="quiet-withdrawal.json">Save the prediction and check</a>
+</div></div>
 <div class="facts"><div><h3>Same curve at 1 mm/s</h3><p>The scale is W + L v/(v + 1) for speed in mm/s. A uses 0.50 and 0.50 µJ. B uses 0.25 and 1.00 µJ. The spatial shape is identical.</p></div><div><h3>Same mounting</h3><p>Two commanded charges, 75 and 100 µC, share a 100 µm gap and 1 N s/m damping. The table shows the second pulse. This electrical reference is distinct from the shear stack.</p></div><div><h3>One more observation</h3><p>Record both directions, several speeds and the complete gap after unloading. Force returning to zero does not establish separation. <a href="CONTACT.md">Release tests</a></p></div></div></section>
 <section id="hold" hidden>
-<div class="head"><div><div class="kicker">07 / Supported load transfer &nbsp; · &nbsp; Q4, 19–20</div><h1>Who carries the last newton?</h1><p>The arm has already taken almost all the load. Vary the remaining force deficit and watch the joint settle after the restraint lets go.</p></div><aside>40 mm moment arm<br>176.58 N total load</aside></div>
-<div class="layout"><div class="pane"><div class="line"><h3>Angular deflection · degrees</h3><div class="legend"><span><i></i>Joint</span><span><i class="alt"></i>0.2° limit</span></div></div>
-<div id="armplot" class="chart tall" role="img" aria-label="Small-angle motion over 350 milliseconds"></div><div class="bar"><label for="deficit">Force still to transfer</label><output id="shortfall" for="deficit"></output></div><input id="deficit" type="range" min="0" max="20" step=".1" value="10">
+<div class="head"><div><div class="kicker">07 / Supported load transfer &nbsp; · &nbsp; Q4, 19–20</div><h1>Who carries the last newton?</h1><p>Hand the load over, then take it back. Can the joint stay within 0.2° both ways and leave at most 5% on the outgoing support after 50 ms?</p></div><aside>40 mm moment arm<br>176.58 N total load</aside></div>
+<div class="layout"><div class="pane">
+<div class="line"><h3 id="armTitle"></h3><div class="legend"><span><i></i>Out</span><span><i class="alt"></i>Back</span></div></div>
+<div id="armplot" class="chart tall" role="img"></div>
+<div class="radio" id="armView" role="group" aria-label="Time course"><button data-v="angle">Joint angle</button><button data-v="share">Share remaining</button></div>
+<div class="bar"><label for="deficit">Force still to transfer</label><output id="shortfall" for="deficit"></output></div><input id="deficit" type="range" min="0" max="20" step=".1" value="10" aria-describedby="debit">
+<p class="hint" id="debit"></p>
 <div id="holdMetrics" class="metrics"></div></div>
-<div class="card"><fieldset><legend>Release schedule</legend><div class="radio three" id="transfer"><button data-v="step">Step</button><button data-v="complete">50 ms</button><button data-v="staged">Staged</button></div></fieldset>
+<div class="card"><fieldset><legend>Load exchange</legend><div class="radio" id="transfer"><button data-v="step">Step</button><button data-v="complete">50 ms</button><button data-v="staged">100 ms reversed</button><button data-v="paired">100 ms paired</button></div></fieldset>
+<fieldset><legend>When was support force read?</legend><div class="radio" id="preload"><button data-v="now">At transfer</button><button data-v="early">Before 60 s hold</button></div></fieldset>
 <div id="armResult" class="reading" role="status"></div><div id="armRows"></div>
-<p class="hint">The staged schedule still carries 4.8% of the shortfall at 50 ms and finishes at 100 ms. It cannot meet a requirement of complete release at 50 ms.</p></div></div>
-<div class="facts"><div><h3>Holding comes first</h3><p>In the separate 60 s bonded-overlap example, the 2° travel allowance has only 0.72 µm left. The assumed overlap need not engage in reality.</p></div><div><h3>Force, measured directly</h3><p>Control against the remaining force on the original support. Inferring it from the initial position can miss creep.</p></div><div><h3>An ideal linear joint</h3><p>0.204 kg m² inertia, 160 N m/rad stiffness and 0.2 damping ratio. Scaling with force is exact for these equations. <a href="CONTACT.md">Derivation and checks</a></p></div></div></section>
+<p class="hint" id="armHint"></p><a download="quiet-overlap-input.json" id="lapFile">Download this synthetic input</a>
+</div></div>
+<div class="facts"><div><h3>Reverse or pair?</h3><p>Both 100 ms schedules give up load the same way. Reversing the ramps delays most of the pickup. The paired return starts with a 4 ms ramp. The 50 ms schedule finishes early. The step is an ideal reference.</p></div><div><h3>Two supported starts</h3><p>Angles are changes from rest on each leg. The load share uses the force still to transfer. The schedule must reach zero by 100 ms. All four end on time. No strength or safety claim follows.</p></div><div><h3>Does the overlap hold?</h3><p id="lapModel"></p><a href="CONTACT.md#test-both-directions-of-transfer">Model and replay instructions</a></div></div></section>
 <section id="rest" hidden>
 <div class="head"><div><div class="kicker">08 / After the last touch &nbsp; · &nbsp; Q49–52</div><h1>Zero volts, one more hit</h1><p>Two mountings pass the same soft and firm test. Only one stays clear when the voltage goes to zero.</p></div><aside>10% adhesion B · 60 ms<br>50 nm passive layers</aside></div>
 <div class="layout"><div class="pane">
@@ -406,7 +450,7 @@ nav{justify-content:space-between;gap:4px}
 'use strict';
 const $=id=>document.getElementById(id),data=JSON.parse($('inputs').textContent);
 const ink='#132e38',teal='#006c64',orange='#a5431c',line='#ccd7ce';
-let active='power',u={duration:String(data.preferred),mode:'load_mm',goal:'fixed_peak_mm',profile:'shoulder',transfer:'staged',quantity:'force_N',permittivity:'normal',compareWave:'load_mm',observable:'travel',seed:'0',charges:'0',pose:'parallel',lattice:'0',ions:'0',side:'side',mixWhat:'voltage',wavePair:'angle',end:'free',method:'mmff',packingLaw:'0',chargeLaw:'0',polarity:'0',capacity:'0',sliding:'0'};
+let active='power',u={duration:String(data.preferred),mode:'load_mm',goal:'fixed_peak_mm',profile:'shoulder',transfer:'staged',preload:'now',armView:'angle',quantity:'force_N',permittivity:'normal',compareWave:'load_mm',observable:'travel',seed:'0',charges:'0',pose:'parallel',lattice:'0',ions:'0',side:'side',mixWhat:'voltage',wavePair:'angle',end:'free',method:'mmff',packingLaw:'0',chargeLaw:'0',polarity:'0',capacity:'0',sliding:'0'};
 const f=(x,n=2)=>Number(x).toFixed(n),pct=x=>f(x*100,0)+'%',max=x=>Math.max(...x);
 function metric(label,val,unit=''){return '<div><span>'+label+'</span><b>'+val+' <small>'+unit+'</small></b></div>'}
 function value(label,val,unit=''){return '<div class="value"><span>'+label+'</span><b>'+val+' <small>'+unit+'</small></b></div>'}
@@ -453,24 +497,52 @@ function graph(id,series,c){
 }
 function updateBill(){
   const i=+$('conductivity').value,r=data.bills.cases[i],p=r.polar,q=r[u.permittivity],x=+$('credit').value;
-  const price=(s,k)=>1000*(s.gross_W-k*.01*s.returned_W);
-  const a=price(p,x),b=price(q,x),slope=q.returned_W-p.returned_W;
-  const cut=Math.abs(slope)<1e-10?NaN:100*(q.gross_W-p.gross_W)/slope;
-  const inside=cut>=0&&cut<=100, crossing=inside?f(cut,1)+'%':'None';
+  const split=$('separateDrivers').checked,polar=$('polarCredit');
+  $('polarControl').hidden=!split;
+  if(!split)polar.value=x;
+  const fixed=+polar.value,price=(s,k)=>1000*(s.gross_W-k*.01*s.returned_W);
+  const a=price(p,fixed),b=price(q,x);
+  const base=split?a:price(p,0),end=split?a:price(p,100);
+  // Hold the polar price fixed when only the ordinary recovery varies.
+  const slope=1000*(q.returned_W-(split?0:p.returned_W));
+  const cut=Math.abs(slope)<1e-8?NaN:100*(price(q,0)-base)/slope;
+  const inside=cut>=0&&cut<=100,crossing=inside?f(cut,1)+'%':'None';
   const largest=Math.max(price(p,0),price(q,0)),step=Math.ceil(largest/500)*100;
   const y=Array.from({length:6},(_,j)=>step*j);
-  graph('billplot',[p,q].map((s,j)=>({values:[price(s,0),price(s,100)],dx:100,color:j?orange:teal})),
+  graph('billplot',[{values:[base,end],dx:100,color:teal},{values:[price(q,0),price(q,100)],dx:100,color:orange}],
     {min:0,max:max(y),to:100,unit:'%',yticks:y,xticks:[0,25,50,75,100],cursor:x,ys:[a,b],
-      caption:inside?'EQUAL POWER AT '+crossing:'NO CROSSING IN THIS RANGE',cross:inside?[cut,price(p,cut)]:null,
+      caption:inside?'EQUAL POWER AT '+crossing:'NO CROSSING IN THIS RANGE',cross:inside?[cut,price(q,cut)]:null,
       pick:t=>{$('credit').value=Math.round(100*t);updateBill()}});
+  $('creditLabel').textContent=split?'Ordinary recovery':'Returned energy recovered';
   $('creditValue').textContent=x+'%';
+  $('polarValue').textContent=fixed+'%';
+  $('billplot').setAttribute('aria-label','Mean source power versus '+(split?'ordinary recovery, polar fixed at '+fixed+'%.':'common recovery.'));
   $('credit').setAttribute('aria-valuetext',x+'% recovered. Polar '+f(a,1)+' milliwatts. Ordinary '+f(b,1)+' milliwatts.');
-  $('billMetrics').innerHTML=metric('Polar shear',f(a,1),'mW')+metric('Ordinary',f(b,1),'mW')+metric('Equal power',crossing)+metric('Peak mismatch',f(p.mismatch_mm*1000,2),'µm');
-  const title=Math.abs(a-b)<.05?'Equal to display precision':(a<b?'Polar shear':'Ordinary dielectric')+' saves '+f(Math.abs(a-b),1)+' mW';
-  status('billRead',a<=b,title,inside?'Below '+crossing+' recovery, polar shear draws less. Above it, the ordinary film draws less.':'Polar shear draws less across the full recovery range in this case.');
+  polar.setAttribute('aria-valuetext',fixed+'% recovered. Polar '+f(a,1)+' milliwatts.');
+  $('billMetrics').innerHTML=metric('Polar shear',f(a,1),'mW')+metric('Ordinary',f(b,1),'mW')+
+    metric(split?'Ordinary to tie':'Equal power',crossing)+metric('Peak mismatch',f(p.mismatch_mm*1000,2),'µm');
+  const title=f(a,1)===f(b,1)?'Equal to display precision':(a<b?'Polar shear':'Ordinary dielectric')+
+    ' saves '+(Math.abs(a-b)<.05?'less than 0.1':f(Math.abs(a-b),1))+' mW';
+  const left=base<price(q,0)?'Polar shear':'The ordinary film';
+  const right=end<price(q,100)?'polar shear':'the ordinary film';
+  const message=inside?left+' draws less below '+crossing+' recovery. Above it, '+right+' draws less.':
+    left+' draws less across this recovery range.';
+  const within=p.mismatch_mm<=.002;
+  const warning=within?'':'Travel differs by more than the 2 µm target. These motions are unequal. ';
+  status('billRead',within&&a<=b,title+(within?'':' at unequal travel'),warning+
+    (split?'Polar recovery stays at '+fixed+'% on this plot. ':'')+message);
   const cost=key=>[f(p[key]*1000,1),f(q[key]*1000,1)];
   const voltage=data.bills.waves;
-  $('billTable').innerHTML=table(['Quantity','Polar','Ordinary'],[['Gross mW',...cost('gross_W')],['Returned mW',...cost('returned_W')],['Joule mW',...cost('joule_W')],['Peak V',f(max(voltage.polar.volts),2),f(u.permittivity==='normal'?max(voltage.ordinary.volts):data.bills.high,2)]]);
+  $('billTable').innerHTML=table(['Quantity','Polar','Ordinary'],[['Gross mW',...cost('gross_W')],['Returned mW',...cost('returned_W')],
+    ['Reused mW',f(p.returned_W*fixed*10,1),f(q.returned_W*x*10,1)],['Joule mW',...cost('joule_W')],
+    ['Peak V',f(max(voltage.polar.volts),2),f(u.permittivity==='normal'?max(voltage.ordinary.volts):data.bills.high,2)]]);
+  const arm=(s,c)=>({gross_W:s.gross_W,returned_W:s.returned_W,joule_W:s.joule_W,recovery_percent:c,source_mW:price(s,c)});
+  const record={schema:'quiet.source-comparison.v1',status:'Estimated',grants:[],admitted:false,
+    source:'power_loss.json Q60',conductivity_S_m:r.sigma,ordinary_permittivity:u.permittivity==='normal'?3:8,
+    polar:arm(p,fixed),ordinary:arm(q,x),peak_mismatch_mm:p.mismatch_mm,travel_target_mm:.002,
+    within_travel_target:within,axis:split?'ordinary':'common',
+    equal_power_percent:inside?cut:null,scope:'Synthetic fixed commands. Gross less reused return. Unit forward efficiency, no fixed overhead. Motion and contact can differ.'};
+  $('billFile').href='data:application/json,'+encodeURIComponent(JSON.stringify(record,null,2));
   if($('referencePanel').open){
     const key=u.compareWave, v=key==='volts',lo=key==='load_mm'?-.12:0;
     graph('comparison',['polar','ordinary'].map((k,j)=>({values:voltage[k][key],dx:.5,color:j?orange:teal})),
@@ -659,14 +731,79 @@ function updateSkin(){
   const rows=data.pulls[u.profile];
   status('pullResult',false,small?'Identical pull, different laws':'The curves separate',small?'The full pull trace matches here. Pulse history can still reveal a difference.':'The speed changes the dissipative force. Compare the outcomes below under a fixed charge command.');
   $('releaseTable').innerHTML=table(['Cover','Peak mm','Late hits','Inside'],['blank','A','B'].map(k=>{const m=rows[k];return [k==='blank'?'Bare':k,f(m.peak_mm,3),m.post_charge_contacts,m.inside_at_end?'Yes':'No']}));
+  const source=data.withdrawal;
+  const key=['fitSkin','fitError','fitRate'].map(id=>$(id).value).join('-');
+  const row=source.cases[key],test=row.withheld;
+  const read=s=>{const [a,b=1]=s.split('/');return a/b};
+  // Use one scale for both bars. Keep it fixed while the extra speed changes.
+  const [low,high]=row.zero_speed.range_uJ.map(read),limit=source.critical_uJ;
+  const first=Math.max(0,Math.floor(Math.min(low,limit)*100)-2)/100;
+  const last=(Math.ceil(Math.max(high,limit)*100)+2)/100;
+  const span=x=>x/(last-first)*100+'%',scale=x=>span(x-first);
+  $('fitLow').textContent=f(first);
+  $('fitHigh').textContent=f(last)+' µJ';
+  const label=({present:'Well present',absent:'No well',unresolved:'Unresolved'});
+  const fmt=range=>range[0]===range[1]?f(read(range[0]),4):range.map(x=>f(read(x),4)).join(' – ');
+  const band=(title,state,fit)=>{
+    const [lo,hi]=fit.range_uJ.map(read);
+    return '<div class="fine"><b>'+title+' · '+label[state]+'</b><span class="digits">'+fmt(fit.range_uJ)+' µJ</span></div>'+
+      '<div aria-hidden="true" class="work-track '+(state==='unresolved'?'open-band':'')+'"><i style="left:'+scale(lo)+';width:'+span(hi-lo)+'"></i></div>';
+  };
+  $('wellThreshold').textContent='Threshold '+f(limit,4);
+  $('workBands').style.setProperty('--threshold',scale(source.critical_uJ));
+  $('workBands').innerHTML=band('Three speeds',row.passive_well,row.zero_speed)+
+    band('Four speeds',test.joint_passive_well,test.joint_zero_speed);
+  const changed=row.passive_well!==test.joint_passive_well;
+  status('fitResult',test.joint_passive_well!=='unresolved',
+    changed?(test.joint_passive_well==='absent'?'The fourth pull rules out a well':'The fourth pull resolves a well'):
+      test.joint_passive_well==='unresolved'?'Both outcomes still fit':'Three speeds already settle it',
+    'Predicted work at '+read(row.prediction_mm_s)+' mm/s was '+fmt(row.prediction.range_uJ)+' µJ. The added reading gives '+fmt(test.observed_uJ)+' µJ.');
+  $('fitFile').href='data:application/json,'+encodeURIComponent(JSON.stringify(row,null,2));
 }
 function updateHold(){
-  const n=+$('deficit').value,r=data.arm[u.transfer],peak=n*r.peak/10;
-  $('shortfall').value=f(n,1)+' N';
-  graph('armplot',[{values:r.deg.map(x=>x*n/10),dx:1,color:teal}],{min:0,max:.46,unit:'ms',to:350,xticks:[0,100,200,350],yticks:[0,.1,.2,.3,.4],guide:[[.2,orange]],cursor:n?r.at:null,ys:[peak]});
-  $('holdMetrics').innerHTML=metric('Peak',f(peak,4),'°')+metric('Peak time',n?f(r.at,1):'—',n?'ms':'')+metric('Left at 50 ms',f(r.left*n,2),'N')+metric('Force margin',f(r.shortfall-n,2),'N');
-  status('armResult',peak<=.2,peak<=.2?'Within the 0.2° limit':'Over the 0.2° limit','For this schedule the deficit must be at most '+f(r.shortfall,3)+' N. The limit applies only to handoff.');
-  $('armRows').innerHTML=table(['Schedule','Peak','Decision'],Object.keys(data.arm).map((k,i)=>{const y=data.arm[k].peak*n/10;return [['Step','50 ms','Staged'][i],f(y,4)+'°',y<=.2?'Pass':'Miss']}));
+  const arm=data.arm,r=arm.moves[u.transfer],early=u.preload==='early',force=+$('deficit').value;
+  const n=force+(early?arm.creep_N:0),out=r.out,back=r.back,share=u.armView==='share';
+  const limit=Math.min(out.shortfall,back.shortfall),spare=limit-n;
+  const percent=x=>f(x*100,1)+'%',left=leg=>leg.share[100],remaining=Math.max(left(out),left(back));
+  const deadline=remaining<=.05,angular=spare>=0;
+  const peak=leg=>leg.peak*n/10;
+  const degrees=x=>(x<0?'−':'')+f(Math.abs(x),Math.abs(Math.abs(x)-.2)<.00005?5:4);
+  const deflection=leg=>leg.deg.map(x=>x*n/10);
+  const chart=$('armplot');
+  $('armTitle').textContent=share?'Still outgoing · %':'Angle from rest · degrees';
+  if(share){
+    graph('armplot',[{values:out.share.map(x=>x*100),dx:.5,color:teal},{values:back.share.map(x=>x*100),dx:.5,color:orange}],
+      {min:0,max:100,unit:'ms',to:100,xticks:[0,25,50,75,100],yticks:[0,25,50,75,100],
+       guide:[[5,ink]],cursor:50,ys:[100*left(out),100*left(back)]});
+    chart.setAttribute('aria-label','Outgoing share at 50 ms, out '+percent(left(out))+', back '+percent(left(back))+'. Dashed limit 5%.');
+  }else{
+    const span=Math.max(Math.abs(peak(out)),Math.abs(peak(back))),top=span<.24 ? .25 : span<.48 ? .5 : .7;
+    graph('armplot',[{values:deflection(out),dx:1,color:teal},{values:deflection(back),dx:1,color:orange}],
+      {min:-top,max:top,unit:'ms',to:350,xticks:[0,100,200,350],yticks:top<.5?[-.2,-.1,0,.1,.2]:top===.5?[-.4,-.2,0,.2,.4]:[-.6,-.4,-.2,0,.2,.4,.6],
+       guide:[[-.2,ink],[.2,ink]]});
+    chart.setAttribute('aria-label','Peak angles in degrees, out '+degrees(peak(out))+', back '+degrees(peak(back))+'. Dashed limits at ±0.2 degrees.');
+  }
+  $('shortfall').value=f(force,1)+' N'+(early?' → '+f(n,2)+' N':'');
+  $('deficit').setAttribute('aria-valuetext',f(force,1)+' newtons at reading, '+f(n,2)+' at transfer');
+  $('debit').textContent=early?'Uncompensated slip adds '+f(arm.creep_N,2)+' N on a 100 N/mm line.':'A reading just before transfer already includes creep.';
+  $('holdMetrics').innerHTML=metric('Peak out',degrees(peak(out)),'°')+metric('Peak back',degrees(peak(back)),'°')+
+    metric('Left at 50 ms',percent(remaining))+metric('Force margin',f(spare,3),'N');
+  const title=!angular?'Over the 0.2° limit':!deadline?'Angle passes, pickup is late':'Within both limits';
+  status('armResult',angular&&deadline,title,
+    (deadline?'Both legs leave at most '+percent(remaining):'The return leaves '+percent(left(back)))+' at 50 ms. The angle allows '+f(limit,3)+' N of shortfall.');
+  $('armRows').innerHTML=table(['Leg','Peak at','Left at 50 ms'],[out,back].map((leg,i)=>[i?'Back':'Out',
+    n?f(leg.at,1)+' ms':'—',f(n*left(leg),3)+' N']));
+  $('armHint').textContent=n===0?'At zero force the joint stays still. Percentages describe the schedule only.':
+    u.transfer==='step'?'Instant exchange. Choose a ramp for a replayable input.':
+    'Replay this selection with overlap.py.'+(share&&u.transfer==='paired'?' The load shares coincide between ramps.':'');
+  $('lapModel').textContent='The assumed bonded lap slips another '+f(arm.slip_um,3)+' µm in 60 s. Its separate 2° allowance has '+f(arm.margin_um,2)+' µm left. Measure real engagement and creep.';
+  const link=$('lapFile');
+  link.hidden=u.transfer==='step';
+  if(link.hidden){link.removeAttribute('href');return}
+  const input=arm.record,p=early?arm.early:input.preload;
+  const mN=input.preload.force_mN[0]+10000-Math.round(force*1000);
+  const preload={...p,schedule:u.transfer,force_mN:[mN,mN]};
+  link.href='data:application/json,'+encodeURIComponent(JSON.stringify({...input,preload},null,2));
 }
 function updateRest(){
   const {biased:a,neutral:b}=data.rest[$('filmCase').value],i=+$('when').value,k=u.quantity;

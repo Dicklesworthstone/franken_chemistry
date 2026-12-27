@@ -95,6 +95,9 @@ def contact_models(cycles, window, shifts, cases, refine_by, *, article, protoco
                               solves=histories*(3 if relaxation is not None else 2),
                               message="reduce the contact search or thermal grid")
 
+    # Start sharing only after charging every modeled history above.
+    sensible_controls = cycles["SensibleControls"]()
+
     def evaluate(article, protocol, components, solids, masses, shift, activity):
         base = dict(article)
         active, grid = base.pop("active_mass_fraction"), base.pop("grid_K")
@@ -107,7 +110,8 @@ def contact_models(cycles, window, shifts, cases, refine_by, *, article, protoco
         for freeze in freeze_shifts_K:
             # An empty chart is a real zero-increment case, even under finite rates.
             report = cycles["contact_run"](params, dict(protocol, ambient_K=low), freeze,
-                                           relaxation if curve else None, retain_controls=explain_pair or score_phase)
+                                           relaxation if curve else None, retain_controls=explain_pair or score_phase,
+                                           sensible_controls=sensible_controls)
             ends = [session["contact"][-1] for session in report["sessions"]]
             check(all(not row["cell_scale_unresolved"] for row in ends), "need a resolved observation at contact end")
             # compare() already carries an independent fast history under the same load.

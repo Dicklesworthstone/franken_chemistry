@@ -1,0 +1,16 @@
+{
+  "origin": "synthetic",
+  "source": "Synthetic interval means from probe.jsonl record 5, case 39 and uniform 1, rounded to six decimals",
+  "articles": {"candidate": "loaded-39", "uniform": "uniform-1"},
+  "forecast_sha256": "0261152dc7a826a1700d9c323dc63fcb501338332dffc625eaa042517ff11aa2",
+  "use": 3,
+  "pressure_Pa": 50000,
+  "rest_s": 300,
+  "direction": "into-foam",
+  "interval_means_W_m2": [
+    ["0", "1", "210.937621", "464.282401"],
+    ["1", "10", "130.736899", "154.827882"],
+    ["10", "60", "63.728870", "58.128729"],
+    ["60", "300", "15.476548", "14.676211"]
+  ]
+}

@@ -1,11 +1,19 @@
 """Off-graph reversible network in a conducting film. All outputs are estimates."""
 import argparse
 import json
+import os
 import runpy
 from copy import deepcopy
 from html import escape
 from math import ceil, comb, isclose, sqrt
 from pathlib import Path
+
+if __name__ == "__main__":
+    # Each process handles one small dense column at a time. Avoid a second
+    # layer of parallelism in BLAS, including when launched outside the suite.
+    for key in ("OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS",
+                "BLIS_NUM_THREADS", "NUMEXPR_NUM_THREADS", "OMP_NUM_THREADS"):
+        os.environ[key] = "1"
 
 import numpy as np
 from scipy.integrate import BDF, solve_ivp
@@ -64,18 +72,25 @@ def infinite_paths(pa, pb, fa, fb):
         return 0., 0.
 
     def series(x, n):
-        return sum((1-x)**k for k in range(n))
+        # Common diol and tetrol terms, in the same order as the finite sum.
+        if n == 1:
+            return 1.
+        q = 1-x
+        if n == 3:
+            return sum((1., q, q**2))
+        return sum(q**k for k in range(n))
 
-    # x and y are probabilities of reaching the infinite cluster via a site.
-    # Divide by x analytically to eliminate the always-present zero solution.
-    def through_b(x):
-        return pb*x*series(x, fa-1)
+    # Divide by x to remove the trivial zero root. The branches through B
+    # use the very same finite sum as the leading factor of the residual.
+    pair = pa*pb
 
     def excess(x):
-        return pa*pb*series(x, fa-1)*series(through_b(x), fb-1) - 1
+        via_a = series(x, fa-1)
+        via_b = pb*x*via_a
+        return pair*via_a*series(via_b, fb-1) - 1
 
     x = brentq(excess, 0., 1., xtol=1e-15)
-    return x, min(1., through_b(x))
+    return x, min(1., pb*x*series(x, fa-1))
 
 
 def cluster_mass(x, y, fa, fb, weight_a):
@@ -302,7 +317,7 @@ def _film_jacobian(col, forward_slope, kr, thermal_slope=None, dh=None):
     return jac
 
 
-def solve(study, grams, pooled, rates, schedule, *, cell_criteria=None, preparations=None):
+def solve(study, grams, pooled, rates, schedule, *, cell_criteria=None, preparations=None, _ramp=None):
     col, (a, b), weight = column(study, grams, pooled)
     n = col.n
     fa, fb = [p["functionality"] for p in study["precursors"]]
@@ -387,7 +402,7 @@ def solve(study, grams, pooled, rates, schedule, *, cell_criteria=None, preparat
     losses = [[None]*n for _ in failures]
     knots = []
     reference = study.get("track_from_knot", 0)
-    old = None
+    old = at_reference = None
     residual = 0.
     min_index = np.full(n, np.inf)
     max_index = np.zeros(n)
@@ -405,7 +420,19 @@ def solve(study, grams, pooled, rates, schedule, *, cell_criteria=None, preparat
             value = np.clip(extent, 0., limit[j])/threshold[j]
         return value*(1-loss) - 1
 
-    for lo, hi in zip(times[:-1], times[1:]):
+    # Every interval starts a new integrator. At the start of a variable hold the
+    # preceding evolution is identical for this grid, batch and layout. Restore
+    # the observations and work already charged, never a live solver or its dense
+    # trajectories. Each alternative must be free to mutate its own history.
+    start_at = 0
+    if _ramp is not None:
+        shared_intervals, saved, key = _ramp
+        if key in saved:
+            start_at = shared_intervals
+            (state, calls, residual, min_index, max_index, events, losses, knots,
+             old, at_reference) = deepcopy(saved[key])
+
+    for lo, hi in zip(times[start_at:-1], times[start_at+1:]):
         step = study["probe_s"]
         sol = solve_ivp(derivative, (lo, hi), state, method=_FilmBDF, rtol=1e-9, atol=1e-12,
                         dense_output=True, max_step=step, jac=jacobian)
@@ -456,6 +483,9 @@ def solve(study, grams, pooled, rates, schedule, *, cell_criteria=None, preparat
                               surviving_mol_kg=None if old is None else old.tolist(),
                               equilibrium_total_mol_kg=eq.tolist()))
         state = sol.y[:, -1]
+        if _ramp is not None and len(knots) == shared_intervals+1:
+            saved[key] = deepcopy((state, calls, residual, min_index, max_index,
+                                   events, losses, knots, old, at_reference))
 
     initial_index = np.clip(base.sum(axis=0), 0., limit)/threshold
     cases = []
@@ -730,8 +760,49 @@ def earliest_observations(candidates):
     return earliest
 
 
+COLUMN_ERRORS = (ValueError, TypeError, AttributeError, ArithmeticError, KeyError, IndexError, OSError, RuntimeError)
+
+
+def _column_search(grid, weights, pooled, rates, programs, criteria, common):
+    """Keep one layout and its preparation and ramp on one process for the full search."""
+    rows, preparations, ramps = [], {}, {}
+    with np.errstate(over="raise", divide="raise", invalid="raise"):
+        for program, schedule in programs:
+            try:
+                rows.append(solve(dict(grid, plates_s_K_K=program), weights, pooled, rates, schedule,
+                                  cell_criteria=criteria, preparations=preparations,
+                                  _ramp=(common, ramps, None) if common else None))
+            except COLUMN_ERRORS as error:
+                # Read failures in program, grid, batch and layout order in the parent.
+                rows.append(ValueError(str(error)))
+                break
+    return rows
+
+
+def _parallel_columns(study, levels, masses, draws, rates, programs, criteria, common):
+    from concurrent.futures import ProcessPoolExecutor
+    from multiprocessing import get_context
+
+    # Most cells first. The parent starts on the finest grid while at most
+    # two children start up.
+    jobs = [((factor, draw, pooled), (grid, weights, pooled, rates, programs, criteria, common))
+            for factor, grid in [*reversed(levels), (1, study)]
+            for draw, weights in [(None, masses), *draws.items()] for pooled in (False, True)]
+    processes = 3 if len(programs) > 1 and len(jobs) >= 6 else 2
+    local = set(range(0, len(jobs), processes))
+    if len(programs) == 1:
+        # Startup costs about as much as two fine-grid solves. Keep both
+        # finest columns for the first batch here to cover the worker import.
+        local.add(1)
+    with ProcessPoolExecutor(max_workers=processes-1, mp_context=get_context("spawn")) as pool:
+        pending = {key: pool.submit(_column_search, *args) for i, (key, args) in enumerate(jobs) if i not in local}
+        results = {key: _column_search(*args) for i, (key, args) in enumerate(jobs) if i in local}
+        results.update((key, future.result()) for key, future in pending.items())
+    return results
+
+
 def simulate(study, record=None, sample=None, weighing=None, *, empirical=None, pulse=None, refine_by=None,
-             hold_ends_s=None, pulse_cells=False):
+             hold_ends_s=None, pulse_cells=False, _parallel=False):
     # The returned protocol and illustrative masses must survive later edits by a caller.
     study = deepcopy(study)
     fields({k: v for k, v in study.items() if k not in ("track_from_knot", "dry_response")},
@@ -792,32 +863,42 @@ def simulate(study, record=None, sample=None, weighing=None, *, empirical=None, 
 
     preparations = {} if len(programs) > 1 else None
 
-    def evaluate(grid, schedule):
-        def predict(weights):
-            criteria = pulse if pulse_cells else None
-            result = {"grams": weights.copy(),
-                      "layered": solve(grid, weights, False, rates, schedule,
-                                       cell_criteria=criteria, preparations=preparations)}
+    # This cache lives inside one search. hold_programs only shifts plate
+    # knots from interrupt_knot onward. There is no shared ramp at knot 1.
+    common = pulse["interrupt_knot"]-1 if len(programs) > 1 else 0
+    ramps = {}
+
+    def evaluate(grid, schedule, factor=1, index=0):
+        def predict(weights, draw=None):
+            def history(pooled):
+                if columns:
+                    row = columns[factor, draw, pooled][index]
+                    if isinstance(row, ValueError):
+                        raise row
+                    return row
+                ramp = (common, ramps, (factor, draw, pooled)) if common else None
+                return solve(grid, weights, pooled, rates, schedule, cell_criteria=pulse if pulse_cells else None,
+                             preparations=preparations, _ramp=ramp)
+            result = {"grams": weights.copy(), "layered": history(False)}
             if paired:
-                result["pooled_control"] = solve(grid, weights, True, rates, schedule,
-                                                 cell_criteria=criteria, preparations=preparations)
+                result["pooled_control"] = history(True)
             return result
 
         # Keep the reported histories independent. Editing a returned draw or
         # plate knot on one grid must never change its comparison partner.
         result = {"colour": "Estimated", "admitted": False, "grants": [], "inputs": deepcopy(source),
                   "protocol": deepcopy(grid), "command": predict(masses),
-                  "draws": {k: predict(g) for k, g in draws.items()}}
+                  "draws": {k: predict(g, k) for k, g in draws.items()}}
         if law is not None:
             result["empirical"] = counted_networks(law, result["draws"])
         if pulse is not None:
             result["pulse"] = pulse_observations(result, pulse, law)
         return result
 
-    def run(program, schedule):
-        result = evaluate(dict(study, plates_s_K_K=program), schedule)
+    def run(program, schedule, index=0):
+        result = evaluate(dict(study, plates_s_K_K=program), schedule, index=index)
         if levels:
-            runs = [{"factor": f, "refined": evaluate(dict(fine, plates_s_K_K=program), schedule)}
+            runs = [{"factor": f, "refined": evaluate(dict(fine, plates_s_K_K=program), schedule, f, index)}
                     for f, fine in levels]
             joint = pulse_observations(result, pulse, law, [row["refined"] for row in runs])
             # Keep the original two-grid output exactly for single-factor callers.
@@ -825,9 +906,15 @@ def simulate(study, record=None, sample=None, weighing=None, *, empirical=None, 
         return result
 
     with np.errstate(over="raise", divide="raise", invalid="raise"):
+        columns = {}
+        # A single pulse can also require several full columns per process
+        # when both layouts are repeated on refined grids or intact draws.
+        if _parallel and paired and levels and (len(programs) > 1 or solves*len(steps) >= 6):
+            columns = _parallel_columns(study, levels, masses, draws, rates, programs,
+                                        pulse if pulse_cells else None, common)
         if hold_ends_s is None:
             return run(*programs[0])
-        candidates = [run(*program) for program in programs]
+        candidates = [run(*program, i) for i, program in enumerate(programs)]
         return dict(colour="Estimated", admitted=False, grants=[], inputs=source, protocol=study,
                     candidates=candidates, earliest=earliest_observations(candidates))
 
@@ -851,6 +938,8 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("study")
     cli.add_argument("--feed")
+    cli.add_argument("--serial", action="store_true",
+                     help="Run multi-grid pulse calculations in one process (otherwise up to three)")
     cli.add_argument("--pulse", help="JSON criteria for skin interruption, recovery and original body strands")
     cli.add_argument("--pulse-html", action="store_true",
                      help="With --pulse, print an offline page including the complete downloadable JSON study")
@@ -866,16 +955,18 @@ def main():
     args = cli.parse_args()
     try:
         check(not args.pulse_html or args.pulse is not None, "supply --pulse criteria with --pulse-html")
-        report = simulate(feed["read"](args.study), feed["read_optional"](args.feed),
-                          feed["read_observations"](args.sample), feed["read_observations"](args.weighed),
-                          empirical=feed["read_observations"](args.empirical),
+        issued = runpy.run_path(str(HERE / "issued.py"))["issued"]
+        report = simulate(feed["read"](args.study), issued(feed["read_optional"](args.feed), "recipe"),
+                          issued(feed["read_observations"](args.sample), "sample"),
+                          issued(feed["read_observations"](args.weighed), "weighed"),
+                          empirical=issued(feed["read_observations"](args.empirical), "empirical"),
                           pulse=feed["read_optional"](args.pulse),
-                          pulse_cells=args.pulse_cells,
+                          pulse_cells=args.pulse_cells, _parallel=not args.serial,
                           refine_by=([int(f) for group in args.refine_by for f in group.split(",")]
                                      if args.refine_by else None),
                           hold_ends_s=list(map(float, args.hold_ends_s)) if args.hold_ends_s else None)
         print(pulse_page(report) if args.pulse_html else json.dumps(report, allow_nan=False))
-    except (ValueError, TypeError, AttributeError, ArithmeticError, KeyError, IndexError, OSError, RuntimeError) as err:
+    except COLUMN_ERRORS as err:
         print(json.dumps(dict(admitted=False, grants=[], refusal="FCHEM-RUNG-OUT-OF-DOMAIN",
                               reason=str(err), action="Check the complete weighed feed, site equivalents, "
                               "kinetic data, plate history and any pulse criteria. Refine unresolved steps.")))

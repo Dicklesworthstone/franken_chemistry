@@ -18,7 +18,7 @@ from solvent_coordinates import (
 from solvent_recheck import recheck
 from test_thermal_activity import run_cli
 from thermal_estimates import DomainError, mw
-from thermal_recheck import calorimetry_recheck, single_exceptions
+from thermal_recheck import calorimetry_envelope, calorimetry_recheck, single_exceptions
 
 
 def panel(*densities, temps=(290, 300, 310)):
@@ -107,6 +107,77 @@ class WindowTests(unittest.TestCase):
         self.assertGreaterEqual(hi, max(values))
         self.assertAlmostEqual(lo, float(min(values)))
         self.assertAlmostEqual(hi, float(max(values)))
+
+
+class PressureEnvelopeTests(unittest.TestCase):
+    def test_flat_isotherms_and_affine_cancellation(self):
+        fixed = (1000, [1000, 1250, 1000])
+        args = panel(fixed, fixed, fixed)
+        report = run_cli(dict(operation="calorimetry_envelope", inputs=args))
+        self.assertEqual((report["colour"], report["admitted"], report["grants"]), ("Estimated", False, []))
+        row, = report["windows"]
+        self.assertEqual(row["monotone_J_mol_K"], [-240, -240])
+        self.assertEqual(row["absolute_quadrature_bound_J_mol_K"], 0)
+        self.assertTrue(row["excludes_zero"])
+        args["molar_mass_g_mol"] = {"A": 50, "B": 100}
+        for profile in args["profiles"]:
+            for reading in profile["isobars"]:
+                reading["density_kg_m3"][1] = [1250, 1250]
+        row, = calorimetry_envelope(**args)["windows"]
+        self.assertEqual(row["monotone_J_mol_K"], [0, 0])
+        self.assertFalse(row["excludes_zero"])
+
+    def test_opposite_smooth_histories_have_identical_knots(self):
+        # All nine volumes fall from 100 to 80 cm³/mol over 1 MPa.
+        # At the central feed and temperature replace the straight line
+        # by 100-20u² or 80+20(1-u)². Their integrals are 90 ± 10/3.
+        args = panel((1000, [1000]*3), (1250, [1250]*3))
+        row, = calorimetry_envelope(**args)["windows"]
+        self.assertEqual(row["trapezoid_J_mol_K"], [0, 0])
+        self.assertEqual(row["monotone_J_mol_K"], [-240, 240])
+        self.assertEqual(row["absolute_quadrature_bound_J_mol_K"], 240)
+        for polynomial in ((100, 0, -20), (100, -40, 20)):
+            area = sum(Fraction(c, i+1) for i, c in enumerate(polynomial))
+            change = 6*(area-90)
+            self.assertEqual(abs(change), 20)
+            self.assertLess(row["monotone_J_mol_K"][0], change)
+            self.assertGreater(row["monotone_J_mol_K"][1], change)
+
+    def test_interior_density_cannot_maximize_both_drops(self):
+        args = panel((1000, [1000]*3), (1000, [1000, [900, 1500], 1000]),
+                     (1000, [1000, 1250, 1000]), temps=(280, 300, 310))
+        for profile, x in zip(args["profiles"], (.1, .2, .7), strict=True):
+            profile["x_first"] = x
+            for knot, p in zip(profile["isobars"], [1, 4, 5], strict=True):
+                knot["pressure_Pa"] = p*10**6
+        # Compression tightens the shared middle volume to [80, 100].
+        # Its signed temperature coefficient is 3. The greatest possible
+        # quadrature error is 3/2 * max(3*(100-V)+(V-80)) = 90.
+        row, = calorimetry_envelope(**args)["windows"]
+        self.assertEqual(row["trapezoid_J_mol_K"], [-150, -30])
+        self.assertEqual(row["absolute_quadrature_bound_J_mol_K"], 90)
+        self.assertEqual(row["monotone_J_mol_K"], [-240, 0])
+        self.assertFalse(row["excludes_zero"])
+
+    def test_one_offset_applies_across_the_path(self):
+        args = panel((1000, [1000, 1200, 1000]), (1000, [1000, 1250, 1000]))
+        row, = calorimetry_envelope(**args, shared_offset_kg_m3=3)["windows"]
+        self.assertTrue(row["excludes_zero"])
+        lo, hi = row["monotone_J_mol_K"]
+        for shift in range(-3, 4):
+            base, left, right = (Fraction(100000, d+shift) for d in (1000, 1200, 1250))
+            self.assertLessEqual(lo, 6*(right-base))
+            self.assertGreaterEqual(hi, 6*(left-base))
+            self.assertGreaterEqual(row["absolute_quadrature_bound_J_mol_K"], 3*(left-right))
+
+    def test_impossible_compression_and_missing_span(self):
+        for args in [panel((1000, [1000]*3)), panel((1000, [1000]*3), (900, [1000]*3))]:
+            with self.assertRaises(DomainError):
+                calorimetry_envelope(**args)
+        grid = panel((1000, [1000]*3), (1000, [1000]*3))
+        for shift in (-1, True, 1000):
+            with self.assertRaises(DomainError):
+                calorimetry_envelope(**grid, shared_offset_kg_m3=shift)
 
 
 class RecheckTests(unittest.TestCase):

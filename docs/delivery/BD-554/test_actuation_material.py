@@ -173,6 +173,89 @@ class Polar(unittest.TestCase):
         self.assertIn("duplicate", json.loads(bad.stderr)["reason"])
 
 
+class PolarPair(unittest.TestCase):
+    @staticmethod
+    def record(name, amount, **changes):
+        return sample(specimen=name, precursor=name, precursor_id=polar["graph"](name),
+                      modulus_Pa=[4000000, 4200000], precursor_mol_m3=amount) | changes
+
+    def pair(self, a, b):
+        return polar["compare"](json.dumps(a).encode(), json.dumps(b).encode())
+
+    def test_ranking_by_count_can_reverse_the_per_core_contrast(self):
+        a = self.record("PETA", [700]*2, forward_ppm=[800000]*2)
+        b = self.record("J3", [400]*2, modulus_Pa=[4100000, 4300000])
+        result = self.pair(a, b)
+        self.assertEqual(result["common_modulus_Pa"], (4100000, 4200000))
+        change = result["comparison_minus_reference"]
+        self.assertEqual(change["signed_projection_ppm"], (200000, 200000))
+        # 400 x 0.8 - 700 x 0.6 = -100 mol/m³.
+        self.assertEqual(change["signed_umol_m3"], (-100*unit, -100*unit))
+        reverse = self.pair(b, a)["comparison_minus_reference"]
+        for key, (lo, hi) in change.items():
+            self.assertEqual(reverse[key], (-hi, -lo))
+        self.assertFalse(result["admitted"] or result["grants"])
+        self.assertEqual(result["material_conclusion"], "unresolved")
+
+    def test_capacity_uses_connection_not_optical_or_arm_conversion(self):
+        a = self.record("HDDA", [100, 200])
+        b = self.record("J3", [100, 200], converted_ppm=[510000, 600000], connected_ppm=[300000, 800000],
+                        mobile_ppm=[100000]*2, forward_ppm=[0, 0])
+        result = self.pair(a, b)
+        row = result["comparison"]["inventory"]
+        self.assertEqual(row["connected_umol_m3"], (30*unit, 120*unit))
+        self.assertEqual(row["Q56"]["max_equivalents_umol_m3"], 240*unit)
+        self.assertEqual(row["signed_umol_m3"], (-20*unit, 0))
+        self.assertEqual(result["reference"]["inventory"]["Q56"]["max_equivalents_umol_m3"], 200*unit)
+
+    def test_precursor_mass_is_independent_of_alignment(self):
+        a = self.record("RFM-5", [100]*2)
+        b = self.record("J2", [2000, 2001], forward_ppm=[unit]*2)
+        result = self.pair(a, b)
+        row = result["comparison"]["inventory"]["Q56"]
+        self.assertEqual(row["mass_at_1200_kg_m3"], "exceeded")
+        lo, hi = map(Fraction, row["precursor_kg_m3"])
+        self.assertEqual(lo, 2*Fraction("641.4788"))
+        self.assertEqual(hi, Fraction(2001, 1000)*Fraction("641.5566"))
+        self.assertIsNone(result["reference"]["inventory"]["Q56"]["max_equivalents_umol_m3"])
+        b["precursor_mol_m3"] = [1500, 2001]
+        self.assertEqual(self.pair(a, b)["comparison"]["inventory"]["Q56"]["mass_at_1200_kg_m3"],
+                         "unresolved")
+
+    def test_bonded_evidence_cannot_be_either_unreacted_precursor(self):
+        a = self.record("J2", [100, 101], source="external", electrode=None)
+        b = self.record("J3", [110, 111], source="external", electrode=None)
+        for record in (a, b):
+            for key in polar["SHARES"]:
+                record[key] = [record[key][0]-1, record[key][1]]
+        with self.assertRaisesRegex(polar["Refused"], "missing bonded"):
+            self.pair(a, b)
+        a["bonded_sha256"] = b["precursor_id"].split(":")[-1]
+        b["bonded_sha256"] = "b"*64
+        with self.assertRaisesRegex(polar["Refused"], "precursor"):
+            self.pair(a, b)
+        a["bonded_sha256"] = "a"*64
+        report = self.pair(a, b)
+        self.assertEqual(report["material_conclusion"], "unresolved")
+        self.assertIn("electrode", report["reference"]["missing"])
+        self.assertFalse(report["admitted"] or report["grants"])
+
+    def test_controls_require_common_protocol_and_distinct_specimens(self):
+        a = self.record("N2-35", [120, 122])
+        b = self.record("N2-45", [115, 119])
+        result = self.pair(a, b | dict(support="free_swivel"))
+        self.assertTrue(result["swivel_control"])
+        self.assertIsNone(result["comparison"]["inventory"]["Q56"])
+        for delta in (dict(axis="material y"), dict(support="fixed"), dict(role="fit"), dict(phase=None),
+                      dict(specimen=a["specimen"]), dict(modulus_Pa=[4300000]*2), dict(connected_ppm=None),
+                      dict(positive_head="opposite"), dict(precursor_id=a["precursor_id"])):
+            with self.subTest(delta=delta), self.assertRaises(polar["Refused"]):
+                self.pair(a, b | delta)
+        b["electrode"]["delta_pC"] = [0, 0]
+        with self.assertRaisesRegex(polar["Refused"], "charge control"):
+            self.pair(a, b)
+
+
 lap = runpy.run_path(str(D/"overlap.py"))
 
 
@@ -314,6 +397,48 @@ class Overlap(unittest.TestCase):
         self.assertGreater(hi, smaller[1])
         doc["torque_mN_mm"] = [5_000_000, 9_000_000]
         self.assertIsNone(assess(doc)["transfer"]["angular_preload_window_mN"])
+
+    def test_required_force_and_moment_share_one_radius(self):
+        doc = support("paired")
+        doc["radius_um"] = [39977, 40023]
+        t = assess(doc)["transfer"]
+        self.assertEqual(t["back"]["takeover"], "within")
+        self.assertAlmostEqual(t["back"]["signed_peak_deg"][0], -.19994127, delta=1.e-8)
+        self.assertAlmostEqual(t["limiting_spare_mN"], 2.967, delta=.001)
+        lo, hi = t["angular_preload_window_mN"]
+        self.assertLess(lo, 166580)
+        self.assertGreater(hi, 166580)
+        doc["preload"]["force_mN"] = [166577]*2
+        self.assertEqual(assess(doc)["transfer"]["back"]["takeover"], "unresolved")
+
+    def test_angular_window_and_signed_peaks_against_fixed_radius_sweep(self):
+        doc = support("creep")
+        doc.update(radius_um=[39977, 40023], torque_mN_mm=[7063100, 7063300])
+        p = doc["preload"]
+        p.update(takeup_nm=[96500, 98000], spring_N_m=[90300, 100000])
+        for schedule, load in product(("paired", "staged", "complete"), (166600, 176580, 186600)):
+            p.update(schedule=schedule, force_mN=[load-10, load+10])
+            t = assess(doc)["transfer"]
+            debits = [(96985-x)*k/1.e6 for x, k in product(p["takeup_nm"], p["spring_N_m"])]
+            lower, upper = [], []
+            for side, sense in (("out", 1), ("back", -1)):
+                gain = t[side]["deg_per_Nm"]
+                peaks, margins = [], []
+                for r, torque, debit in product(range(39977, 40024), doc["torque_mN_mm"], debits):
+                    need = torque*1000/r+debit
+                    cap = .2/(r*1.e-9*gain)
+                    lower.append(need-cap)
+                    upper.append(need+cap)
+                    for preload in p["force_mN"]:
+                        peaks.append((need-preload)*r*1.e-9*sense*gain)
+                        margins.append(cap-abs(need-preload))
+                a, b = t[side]["signed_peak_deg"]
+                self.assertAlmostEqual(a, min(peaks), delta=1.e-10)
+                self.assertAlmostEqual(b, max(peaks), delta=1.e-10)
+                self.assertAlmostEqual(t[side]["spare_mN"], min(margins), delta=1.e-6)
+            lo, hi = t["angular_preload_window_mN"]
+            self.assertAlmostEqual(lo, max(lower), delta=1.e-6)
+            self.assertAlmostEqual(hi, min(upper), delta=1.e-6)
 
     def test_external_data_can_bound_a_hold_without_making_a_claim(self):
         doc = support("paired")
@@ -462,6 +587,57 @@ class DryCycle(unittest.TestCase):
         self.assertEqual(t["state"], "compatible")
         self.assertFalse(t["target_possible"])
 
+    def test_finite_diffusion_never_consumes_all_accessible_charge(self):
+        doc = trial("bulk")
+        c = doc["charge"]
+        for access in (1000000, 500000):
+            maximum = 9648533212*access//1000000
+            c.update(access_ppm=[access]*2, target_ppm=access)
+            # A full transfer falls outside the periodic model, even at Fo = 50.
+            for request in (maximum, maximum-1):
+                c.update(drive_nC=[request]*2, return_nC=[-request]*2, counter_drive_nC=[-request]*2,
+                         counter_return_nC=[request]*2)
+                t = examine(doc)["transport"]
+                self.assertFalse(t["target_possible"])
+                if request == maximum:
+                    self.assertEqual(t["state"], "transport_exceeded")
+                    self.assertIsNone(t["possible_transfer_nC"])
+                else:
+                    self.assertEqual(t["state"], "compatible")
+                    self.assertEqual(t["possible_transfer_nC"], (request, request))
+            c["target_ppm"] -= 1
+            self.assertTrue(examine(doc)["transport"]["target_possible"])
+            # Widen the channels to include the nominal maximum. The charge
+            # range now fits both targets on paper but the full one is unreachable.
+            c.update(drive_nC=[request, maximum], return_nC=[-maximum, -request],
+                     counter_drive_nC=[-maximum, -request], counter_return_nC=[request, maximum])
+            self.assertTrue(examine(doc)["transport"]["target_possible"])
+            c["target_ppm"] = access
+            self.assertFalse(examine(doc)["transport"]["target_possible"])
+
+    def test_near_saturation_against_first_mode_shortfalls(self):
+        from decimal import Decimal, localcontext
+        doc = trial("bulk")
+        c = doc["charge"]
+        c.update(density_mol_m3=[10**8]*2, counter_capacity_nC=[10**15]*2, target_ppm=999999)
+        full = 9648533212*10**5
+        for drive, back in ((13, 14), (14, 14), (15, 50), (50, 100)):
+            c.update(drive_D_nm2_s=[200000*drive]*2, return_D_nm2_s=[200000*back]*2)
+            # With Fo >= 13, the terms after the first cost below 1e-100 nC.
+            with localcontext() as ctx:
+                ctx.prec = 90
+                k = Decimal("2.467401100272339654708622749969")
+                forward, reverse = (1-(-k*x).exp() for x in (drive, back))
+                full_period = 1-(-k*(drive+back)).exp()
+                missing = 2*full*(1-forward*reverse/full_period)/k
+                self.assertGreater(missing, 0)
+            for short in (int(missing), int(missing)+1):
+                n = full-short
+                c.update(drive_nC=[n]*2, return_nC=[-n]*2, counter_drive_nC=[-n]*2, counter_return_nC=[n]*2)
+                result = examine(doc)["transport"]
+                self.assertEqual(result["target_possible"], short > missing)
+                self.assertEqual(result["state"], "compatible" if short > missing else "transport_exceeded")
+
     def test_bulk_rounding_and_slow_return_remain_visible(self):
         t = examine(trial("bulk"))["transport"]
         self.assertAlmostEqual(t["full_step_mean_A"]["drive"][0], 193., delta=.1)
@@ -563,6 +739,47 @@ class DryCycle(unittest.TestCase):
             result = examine(doc)
             self.assertEqual(result["panel"]["state"], "Unknown")
             self.assertEqual(result["transport"]["state"], "compatible")
+
+    def test_thermal_boundary_survives_rounding_the_displayed_work(self):
+        # At the most favorable corner, T falls from 400 K to 300 K.
+        # The sink receives at least 10^10 * 283.757 * log(4/3) µJ.
+        from decimal import Decimal, localcontext
+        doc = trial()
+        doc.update(source="external", charge=None, panel=None, residual_uC_m2=None)
+        for k in ("area_mm2", "thickness_nm", "gap_nm"):
+            doc[k][1] += 1
+        heat, work = 10**12, 183681981673
+        doc["thermal"].update(hot_mK=[399999, 400000], sink_mK=[283757, 283758], drop_mK=[0, 1],
+                              capacity_uJ_K=[10**10-1, 10**10], supplied_uJ=[heat-1, heat])
+        with localcontext() as ctx:
+            ctx.prec = 96
+            minimum_rejection = Decimal(283757*10**7)*(Decimal(4).ln()-Decimal(3).ln())
+            gap = float(heat-work-minimum_rejection)
+        self.assertLess(gap, 0)
+        for offset, state in ((0, "exceeds_reversible_work"), (-1, "compatible")):
+            w = work+offset
+            doc["thermal"].update(work_uJ=[w, w+1], rejected_uJ=[heat-w, heat-w+1])
+            row = examine(doc)
+            self.assertFalse(row["admitted"] or row["grants"])
+            t = row["thermal"]
+            self.assertEqual(t["state"], state)
+            self.assertEqual(t["common_heat_uJ"], (heat, heat))
+            self.assertEqual(t["reversible_work_there_uJ"], float(work))
+            self.assertAlmostEqual(t["best_margin_uJ"], gap-offset, delta=1.e-15)
+
+    def test_finite_heat_boundary_in_nanojoules(self):
+        doc = trial()
+        t = doc["thermal"]
+        t.update(hot_mK=[301000]*2, sink_mK=[300999]*2, drop_mK=[0]*2, capacity_uJ_K=[1234]*2,
+                 supplied_uJ=[1, 2], rejected_uJ=[0, 2], work_uJ=[0]*2)
+        r = examine(doc)["thermal"]
+        self.assertEqual(r["common_heat_uJ"], (1, 1.234))
+        self.assertEqual(r["best_margin_at_uJ"], 1.234)
+        self.assertGreater(r["best_margin_uJ"], 0.)
+        t.update(supplied_uJ=[0]*2, rejected_uJ=[0]*2)
+        r = examine(doc)["thermal"]
+        self.assertEqual(r["state"], "compatible")
+        self.assertEqual(r["best_margin_uJ"], 0.)
 
     def test_small_temperature_gradient_keeps_the_finite_source_correction(self):
         doc = trial()

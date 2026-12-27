@@ -206,11 +206,24 @@ and identify the electrical blank and neutral-film control separately.
    that a measurement was withheld.
 
 The reader uses twice the first Fourier coefficient under the positive-time convention above.
+For the imposed shear (shorted, isolated, shunted) or field (clamped, free), including each
+control, the lower bound on the magnitude of the half difference must exceed the upper bound
+on the magnitude of the half sum. This resolves a negative scalar product of the two drive
+phasors. It allows unequal amplitudes and a common clock rotation. It cannot establish that
+the commanded phase difference was exactly 180 degrees.
+
 It takes the half difference of the two drive signs, then solves the two equations using the
 actual strain and field in both runs. A moving clamp or residual field need not bias the result
 if both drives are resolved. It checks the half sum against the measured drive imbalance, retains
 optical and thermal phasors and checks independent free, isolated and shunted responses.
 The complex error discs propagate through this solve. The loss checker uses enclosing rectangles.
+
+For a quotient with numerator disc (a, r), denominator disc (b, s) and computed center q, use
+`(|a − qb| + r + |q|s) / (|b| − s)` as a radius bound. A denominator disc touching zero refuses.
+Near zero, form the margin from `(|b|² − s²) / (|b| + s)` with a lower bound on the result.
+This avoids subtracting s from a rounded magnitude. The arithmetic covers both binary values and
+their printed decimal representations, including rounding of the center. The supplied first-harmonic
+errors must still cover timing, demodulation and calibration.
 
 An incompatible blank, boundary or response leaves the coefficients visible and suppresses the
 hypothesis comparison. Otherwise the reader tests whether all frequencies admit one common
@@ -218,6 +231,164 @@ residual or one common parallel loss conductivity ω(−Im εˢ) times the resid
 assumes all loss left over is in that parallel path. Overlap only keeps an explanation possible.
 Thermal and optical histories still require inspection. The example holds both channels constant.
 No physical evidence, blind score or grant is added.
+
+### When both losses are present
+
+Run `python3 -IB -Werror "$D/film_sweep.py" --example mixed` to combine the two exposed controls.
+The synthetic trace has 10% reversed regions and the same parallel path as the leakage example.
+At 10 Hz this gives 59.04% residual. Neither a fixed loss fraction alone nor a fixed parallel
+conductivity alone fits the 1 and 10 Hz traces together.
+
+The reader uses two quantities in S/m at each frequency. The clamped loss is
+`Y = ω (−Im εˢ)`. The part that couples to shear is `X = ω (Im e)² / Im G`, using the overlap of
+the direct and converse measurements. The residual is `1 − X/Y`. Suppose a parallel path of
+conductivity σ contributes to Y alone and the active part loses a constant fraction ρ of its
+coupling. More precisely, `X = (1 − ρ)(Y − σ)`. The residual is then `ρ + (1 − ρ) σ/Y`.
+For example, reversing 10% of the equal-strain regions multiplies e by 0.8, so ρ is 0.36.
+At 10 Hz the added path accounts for 36% of the total electrical loss, giving
+`0.36 + 0.64 × 0.36 = 0.5904`.
+
+For intervals `Y ∈ [L,H]` and `X ∈ [a,b]`, write `s = 1 − ρ` and `q = s σ`. Every frequency
+must admit the **same** pair, with `0 ≤ s ≤ 1` and `max(0, sL − b) ≤ q ≤ sH − a`.
+The calculation intersects these straight-line bounds using rational arithmetic on the reported
+coefficient limits. It keeps points and line segments. At s = 0 the coupled loss vanishes and
+any conductivity up to the smallest H is possible. At s = 1 the allowed conductivity comes from
+Y − X. Multiplying independent limits for Y and the residual would use the same error twice.
+
+In `hypotheses.mixed`, read `comparison` first. It allows ρ close to 0.36 and σ close to
+2.965 nS/m in this example. The two projected ranges are dependent. Each `predictions` entry uses
+that fit and **only the electrical loss interval** from its challenge. At 100 Hz the predicted
+residual is 38.0221% to 38.0227%. The simulated response is inside. Replacing the challenge with
+the leakage-only response gives about 3.16% and fails the joint test. This is a conditional check
+on exposed examples. It does not predict the electrical spectrum from structure.
+
+An empty comparison or an electrical loss too low to support its conductivity gives a null
+prediction. Check `common` even if each challenge passes separately. Different challenges can
+require incompatible parameter pairs. The coefficient boxes discard correlations, so a surviving
+fit only keeps a model possible. To distinguish the microscopic alternatives above, measure the
+parallel conduction independently and map the local polarity under the same load.
+
+### Forecast a frequency before taking its first reading
+
+Can the earlier loops predict the sign and size of the next response? The mixed fit above
+uses the new electrical reading. To forecast it too, try the more restrictive relaxation
+law from Q53. These two commands use the same synthetic 1 and 10 Hz traces.
+
+```sh
+python3 -IB -Werror "$D/film_sweep.py" --example forecast
+python3 -IB -Werror "$D/film_sweep.py" --example mixed
+```
+
+In the first input the entire 100 Hz entry is `{"frequency_Hz":100,"role":"forecast"}`.
+Inspect the record with `--show-input`. The forecast uses **no measurement at 100 Hz**.
+It puts the common corner at about 44.295 Hz. Here are the predicted ranges for this example,
+rounded outwards for display. The tight bounds reflect the illustrative input errors.
+
+| Response at 100 Hz | Range |
+|---|---:|
+| Real part of the reciprocal coefficient | 2.17953 to 2.17955 mC/m² |
+| Imaginary part | −4.92055 to −4.92052 mC/m² |
+| Shorted shear loss modulus | 261.615 to 261.617 kPa |
+| Coupled loss X | 58.148 to 58.149 nS/m |
+| Clamped electrical loss Y | 93.821 to 93.823 nS/m |
+| Residual | 38.0221% to 38.0228% |
+
+For your own sweep, use `comparison` for the measured rows. Save the input and forecast
+before acquiring the next loops. Then replace every `forecast` row with the full measurement
+at that frequency and set its role to `challenge`. Run the same reader again. Compare
+`single_pole.forecast_input_sha256` across runs. It covers the specimen, calibration, earlier
+loops, target frequencies and their order. It ignores the target signals. A changed digest
+means the input to the prediction changed. A matching one cannot establish independent custody.
+
+Read `single_pole.checks[].disjoint` for observables that missed, then `combined` for
+incompatible requirements across frequencies. A failed control withholds the test. If either
+component of e crosses zero in the comparisons, the phase ratio is unresolved. In the reversed
+example a sign change on both shear channels at 100 Hz leaves the residual near 36% but misses
+both signed predictions. Doubling stress, current and the shunt admittance together also preserves
+the fraction while missing all five dimensional predictions.
+
+**Assumptions.** The background layers are lossless. One common relaxation sets the frequency
+dependence, the orientation factor stays fixed and the parallel path has constant conductivity.
+With a signed real strength Kₑ, `e = Kₑ/(f_c + i f)`, so `f_c = −f Re(e)/Im(e)`. Each of
+`|Re e|`, `|Im e|/f`, `Im G/f` and `X/f²` has the form `C/(f_c²+f²)` for its own constant C.
+A measured interval [a,b] restricts C to `[a(f_c²+f²), b(f_c²+f²)]`. The reader intersects
+these strips in the plane of squared corner frequency and strength, keeping the same allowed
+corner range across all four channels. On each edge the predicted ratio reaches its limits at
+the endpoints. Finally it combines the X bounds with the allowed (s,q) pairs to predict
+`Y = (X+q)/s` and `1 − s X/(X+q)`. The comparison has resolved nonzero X, hence s > 0.
+
+These are necessary checks. Projecting each channel separately can discard correlations.
+Overlap leaves room for a shared spectrum and for different microscopic models with the same
+response. It establishes neither a molecular mechanism nor the behavior of a new specimen.
+
+### Can one signed coupling explain both directions?
+
+```sh
+python3 -IB -Werror "$D/film_sweep.py" --example shifted
+```
+
+Here the 10 and 10.01 Hz loops disagree even though **every individual forecast interval overlaps**.
+The synthetic example starts with the mixed film. It adds 1.6 nC/m² to both components of e at
+10 Hz and subtracts as much at 10.01 Hz, then recomputes all five drives. The blank and boundary
+checks pass. The 1 and 10 Hz comparison rows still admit one coupling. Look at these fields.
+
+- `single_pole.coupling.witness` gives one possible corner r in Hz and signed strength Kₑ in Hz C/m²
+  as exact fractions. This example gives about 44.295 Hz and 0.5886 Hz C/m².
+- `single_pole.checks[0].disjoint` is empty. The real part, imaginary part and losses each pass.
+- `single_pole.combined.coupling` reports `excluded`. Direct current at 10 Hz requires
+  `1/|Kₑ|` at most 1.69895871, while 10.01 Hz needs at least 1.69895899 in m²/(Hz C).
+  Repeat both frequencies with a shared phase reference and check the gain and timing errors.
+
+At one frequency, `tests.reciprocity_C_m2` checks that the direct and converse error discs touch
+or intersect. A failure withholds all fits. Across frequencies, each disc with center x + i y
+and radius ρ restricts the same two numbers u = r/|Kₑ| and v = 1/|Kₑ|. Write s for the sign of
+Kₑ and d = x² + y² − ρ². Substituting `e = Kₑ/(r + i f)` and completing the square gives
+
+```text
+(u − s x/d)² + (f v + s y/d)² ≤ (ρ/d)²       when d > 0.
+```
+
+The reader intersects outer bounds on these ellipses with the allowed corner range. For a
+normalized point p in the unit disc, every vector n gives a safe cut `2 n·p ≤ 1 + |n|²`.
+An empty intersection excludes the model. A witness must satisfy the original complex discs
+in **both** directions and the squared corner bounds. A disc reaching zero or an inconclusive
+search after at most 48 cuts leaves this check unresolved. The component forecasts retain
+their wider ranges. A coupling witness alone says nothing about a simultaneous fit of the other
+channels, the source of the loss or the molecular mechanism.
+
+### Check what the film stores
+
+A stiffer spring can leave every loss and signed coupling unchanged. Run the same example with
+one extra 100,000 Pa of elastic stiffness at 100 Hz. The free, isolated and shunted drives are
+recomputed for that change.
+
+```sh
+python3 -IB -Werror "$D/film_sweep.py" --example stiffer
+```
+
+The signed and loss tests in `single_pole.checks` see no change. Read
+`single_pole.storage.checks` for the **two real parts**. Only `G_real_Pa` misses. The 1 and 10 Hz
+inputs predict about 2.689 MPa at 100 Hz, while the altered film gives 2.789 MPa. Adding the
+same spring across the whole sweep would change the background and pass this check.
+
+The storage test needs no new columns. With f and the common corner r in Hz, write
+`G = A − K/(r + i f)` and `εˢ = B + D/(r + i f) + σ/(i 2π f)`. Two quantities then stay constant.
+
+- `Re G + r Im G / f = A` in Pa.
+- `−f Im εˢ + r Re εˢ = r B + D + σ/(2π)` in Hz F/m.
+
+Each simultaneous measurement box bounds one of these constants between two straight lines
+in r. Intersect the strips for each channel and require the same positive r for both and for
+the signed and loss tests. For a new frequency, the **forecast** losses supply the imaginary
+parts. No challenge current enters the predictions. The extreme real responses occur at the
+corners of the remaining polygons for each endpoint of the forecast loss interval.
+
+Use `single_pole.storage.predictions` for the intervals in Pa and F/m. The result in
+`single_pole.storage.combined` adds both checks to the full sweep. If the comparisons
+already disagree, the reader gives the reason and no storage prediction. A miss calls for
+checking the spring and stray capacitance on the same fixture, then the assumed constant
+backgrounds and common relaxation. The bounds allow measurement errors and predicted losses
+to vary separately. Overlap cannot prove that a single set of parameters fits every channel.
 
 ## Use the loss checker
 

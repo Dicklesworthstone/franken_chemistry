@@ -68,6 +68,12 @@ values, and use `μ₁,mix = g_mix + (1−x) g_mix′`. Compare central differen
 [solvent_contrast](../delivery/BD-554/thermal_activity.py). The ±10⁻⁷ J/mol stress on each local Gibbs
 sample exercises the numerical check only.
 
+Check each solvent before accepting the difference. A common offset of 10 J/mol can cancel exactly in
+the difference even when both derivatives disagree with the individual mixing energies. Require each
+analytic potential to lie between its own supporting secants, with each derivative and independent
+fugacity route within 1 J/mol of that potential. Apply the same 1 J/mol limit to the contrast.
+The bath, solvent order and probe compositions must match the inputs used by the solvers.
+
 [FeOs](https://feos-org.github.io/feos/api/generated/feos.EquationOfState.pcsaft.html) solves density
 separately from a liquid initialization and supplies an independent fugacity derivative. Across eight
 PC-SAFT cases the largest difference between routes for the contrast was 0.000128 J/mol rounded up,
@@ -172,3 +178,7 @@ Nine public, 14 source and 16 full tests passed (nested totals). The last comman
 with exactly two `unresolved liquid stability` refusals, retaining all nine calculations. Inspect the
 causes before interpreting any exit 2. The local full JSON SHA-256 was
 `e51ae1846cdb748daa7fe6119636a385c5c52d0b6ab3ea62e06332e82400f7a3`. Last digits may vary by host.
+
+With the individual checks, 12 public and 19 full tests passed. The full replay with NumPy 2.4.1
+kept the same two stability refusals and identical output before and after the change
+(SHA-256 `dcd8cf7922a9b1a33b50d302107cd58b0258526ffc98f6e2a2d39e2a1efaf28c`).

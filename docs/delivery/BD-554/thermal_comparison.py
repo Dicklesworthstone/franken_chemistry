@@ -95,7 +95,8 @@ def compare_estimate(smiles, estimate, comparison):
             "Use reported mode for homolog estimates or other events.",
         )
         forecast["target"] = target
-    return melting_comparison(
+    return _compare(
+        computed=True,
         basis=comparison["basis"],
         forecast=forecast,
         observations=comparison["observations"],
@@ -104,6 +105,11 @@ def compare_estimate(smiles, estimate, comparison):
 
 
 def melting_comparison(*, basis, forecast, observations, tolerance_K):
+    return _compare(computed=False, basis=basis, forecast=forecast,
+                    observations=observations, tolerance_K=tolerance_K)
+
+
+def _compare(*, computed, basis, forecast, observations, tolerance_K):
     """Closed intervals with inclusive tolerance. Never pool observations or reward a wider prediction."""
     check(basis in ("reported", "matched"), "choose reported or matched comparison", MATCH)
     matched = basis == "matched"
@@ -113,7 +119,12 @@ def melting_comparison(*, basis, forecast, observations, tolerance_K):
         "invalid forecast identity or target",
         MATCH,
     )
-    chain(forecast["smiles"])
+    # Keep the standalone forecast domain. A computed result has already
+    # passed its own phase-data or homolog checks, including exploratory mode.
+    if computed:
+        check(_known(forecast["smiles"]), "missing substance identity", MATCH)
+    else:
+        chain(forecast["smiles"])
     if matched:
         _target(forecast["target"])
     check(

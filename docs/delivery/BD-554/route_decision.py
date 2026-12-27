@@ -3,7 +3,9 @@
 import json
 import sys
 from fractions import Fraction as F
+from functools import partial
 from hashlib import sha256
+from hmac import compare_digest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -26,6 +28,11 @@ FIELDS = {"nonce", "screen", "controls", "traces", "carrier_readings"}
 
 
 def freeze(packet, request, *, bath=BATH):
+    return _prepare(packet, request, bath=bath)[0]
+
+
+def _prepare(packet, request, *, bath):
+    """Prepare the public record and a scorer valid only in this invocation."""
     check(isinstance(request, dict) and set(request) == FIELDS, "unexpected data before forecast", HOLD)
     plan = history.schedule(bath, request["nonce"])
     data = request["screen"]
@@ -38,19 +45,20 @@ def freeze(packet, request, *, bath=BATH):
         physical_use=DomainError("no measured load or independent release", power.LOAD + " " + stack.NOGO).detail,
     )
     if data is None:
-        return dict(out, stop=DomainError("missing two-history screen", endpoint.FIX).detail)
-    phase = endpoint.assess(packet, plan, STRESS, data)
+        return dict(out, stop=DomainError("missing two-history screen", endpoint.FIX).detail), None
+    assessment = endpoint._assess(packet, plan, STRESS, data)
+    phase, histories = assessment
     check(phase["origin"] == "synthetic", "this rehearsal accepts synthetic data only", HOLD)
     out["phase"] = phase
     if phase["single_liquid"] == "rejected":
-        return dict(out, stop=DomainError("persistent competing phase", history.ASSAY).detail)
+        return dict(out, stop=DomainError("persistent competing phase", history.ASSAY).detail), None
     if phase["heat_cancellation"] != "conditional" or phase["single_liquid"] != "no_detection_within_limits":
-        return dict(out, stop=DomainError("inconclusive phase or mass closure", endpoint.FIX).detail)
+        return dict(out, stop=DomainError("inconclusive phase or mass closure", endpoint.FIX).detail), None
     if any(request[k] is None for k in ("traces", "controls", "carrier_readings")):
-        return dict(out, stop=DomainError("missing vertex or split weighing", trace.TRACE + " " + SPLIT).detail)
+        return dict(out, stop=DomainError("missing vertex or split weighing", trace.TRACE + " " + SPLIT).detail), None
 
     controls = request["traces"]
-    result = endpoint.from_traces(packet, plan, STRESS, data, request["controls"], controls)
+    result = endpoint._from_traces(packet, plan, STRESS, data, request["controls"], controls, assessment)
     total = F(packet["inventory"]["total_carrier_g"])
     positions = heat.weighed_targets(request["carrier_readings"], total)
     nominal = heat.issued(packet)
@@ -102,22 +110,31 @@ def freeze(packet, request, *, bath=BATH):
         vertices_J_g=[trace.strings(intervals[p]) for p in heat.VERTICES],
         q_J_g=trace.strings([min(limits), max(limits)]),
     )
-    return dict(
+    frozen = dict(
         out,
         forecast=forecast,
         commitment=history.digest(forecast),
         decision_to_test=report(scope="synthetic only", next="independent issued split", rate="sealed"),
     )
+    return frozen, partial(_score, packet, plan["private"], histories, frozen)
 
 
 def compare(packet, request, commitment, release, *, bath=BATH):
-    frozen = freeze(packet, request, bath=bath)
+    _, score = _prepare(packet, request, bath=bath)
+    check(score is not None, "unavailable or changed forecast", HOLD)
+    return score(request, commitment, release)
+
+
+def _score(packet, proto, prior, frozen, request, commitment, release):
+    f = frozen["forecast"]
     check(
-        frozen["forecast"] is not None and commitment == frozen["commitment"],
+        isinstance(commitment, str) and commitment.isascii()
+        and compare_digest(commitment, frozen["commitment"])
+        and compare_digest(commitment, history.digest(f))
+        and compare_digest(history.digest(request), f["inputs_sha256"]),
         "unavailable or changed forecast",
         HOLD,
     )
-    f = frozen["forecast"]
     check(
         isinstance(release, dict)
         and set(release) == {"trace", "initial", "history", "origin"}
@@ -144,7 +161,7 @@ def compare(packet, request, commitment, release, *, bath=BATH):
         "unmatched release identities or conditions",
         HOLD,
     )
-    proto = history.schedule(bath, request["nonce"])["private"]
+    bath = proto["bath_K"]
     label = {"arm": "issued", "history": "warm_to_cold", "control": "unseeded"}
     measured = history.timeline(row, label, proto)
     check(
@@ -155,7 +172,7 @@ def compare(packet, request, commitment, release, *, bath=BATH):
     endpoint.terminal_check(measured, entry)
     endpoint.check_terminal_join(uid, integrated, release["initial"], measured["endpoint"])
     fields = history.WIDTH.keys() - {"heat_J_g"}
-    prior = history.analyze(history.schedule(bath, request["nonce"]), request["screen"]["history"])
+    # The comparison uses exactly the timelines that produced the checked forecast.
     observations = [measured["endpoint"], *(prior["timelines"][r["unit"]]["endpoint"] for r in screen)]
     history.check_span(
         [{k: tuple(map(F, v[k])) for k in fields} for v in observations],

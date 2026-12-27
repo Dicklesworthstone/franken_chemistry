@@ -5,6 +5,8 @@ import subprocess
 import sys
 import unittest
 from fractions import Fraction
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
 
@@ -73,14 +75,91 @@ class TestInventory(unittest.TestCase):
             ):
                 route.inventory()
 
+    def test_ambiguous_reports_cannot_hide_a_changed_field(self):
+        source = (route.trial.HERE / "clearing_recipes.json").read_bytes()
+        dup = source.replace(b'"ok": true', b'"ok": false, "ok": true', 1)
+        self.assertNotEqual(source, dup)
+        for raw in (dup, b"[", b"[" * 2048):
+            with (
+                patch.object(Path, "read_bytes", return_value=raw),
+                patch.object(route.trial, "issue") as run,
+                self.assertRaisesRegex(DomainError, "invalid recipe report JSON"),
+            ):
+                route.inventory(live=True)
+            run.assert_not_called()
+
     def test_document_substitution(self):
         original = Path.read_bytes
 
         def altered(path):
             return original(path) + (b" " if path.name == "clearing_mix.toml" else b"")
 
-        with patch.object(Path, "read_bytes", altered), self.assertRaisesRegex(DomainError, "archived command"):
-            route.inventory()
+        with patch.object(Path, "read_bytes", altered), patch.object(route.trial, "issue") as run:
+            for live in (False, True):
+                with self.subTest(live=live), self.assertRaisesRegex(DomainError, "archived command"):
+                    route.inventory(live=live)
+            run.assert_not_called()
+
+    def test_fresh_reissue_verifies_documents_first(self):
+        trial = route.trial
+        offline = route.inventory()
+        self.assertNotIn("reissue", offline)
+        records = json.loads((trial.HERE / "clearing_recipes.json").read_bytes())
+        with (
+            patch.object(trial, "issue", return_value=records) as run,
+            patch.object(trial, "_document_hash", wraps=trial._document_hash) as digest,
+        ):
+            verified = route.inventory(live=True)
+            self.assertEqual(digest.call_count, 2)
+            run.assert_called_once_with([trial.recipe(route.COMMAND_MG, mix) for mix in (False, True)])
+            proof = verified.pop("reissue")
+            self.assertEqual(proof["wasm_sha256"], trial.ENGINE)
+            self.assertEqual(proof["matched_reports"], 2)
+            self.assertEqual(verified, offline)
+            records[1]["candidate_design_id"] = records[0]["candidate_design_id"]
+            with self.assertRaisesRegex(DomainError, "reissued recipe reports differ"):
+                route.inventory(live=True)
+            run.reset_mock()
+            with self.assertRaisesRegex(DomainError, "command differs"):
+                trial.issued(dict(route.COMMAND_MG, B_carrier=11359), live=True)
+            with patch.object(Path, "read_bytes", return_value=b"[]"), self.assertRaisesRegex(DomainError, "reports"):
+                route.inventory(live=True)
+            run.assert_not_called()
+
+    def test_archive_lookup_is_local_and_byte_exact(self):
+        trial = route.trial
+        with patch.object(trial, "WEB", Path(__file__)), self.assertRaisesRegex(DomainError, "missing or changed"):
+            trial._archived_engine()
+        with patch.object(Path, "is_file", return_value=True):
+            for bad in (b"wrong", b"", b"x" * 1261819):
+                with (
+                    self.subTest(size=len(bad)),
+                    patch.object(Path, "open", side_effect=lambda *args: BytesIO(bad)),
+                    self.assertRaisesRegex(DomainError, "missing or changed"),
+                ):
+                    trial._archived_engine()
+            with patch.object(Path, "open", side_effect=OSError), self.assertRaisesRegex(DomainError, "missing"):
+                trial._archived_engine()
+            source = b"snapshot"
+            digest = sha256(source).hexdigest()
+            for good in (digest[:8] + ".wasm", "engine.wasm"):
+                seen = []
+
+                def read(path, mode):
+                    self.assertEqual(mode, "rb")
+                    seen.append(path.name)
+                    return BytesIO(source if path.name == good else source + b"!")
+
+                with patch.object(trial, "ENGINE", digest), patch.object(Path, "open", read):
+                    self.assertEqual(trial._archived_engine(), source)
+                    self.assertEqual(seen[0], digest[:8] + ".wasm")
+                    self.assertEqual(seen[-1], good)
+
+    def test_bridge_failure_is_a_refusal(self):
+        with patch.object(route.trial, "_archived_engine", return_value=b"snapshot"):
+            for error in (FileNotFoundError(), subprocess.TimeoutExpired("bun", 30)):
+                with patch.object(subprocess, "run", side_effect=error), self.assertRaisesRegex(DomainError, "reissue"):
+                    route.trial.issue([])
 
     def test_cli(self):
         def run(*args):
@@ -93,7 +172,8 @@ class TestInventory(unittest.TestCase):
         self.assertEqual(json.loads(first.stdout), route.inventory())
         self.assertEqual(json.loads(run("1/2", "1/4").stdout)["hypothetical"]["custom"]
                          ["carrier_fraction"]["isolated"], "1/4")
-        for args in [("2", "1"), ("1/0", "0"), ("1",)]:
+        for args in [("2", "1"), ("1/0", "0"), ("1",), ("--live-wasm", "0"),
+                     ("--live-wasm", "--live-wasm", "0"), ("0", "--live-wasm")]:
             bad = run(*args)
             self.assertEqual(bad.returncode, 2)
             r = json.loads(bad.stdout)

@@ -841,6 +841,55 @@ class PulseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "50000 kinetic evaluations"):
             run(50, prepared)
 
+    def test_hold_search_integrates_each_shared_ramp_once_and_keeps_histories_separate(self):
+        # The reference is in a two-interval prefix. Include the two measured
+        # mass draws as well as the command, and the pooled layout as a control.
+        study = pulse_study()
+        study["plates_s_K_K"] = [[0, 298., 298.], [1, 302., 297.], [3, 312., 290.],
+                                  [5, 312., 290.], [7, 298., 298.]]
+        study["track_from_knot"] = 1
+        study["age_s"] = 4.
+        for layer in study["layers"]:
+            layer["cells"] = 1
+        criteria = dict(self.criteria, interrupt_knot=3)
+        record, sample = pulse_batches(study)
+        calls = []
+
+        def counted(rhs, interval, *args, **kwargs):
+            if kwargs.get("dense_output"):
+                calls.append(tuple(interval))
+            return solve_ivp(rhs, interval, *args, **kwargs)
+
+        with patch.dict(simulate.__globals__, solve_ivp=counted):
+            out = simulate(study, record, sample=sample["sample"], pulse=criteria, hold_ends_s=[5, 6])
+        for interval in ((0, 1), (1, 3), (3, 5), (3, 6), (5, 7), (6, 8)):
+            self.assertEqual(calls.count(interval), 6, interval)
+        first, second = out["candidates"]
+        for candidate in (first, second):
+            single = simulate(candidate["protocol"], record, sample=sample["sample"], pulse=criteria)
+            self.assertEqual(json.dumps(single), json.dumps(candidate))
+        original = deepcopy(second)
+        first["draws"]["row--2"]["layered"]["knots"][0]["temperature_K"][0] = -1.
+        first["command"]["pooled_control"]["cases"][0]["layers"]["body"]["events_by_cell"][0].clear()
+        self.assertEqual(second, original)
+
+    def test_shared_ramp_carries_forward_kinetic_budget(self):
+        v = dict(binary(), age_s=0)
+        rates = np.array([[0.], [0.], [log(.1)], [0.]])
+        schedule = np.array(v["plates_s_K_K"]).T
+        saved = {}
+
+        def run():
+            return api["solve"](v, dict(a=50, b=50), False, rates, schedule, _ramp=(1, saved, "batch"))
+
+        first = run()
+        self.assertEqual(run(), first)
+        state, calls, *history = saved["batch"]
+        self.assertGreater(calls, 0)
+        saved["batch"] = (state, 50_000, *history)
+        with self.assertRaisesRegex(ValueError, "50000 kinetic evaluations"):
+            run()
+
     def test_hold_search_matches_every_standalone_program(self):
         ends = [150, 180, 200]
         v = pulse_study()
@@ -968,6 +1017,46 @@ class PulseTests(unittest.TestCase):
             self.assertEqual(error["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
             self.assertFalse(error["admitted"] or error["grants"])
             self.assertNotIn("command", error)
+
+    def test_parallel_search_matches_serial_cells_and_refusals(self):
+        # This short search exercises both the worker and the parent. The
+        # serialized public result, including both cell histories, must agree.
+        v = pulse_study()
+        v["plates_s_K_K"] = [[0, 298., 298.], [1, 312., 290.], [3, 312., 290.], [6, 298., 298.]]
+        v["age_s"] = 1.
+        for layer in v["layers"]:
+            layer["cells"] = 1
+        args = ("--pulse", str(HERE/"pulse.json"), "--pulse-cells", "--refine-by", "2", "--hold-ends-s", "3", "4")
+        expected = simulate(v, pulse=self.criteria, pulse_cells=True, refine_by=2, hold_ends_s=[3., 4.])
+        for mode in ((), ("--serial",)):
+            code, result = invoke_cli(self, json.dumps(v), "/dev/stdin", *args, *mode)
+            self.assertEqual(code, 0, result.get("reason"))
+            self.assertEqual(json.dumps(result), json.dumps(expected))
+        v["area_m2"] = 0
+        code, refused = invoke_cli(self, json.dumps(v), "/dev/stdin", *args)
+        self.assertEqual(code, 2)
+        self.assertIn("positive area", refused["reason"])
+        self.assertEqual(refused["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+        self.assertFalse(refused["admitted"] or refused["grants"])
+        self.assertNotIn("candidates", refused)
+
+    def test_one_plate_program_matches_serial_across_all_four_grids(self):
+        v = pulse_study()
+        v["plates_s_K_K"] = [[0, 298., 298.], [1, 316., 292.], [3, 316., 292.], [6, 298., 298.]]
+        v["age_s"] = 1.
+        for layer in v["layers"]:
+            layer["cells"] = 1
+        args = ("--pulse", str(HERE/"pulse.json"), "--pulse-cells", "--refine-by", "2,3,4")
+        expected = simulate(v, pulse=self.criteria, pulse_cells=True, refine_by=[2, 3, 4])
+        for mode in ((), ("--serial",)):
+            code, result = invoke_cli(self, json.dumps(v), "/dev/stdin", *args, *mode)
+            self.assertEqual(code, 0, result.get("reason"))
+            self.assertEqual(json.dumps(result), json.dumps(expected))
+        # Column failures must still be reported in the ordinary serial order.
+        v["area_m2"] = 0
+        refusal = invoke_cli(self, json.dumps(v), "/dev/stdin", *args)
+        self.assertEqual(refusal[0], 2)
+        self.assertEqual(refusal, invoke_cli(self, json.dumps(v), "/dev/stdin", *args, "--serial"))
 
     def test_multi_grid_preflight_charges_every_refinement_before_solving(self):
         v = pulse_study()

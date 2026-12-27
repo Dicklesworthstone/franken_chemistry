@@ -2,8 +2,22 @@
 """Pre-registered structure-to-transfer model and scorer for fc-bd-001-ib43d.
 
 Tests whether liquid transfer distinguishes o-, m-, and p-terphenyl connectivity
-at matched molality (and infinite dilution) in common solvent pairs, prioritizing
+at the two registered molalities in common solvent pairs, prioritizing
 1,4-dioxane relative to benzene.
+
+Run from the project root with the two pinned DDBST inputs in quarantine/.
+With no arguments, write the forecast to stdout. --summary prints a short digest.
+Score a previously saved forecast and a separate panel with
+
+    python3 -IB docs/delivery/BD-554/terphenyl_connectivity.py score FORECAST.json PANEL.json
+
+Use --example to print a synthetic panel. A dash in place of PANEL.json reads stdin.
+For dH_tr_kJ_mol give the integral solution heats from the same solid in both solvents.
+For dG_tr_molefrac_kJ_mol or dG_tr_molality_kJ_mol give one transfer per isomer from
+benzene to the target. Use direct_liquid_transfer for a transfer without a crystal.
+Use quoted decimals or integers. Supply simultaneous expanded half-widths, which
+add across subtractions. External panels require separate custody and rights review.
+The calculator reports a conditional comparison, never a validation.
 
 Strict scientific discipline:
 - All predictions are computed from locked group tables (Original & Dortmund UNIFAC)
@@ -18,21 +32,24 @@ Strict scientific discipline:
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from fractions import Fraction
 from hashlib import sha256
 from html import unescape
+from itertools import combinations
 import json
 import math
 from pathlib import Path
 import re
 import sys
 from typing import Any
+from unicodedata import normalize
+from urllib.parse import unquote
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from thermal_activity import _DortmundGroups, _partial_excess_heat, check_binary_tangent, liquid_properties
+from thermal_activity import _DortmundGroups, check_binary_tangent, liquid_properties
 from mixing import Mixture
-from thermal_estimates import R, check, report
+from thermal_estimates import DomainError, R, check, report
 
 UNIFAC_ALLOWED_SHA256 = {
     "3c876c0e64f614adee34e3bfac72abbb86bf2151dd404ef9d70d99958cc3e9ad",
@@ -386,7 +403,7 @@ def transfer_properties(
     For Dortmund/Original UNIFAC at matched molality:
       Delta_H_tr = h^E_integral(solvent) - h^E_integral(ref_solvent)
       Delta_G_tr_molality = RT * [ln(gamma_x(solvent)) - ln(gamma_x(ref_solvent))
-                                  + ln(M_ref / M_solv * (1 + b*M_solv/1000) / (1 + b*M_ref/1000))]
+                                  + ln(M_solv / M_ref * (1 + b*M_ref/1000) / (1 + b*M_solv/1000))]
       Delta_G_tr_molefrac = RT * [ln(gamma_x(solvent)) - ln(gamma_x(ref_solvent))]
     """
     def eval_one(solv_key: str, model_key: str, params: dict[str, Any], scaled: bool) -> tuple[float, float, float]:
@@ -541,7 +558,207 @@ def canonical_hash(obj: dict[str, Any]) -> str:
     return sha256(payload).hexdigest()
 
 
+# 2026-12-24, fc-bd-001-ib43d. Changing the model requires a new forecast, never a new
+# digest supplied by the scorer's caller. Only the two positive molalities were frozen.
+FORECAST_SHA256 = "dd14e015ff55d1537dc7f5f6bbc731f228b36c9d8a675377d7ec5d88686c108f"
+EXPOSED_DOI = "10.1016/j.jct.2009.06.001"
+PROPERTIES = ("dH_tr_kJ_mol", "dG_tr_molefrac_kJ_mol", "dG_tr_molality_kJ_mol")
+
+
+def example_panel() -> dict:
+    """Arithmetic control with transfers of 0.6, 0.1 and 0 kJ/mol. No experimental data."""
+    rows = []
+    for iso, heat, reference in zip(ISOMERS, ("10.6", "-2.9", "4"), (10, -3, 4), strict=True):
+        for solvent, value in (("1,4-dioxane", heat), ("benzene", reference)):
+            rows.append(dict(isomer=iso, solvent=solvent, temperature_K="298.150",
+                             molality_mol_kg="0.010", pressure_Pa=101325, initial_form="solid A",
+                             value=value, expanded_uncertainty="0.001", replicates=3))
+    return dict(source="synthetic", primary_reference="Arithmetic example", rights_reference="authored",
+                custody_reference="synthetic only", uncertainty_basis="simultaneous outer half-widths",
+                unit="kJ/mol", observable="dH_tr_kJ_mol", solvent="1,4-dioxane", reference_solvent="benzene",
+                molality_mol_kg="0.01", measurements=rows)
+
+
+def _read_panel_file(path: Path) -> dict:
+    def unique(items):
+        result = dict(items)
+        check(len(result) == len(items), "duplicate field in terphenyl input")
+        return result
+
+    if path == Path("-"):
+        raw = sys.stdin.buffer.read(1_048_577)
+    else:
+        with path.open("rb") as source:
+            raw = source.read(1_048_577)
+    check(len(raw) <= 1_048_576, "oversized terphenyl input", "Give one forecast or one matched panel.")
+    doc = json.loads(raw.decode("utf-8"), object_pairs_hook=unique)
+    check(type(doc) is dict, "expected a single JSON object")
+    return doc
+
+
+def _decimal(value: Any) -> Fraction:
+    check(type(value) in (str, int) and re.fullmatch(r"[+-]?[0-9]{1,18}(?:\.[0-9]{1,18})?", str(value)),
+          "invalid measurement", "Use an integer or a quoted decimal with at most 18 places, without units.")
+    return Fraction(value)
+
+
+def _label(value: str) -> str:
+    """Canonicalize reserved labels only. Actual form identifiers must still match verbatim."""
+    return " ".join(normalize("NFKC", value).casefold().split())
+
+
+def _named(value: Any) -> bool:
+    return (isinstance(value, str) and 0 < len(value) <= 512 and value == value.strip() and value.isprintable()
+            and _label(value) not in ("?", "-", "unknown", "unspecified", "unidentified", "none", "n/a",
+                                     "not available", "not recorded", "not reported", "not supplied"))
+
+
+def _transfers(panel: dict, target: dict) -> dict[str, tuple[Fraction, Fraction]]:
+    """One transfer per isomer. For calorimetry subtract benzene before comparing isomers."""
+    heat = panel["observable"] == "dH_tr_kJ_mol"
+    rows = panel["measurements"]
+    check(type(rows) is list and 2 <= len(rows) <= 6, "expected one panel of two or three isomers")
+    by_isomer = {}
+    for row in rows:
+        fields = {"isomer", "solvent", "molality_mol_kg", "temperature_K", "pressure_Pa", "initial_form",
+                  "value", "expanded_uncertainty", "replicates"}
+        check(type(row) is dict and row.keys() == fields and row["isomer"] in ISOMERS,
+              "unknown isomer or incomplete measurement", "Report the state, form, replicates and simultaneous uncertainty.")
+        check(_decimal(row["temperature_K"]) == Fraction(str(target["temperature_K"]))
+              and _decimal(row["molality_mol_kg"]) == Fraction(str(target["molality_mol_kg"]))
+              and _decimal(row["pressure_Pa"]) == 101325, "measurement outside the frozen transfer state",
+              "Match molality, 298.15 K and 101325 Pa. No interpolation or infinite-dilution limit was frozen.")
+        solvent, form = row["solvent"], row["initial_form"]
+        check(solvent == target["solvent"] or (heat and solvent == target["reference_solvent"]),
+              "wrong solvent or direction", "Give both solution heats or one free energy from benzene to the solvent.")
+        check(_named(form) and (not heat or _label(form) != "direct_liquid_transfer"),
+              "missing crystal form", "Name the initial solid, or use direct_liquid_transfer for a direct free energy.")
+        value, width = _decimal(row["value"]), _decimal(row["expanded_uncertainty"])
+        check(width > 0 and type(row["replicates"]) is int and row["replicates"] >= 2,
+              "missing uncertainty or replication", "Give a positive expanded half-width and the replicate count.")
+        pair = by_isomer.setdefault(row["isomer"], {})
+        check(solvent not in pair, "duplicate isomer and solvent", "Combine replicates before supplying one result.")
+        pair[solvent] = value, width, form
+
+    check(len(by_isomer) >= 2, "need at least two distinct isomers")
+    transfers = {}
+    for isomer, pair in by_isomer.items():
+        check(len(pair) == (2 if heat else 1), "incomplete transfer for "+isomer,
+              "Measure the same isomer and initial form in both solvents at the matched state.")
+        value, width, form = pair[target["solvent"]]
+        if heat:
+            ref, uncertainty, other_form = pair[target["reference_solvent"]]
+            check(form == other_form, "unmatched initial solids for "+isomer,
+                  "Repeat the two solution heats from the same solid form.")
+            value -= ref
+            width += uncertainty
+        transfers[isomer] = value, width
+    return transfers
+
+
+def _contrasts(transfers: dict, predictions: dict[str, Fraction]) -> dict:
+    """Score all available pairs. The three differences share specimens and are not independent trials."""
+    rows = []
+    error = null_error = Fraction(0)
+    for a, b in combinations(ISOMERS, 2):
+        if a not in transfers or b not in transfers:
+            continue
+        name = f"{a[0]}_minus_{b[0]}"
+        predicted = predictions[name]
+        measured = transfers[a][0] - transfers[b][0]
+        radius = transfers[a][1] + transfers[b][1]  # simultaneous outer bounds, no independence assumption
+        residual = predicted - measured
+        error += abs(residual)
+        null_error += abs(measured)
+        rows.append(dict(pair=name, observed=str(measured), expanded_half_width=str(radius),
+                         forecast=str(predicted), forecast_minus_observed=str(residual),
+                         sign_correct=predicted*measured > 0, within_band=abs(residual) <= radius,
+                         opposite_outside_zero=predicted*measured < 0 and abs(measured) > radius))
+
+    n = len(rows)
+    hits = sum(r["sign_correct"] for r in rows)
+    opposite = any(r["opposite_outside_zero"] for r in rows)
+    tolerance = error/n <= Fraction(1, 2) or all(r["within_band"] for r in rows)
+    return dict(contrasts=rows, correct_signs=hits, mae=str(error/n), equal_count_mae=str(null_error/n),
+                opposite_outside_zero=opposite, meets_numeric_rule=(
+                    3*hits >= 2*n and error < null_error and tolerance and not opposite))
+
+
+def _check_prior_exposure(reference: str) -> None:
+    # A paper reference can wrap mid-DOI, including URL-encoded spaces.
+    citation = "".join(_label(unquote(reference)).split())
+    check(EXPOSED_DOI.split("/", 1)[1] not in citation
+          and not all(term in citation for term in ("sugiura", "ogawa", "2009")),
+          "previously exposed Sugiura and Ogawa record", "Use an independently held measurement.")
+
+
+def _check_provenance(panel: dict) -> None:
+    fields = {"source", "primary_reference", "rights_reference", "custody_reference", "uncertainty_basis",
+              "unit", "observable", "solvent", "reference_solvent", "molality_mol_kg", "measurements"}
+    check(panel.keys() == fields and panel["source"] in ("external", "synthetic")
+          and all(_named(panel[k]) for k in ("primary_reference", "rights_reference", "custody_reference",
+                                            "uncertainty_basis")), "incomplete panel provenance",
+          "Identify the primary source, rights, custody and simultaneous expanded uncertainty basis.")
+    _check_prior_exposure(panel["primary_reference"])
+    if panel["source"] == "external":
+        check(_label(panel["primary_reference"]) != "arithmetic example"
+              and _label(panel["custody_reference"]) not in ("synthetic", "synthetic only"),
+              "synthetic record declared external",
+              "Keep examples synthetic. Identify the independent source and custodian for an external panel.")
+
+
+def score_panel(forecast_path: Path, panel_path: Path) -> dict:
+    """Check the pre-reveal packet before opening the separate measurement panel."""
+    check(forecast_path != Path("-"), "missing forecast file", "Only the measurement panel may use stdin.")
+    packet = _read_panel_file(forecast_path)
+    claimed = packet.pop("forecast_sha256", None)
+    check(claimed == FORECAST_SHA256 and canonical_hash(packet) == FORECAST_SHA256,
+          "not the December 24 terphenyl forecast", "Supply the unchanged forecast from fc-bd-001-ib43d.")
+    panel = _read_panel_file(panel_path)
+    _check_provenance(panel)
+    check(panel["unit"] == "kJ/mol" and panel["observable"] in PROPERTIES, "unknown unit or transfer convention",
+          "Use integral solution heats or direct transfer free energies in the frozen reference convention.")
+    b = _decimal(panel["molality_mol_kg"])
+    target = next((r for r in packet["predictions"] if r["solvent"] == panel["solvent"]
+                   and r["reference_solvent"] == panel["reference_solvent"]
+                   and Fraction(str(r["molality_mol_kg"])) == b), None)
+    check(target is not None, "solvent pair or molality not in forecast",
+          "Use a registered transfer from benzene at 0.001 or 0.01 mol/kg.")
+    observable = panel["observable"]
+    predictions = {}
+    for name, arms in target["isomer_contrasts"].items():
+        check(all(arms[k][observable] == 0 for k in ("ideal", "original_unifac", "dortmund_unifac")),
+              "nonzero equal-count comparator")
+        predictions[name] = Fraction(str(arms["dortmund_sasa_3d"][observable]))
+    transfers = _transfers(panel, target)
+    return report(forecast_sha256=claimed, panel_sha256=canonical_hash(panel), source=panel["source"],
+                  unit=panel["unit"], observable=panel["observable"], solvent=target["solvent"],
+                  reference_solvent=target["reference_solvent"], molality_mol_kg=str(b),
+                  temperature_K=str(target["temperature_K"]), pressure_Pa=101325,
+                  **_contrasts(transfers, predictions),
+                  scope="One matched panel only. Contrasts share isomers. Numerical agreement grants no authority. "
+                        "Source independence, rights, coverage and custody require separate verification.")
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] in (["-h"], ["--help"], ["score", "--help"]):
+        print(__doc__)
+        sys.exit(0)
+    if sys.argv[1:] == ["--example"]:
+        print(json.dumps(example_panel(), indent=2))
+        sys.exit(0)
+    if sys.argv[1:2] == ["score"]:
+        try:
+            check(len(sys.argv) == 4, "expected a forecast and a measurement panel",
+                  "Use terphenyl_connectivity.py score FORECAST.json PANEL.json")
+            result = score_panel(Path(sys.argv[2]), Path(sys.argv[3]))
+        except DomainError as exc:
+            result = exc.detail
+        except (OSError, ValueError, RecursionError):
+            result = DomainError("unreadable transfer input", "Supply two readable UTF-8 JSON objects.").detail
+        print(json.dumps(result, sort_keys=True, indent=2, allow_nan=False))
+        sys.exit(2 if "refusal" in result else 0)
+
     pkt = pre_register_forecast()
     digest = canonical_hash(pkt)
     if "--summary" in sys.argv[1:]:

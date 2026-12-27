@@ -238,18 +238,39 @@ def heat_floor(grid, liquid, solid):
     return min(floors)
 
 
+def shared_ladder(liquid, solid, count):
+    """Recognize the same excitation spectrum up to a fixed energy and multiplicity factor."""
+    if len(liquid) != len(solid):
+        return None
+    gap = liquid[0][0]-solid[0][0]
+    ratio = Fraction(liquid[0][1], solid[0][1])
+    for (hl, nl, _), (hs, ns, _) in zip(liquid, solid, strict=True):
+        if hl-hs != gap or nl*ratio.denominator != ns*ratio.numerator:
+            return None
+    # At this pressure Z_l/Z_s = ratio * exp(-gap/RT). The shared factor
+    # cancels before any independent temperature or state-sum bounds.
+    with localcontext() as ctx:
+        ctx.prec = max(54, len(str(ratio.denominator))+24, len(str(ratio.numerator))+24)
+        entropy = tuple(CELL_R*log_bound(ratio, side)/count for side in (False, True))
+    return gap/count, entropy
+
+
 class CellDrive:
     """Evaluate (G_liquid - G_solid)/T from both partition sums at the requested T."""
 
-    def __init__(self, grid, liquid, solid, side, floor, delta=0):
+    def __init__(self, grid, liquid, solid, side, floor, delta=0, entropy=None):
         self.grid, self.liquid, self.solid = grid, liquid, solid
         self.side, self.min_heat, self.delta = side, floor, delta
+        self.entropy = entropy  # With a common ladder, min_heat is the exact fusion enthalpy.
 
     def at(self, t):
+        if self.entropy is not None:
+            return self.min_heat/t-self.entropy
         return (self.liquid(t).gibbs[self.side]-self.solid(t).gibbs[1-self.side]+self.delta)/t
 
     def shifted(self, delta):
-        return CellDrive(self.grid, self.liquid, self.solid, self.side, self.min_heat+delta, self.delta+delta)
+        return CellDrive(self.grid, self.liquid, self.solid, self.side, self.min_heat+delta,
+                         self.delta+delta, self.entropy)
 
     def crossing(self, shift):
         a, b = self.grid[0], self.grid[-1]
@@ -258,6 +279,8 @@ class CellDrive:
             return a
         check(self.at(b)+shift <= 0, "liquid stability at the upper endpoint is unresolved",
               "Extend phase calculations to higher temperature or tighten energy bounds.")
+        if self.entropy is not None:
+            return self.min_heat/(self.entropy-shift)
         low, high = fusion_heat(self.liquid, self.solid, a, b)
         if low == high:  # constant enthalpy, affine drive in 1/T
             return 1/(1/a-start/(low+self.delta))
@@ -294,8 +317,15 @@ def prepare(smiles, pressure_Pa, grid_K, liquid, crystals, *, keep_forms=False, 
         fluid = cell_phase(liquid_levels, count, zero)
         for name, levels in spectra.items():
             solid = cell_phase(levels, count, zero)
-            floor = heat_floor(grid, fluid, solid)
-            drives[name] = tuple(CellDrive(grid, fluid, solid, side, floor) for side in (0, 1))
+            shared = shared_ladder(liquid_levels, levels, count)
+            if shared is None:
+                floor, entropy = heat_floor(grid, fluid, solid), (None, None)
+            else:
+                floor, entropy = shared
+                check(floor > 0, "ordinary positive fusion enthalpy is unresolved",
+                      "Check the energy offset between the two phase spectra.")
+            drives[name] = tuple(CellDrive(grid, fluid, solid, side, floor, entropy=entropy[side])
+                                 for side in (0, 1))
         return grid, drives, dict(smiles=smiles, pressure_Pa=pressure_Pa, **extra,
                                   inputs="finite isothermal-isobaric cell spectra, bulk convergence untested")
     g, lo, hi = phase(liquid, len(grid))
@@ -356,9 +386,14 @@ def pure_result(grid, drives, provenance, *, minimum_K=None):
         for name in candidates:
             d = drives[name][0]
             last = roots[name][1]
-            low, high = fusion_heat(d.liquid, d.solid, first, last)
-            heat = max(low, d.min_heat), high
+            if d.entropy is not None:
+                heat = d.min_heat, d.min_heat
+            else:
+                low, high = fusion_heat(d.liquid, d.solid, first, last)
+                heat = max(low, d.min_heat), high
             heats.append(heat)
+            # The fixed-pressure factorization need not survive a change of
+            # pressure. Keep all original volume moments, even for a shared ladder.
             vl = volume_bounds(d.liquid, first, last)
             vs = volume_bounds(d.solid, first, last)
             dv = vl[0]-vs[1], vl[1]-vs[0]

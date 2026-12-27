@@ -13,7 +13,7 @@ from fractions import Fraction
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import thermal
-from pressure_transfer import branch_inputs, fold, score_intervals, shift_floor
+from pressure_transfer import branch_inputs, fold, score_intervals, series_drift, shift_floor
 from thermal_estimates import DomainError
 
 
@@ -59,11 +59,43 @@ class PressureBranches(unittest.TestCase):
             self.assertEqual([i for i, _ in queries], [2, 3])
             inputs = pure if mode == "measured" else changed_pure
             self.assertEqual(queries, list(branch_inputs(changed, inputs, mode, (100_000,))))
+            unused = pure[2] if mode == "linear" else pure[1]
+            self.assertEqual(queries, list(branch_inputs(changed, inputs+[unused], mode, (100_000,))))
             for i, args in queries:
                 self.assertEqual(args["observations"], rows[:1])
                 self.assertEqual(args["target"].keys(), {"pair", "x_first", "pressure_Pa"})
                 upper = 20_000_000 if mode == "linear" else rows[i]["pressure_Pa"]
                 self.assertEqual({r["pressure_Pa"] for r in args["pure"]}, {100_000, upper})
+
+    def test_mask_uses_the_physical_pair_in_both_orders(self):
+        rows = [reading("AB", .4, 100_000, 300), reading("BA", .6, 20_000_000, 301),
+                reading("AB", .4, 40_000_000, 304), reading("BA", .3, 60_000_000, 316),
+                reading("AC", .4, 40_000_000, 310)]
+        masked = fold(rows, ("A", "B"))
+        self.assertEqual(masked[0], [rows[0], rows[1], rows[4]])
+        self.assertEqual(set(masked[1]), {2, 3})
+        altered = [dict(r, temperature_K=[0, 0], last_solid="B") if i in (2, 3) else r
+                   for i, r in enumerate(rows)]
+        self.assertEqual(fold(altered, ("B", "A")), masked)
+
+    def test_all_repeated_reference_bands_reach_the_solver(self):
+        rows = [reading("AB", .4, 100_000, 300), reading("BA", .6, 100_000, 299),
+                reading("AB", .4000000000000001, 100_000, 280), reading("AB", .4, 40_000_000, 310)]
+        pure = [anchor(k, p, 320) for k in "AB" for p in (100_000, 20_000_000)]
+        for ordered in (rows, list(reversed(rows))):
+            (_, inputs), = branch_inputs(ordered, pure, "linear", (100_000,))
+            self.assertCountEqual(inputs["observations"], rows[:2])
+            with self.assertRaisesRegex(DomainError, "inconsistent repeated"):
+                thermal.estimate(dict(operation="pressure_branches", inputs=inputs))
+        for pressures in ((), (100_000, 100_000), (40_000_000,)):
+            with self.assertRaisesRegex(DomainError, "invalid reference"):
+                list(branch_inputs(rows, pure, "linear", pressures))
+        with self.assertRaisesRegex(DomainError, "invalid pure pressure mode"):
+            list(branch_inputs(rows, pure, "unknown", (100_000,)))
+        with self.assertRaisesRegex(DomainError, "repeated pure"):
+            list(branch_inputs(rows, pure + [anchor("A", 100_000, 301)], "linear", (100_000,)))
+        with self.assertRaisesRegex(DomainError, "missing calibration"):
+            list(branch_inputs(rows, pure[:-1], "linear", (100_000,)))
 
     def test_scores_use_the_attainable_union_and_preserve_refusals(self):
         rows = [reading("AB", .4, 1, t) for t in (302, 305, 310)]
@@ -212,6 +244,22 @@ def drift(rows, pure):
 
 
 class PressureDrift(unittest.TestCase):
+    def test_drift_witness_names_the_binding_replicates(self):
+        rows = [reading("AB", .4, 1_000_000, 270), reading("BA", .6, 1_000_000, 270, 10),
+                reading("AB", .4, 2_000_000, 279), reading("BA", .6, 2_000_000, 279, 10)]
+        locations = [[1, i] for i in range(1, 5)]
+        pure = [anchor(name, p, value) for name, value in [("A", 300), ("B", 200)]
+                for p in [1_000_000, 2_000_000, 3_000_000]]
+        for step in [1, -1]:
+            result = series_drift(rows[::step], pure, locations[::step])
+            conflict, = result["conflicts"]
+            self.assertEqual(conflict["row"], [1, 3])
+            self.assertEqual(conflict["limiting_rows"], {"A": [1, 1], "B": None})
+            lo, hi = conflict["minimum_log_rate_per_MPa"]
+            rate = (Decimal(31)/30).ln()
+            self.assertLessEqual(Decimal(lo), rate)
+            self.assertGreaterEqual(Decimal(hi), rate)
+
     def test_distinct_blockers_are_needed_for_each_possible_solid(self):
         # A can reach at most .8 at 1 MPa, B at most .8 at 5 MPa.
         # Either last crystal at 3 MPa needs .9. The other branch may
@@ -376,6 +424,10 @@ class Pressure(unittest.TestCase):
                 rows.append(reading("AB", (i+1)/4, 1000*p, t))
                 centers.append(Decimal(t))
         self.assertEqual(shift_floor(rows, centers), dict(count=9, minimum_common_shift_mae_K=1))
+        rows[0] = reading("BA", .75, 100_000, 300)
+        self.assertEqual(shift_floor(rows, centers), dict(count=9, minimum_common_shift_mae_K=1))
+        with self.assertRaisesRegex(DomainError, "repeated score"):
+            shift_floor(rows+[reading("AB", .25, 100_000, 301)], centers+[Decimal(301)])
 
     def test_curvature_can_exclude_a_shared_slope_but_allow_a_shared_shift(self):
         rows = [reading("AB", .3, 1_000_000, 300), reading("AB", .3, 2_000_000, 301),

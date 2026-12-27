@@ -135,6 +135,56 @@ class ContactScreenTests(unittest.TestCase):
         self.contact = dict(article=self.article, protocol=self.protocol, freeze_shifts_K=[4.],
                             relaxation=self.rates)
 
+    def test_only_the_same_sensible_control_can_be_reused(self):
+        from unittest.mock import patch
+
+        # Two repeated uses, with a short grid to make the history count easy to audit.
+        article = dict(self.article, cells=3, times_s=[0, 3], step_s=1)
+        article.pop("active_mass_fraction")
+        article.pop("grid_K")
+        protocol = dict(self.protocol, rest_s=5, rest_step_s=2)
+        scan = cycles["contact_run"]
+        shared = cycles["SensibleControls"]()
+
+        def trial(params=article, duty=protocol, latent=20., freeze=0., cache=shared):
+            curve = [[296., 0.], [300., latent]]
+            inputs = dict(params, stack=[("article", 1., curve)])
+            return scan(inputs, duty, freeze, self.rates, retain_controls=True, sensible_controls=cache)
+
+        reference = trial(cache=None)
+        alternative = trial(latent=30., freeze=4., cache=None)
+        # All three histories first. A changed chart still needs both active
+        # histories. None of the caller's edits may contaminate a later trial.
+        original = cycles["history"]
+        calls = []
+
+        def counted(*args, **kwargs):
+            calls.append(args[0][0].get("melt") is None)
+            return original(*args, **kwargs)
+
+        with patch.dict(scan.__globals__, history=counted):
+            first = trial()
+            self.assertEqual(first, reference)
+            first["control_sessions"]["sensible"][0]["contact"][-1]["front_J_m2"] = -1.
+            self.assertEqual(trial(latent=30., freeze=4.), alternative)
+            self.assertEqual(calls, [False, True, False, False, False])
+            for params, duty in [
+                (dict(article, cells=4), protocol),
+                (dict(article, k_W_mK=.05), protocol),
+                (dict(article, step_s=.5), protocol),
+                (dict(article, times_s=[0, 1, 3]), protocol),
+                (article, dict(protocol, rest_s=8)),
+                (article, dict(protocol, loaded_k_W_mK={"article": .08})),
+                (article, dict(protocol, probe=dict(protocol["probe"], cells=5))),
+            ]:
+                with self.subTest(params=params, duty=duty):
+                    self.assertEqual(trial(params, duty), trial(params, duty, cache=None))
+                    self.assertEqual(calls[-6:], [False, True, False]*2)
+            self.assertEqual(trial(), reference)
+            self.assertEqual(calls[-2:], [False, False])
+            self.assertEqual(trial(cache=cycles["SensibleControls"]()), reference)
+            self.assertEqual(calls[-3:], [False, True, False])
+
     def test_issued_pooled_ternary_matches_including_control_and_carry(self):
         record = read(C / "pooled-recipe.json")
         cards = read(C / "synthetic-cards.json")

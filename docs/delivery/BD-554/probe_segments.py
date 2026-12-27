@@ -217,6 +217,25 @@ class Segments:
     def resistance(self, i, j, t):
         return lerp(self.faces[i], self.faces[j], t)
 
+    def constrain(self, spans, face):
+        """Intersect complete histories with one closed interval for the layered face."""
+        left, right = face
+        check(isinstance(left, Fraction) and isinstance(right, Fraction)
+              and min(self.faces) <= left <= right <= max(self.faces),
+              "keep the ordered layered face range inside the simulated resistances")
+        keep = []
+        for fit, i, j, lo, hi in spans:
+            # The same t selects resistance, all temperatures and both heat predictions.
+            start, width = self.faces[i], self.faces[j] - self.faces[i]
+            lo = max(lo, (left - start) / width)
+            hi = min(hi, (right - start) / width)
+            if lo <= hi:
+                keep.append((fit, i, j, lo, hi))
+        for grid in range(len(self.grids)):
+            if not any(row[0] == grid for row in keep):
+                raise NoFit(f"no history on grid {grid} fits both the readings and layered face range")
+        return keep
+
     def opposing_point(self, spans, decision):
         """Pick an interior solve in the widest contrary interval, preferring a single grid."""
         check(decision in ("positive", "nonpositive"), "need a definite sampled sign")
@@ -272,8 +291,25 @@ class Segments:
                 "cases": [i, j], "fraction": str(t), "face_resistance_m2K_W": float(self.resistance(i, j, t)),
                 "offset_K": {name: [float(x/scale) for x in span] for name, span in ranges.items()}}
 
-    def describe(self, samples, offset):
+    def by_interface(self, spans):
+        """Which answers would remain if the buried join were known? Never blend join options."""
+        results = []
+        for join in sorted({item[2] for item in self.identities}):
+            group = [s for s in spans if self.identities[s[1]][2] == join]
+            matches = [sum(s[0] == grid for s in group) for grid in range(len(self.grids))]
+            if all(matches):
+                low, high = self.limits(group)
+                choice = outcome(low[0], high[0])
+                choice["exact_J_m2"] = [str(low[0]), str(high[0])]
+            else:
+                choice = missing("this buried interface lacks a complete fit on both grids")
+            results.append({"interface_m2K_W": join, "matches": matches, **choice})
+        return results
+
+    def describe(self, samples, offset, *, face=None):
         spans = self.fit(samples, offset)
+        if face is not None:
+            spans = self.constrain(spans, face)
         low, high = self.limits(spans)
         intervals = []
         for fit, i, j, lo, hi in spans:
@@ -283,8 +319,14 @@ class Segments:
                               "face_resistance_m2K_W": [float(self.resistance(i, j, t)) for t in (lo, hi)],
                               "gain_at_ends_J_m2_by_grid": [
                                   [float(lerp(g[i], g[j], t)) for t in (lo, hi)] for g in self.gains]})
-        return {"scope": "Estimated linear interpolation of simulated temperatures and heat between adjacent "
-                         "contact resistances. No allowance for interpolation error or physical validation.",
-                "fixed_offset_K": offset, "intervals": intervals,
-                "last_use": "positive" if low[0] > 0 else "nonpositive" if high[0] <= 0 else "ambiguous",
-                "minimum": self.witness(low, samples, offset), "maximum": self.witness(high, samples, offset)}
+        result = {"scope": "Estimated linear interpolation of simulated temperatures and heat between adjacent "
+                           "contact resistances. No allowance for interpolation error or physical validation.",
+                  "fixed_offset_K": offset, "intervals": intervals,
+                  "last_use": "positive" if low[0] > 0 else "nonpositive" if high[0] <= 0 else "ambiguous",
+                  "minimum": self.witness(low, samples, offset), "maximum": self.witness(high, samples, offset)}
+        if face is not None:
+            # Grouping is explanatory only. A join fitting just one grid can
+            # still contribute to the unconditional limits across all joins.
+            result["by_interface"] = self.by_interface(spans)
+            result["exact_J_m2"] = [str(low[0]), str(high[0])]
+        return result

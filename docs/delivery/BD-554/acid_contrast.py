@@ -203,7 +203,7 @@ class Binary:
         return xs, coarse, tight
 
 
-def impurity_ratios(x, y, masses, q=F(1, 100), minimum=F(18)):
+def _stock_edges(x, y, masses, q, minimum):
     """Worst cold/warm C4 fraction ratio. x and y already include opposite assay errors."""
     m, c, w = masses[4], masses[5], masses[1]
     check(
@@ -227,8 +227,45 @@ def impurity_ratios(x, y, masses, q=F(1, 100), minimum=F(18)):
     independent = cold(max_b) / warm(F(1), F(0))
     # For shared C4 the dependence on b is linear-fractional. Both limiting
     # edges have their minimum at the smallest allowed C4 mass fraction.
-    shared = min(cold(b) / warm(a, b) for b in (F(0), max_b))
-    return independent, shared
+    return independent, cold(F(0)) / warm(a, F(0)), cold(max_b) / warm(a, max_b)
+
+
+def impurity_ratios(x, y, masses, q=F(1, 100), minimum=F(18)):
+    """Lower bounds on the cold/warm C4 fraction ratio at fixed purity limits."""
+    independent, heavy, light = _stock_edges(x, y, masses, q, minimum)
+    return independent, min(heavy, light)
+
+
+def stock_switch(x, y, masses, gamma_ratio):
+    """Bracket the per-stock impurity allowance that could first clear the strict order test."""
+    check(
+        all(type(v) in (int, F) for v in (x, y, gamma_ratio, masses[1], masses[4], masses[5]))
+        and gamma_ratio >= 1,
+        "expected exact stock inputs and gamma ratio of at least one",
+        FIX,
+    )
+    nominal, _ = impurity_ratios(x, y, masses, F(0))
+
+    def bracket(shared):
+        if nominal < gamma_ratio:
+            return {"excluded_through": None, "ordering_possible_at": 0.0}
+        lo, hi = F(0), F(1)
+        for _ in range(40):
+            mid = (lo + hi) / 2
+            if impurity_ratios(x, y, masses, mid)[int(shared)] >= gamma_ratio:
+                lo = mid
+            else:
+                hi = mid
+        # Even the most diluted C4 stock must be richer in C4 than the
+        # most contaminated warm partner for y to be the worst composition.
+        check(hi < 1 and (1 - hi) ** 2 * 18 > hi**2 * masses[1], "stock order unresolved", FIX)
+        separate, _, light = _stock_edges(x, y, masses, hi, F(18))
+        # Give an attainable upper witness. Do not use zero moles of
+        # contaminant at nonzero contaminant mass as a possible blend.
+        check((light if shared else separate) < gamma_ratio, "missing finite impurity witness", FIX)
+        return {"excluded_through": outward(lo, True), "ordering_possible_at": outward(hi, False)}
+
+    return {"independent": bracket(False), "shared_c4": bracket(True)}
 
 
 def conflicts(rows, boxes):
@@ -357,6 +394,8 @@ def panel(rows, parameters, masses):
                 independent_relative_error_below=outward((1 - alpha) / (1 + alpha), True),
             )
         scores.append(result)
+    stress_x = cold.fraction(TARGET) - RADII[-1]
+    stress_y = warm.fraction(TARGET) + RADII[-1]
     return report(
         doi=study.trial.ACIDS,
         post_reveal=True,
@@ -370,6 +409,11 @@ def panel(rows, parameters, masses):
         curvature=[model.stability() for model in models.values()],
         tests=scores,
         composition_threshold=threshold(models, cold, warm),
+        stock_limits={
+            "x_half_width": float(RADII[-1]),
+            "equal_activity_coefficients": stock_switch(stress_x, stress_y, masses, F(1)),
+            "ratio_1_2649": stock_switch(stress_x, stress_y, masses, F("1.2649")),
+        },
         basis="Conditional on equilibrium at common pressure, stable pure C4 last at the warm "
         "point and positive pure fusion heat. Stock sensitivities apply to the fraction "
         "ratio alone. No independent chemical potentials, lot assays or phase confirmation.",

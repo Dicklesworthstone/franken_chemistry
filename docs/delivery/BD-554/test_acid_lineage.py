@@ -33,6 +33,19 @@ def record(key, source, temp, smiles="XY", csid="1", **kwargs):
 
 
 class SourceControls(unittest.TestCase):
+    def test_catalogue_grade_is_a_strict_general_threshold(self):
+        from acid_equilibrium import check_catalog_grade
+        item = "A12850 Behenic acid, tech. 85% [112-85-6]"
+        grade = "Tech. 85% >83.0%"
+        notes = "PRODUCT GRADES typical melting point for a particular lot " + grade
+        check_catalog_grade(item, notes)
+        for bad in ("Tech. 85% >85.0%", "Tech. 85% >=83.0%", "Tech. 85% <83.0%", grade+" "+grade, ""):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                check_catalog_grade(item, notes.replace(grade, bad))
+        for wrong_item in ("A12850", "85%", "112-85-6"):
+            with self.assertRaises(ValueError):
+                check_catalog_grade(item.replace(wrong_item, "other"), notes)
+
     def test_both_reference_locks_are_required_and_unambiguous(self):
         pair = {"2014": "a" * 64, "2019": "b" * 64}
         raw = json.dumps({"sources": pair}).encode()

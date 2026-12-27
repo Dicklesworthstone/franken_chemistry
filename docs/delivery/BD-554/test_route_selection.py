@@ -5,6 +5,7 @@ import unittest
 from copy import deepcopy
 from fractions import Fraction as F
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import route_selection as s
@@ -56,7 +57,10 @@ class TestSelection(unittest.TestCase):
         return s.decide(self.req, self.lock["commitment"], release(self.req, self.lock, mode))
 
     def test_ranking_and_accounting(self):
-        out = self.run_case("clear")
+        history = s.split.history
+        with patch.object(history, "analyze", wraps=history.analyze) as analyze:
+            out = self.run_case("clear")
+            self.assertEqual([call.args[0]["private"]["bath_K"] for call in analyze.call_args_list], list(s.BATHS))
         self.assertEqual(out["decision"], "research-candidate")
         self.assertEqual(out["pitch"], "half")
         self.assertEqual(out["equilibrium"]["optimal_vertices"], [["1/3"] * 3])

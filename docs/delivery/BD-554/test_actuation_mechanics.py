@@ -379,6 +379,73 @@ def fixed_step_pair(split, two, pairs=1, gap_m=.0001):
         yield peak*1000., minimum*1.e6, hits
 
 
+class RecoveryRematch(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.m = model("rematch")
+
+    def test_original_pulse_and_asymmetric_edge_derivatives(self):
+        voltages = receipt("match")["Q59"]["soft_firm_V"]
+        drive = self.m["command"]([(v, 30., 60.) for v in voltages])
+        original = self.m["zero"]["pulse"](*(v/50. for v in voltages))
+        for t in np.linspace(0., .8, 801):
+            np.testing.assert_allclose(drive(t), original(t), rtol=1.e-10, atol=.0001)
+        changed = self.m["command"]([(22., 23.12, 57.74), (41., 23.66, 56.24)])
+        for t in (.012, .051, .112, .145):
+            delta = 1.e-7
+            numeric = (changed(t+delta)[0]-changed(t-delta)[0])/(2*delta)
+            self.assertAlmostEqual(changed(t)[1]/numeric, 1., places=7)
+        for t in (.06, .16, .6, .75, .8):
+            self.assertEqual(changed(t), (0., 0.))
+        with self.assertRaises(ValueError):
+            self.m["command"]([(22., 23.11, 57.74), (41., 23.66, 56.24)])
+
+    def test_full_contact_history_even_when_peak_and_duration_are_unchanged(self):
+        ordinary = receipt("ordinary_pad")["Q58"]["groups"]["high_root"][2]
+        second = receipt("ordinary_pad")["Q58"]["groups"]["high_root"][2]
+        row = second["states"][2]
+        for key in ("entries_ms", "departures_ms"):
+            row[key][0] += .25
+        errors = self.m["offsets"](second, ordinary)
+        np.testing.assert_allclose(errors[2], [0., .25, .25, 0.], atol=1.e-12)
+        grid = dict(ordinary=ordinary, polar=second, errors=errors)
+        self.assertEqual(self.m["mismatch"](grid), "contact timing mismatch")
+        row["entries_ms"].append(82.)
+        row["departures_ms"].append(84.)
+        self.assertIsNone(self.m["offsets"](second, ordinary))
+        self.assertIsNone(self.m["recovery"](dict(grid, errors=None), grid)[0])
+
+    def test_q58_ledger_detects_double_counted_transfer(self):
+        ordinary = receipt("ordinary_pad")["Q58"]["groups"]["high_root"][2]
+        port = receipt("power_loss")["Q60"]["cases"][0]["normal"]
+        out = self.m["ledger"](ordinary, port)
+        self.assertLess(abs(out["residual_W"]), 1.e-5)
+        self.assertEqual([s["cycle"] for s in out["slots"]], [2, 3, 4, 5])
+        for slot, reported in zip(out["slots"], ordinary["states"], strict=True):
+            self.assertEqual(slot, {k: reported[k] for k in slot})
+        with self.assertRaises(ValueError):
+            self.m["ledger"](ordinary, dict(port, gross_W=port["gross_W"]+ordinary["load_W"]))
+
+    def test_crossing_requires_both_grids_and_clean_idle(self):
+        ordinary = receipt("ordinary_pad")["Q58"]["groups"]["high_root"][2]
+        past = receipt("power_loss")["Q60"]["cases"][0]
+        # Analytical control with the two published power ledgers and exactly equal motions.
+        b = dict(past["normal"], strict=ordinary["strict"], idle=ordinary["idle"])
+        grid = dict(ordinary=b, polar=past["polar"], errors=self.m["offsets"](ordinary, ordinary))
+        cuts, reason = self.m["recovery"](grid, grid)
+        self.assertIsNone(reason)
+        self.assertAlmostEqual(cuts[0], past["crossover"])
+        for changed in (dict(b, idle=False), dict(b, strict=False), dict(b, gross_W=b["gross_W"]+.00002)):
+            self.assertIsNone(self.m["recovery"](grid, dict(grid, ordinary=changed))[0])
+
+    def test_rejects_out_of_grid_conductivity(self):
+        out, err = StringIO(), StringIO()
+        with redirect_stderr(err), redirect_stdout(out):
+            self.assertEqual(self.m["main"](["--sigma", "nan"]), 2)
+        self.assertEqual(out.getvalue(), "")
+        self.assertEqual(json.loads(err.getvalue())["status"], "Refused")
+
+
 class Pulse(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

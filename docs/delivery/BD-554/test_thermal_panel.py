@@ -1,5 +1,6 @@
 """Joint mixture constraints, phase switches and pure-free pressure projections."""
 from decimal import Decimal
+from fractions import Fraction
 from itertools import product
 import json
 from math import exp, log
@@ -282,6 +283,31 @@ class Projection(unittest.TestCase):
             with self.assertRaises(DomainError):
                 run("projection", self.training(), target=self.target, pure=invalid)
 
+    def test_mask_precedes_inconsistent_training_and_anchor_selection(self):
+        with self.assertRaisesRegex(DomainError, "invalid pressure target"):
+            projection_fold([reading("AB", .4, 100_000, t) for t in (300, 301)],
+                            {0: dict(self.target, temperature_K=[299, 300])}, [])
+        # When no pure temperature is needed, its value and multiplicity are immaterial.
+        plain = projection_fold(self.training(), {0: self.target}, [])
+        self.assertEqual(plain[0]["status"], "unassisted")
+        repeated = [anchor("A", Q, t) for t in (350, 351)]
+        self.assertEqual(projection_fold(self.training(), {0: self.target}, repeated), plain)
+
+    def test_reference_pressure_can_itself_be_missing(self):
+        p, q = 100_000, 20_000_000
+        rows = [reading("AB", .3, q, 245),
+                reading("AC", .8, p, 300), reading("AC", .5, p, 290),
+                reading("AC", .8, q, 315), reading("AC", .5, q, 305)]
+        pure = [anchor("A", p, 340), anchor("A", q, 357),
+                anchor("B", p, 300), anchor("B", q, 315)]
+        target = dict(pair=["A", "B"], x_first=.3, pressure_Pa=p)
+        answer = projection_fold(rows, {0: target}, pure)[0]
+        self.assertEqual(answer["anchors"], (("B", p), ("B", q)))
+        lo, hi = answer["span"]
+        self.assertLessEqual(Fraction(lo), Fraction(700, 3))
+        self.assertGreaterEqual(Fraction(hi), Fraction(700, 3))
+        self.assertEqual(projection_fold(rows, {0: target}, pure[:2])[0]["status"], "unsupported")
+
     def test_masks_entire_pair_and_selects_by_support(self):
         rows = [reading("AB", .4, 100_000, 270), reading("AB", .3, 100_000, 245),
                 reading("AC", .8, 100_000, 300), reading("AC", .5, 100_000, 290),
@@ -301,6 +327,15 @@ class Projection(unittest.TestCase):
         self.assertEqual(results[6]["anchors"], (("B", 40_000_000),))
         self.assertEqual(results[7]["anchors"], (("B", 100_000), ("B", 40_000_000)))
         self.assertEqual(results, projection_fold(train, targets, list(reversed(pure))))
+        no_anchors = projection_fold(train, targets, [])
+        self.assertEqual([r["status"] for r in no_anchors.values()], ["unsupported", "unsupported"])
+        only_b = projection_fold(train, targets, [item for item in pure if item["species"] == "B"])
+        self.assertEqual(results[6]["anchors"], only_b[6]["anchors"])
+        # With no 20 MPa blends, even repeated pure bands there are ineligible.
+        sparse = [row for row in train if row["pressure_Pa"] != 20_000_000]
+        self.assertEqual(results, projection_fold(sparse, targets, pure+[anchor("B", 20_000_000, 299)]))
+        with self.assertRaisesRegex(DomainError, "repeated pure"):
+            projection_fold(train, targets, [*pure, anchor("A", 40_000_000, 305)])
         pure[2] = anchor("A", 40_000_000, 305)
         with self.assertRaisesRegex(DomainError, "inconsistent constant"):
             projection_fold(train, targets, pure)

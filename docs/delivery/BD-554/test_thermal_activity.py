@@ -1297,6 +1297,39 @@ class CommonBath(unittest.TestCase):
                 for a,b in zip(interval, values, strict=True):
                     self.assertAlmostEqual(a, b, places=12)
 
+    def test_assay_encloses_exact_log_after_removing_solid(self):
+        from decimal import Decimal, localcontext
+
+        # At the lower grid point the liquid-minus-solid gap is 2112 R.
+        # Constant fusion heat 4096 R gives ln(a_sat) = 15.5 - 4096/T.
+        def phase(liquid, solid):
+            return dict(pressure_Pa=100000, grid_K=[128, 512],
+                        liquid=dict(g_ref_J_mol=[liquid*R]*2, h_J_mol=[[4096*R]*2]*2),
+                        crystals=dict(alpha=dict(g_ref_J_mol=[solid*R]*2, h_J_mol=[[0, 0]]*2)))
+
+        phases = {"A": phase(2048, -64), "B": phase(1024, 0)}
+        # Removing 1/16 A from a feed with 3/8 A leaves equal mole counts.
+        # On swap also test both extreme compositions and bath temperatures.
+        for reverse in (False, True):
+            dw, ds, dt = (1/1024, 1/2048, .125) if reverse else (0, 0, 0)
+            cmd = self.assay([.0625], "A", pair=["B", "A"] if reverse else ["A", "B"],
+                             scenarios={"base": phases}, mass_fraction_first=.625 if reverse else .375,
+                             mass_fraction_error=dw, assay_error=ds, temperature_K=256, temperature_error_K=dt)
+            out = thermal.estimate(cmd)
+            self.assertFalse(out["admitted"])
+            inv = out["inversion"]["required_by_scenario"]["base"]
+            self.assertFalse(inv["includes_ideal"])
+            lo, hi = map(Decimal, inv["ln_gamma_interval"])
+            with localcontext() as ctx:
+                ctx.prec = 90
+                for sign in (-1, 1):
+                    w = Decimal(.375 + sign*dw)
+                    removed = Decimal(.0625 - sign*ds)
+                    x = (w-removed)/(w-removed + (1-w)/2)
+                    value = Decimal("15.5") - 4096/Decimal(256 - sign*dt) - x.ln()
+                    self.assertLessEqual(lo, value)
+                    self.assertGreaterEqual(hi, value)
+
     def test_assay_does_not_pool_disconnected_cards_or_force_a_winner(self):
         options = dict(mass_fraction_error=.0001, temperature_error_K=.03, assay_error=.0005,
                        scenarios={"a": {"A": pure(), "B": pure()}, "b": {"A": pure(3950), "B": pure()}})

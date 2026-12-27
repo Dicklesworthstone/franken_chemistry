@@ -312,6 +312,25 @@ class Calculators(unittest.TestCase):
         self.assertEqual(run("melting", **args)["tm_interval_K"][1], 300)
         self.refusal("melting", **args, liquidus_evidence=witness(300))
 
+    def test_comparison_preserves_the_calculators_species_domain(self):
+        for n, group in ((18, ""), (11, "O")):
+            molecule = "C" * n + group
+            inputs = dict(smiles=molecule, exploratory=True,
+                          references_K={"C" * (n-2) + group: 312, "C" * (n+2) + group: 328})
+            obs = reported(320, 320) | {"smiles": molecule}
+            request = dict(id="estimated", basis="reported", tolerance_K="3", observations=[obs])
+            original = run("melting", **inputs)
+            with_report = self.success("melting", **inputs, comparison=request)
+            scored = with_report.pop("comparison")
+            self.assertEqual(with_report, original)
+            self.assertEqual(scored["forecast"]["span_K"], [str(original["tm_K"])] * 2)
+            self.assertEqual(scored["forecast"]["smiles"], molecule)
+            self.refusal("melting", **(inputs | {"exploratory": False}), comparison=request)
+            self.refusal("melting_comparison", basis="reported", tolerance_K="3",
+                         forecast=scored["forecast"], observations=[obs])
+        self.refusal("melting", smiles=acid(15), references_K={acid(13): 312, acid(17): 328},
+                     exploratory=True, comparison=request | {"observations": [obs | {"smiles": acid(15)}]})
+
     def test_only_resolved_equilibrium_events_are_matched(self):
         data = example()
         target = dict(
@@ -335,6 +354,16 @@ class Calculators(unittest.TestCase):
                 "target": condition,
                 "observations": [record],
             }
+
+        synthetic = {"smiles": "synthetic", "phase_data": data}
+        matched = event()
+        matched["observations"][0]["smiles"] = synthetic["smiles"]
+        score = self.success("melting", **synthetic, comparison=matched)["comparison"]
+        self.assertEqual(score["forecast"]["span_K"], ["300", "300"])
+        self.assertEqual(score["verdict"], "all_within")
+        self.refusal("melting", **synthetic, comparison=event())
+        self.refusal("melting", smiles="unknown", phase_data=data,
+                     comparison=matched | {"observations": [matched["observations"][0] | {"smiles": "unknown"}]})
 
         case = {"smiles": acid(6), "phase_data": data}
         result = self.success("melting", **case, comparison=event())["comparison"]

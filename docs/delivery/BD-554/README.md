@@ -45,6 +45,7 @@ and optional private study replays.
 | Could a mixed crystal persist even when both pure solids dissolve? | [Compare five compositions and test formula-unit energies](ROUTE_COCRYSTAL.md) |
 | Can the liquid lose to a distant phase split? | [List the competitors](ROUTE_PHASES.md) and [check conditional global stability](ROUTE_STABILITY.md) |
 | Can a dilution measurement predict an off-axis energy? | [Integrate chemical potentials on a rectangle](ROUTE_PATHS.md) and [replay adversarial phase cases](ROUTE_CHALLENGE.md) |
+| What did the two original mixing commands actually specify? | [Check both reports and split the carrier, with optional local WASM replay](CLEARING.md#replay-just-the-two-commands) |
 | Do the routes reach a common state, and is it one liquid? | [Mask both temperature histories](ROUTE_HISTORY.md) and [test endpoint compatibility before predicting heat](ROUTE_ENDPOINT.md) |
 | How much of a measured pulse comes from the fill? | [Integrate device and blank power through timing, calibration and work uncertainty](ROUTE_TRACE.md) |
 | Can an independent temperature path recover the absolute heat sign? | [Close the cycle across separate and pooled scans, including latent steps](ROUTE_REFERENCE.md) |
@@ -122,6 +123,7 @@ and optional private study replays.
 | Does moving the same phase-change material to the front help? | [Compare layers at fixed inventory](#compare-layers-at-fixed-inventory) |
 | Does pressure change that choice? | [Use measured compression inputs](#load-the-published-pu-foams) |
 | Can earlier temperatures distinguish a later heat gain from a loss? | [Test a paired probe experiment](#predict-the-last-use-from-earlier-temperatures) |
+| Can the right winner hide two wrong heat predictions? | [Compare both third-contact flux records with one forecast](PROBE_HEAT.md) |
 | What does a sensor below the surface measure? | [`sensor.py` and `contact_replay.py`](#buried-sensor-and-real-robot-contacts) |
 | Does a heated layer stay connected through its original bonds or through replacements? | [`reversible.py`](#reversible-coatings) |
 | Can the skin disconnect and recover while the body keeps its original network? | [Score the same pulse across whole batches](#coating-pulse) |
@@ -137,6 +139,16 @@ temperature. The grid brackets the search and helps check positive fusion heat t
 If endpoint bounds on the two enthalpies overlap, it subdivides the segment. An unresolved sign after
 1,024 subdivisions per crystal triggers a refusal. The molar phase-function path still uses the
 Gibbs–Helmholtz bounds from the supplied grid.
+
+The solver first checks for identical excitation energies with the same liquid-to-crystal
+multiplicity ratio at every level. When this holds exactly, the common terms cancel. For a
+constant cell enthalpy offset Δ and multiplicity ratio r, the ratio of the partition sums is
+`r exp(−Δ/kT)` with Δ in joules per cell. The fusion heat then depends only on Δ. For example,
+the synthetic two-level test has Δ = 2⁻²⁰ eV and r = 27101/27100. The crossing is 299.91936 K
+with a fusion heat of 0.09202 J/mol for one molecule per cell. Independent enthalpy bounds
+would overlap even after extensive subdivision. The cancellation applies at the stated pressure.
+The volume calculation still uses every state. This test checks the arithmetic of a finite
+system and gives no convergence result for either acid.
 
 Each `pressure_response` row corresponds to a possible last crystal. The differences below are liquid
 minus that crystal, per mole of molecules.
@@ -278,7 +290,8 @@ d(q,p), the upper by setting them to −d(p,q), taking q as zero. The calculator
 endpoints outwards and lists their supporting observation indices in `binding_rows`. It refuses
 inconsistent bands, observed targets, nonpositive bounds and missing or disconnected conditions.
 
-**After reveal.** For each pair, remove all its 40, 60 and 80 MPa measurements together.
+**After reveal.** For each pair, remove all its 40, 60 and 80 MPa measurements together,
+including any readings reported with the two components in reverse order.
 Keep its 0.1 and 20 MPa readings and the other pairs at all pressures. Omit every pure
 temperature. The [omission replay](pressure_transfer.py) retains all 186 attempts.
 
@@ -342,6 +355,10 @@ melting intervals at two lower pressures and a mixture interval at one or both. 
 melting line is assumed straight, as for constant fusion volume and entropy. In `measured`
 mode supply pure bands at every reference pressure and at the target. That removes the pure
 extrapolation assumption. All observations must describe the same liquid composition.
+For example, 0.4 of A in A/B and 0.6 of B in B/A describe the same blend. Repeated
+mixture bands at a reference pressure must intersect. Supply one pure band per required
+species and pressure. The replay ignores pure measurements outside the chosen calibration
+and target conditions, even when checking for duplicates.
 
 ```sh
 python3 -IB docs/delivery/BD-554/thermal.py - <<'JSON'
@@ -666,6 +683,7 @@ python3 -I -B "$D/test_probe_offsets.py"
 python3 -I -B "$D/test_probe_replay.py"
 python3 -I -B "$D/test_probe_segments.py"
 python3 -I -B "$D/test_probe_challenge.py"
+python3 -I -B "$D/test_probe_heat.py"
 ```
 
 The [Rust property logs for dd4e6d2](properties_dd4e6d2.jsonl) record 1,000 cases each for counted
@@ -683,6 +701,28 @@ python3 -I -B "$D/melt_window.py" "$run_dir/feed.json" cards.json 299.15 303.15
 cargo run --locked -p fchem-formulation --example recipe -- weighed blend.toml weighing.toml > "$run_dir/weighed.json"
 python3 -I -B "$D/melt_window.py" "$run_dir/feed.json" cards.json 299.15 303.15 --weighed "$run_dir/weighed.json"
 ```
+
+You can also start from `fchem`. Give `coexist.py window`, `exposure.py blend`, `cycles.py blend` or
+`reversible.py --feed` the full JSON from `fchem formulate recipe`. Where a command offers `--weighed`
+or `--empirical`, use `fchem formulate weighed` with the matching selection. Keep counts on
+`--empirical`. The separate `--sample` input is an unweighted collection and cannot stand in for counts.
+
+For example, run this synthetic window from the repository root with the staged `fchem` on your path.
+The last two commands show how to use the same report with the historical ideal-liquid reader.
+
+```sh
+D=docs/delivery/BD-554
+run_dir=$(mktemp -d "$BUILD_SSD/scratch/window.XXXXXXXX")
+fchem formulate recipe docs/lab-notebook/melting/variant.toml --format json > "$run_dir/response.json"
+python3 -IB "$D/coexist.py" window "$run_dir/response.json" "$D/counted/synthetic-cards.json" 282 334
+python3 -IB "$D/issued.py" recipe "$run_dir/response.json" > "$run_dir/feed.json"
+python3 -IB "$D/melt_window.py" "$run_dir/feed.json" "$D/counted/synthetic-cards.json" 282 334
+```
+
+[`issued.py`](issued.py) checks the staged response and command before passing the payload to the
+thermal reader. It also accepts `weighed`, `empirical` or `recharge` in place of `recipe`. Use `-` for
+up to 16 MiB on stdin. This checks consistency with the CLI contract. It cannot authenticate the
+input files or establish physical validity. The original example programs still emit direct records.
 
 Omit an optional input such as `--weighed`, `--sample` or `--activity` to use the default. If supplied, the
 path must point to a JSON object with unique keys and finite numbers. An empty path or a file containing
@@ -894,6 +934,14 @@ python3 -IB "$D/reversible.py" "$D/pulse-study.json" --pulse "$D/pulse.json" \
   jq '{earliest, last: [.candidates[] | .refinement.joint |
        {interrupt_s, cases: [.observations[-1].cases[] | {ineffective, film: .command.layered}]}]}'
 ```
+
+A paired search with several hold times and grids runs in up to three processes.
+For a single plate program the CLI uses two processes when the refined and base grids together
+need at least six columns, counting both layouts for the command and each intact draw.
+Add `--serial` to keep the calculation in one process and avoid extra worker startup and memory.
+The Python function runs in one process by default. Each layout, batch and grid reuses its
+identical preparation and the plate intervals before the variable hold. The full kinetic and
+grid work limits still apply to every candidate. The report order is independent of worker timing.
 
 With several factors, `refinement.levels[]` retains each `factor` and full `refined` run.
 `refinement.joint` compares them with the base at each knot. In each paired case, `failures` lists
@@ -1713,7 +1761,8 @@ sensible control. It need not equal the transition heat because the two temperat
 ### Start with a partially recharged article
 
 Run `python3 -I -B "$D/exposure.py" recharge coupled.json heating.json`. Use a trusted
-`fchem.weighed-article-coupled-recharge.v1` report. Keep the geometry, time, conductivity, contact,
+`fchem.weighed-article-coupled-recharge.v1` or `fchem.weighed-article-finite-bath-recharge.v1`
+report for a single weighing. Keep the geometry, time, conductivity, contact,
 hot temperature and sensible capacity fields from the previous example. Remove `initial_K`,
 `rho_kg_m3`, `active_mass_fraction`, `front_to_back` and `grid_K`. Add the expected
 `recipe_blake3`, `weighing_record_blake3`, `capsule_id`, face `area_m2`, a `heating_source`
@@ -1729,12 +1778,125 @@ selected weighing. They are conditional simulations, with no general enclosure o
 interpretation. The remaining material stays uncrystallized during heating. Neither the paired
 rest observation nor the crystallization energy fraction supplies the melting inventory.
 
+### Which listed rest covers the next use?
+
+Can the pad take in **22 W/m² for 1,200 s** without requiring a source above **305 K**?
+In the synthetic overnight example, stored heat alone rules this out after the first hour.
+After eight hours the recovered melting inventory suffices. These are the two reported times.
+The model leaves the exact crossing time open. If the bath itself warms up, see the
+[finite receiver example](../../implementation/FINITE_BATH_RECHARGE.md#what-can-the-pad-absorb-after-the-receiver-warms-up).
+A synthetic 300 J/K receiver rules the same request out even after eight hours.
+
+Run from the repository root with the staged `fchem` binary on the path, Python with NumPy and SciPy,
+and Bun. Choose fresh output filenames.
+
+```sh
+D=docs/delivery/BD-554
+fchem --args annex/fchem-cli/examples/cases/pad-overnight.args > overnight.json
+python3 -IB "$D/exposure.py" duty overnight.json "$D/counted/overnight-use.json" 22 --flux-step 1 > use.json
+python3 -IB "$D/exposure.py" duty overnight.json "$D/counted/overnight-use.json" 22 --flux-step 1 --check use.json
+```
+
+The [heating input](counted/overnight-use.json) describes the same whole 97.7 g article with separately
+declared heating properties. `hot_K` limits the adjustable source. The last `times_s` entry is the
+duration. The calculation uses analytic bounds, so `cells`, `step_s` and intermediate times do not choose
+a mesh. They remain part of the input for replay. Supply 2 to 32 increasing temperatures from the exact
+melting onset, with nondecreasing cumulative fractions from 0 to 1. Fractions interpolate linearly.
+For a vertical transition use the temperature-driven `recharge` calculation below.
+
+Read `stages[].cover_all` for the requested load. One excluded article rules out common service. Every
+article must be sufficient to establish it. Counts report how many share each result. Each stage starts
+a separate heating experiment at that article's computed uniform temperature. The original class shares
+determine its available melting energy. The solver applies that inventory once. It never pools the heat
+of several articles. The comparison assumes a uniform pad with insulated sides and back, one contact,
+equilibrium uptake, no flow and no further freezing. [The heat bounds](../../../web/CALCULATOR.md#next-use-after-a-bath)
+cover the retained melting range conditional on these histories. Cooling integration error and physical
+model error are outside those bounds.
+
+Use `first_not_excluded` and `first_sufficient` together. Only their agreement at a reported time
+establishes `earliest_established`. A later warmer bath can reverse a decision. `--check` recomputes
+the result and checks the whole answer, including every stage, controller setting and the SHA-256
+of the parsed recharge payload. This detects changed inputs and answers. It does not authenticate a
+report. Either the report or the answer can come from standard input as `-`.
+
+For the [two weighed articles](../../implementation/RECIPE_COUPLED_RECHARGE.md#recharge-a-counted-sample-of-weighed-articles)
+use their own heating document. Test a 50 W/m² request on a controller with 1 W/m² steps.
+
+```sh
+python3 -IB "$D/exposure.py" duty coupled-counted.json "$D/counted/reheat.json" 50 --flux-step 1
+```
+
+| Elapsed bath time | All sufficient through | Unresolved | At least one excluded from |
+|---|---:|---:|---:|
+| 60 s | 27 W/m² | none | 28 W/m² |
+| 120 s | 28 W/m² | 29 W/m² | 30 W/m² |
+
+The first stage needs exactly 23 steps down. For the second, 21 steps are necessary and 22 suffice.
+The minimum remains `null` while 29 W/m² is open. The controller accepts positive decimals, up to 12 digits
+on either side of the point, with at most 10¹² whole steps to the request. Only positive settings count.
+Omit `--flux-step` for a sufficient lower load when one is needed, with no assertion of minimality.
+Use `stages[].observations` to see why each article passed or failed. These are conditional estimates.
+To check the model, measure the initial temperature profile, recovered heating curve, conductivity
+and contact resistance after the same rest, then log the applied flux and both face temperatures.
+
+### Would measuring melting heat more precisely settle the duty?
+
+Use `--scan-targets` at the flux you care about. For the counted example, every melting heat
+from 180 to 200 J/g of core still leaves **29 W/m² after 120 s unresolved**. The 50 g article
+sets both limits. Even an exact value for this scan alone would leave a heat-transfer question.
+Measure the contact and temperature profile or test that duty directly.
+
+```sh
+D=docs/delivery/BD-554
+fchem --args docs/examples/counted-pad.args > coupled-counted.json
+python3 -IB "$D/exposure.py" duty coupled-counted.json "$D/counted/reheat.json" 29 --scan-targets --flux-step 1
+```
+
+A warmer finite receiver changes which measurements would help. Run the
+[finite receiver example](../../implementation/FINITE_BATH_RECHARGE.md#what-can-the-pad-absorb-after-the-receiver-warms-up)
+at 300 J/K and again at 500 J/K. Save the two responses as `receiver300.json` and `receiver500.json`.
+Use a fresh path for the saved answer.
+
+```sh
+python3 -IB "$D/exposure.py" duty receiver300.json "$D/counted/overnight-use.json" 19 --scan-targets --flux-step 1
+python3 -IB "$D/exposure.py" duty receiver500.json "$D/counted/overnight-use.json" 22 --scan-targets --flux-step 1 > targets.json
+python3 -IB "$D/exposure.py" duty receiver500.json "$D/counted/overnight-use.json" 22 --scan-targets --flux-step 1 --check targets.json
+```
+
+At **8 h**, these are the included hundredths of a J/g of core on the retained 190 to 210 scan.
+
+| Receiver | Requested flux | Excluded | Unresolved | Sufficient |
+|---|---:|---:|---:|---:|
+| 300 J/K | 19 W/m² | none | 190.00–193.02 | 193.03–210.00 |
+| 500 J/K | 22 W/m² | 190.00–200.89 | 200.90–210.00 | none |
+
+For example, at 500 J/K a new interval of 198–200 would exclude the requested duty in this
+model. An interval of 200–201 crosses the cutoff. A reading reported as 200.89 with uncertainty
+extending past the cutoff would also leave the question open. Compare the **entire** measurement
+interval with the exact fractions in `stages[].scan_targets`. The lower end is included.
+`hi_inclusive` governs the upper end. A null band is empty. A null `at_hundredths` on a nonempty
+band means no multiple of 0.01 lies inside it.
+
+This calculation changes only the full melting heat on the original scan. It holds the cooling
+exotherm, computed recovery, mass, temperature and shape of the heating curve fixed. A joint
+selection stays at its one chosen point. Each observation reports the required **recovered joules**
+in `heat_targets`. A null threshold means no finite heat reaches that test. The
+[conversion to J/g of core](../../../web/CALCULATOR.md#melting-scan-thresholds) uses the same scan for
+all articles. `necessary_set_by` and `sufficient_set_by` list the limiting labels, including ties.
+The main result and controller limits still use the full retained interval. These synthetic
+comparisons do not qualify a material, establish a heating law or add a measurement.
+
 ### Can a finite probe melt the recovered inventory?
 
 The [counted Rust example](../../implementation/RECIPE_COUPLED_RECHARGE.md#recharge-a-counted-sample-of-weighed-articles)
 produces two synthetic articles weighing 50 g and 75 g, with counts 1 and 3. Save its JSON output as
 `coupled-counted.json`, or substitute `-` for the report path to read up to 16 MiB of JSON from stdin.
-Both commands also take a single weighed article.
+Both commands also take a single weighed article. If you use `fchem meso foam-coupled-recharge`,
+pass its complete JSON response directly. The reader checks the CLI envelope before checking the
+article, stages and energy balances. Both `recharge` and `duty` also accept histories with
+`--contact-stage`. The `receiver` record reports each isolated bath's temperature and signed energy
+change. At the selected end of contact that receiver is detached. The next heating probe starts
+separately at `hot_K`. The counted sample uses a separate receiver history for each article.
 
 ```sh
 export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1
@@ -2188,6 +2350,14 @@ a freshly conditioned probe touches the **same** article. Between contacts the p
 the article exchanges heat with its surroundings. Each material cell retains its grams, temperature,
 transition inventory and total energy across changes in thickness. Sensible and transition changes
 are relative to the start of each stage.
+
+For a sweep over surface resistances, [contact_sweep.py](contact_sweep.py) groups columns with the
+same material profile and phase laws. The tridiagonal systems share a solve, with zero coupling between
+columns. Every column has its own error test, fluxes, temperatures and phase inventory. If the stopping
+iterations disagree or a step needs damping, each column retries from its own last accepted state with
+`slab.py`. A subdivision in one column does not insert a time step into another. The screen can also
+reuse a sensible-only control when the entire article, grid and protocol are identical. Each requested
+history still counts against the work limit.
 
 For a blend, reuse `exposure.json` above. Here `hot_K` is the probe's uniform starting temperature,
 `resistance_before` describes the probe contact and `initial_K` is also the return ambient. Save this
@@ -2762,6 +2932,114 @@ attributing an ambiguity to sensor precision alone.
 This is a retrospective sensitivity check on a shared model. All results remain Estimated.
 Measure the contact resistance under load, check thermometer stability across uses and
 record third-use heats independently to test the prediction.
+[Save the early forecast and check both signed heat records](PROBE_HEAT.md) against one
+history and one calibration. The right heat difference can hide two wrong absolute heats.
+
+### Would measuring the face resistance settle case 39?
+
+**It depends on the reading.** The 50 kPa model has two different thermal resistances. The
+probe touches the outer face, and there is a join between layers inside the foam. The same
+three temperature pairs fit both choices for that join at a face resistance of 0.0335 m² K/W.
+
+| Layered face, m² K/W | Buried join, m² K/W | Extra third-contact heat, J/m² |
+|---|---|---:|
+| 0.0329 to 0.0331 | Either modeled value | +0.10 to +13.27 |
+| 0.0335 | 0 | +7.56 to +8.56 |
+| 0.0335 | 0.01 | −3.07 to −2.01 |
+| 0.0335 | Either modeled value | −3.07 to +8.56 |
+
+The limits round outwards. They are the same for both sensor assumptions here. At 0.0335
+the earlier negative heat calculation used the resistive join. Keeping the perfect join as
+well changes the answer to undecided. The table uses linear interpolation between simulated
+**face** resistances. The model makes no prediction for intermediate **buried** resistances.
+
+```sh
+D=docs/delivery/BD-554
+python3 -IB "$D/probe_replay.py" --case 39 --offset-K .008 --both \
+  --take 1:probe_center:60 1:rest_face:300 2:probe_center:300 --layered-face-m2K-W 0.0335 0.0335
+```
+
+Replace the two limits with your independent range under load. It must lie inside 0.030 to
+0.040 m² K/W, including endpoints. Using the same value twice asks a hypothetical question
+with no resistance error. Keep one value through all three contacts. The uniform control
+stays at 0.005 m² K/W. To carry the limits in a readings file, add
+`"layered_face_m2K_W": ["0.0329", "0.0331"]` alongside `samples` and give the sources for
+all inputs in `source`. Use decimal strings with up to 18 places. Supply the range only once.
+
+- `between` and `fixed_sensors` use the temperatures alone. `conditioned` intersects every
+  surviving interpolated history with the supplied range. With `--both`, compare
+  `conditioned_free_error` too. A missing fit on either grid refuses the requested
+  comparison and exits 2, even when the unrestricted or free-error model fits.
+- `by_interface` separates the modeled joins. A join fitting just one grid can affect the
+  overall limits. Its own comparison requires both grids. `exact_J_m2` gives the bounds
+  as fractions. Use `--check-resistance` separately to add a new simulated point.
+- In a retrospective check, we supplied each of the 132 simulated cases with its own face
+  resistance ±0.0001 m² K/W, intersected with the archive domain. That settled 116 signs
+  under either error model, up from 70 free or 90 stable with temperatures alone. Of the
+  remaining 16, eight gave opposite definite signs for the two joins. The same counts held
+  at exact resistance. Run `test_probe_segments.py` and `web/src/experiments.test.ts` to
+  check the intervals and counts. These synthetic limits establish no instrument precision.
+  Check the interface and sensor stability independently and measure both third-contact heats.
+
+### Which remaining temperature pairs are worth reading?
+
+After one pair, a useful question is how much uncertainty the remaining readings can
+remove. The following example uses **simulated** readings from 60 s into the first contact.
+Each channel on each article keeps the same unknown offset within ±0.008 K. Each reading
+can also vary by ±0.002 K.
+
+```sh
+D=docs/delivery/BD-554
+python3 -IB "$D/probe_replay.py" --case 24 --take 1:probe_center:60 \
+  --offset-K .008 --both --plan-between future | \
+  jq '.between.follow_up | {status, heat_span: (.heat_span |
+       {samples, current_J_m2, ceiling_J_m2, attained_J_m2})}'
+```
+
+Read the probe at 300 s of the first contact, the face after 300 s of the first rest,
+then the probe at 10 s of the second contact. Use both articles each time. The original
+heat interval spans 76.52 J/m². With those three extra pairs it can span at most **43.91 J/m²**
+(rounded up). One example still spans 43.90 J/m² even with all six remaining pairs. The
+exact bounds coincide. The sign can still be ambiguous.
+
+Use `--readings FILE` or `--readings -` for the same protocol with your own pairs.
+`future` offers only times later than the latest reading. `archive` also considers
+unread pairs from earlier in a recorded run. Recover an earlier reading only if the log
+exists. Never use a third-contact temperature here. Supply a face resistance range as
+above to plan from `conditioned` instead of `between`. With `--both`, read the corresponding
+`_free_error` result for the same total error with no stability assumption.
+
+- `follow_up.status` is `resolved` when the existing readings settle the sign.
+  `separating` gives the fewest extra pairs that settle it for **every** record that
+  still fits both grids. Ties prefer the earliest finish. The sign itself depends on
+  the new readings. Run the fit again with those readings. If either grid loses all
+  fits, the comparison refuses.
+- `ambiguous` supplies a `witness`. Both histories can give every listed additional
+  reading, yet one permits positive heat gain and the other nonpositive gain. The
+  example uses exact fraction strings in kelvin and J/m². Rounding them can break a
+  boundary fit. Actual readings may still resolve the sign.
+- In that case `heat_span.samples` gives the fewest extra pairs preserving the same
+  worst-case **ceiling** on interval width as all eligible pairs. An empty list means
+  no guaranteed improvement in that ceiling. Every accepted interval is at most
+  `ceiling_J_m2` wide under the model. The ceiling considers even two histories on
+  one grid that might have no matching record on the other. The separate
+  `heat_span.example` fits both grids and leaves at least `attained_J_m2` of uncertainty.
+  If the two bounds differ the worst width is bracketed. Read `exact_J_m2` for comparisons.
+
+For example, at a hypothetical face resistance of 0.0335 m² K/W, case 39 from the
+three-pair example above remains ambiguous even with the complete log.
+
+```sh
+python3 -IB "$D/probe_replay.py" --case 39 --offset-K .008 --plan-between archive \
+  --take 1:probe_center:60 1:rest_face:300 2:probe_center:300 \
+  --layered-face-m2K-W .0335 .0335 | jq '.conditioned.follow_up.witness'
+```
+
+The two fits at half a step between cases 38 and 50, and 39 and 51, use different
+buried joins. One allows about +7.77 to +8.56 J/m², the other −2.85 to −2.02 J/m².
+Measure the join and both third-contact heats independently. All bounds here assume
+linear interpolation of the simulated histories and exclude interpolation error.
+They establish no physical precision or validation.
 
 ### Which extra readings recover the eight-pair decisions?
 

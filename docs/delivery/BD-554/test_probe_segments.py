@@ -208,6 +208,89 @@ class SegmentTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             two_cases(x, other=([1, -1], y)).fit([reading(FIRST, 300), reading(REST, 300)], 0)
 
+    def test_exact_face_range_keeps_a_singleton_and_both_predictions(self):
+        # At t=1/2 the two heat predictions touch zero from opposite sides.
+        x = {FIRST: [(300, 300), (300, 300)]}
+        model = two_cases(x, gains=(1, -1), other=((-2, 2), x))
+        point = Fraction(".015")
+        samples = [reading(FIRST, 300)]
+        zero = model.describe(samples, .008, face=(point, point))
+        self.assertEqual(zero["last_use"], "nonpositive")
+        self.assertEqual(zero["exact_J_m2"], ["0", "0"])
+        self.assertEqual(zero["by_interface"][0]["matches"], [1, 1])
+        self.assertTrue(all(r["fraction"] == ["1/2", "1/2"] for r in zero["intervals"]))
+        step = Fraction(1, 10**18)
+        side = model.describe(samples, 0, face=(point, point+step))
+        self.assertEqual(side["last_use"], "ambiguous")
+        self.assertEqual(list(map(Fraction, side["exact_J_m2"])), [-200*step, 400*step])
+        for edge in (Fraction(".01"), Fraction(".02")):
+            at_end = model.describe(samples, 0, face=(edge, edge))
+            self.assertEqual(at_end["last_use"], "ambiguous")
+        for band in ((point, point-step), (Fraction(".01")-step, point), (point, Fraction(".02")+step)):
+            with self.assertRaises(ValueError):
+                model.constrain(model.fit(samples, 0), band)
+
+    def test_conditioning_needs_a_whole_fit_on_each_grid_and_keeps_each_buried_join(self):
+        # Grid 0 and grid 1 can need different joins at one measured resistance.
+        # The pooled interval must keep both. Neither join alone supports a call.
+        cases = [{"face_resistance_m2K_W": r, "uniform_index": 0, "interface_m2K_W": join}
+                 for join in (0, .01) for r in (.01, .02)]
+        run = {"study": {"face_grid_m2K_W": [.01, .02], "error_K": .01}, "cases": cases,
+               "uniform": [{"mixing": "series", "freeze_s": 60}]}
+        low = [(300, 300), (301, 300)]
+        high = list(reversed(low))
+        grids = [([1, 1, -2, -2], {FIRST: low+high}), ([2, 2, -1, -1], {FIRST: high+low})]
+        model = module["Segments"](run, grids)
+        band = Fraction(".01"), Fraction(".01")
+        result = model.describe([reading(FIRST, 300)], 0, face=band)
+        self.assertEqual(result["exact_J_m2"], ["-2", "2"])
+        self.assertEqual([g["matches"] for g in result["by_interface"]], [[1, 0], [0, 1]])
+        self.assertTrue(all("refusal" in row and "last_use" not in row for row in result["by_interface"]))
+        single = two_cases({FIRST: low}, other=([1, -1], {FIRST: high}))
+        with self.assertRaisesRegex(single.NoFit, "grid 1"):
+            single.describe([reading(FIRST, 300)], 0, face=band)
+
+    def test_project_resistance_in_physical_coordinates_on_all_archived_cases(self):
+        # Independent projection: use each already fitted physical interval.
+        # Its surviving ends can only be a prior end or one of the measured limits.
+        base, grids = replay["archived"]()
+        model = module["Segments"](base, grids)
+        for case, r in enumerate(model.faces):
+            samples = replay["synthetic"](grids[1][1], case, KEYS)
+            for bias in (0, .008):
+                spans = model.fit(samples, bias)
+                self.assertEqual(model.constrain(spans, (min(model.faces), max(model.faces))), spans)
+                for delta in (Fraction(0), Fraction(".0001")):
+                    band = max(min(model.faces), r-delta), min(max(model.faces), r+delta)
+                    expected = set()
+                    for fit, i, j, a, b in spans:
+                        x, y = model.faces[i], model.faces[j]
+                        lo, hi = (x*(1-t)+y*t for t in (a, b))
+                        for u in (lo, hi, *band):
+                            if lo <= u <= hi and band[0] <= u <= band[1]:
+                                for heat, g in enumerate(model.gains):
+                                    value = ((y-u)*g[i] + (u-x)*g[j]) / (y-x)
+                                    expected.add((fit, heat, i, j, u, value))
+                    if {row[0] for row in expected} != {0, 1}:
+                        with self.assertRaises(model.NoFit):
+                            model.constrain(spans, band)
+                        continue
+                    kept = model.constrain(spans, band)
+                    actual = {(fit, heat, i, j, model.resistance(i, j, t), module["lerp"](g[i], g[j], t))
+                              for fit, i, j, a, b in kept for t in (a, b)
+                              for heat, g in enumerate(model.gains)}
+                    self.assertEqual(actual, expected, (case, bias, band))
+                    low, high = model.limits(kept)
+                    self.assertLessEqual(low[0], model.gains[1][case])
+                    self.assertGreaterEqual(high[0], model.gains[1][case])
+                    for group in model.by_interface(kept):
+                        subset = [row for row in expected if model.identities[row[2]][2] == group["interface_m2K_W"]]
+                        if {row[0] for row in subset} != {0, 1}:
+                            self.assertIn("refusal", group)
+                        else:
+                            gains = [row[-1] for row in subset]
+                            self.assertEqual(group["exact_J_m2"], [str(min(gains)), str(max(gains))])
+
     def test_alignment_uses_physics_instead_of_array_stride(self):
         base, grids = replay["archived"]()
         ids = list(range(0, 132, 2)) + list(range(1, 132, 2))[::-1]
@@ -329,6 +412,61 @@ class CommandTests(unittest.TestCase):
             self.fail("missing interior interval for cases 39 and 51")
         doc["samples"][1]["uniform_K"] = 350
         self.invoke(*args, "--between", stdin=json.dumps(doc), status=2)
+
+    def test_face_range_changes_the_question_and_preserves_the_old_fit(self):
+        keys = ["1:probe_center:60", "1:rest_face:300", "2:probe_center:300"]
+        flag = "--layered-face-m2K-W"
+        args = "--case", "39", "--take", *keys, "--both", "--offset-K", ".008"
+        baseline = replay["replay"](.008, case=39, take=keys, both=True, between=True)
+        positive = self.invoke(*args, flag, ".0329", ".0331")
+        for key in ("fixed_sensors", "between", "between_free_error"):
+            self.assertEqual(positive[key], baseline[key])
+        self.assertEqual(positive["between"]["last_use"], "ambiguous")
+        self.assertEqual(positive["conditioned"]["last_use"], "positive")
+        self.assertEqual(positive["constraint"]["uniform_face_m2K_W"], .005)
+        saved = positive["readings"]
+        self.assertEqual(saved["layered_face_m2K_W"], [".0329", ".0331"])
+        repeated = self.invoke("--readings", "-", "--both", "--offset-K", ".008", stdin=json.dumps(saved))
+        self.assertEqual(repeated["conditioned"], positive["conditioned"])
+        self.assertEqual(repeated["conditioned_free_error"], positive["conditioned_free_error"])
+        joined = self.invoke(*args, flag, ".0335", ".0335")
+        for name in ("conditioned", "conditioned_free_error"):
+            result = joined[name]
+            self.assertEqual(result["last_use"], "ambiguous")
+            self.assertAlmostEqual(result["minimum"]["gain_J_m2"], -3.06213608)
+            self.assertAlmostEqual(result["maximum"]["gain_J_m2"], 8.55964300)
+            self.assertEqual([(g["interface_m2K_W"], g["last_use"]) for g in result["by_interface"]],
+                             [(0, "positive"), (.01, "nonpositive")])
+        absent = self.invoke(*args, flag, ".04", ".04", status=2)
+        self.assertEqual(absent["between"]["last_use"], "ambiguous")
+        self.assertEqual(absent["conditioned"]["refusal"], absent["refusal"])
+        self.assertNotIn("last_use", absent["conditioned_free_error"])
+
+    def test_face_range_does_not_turn_an_unfitting_stable_instrument_into_a_free_one(self):
+        doc = replay["replay"](.008, case=39, take=["1:probe_center:60", "1:rest_face:300",
+                                                  "2:probe_center:300"])["readings"]
+        doc["samples"][0]["uniform_K"] += .006
+        doc["samples"][2]["uniform_K"] -= .006
+        doc["layered_face_m2K_W"] = ["0.033", "0.033"]
+        out = self.invoke("--readings", "-", "--offset-K", ".008", "--both", stdin=json.dumps(doc), status=2)
+        self.assertIn("refusal", out["conditioned"])
+        self.assertEqual(out["conditioned_free_error"]["last_use"], "positive")
+
+    def test_reject_misplaced_duplicate_ambiguous_and_out_of_range_face_limits(self):
+        flag = "--layered-face-m2K-W", "0.033", "0.034"
+        self.invoke(*flag, status=2)
+        self.invoke("--case", "0", *flag, *flag, status=2)
+        doc = replay["replay"](0, case=39, take=["1:probe_center:60"])["readings"]
+        doc["layered_face_m2K_W"] = list(flag[1:])
+        self.invoke("--readings", "-", *flag, stdin=json.dumps(doc), status=2)
+        for options in (dict(check_opposite=True), dict(resistance=.0355)):
+            with self.assertRaisesRegex(ValueError, "separately"):
+                replay["replay"](0, readings=doc, **options)
+        for bad in (None, "", True, 0, [".03"], [".03", ".04", ".04"], [True, ".04"], [.03, .04],
+                    [".04", ".03"], [".029999999999999999", ".04"], [".03", ".040000000000000001"],
+                    ["3e-2", ".04"], ["0,03", ".04"], ["0.03 m² K/W", ".04"], ["0.0300000000000000000", ".04"]):
+            with self.assertRaises(ValueError, msg=str(bad)):
+                replay["replay"](0, readings={**doc, "layered_face_m2K_W": bad})
 
     def test_bad_resistances_and_no_observations(self):
         for value in ("nan", ".03", ".04", ".034", ".045", "-3", "nonnumeric"):

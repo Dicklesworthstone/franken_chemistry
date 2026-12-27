@@ -1,5 +1,6 @@
 """Build a standalone read-only viewer from the scored model receipts. No network or browser state."""
 import argparse
+from fractions import Fraction
 import json
 from pathlib import Path
 import runpy
@@ -44,18 +45,52 @@ def points():
 
 
 def transfer():
+    """Use the same two-leg dynamics and preload record as the dry overlap reader."""
     taper = ev["model"]("taper")
+    overlap = ev["model"]("overlap")
     time = np.arange(351)*.001
-    res = {}
-    for k in ("step", "complete", "staged"):
-        row = (load("handoff.json")["Q19"] if k == "step" else load("taper.json")["Q20"])[k]
-        response = taper["arm"]["step"](time) if k == "step" else taper["response"](time, row["segments_s"])
-        y = response*taper["SCALE"]
-        if abs(max(y)-row["peak_deg"]) > .0001:
+    step = load("handoff.json")["Q19"]["step"]
+    stages = load("taper.json")["Q20"]
+
+    def leg(angle, peak, at, cap, shares):
+        # Use the resolved peak for the decision, not the nearest 1 ms plot sample.
+        if abs(max(abs(angle))-abs(peak)) > .0001:
             raise ValueError("plotted and integrated peaks differ")
-        res[k] = dict(deg=np.round(y, 7).tolist(), peak=row["peak_deg"], at=row["peak_ms"],
-                      shortfall=row["max_deficit_N"], left=row.get("remaining_at_50ms", 0.))
-    return res
+        return dict(deg=np.round(angle, 7).tolist(), peak=peak, at=at, shortfall=cap,
+                    share=np.round(shares, 8).tolist())
+
+    # Q19's instantaneous change is a reference only. The lap reader uses finite ramps.
+    y = taper["arm"]["step"](time)*taper["SCALE"]
+    moves = {"step": {key: leg(sign*y, sign*step["peak_deg"], step["peak_ms"], step["max_deficit_N"],
+                                np.zeros(201)) for key, sign in (("out", 1), ("back", -1))}}
+    record = overlap["example"]("long")
+    early = overlap["example"]("creep")
+
+    def analyze(doc):
+        return overlap["analyze"](json.dumps(doc, allow_nan=False).encode())
+
+    for name in ("complete", "staged", "paired"):
+        reference = stages["staged" if name == "paired" else name]
+        run = analyze(dict(record, preload=dict(record["preload"], schedule=name)))["transfer"]
+        if (run["shortfall_mN"] != (10000, 10000)
+                or abs(run["out"]["signed_peak_deg"][0]-reference["peak_deg"]) > 1.e-9
+                or abs(run["out"]["remaining_at_50ms"]-reference["remaining_at_50ms"]) > 1.e-9):
+            raise ValueError("dry overlap disagrees with scored outward transfer")
+        moves[name] = {}
+        for key in ("out", "back"):
+            row = run[key]
+            segments = row["segments_s"]
+            angle = taper["response"](time, segments)*taper["SCALE"]
+            shares = [overlap["remaining_share"](i/2000, segments, key == "back") for i in range(201)]
+            if shares[100] != row["remaining_at_50ms"] or shares[-1] > 1.e-12 or row["finish_ms"] > 100:
+                raise ValueError("incomplete exchange or different 50 ms load")
+            moves[name][key] = leg(angle, row["signed_peak_deg"][0], row["peak_ms"],
+                                   row["max_shortfall_mN"]*.001, shares)
+    result = analyze(early)
+    return dict(moves=moves, record=record, early=early["preload"],
+                creep_N=result["transfer"]["creep_debit_mN"][0]*.001,
+                slip_um=result["budget"]["creep_nm"][0]*.001,
+                margin_um=result["budget"]["held"]["margin_nm"][0]*.001)
 
 
 def bills():
@@ -145,6 +180,21 @@ def geometry():
     return probes
 
 
+def withdrawal():
+    """Run the same three-speed fit and independent fourth pull as the terminal control."""
+    tack, inverse = ev["model"]("tack"), ev["model"]("withdrawal")
+    cases = {}
+    for name, values in tack["read"]().items():
+        for pct in (0, 1, 2, 5):
+            for speed in ("1/16", "1/8", "1/2", "8"):
+                v = Fraction(speed)
+                record = inverse["example"](values, name, Fraction(pct, 100), v, reveal=True)
+                if not record["withheld"]["compatible"]:
+                    raise ValueError("authored withdrawal missed its prediction")
+                cases[f"{name}-{pct}-{speed}"] = record
+    return dict(critical_uJ=tack["critical"], cases=cases)
+
+
 def content():
     ev["model"]("check")["inventory"]()
     pad = points()
@@ -174,7 +224,8 @@ def content():
     extra = ev["model"]("viewer_samples")
     solid = load("viewer_crystal.json")
     payload = dict(pad=pad, arm=arm, preferred=int(choice or 80), chem=chem, network=network,
-                   pulls=pulls, molecules=molecules, rest=finish["waves"], bills=bills(), regions=domains(),
+                   pulls=pulls, withdrawal=withdrawal(), molecules=molecules, rest=finish["waves"],
+                   bills=bills(), regions=domains(),
                    probes=geometry(), near=extra["near"](), packing=extra["packing"](),
                    counter=extra["counter"](), mixture=extra["mixture"](),
                    cages=solid["cages"], crystal=solid["crystal"], mounts=solid["mounts"])

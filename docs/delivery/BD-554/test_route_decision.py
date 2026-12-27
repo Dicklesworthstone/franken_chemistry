@@ -96,6 +96,24 @@ class TestDecision(unittest.TestCase):
         self.assertEqual(large["decision_to_test"]["next"], "repeat_assays")
         self.assertTrue(large["physical_use"]["fix"])
 
+    def test_scorer_is_bound_to_the_exact_assessed_input(self):
+        req = case(self.packet)
+        lock, score = d._prepare(self.packet, req, bath=d.BATH)
+        public = held(req, lock)
+        self.assertEqual(lock, d.freeze(self.packet, req))
+        result = score(req, lock["commitment"], public)
+        self.assertEqual(result, d.compare(self.packet, req, lock["commitment"], public))
+        for malformed in (None, 0, {}, "?", "é"):
+            with self.assertRaisesRegex(d.DomainError, "changed forecast"):
+                score(req, malformed, public)
+        changed = deepcopy(req)
+        changed["screen"]["history"]["records"][0]["samples"][-1]["censored"] = True
+        with self.assertRaisesRegex(d.DomainError, "changed forecast"):
+            score(changed, lock["commitment"], public)
+        with self.assertRaisesRegex(d.DomainError, "changed forecast"):
+            d.compare(self.packet, changed, lock["commitment"], public)
+        self.assertEqual(score(req, lock["commitment"], public), result)
+
     def test_masked_scrambled_and_leaked_targets(self):
         req = case(self.packet)
         lock = d.freeze(self.packet, req)

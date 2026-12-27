@@ -3,6 +3,7 @@
 One record describes one precursor population in one loaded state. All shares are
 fractions of that same population. No sign is inferred from an optical axis.
 """
+from fractions import Fraction
 import hashlib
 import json
 from math import isqrt
@@ -75,14 +76,18 @@ def population(row):
     return out
 
 
+def _budget():
+    raw = (D/"junction_budget.json").read_bytes()
+    check(hashlib.sha256(raw).hexdigest() == REFERENCE, "different Q56 inventory",
+          "Reconcile the ideal and imperfect mass budgets before comparing.", cycle["EXTRACT"])
+    return json.loads(raw)
+
+
 def references(name, bounds):
     """Only the two saved Q56 endpoint calculations. A gap of a ppm covers their last printed digit."""
     if name not in ("J2", "J3"):
         return None
-    raw = (D/"junction_budget.json").read_bytes()
-    check(hashlib.sha256(raw).hexdigest() == REFERENCE, "different Q56 inventory",
-          "Reconcile the ideal and imperfect mass budgets before comparing.", cycle["EXTRACT"])
-    sets = json.loads(raw)["Q56"]["sets"]
+    sets = _budget()["Q56"]["sets"]
     out = {}
     for kind in ("ideal", "imperfect"):
         rows = [sets[end][kind]["rows"] for end in ("lo", "hi")]
@@ -208,6 +213,86 @@ def analyze(raw):
                        "parent. A compatible charge does not identify the source, prove order or establish a phase.")
 
 
+def inventory(row):
+    """Bound tagged cores on one volume basis, separately from the Q56 arm model."""
+    amount = row["precursor_mol_m3"]
+    shares = row["population"]
+    connected = shares["connected_ppm"]
+    converted = shares["converted_ppm"]
+    signed = row["signed_projection_ppm"]
+    # |E[A X]| <= E[A] <= P(connected) <= P(converted), since |X| <= 1.
+    eligible = intersect(row["eligible_ppm"], (max(0, signed[0], -signed[1]), ONE),
+                         "projection exceeds eligible population")
+    cores = intersect(connected, (eligible[0], converted[1]), "inconsistent connected population")
+    # Multiplying mol/m³ by ppm yields integer µmol/m³, including for negative projections.
+    counts = dict(connected_umol_m3=mul(amount, cores), eligible_umol_m3=mul(amount, eligible),
+                  signed_umol_m3=mul(amount, signed))
+    name = row["precursor"]
+    if name in ("N2-35", "N2-45"):
+        return dict(**counts, Q56=None)
+
+    # Bind the mass interval to the same precursor graph used for Q56.
+    budget = _budget()
+    family = GRAPHS[name]
+    file, ids = family+"s.json", family+"_identities.json"
+    raw = (D/file).read_bytes()
+    check(hashlib.sha256(raw).hexdigest() == budget["inputs"][file]
+          and hashlib.sha256((D/ids).read_bytes()).hexdigest() == budget["inputs"][ids],
+          "different Q56 mass or graph record", "Restore the referenced Q56 inventory.", cycle["EXTRACT"])
+    item, = (r for r in json.loads(raw)["rows"] if r["name"] == name)
+    check(item["id"] == row["precursor_id"] and item["mass"]["unit"] == "g/mol",
+          "incompatible Q56 precursor", "Check graph identity and mass units.", cycle["EXTRACT"])
+    mass = mul(amount, [Fraction(item["mass"][k])/1000 for k in ("lo", "hi")])
+    state = "exceeded" if mass[0] > 1200 else "within" if mass[1] <= 1200 else "unresolved"
+    capacity = None
+    if name != "RFM-5":
+        # Even if every connected junction used all of its arms on distinct strands,
+        # at most (arms-1) equivalents could come from it. No lower efficiency assumed.
+        arms = budget["Q56"]["sets"]["lo"]["ideal"]["rows"][name]["arms"]
+        capacity = (arms-1)*counts["connected_umol_m3"][1]
+    return dict(**counts, Q56=dict(precursor_kg_m3=list(map(str, mass)), mass_at_1200_kg_m3=state,
+                                  max_equivalents_umol_m3=capacity))
+
+
+def compare(raw, other):
+    """Second minus first on one protocol and signed axis, conditional on compatible shear moduli."""
+    a, b = analyze(raw), analyze(other)
+    fix = "Use separate specimens on the same protocol, load, temperature, phase, support and signed axis."
+    check(a["specimen"].strip() != b["specimen"].strip(), "same specimen", fix, cycle["UNCERTAIN"])
+    for key in ("source", "protocol", "state", "phase", "role", "axis", "positive_head"):
+        check(a[key] == b[key], "different "+key, fix, cycle["UNCERTAIN"])
+    swivel = "free_swivel" in (a["support"], b["support"])
+    check(a["support"] == b["support"] or swivel, "different support", fix, cycle["UNCERTAIN"])
+    check(a["role"] != "rigid_rotation", "rotation control only", fix, cycle["UNCERTAIN"])
+    for row in (a, b):
+        check(all(row[k] is not None for k in ("phase", "modulus_Pa", "precursor_mol_m3"))
+              and all(row["population"][k] is not None for k in ("connected_ppm", "converted_ppm")),
+              "missing inventory", "Bound precursor amount, conversion and connected cores in one phase at load.",
+              cycle["UNCERTAIN"])
+        check(row["source"] != "external" or row["bonded_sha256"] is not None,
+              "missing bonded evidence", "Identify the bonded structure separately from the monomer.",
+              cycle["UNCERTAIN"])
+        digest = row["bonded_sha256"]
+        check(digest is None or not any(item["precursor_id"].endswith(digest) for item in (a, b)),
+              "bonded evidence names a precursor", "Supply the separate bonded record.", cycle["EXTRACT"])
+        check("electrode control failed" not in row["issues"], "contradictory charge control",
+              "Reconcile moving area and signed charge before comparing.", cycle["EXTRACT"])
+    common = intersect(a["modulus_Pa"], b["modulus_Pa"], "disjoint shear moduli")
+    for row in (a, b):
+        row["inventory"] = inventory(row)
+    change = {k: minus(b["inventory"][k], a["inventory"][k])
+              for k in ("connected_umol_m3", "eligible_umol_m3", "signed_umol_m3")}
+    change["signed_projection_ppm"] = minus(b["signed_projection_ppm"], a["signed_projection_ppm"])
+    return dict(schema="quiet.polar_order.pair.v1", status="Estimated", admitted=False, grants=[],
+                reference=a, comparison=b, common_modulus_Pa=common, swivel_control=swivel,
+                comparison_minus_reference=change, material_conclusion="unresolved",
+                limits="Modulus overlap permits a match. Signed counts omit moment magnitude. "
+                       "Q56 assumes precursor mass retention and counts only the tagged precursor. "
+                       "Arm capacity is an upper bound, with unknown strand participation and efficiency.",
+                next="Verify actual matched loads, arm participation, retained mass and independent "
+                     "bonded populations on a held-out direction. Keep swivel and rotation controls separate.")
+
+
 def example(kind):
     name = "N2-35" if kind == "swivel" else "J3"
     rotation = kind == "rotation"
@@ -229,7 +314,7 @@ def example(kind):
 
 def main(argv=None):
     return reader["run_cli"](argv, __doc__, ("optical", "signed", "rotation", "swivel"),
-                          "synthetic population or electrode control", example, analyze)
+                          "synthetic population or electrode control", example, analyze, compare=compare)
 
 
 if __name__ == "__main__":

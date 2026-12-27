@@ -25,17 +25,15 @@ def allocation(carrier_g, a, b):
     }
 
 
-def inventory(custom=None):
-    # issued() checks the canonical SHA-256 and BLAKE3 of both generated commands.
-    split, pooled = trial.issued(COMMAND_MG)
+def inventory(custom=None, *, live=False):
+    # issued() also checks the two on-disk commands before any optional reissue.
+    split, pooled = trial.issued(COMMAND_MG, live=live)
     check(split["formulation_id"] == pooled["formulation_id"]
           and split["route"]["id"] != pooled["route"]["id"]
           and split["candidate_design_id"] != pooled["candidate_design_id"],
           "expected one formulation and two distinct routes and candidates")
     receipts = {}
     for mix, (name, record) in enumerate((("separate", split), ("mix", pooled))):
-        check((trial.HERE / f"clearing_{name}.toml").read_bytes() == trial.recipe(COMMAND_MG, mix).encode(),
-              "archived command changed", "Compare both TOML documents with the issued command hashes.")
         masses, groups, slots = mw.mass_feed(record)
         check(len(groups) == 2 - mix and {k: v * 1000 for k, v in masses.items()} == COMMAND_MG,
               "wrong route, mass basis or compartment inventory")
@@ -49,7 +47,7 @@ def inventory(custom=None):
             "route_id": record["route"]["id"], "input": record["input"],
         }
     carrier = masses["A_carrier"] + masses["B_carrier"]
-    return report(
+    result = report(
         scope="archived commands and hypothetical allocations only",
         reports_sha256=trial.ISSUED, formulation_id=split["formulation_id"], issued=receipts,
         active_fill_g=str(sum(masses.values())), menthol_g=str(masses["A_menthol"]),
@@ -61,16 +59,24 @@ def inventory(custom=None):
             **({"custom": allocation(carrier, *custom)} if custom is not None else {}),
         },
     )
+    if live:
+        result["reissue"] = dict(wasm_sha256=trial.ENGINE, matched_reports=2,
+                                 scope="The two original commands only. No whole-engine qualification.")
+    return result
 
 
 def main():
     args = sys.argv[1:]
-    check(len(args) in (0, 2), "expected zero or two carrier fractions", "Pass a b, e.g. 1/3 1/6.")
+    live = args[:1] == ["--live-wasm"]
+    if live:
+        args = args[1:]
+    check(len(args) in (0, 2) and "--live-wasm" not in args, "expected zero or two carrier fractions",
+          "Pass [--live-wasm] [a b], e.g. --live-wasm 1/3 1/6.")
     try:
         custom = tuple(map(mw.rational, args)) if args else None
     except (ValueError, ZeroDivisionError) as exc:
         raise DomainError("invalid carrier fraction", "Pass two rational numbers such as 1/3 1/6.") from exc
-    return inventory(custom)
+    return inventory(custom, live=live)
 
 
 if __name__ == "__main__":

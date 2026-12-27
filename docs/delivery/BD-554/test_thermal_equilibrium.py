@@ -131,6 +131,69 @@ class Gibbs(unittest.TestCase):
                     self.assertGreaterEqual(Decimal(b), exact)
                     self.assertEqual(pt["above_pure_liquid"], t > root)
 
+    def test_small_fusion_heat_survives_common_excitations(self):
+        # At 1 eV per A³, the shared ladder has offset d and relative
+        # multiplicity 12, but its excited states occupy different volumes.
+        d, n = 2**-20, 27100
+        solid = [level(0, n), level(1/16, 12*n)]
+        a = level(d-2+1/16, 5*(n+1)) | {"volume_A3": 102}
+        b = level(d-2+1/16, 7*(n+1)) | {"volume_A3": 102}
+        data = dict(two_level(), pressure_Pa=160217663400, liquid=[a, level(d, n+1), b],
+                    crystals={"alpha": solid})
+        with localcontext() as ctx:
+            ctx.prec = 96
+            ev = Decimal("1.602176634e-19")
+            k = Decimal("1.380649e-23")
+            na = Decimal("6.02214076e23")
+            root = Decimal(d)*ev/(k*(Decimal(n+1).ln()-Decimal(n).ln()))
+            heat = Decimal(d)*ev*na
+            excitation = 12*(-ev/(16*k*root)).exp()
+            volume = 2*excitation/(1+excitation)*na*Decimal("1e-24")
+            slope = root*volume/heat
+        result = run(data)
+        response, = result["pressure_response"]
+        for key, expected in (("tm_interval_K", root), ("fusion_enthalpy_interval_J_mol", heat),
+                              ("fusion_volume_interval_cm3_mol", volume), ("d_tm_d_p_interval_K_MPa", slope)):
+            lo, hi = result[key] if key in result else response[key]
+            self.assertLessEqual(Decimal(lo), expected)
+            self.assertGreaterEqual(Decimal(hi), expected)
+            self.assertLess(hi-lo, float(expected)*1.e-14)
+        self.assertFalse(result["admitted"] or result["grants"])
+
+        # One different multiplicity breaks the identity. Dropping the liquid
+        # excitation makes fusion heat negative inside this same grid.
+        data["liquid"] = [level(d, n+1), a]
+        with self.assertRaisesRegex(model.DomainError, "fusion enthalpy"):
+            run(data)
+
+    def test_common_factor_keeps_activity_and_liquid_shifts(self):
+        from fractions import Fraction
+        import thermal_equilibrium as eq
+        d, n = 2**-20, 27100
+        def pair(first, count):
+            return [level(first, count), level(first+1/16, 12*count)]
+        data = dict(two_level(), liquid=pair(d, n+1), crystals={"alpha": pair(0, n)})
+        result = thermal.estimate(dict(operation="phase_activity", inputs=dict(
+            smiles=KEY, phase_data=data, temperatures_K=[200, 300, 400])))
+        with localcontext() as ctx:
+            ctx.prec = 96
+            h = Decimal(d)*Decimal("1.602176634e-19")*Decimal("6.02214076e23")
+            s = Decimal("1.380649e-23")*Decimal("6.02214076e23")*(Decimal(n+1).ln()-Decimal(n).ln())
+            for row in result["points"]:
+                expected = ((s-h/row["T_K"])/Decimal("1.380649e-23"))/Decimal("6.02214076e23")
+                a, b = row["ln_activity_interval"]
+                self.assertLessEqual(Decimal(a), expected)
+                self.assertGreaterEqual(Decimal(b), expected)
+            _, forms, _ = eq.prepare(KEY, **data)
+            for shift in (-1, 1):
+                lo, hi = [drive.shifted(Fraction(shift, 1000)).crossing(0) for drive in forms["alpha"]]
+                expected = (h+Decimal(shift)/1000)/s
+                self.assertLessEqual(Decimal(lo.numerator)/lo.denominator, expected)
+                self.assertGreaterEqual(Decimal(hi.numerator)/hi.denominator, expected)
+        for invalid in (0, -d):
+            with self.assertRaisesRegex(model.DomainError, "fusion enthalpy"):
+                run(dict(data, liquid=pair(invalid, n+1)))
+
     def test_common_excitation_cancels_but_hidden_heat_reversal_refuses(self):
         # A shared factor 1 + 100 exp(-3E/kT) drops out of Z_l/Z_s.
         data = dict(two_level(), liquid=[level(1/32, 4), level(4/32, 400)],

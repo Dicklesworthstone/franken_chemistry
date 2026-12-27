@@ -7,6 +7,7 @@ import unittest
 
 api = runpy.run_path(str(Path(__file__).with_name("exposure.py")))
 slab, m = api["slab"], api["m"]
+sweep = runpy.run_path(str(Path(__file__).with_name("contact_sweep.py")))
 simulate, Layer = slab["simulate"], slab["Layer"]
 # One gram per square metre. Thermal mass 1 J/(m² K), half resistance 1 m² K/W.
 unit = dict(name="a", thickness_m=.001, cells=1, rho_kg_m3=1, cp_J_kgK=1000,
@@ -15,6 +16,95 @@ plateau = [[300, 0], [300, 10]]
 
 
 class Thermal(unittest.TestCase):
+    def test_correction_matches_the_banded_reference_with_and_without_pivoting(self):
+        import numpy as np
+        from scipy.linalg import solve_banded
+
+        solve = sweep["correction"]
+        rng = np.random.default_rng(554)
+        for cells in (1, 2, 3, 10, 16, 73, 1024, 2048):
+            for pivot in (False, True):
+                bands = rng.uniform(-1., 0., (3, cells))
+                bands[0, 0] = bands[2, -1] = 0.
+                bands[1] += 4.
+                if pivot and cells > 1:
+                    bands[1, 0], bands[2, 0] = 0., -1.
+                rhs = rng.normal(size=cells)
+                expected = solve_banded((1, 1), bands, rhs)
+                actual = solve(bands, rhs)
+                self.assertEqual(actual.tobytes(), expected.tobytes())
+        with self.assertRaises(np.linalg.LinAlgError):
+            solve(np.zeros((3, 4)), np.ones(4))
+        for array in (0, 1):
+            for value in (np.nan, np.inf, -np.inf):
+                system = (np.ones((3, 4)), np.ones(4))
+                system[array].flat[1] = value
+                with self.assertRaises(ValueError):
+                    solve(*system)
+
+    def test_distinct_resistances_keep_their_own_states_and_stopping_times(self):
+        import numpy as np
+
+        # The insulated lane has zero residual. Other lanes need different
+        # numbers of Newton corrections as they cross the two plateaus.
+        forcing = [[0, 310, 300], [4, 337, 300], [11, 292, 300], [18, 246, 300]]
+        rules = (None, dict(melt_s=1.5, freeze_s=2., source="lagged"))
+        for cells in (1, 3, 11):
+            for rule in rules:
+                layers = [dict(unit, cells=cells, resistance_before=r, initial_K=296,
+                               melt=[[300, 0], [300, 9]], freeze=[[298, 0], [298, 9]], relaxation=rule)
+                          for r in (0., .01, .7, 2., 17., 113.)]
+                columns = [slab["Column"]([p], None, front_insulated=i == 5) for i, p in enumerate(layers)]
+                single = [slab["Column"]([p], None, front_insulated=i == 5) for i, p in enumerate(layers)]
+                expected = [slab["drive"](col, forcing, .625) for col in single]
+                actual = sweep["drive_columns"](slab, columns, forcing, .625)
+                self.assertEqual(actual, expected)
+                self.assertEqual(actual[-1]["iterations"], actual[-1]["steps"])
+                self.assertGreater(actual[0]["iterations"], actual[-1]["iterations"])
+                for group, reference in zip(columns, single, strict=True):
+                    for field in ("energy", "t", "q", "transfer"):
+                        self.assertEqual(getattr(group, field).tobytes(), getattr(reference, field).tobytes())
+                self.assertFalse(np.shares_memory(columns[0].energy, columns[1].energy))
+
+    def test_sweep_checks_interpolated_faces_before_a_zero_flux_step(self):
+        # Both supplied temperatures are positive. Interpolation loses the
+        # unit at the endpoint. Insulation must not hide the invalid kelvin.
+        for size in (1, 2):
+            columns = [slab["Column"]([unit], None, front_insulated=True) for _ in range(size)]
+            with self.assertRaisesRegex(ValueError, "boundary kelvin"):
+                sweep["drive_columns"](slab, columns, [[0, 1e18, 300], [1, 1, 300]], 1)
+            self.assertTrue(all(c.iterations == 0 for c in columns))
+
+    def test_sweep_matches_each_sensible_column_at_each_report(self):
+        import numpy as np
+
+        forcing = [[0, 308, 291], [5, 322, 299], [17, 292, 305]]
+        specs = [dict(unit, cells=4, resistance_before=r) for r in (0., .05, 1., 4., 13.)]
+        single = [slab["Column"]([p], .8) for p in specs]
+        grouped = [slab["Column"]([p], .8) for p in specs]
+        results = sweep["drive_columns"](slab, grouped, forcing, .3)
+        for row, actual, expected in zip(results, grouped, single, strict=True):
+            self.assertEqual(row, slab["drive"](expected, forcing, .3))
+            for field in ("energy", "t", "q", "transfer"):
+                self.assertEqual(getattr(actual, field).tobytes(), getattr(expected, field).tobytes())
+        self.assertFalse(np.shares_memory(grouped[0].energy, grouped[1].energy))
+
+    def test_sweep_cannot_share_the_wrong_transition_or_skip_a_budget(self):
+        schedule = [[0, 302, 300], [2, 302, 300]]
+        first = dict(unit, melt=plateau, initial_J_g=0.)
+        for patch in (dict(cells=2), dict(initial_K=299), dict(rho_kg_m3=2),
+                      dict(cp_J_kgK=1500), dict(melt=[[300, 0], [300, 20]]),
+                      dict(relaxation=dict(source="different lag", melt_s=1, freeze_s=1))):
+            pair = [slab["Column"]([p], None) for p in (first, dict(first, **patch))]
+            with self.assertRaisesRegex(ValueError, "sweep"):
+                sweep["drive_columns"](slab, pair, schedule, 1)
+            self.assertTrue(all(c.iterations == 0 and c.energy[0] == 0 for c in pair))
+        cols = [slab["Column"]([unit], None) for _ in range(4)]
+        with self.assertRaisesRegex(ValueError, "fresh"):
+            sweep["drive_columns"](slab, [cols[0], cols[0]], schedule, 1)
+        with self.assertRaisesRegex(ValueError, "total sweep"):
+            sweep["drive_columns"](slab, cols, schedule, 2/90000)
+
     def test_cooling_step_lands_between_two_plateaus(self):
         spec = dict(unit, initial_K=285, melt=[[300, 0], [300, 80]], freeze=[[295, 0], [295, 80]],
                     relaxation=dict(source="sharp transition", melt_s=5, freeze_s=0))

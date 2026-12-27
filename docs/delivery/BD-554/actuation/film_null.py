@@ -28,7 +28,23 @@ def common(a, b):
     return lo, hi
 
 
-def solve(doc):
+def enclosure(lo, hi):
+    """Enclose exact endpoints both as binary floats and as their JSON decimals."""
+    try:
+        a, b = float(lo), float(hi)
+        if max(F(a), F(str(a))) > lo:
+            a = math.nextafter(a, -math.inf)
+        if min(F(b), F(str(b))) < hi:
+            b = math.nextafter(b, math.inf)
+    except OverflowError:
+        a, b = -math.inf, math.inf
+    check(math.isfinite(a) and math.isfinite(b), "unrepresentable interval endpoint",
+          "Resolve signal and loss scales and tighten simultaneous coefficient bounds.", cycle["EXTRACT"])
+    return [a, b]
+
+
+def loss_terms(doc):
+    """Validate once and retain the unrounded terms of 1 - coupled/dielectric."""
     check(isinstance(doc, dict) and set(doc) == FIELDS and doc["schema"] == "quiet.film-loss.v1"
           and doc["convention"] == SIGN and doc["source"] in ("synthetic", "external"),
           "missing paired response or incompatible convention",
@@ -56,17 +72,23 @@ def solve(doc):
           "Resolve both the shorted shear loss and clamped electrical loss away from zero.", cycle["EXTRACT"])
     emin = F(0) if imag[0] <= 0 <= imag[1] else min(abs(x) for x in imag)
     emax = max(abs(x) for x in imag)
-    lo = 1-emax**2/(m[0]*d[0])
-    hi = 1-emin**2/(m[1]*d[1])
+    coupled = emin**2/m[1], emax**2/m[0]
+    lo = 1-coupled[1]/d[0]
+    hi = 1-coupled[0]/d[1]
     check(hi >= 0, "no reciprocal passive response in the error box",
           "Recheck time alignment, passive state, sign and both coefficient normalizations.", cycle["EXTRACT"])
     # Keep the unconstrained interval and flag the intersection with passivity explicitly.
-    return dict(status="Estimated", admitted=False, grants=[], schema="quiet.film-loss.result.v1",
+    result = dict(status="Estimated", admitted=False, grants=[], schema="quiet.film-loss.result.v1",
                 source=doc["source"], frequency_Hz=doc["frequency_Hz"], model="linear reciprocal aggregate",
-                overlap_C_m2=[[float(x) for x in r] for r in (real, imag)],
-                raw_residual=[float(lo), float(hi)], passive_residual=[float(max(F(0), lo)), float(hi)],
+                overlap_C_m2=[enclosure(*r) for r in (real, imag)],
+                raw_residual=enclosure(lo, hi), passive_residual=enclosure(max(F(0), lo), hi),
                 intersects_nonpassive=lo < 0, extra_loss_required=lo > 0,
                 next="Check frequency dependence, independent background losses and local polarization signs.")
+    return result, d, coupled
+
+
+def solve(doc):
+    return loss_terms(doc)[0]
 
 
 def analyze(raw):

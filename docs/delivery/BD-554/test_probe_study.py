@@ -47,6 +47,20 @@ class FiniteProbe(unittest.TestCase):
         return study["forecast"](self.pack, "PUF-PCM5.0", self.test, self.layout, self.options,
                                  self.compression, readings)
 
+    def test_grouped_surface_runs_preserve_case_order_and_all_sensor_fields(self):
+        values = [.007, .013, .019, .023, .026]
+        self.options.update(face_grid_m2K_W=values, freeze_grid_s=[60])
+        combined = self.run_forecast()
+        rows = []
+        self.assertEqual(sorted({c["uniform_index"] for c in combined["cases"]}), [0, 1])
+        for face in sorted(values):
+            self.options["face_grid_m2K_W"] = [face]
+            request = self.run_forecast()
+            self.assertEqual(request["uniform"], combined["uniform"])
+            rows.extend(request["cases"])
+        self.assertEqual(combined["cases"], rows)
+        self.assertEqual(json.dumps(combined["cases"], allow_nan=False), json.dumps(rows, allow_nan=False))
+
     def test_midpoint_temperature_against_analytic_contact(self):
         # Both alpha = 1e-6. At 4 s the nearest reflected image to the sensor
         # is 18 mm away, or 4.5 times 2 sqrt(alpha*t). Probe beta = 3 sqrt(s).

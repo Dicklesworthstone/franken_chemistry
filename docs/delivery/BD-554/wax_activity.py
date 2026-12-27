@@ -467,21 +467,45 @@ def pcsaft(name, coeff, k, x):
     )
 
 
+def _routes(data):
+    """Return the two Gibbs derivatives and, for PC-SAFT, the independent fugacity route."""
+    differences = data.get("finite_difference")
+    check(isinstance(differences, list) and len(differences) == len(STEPS), "missing derivative", EOS_FIX)
+    cross = list(differences)
+    reference = {"feos", "feos_mu_J_mol", "pure_wax_reference_J_mol"}
+    if reference.intersection(data):
+        check(reference <= data.keys(), "missing C36 reference or fugacity", EOS_FIX)
+        cross.append(data["feos_mu_J_mol"])
+    # The discrepancy of two contrasts combines four molar energies.
+    limit = sys.float_info.max / 4
+    energies = [data.get("mu_J_mol"), data.get("pure_wax_reference_J_mol", 0), *cross]
+    check(all(bounded(v, -limit, limit) for v in energies), "invalid liquid chemical potential", EOS_FIX)
+    return cross
+
+
 def contrast(args, evaluate):
     required = activity.solvent_contrast(**args)
-    results, samples = {}, {}
+    check(
+        required["pressure_Pa"] == P and required["T_K"] == T and required["solute"] == "C36"
+        and args["warm"]["pair"][1] == "1MN" and args["cold"]["pair"][1] == "CS2",
+        "solver does not cover this bath or pair",
+        FIX,
+    )
+    results, samples, routes = {}, {}, {}
     for name, x in required["probe_x"].items():
-        results[name], samples[name] = evaluate(name, x)
+        data, table = evaluate(name, x)
+        check(table.get("x_first") == x, "different Gibbs probe", FIX)
+        results[name], samples[name], routes[name] = data, table, _routes(data)
     a, b = results["1MN"], results["CS2"]
-    value = a["mu_J_mol"] - b["mu_J_mol"]
-    comparisons = [u - v for u, v in zip(a["finite_difference"], b["finite_difference"], strict=True)]
+    check(("feos" in a) == ("feos" in b), "different solver routes", EOS_FIX)
     if "feos" in a:
         check(
             abs(a["pure_wax_reference_J_mol"] - b["pure_wax_reference_J_mol"]) < 1e-5,
             "different C36 reference",
             EOS_FIX,
         )
-        comparisons.append(a["feos_mu_J_mol"] - b["feos_mu_J_mol"])
+    value = a["mu_J_mol"] - b["mu_J_mol"]
+    comparisons = [u - v for u, v in zip(routes["1MN"], routes["CS2"], strict=True)]
     error = max(abs(value - candidate) for candidate in comparisons)
     out = {
         "liquids": results,
@@ -495,6 +519,12 @@ def contrast(args, evaluate):
         check(error <= 1, "solver disagreement", EOS_FIX)
         check(all(q["stable_screen"] for q in (a, b)), "unresolved liquid stability", EOS_FIX)
         answer = activity.solvent_contrast(**args, probes=samples)
+        # Common offsets cancel from a contrast. Check each liquid in its own reference first.
+        for name, data in results.items():
+            mu = data["mu_J_mol"]
+            check(all(abs(mu - v) <= 1 for v in routes[name]), "liquid solver disagreement", EOS_FIX)
+            x, g, left, right = activity._liquid_plane(P, T, **samples[name])
+            check(g + (1 - x) * left <= mu <= g + (1 - x) * right, "liquid secant disagreement", EOS_FIX)
         lo, hi = answer["delta_mu_J_mol"]
         check(lo <= value <= hi, "secant disagreement", EOS_FIX)
         out.update(secants_J_mol=[lo, hi], ordering=answer["ordering"])

@@ -2,12 +2,14 @@
 import argparse
 import json
 import runpy
+from copy import deepcopy
 from itertools import pairwise
 from math import ceil, fsum, isclose, isfinite, sqrt
 from pathlib import Path
 
 ex = runpy.run_path(str(Path(__file__).with_name("exposure.py")))
 slab, check, read, read_optional, positive = (ex[k] for k in ("slab", "check", "read", "read_optional", "positive"))
+sweep = runpy.run_path(str(Path(__file__).with_name("contact_sweep.py")))
 nonnegative = slab["nonnegative"]
 read_observations = slab["common"]["read_observations"]
 
@@ -69,7 +71,12 @@ def account(row, names, cell_size_m, loaded):
     return result
 
 
-def history(layers, hot_K, times_s, step_s, *, probe, strain, loaded_k_W_mK, contact_resistance,
+def history(layers, hot_K, times_s, step_s, **protocol):
+    """Follow a single contact setting with the same integration and budget as a sweep."""
+    return surface_histories(layers, hot_K, times_s, step_s, None, **protocol)[0]
+
+
+def surface_histories(layers, hot_K, times_s, step_s, resistances, *, probe, strain, loaded_k_W_mK, contact_resistance,
             probe_back_resistance, contact_rear_resistance, ambient_K, rest_s, rest_step_s,
             rest_front_resistance, rest_rear_resistance, cycles, cell_size_m, pressure_Pa, source,
             record_probe=False):
@@ -89,26 +96,36 @@ def history(layers, hot_K, times_s, step_s, *, probe, strain, loaded_k_W_mK, con
     nodes = sum(slab["Layer"](**p).n for p in loaded)
     work = step_count(times_s, step_s, rest_s, rest_step_s)
     check(work*cycles <= 100000 and nodes*work*cycles <= 20000000, "reduce cycle, time or space grid")
+    faces = [contact_resistance] if resistances is None else resistances
+    check(1 <= len(faces) <= 32 and all(map(nonnegative, faces)), "check contact resistance sweep")
+    total = work*cycles*len(faces)
+    check(total <= 300000 and total*nodes <= 40000000, "reduce the surface contact sweep")
+    out = [[] for _ in faces]
     previous = None
-    out = []
     for _ in range(cycles):
-        contact = slab["Column"](loaded, contact_rear_resistance, front_insulated=probe_back_resistance is None)
+        contacts = [slab["Column"]([loaded[0], dict(loaded[1], resistance_before=r), *loaded[2:]],
+                                  contact_rear_resistance, front_insulated=probe_back_resistance is None)
+                    for r in faces]
         if previous is not None:
-            contact.carry(previous, names)
-        rows = slab["drive"](contact, [[t, hot_K, ambient_K] for t in times_s], step_s)
-        trace = [account(r, names, cell_size_m, loaded) for r in rows["history"]]
-        if record_probe:
-            for point, state in zip(trace, rows["history"], strict=True):
-                sensor = state["layers"]["probe"]
-                point.update(probe_center_K=float(sensor["center_K"]), probe_mean_K=float(sensor["mean_K"]))
-        cool = slab["Column"](rest, rest_rear_resistance, front_insulated=rest_front_resistance is None)
-        cool.carry(contact, names)
-        recovery = slab["drive"](cool, [[0, ambient_K, ambient_K], [rest_s, ambient_K, ambient_K]], rest_step_s)
-        end = account(recovery["history"][-1], names, cell_size_m, loaded)
-        out.append(dict(contact=trace, after_rest=end,
-                        steps=rows["steps"]+recovery["steps"],
-                        subdivisions=rows["subdivisions"]+recovery["subdivisions"]))
-        previous = cool
+            for contact, prior in zip(contacts, previous, strict=True):
+                contact.carry(prior, names)
+        heating = sweep["drive_columns"](slab, contacts, [[t, hot_K, ambient_K] for t in times_s], step_s)
+        cooling = [slab["Column"](rest, rest_rear_resistance, front_insulated=rest_front_resistance is None)
+                   for _ in faces]
+        for cool, contact in zip(cooling, contacts, strict=True):
+            cool.carry(contact, names)
+        rests = sweep["drive_columns"](slab, cooling, [[0, ambient_K, ambient_K],
+                                                       [rest_s, ambient_K, ambient_K]], rest_step_s)
+        for sessions, rows, recovery in zip(out, heating, rests, strict=True):
+            trace = [account(r, names, cell_size_m, loaded) for r in rows["history"]]
+            if record_probe:
+                for point, state in zip(trace, rows["history"], strict=True):
+                    sensor = state["layers"]["probe"]
+                    point.update(probe_center_K=float(sensor["center_K"]), probe_mean_K=float(sensor["mean_K"]))
+            end = account(recovery["history"][-1], names, cell_size_m, loaded)
+            sessions.append(dict(contact=trace, after_rest=end, steps=rows["steps"]+recovery["steps"],
+                                 subdivisions=rows["subdivisions"]+recovery["subdivisions"]))
+        previous = cooling
     return out
 
 
@@ -249,10 +266,39 @@ def add_recovery_options(parser):
                         help="Require this share of stored transition energy released between uses")
 
 
-def compare(layers, hot_K, times_s, step_s, protocol, *, retain_controls=False):
+class SensibleControls:
+    """One screen's sensible-only histories, keyed by all inputs of history()."""
+
+    def __init__(self):
+        self._sessions = {}
+
+    def _read(self, layers, hot_K, times_s, step_s, protocol):
+        # The uniform screen changes the latent chart and rate while preserving
+        # the matrix. Include the full control, schedule and grid, even when
+        # temperatures match. Retain at most 17 shifts on each of two grids.
+        try:
+            key = json.dumps((layers, hot_K, times_s, step_s, protocol), allow_nan=False)
+        except (TypeError, ValueError):
+            # The array API also accepts some non-JSON numeric types.
+            return history(layers, hot_K, times_s, step_s, **protocol)
+        if key in self._sessions:
+            return self._sessions[key]
+        rows = history(layers, hot_K, times_s, step_s, **protocol)
+        if len(self._sessions) < 34:
+            self._sessions[key] = rows
+        return rows
+
+
+def compare(layers, hot_K, times_s, step_s, protocol, *, retain_controls=False, sensible_controls=None):
     with_pcm = history(layers, hot_K, times_s, step_s, **protocol)
     control = [dict(p, melt=None, freeze=None, initial_J_g=None, relaxation=None) for p in layers]
-    sensible = history(control, hot_K, times_s, step_s, **protocol)
+    if sensible_controls is None:
+        sensible = history(control, hot_K, times_s, step_s, **protocol)
+    else:
+        sensible = sensible_controls._read(control, hot_K, times_s, step_s, protocol)
+        if retain_controls:
+            # No mutable record that leaves compare may point into the cache.
+            sensible = deepcopy(sensible)
     controls = {"sensible": sensible}
     for trial, null in zip(with_pcm, sensible, strict=True):
         for v, w in zip(trial["contact"], null["contact"], strict=True):
@@ -278,7 +324,7 @@ def blend(record, cards, test, protocol, freeze_shift_K, weighing=None, activity
     return dict(**contact_run(params, protocol, freeze_shift_K, relaxation), **binding)
 
 
-def contact_run(params, protocol, freeze_shift_K, relaxation, *, retain_controls=False):
+def contact_run(params, protocol, freeze_shift_K, relaxation, *, retain_controls=False, sensible_controls=None):
     """Run an already prepared article, retaining the caller's unmodified thermal inputs."""
     params = dict(params)
     check("contact_resistance" not in protocol, "use only the blend's resistance_before for probe contact")
@@ -298,7 +344,8 @@ def contact_run(params, protocol, freeze_shift_K, relaxation, *, retain_controls
         if freeze_shift_K and "melt" in layer:
             layer["freeze"] = [[t-freeze_shift_K, q] for t, q in layer["melt"]]
             layer["initial_J_g"] = 0.
-    return dict(**compare(layers, hot, times, step, protocol, retain_controls=retain_controls),
+    return dict(**compare(layers, hot, times, step, protocol, retain_controls=retain_controls,
+                          sensible_controls=sensible_controls),
                 assumed_freeze_shift_K=freeze_shift_K)
 
 
@@ -546,13 +593,17 @@ def main():
     b.add_argument("--relaxation", help="JSON by layer with melt_s, freeze_s and source")
     args = cli.parse_args()
     try:
+        issued = runpy.run_path(str(Path(__file__).with_name("issued.py")))["issued"]
         if args.mode == "stack":
             result = compare(**read(args.test))
         elif args.empirical is not None:
-            result = sample(read(args.recipe), read(args.cards), read(args.test), read(args.protocol),
-                            args.freeze_shift_K, read_observations(args.empirical), read_optional(args.activity),
-                            read_optional(args.relaxation), counted=True,
-                            pooled=tuple(map(read, args.pooled_control)) if args.pooled_control else None,
+            pooled = None
+            if args.pooled_control:
+                recipe, counts = args.pooled_control
+                pooled = issued(read(recipe), "recipe"), issued(read(counts), "empirical")
+            result = sample(issued(read(args.recipe), "recipe"), read(args.cards), read(args.test), read(args.protocol),
+                            args.freeze_shift_K, issued(read_observations(args.empirical), "empirical"),
+                            read_optional(args.activity), read_optional(args.relaxation), counted=True, pooled=pooled,
                             rests=args.rest_grid_s, minimum_gain=args.minimum_gain_J_m2,
                             retain_fraction=args.retain_fraction, refine_by=args.refine_by,
                             minimum_transition=args.minimum_transition_J_m2, recharge_fraction=args.recharge_fraction)
@@ -563,9 +614,10 @@ def main():
                   "use --empirical for a recovery search")
             run = sample if args.sample is not None else blend
             selection = args.sample if args.sample is not None else args.weighed
-            result = run(read(args.recipe), read(args.cards), read(args.test), read(args.protocol),
-                         args.freeze_shift_K, read_observations(selection), read_optional(args.activity),
-                         read_optional(args.relaxation))
+            kind = "sample" if args.sample is not None else "weighed"
+            result = run(issued(read(args.recipe), "recipe"), read(args.cards), read(args.test), read(args.protocol),
+                         args.freeze_shift_K, issued(read_observations(selection), kind),
+                         read_optional(args.activity), read_optional(args.relaxation))
         print(json.dumps(result, allow_nan=False))
     except (OSError, ArithmeticError, KeyError, TypeError, IndexError, AttributeError, ValueError, RuntimeError) as err:
         print(json.dumps(dict(refusal="FCHEM-RUNG-OUT-OF-DOMAIN", reason=str(err), admitted=False, grants=[],

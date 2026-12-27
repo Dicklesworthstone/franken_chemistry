@@ -82,9 +82,11 @@ def decision(lo, hi, target, covered):
             "outside": not lo <= target <= hi, "true_variant_fits": covered}
 
 
-def points(grids, variants, target, offset, readings):
+def points(grids, variants, target, offset, prepared):
+    # The two error models are scored separately in compare_set. Each needs
+    # only its own fits here, without the opponent or next-measurement plan.
     try:
-        match = offsets["compare"](grids, .01, offset, readings)
+        match, _, _ = offsets["_evaluate"](grids, .01, offset, False, False, *prepared)
     except offsets["NoFit"] as exc:
         return {"outcome": "no_fit", "reason": str(exc)}
     key, face, gain = target
@@ -92,9 +94,12 @@ def points(grids, variants, target, offset, readings):
                     any(variants[i] == (key, face) for i in match["case_indices"]))
 
 
-def continuous(model, target, offset, readings):
+def continuous(model, target, offset, prepared, take=None):
+    _, readings, _, units = prepared
+    if take is not None:
+        readings = {key: readings[key] for key in take}
     try:
-        spans = model.fit(readings, offset)
+        spans = model._spans(readings, units, offset)
     except model.NoFit as exc:
         return {"outcome": "no_fit", "reason": str(exc)}
     key, face, gain = target
@@ -118,21 +123,25 @@ def compare_set(model, run, offset, expanded=None):
     original = list(zip(model.identities, model.faces, strict=True))
     test = run["base_test"]
     protocol = test["protocol"]
+    samples = [replay["synthetic"](signals, i, KEYS) for i in range(len(gains))]
+    prepared = offsets["_prepare_many"](model.grids, model.error, offset, samples)
+    if expanded is not None:
+        widened = offsets["_prepare_many"](expanded[0], model.error, offset, samples)
     for i, case in enumerate(run["cases"]):
         key, face = variant(run, case)
         gain = Fraction(str(gains[i]))
         target = key, face, gain
-        readings = replay["synthetic"](signals, i, KEYS)
+        readings = samples[i]
         doc = {"source": f"Illustrative {test['cells']}-cell simulation, case {i}, R={float(face)} m² K/W",
                "specimen": run["specimen"], "profile": run["study"]["profile"], "pressure_Pa": protocol["pressure_Pa"],
                "contact_s": test["times_s"][-1], "rest_s": protocol["rest_s"], "samples": readings}
         row = {"case": i, "face_resistance_m2K_W": float(face), "target_gain_J_m2": float(gain),
                "mixing": key[0], "freeze_s": key[1], "interface_m2K_W": key[2], "readings": doc,
                "error_at_target": error_at_target(model, key, face, gain, readings),
-               "points": points(model.grids, original, target, offset, readings),
-               "between": continuous(model, target, offset, readings)}
+               "points": points(model.grids, original, target, offset, prepared[i]),
+               "between": continuous(model, target, offset, prepared[i])}
         if expanded is not None:
-            row["expanded"] = points(*expanded, target, offset, readings)
+            row["expanded"] = points(*expanded, target, offset, widened[i])
         rows.append(row)
     methods = ["points", "between"] + (["expanded"] if expanded is not None else [])
     errors = [r["error_at_target"] for r in rows]
@@ -156,15 +165,18 @@ def extension(base, grids, targets, sets):
     groups = []
     for name, run in targets.items():
         gains, signals = study["sensor_inputs"]([run])[0]
+        samples = [replay["synthetic"](signals, i, keys) for i in range(len(gains))]
         for report in sets[name]:
             offset = report["fixed_offset_K"]
+            # Every schedule is a restriction of these same eight observations.
+            # Share one decimal scale, never a decision or an offset fit.
+            prepared = offsets["_prepare_many"](grids, model.error, offset, samples)
             rows, changed = [], []
             misses = [[] for _ in schedules]
             for row in report["cases"]:
                 i = row["case"]
                 target = (*variant(run, run["cases"][i]), Fraction(str(gains[i])))
-                samples = replay["synthetic"](signals, i, keys)
-                full = continuous(model, target, offset, samples)
+                full = continuous(model, target, offset, prepared[i])
                 before = row["between"]
                 check("last_use" in full and "last_use" in before,
                       f"cannot rank schedules without a fit on both grids for {name} case {i}")
@@ -175,23 +187,23 @@ def extension(base, grids, targets, sets):
                 if before["last_use"] == full["last_use"]:
                     continue
                 check(before["last_use"] == "ambiguous", "inconsistent nested temperature fits")
-                changed.append({"case": i, "samples": samples, "full": full})
+                changed.append({"case": i, "samples": samples[i], "full": full})
                 for mask, take in enumerate(schedules):
-                    match = continuous(model, target, offset, replay["synthetic"](signals, i, take))
+                    match = continuous(model, target, offset, prepared[i], take)
                     check("last_use" in match, "subset lost a full fit")
                     if match["last_use"] != full["last_use"]:
                         misses[mask].append(i)
                         keep.discard(mask)
             group = {"set": name, "fixed_offset_K": offset, "original": report["summary"]["between"],
                      "full": summary(rows, "full"), "changed": changed, "misses_by_mask": misses}
-            groups.append((group, rows, signals))
+            groups.append((group, rows, prepared))
 
     # Keys sort by use, then probe before rest, then time within that phase.
     best = min(keep, key=lambda m: (m.bit_count(), schedules[m][-1], m))
-    for group, rows, signals in groups:
+    for group, rows, prepared in groups:
         for row in rows:
-            samples = replay["synthetic"](signals, row["case"], schedules[best])
-            match = continuous(model, row["target"], group["fixed_offset_K"], samples)
+            match = continuous(model, row["target"], group["fixed_offset_K"],
+                               prepared[row["case"]], schedules[best])
             check(match.get("last_use") == row["full"]["last_use"], "selected schedule lost a decision")
             row["selected"] = match
         group["selected"] = summary(rows, "selected")

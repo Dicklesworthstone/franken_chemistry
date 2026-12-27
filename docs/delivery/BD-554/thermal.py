@@ -677,6 +677,7 @@ def calculate(op, args):
                  "calorimetry_design": thermal_panel.calorimetry_design,
                  "calorimetry_precision": thermal_panel.calorimetry_precision,
                  "calorimetry_recheck": thermal_recheck.calorimetry_recheck,
+                 "calorimetry_envelope": thermal_recheck.calorimetry_envelope,
                  "pressure_closure": thermal_pressure.pressure_closure,
                  "vapor_reference_ceiling": thermal_entropy.vapor_reference_ceiling,
                  "capacity_shape": thermal_entropy.capacity_shape,

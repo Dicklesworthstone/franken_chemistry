@@ -2,8 +2,10 @@
 import argparse
 import hashlib
 import json
+import re
 import runpy
 import subprocess
+from fractions import Fraction
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -14,7 +16,8 @@ offsets = runpy.run_path(str(HERE / "probe_offsets.py"))
 check = study["check"]
 
 
-def archived(path=ARCHIVE):
+def archive_runs(path=ARCHIVE):
+    """Return both complete records, including the individual front heats."""
     raw = path.read_bytes()
     check(hashlib.sha256(raw).hexdigest() == SHA256, "expected the published cooling-rate/probe.jsonl bytes")
     base, fine = map(json.loads, raw.splitlines()[3:5])
@@ -22,6 +25,11 @@ def archived(path=ARCHIVE):
           and all(row["colour"] == "Estimated" and row["admitted"] is False and row["grants"] == []
                   and row["readings"] is None and len(row["cases"]) == 132 for row in (base, fine)),
           "expected the paired 50 kPa simulations")
+    return base, fine
+
+
+def archived(path=ARCHIVE):
+    base, fine = archive_runs(path)
     return base, study["sensor_inputs"]([base, fine])
 
 
@@ -152,12 +160,43 @@ def solve_resistance(base, grids, samples, offset, resistance, *, both=False):
             "scope": "Estimated heat solves added to both original grids. The new point is not a measurement."}
 
 
+FACE = "layered_face_m2K_W"
+
+
+def face_range(values, base):
+    """Parse the written limits without rounding them through binary floating point."""
+    check(isinstance(values, list) and len(values) == 2
+          and all(isinstance(v, str) and re.fullmatch(r"0?\.[0-9]{1,18}", v) for v in values),
+          f"give {FACE} as two decimal strings in m² K/W, e.g. [\"0.033\", \"0.0335\"]")
+    lo, hi = map(Fraction, values)
+    knots = base["study"]["face_grid_m2K_W"]
+    check(Fraction(str(min(knots))) <= lo <= hi <= Fraction(str(max(knots))),
+          "use ordered layered face limits within 0.030 to 0.040 m² K/W at 50 kPa")
+    return lo, hi
+
+
 def replay(offset, *, case=None, readings=None, take=None, score_all=False, both=False, centres=False,
-           between=False, resistance=None, check_opposite=False):
+           between=False, resistance=None, check_opposite=False, layered_face=None, plan_between=None):
     check(not check_opposite or resistance is None, "choose automatic or explicit resistance")
-    between = between or check_opposite
+    # Only this replay consumes a face measurement. Never silently forward it
+    # to the sampled planner or the solver that adds a hypothetical alternative.
+    if isinstance(readings, dict) and FACE in readings:
+        check(layered_face is None, "give the layered face range once, in the readings or on the command line")
+        readings = readings.copy()
+        layered_face = readings.pop(FACE)
+        check(layered_face is not None, f"expected two decimal strings for {FACE}")
+    if layered_face is not None:
+        check(case is not None or readings is not None, "a layered face range requires --case or --readings")
+        check(resistance is None and not check_opposite,
+              "run an additional thermal solve separately from a layered face constraint")
+    if plan_between is not None:
+        check(plan_between in ("future", "archive"), "choose future or archive pairs")
+        check(case is not None or readings is not None, "--plan-between requires --case or --readings")
+        check(resistance is None and not check_opposite, "plan additional pairs separately from a new thermal solve")
+    between = between or check_opposite or layered_face is not None or plan_between is not None
     base, grids = archived()
     test = base["base_test"]
+    face = face_range(layered_face, base) if layered_face is not None else None
     profile, error = base["study"]["profile"], base["study"]["error_K"]
     result = {"colour": "Estimated", "admitted": False, "grants": [],
               "simulation": {"archive_sha256": SHA256, "records": [4, 5], "specimen": base["specimen"],
@@ -200,6 +239,12 @@ def replay(offset, *, case=None, readings=None, take=None, score_all=False, both
                     "samples": synthetic(grids[1][1], case, keys)}
     samples = study["paired_samples"](readings, base["specimen"], profile, test)
     result["readings"] = readings
+    if face is not None:
+        result["readings"] = dict(readings, layered_face_m2K_W=layered_face)
+        result["constraint"] = {
+            FACE: layered_face, "uniform_face_m2K_W": test["protocol"]["contact_resistance"],
+            "scope": "Only conditioned results use the supplied range. One layered face resistance "
+                     "for all three contacts at 50 kPa. No extrapolation or independent verification."}
     try:
         result["fixed_sensors"] = sampled(grids, error, offset, samples, plan=True, both=both,
                                           centres=centres and case is None)
@@ -215,7 +260,7 @@ def replay(offset, *, case=None, readings=None, take=None, score_all=False, both
         try:
             result["between"] = model.describe(samples, offset)
         except model.NoFit as err:
-            if not both and resistance is None:
+            if not both and resistance is None and face is None:
                 raise
             result["between"] = no_fit(err, offset)
         if both:
@@ -223,6 +268,19 @@ def replay(offset, *, case=None, readings=None, take=None, score_all=False, both
                 result["between_free_error"] = model.describe(samples, 0)
             except model.NoFit as err:
                 result["between_free_error"] = no_fit(err, 0)
+        if face is not None:
+            for suffix, bias in [("", offset)] + ([("_free_error", 0)] if both else []):
+                try:
+                    result["conditioned"+suffix] = model.describe(samples, bias, face=face)
+                except model.NoFit as err:
+                    result["conditioned"+suffix] = no_fit(err, bias)
+        if plan_between is not None:
+            follow = runpy.run_path(str(HERE / "probe_followup.py"))["plan"]
+            target = "conditioned" if face is not None else "between"
+            for suffix, bias in [("", offset)] + ([("_free_error", 0)] if both else []):
+                row = result[target+suffix]
+                if "refusal" not in row:
+                    row["follow_up"] = follow(model, samples, bias, plan_between, face=face)
         decision = result["fixed_sensors"].get("last_use")
         if decision in ("positive", "nonpositive") and result["between"].get("last_use") == "ambiguous":
             proposal = model.opposing_point(model.fit(samples, offset), decision)
@@ -249,6 +307,10 @@ def replay(offset, *, case=None, readings=None, take=None, score_all=False, both
     # can likewise add a new fit. Never replace the requested model by a
     # successful free-error comparison when deciding the command status.
     primary = result["direct"]["combined"] if resistance is not None else result.get("between", result["fixed_sensors"])
+    if face is not None:
+        primary = result["conditioned"]
+    if "refusal" in primary.get("follow_up", {}):
+        primary = primary["follow_up"]
     if "refusal" in primary:
         result.update({k: primary[k] for k in ("refusal", "reason", "repair")})
     return result
@@ -263,6 +325,12 @@ def main():
                      help="also preserve full-schedule decisions at unperturbed finer-grid readings (retrospective)")
     cli.add_argument("--between", action="store_true",
                      help="fit a continuous piecewise-linear resistance model to --case, --readings or --score")
+    cli.add_argument("--layered-face-m2K-W", dest="layered_face", action="append", nargs=2, metavar=("LO", "HI"),
+                     help="restrict the interpolated histories to this closed range of layered front contact "
+                          "resistance (m² K/W, 0.030 to 0.040). Requires --case or --readings")
+    cli.add_argument("--plan-between", action="append", metavar="{future,archive}",
+                     help="find the fewest extra pairs that settle the sign for all two-grid fits, or show "
+                          "opposite histories. Use future for later times, archive to include earlier log entries")
     solve = cli.add_mutually_exclusive_group()
     solve.add_argument("--check-resistance", help="add one new thermal solve on each grid at this resistance in m² K/W")
     solve.add_argument("--check-opposite", action="store_true",
@@ -274,11 +342,14 @@ def main():
     cli.add_argument("--take", nargs="+", help="use:channel:time_s entries for --case or --score (default: minimum plan)")
     args = cli.parse_args()
     try:
+        check(not args.layered_face or len(args.layered_face) == 1, "give one layered face range")
+        check(not args.plan_between or len(args.plan_between) == 1, "choose a single --plan-between mode")
         result = replay(float(args.offset_K), case=int(args.case) if args.case is not None else None,
                         readings=study["cycles"]["read_observations"](args.readings),
                         take=args.take, score_all=args.score, both=args.both, centres=args.centres, between=args.between,
                         resistance=None if args.check_resistance is None else float(args.check_resistance),
-                        check_opposite=args.check_opposite)
+                        check_opposite=args.check_opposite, layered_face=args.layered_face and args.layered_face[0],
+                        plan_between=args.plan_between and args.plan_between[0])
         print(json.dumps(result, allow_nan=False))
         if "refusal" in result:
             return 2

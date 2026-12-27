@@ -12,6 +12,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import thermal
 import thermal_panel
+import thermal_pressure
 from thermal_equilibrium import outward
 from thermal_estimates import DomainError, report
 
@@ -84,11 +85,42 @@ def panel(doi):
     return readings, pure, locations, centers
 
 
+def _trace(row):
+    # Match the solver's exact decimal complement, including a reversed pair.
+    return thermal_pressure.trace_key(*thermal_pressure.composition(row))
+
+
+def _pair_groups(rows):
+    # Keep the archive's reported order for each pair, but mask both spellings together.
+    groups = defaultdict(list)
+    names = {}
+    for i, row in enumerate(rows):
+        pair = tuple(row["pair"])
+        key = frozenset(pair)
+        groups[names.setdefault(key, pair)].append(i)
+    return groups
+
+
+def _pure_index(pure, requested=None):
+    by_key = {}
+    for row in pure:
+        key = row["species"], row["pressure_Pa"]
+        if requested is not None and key not in requested:
+            continue
+        if key in by_key:
+            raise DomainError("repeated pure condition", "Resolve duplicate pure melting bands before transfer.")
+        by_key[key] = row
+    return by_key
+
+
 def shift_floor(rows, centers):
     """An oracle choosing a separate median shift at each scored pressure minimizes all pooled L1 errors."""
     series = defaultdict(dict)
     for row, t in zip(rows, centers, strict=True):
-        series[tuple(row["pair"]), row["x_first"]][row["pressure_Pa"]] = t
+        trace = series[_trace(row)]
+        if row["pressure_Pa"] in trace:
+            raise DomainError("repeated score condition", "Use one center per composition and pressure.")
+        trace[row["pressure_Pa"]] = t
     residuals = []
     for p in PRESSURES[2:]:
         shifts = [trace[1000*p]-trace[100000] for trace in series.values()]
@@ -123,7 +155,7 @@ def fold(rows, pair):
     """Remove all upper pressures together, exposing only query conditions."""
     training, targets = [], {}
     for i, row in enumerate(rows):
-        if tuple(row["pair"]) == pair and row["pressure_Pa"] > 1000*PRESSURES[1]:
+        if frozenset(row["pair"]) == frozenset(pair) and row["pressure_Pa"] > 1000*PRESSURES[1]:
             targets[i] = {k: row[k] for k in ("pair", "x_first", "pressure_Pa")}
         else:
             training.append(row)
@@ -133,7 +165,7 @@ def fold(rows, pair):
 def omissions(doi):
     rows, _, locations, centers = panel(doi)
     widths, counts, misses = [], [], []
-    for pair in sorted({tuple(r["pair"]) for r in rows}):
+    for pair in sorted(_pair_groups(rows)):
         training, targets = fold(rows, pair)
         refused = inside = overlap = 0
         for i, target in targets.items():
@@ -182,9 +214,8 @@ def evaluate(doi):
             out[key+"_conflict"] = [locations[i] for i in subset]
         return out
 
-    pairs, pressures = defaultdict(list), defaultdict(list)
+    pairs, pressures = _pair_groups(rows), defaultdict(list)
     for i, row in enumerate(rows):
-        pairs[tuple(row["pair"])].append(i)
         pressures[row["pressure_Pa"]].append(i)
     require(len(pairs) == (6 if STUDIES[doi][2] == 4 else 3), "incomplete pair selection")
     return dict(sha256=STUDIES[doi][0], pure_readings=len(pure), family=summary(range(len(rows))),
@@ -198,18 +229,34 @@ def evaluate(doi):
 
 def branch_inputs(rows, pure, mode, references):
     """Withhold the entire high-pressure mixture series, including phase labels."""
-    melting = {(r["species"], r["pressure_Pa"]): r for r in pure}
-    training = {(tuple(r["pair"]), r["x_first"], r["pressure_Pa"]): r for r in rows
-                if r["pressure_Pa"] in references}
+    if mode not in ("linear", "measured"):
+        raise DomainError("invalid pure pressure mode", "Choose linear or measured pure melting bands.")
+    if not references or len(set(references)) != len(references) or not set(references) <= {100_000, 20_000_000}:
+        raise DomainError("invalid reference pressures", "Choose distinct low pressures at 0.1 or 20 MPa.")
+
+    def anchor_keys(row):
+        pressures = (100_000, 20_000_000) if mode == "linear" else (*references, row["pressure_Pa"])
+        return [(name, q) for name in row["pair"] for q in pressures]
+
+    # Out-of-fold pure measurements must not affect even the refusal decision.
+    requested = {k for row in rows if row["pressure_Pa"] > 20_000_000 for k in anchor_keys(row)}
+    melting = _pure_index(pure, requested)
+    training = defaultdict(list)
+    for row in rows:
+        if row["pressure_Pa"] in references:
+            training[_trace(row), row["pressure_Pa"]].append(row)
     for index, row in enumerate(rows):
         p = row["pressure_Pa"]
         if p <= 20_000_000:
             continue
-        pair = tuple(row["pair"])
-        pressures = (100_000, 20_000_000) if mode == "linear" else (*references, p)
+        key = _trace(row)
+        anchors = anchor_keys(row)
+        if any((key, q) not in training for q in references) or any(k not in melting for k in anchors):
+            raise DomainError("missing calibration", "Supply the requested mixture and pure reference bands.")
+        # The solver intersects all repeats and rejects an empty intersection.
         yield index, dict(mode=mode, target={k: row[k] for k in ("pair", "x_first", "pressure_Pa")},
-                          observations=[training[pair, row["x_first"], q] for q in references],
-                          pure=[melting[name, q] for name in pair for q in pressures])
+                          observations=[r for q in references for r in training[key, q]],
+                          pure=[melting[k] for k in anchors])
 
 
 def score_intervals(rows, centers, locations, labels, estimates):
@@ -244,8 +291,9 @@ def component_scores(doi, rows, pure, centers, labels, ids):
     from comparisons import panel as original
     digest, cards, anchors, _ = original(doi.split("/")[1])
     require(digest == STUDIES[doi][0], "different source in original prediction")
-    measured = {(r["species"], r["pressure_Pa"]): mean(r["temperature_K"]) for r in pure}
-    index = {(tuple(r["pair"]), r["x_first"], r["pressure_Pa"]): i for i, r in enumerate(rows)}
+    measured = {k: mean(r["temperature_K"]) for k, r in _pure_index(pure).items()}
+    index = {(_trace(r), r["pressure_Pa"]): i for i, r in enumerate(rows)}
+    require(len(index) == len(rows), "ambiguous score condition")
     errors = defaultdict(list)
     hits = corrected = 0
     for i, row in enumerate(rows):
@@ -266,7 +314,7 @@ def component_scores(doi, rows, pure, centers, labels, ids):
         require(abs(max(base.values())-original_out["ambient_K"]) < 1e-9 and
                 abs(max(linear.values())-original_out["component_K"]) < 1e-9, "component rule drift")
 
-        j = index[pair, x, 100_000]
+        j = index[_trace(row), 100_000]
         at_target, at_reference = labels[i], labels[j]
         hits += linear[at_target] == max(linear.values())
         corrected += observed[at_target] == max(observed.values())
@@ -294,16 +342,28 @@ def series_drift(rows, pure, locations):
     # temperature band. Passing all traces would not imply a joint fit.
     traces = defaultdict(list)
     for i, r in enumerate(rows):
-        traces[tuple(r["pair"]), r["x_first"]].append(i)
+        traces[_trace(r)].append(i)
     conflicts = []
-    for (pair, _), indices in traces.items():
-        args = dict(observations=[rows[i] for i in indices], pure=[r for r in pure if r["species"] in pair])
+    for (a, b, _), indices in traces.items():
+        measured = defaultdict(list)
+        for i in indices:
+            measured[rows[i]["pressure_Pa"]].append(i)
+        args = dict(observations=[rows[i] for i in indices],
+                    pure=[r for r in pure if r["species"] in (a, b) and r["pressure_Pa"] in measured])
         out = thermal.estimate(dict(operation="pressure_drift", inputs=args))
         if out["constant_excluded"]:
             w = out["witness"]
-            loc = {rows[i]["pressure_Pa"]: locations[i] for i in indices}
-            conflicts.append(dict(row=loc[w["pressure_Pa"]],
-                                  limiting_rows={k: loc.get(p) for k, p in w["limiting_pressure_Pa"].items()},
+            # The intersection uses the largest lower endpoint at the witness,
+            # and the smallest upper endpoint at each blocking pressure.
+            lower = min(measured[w["pressure_Pa"]], key=lambda i: (-rows[i]["temperature_K"][0], locations[i]))
+            limiting = {}
+            for name, p in w["limiting_pressure_Pa"].items():
+                if p is None:
+                    limiting[name] = None
+                else:
+                    upper = min(measured[p], key=lambda i: (rows[i]["temperature_K"][1], locations[i]))
+                    limiting[name] = locations[upper]
+            conflicts.append(dict(row=locations[lower], limiting_rows=limiting,
                                   minimum_log_rate_per_MPa=out["minimum_log_rate_per_MPa"]))
     return dict(traces=len(traces), excluded=len(conflicts), conflicts=conflicts)
 
@@ -343,16 +403,18 @@ def branches(doi):
 
 def projection_fold(training, targets, pure):
     """Select by support and number of anchors only. No omitted reading enters this function."""
+    for target in targets.values():
+        thermal_pressure.query(target)
     try:
         base = thermal_panel.projection_panel(training)
     except DomainError as exc:
         if exc.detail["cause"] != "inconsistent constant ordered branches":
             raise
         return {i: dict(status="inconsistent") for i in targets}
-    by_key = {(r["species"], r["pressure_Pa"]): r for r in pure}
+    _, pressures, _, _ = base
     panels = {(): base}
 
-    def solve(keys, target):
+    def solve(keys, target, by_key):
         if keys not in panels:
             panels[keys] = thermal_panel.projection_panel(training, [by_key[k] for k in keys])
         try:
@@ -364,7 +426,7 @@ def projection_fold(training, targets, pure):
 
     results = {}
     for i, target in targets.items():
-        initial = solve((), target)
+        initial = solve((), target, {})
         if initial is not None:
             results[i] = dict(status="unassisted", span=initial, anchors=())
             continue
@@ -372,12 +434,15 @@ def projection_fold(training, targets, pure):
         # then species. Test larger subsets until one supports both bounds.
         q = target["pressure_Pa"]
         pair = sorted(target["pair"])
-        options = [(s, p) for p in (100_000, 20_000_000, q) for s in pair]
-        singles = [s for s in pair if solve(((s, q),), target) is not None]
+        # A missing reference point can itself be the target. Consider it once.
+        requested = [(s, p) for p in sorted({100_000, 20_000_000, q}) if p in pressures for s in pair]
+        by_key = _pure_index(pure, set(requested))
+        options = [k for k in requested if k in by_key]
+        singles = [s for s in pair if (s, q) in by_key and solve(((s, q),), target, by_key) is not None]
         found = None
         for n in range(1, len(options)+1):
             for keys in combinations(options, n):
-                span = solve(keys, target)
+                span = solve(keys, target, by_key)
                 if span is not None:
                     found = dict(status="assisted", span=span, anchors=keys, single_at_target=singles)
                     break
@@ -389,7 +454,7 @@ def projection_fold(training, targets, pure):
 
 def projection_scores(rows, pure, locations, centers):
     results, shift = {}, {}
-    for pair in sorted({tuple(row["pair"]) for row in rows}):
+    for pair in sorted(_pair_groups(rows)):
         training, targets = fold(rows, pair)
         results.update(projection_fold(training, targets, pure))
         for i, target in targets.items():
@@ -451,9 +516,7 @@ def joint(doi):
     def both(ids):
         return dict(readings=len(ids), unordered=test(ids, False), ordered=test(ids, True))
 
-    pairs = defaultdict(list)
-    for i, row in enumerate(rows):
-        pairs[tuple(row["pair"])].append(i)
+    pairs = _pair_groups(rows)
     contrast = thermal.estimate(dict(operation="pressure_contrast", inputs=dict(observations=rows)))
     strongest = contrast["strongest"]
     if strongest:

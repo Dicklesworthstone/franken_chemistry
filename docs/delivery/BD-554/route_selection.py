@@ -37,6 +37,10 @@ def assigned_ids(frozen, timing_devices):
 
 
 def freeze(request, *, openings=None):
+    return _prepare(request, openings=openings)[0]
+
+
+def _prepare(request, *, openings=None):
     if openings is not None:
         timing = request.get("timing") if isinstance(request, dict) else None
         if not isinstance(timing, dict):
@@ -67,16 +71,16 @@ def freeze(request, *, openings=None):
         tie_policy="First lexicographic milligram command among equilibrium ties. Kinetic ties fail.",
         physical_use=DomainError("independent decision pending", NEXT).detail,
     )
-    models = []
+    models, scorers = [], {}
     used = set()
     lots = set()
     for bath in BATHS:
         req = request["screens"][bath]
-        f = split.freeze(packet, req, bath=bath)
+        f, scorers[bath] = split._prepare(packet, req, bath=bath)
         out["phase"][bath] = f["phase"]
         if f["stop"]:
             rejected = f["phase"] and f["phase"]["single_liquid"] == "rejected"
-            return dict(out, decision="no-build" if rejected else "unresolved", stop=f["stop"])
+            return dict(out, decision="no-build" if rejected else "unresolved", stop=f["stop"]), None
         forecast = f["forecast"]
         identities = list(forecast["held"].values()) + [v["blank"] for v in req["traces"].values()]
         for r in req["screen"]["history"]["records"]:
@@ -94,7 +98,7 @@ def freeze(request, *, openings=None):
     trial = panel.freeze(**perf, allocation_mg=robust["grid"]["first"])
     out["performance"] = trial
     if trial["unresolved"]:
-        return dict(out, stop=trial["unresolved"])
+        return dict(out, stop=trial["unresolved"]), None
     for member in (*perf["design"]["pilot"], *perf["design"]["reserve"]):
         check(member["lot"] not in lots and member["prep"] not in used, "pilot or reserve used in screen", FIX)
     timing = request["timing"]
@@ -117,7 +121,7 @@ def freeze(request, *, openings=None):
     if openings is not None:
         with openings.guard:
             check(assigned_ids(frozen, devices).isdisjoint(openings.used), "cohort already exposed", FIX)
-    return frozen
+    return frozen, scorers
 
 
 def table(frozen, comparison):
@@ -178,7 +182,8 @@ def decide(request, commitment, release, *, openings=None):
     if isinstance(request, dict):
         received.update(panel.identities([request.get("timing")]))
     pin = holder.disclose(received, [request, commitment, release])
-    f = freeze(request)
+    # Always rebuild from this submission. No prepared state crosses a call or the wire.
+    f, scorers = _prepare(request)
     if not f["stop"]:
         holder.claim(assigned_ids(f, pitch.protocol(request["timing"]["nonce"])["units"]), pin)
     check(not f["stop"] and f["commitment"] == commitment, "invalid or changed early lock", FIX)
@@ -190,7 +195,6 @@ def decide(request, commitment, release, *, openings=None):
         "missing held cohort",
         FIX,
     )
-    packet = split.endpoint.support.illustration()
     out = report(
         scope=f["scope"],
         origin=f["origin"],
@@ -206,8 +210,8 @@ def decide(request, commitment, release, *, openings=None):
         physical_use=f["physical_use"],
     )
     for bath in BATHS:
-        checked = split.compare(
-            packet, request["screens"][bath], f["splits"][bath]["commitment"], release["splits"][bath], bath=bath
+        checked = scorers[bath](
+            request["screens"][bath], f["splits"][bath]["commitment"], release["splits"][bath]
         )
         out["splits"][bath] = checked
         if checked["stop"]:

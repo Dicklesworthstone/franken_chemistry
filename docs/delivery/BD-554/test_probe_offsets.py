@@ -174,6 +174,35 @@ class Offsets(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "fit on each grid"):
             compare([([1], {first: [(301, 300)]}), ([0], {first: [(300, 300)]})], .01, .008, centres=True)
 
+    def test_reuse_the_grid_scale_only_within_the_same_observation_set(self):
+        grids = [([1, -2], {first: [(300, 300), (300.02, 300)]}),
+                 ([2, -1], {first: [(300, 300), (300.02, 300)]})]
+        batch = model["_prepare_many"]
+        cases = [[sample(first, x)] for x in (300.01, 300.01000000000005, 300, 300.02, 300.01)]
+        for offset in (0, .008, .01):
+            prepared = batch(grids, .01, offset, cases)
+            for samples, params, indices in zip(cases, prepared, ([0, 1], [1], [0], [1], [0, 1]), strict=True):
+                shared, _, _ = model["_evaluate"](grids, .01, offset, False, False, *params)
+                self.assertEqual(shared["case_indices"], indices)
+                single = compare(grids, .01, offset, samples)
+                for key, value in shared.items():
+                    self.assertEqual(value, single[key])
+        # Later comparisons must see changes to the forecast, including lost fits.
+        grids[1][1][first][0] = (299, 300)
+        with self.assertRaisesRegex(model["NoFit"], "grid 1"):
+            model["_evaluate"](grids, .01, 0, False, False, *batch(grids, .01, 0, cases)[2])
+
+    def test_malformed_later_observation_is_not_hidden_by_a_valid_first_fit(self):
+        grids = [([1], {first: [(300, 300)]})]
+        batch = model["_prepare_many"]
+        good = [sample(first, 300)]
+        for bad in ([], good * 2, [sample(rest, 300)], [sample(first, 0)], [sample(first, float("nan"))]):
+            with self.assertRaises(ValueError):
+                batch(grids, .01, 0, [good, bad])
+        for invalid in ([], [good] * 513):
+            with self.assertRaisesRegex(ValueError, "observation sets"):
+                batch(grids, .01, 0, invalid)
+
     def test_sensor_units_are_exact_for_mixed_decimal_scales(self):
         values = (300, 300.00000000000006, 3e-7, 2.9e15, 100.125)
         grids = [([0] * len(values), {first: [(v, 300) for v in values]})]

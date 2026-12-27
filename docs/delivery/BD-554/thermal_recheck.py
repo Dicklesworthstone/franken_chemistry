@@ -186,6 +186,82 @@ def single_exceptions(pair, molar_mass_g_mol, T_K, profiles):
     return {"tried": len(xs)*len(ts), "compatible_if_omitted": candidates}
 
 
+def _compression_bands(xs, ts, ps, bands):
+    """Project each density interval onto nondecreasing density along its isotherm."""
+    result = {}
+    for x, t in product(xs, ts):
+        floor = 0
+        for p in ps:
+            lo, hi = bands[x, t, p]
+            floor = max(floor, lo)
+            check(floor <= hi, "density must not decrease under compression",
+                  "Check the isotherm, pressure order, phase and density intervals before testing Cp.")
+            result[x, t, p] = floor, hi
+        ceiling = result[x, t, ps[-1]][1]
+        for p in reversed(ps):
+            lo, hi = result[x, t, p]
+            ceiling = min(ceiling, hi)
+            result[x, t, p] = lo, ceiling
+    return result
+
+
+def _pressure_window(x, triple, xs, ps, mass, bands, shift):
+    # The integrand is one signed sum of nine volumes. It need not be
+    # monotone even when every individual volume decreases with pressure.
+    w = (x-xs[0])/(xs[-1]-xs[0])
+    feeds = ((xs[0], w-1), (x, 1), (xs[-1], -w))
+    linear, lower, upper, error = {}, {}, {}, {}
+
+    def add(terms, key, weight):
+        # Adjacent segments use the same density at their common endpoint.
+        terms[key] = terms.get(key, 0)+weight
+
+    for p, q in pairwise(ps):
+        width = (Fraction(str(q))-Fraction(str(p)))/1_000_000
+        for (z, c), (t, k) in product(feeds, _window(*triple).items()):
+            factor = width*c*k*mass[z]
+            left, right = (z, t, p), (z, t, q)
+            for key in (left, right):
+                add(linear, key, factor/2)
+            # ΔP V(q) <= integral V dP <= ΔP V(p). A negative coefficient
+            # reverses the endpoints. The distance from the trapezoid is at
+            # most half the rectangle difference, regardless of curvature.
+            add(lower, right if factor > 0 else left, factor)
+            add(upper, left if factor > 0 else right, factor)
+            add(error, left, abs(factor)/2)
+            add(error, right, -abs(factor)/2)
+
+    def bound(weights, sign):
+        return _corner([(c, bands[key]) for key, c in weights.items() if c], shift, sign)
+
+    lo, hi = bound(lower, 1), bound(upper, -1)
+    return dict(x_first=float(x), T_K=list(map(float, triple)),
+                monotone_J_mol_K=[outward(lo, True), outward(hi, False)],
+                trapezoid_J_mol_K=[outward(bound(linear, 1), True), outward(bound(linear, -1), False)],
+                absolute_quadrature_bound_J_mol_K=outward(bound(error, -1), False),
+                excludes_zero=lo > 0 or hi < 0)
+
+
+def calorimetry_envelope(pair, molar_mass_g_mol, T_K, profiles, shared_offset_kg_m3=0):
+    """Bound the full pressure change without assuming linear pressure interpolation."""
+    check(bounded(shared_offset_kg_m3, 0, 1e6), "invalid shared offset", FIX)
+    shift = Fraction(str(shared_offset_kg_m3))
+    xs, ts, ps, mass, readings = _grid(pair, molar_mass_g_mol, T_K, profiles, shift)
+    check(len(ps) >= 2, "pressure integration needs at least two isobars", FIX)
+    bands = _compression_bands(xs, ts, ps, readings)
+    triples = zip(ts, ts[1:], ts[2:])
+    rows = [_pressure_window(x, triple, xs, ps, mass, bands, shift)
+            for x, triple in product(xs[1:-1], triples)]
+    return report(pair=pair, pressures_Pa=ps, anchors=[float(xs[0]), float(xs[-1])],
+                  shared_offset_kg_m3=shared_offset_kg_m3, windows=rows,
+                  basis="First to last pressure change of the triangular average of (T_mid/T) Cp, "
+                        "minus the chord through the outer feeds. Consecutive temperature triples. "
+                        "Fixed coordinates, one smooth liquid, nonincreasing molar volume on each "
+                        "isotherm. Bounds allow one common density offset. Trapezoids assume linear "
+                        "interpolation. The monotone bounds already include pressure interpolation "
+                        "uncertainty. No point Cp, phase identification or physical admission.")
+
+
 def calorimetry_recheck(pair, molar_mass_g_mol, T_K, profiles, shared_offset_kg_m3=0,
                         quadrature_error_J_mol_K=0):
     """Project the simultaneous zero-contrast hypothesis onto each original reading."""
@@ -196,13 +272,7 @@ def calorimetry_recheck(pair, molar_mass_g_mol, T_K, profiles, shared_offset_kg_
     xs, ts, ps, _, bands = grid
     check(len(ps) > 1 or not tolerance, "no pressure quadrature for a single isobar",
           "Omit quadrature_error_J_mol_K or supply multiple pressures.")
-    for x, t in product(xs, ts):
-        floor = 0
-        for p in ps:
-            lo, hi = bands[x, t, p]
-            floor = max(floor, lo)
-            check(floor <= hi, "density must not decrease under compression",
-                  "Check the isotherm, pressure order, phase and density intervals before testing Cp.")
+    _compression_bands(xs, ts, ps, bands)
     ranges = _project(*grid, shift, tolerance)
     status = "excluded" if ranges is None else "unresolved" if shift else "compatible"
     return report(pair=pair, T_K=T_K, pressures_Pa=ps, cells=len(bands), joint_zero=status,

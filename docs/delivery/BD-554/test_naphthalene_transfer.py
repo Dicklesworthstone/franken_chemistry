@@ -13,6 +13,7 @@ import naphthalene_transfer as n
 from thermal_estimates import R
 
 SOURCE = None
+VAPOR_ONLY = False
 
 
 def point(x, fn, fe):
@@ -122,6 +123,112 @@ class Arithmetic(unittest.TestCase):
         self.assertEqual(lo, 0)
         self.assertGreaterEqual(hi, F(1, 4))
         self.assertLess(hi, F(1, 2))
+
+
+class SharedPressure(unittest.TestCase):
+    def test_complementary_vapor_excludes_a_spurious_pressure_match(self):
+        # Both component intervals overlap if each gets its own vapor reading.
+        def band(i, p, x):
+            return n.intervals(n.Reading(i, F(p), F(310), 1 - F(x), F(".5")))
+
+        a, b = band(1, 10, ".4999"), band(2, "10.032", ".5001")
+        self.assertEqual(n.twoway(a, b), "unresolved")
+        ab, ba = n.pressure_limit(a, b), n.pressure_limit(b, a)
+        self.assertGreater(n.extra_log_error(a, b, ab, ba), 0)
+        self.assertEqual(n.extra_log_error(a, b, ab, ba), n.extra_log_error(b, a, ba, ab))
+        self.assertEqual(n.extra_log_error(a, a, 0, 0), 0)
+        self.assertEqual(n.extra_log_error(a, a, F(-1, 10000), 0), F(1, 40000))
+
+    def test_vapor_extrema_and_ideal_liquids_share_pressures(self):
+        ys = (F(".25"), F(".8"))
+        for x in (F(".05"), F(".5"), F(".9")):
+            values = [float(x) * log(1 - y) + float(1 - x) * log(y)
+                      for y in (*ys, min(ys[1], max(ys[0], 1 - x)))]
+            self.assertAlmostEqual(float(n.vapor_support(x, ys, False)), min(values))
+            self.assertAlmostEqual(float(n.vapor_support(x, ys, True)), max(values))
+        gas = {}
+        for i in range(1, 11):
+            x = F(i, 11)
+            p = 3 * x + 4 * (1 - x)
+            gas[i] = n.intervals(n.Reading(i, p, F(310), 1 - x, 4 * (1 - x) / p))
+        limits = {(a, b): n.pressure_limit(gas[a], gas[b]) if a != b else 0 for a in gas for b in gas}
+        self.assertTrue(n.consistent_pressures(tuple(gas), gas, limits))
+
+    def test_opposite_vapor_order_cannot_hide_in_pressure_uncertainty(self):
+        rows = []
+        for t, size in n.SIZE.items():
+            for k in range(size):
+                rows.append(n.Reading(len(rows) + 1, F(1), t, F(".6") - F(k, 20), F(".51" if k else ".5")))
+        intervals = [n.intervals(r, stress=True) for r in rows[:2]]
+        self.assertEqual(n.twoway(*intervals), "unresolved")
+        cases = n.vle(rows, [])["cases"]["stress"]
+        for bath, size in n.SIZE.items():
+            key = str(float(bath))
+            extra = cases["coupled"]["additional_exclusions"]
+            self.assertEqual(cases["coupled"]["minimum_rows_in_conflict"][key], 1)
+            count = sum(len(extra[tag].get("vapor_odds", [])) for tag in extra if tag.split()[0] == key)
+            self.assertEqual(count, size - 1)
+
+    def test_pressure_cycles_against_independent_integer_assignments(self):
+        # Integer difference bounds admit integer solutions by rounding down.
+        ids = (1, 2, 3)
+        gas = {i: {"ln_p": (-1, 1)} for i in ids}
+        directed = [(1, 2), (2, 3), (3, 1)]
+        for costs in itertools.product(range(-2, 3), repeat=3):
+            limits = {(i, j): 0 if i == j else 2 for i in ids for j in ids}
+            limits.update(zip(directed, costs, strict=True))
+            feasible = any(
+                all(p[j - 1] - p[i - 1] <= limits[i, j] for i, j in directed)
+                for p in itertools.product(range(-1, 2), repeat=3)
+            )
+            self.assertEqual(n.consistent_pressures(ids, gas, limits), feasible)
+            if costs == (-1, -1, -1):
+                self.assertFalse(feasible)
+                for pair in directed:
+                    self.assertTrue(n.consistent_pressures(pair, gas, limits))
+
+
+class VaporArchive(unittest.TestCase):
+    def test_supported_conflicts_and_retained_denominators(self):
+        result = n.audit(SOURCE, vapor_only=True)
+        self.assertFalse(result["grants"] or result["admitted"])
+        self.assertNotIn("design", result)
+        vle = result["vle"]
+        self.assertEqual((vle["rows"], vle["pairs"]), (22, 54))
+        for key, case in vle["cases"].items():
+            self.assertFalse(case["models"] or case["subdivided"])
+            joint = case["coupled"]
+            self.assertEqual(joint["minimum_rows_in_conflict"], case["minimum_rows_in_conflict"])
+            new = sorted(pair for group in joint["additional_exclusions"].values()
+                         for pairs in group.values() for pair in pairs)
+            self.assertEqual(new, [[1, 3], [16, 18]] if key == "vapor" else [])
+            self.assertEqual(new, sorted(w["pair"] for w in joint["support_witnesses"]))
+
+    def test_directed_pressure_margins_independently(self):
+        # Optimize over the two endpoints and the interior maximum in Decimal.
+        from decimal import Decimal, localcontext
+
+        def dec(r):
+            return Decimal(r.numerator) / r.denominator
+
+        def score(x, y):
+            return x * (1 - y).ln() + (1 - x) * y.ln()
+
+        gas = {r.index: n.intervals(r, extra_y=True) for r in n.read_vle(SOURCE.read_bytes())}
+        with localcontext() as ctx:
+            ctx.prec = 95
+            for i, j in ((3, 1), (16, 18)):
+                a, b = gas[i], gas[j]
+                ya, yb = [list(map(dec, v["y"])) for v in (a, b)]
+                required = []
+                for x in map(dec, a["x"]):
+                    ymax = min(ya[1], max(ya[0], 1 - x))
+                    required.append(min(score(x, y) for y in yb) - score(x, ymax))
+                margin = (dec(b["ln_p"][0] - a["ln_p"][1]) + min(required)) / 2 - dec(n.ERROR)
+                lower = n.extra_log_error(a, b, n.pressure_limit(a, b), n.pressure_limit(b, a))
+                self.assertGreater(lower, 0)
+                self.assertLessEqual(dec(lower), margin)
+                self.assertLess(margin - dec(lower), Decimal("1e-55"))
 
 
 class Archive(unittest.TestCase):
@@ -242,14 +349,21 @@ class Archive(unittest.TestCase):
 
 def load_tests(loader, _standard, _pattern):
     tests = loader.loadTestsFromTestCase(Arithmetic)
+    tests.addTests(loader.loadTestsFromTestCase(SharedPressure))
     if SOURCE:
-        tests.addTests(loader.loadTestsFromTestCase(Archive))
+        tests.addTests(loader.loadTestsFromTestCase(VaporArchive))
+        if not VAPOR_ONLY:
+            tests.addTests(loader.loadTestsFromTestCase(Archive))
     return tests
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vle", type=Path)
+    parser.add_argument("--vapor-only", action="store_true")
     args, rest = parser.parse_known_args()
+    if args.vapor_only and not args.vle:
+        parser.error("--vapor-only requires --vle")
     SOURCE = args.vle
+    VAPOR_ONLY = args.vapor_only
     unittest.main(argv=[sys.argv[0], *rest])

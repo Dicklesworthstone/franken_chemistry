@@ -129,6 +129,11 @@ thickness blind. The role field records the caller's declaration. All results re
   separately. `target_ppm` refers to the entire switched inventory. A compatible smaller current
   can still miss it. The 193 A bulk example deliberately retains a rounded request 788 nC
   above the assumed full inventory. This is a synthetic boundary check.
+  At finite times every diffusion mode leaves a positive deficit. A displayed
+  fraction of 1 can be rounded. The reader checks both the charge and the target
+  against the unrounded deficit near the limit. In `bulk`, requesting the exact
+  inventory of 9,648,533,212 nC still fails. One nC less fits the assumed
+  transport at 50 ms per leg, but cannot meet a 100% target.
 - **Allow unequal rates.** Set `a = D_drive t_drive/L²`, `b = D_return t_return/L²`. For
   each Q26 mode the periodic swing factor is
   `(1−exp(−λ²a))(1−exp(−λ²b))/(1−exp(−λ²(a+b)))`. The isolated dwell freezes the profile
@@ -141,6 +146,10 @@ thickness blind. The role field records the caller's declaration. All results re
   For each H the least required work is `max(W_min, H−R_max)`. Reversible work grows with
   slope between zero and one, so the largest margin is at `W_min+R_max` clipped to the
   common heat interval. The reported rates assume supply during drive and rejection on return.
+  The reader balances integer nJ and checks the signed work margin before rounding
+  to µJ for display. Use `best_margin_uJ` when the displayed ceiling and required
+  work look equal. A negative margin excludes this heat-only alternative. If the
+  high-precision bounds straddle zero, the result is `Unknown`.
 - **Look for a retained difference and test release.** Use the same area, load and humidity
   through baseline, drive, isolated dwell and return. Record friction, field, heated, swollen
   and combined controls. Match the relevant temperatures, swelling and bias. Subtract changes

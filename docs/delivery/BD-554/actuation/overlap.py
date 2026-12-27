@@ -140,6 +140,13 @@ def held(doc, external):
     return result
 
 
+def remaining_share(t, segments, reverse):
+    """Fraction of the shortfall still carried by the outgoing support on this leg."""
+    # Charge starts at one on release and at zero on the return.
+    released = sum((a-b)*min(max((t-lo)/(hi-lo), 0.), 1.) for lo, hi, a, b in segments)
+    return 1.-released**2 if reverse else (1.-released)**2
+
+
 @lru_cache(maxsize=6)
 def response(schedule, reverse):
     """Q19 dynamics with Q20 release, mirrored pickup or an independently scheduled pickup."""
@@ -158,13 +165,10 @@ def response(schedule, reverse):
         return (-1. if reverse else 1.)*taper["response"](t, segments)
     after = 1.+arm["NATURAL"]/arm["W"]*exp(-arm["A"]*(1.-end))
     peak = arm["report_peak"](normalized, after=after)
-    def remaining(t):
-        # At the start of return the first support has no load.
-        released = sum((a-b)*min(max((t-lo)/(hi-lo), 0.), 1.) for lo, hi, a, b in segments)
-        return 1.-released**2 if reverse else (1.-released)**2
-    residual = remaining(.05)
+    residual = remaining_share(.05, segments, reverse)
     return dict(peak_ms=float(peak["peak_ms"]), peak_factor=float(peak["peak_factor"]), finish_ms=end*1000,
-                remaining_at_50ms=residual, remaining_at_100ms=remaining(.1), deadline_50ms=residual <= .05,
+                remaining_at_50ms=residual, remaining_at_100ms=remaining_share(.1, segments, reverse),
+                deadline_50ms=residual <= .05,
                 max_charge_rate_s_inv=max(abs(qa-qb)/(b-a) for a, b, qa, qb in segments),
                 segments_s=segments, deg_per_Nm=float(peak["peak_factor"])*180/(arm["K"]*pi))
 
@@ -193,22 +197,29 @@ def transfer(record, hold, external):
     result = dict(schedule=p["schedule"], preload_timing=p["when"], before_correction_mN=initial,
                   creep_debit_mN=extra, shortfall_mN=deficit)
     radius = record["radius_um"]
-    torque = scaled(mul(deficit, radius), 1.e-9)
+    # The torque fixes the required force at each radius. In mN um the residual
+    # moment is 1000*T - R*(P - E), where P is preload and E is the creep debit.
+    # Using independent radii for 1000*T/R and the moment would widen both ends.
+    applied = scaled(record["torque_mN_mm"], 1000)
+    delivered = minus(p["force_mN"], extra)
+    torque = scaled(minus(applied, mul(radius, delivered)), 1.e-9)
+    low, high = max(0., extra[1]), float("inf")
     for key, reverse in (("out", False), ("back", True)):
         r = response(p["schedule"], reverse)
         peak = scaled(torque, (-1 if reverse else 1)*r["deg_per_Nm"])
         margin = minus((.2, .2), absolute(peak))
-        cap = .2e9/(r["deg_per_Nm"]*radius[1])
+        # Require -C <= 1000*T - R*(P - E) <= C. Each bound on P
+        # is monotone in positive R. Its direction depends on the numerator.
+        cap = .2e9/r["deg_per_Nm"]
+        least = extra[1]+max((applied[1]-cap)/x for x in radius)
+        most = extra[0]+min((applied[0]+cap)/x for x in radius)
+        spare = min(p["force_mN"][0]-least, most-p["force_mN"][1])
+        low, high = max(low, least), min(high, most)
         result[key] = dict(**r, signed_peak_deg=peak, margin_deg=margin, takeover=within(margin),
-                           max_shortfall_mN=cap, spare_mN=cap-absolute(deficit)[1])
+                           max_shortfall_mN=.2e9/(r["deg_per_Nm"]*radius[1]), spare_mN=spare)
     result["both_deadlines"] = all(result[k]["deadline_50ms"] and result[k]["finish_ms"] <= 100
                                    for k in ("out", "back"))
     result["limiting_spare_mN"] = min(result[k]["spare_mN"] for k in ("out", "back"))
-    # For every required force in [a,b], |force-preload| <= cap requires b-cap <= preload <= a+cap.
-    # This is a bound on the stated model, not a prescription to tension a device.
-    desired = add(hold["required_mN"], extra)
-    cap = min(result[k]["max_shortfall_mN"] for k in ("out", "back"))
-    low, high = max(0., extra[1], desired[1]-cap), desired[0]+cap
     result["angular_preload_window_mN"] = [low, high] if low <= high else None
     return result
 

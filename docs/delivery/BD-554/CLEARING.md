@@ -225,9 +225,27 @@ python3 -IB "$B/clearing_score.py" score >report.json
 python3 -IB "$B/clearing_transfer.py" score >transfer.json
 ```
 
-The offline replay checks both issued documents with `b3sum`. With Bun and the exact local engine
-identified in [clearing_trial.py](clearing_trial.py), add `--live-wasm` to that predictor to reissue both
-commands. [The suite](README.md#run) accepts `--replay clearing=DIR --replay clearing-transfer=DIR`
+### Replay just the two commands
+
+From checkout, run the inventory check without any fusion data or study material.
+
+```sh
+python3 -IB -Werror docs/delivery/BD-554/route_inventory.py
+python3 -IB -Werror docs/delivery/BD-554/route_inventory.py --live-wasm 1/3 1/6
+```
+
+Both runs check the original TOML documents, their `b3sum` digests and the pair of archived reports.
+The second also asks Bun to reissue both originals through the local Rust module and compares the complete
+reports. The fractions apply only to the hypothetical allocation. Here half the carrier remains isolated.
+
+The optional replay looks for `web/wasm/pkg/e1d22e34.wasm`, then `engine.wasm` in that directory.
+It runs only a snapshot matching the full SHA-256 in [clearing_trial.py](clearing_trial.py).
+A missing match stops the replay. Leave the active engine and its review files in place.
+A match reproduces just those two issued reports. The failed ring stereo, input boundary and identity
+checks still limit this historical engine.
+
+The full predictor also accepts `--live-wasm`. [The suite](README.md#run) accepts
+`--replay clearing=DIR --replay clearing-transfer=DIR`
 and checks both full reports. Source and projection digests reside in the two scoring scripts.
 
 | Pre-reveal output | SHA-256 |

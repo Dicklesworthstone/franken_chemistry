@@ -3,7 +3,9 @@
 import json
 import subprocess
 import sys
+from base64 import b64encode
 from dataclasses import asdict
+from functools import lru_cache
 from hashlib import sha256
 from itertools import product
 from math import fsum, log
@@ -128,41 +130,93 @@ def recipe(mg, mix):
     return "\n".join([*lines, "]", "[route]", f"ops = {json.dumps(ops)}", ""])
 
 
+def _archived_engine():
+    """Read a bounded, byte-identical copy. Never install an older website module."""
+    pkg = WEB / "wasm/pkg"
+    for name in (ENGINE[:8] + ".wasm", "engine.wasm"):
+        path = pkg / name
+        if not path.is_file():
+            continue
+        try:
+            with path.open("rb") as handle:
+                raw = handle.read(1261818 + 1)
+        except OSError:
+            continue
+        if sha256(raw).hexdigest() == ENGINE:
+            return raw
+    raise DomainError("archived clearing engine missing or changed",
+                      f"Supply web/wasm/pkg/{ENGINE[:8]}.wasm with SHA-256 {ENGINE}, or omit --live-wasm.")
+
+
+def _reports(raw):
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            raise ValueError("duplicate report field")
+        return obj
+
+    try:
+        return json.loads(raw, object_pairs_hook=unique)
+    except (ValueError, RecursionError) as exc:
+        raise DomainError("invalid recipe report JSON", "Recover both original reports without duplicate fields.") from exc
+
+
 def issue(docs):
-    """Reissue the commands using the local, pinned Rust/WASM engine."""
-    check(
-        sha256((WEB / "wasm/pkg/engine.wasm").read_bytes()).hexdigest() == ENGINE,
-        "engine changed",
-        "Use the archived WASM build named in CLEARING.md.",
-    )
+    """Send the verified snapshot, avoiding a second path lookup at execution."""
+    module = b64encode(_archived_engine()).decode("ascii")
     script = """
 import {wrap} from "./src/figures/engine";
-const {instance} = await WebAssembly.instantiate(await Bun.file("wasm/pkg/engine.wasm").arrayBuffer(), {});
-const engine = wrap(instance, "clearing");
-const docs = JSON.parse(await Bun.stdin.text());
-console.log(JSON.stringify(docs.map(doc => engine.recipe(doc).json)));
+const {moduleBytes, docs} = JSON.parse(await Bun.stdin.text());
+const {instance} = await WebAssembly.instantiate(Buffer.from(moduleBytes, "base64"), {});
+const engine = wrap(instance, "candidate");
+const answers = docs.map(doc => engine.recipe(doc));
+if (answers.some(answer => answer.status !== 0)) throw Error("historical recipe refused");
+console.log(JSON.stringify(answers.map(answer => answer.json)));
 """
-    proc = subprocess.run(
-        ["bun", "-e", script], input=encode(docs), capture_output=True, cwd=WEB, timeout=30, check=True
-    )
-    return json.loads(proc.stdout)
+    try:
+        proc = subprocess.run(
+            ["bun", "-e", script], input=encode(dict(moduleBytes=module, docs=docs)),
+            capture_output=True, cwd=WEB, timeout=30, check=True,
+        )
+        return _reports(proc.stdout)
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        raise DomainError("could not reissue the two archived recipes",
+                          "Check Bun, the local web bridge and the archived build in CLEARING.md.") from exc
+
+
+def _document_hash(raw):
+    digest = subprocess.run(["b3sum"], input=raw, capture_output=True, timeout=10, check=True)
+    return digest.stdout.split()[0].decode()
+
+
+# Repeated offline inventory lookups generate the same two byte strings.
+# Cache only their hashes. Always read and verify the reports anew.
+_archived_hash = lru_cache(maxsize=2)(_document_hash)
 
 
 def issued(mg, live=False):
     docs = [recipe(mg, mix) for mix in (False, True)]
-    records = issue(docs) if live else json.loads((HERE / "clearing_recipes.json").read_bytes())
+    records = _reports((HERE / "clearing_recipes.json").read_bytes())
     check(
         sha256(encode(records)).hexdigest() == ISSUED,
         "issued recipe reports changed",
         "Recover the two original commands and their WASM reports.",
     )
+    document_hash = _document_hash if live else _archived_hash
     for doc, record in zip(docs, records, strict=True):
-        digest = subprocess.run(["b3sum"], input=doc.encode(), capture_output=True, timeout=10, check=True)
         check(
-            digest.stdout.split()[0].decode() == record["input"]["document_blake3"],
+            document_hash(doc.encode()) == record["input"]["document_blake3"],
             "command differs from the issued recipe",
             "Restore the original command and route.",
         )
+    for name, doc in zip(("separate", "mix"), docs, strict=True):
+        check((HERE / f"clearing_{name}.toml").read_bytes() == doc.encode(),
+              "archived command changed", "Compare both TOML documents with the issued command hashes.")
+    if live:
+        actual = issue(docs)
+        check(encode(actual) == encode(records), "reissued recipe reports differ",
+              "Compare the local bridge and original module against both archived reports.")
+        return actual
     return records
 
 

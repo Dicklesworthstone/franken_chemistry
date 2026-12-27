@@ -3,7 +3,7 @@
 import sys
 from fractions import Fraction as F
 from itertools import combinations
-from math import lcm
+from math import ceil, floor, lcm
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -72,7 +72,52 @@ def optimum(rows):
     return sorted(points), best, witness
 
 
-def grid_optimum(rows, n):
+def _slices(rows, n, point):
+    """Keep every M dose that can tie or improve a feasible grid command."""
+    if point is None:
+        return range(n + 1)
+    # Use the continuous optimum only to propose nearby integer commands.
+    # A narrow supported triangle can exclude every neighbor. In that case
+    # retain the original complete scan, including its empty-grid refusal.
+    seed = None
+    x, y = (n * v for v in point)
+    for i in {floor(x), ceil(x)}:
+        for j in {floor(y), ceil(y)}:
+            if min(i, j, n - i - j) < 0:
+                continue
+            if any(a*i + b*j > c*n for a, b, t, c in rows if not t):
+                continue
+            value = min(c*n - a*i - b*j for a, b, t, c in rows if t)
+            if seed is None or value > seed:
+                seed = value
+    if seed is None:
+        return range(n + 1)
+
+    # Require a*i + b*j <= c on the support and on each lower heat plane
+    # at the seed value. Pairing each lower bound on j with each upper bound
+    # eliminates j over the reals. Only the final search requires integer j.
+    lower, upper, bounds = [(0, -1, 0)], [(1, 1, n)], []
+    for a, b, t, c in rows:
+        limit = c*n - seed if t else c*n
+        if b == 0:
+            bounds.append((a, limit))
+        elif b < 0:
+            lower.append((a, b, limit))
+        else:
+            upper.append((a, b, limit))
+    for a, b, c in lower:
+        for d, e, f in upper:
+            bounds.append((a*e - b*d, c*e - b*f))
+    lo, hi = 0, n
+    for a, limit in bounds:
+        if a > 0:
+            hi = min(hi, limit // a)
+        elif a < 0:
+            lo = max(lo, -((-limit) // a))
+    return range(lo, hi + 1)
+
+
+def grid_optimum(rows, n, *, near=None):
     """At fixed integer M dose the minimum of affine functions of the T dose is concave."""
     check(type(n) is int and 1 <= n <= 20000, "invalid number of carrier units", GRID)
     domain = [(a, b, c * n) for a, b, t, c in rows if not t]
@@ -89,7 +134,7 @@ def grid_optimum(rows, n):
         lines = [tuple(int(v * scale) for v in line) for line in lines]
     best = first = last = None
     ties = 0
-    for i in range(n + 1):
+    for i in _slices(rows, n, near):
         lo, hi = 0, n - i
         for a, b, c in domain:
             bound = c - a * i
@@ -167,7 +212,7 @@ def optimize(models, *, units=12946, uncertainty="finite_panels"):
     points, best, dual = optimum(rows)
     p = points[0]
     check(min(m.interval(p)[0] for m in models) == best, "unsupported optimum", FIX)
-    grid = grid_optimum(rows, units)
+    grid = grid_optimum(rows, units, near=p)
     if "first" in grid:
         g = tuple(F(i, units) for i in grid["first"][:2])
         check(min(m.interval(g)[0] for m in models) == F(grid["q_J_g"]) <= best, "grid disagreement", GRID)

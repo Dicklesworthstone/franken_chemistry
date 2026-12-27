@@ -1909,6 +1909,29 @@ from `joint_zero`. If `projections` is present, `strict_below_kg_m3`
 is a sufficient upper limit on the absolute recovered offset plus its
 remaining error. The inequality is strict.
 
+To check how much the answer depends on interpolation, run `calorimetry_envelope` on that
+grid with at least two pressures. Omit `quadrature_error_J_mol_K`. The optional shared offset
+still applies. Each row covers a fixed interior feed and three consecutive temperatures over
+the full pressure span. It reports the change of the triangular average of (T_mid/T) Cp,
+relative to the straight chord between the outer feeds.
+
+For a single stable liquid at fixed temperature and composition, V cannot increase with P.
+On a segment of width ΔP the integrated volume therefore lies between ΔP times the final
+and initial volumes. Apply these bounds separately to the nine isotherms. The signed sum
+can increase or decrease. Its distance from the trapezoid is bounded by half the sum of
+the rectangle differences weighted by the absolute coefficients. Combine coefficients on
+shared readings before varying density. For equal pressure steps the intermediate drops
+telescope in the error bound.
+
+For example, take equal molar masses of 100 g/mol, feeds 0.25, 0.50 and 0.75, temperatures
+280, 300 and 310 K, and pressures 1, 4 and 5 MPa. Set every density to 1000 kg/m³ except
+at the middle feed and temperature, where the three readings are 1000, [900, 1500] and 1250.
+Compression limits the middle density to [1000, 1250]. The trapezoid gives [−150, −30] J/mol/K.
+The monotone integral gives **[−240, 0] J/mol/K**, so the readings alone do not exclude zero.
+The absolute error bound is 90 J/mol/K and is already accounted for in the monotone interval.
+Adding it again would count the same uncertainty twice. The calculation assumes exact
+composition, temperature and pressure coordinates. Phase changes need a different treatment.
+
 The first phase test is unresolved because the three volumes obey the
 lever rule. The second excludes the proposed tie under the specified
 volume and gas bounds. Witness indices start at zero.

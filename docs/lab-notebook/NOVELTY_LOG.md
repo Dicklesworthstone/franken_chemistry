@@ -51,12 +51,17 @@ The literature example and the material catalogue quote paper titles. In the cat
 to the title of Kordovan et al. (2022), DOI 10.3390/ijms23147904. In the README’s foam comparison,
 “first” distinguishes the initial contact from the repeat after a rest. In the pad calculator,
 the first melting scan supplies the heat used in the storage bound. The repeat has its own integral.
+The two timing references in the partial melting calculation identify the initial heating from the
+specified starting state and the earliest instant at which the face reaches its temperature ceiling.
 On the uses page it describes two reaction sequences and the order of a charge sign and magnitude.
 On both batch pages, “new” distinguishes a blank weighing or a revised recipe ID from an earlier record.
 In the home page’s findings, “first” orders touches, forecasts, laboratories and dates, and “new” describes
 bonds that form after heating, or measurements and materials that somebody still has to make.
 In the README’s Try it section it identifies the line that locates the executable and orders the six
 example commands. The fourth example demonstrates a refusal to predict service life.
+In the foam examples, `--first-order` specifies transition bands. The first recovery reading is the
+earliest recorded sample meeting a height threshold. On the measurements page, applying the meter
+gain first specifies the order of corrections to heat totals.
 The surface and acoustic proposals above have no priority finding. The other notebook studies also
 carry no grant of novelty. Earlier wording in frozen records is preserved.
 
@@ -69,7 +74,7 @@ claim, queries, databases and closest prior work.
 | Scope | Passages | SHA-256 |
 | --- | ---: | --- |
 | notebook | 262 | 8a4bfc3fc10c61e350c53bef10c53d1e38a6650234c2c4b2f414bf95fe80e2f1 |
-| readme | 29 | 51fbc61625f5a410cf2b73f2d54a71ca0877a571e365118d6cd6e4e6e54af874 |
-| website | 30 | e75a65f3a1b7b9a09107a22a5f92803c7f80b9b6235a10bf6f97dcf9a2e2cbbd |
+| readme | 31 | f18cd2067b933f65221ce8bdcca6700c6be0be04708a2788287ef1ba8cd7295c |
+| website | 33 | d884d5c3fbda6248ed9ab886c96c83d7cbc53650958d7db3e386e20960e72aed |
 | studies | 288 | 0335b4cdc320cc366188a9ac6735d8f43f46c4fa316e5fff4df4f2cae3182e52 |
 | plan | 747 | 7af807bbb09288949bd4ed8f09b6ba32e8385260720624675859a9207e943fe6 |

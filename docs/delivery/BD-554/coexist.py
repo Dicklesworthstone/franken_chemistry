@@ -348,8 +348,10 @@ def main():
         elif args.mode == "diagram":
             result = diagram(read(args.pure_cards), read(args.interactions), args.cold_K, args.hot_K, args.x_first)
         else:
-            result = simulate(read(args.recipe_report), read(args.pure_cards), args.cold_K, args.hot_K,
-                              read_optional(args.activity), melt["read_observations"](args.sample))
+            issued = runpy.run_path(str(HERE / "issued.py"))["issued"]
+            result = simulate(issued(read(args.recipe_report), "recipe"), read(args.pure_cards), args.cold_K,
+                              args.hot_K, read_optional(args.activity),
+                              issued(melt["read_observations"](args.sample), "sample"))
         print(json.dumps(result, allow_nan=False))
     except (OSError, ArithmeticError, KeyError, TypeError, AttributeError, ValueError, ImportError, RuntimeError) as err:
         print(json.dumps(dict(refusal="FCHEM-DATA-COMPOSITION-ENCLOSURE", admitted=False,

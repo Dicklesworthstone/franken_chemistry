@@ -5,6 +5,7 @@ import unittest
 from hashlib import sha256
 from math import exp, fsum, log, prod
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import clearing_score as score
@@ -86,6 +87,20 @@ class TestPhysicalChecks(unittest.TestCase):
         self.assertNotEqual(records[0]["input"], records[1]["input"])
         with self.assertRaises(DomainError):
             trial.issued({**mg, "A_menthol": 51411})
+
+    def test_offline_hash_reuse_never_reuses_a_report_or_a_changed_command(self):
+        mg = dict(zip(trial.SLOTS, [51412, 1588, 35642, 11358], strict=True))
+        trial._archived_hash.cache_clear()
+        with patch.object(trial.subprocess, "run", wraps=trial.subprocess.run) as run:
+            reports = trial.issued(mg)
+            reports[0].clear()
+            self.assertTrue(trial.issued(mg)[0]["candidate_design_id"])
+            self.assertEqual(run.call_count, 2)
+            with patch.object(Path, "read_bytes", return_value=b"[]"), self.assertRaisesRegex(DomainError, "reports"):
+                trial.issued(mg)
+            with self.assertRaisesRegex(DomainError, "command differs"):
+                trial.issued({**mg, "A_menthol": 51411})
+            self.assertEqual(run.call_count, 3)
 
     def test_design_independent_mass_and_lever_rule(self):
         cards = solids()

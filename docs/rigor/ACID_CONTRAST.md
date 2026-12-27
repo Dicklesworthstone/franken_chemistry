@@ -126,6 +126,32 @@ sign `y C − x(D+L)`. For positive sign take b down to zero. For negative sign 
 `(1−a) M₄/18`, making a+b largest at the lowest a. Both cases give a lower bound at a = 0.99.
 The code checks both extremes. Independently prepared stocks may use an uncontaminated warm C4 stock.
 
+### How much contamination would change the conclusion?
+
+At ±0.05 in nominal mole fraction, the statement that the two liquids need **different activity
+coefficients** survives the 1% stock allowance. The specific threshold 1.2649 is far more sensitive.
+For each proposed ratio Γ = γ_w/γ_c, ask when the true fractions could first satisfy
+`x_cold / x_warm < Γ`. Vary the common upper limit on impurity mass fraction per stock. Each stock
+can have less contamination than the limit.
+
+| Proposed Γ | Independent stocks | Shared butanoic stock |
+| --- | ---: | ---: |
+| 1 | 4.08759–4.08760% | 8.51827–8.51828% |
+| 1.2649 | 7.4698–7.4699 ppm | 13.9823–13.9824 ppm |
+
+Each interval runs from an excluded allowance to one with an explicit blend satisfying the order
+test. The units are mass percent or parts per million by mass. The calculations use 40 bisections
+with exact fractions. At the lower end use the worst ratio over the stock limits above. This also
+covers all smaller allowances because their possible blends form subsets. At the upper end put
+18 g/mol diluent in each cold stock and butanoic acid in the warm formic stock. Reuse the diluted
+butanoic stock when shared, and take pure butanoic acid in the independent warm preparation.
+
+For allowance q the condition `18(1−q)² > q² M₁`, with M₁ the formic molar mass in g/mol, ensures
+that even the most diluted butanoic stock is richer in butanoic acid than the warm partner could be.
+Thus the largest warm nominal fraction is still the adverse endpoint. These limiting blends test the
+fraction ratio only. Whether their actual activities or solids permit equilibrium remains unknown.
+The widths reflect numerical bracketing and imply no assay precision.
+
 ## Independent evidence still needed
 
 The public search included common and systematic names, CAS identifiers, Russian-language sources,

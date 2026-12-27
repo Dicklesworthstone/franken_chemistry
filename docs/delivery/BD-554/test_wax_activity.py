@@ -127,6 +127,65 @@ class Synthetic(unittest.TestCase):
             self.assertTrue(result["fix"])
             self.assertFalse(result["admitted"] or result["grants"])
 
+    def test_solver_uses_only_its_fixed_bath_and_probe(self):
+        for change in ("temperature", "pressure", "orientation", "composition"):
+            args = arguments()
+            if change == "temperature":
+                args["T_K"] += 0.25
+            elif change == "pressure":
+                for state in (args, args["cold"], args["warm"]):
+                    state["pressure_Pa"] += 1
+            elif change == "orientation":
+                args["warm"]["pair"][1], args["cold"]["pair"][1] = "CS2", "1MN"
+
+            def shifted(name, x):
+                data, samples = ideal(name, x)
+                if change == "composition" and name == "1MN":
+                    samples = ideal(name, x * 1.000001)[1]
+                return data, samples
+
+            with self.subTest(change=change), self.assertRaises(w.DomainError):
+                w.contrast(args, shifted)
+
+    def test_common_errors_cannot_cancel_before_each_liquid_is_checked(self):
+        for change in ("difference", "fugacity", "analytic", "samples"):
+
+            def shifted(name, x):
+                data, samples = ideal(name, x)
+                if change == "difference":
+                    data["finite_difference"][-1] += 10
+                elif change == "fugacity":
+                    data.update(feos={}, feos_mu_J_mol=data["mu_J_mol"] + 10, pure_wax_reference_J_mol=-10)
+                elif change == "analytic":
+                    data["mu_J_mol"] += 10
+                    data["finite_difference"] = [v + 10 for v in data["finite_difference"]]
+                else:
+                    for row in samples["samples"]:
+                        row["mixing_G_J_mol"] = [v - 10 for v in row["mixing_G_J_mol"]]
+                return data, samples
+
+            with self.subTest(change=change):
+                result = w.contrast(arguments(), shifted)
+                self.assertEqual(result["ordering"], "unresolved")
+                self.assertEqual(result["refusal"], "FCHEM-RUNG-OUT-OF-DOMAIN")
+                self.assertFalse(result["admitted"] or result["grants"])
+
+    def test_incomplete_or_nonfinite_cross_checks_refuse(self):
+        for change in ("missing", "nonfinite", "one_engine"):
+
+            def incomplete(name, x):
+                data, samples = ideal(name, x)
+                if change == "missing":
+                    data["finite_difference"] = []
+                elif change == "nonfinite":
+                    data["finite_difference"][-1] = float("nan")
+                elif name == "CS2":
+                    data.update(feos={}, feos_mu_J_mol=data["mu_J_mol"], pure_wax_reference_J_mol=-10)
+                return data, samples
+
+            with self.subTest(change=change), self.assertRaises(w.DomainError):
+                w.contrast(arguments(), incomplete)
+
     def test_common_state_is_required(self):
         for key, value in (("last_solid", "1MN"), ("pressure_Pa", 1e5), ("temperature_K", [309, 320])):
             args = arguments()

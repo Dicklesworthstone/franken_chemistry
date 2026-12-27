@@ -10,6 +10,8 @@ import numpy as np
 
 slab = runpy.run_path(str(Path(__file__).with_name("slab.py")))
 m = slab["common"]
+receiver = runpy.run_path(str(Path(__file__).with_name("receiver.py")))
+KIND = receiver["KIND"]
 check, read, read_optional, rational, interval = (m[k] for k in ("require", "read", "read_optional", "rational", "interval"))
 positive = slab["positive"]
 
@@ -656,8 +658,8 @@ def recovered_fraction(report, mass, specific, last, stage):
 def prepare_reheat(report, test, after_stage):
     params = dict(test)
     coupled = report["coupled"]
-    recipe = report["schema"] == "fchem.recipe-coupled-recharge.v1"
-    check((recipe or report["schema"] == "fchem.weighed-article-coupled-recharge.v1") and report["ok"] is True
+    recipe = KIND[report["schema"]] == "recipe"
+    check((recipe or KIND[report["schema"]] == "weighed-article") and report["ok"] is True
           and report["authority"] == "unadmitted" and report["source_documents_verified"] is False
           and all(r["admitted"] is False and r["grants"] == [] and r["model_status"] == "Estimated"
                   for r in (report, coupled)), "expected an unadmitted coupled recharge report")
@@ -722,6 +724,8 @@ def prepare_reheat(report, test, after_stage):
         details = dict(colour="Estimated", admitted=False, grants=[], **link, origin=origin,
                        heating_source=source, area_m2=area, article_mass_g=mass, full_J_g=specific,
                        recovered_fraction=frac)
+        if "receiver" in stages[k]:
+            details["receiver"] = stages[k]["receiver"]
         return details, dict(cases=cases, initial_K=start, **duty)
 
     return at_stage, feed, article
@@ -736,13 +740,17 @@ def common_recharge(report):
     common = {k: report[k] for k in ("origin", "formulation_id", "capsule_slot", "weighing", "binding",
                                      "melting_dsc", "crystallization_dsc", "specific_sensible_capacity",
                                      "original_inventory")}
+    fields = ("label", "elapsed_s", "duration", "conductance")
+    if report["schema"] in receiver["FINITE"]:
+        common["receiver"] = report["finite_bath"]["bath"]
+    else:
+        fields += ("bath_temperature",)
     return dict(**common, programmed=report["composition"]["programmed_g"],
                 indications={k: v["indicated_support"] for k, v in report["selected_realization"]["feed_readings"].items()},
                 body=without(coupled["thermal_body"], "sensible_heat_capacity"),
                 classes=[without(c, "full_crystallization_energy_j") for c in coupled["classes"]],
                 controls=without(coupled["controls"], "maximum_work"),
-                bath=[{k: s[k] for k in ("label", "elapsed_s", "duration", "bath_temperature", "conductance")}
-                      for s in coupled["stages"]])
+                bath=[{k: s[k] for k in fields} for s in coupled["stages"]])
 
 
 def check_cooling(report, recipe):
@@ -804,6 +812,8 @@ def check_stage_means(sample, rows):
         stage = traces[0]
         check(mean["label"] == stage["label"] and mean["elapsed_s"] == stage["elapsed_s"],
               "different bath stage or elapsed time")
+        if sample["schema"] in receiver["FINITE"]:
+            receiver["check_means"](mean, rows, sample["count"], traces)
         for field, unit, key in (("temperature", "K", "temperature_k"),
                                  ("released_crystallization_energy", "J", "released_crystallization_energy_j"),
                                  ("available_total", "J", None),
@@ -843,7 +853,7 @@ def prepare_counted(sample, test, after_stage):
     for row in rows:
         r = row["report"]
         coupled = r["coupled"]
-        check(r["schema"] == "fchem.weighed-article-coupled-recharge.v1"
+        check(KIND[r["schema"]] == "weighed-article"
               and r["selected_realization"]["source"] == row["source"] and r["capsule_slot"] == slot
               and common_recharge(r) == common, "different weighing, observation or recharge program")
         remaining = coupled["controls"]["maximum_work"]
@@ -942,6 +952,8 @@ def contact_decision(rows, floor):
                               melt_fraction_at_limit=window["melt_fraction_at_limit"],
                               incremental_front_J_m2=gain, transition_J_m2=end["transition_J_m2"],
                               checks=checks, meets_targets=joint_decision(checks.values())))
+            if "receiver" in row["report"]:
+                cases[-1]["receiver"] = row["report"]["receiver"]
     return dict(cases=cases, meets_targets=joint_decision(c["meets_targets"] for c in cases))
 
 
@@ -960,6 +972,16 @@ def select_rest(stages, factors, evaluate, floor):
             first = key
         results.append(dict(**key, grids=grids, meets_targets=meets))
     return dict(earliest_tested=first, stages=results)
+
+
+def prepare_histories(report, test, after_stage=None):
+    """Validate every bath and observation before either kind of heating calculation."""
+    report = receiver["view"](report, m)
+    if KIND[report["schema"]] == "counted-article":
+        prepared = prepare_counted(report, test, after_stage)
+        return prepared, report["observations"][0]["report"]["coupled"]["stages"], report
+    at_stage, _, _ = prepare_reheat(report, test, after_stage)
+    return [(report["selected_realization"]["source"], 1, at_stage)], report["coupled"]["stages"], report
 
 
 def recharge(report, test, probe=None, refine_by=None, *, margin_K=None, targets=None, after_stage=None, support=None,
@@ -981,15 +1003,8 @@ def recharge(report, test, probe=None, refine_by=None, *, margin_K=None, targets
               and 1 <= probe["cells"] <= 1024 and isinstance(probe["source"], str) and probe["source"].strip()
               and all(positive(probe[k]) for k in fields-{"cells", "source"}), "check the finite probe properties")
     check(refine_by is None or (type(refine_by) is int and 2 <= refine_by <= 4), "use --refine-by 2, 3 or 4")
-    counted = report["schema"] == "fchem.counted-article-coupled-recharge.v1"
-    if counted:
-        prepared = prepare_counted(report, test, after_stage)
-        first = report["observations"][0]["report"]
-    else:
-        at_stage, _, _ = prepare_reheat(report, test, after_stage)
-        prepared = [(report["selected_realization"]["source"], 1, at_stage)]
-        first = report
-    stages = first["coupled"]["stages"]
+    prepared, stages, report = prepare_histories(report, test, after_stage)
+    counted = KIND[report["schema"]] == "counted-article"
     factors = [1] if refine_by is None else [1, refine_by]
     if counted or refine_by is not None or search:
         solves = 3*len(prepared)*(len(stages) if search else 1)
@@ -1041,7 +1056,7 @@ def main():
     b.add_argument("--weighed", help="Individual weighing report, or - for stdin")
     b.add_argument("--activity")
     r = modes.add_parser("recharge")
-    r.add_argument("report", help="Recipe, single or counted Rust coupled recharge report, or - for stdin")
+    r.add_argument("report", help="Recipe, single or counted recharge against a prescribed or finite bath, or -")
     r.add_argument("test")
     r.add_argument("--probe", help="Use an insulated finite probe initially at hot_K instead of a fixed face")
     r.add_argument("--support", help="JSON with rear temperature_K, resistance_m2K_W and source (default insulated)")
@@ -1052,17 +1067,39 @@ def main():
     r.add_argument("--window-margin-K", type=float, help="Read the melt chart below the hottest resolved pad face")
     r.add_argument("--window-targets", type=float, nargs=2, metavar=("MIN_MELT", "MIN_RECOVERY"),
                    help="Compare two declared fractions separately, with --window-margin-K")
+    d = modes.add_parser("duty", help="Bound a constant flux after each listed bath (requires Bun)")
+    d.add_argument("report", help="Prescribed or finite bath recharge JSON, or - for stdin")
+    d.add_argument("test", help="Heating JSON. hot_K is the source ceiling, the last time is the duration")
+    d.add_argument("flux", help="Positive constant inward flux in W/m²")
+    d.add_argument("--flux-step", help="Check positive controller steps up to the request, in W/m²")
+    d.add_argument("--scan-targets", action="store_true",
+                   help="Which values of the shared melting heat could settle the request at fixed recovery?")
+    d.add_argument("--check", help="Recompute and compare a previous duty answer, or - for stdin")
     args = cli.parse_args()
     try:
+        issued = runpy.run_path(str(Path(__file__).with_name("issued.py")))["issued"]
         if args.mode == "blend":
-            result = blend(read(args.recipe), read(args.cards), read(args.test),
-                           m["read_observations"](args.weighed), read_optional(args.activity))
+            result = blend(issued(read(args.recipe), "recipe"), read(args.cards), read(args.test),
+                           issued(m["read_observations"](args.weighed), "weighed"), read_optional(args.activity))
+        elif args.mode == "duty":
+            check(args.report != "-" or args.check != "-", "read only one document from stdin")
+            solver = runpy.run_path(str(Path(__file__).with_name("reheat_duty.py")))
+            report = issued(m["read_observations"](args.report), "recharge")
+            check(args.test != "-", "supply the heating document as a file")
+            test = solver["read_settings"](args.test, m["unique"])
+            saved = solver["read_settings"](args.check, m["unique"])
+            _, _, view = prepare_histories(report, test)
+            result = solver["solve"](view, test, args.flux, args.flux_step, saved,
+                                     original=report, scan_targets=args.scan_targets)
         else:
-            result = recharge(m["read_observations"](args.report), read(args.test), read_optional(args.probe),
+            report = issued(m["read_observations"](args.report), "recharge")
+            result = recharge(report, read(args.test), read_optional(args.probe),
                               refine_by=args.refine_by, margin_K=args.window_margin_K, targets=args.window_targets,
                               after_stage=args.after_stage, support=read_optional(args.support),
                               select_above=args.select_above)
         print(json.dumps(result, allow_nan=False))
+        if "refusal" in result:
+            raise SystemExit(2)
     except (OSError, ArithmeticError, KeyError, TypeError, IndexError, AttributeError, ValueError, RuntimeError) as err:
         print(json.dumps(dict(refusal="FCHEM-RUNG-OUT-OF-DOMAIN", reason=str(err), admitted=False, grants=[],
                               repair="Check the issued report and matched recipe or balance selection. Measure heating "

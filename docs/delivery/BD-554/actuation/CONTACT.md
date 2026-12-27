@@ -64,6 +64,8 @@ simultaneous absolute bounds in the indicated units. Keep sensitive records outs
 - Supply the endpoint velocity independently in µm/s. Bound receiver mass in mg and linear stiffness
   in mN/m. The energy limit applies to ½(ky² + mv²) relative to the unloaded receiver. Equivalent free
   amplitude is √(y² + mv²/k). Continuing contact can supply more energy after this sample.
+  `energy_pJ` and `equivalent_amplitude_nm` round outwards. If a displayed energy bound touches
+  the limit, compare the rational strings in `exact_energy_pJ`. The decision uses these exact bounds.
   Terminal charge in nC can persist at zero rail voltage. It does not measure trapped charge directly.
 
 The [gap calculation](RELEASE_WINDOW.md) uses the full trace to tighten each sample interval. Between
@@ -77,6 +79,101 @@ means the samples did not establish that event. It cannot rule out a missed even
 These examples exercise the reader for `fc-bd-001-gzynv`. Physical conclusions still require a fresh
 and a withheld sequence on the same mounting, with bare and adhesive controls at several rates, dwells
 and ages. Record thermal drift and wear alongside the normal history.
+
+### Did the minimum idle gap change?
+
+Compare two records without remounting the specimen. For a synthetic example, run
+
+```sh
+python3 -IB "$D/contact_trace.py" --example aged --show-input |
+  python3 -IB "$D/contact_trace.py" --example fresh --against -
+```
+
+Use `contact_trace.py fresh.json --against challenge.json` for files. The report keeps each
+standalone reading, including its input hash. The differences are **challenge minus reference**.
+They compare the two minimum gaps after the command, after the shutdown request and from zero rail
+through the end of idle. A minimum can occur between samples, at a different instant in each run.
+
+Both examples touch at 50 µs. During idle the nominal gap grows from 50 to 65 nm. The unknown
+mounting zero is 100 ± 40 nm. The independent gap readings have ±60 nm error and the position
+readings in this illustration are exact. At 2 nm/µs the gap could dip by 10 nm between successive
+10 µs readings. Separately the idle minima span **0 to 90 nm** and **15 to 105 nm**. They overlap.
+Yet on a fixed mounting the increase is **5 to 25 nm**. The zero cancels and the two possible
+intersample dips remain. These synthetic records establish no effect of ageing.
+
+The reader first finds the interval of zeros M compatible with both complete records. At fixed M
+each lower node bound is the maximum of an absolute bound and a relative bound shifted by M,
+after imposing the speed limit. Increasing M by Δ can raise the smallest feasible gap by at most Δ
+and cannot lower it. The largest feasible minimum is the smaller of a constant C and D + M, where
+C and D are the smallest absolute and relative upper bounds on the requested interval. Thus the
+smallest difference occurs at the reference's turn C − D, clipped to the common interval. Swapping
+the records gives the largest difference. The report includes both zeros, the limiting intervals
+and the times of the lower minima. This calculation uses the declared speed and clock-error bounds.
+
+The specimen, mounting, source, protocol, force channel, limits, three timing marks and end of idle
+must match. Other sampling times may differ. Disjoint mount, receiver mass or spring intervals
+refuse the comparison. The endpoint energy difference uses common mass and stiffness and separate
+motion errors. The terminal charge difference uses separate meter errors. The first incompatible
+rail reading at a shared time is flagged. Agreement at those times cannot establish equal drive
+between them. If calibration drifts, use separate reports. Record the withheld command and the
+independent custody evidence separately.
+
+### Could the unloaded surfaces have moved?
+
+The same two synthetic traces give a different answer with [unloaded controls](contact_drift.example.json).
+The motion relative to the unloaded surfaces still opens the minimum idle gap by **5 to 25 nm**.
+The independently measured unloaded gap closes by **28 to 32 nm** at the operating temperatures.
+Together they give a **3 to 27 nm smaller** minimum idle gap. A fixed fixture can have moving faces.
+
+```sh
+D=docs/delivery/BD-554/actuation
+work=$(mktemp -d "$BUILD_SSD/scratch/contact.XXXXXXXX")
+python3 -IB "$D/contact_trace.py" --example fresh --show-input >> "$work/fresh.json"
+python3 -IB "$D/contact_trace.py" --example aged --show-input >> "$work/aged.json"
+python3 -IB "$D/contact_trace.py" --drift "$work/fresh.json" "$work/aged.json" \
+  "$D/contact_drift.example.json"
+```
+
+Use three distinct files. One can be `-` for standard input. Keep experimental files outside the
+repository. Set all three sources to `external`. For each visit, measure both body positions relative
+to their unloaded positions at that visit. In each trace `mount_nm` and its uncertainty must cover the
+unloaded opening **at operating temperature**. Include any motion of that opening within the trace
+in the position and speed bounds. If one steady offset cannot describe the record, this comparison
+does not apply. Avoid counting an absolute surface shift a second time in a relative displacement.
+
+1. Keep the same sites, normal, mounting, receiver and protocol. Name the calibration, thermometer,
+   survey and uncertainty sources. Bind each state and the SHA256 of its exact trace file, including
+   whitespace. Use simultaneous, nonzero-width integer intervals for external measurements.
+2. On one clock, log the unloaded operating measurement, command start and unloaded return to reference
+   temperature, in µs. The readings must bracket the full trace including its timing error. Finish
+   the first visit before starting the second. Include control timing uncertainty in this separation.
+3. Supply surface temperature intervals in mK through each command and idle (`trace_mK`) and at each
+   unloaded measurement. Declare `match_mK` before testing. The largest possible discrepancy between
+   operating control and trace must fit. Both returns and the profile survey must fit within a single
+   temperature band of that width. Include the residual mismatch in the geometric errors.
+4. Use the same gauge for all four unloaded readings. The reading equals true separation plus one
+   unknown offset in `zero_nm`. Give the reading intervals in nm **before** subtracting that offset.
+   Independently survey the change in face height at the return temperature. Report net recession of
+   the two faces along the test normal in `face_recession_nm`, positive for increased opening.
+
+All changes are challenge minus reference. On returning to matched temperature the opening increases
+by 8 to 12 nm. Subtracting the independent 8 to 12 nm recession leaves −4 to +4 nm. Zero is possible,
+so this check cannot separate recession from other permanent motion. The difference of the two
+operating-to-return shifts is −44 to −36 nm. It can include fixture expansion, hysteresis or set.
+A no-command thermal cycle and a separate surface survey can help distinguish these effects. The
+reader cannot verify independent custody, identify a wear mechanism or establish repeatability.
+
+**How the bounds work.** Write A and B for the two unloaded openings and d = B − A. At each visit
+the position and gap traces restrict the opening as before. The two operating readings restrict
+A + z and B + z for a common gauge zero z. Three intervals for z intersect exactly when every
+pair intersects. Eliminating z therefore gives just three interval constraints on A, B and d.
+At fixed d the [turning point above](#did-the-minimum-idle-gap-change) still applies, with the
+challenge shifted by d. The smallest actual change occurs at the smallest feasible d, because
+decreasing B or increasing A cannot increase that change. For motion relative to the unloaded gap,
+subtract d **at those same openings**. Each minimum moves by at most the change in its own opening,
+so the smallest relative change occurs at the largest d. The maxima reverse these choices.
+Each endpoint reports its two openings and the compatible gauge zeros. Subtracting separately
+reported intervals would lose this dependence.
 
 ### Why one withdrawal curve is insufficient
 
@@ -102,6 +199,83 @@ the predicted existence of a static well at 20 µm. Their middle predictions are
 places W in 0.463–0.528 µJ and 0.218–0.277 µJ respectively. At ±2% the conservative interval
 for B becomes inconclusive. This procedure presupposes the shape and fixed area. Use the
 withheld speed, both directions, several dwells and an independent gap measurement to challenge them.
+
+### Which fourth pull would help?
+
+Try **Surface** in the [offline workbench](workbench.html#skin). Start with surface B and ±2% on
+each of the three opening works. A static well would give the unloaded pad a second stable position.
+Two laws fit all three readings, yet only one allows that position.
+
+| W (µJ) | L (µJ) | v₀ (mm/s) | Static well on the Q16 mounting |
+|---:|---:|---:|---|
+| 441/2440 | 130977/131150 | 61/86 | Absent |
+| 1071/3560 | 73899/71200 | 89/64 | Present |
+
+The two values of W are the achievable extremes. The threshold lies between them at about 0.29770 µJ.
+Changing the extra speed changes what we can learn. Each row below adds **one** synthetic B pull at the
+same ±2%, starting from the same three readings. The prediction precedes that extra point.
+
+| Extra speed (mm/s) | Predicted opening work (µJ) | W after the extra reading (µJ) | Static well |
+|---:|---:|---:|---|
+| 0.5 | 0.5670–0.6008 | 0.1807–0.3008 | Unresolved |
+| 0.125 | 0.3304–0.3864 | 0.2187–0.2753 | Absent |
+| 0.0625 | 0.2616–0.3455 | 0.2345–0.2646 | Absent |
+| 8 | 1.0981–1.1850 | 0.1924–0.2956 | Absent |
+
+The slower pulls narrow W the most under this error model. I expected 8 mm/s to leave the question
+open. It too rules out a well, by just 0.0021 µJ. These readings were generated with the very law being
+tested. Real slow pulls may change the contact age, temperature and measurement error. A static well
+alone cannot tell us whether a moving pad will escape.
+
+[withdrawal.py](withdrawal.py) replays the three Q21 works offline. Only these archived quadratic
+controls receive the known sampling correction. Run once without the fourth reading, then reveal it.
+
+```sh
+D=docs/delivery/BD-554/actuation
+python3 -IB "$D/withdrawal.py" --example B --error-ppm 20000 --predict-mm-s 1/8
+python3 -IB "$D/withdrawal.py" --example B --error-ppm 20000 --predict-mm-s 1/8 --check-example
+```
+
+For your own dry pulls, supply one to twelve [native trace files](../../../../annex/README.md)
+and a **different** prediction speed. The reader calls `fchem tack trace -` on each file. Supply a
+trusted executable with `--fchem PATH` if it is staged outside the default `annex/target/release/fchem`.
+The result identifies the extractor by its SHA-256 and records the revision it reports.
+
+```sh
+rch exec -- python3 -IB "$D/withdrawal.py" --fchem "$FCHEM" --predict-mm-s 1/2 --extra-pJ 0 \
+  annex/fchem-durability/examples/inputs/tack-panel/a-dry.tack
+rch exec -- python3 -IB "$D/../test_actuation_withdrawal.py" --fchem "$FCHEM"
+```
+
+Set `FCHEM` to the executable path. The synthetic triangle at 1 mm/s gives 1000–2000 µJ including
+calibration. At half speed the prediction is **greater than 500 and at most 2000 µJ**. Finite rate
+scales can approach the lower endpoint without attaining it. One triangle cannot determine W.
+
+- Give one specimen, checkpoint, nominal area and method per fit. Keep pressure, dwell and temperature
+  fixed. Use separate fresh sites. Fit a new series at each dwell or age. Identify measured pulls with
+  `origin=declared-measurement`, calibration bounds, `probe_site` and `exposure_protocol`. The reader
+  cannot authenticate those declarations or establish equal contact histories.
+- The native trace gives sampled tensile work per area. To recover total work the reader multiplies the
+  lower density by the largest area and the upper density by the smallest, reversing the native
+  normalization. Widening area uncertainty alone leaves the same force integral. Bound the extra
+  absolute error on **each** work in pJ with `--extra-pJ`. Cover sampling, rate and state uncertainties
+  simultaneously. Zero is for synthetic controls only. Without an independent bound on unsampled
+  work the inference about continuous opening is unsupported.
+- Enter a fixture only to ask about the static model below. `--fixture 100 20 249` uses an illustrative
+  unloaded gap and range in µm followed by the effective series stiffness in N/m. Those three values
+  are fixed assumptions. Omitting them leaves `passive_well` unset.
+- Keep the prediction, settings and input hashes before reading a fresh site. Repeat the command with
+  `--withheld FILE` to check a pull at the requested speed. One file may come from standard input as
+  `-`. A contradiction keeps the prediction and reports `compatible=false`. Interval overlap is
+  compatibility only. It establishes no product verdict, cause of adhesion or repeatability.
+
+**How the bounds work.** For an unused speed h, let H be opening work there, c = 1/(v₀+h)
+and z = (W+L)c. At d = v−h, a measured interval [a,b] requires
+a(1+cd) ≤ H+zd ≤ b(1+cd). The denominator must be positive. The reader eliminates z and c
+with exact rational inequalities, enforcing W,L ≥ 0 and finite v₀ > 0. Setting h to zero gives W.
+The output includes one concrete law for each endpoint. If a limit requires an infinite or zero
+speed scale, `attained` marks it false and the corresponding law demonstrates a nearby interior value.
+These are feasible ranges for the assumed family and supplied bounds. They carry no probability level.
 
 ### A threshold for permanent capture in the passive model
 
@@ -310,6 +484,13 @@ the nominal shortfall grows to 19.70 N and the original 100 ms release reaches
 0.38822°. At 30 mm, the 200 N/mm strap alone takes 1.1772 mm against 1.0472 mm
 allowed. Even a perfect overlap cannot recover the difference.
 
+In the [Handoff view](workbench.html#hold), switch from **100 ms reversed** to
+**100 ms paired** at 10 N. Select **Share remaining** to see when pickup starts.
+Increase the shortfall by one step to 10.1 N, or read the force before the hold
+to include the creep debit. For any finite ramp, download the synthetic JSON and run
+`python3 -IB "$D/overlap.py" quiet-overlap-input.json` from its download folder with
+`D` set to the absolute path of this directory. The step is a reference only.
+
 ### Use the measurements
 
 [overlap.py](overlap.py) reads a JSON file or `-`. Export one of its synthetic cases
@@ -368,3 +549,21 @@ fields null. `angular_preload_window_mN` includes both directions and the stated
 force bounds. A null interval means no such window was resolved. Check the
 50 ms deadline and the two-degree hold separately. A window alone establishes
 neither one. No command here supplies a powered lift.
+
+Use one radius for the force and its moment. Write T in mN mm, radius R in
+µm, measured preload P in mN and the creep debit E in mN. The remaining
+moment in mN µm is `1000 T − R (P − E)`. For either leg, let C be the moment
+that reaches 0.2°. At each radius the angular window runs from
+`E + (1000 T − C)/R` to `E + (1000 T + C)/R`. Intersect the windows at
+both radius endpoints, both torque and creep limits and both legs, keeping
+the support in tension or just unloaded. The endpoints suffice because
+each bound is monotone in R. `spare_mN` measures the smaller signed distance
+from the preload interval to the two angular limits for that leg.
+`max_shortfall_mN` is the allowance for a fixed force error at the largest
+radius. It need not occur at the radius with the largest force error.
+
+For a synthetic check, change only `radius_um` in the paired example to
+`[39977, 40023]`. With 166580 mN of support, the return peaks at 0.19994°
+in magnitude and leaves just 2.97 mN. Combining the force at the smaller
+radius with the lever at the larger one would give 0.20017°. Reducing the
+support by 3 mN makes the return unresolved even with one common radius.

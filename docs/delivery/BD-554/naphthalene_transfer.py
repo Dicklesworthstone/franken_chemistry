@@ -126,6 +126,8 @@ def intervals(row, stress=False, extra_y=False):
     dy = F(1, 20000) + (F(1, 10000) if extra_y else 0)
     return {
         "x": bounded(1 - row.liquid_ethanol, dx),
+        "y": bounded(row.vapor_ethanol, dy),
+        "ln_p": fugacity(row.pressure, 1, dp, 0, error=0),
         "total": fugacity(row.pressure, 1, dp, 0),
         ETH: fugacity(row.pressure, row.vapor_ethanol, dp, dy),
         NAP: fugacity(row.pressure, 1 - row.vapor_ethanol, dp, dy),
@@ -284,6 +286,100 @@ def conflict_floor(rows, cross):
     return out
 
 
+@lru_cache(maxsize=2048)
+def vapor_support(x, ys, upper):
+    """Bound x ln(1-y) + (1-x) ln(y) at fixed liquid solute x and vapor ethanol y."""
+    def value(y):
+        return x * activity._ln_bound(1 - y, upper) + (1 - x) * activity._ln_bound(y, upper)
+
+    # Concave with maximum at y = 1-x. The minimum is at an endpoint.
+    lo, hi = ys
+    return value(min(hi, max(lo, 1 - x))) if upper else min(value(lo), value(hi))
+
+
+def pressure_limit(a, b):
+    """Necessary upper bound on ln P_b - ln P_a from the tangent at b evaluated at a."""
+    # Maximize a difference of weighted log vapors. For any fixed pair of
+    # vapor readings it is affine in x_a, so only the two ends can matter.
+    return max(
+        vapor_support(x, a["y"], True) - vapor_support(x, b["y"], False) for x in a["x"]
+    ) + 2 * ERROR
+
+
+def extra_log_error(a, b, ab, ba):
+    """Lower bound on added per-component half-width in ln f for the two supports."""
+    lo_a, hi_a = a["ln_p"]
+    lo_b, hi_b = b["ln_p"]
+    # A slack d on each component loosens each directed limit by 2d.
+    return max(F(0), (lo_b - hi_a - ab) / 2, (lo_a - hi_b - ba) / 2, -(ab + ba) / 4)
+
+
+def consistent_pressures(ids, gas, limits):
+    """Feasibility of the projected log-pressure constraints, including multirow cycles."""
+    if not ids:
+        return True
+    p = {i: gas[i]["ln_p"][1] for i in ids}
+    for _ in ids:
+        next_p = {j: min(p[i] + limits[i, j] for i in ids) for j in ids}
+        if p == next_p:
+            return True
+        if any(next_p[i] < gas[i]["ln_p"][0] for i in ids):
+            return False
+        p = next_p
+    # A strictly shorter walk of n edges on n vertices needs a negative cycle.
+    return False
+
+
+def coupled(rows, pairs, gas, cross):
+    """Enforce shared pressures while still relaxing vapor and liquid choices between pairs."""
+    limits = {(i, i): F(0) for i in gas}
+    odds = {}
+    for i, band in gas.items():
+        lo, hi = band["y"]
+        odds[i] = (
+            activity._ln_bound((1 - hi) / hi, False) - 2 * ERROR,
+            activity._ln_bound((1 - lo) / lo, True) + 2 * ERROR,
+        )
+    edges = {tuple(pair) for failures in cross.values() for group in failures.values() for pair in group}
+    margins = []
+    extra = {}
+    for name, indices in pairs.items():
+        failures = defaultdict(list)
+        for i, j in indices:
+            a, b = gas[i], gas[j]
+            limits[i, j], limits[j, i] = pressure_limit(a, b), pressure_limit(b, a)
+            if (i, j) in edges:
+                continue
+            # ln(f_N/f_E) is nondecreasing with x_N. Pressure cancels.
+            if any(gas[u]["x"][1] < gas[v]["x"][0] and odds[u][0] > odds[v][1]
+                   for u, v in ((i, j), (j, i))):
+                failures["vapor_odds"].append([i, j])
+            elif (slack := extra_log_error(a, b, limits[i, j], limits[j, i])) > 0:
+                failures["support"].append([i, j])
+                margins.append({"pair": [i, j], "additional_log_half_width_lower": outward(slack, True)})
+            else:
+                continue
+            edges.add((i, j))
+        extra[name] = dict(failures)
+
+    minimum = {}
+    for t, size in SIZE.items():
+        ids = sorted(r.index for r in rows if r.temperature == t)
+        minimum[str(float(t))] = next(
+            n for n in range(size)
+            if any(
+                all(edge not in edges for edge in combinations(keep, 2))
+                and consistent_pressures(keep, gas, limits)
+                for keep in combinations(ids, size - n)
+            )
+        )
+    return {
+        "additional_exclusions": extra,
+        "support_witnesses": margins,
+        "minimum_rows_in_conflict": minimum,
+    }
+
+
 def summarize(rows, pairs, bands):
     out = {}
     for prop in ("total", ETH, NAP):
@@ -329,6 +425,7 @@ def vle(rows, models):
         scenarios[name] = {
             "stability_exclusions": cross,
             "minimum_rows_in_conflict": conflict_floor(rows, cross),
+            "coupled": coupled(rows, pairs, gas, cross),
             "models": {m.name: summarize(rows, pairs, reference_intervals(rows, gas, m)) for m in models},
             "subdivided": {
                 m.name: summarize(rows, pairs, reference_intervals(rows, gas, m, 8)) for m in models
@@ -377,9 +474,18 @@ def comparison(models, cui):
     return result
 
 
-def audit(path):
+def audit(path, *, vapor_only=False):
     raw = path.read_bytes()
     rows = read_vle(raw)
+    if vapor_only:
+        return report(
+            vle=vle(rows, []),
+            html_sha256=hashlib.sha256(raw).hexdigest(),
+            table_sha256=TABLE,
+            basis="Post-reveal vapor consistency only. Conditional on a common bath, log fugacity "
+            "allowance and stable single liquid. Reuses rows. No model comparison or phase identification.",
+            next_experiment=FIX,
+        )
     params = bath.parameters()
     models = [Model(n, params) for n in MODELS]
     checks = vle(rows, models)
@@ -398,9 +504,11 @@ def audit(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--vle", type=Path, default=Path("quarantine/nap-eth.html"))
+    parser.add_argument("--vapor-only", action="store_true", help="Test the VLE table without liquid models.")
     args = parser.parse_args()
     try:
-        print(json.dumps(audit(args.vle), indent=2, sort_keys=True, allow_nan=False))
+        result = audit(args.vle, vapor_only=args.vapor_only)
+        print(json.dumps(result, indent=2, sort_keys=True, allow_nan=False))
         return 0
     except DomainError as exc:
         print(json.dumps(exc.detail), file=sys.stderr)

@@ -24,6 +24,24 @@ def protocol(**params):
 
 
 class ContactTests(unittest.TestCase):
+    def test_face_sweep_replays_each_contact_probe_and_carried_inventory_separately(self):
+        pad = dict(sample, cells=4, melt=[[302, 0], [302, 4]], freeze=[[301, 0], [301, 4]],
+                   relaxation=dict(melt_s=1.3, freeze_s=4, source="finite test"))
+        parameters = protocol(probe=dict(unit, cells=3), strain=.18, cycles=3, record_probe=True,
+                              rest_front_resistance=.003, rest_step_s=.6)
+        faces = [.08, .001, .04, .2, .07]
+        original = deepcopy((pad, parameters, faces))
+        args = [pad], 340, [0, .2, 3, 10], .7
+        solo = [c["history"](*args, **dict(parameters, contact_resistance=r)) for r in faces]
+        for order in (faces, faces[::-1]):
+            combined = c["surface_histories"](*args, order, **parameters)
+            self.assertEqual(combined, solo if order == faces else solo[::-1])
+        self.assertNotEqual(solo[0][-1], solo[1][-1])
+        self.assertEqual(original, (pad, parameters, faces))
+        for invalid in ([], [0, -1], [0, float("nan")], [0]*33):
+            with self.assertRaisesRegex(ValueError, "resistance sweep"):
+                c["surface_histories"](*args, invalid, **parameters)
+
     def test_transition_accounting_preserves_signed_rest_and_carried_energy(self):
         # Delayed melting continues during an insulated rest. On reuse the
         # denominator includes stored energy from the previous contact.

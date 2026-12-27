@@ -44,9 +44,53 @@ class TestMaximin(unittest.TestCase):
             # Maximize the lesser of a/d and (1-a)/d, with 7 lattice units.
             rows = [(F(-1, denominator), 0, 1, 0), (F(1, denominator), 0, 1, F(1, denominator))]
             result = opt.grid_optimum(rows, 7)
+            self.assertEqual(result, opt.grid_optimum(rows, 7, near=(F(1, 2), 0)))
             self.assertEqual(result["maximizers"], 9)
             self.assertEqual(F(result["q_J_g"]), F(3, 7 * denominator))
             self.assertEqual(result["first"], [3, 0, 4])
+
+    def test_projecting_seed_keeps_every_winning_grid_command(self):
+        rng = Random(554392)
+        outcomes = set()
+        for _ in range(384):
+            n = rng.randint(1, 14)
+            domain = [(rng.randint(-4, 4), rng.randint(-4, 4), 0, F(rng.randint(-5, 8), rng.randint(1, 5)))
+                      for _ in range(rng.randint(0, 4))]
+            planes = [(F(rng.randint(-3, 3), rng.randint(1, 4)), rng.randint(-4, 4), 1, rng.randint(-3, 3))
+                      for _ in range(rng.randint(1, 6))]
+            rows = domain + planes
+            # Deliberately supply imperfect hints, including vertices outside the support.
+            near = F(rng.randint(-1, 7), 6), F(rng.randint(-1, 7), 6)
+            result = opt.grid_optimum(rows, n, near=near)
+            values = {}
+            for i in range(n + 1):
+                for j in range(n - i + 1):
+                    x, y = F(i, n), F(j, n)
+                    if all(a*x + b*y <= c for a, b, _, c in domain):
+                        values[i, j, n-i-j] = min(c - a*x - b*y for a, b, _, c in planes)
+            if not values:
+                self.assertEqual(result, opt.grid_optimum(rows, n))
+                self.assertNotIn("first", result)
+                outcomes.add("empty")
+                continue
+            best = max(values.values())
+            winners = sorted(k for k, value in values.items() if value == best)
+            self.assertEqual(F(result["q_J_g"]), best)
+            self.assertEqual(result["maximizers"], len(winners))
+            self.assertEqual(result["first"], list(winners[0]))
+            self.assertEqual(result["last"], list(winners[-1]))
+            kept = opt._slices(rows, n, near)
+            self.assertTrue(all(i in kept for i, _, _ in winners))
+            outcomes.add("narrow" if len(kept) < n+1 else "full")
+        self.assertEqual(outcomes, {"empty", "narrow", "full"})
+
+    def test_projection_on_the_real_dose_grid_and_a_thin_support(self):
+        rows = [(-3, 0, 1, 0), (0, -3, 1, 0), (3, 3, 1, 3)]
+        self.assertEqual(list(opt._slices(rows, 12946, (F(1, 3), F(1, 3)))), [4315, 4316])
+        # Only i == 5 works. No command near the hint is supported.
+        rows.extend([(1, 0, 0, F(5, 7)), (-1, 0, 0, F(-5, 7))])
+        self.assertEqual(opt._slices(rows, 7, (F(1, 3), F(1, 3))), range(8))
+        self.assertEqual(opt.grid_optimum(rows, 7, near=(0, 0))["first"], [5, 1, 1])
 
     def test_opposing_baths(self):
         models = [self.model([4, 0, 0]), self.model([0, 4, 0], 1)]

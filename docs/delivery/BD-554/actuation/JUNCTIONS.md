@@ -229,6 +229,33 @@ The `role` label alone cannot show that a challenge was blind.
   mass deficit under imperfect participation. Real matched stiffness, survival of the
   moment after bonding and the position of a phase boundary remain open.
 
+### Compare two loaded populations
+
+```sh
+python3 -IB "$D/polar_order.py" control.json --against probe.json
+```
+
+Use different specimens and a common protocol, load state, phase, sign convention and axis.
+Keep both roles the same, comparing fit records with fit records or held-out records with
+held-out records. A rotation is a separate check. Fixed and moving supports cannot be
+pooled. A free swivel is flagged as a control. Both records need the amount, shear modulus,
+converted and connected core bounds. An external pair also needs separate bonded evidence.
+The reader checks labels and digests but cannot establish experimental independence.
+
+`common_modulus_Pa` gives the intersection of the reported intervals. An empty intersection
+refuses the comparison. Overlap alone cannot establish equal stiffness. Read the differences
+as the second record minus the first. For example, a projection of 0.80 at 400 mol/m³ gives
+320 mol/m³ of signed projected cores. A projection of 0.60 at 700 mol/m³ gives 420 mol/m³.
+The ranking reverses on a volume basis. This comparison leaves out the moment per molecule.
+The integer volume counts use µmol/m³, so a difference of −100 mol/m³ reads −100000000.
+
+The Q56 comparison multiplies **all** tagged precursor cores by their tabulated molar mass,
+assuming retention. A lower bound over 1,200 kg/m³ exceeds that model's entire mass budget.
+A smaller amount leaves other constituents to be accounted for. A connected junction with ν
+arms can supply at most ν−1 elastic equivalents. Even the largest allowed count supplies no
+lower bound on junction efficiency. The parent gets no junction capacity, and the two rotor
+isomers have no Q56 inventory. None of these checks establishes bonded alignment or a phase.
+
 ### How the bounds work
 
 Call the eligible fraction r and its indicator A. If the three marginal fractions
