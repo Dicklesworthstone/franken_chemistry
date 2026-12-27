@@ -243,4 +243,29 @@ mod tests {
         assert!(!honest.contains("work_rounding"));
         assert!(!honest.contains("rounded outwards"));
     }
+
+    #[test]
+    fn peak_panel_succeeds_with_exact_bounds_when_zero_offset_crossing_work_rounds() {
+        let a_wet = A_WET.replace(
+            "sample=0,0\nsample=0.001,3\nsample=0.002,0",
+            "sample=0,-1\nsample=0.001,1.0000000000001\nsample=0.001000000001,-1",
+        );
+        assert_ne!(a_wet.as_str(), A_WET);
+        assert!(a_wet.contains("baseline_offset_n=0,0"));
+        assert!(a_wet.contains("force_gain=1,2"));
+        let docs = vec![a_wet, A_DRY.to_owned(), B_WET.to_owned()];
+
+        let peak_manifest = MANIFEST
+            .replace("probe_tack_work", "probe_tack_max_stress")
+            .replace("threshold=20\n", "threshold=20000\n")
+            .replace("unit=J/m2", "unit=Pa");
+        let peak = inspect(&peak_manifest, &docs).unwrap();
+        assert!(peak.contains(r#""certain_count":0,"possible_count":2"#));
+        assert!(
+            peak.contains(r#""lo":"10000000000001/1000000000","hi":"10000000000001/500000000""#)
+        );
+        assert!(!peak.contains("work_rounded"));
+        assert!(!peak.contains("work_rounding"));
+        assert!(!peak.contains("rounded outwards"));
+    }
 }

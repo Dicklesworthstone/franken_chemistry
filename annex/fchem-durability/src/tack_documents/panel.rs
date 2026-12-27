@@ -84,14 +84,33 @@ impl PanelAnswer {
         Ok(times[to].checked_sub(times[from])? >= dwell_s)
     }
 
-    /// The visits up to the horizon that can still decide the event of a specimen for which it is open.
-    pub fn open_visits(&self) -> Result<Vec<OpenVisit>> {
-        let times: Vec<Rational> = self
-            .checkpoints
+    fn inspection_times(&self) -> Vec<Rational> {
+        self.checkpoints
             .iter()
             .map(|(_, time_s)| *time_s)
-            .filter(|time_s| *time_s <= self.horizon_s)
-            .collect();
+            .take_while(|time_s| *time_s <= self.horizon_s)
+            .collect()
+    }
+
+    /// One flag per checkpoint for acquisition warnings. A visit is irrelevant
+    /// only if it cannot affect the event under *any* set of readings. A noisy
+    /// reading might itself be the reason a specimen looks settled.
+    #[must_use]
+    pub fn potentially_decisive(&self) -> Vec<bool> {
+        let times = self.inspection_times();
+        let unknown = vec![[false, true]; times.len()];
+        let mut relevant = vec![false; self.checkpoints.len()];
+        for (at, flag) in relevant.iter_mut().take(times.len()).enumerate() {
+            // Some hypothetical spans can exceed rational capacity even if
+            // no actual run does. Keep the warning when we cannot exclude it.
+            *flag = self.decides(&unknown, &times, at).unwrap_or(true);
+        }
+        relevant
+    }
+
+    /// The visits up to the horizon that can still decide the event of a specimen for which it is open.
+    pub fn open_visits(&self) -> Result<Vec<OpenVisit>> {
+        let times = self.inspection_times();
         let mut open = Vec::new();
         for (specimen, row) in self.result.specimens.iter().enumerate() {
             if row.certain == row.possible {

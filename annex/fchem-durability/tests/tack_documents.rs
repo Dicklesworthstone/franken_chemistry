@@ -786,6 +786,7 @@ fn an_open_visit_says_what_it_would_settle() {
         let log = Log::new(format!("{event}, {horizon}"), &[&schedule], 0);
         let answer = panel(&schedule, &documents).unwrap();
         let mut expected = Vec::new();
+        let mut relevant = vec![false; labels.len()];
         for specimen in 0..64 {
             let states = &states(specimen)[..inspections];
             // Every path that the states allow, and whether the event happens on it.
@@ -820,11 +821,19 @@ fn an_open_visit_says_what_it_would_settle() {
             }
             for (at, &state) in states.iter().enumerate() {
                 if STATES[state].1.len() == 2 && matters(at) {
+                    relevant[at] = true;
                     let (clear, above) = (settled(Some((at, false))), settled(Some((at, true))));
                     expected.push(format!("S{specimen} {at} {clear:?} {above:?}"));
                 }
             }
         }
+        // Across all possible readings, the union of decisive visits is
+        // exactly the set that can warrant a noise caution for this schedule.
+        assert_eq!(
+            answer.potentially_decisive(),
+            relevant,
+            "{event}, {horizon}"
+        );
         let found = answer.open_visits().unwrap();
         let found: Vec<String> = found
             .iter()

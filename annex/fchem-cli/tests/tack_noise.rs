@@ -665,6 +665,34 @@ fn panel_noise_limitations_are_order_invariant_and_consistent_with_thresholds() 
     assert_eq!(ab_joint.payload(), ba_joint.payload());
     let joint_tails = limitation(&ab_joint, TAILS).unwrap();
     assert!(joint_tails.find(&a_lobe).unwrap() < joint_tails.find(&b_lobe).unwrap());
+    // A terminal headline does not narrow the joint question. Its "ever"
+    // and "both" counts still depend on the earlier inspection.
+    for (name, plan, a, b, note) in [
+        ("work", PANEL, &a_lobe, &b_lobe, TAILS),
+        ("stress", stress_plan.as_str(), &a_noisy, &b_noisy, PEAK),
+    ] {
+        let terminal = save(
+            &dir,
+            &format!("joint-{name}-terminal.exposure"),
+            &plan.replace("event=first", "event=terminal"),
+        );
+        let ran = answered(fchem(&[
+            "tack",
+            "panel",
+            &terminal,
+            a,
+            &a_dry,
+            b,
+            "--shared-force-gain",
+        ]));
+        assert_eq!(ran.text("payload.event"), Some("terminal"));
+        let warning = limitation(&ran, note).unwrap();
+        assert!(
+            warning.contains(a.as_str()) && warning.contains(b.as_str()),
+            "{warning}"
+        );
+        said.push(ran.line);
+    }
     said.extend([
         ab.line,
         ba.line,
@@ -775,4 +803,217 @@ fn panel_noise_limitations_are_order_invariant_and_consistent_with_thresholds() 
     said.extend([ran_over.line, ran_cut.line]);
 
     assert_valid(&said);
+}
+
+#[test]
+fn terminal_noise_belongs_only_to_the_inspection_at_the_horizon() {
+    let dir = scratch("terminal-noise");
+    let first = save(&dir, "first.exposure", PANEL);
+    let terminal = save(
+        &dir,
+        "terminal.exposure",
+        &PANEL.replace("event=first", "event=terminal"),
+    );
+    let curve = ends(false, &pull(30_000, 0, 0, 900));
+    let wet = save(&dir, "a-wet.tack", A_WET);
+    let dry = save(&dir, "a-dry.tack", A_DRY);
+    let b = save(&dir, "b-wet-noisy.tack", &trace(B_WET, &curve));
+    let noisy_dry = save(&dir, "a-dry-noisy.tack", &trace(A_DRY, &curve));
+    let ask =
+        |event: &str, a_dry: &str| answered(fchem(&["tack", "panel", event, &wet, a_dry, &b]));
+    let early = ask(&first, &dry);
+    let late = ask(&terminal, &dry);
+    let both = ask(&terminal, &noisy_dry);
+    for note in [PEAK, TAILS] {
+        assert!(limitation(&early, note).unwrap().contains(&b));
+        assert_eq!(limitation(&late, note), None, "{}", late.line);
+        let warning = limitation(&both, note).unwrap();
+        assert!(warning.contains(&noisy_dry), "{warning}");
+        assert!(!warning.contains(&b), "{warning}");
+    }
+    assert_eq!(late.text("payload.event"), Some("terminal"));
+    assert!(
+        late.line
+            .contains(r#""specimen":"B","checkpoint":"wet","time_s":"10","counts":true"#)
+    );
+
+    let bad = save(
+        &dir,
+        "b-wet-up.tack",
+        &trace(B_WET, &ends(true, &pull(STRONG, 0, 0, 60))),
+    );
+    let rejected = fchem(&["tack", "panel", &terminal, &wet, &dry, &bad]);
+    refused(
+        &rejected,
+        &format!("{bad}: withdrawal omits a return to baseline"),
+        "take out the samples behind",
+    );
+    assert_valid(&[early.line, late.line, both.line, rejected.line]);
+}
+
+#[test]
+fn post_horizon_noisy_visit_does_not_warn_on_earlier_panel_answers() {
+    let mut said = Vec::new();
+    let dir = scratch("post-horizon");
+    let stress = |plan: &str| {
+        plan.replace("endpoint=probe_tack_work", "endpoint=probe_tack_max_stress")
+            .replace("threshold=20\n", "threshold=20000\n")
+            .replace("unit=J/m2", "unit=Pa")
+    };
+    let short_work_text = PANEL.replace("horizon_s=20", "horizon_s=10");
+    let short_work = save(&dir, "short-work.exposure", &short_work_text);
+    let short_stress = save(&dir, "short-stress.exposure", &stress(&short_work_text));
+    let full_work = save(&dir, "full-work.exposure", PANEL);
+    let full_stress = save(&dir, "full-stress.exposure", &stress(PANEL));
+    let a_wet = save(&dir, "a-wet.tack", A_WET);
+    let b_wet = save(&dir, "b-wet.tack", B_WET);
+    let curve = ends(false, &pull(30_000, 0, 0, 900));
+    let noisy_dry = save(&dir, "a-dry-noisy.tack", &trace(A_DRY, &curve));
+
+    // At horizon_s=10, A|dry (20 s) has counts=false; noise on that uncounted visit alone must not
+    // add panel peak or tail cautions to either work or peak-stress answers.
+    for plan in [short_work.as_str(), short_stress.as_str()] {
+        let ran = answered(fchem(&["tack", "panel", plan, &a_wet, &noisy_dry, &b_wet]));
+        assert_eq!(ran.text("payload.horizon_s"), Some("10"), "{}", ran.line);
+        assert!(
+            ran.line
+                .contains(r#""specimen":"A","checkpoint":"dry","time_s":"20","counts":false"#),
+            "{}",
+            ran.line
+        );
+        assert_eq!(limitation(&ran, PEAK), None, "{}", ran.line);
+        assert_eq!(limitation(&ran, TAILS), None, "{}", ran.line);
+        said.push(ran.line);
+    }
+
+    // All-counted controls (horizon_s=20): the same noisy A|dry keeps its panel cautions.
+    let at = back(&curve, 0).0;
+    let full_work_ran = answered(fchem(&[
+        "tack", "panel", &full_work, &a_wet, &noisy_dry, &b_wet,
+    ]));
+    let peak_note = limitation(&full_work_ran, PEAK).unwrap();
+    assert!(
+        peak_note.contains(&format!(
+            " times in {noisy_dry}. Noise alone can reach that"
+        )),
+        "{peak_note}"
+    );
+    let tail_note = limitation(&full_work_ran, TAILS).unwrap();
+    assert!(
+        tail_note.contains(&format!(" % in {noisy_dry} behind sample {at}. If")),
+        "{tail_note}"
+    );
+    let full_stress_ran = answered(fchem(&[
+        "tack",
+        "panel",
+        &full_stress,
+        &a_wet,
+        &noisy_dry,
+        &b_wet,
+    ]));
+    let stress_peak = limitation(&full_stress_ran, PEAK).unwrap();
+    assert!(
+        stress_peak.contains(&format!(
+            " times in {noisy_dry}. Noise alone can reach that"
+        )),
+        "{stress_peak}"
+    );
+    assert_eq!(
+        limitation(&full_stress_ran, TAILS),
+        None,
+        "{}",
+        full_stress_ran.line
+    );
+    said.extend([full_work_ran.line, full_stress_ran.line]);
+
+    // Post-horizon refusal controls: extraction and calibrated SI checks still refuse at horizon_s=10.
+    let up_dry = save(
+        &dir,
+        "a-dry-up.tack",
+        &trace(A_DRY, &ends(true, &pull(STRONG, 0, 0, 60))),
+    );
+    let ran_up = fchem(&["tack", "panel", &short_work, &a_wet, &up_dry, &b_wet]);
+    refused(
+        &ran_up,
+        &format!("{up_dry}: withdrawal omits a return to baseline"),
+        "take out the samples behind",
+    );
+    let cal_over_dry = save(
+        &dir,
+        "a-dry-cal-over.tack",
+        &A_DRY.replace("separation_gain=1,1", "separation_gain=1,100"),
+    );
+    let ran_cal = fchem(&["tack", "panel", &short_work, &a_wet, &cal_over_dry, &b_wet]);
+    refused(
+        &ran_cal,
+        &format!("{cal_over_dry}: with calibration, the probe moves up to 0.2 m"),
+        "`separation_gain` is a dimensionless factor around 1",
+    );
+    said.extend([ran_up.line, ran_cal.line]);
+
+    assert_valid(&said);
+}
+
+#[test]
+fn persistent_noise_belongs_only_to_inspections_in_a_dwell_window() {
+    let dir = scratch("persistent-noise");
+    let (header, _) = PANEL.split_once("event=first").unwrap();
+    let plan = |dwell: u32| {
+        save(
+            &dir,
+            &format!("dwell-{dwell}.exposure"),
+            &format!(
+                "{header}event=persistent\ndwell_s={dwell}\nhorizon_s=25\n\
+                 checkpoint=0|init\ncheckpoint=10|wet\ncheckpoint=25|dry\n\
+                 specimen=A\nvisit=A|init|center|A/init\n\
+                 visit=A|wet|left|A/wet\nvisit=A|dry|right|A/dry\n"
+            ),
+        )
+    };
+    let dwell_10_plan = plan(10);
+    let dwell_15_plan = plan(15);
+    let dwell_30_plan = plan(30);
+    let curve = ends(false, &pull(30_000, 0, 0, 900));
+    let init = A_DRY
+        .replace("checkpoint=dry", "checkpoint=init")
+        .replace("trace_source=A/dry", "trace_source=A/init")
+        .replace("probe_site=right", "probe_site=center");
+    let noisy_init = save(&dir, "a-init-noisy.tack", &trace(&init, &curve));
+    let wet = save(&dir, "a-wet.tack", A_WET);
+    let dry = save(&dir, "a-dry.tack", A_DRY);
+    let noisy_dry = save(&dir, "a-dry-noisy.tack", &trace(A_DRY, &curve));
+    let ask = |schedule: &str, a_dry: &str| {
+        answered(fchem(&[
+            "tack",
+            "panel",
+            schedule,
+            &noisy_init,
+            &wet,
+            a_dry,
+        ]))
+    };
+    let dwell_10 = ask(&dwell_10_plan, &dry);
+    let dwell_15_init = ask(&dwell_15_plan, &dry);
+    let dwell_15_both = ask(&dwell_15_plan, &noisy_dry);
+    let dwell_30 = ask(&dwell_30_plan, &noisy_dry);
+    for note in [PEAK, TAILS] {
+        let included = limitation(&dwell_10, note).unwrap();
+        assert!(included.contains(&noisy_init), "{included}");
+        assert_eq!(
+            limitation(&dwell_15_init, note),
+            None,
+            "{}",
+            dwell_15_init.line
+        );
+        let retained = limitation(&dwell_15_both, note).unwrap();
+        assert!(retained.contains(&noisy_dry), "{retained}");
+        assert!(!retained.contains(&noisy_init), "{retained}");
+        assert_eq!(limitation(&dwell_30, note), None, "{}", dwell_30.line);
+    }
+    assert_valid(&[
+        dwell_10.line,
+        dwell_15_init.line,
+        dwell_15_both.line,
+        dwell_30.line,
+    ]);
 }

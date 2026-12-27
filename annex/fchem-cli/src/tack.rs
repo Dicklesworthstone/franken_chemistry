@@ -961,14 +961,29 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
     let answer = panel
         .evaluate()
         .map_err(|refusal| schedule::left_over(schedule, refusal))?;
+    // Joint ever/both counts also depend on the earlier inspection. For a
+    // single event, exclude only checkpoints immaterial to that event.
+    let relevant = if shared {
+        answer
+            .checkpoints
+            .iter()
+            .map(|(_, t)| *t <= answer.horizon_s)
+            .collect()
+    } else {
+        answer.potentially_decisive()
+    };
     // Follow schedule order so the answer and calibrated checks do not depend on trace order on the command line.
     let (mut noisy, mut weak) = (Vec::new(), Vec::new());
     for row in &answer.result.specimens {
-        for (label, _) in &answer.checkpoints {
+        for ((label, _), &matters) in answer.checkpoints.iter().zip(&relevant) {
             let Some(entry) = filed.get(&(row.specimen.clone(), label.clone())) else {
                 continue;
             };
             in_si_units(entry.file, &entry.read, entry.read.calibration.as_ref())?;
+            // Validate every acquisition, including those outside the count.
+            if !matters {
+                continue;
+            }
             let noise = noise(entry.file, &entry.read)?;
             if let Some(times) = noise.peak {
                 weak.push(format!("{times} times in {}", entry.file));
