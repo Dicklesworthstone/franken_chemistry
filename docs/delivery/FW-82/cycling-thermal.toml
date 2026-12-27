@@ -1,0 +1,66 @@
+# One synthetic composite coupon. Each melting scan sees the whole coupon still present.
+schema = "fchem.pcm-cycling.v1"
+origin = "synthetic"
+specimen = "pair-thermal"
+sample = "whole-composite"
+capsule_state = "encapsulated in foam"
+cycle_kind = "thermal"
+cycle_descriptor = "SYNTHETIC 290 to 310 K and back at 5 K/min, ten minute dwell at each end"
+mass_basis = "original"
+original_mass_mg = ["10", "10"]
+mass_source = "SYNTHETIC net mass after pan tare"
+baseline_method = "SYNTHETIC matched blank and sensible heat"
+window_k = ["299", "303"]
+scan_rate_k_min = "6"
+gain_mode = "shared"
+
+[scans.0]
+scan_id = "thermal-0"
+history = "SYNTHETIC fully crystallized after 1 h at 290 K before cycling"
+event = "isolated-melt"
+sign_convention = "endotherm-positive"
+correction_gain = ["0.99", "1.01"]
+gain_source = "SYNTHETIC one unchanged response calibration"
+window_correction_mj = ["0", "0"]
+reduction_source = "SYNTHETIC exact segments and baseline"
+# Elapsed s, indicated mW, baseline mW.
+samples = [["0", "2", "2"], ["20", "7", "2"], ["40", "2", "2"]]
+
+[scans.0.tail]
+method = "bounded"
+indicated_mj = ["0", "0"]
+source = "SYNTHETIC complete isolated event"
+
+[scans.10]
+scan_id = "thermal-10"
+history = "SYNTHETIC fully crystallized after 1 h at 290 K after 10 thermal cycles"
+event = "isolated-melt"
+sign_convention = "endotherm-positive"
+correction_gain = ["0.99", "1.01"]
+gain_source = "SYNTHETIC one unchanged response calibration"
+window_correction_mj = ["0", "0"]
+reduction_source = "SYNTHETIC exact segments and baseline"
+# Elapsed s, indicated mW, baseline mW.
+samples = [["0", "2", "2"], ["20", "6.5", "2"], ["40", "2", "2"]]
+
+[scans.10.tail]
+method = "bounded"
+indicated_mj = ["0", "0"]
+source = "SYNTHETIC complete isolated event"
+
+[scans.50]
+scan_id = "thermal-50"
+history = "SYNTHETIC fully crystallized after 1 h at 290 K after 50 thermal cycles"
+event = "isolated-melt"
+sign_convention = "endotherm-positive"
+correction_gain = ["0.99", "1.01"]
+gain_source = "SYNTHETIC one unchanged response calibration"
+window_correction_mj = ["0", "0"]
+reduction_source = "SYNTHETIC exact segments and baseline"
+# Elapsed s, indicated mW, baseline mW.
+samples = [["0", "2", "2"], ["20", "5", "2"], ["40", "2", "2"]]
+
+[scans.50.tail]
+method = "bounded"
+indicated_mj = ["0", "0"]
+source = "SYNTHETIC complete isolated event"

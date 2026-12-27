@@ -1,0 +1,19 @@
+# Synthetic matched shear test. Keep the conversion, reference and strand population fixed.
+# Current dimensions along the named frame differ from the dry reference by (1, 1, 3).
+--select-nominals
+--functionality polyol 3 'illustrative uniform triol'
+--functionality isocyanate 3 'illustrative uniform trimer'
+--conversion 0.75 0.75 illustrative 'declared active-H conversion for this checkpoint'
+
+# Volume of the entire dry participating population in m³, independent of the recipe mass.
+--dry-volume-m3 0.000270 0.000280 illustrative 'synthetic whole-batch dry volume interval'
+--plateau-scope film-PU
+--temperature-k 300 300 illustrative 'temperature of the synthetic shear test'
+--frequency-hz 1 10
+--tg-k 250 260 'synthetic measured-input fixture' 'DMA tan-delta peak' film-PU
+--plateau-margin-k 20
+
+--deformed-shear phantom film-PU lab-XYZ held-3 'synthetic declared dimensions at fixed solvent content' 1 0 0 0 1 0 0 0 3
+--bound-pu --recipe -
+--batch-g 300
+--residual-water-g 0 0 illustrative 'declared dry ingredients'

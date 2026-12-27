@@ -98,6 +98,271 @@ def single_mode_oracle(chosen, errors):
     return max((x+y)/2 for x, y in vertices), max(5*(y-x)/6 for x, y in vertices)
 
 
+def cycle_bounds():
+    """Machin identity with consecutive alternating sums bracketing each arctangent."""
+    def atan(q, n):
+        return sum(F((-1)**i, (2*i+1)*q**(2*i+1)) for i in range(n))
+    return 32*atan(5, 40) - 8*atan(239, 13), 32*atan(5, 41) - 8*atan(239, 12)
+
+
+def wide_sweep(t="306.15", mode="tension"):
+    # A 1 MPa spring and 9 MPa at 1 s. S=1+9*49/50 and L=9*7/50 at 7 rad/s.
+    return HEADER + b"\n" + "".join(
+        f"Wide,synthetic,{mode},{t},0.001,0.002,{w},{s},{s},{l},{l}\n"
+        for w, s, l in [(1, 5500000, 4500000), (7, 9820000, 1260000)]).encode()
+
+
+class LabReading(unittest.TestCase):
+    def test_enclose_cyclic_rate_at_both_extremes_of_decimal_input(self):
+        low, high = cycle_bounds()
+        for hz in ("0.000000000001", "1", "9999999999999.999999999999"):
+            query = d["lab_query"](["-173.15", hz])
+            self.assertEqual(query["temperature_K"], "100")
+            a, b = map(F, query["omega_bounds_rad_s"])
+            self.assertLess(a, low*F(hz))
+            self.assertLess(low, high)
+            self.assertLess(high*F(hz), b)
+            self.assertLessEqual(b-a, F(hz)/10**48)
+
+    def test_one_hz_is_not_one_radian_per_second(self):
+        for name in ("tension", "shear"):
+            raw = wide_sweep(mode=name)
+            answer = analyze(raw, None, ["1"], at_hz=["33", "1"])
+            self.assertEqual(answer["status"], "feasible")
+            self.assertEqual(answer["mode"], name)
+            self.assertEqual(answer["claim_class"], "Estimated")
+            self.assertFalse(answer["admitted"])
+            self.assertEqual(answer["grants"], [])
+            self.assertEqual(answer["input_sha256"], hashlib.sha256(raw).hexdigest())
+            self.assertEqual(F(answer["temperature_K"]), F("306.15"))
+            self.assertNotIn("omega_rad_s", answer)
+            for rate in cycle_bounds():
+                s, l = direct(rate, [F(1)], [F(1000000), F(9000000)])
+                for key, value in (("storage_Pa", s), ("loss_Pa", l)):
+                    a, b = map(F, answer[key])
+                    self.assertLess(a, value)
+                    self.assertLess(value, b)
+                    self.assertLess(b-a, F(1, 10**40))
+            usual = analyze(raw, "1", ["1"])
+            self.assertEqual(usual["storage"]["high"]["storage_Pa"], "5500000")
+            self.assertEqual(usual["loss"]["high"]["loss_Pa"], "4500000")
+            self.assertGreater(F(answer["storage_Pa"][0]), 9770000)
+            self.assertLess(F(answer["loss_Pa"][1]), 1410000)
+
+    def test_frequency_boundary_wrong_temperature_and_conflicting_switches(self):
+        wide = wide_sweep()
+        def narrowed(rate):
+            return wide.replace(b"7,9820000,9820000,1260000,1260000", rate + b",0,10000000,0,4500000")
+        at = ["33", "1"]
+        good = narrowed(b"6.283185307180")
+        self.assertEqual(analyze(good, None, ["1"], at_hz=at)["status"], "feasible")
+        for data, q, code in [
+            (narrowed(b"6.283185307179"), at, "FCHEM-PROT-OUT-OF-BAND"),
+            (wide, ["33", "0.1"], "FCHEM-PROT-OUT-OF-BAND"),
+            (wide, ["32.999999999999", "1"], d["OUTSIDE"]),
+            (wide, ["-173.1501", "1"], d["INVALID"]),
+            (wide, ["-0", "0"], d["INVALID"]),
+            (wide, ["3e1", "1"], d["INVALID"]),
+            (wide, ["33", "1.0000000000001"], d["INVALID"]),
+        ]:
+            with self.subTest(query=q, code=code), self.assertRaises(Refused) as ctx:
+                analyze(data, None, ["1"], at_hz=q)
+            self.assertEqual(ctx.exception.code, code)
+            self.assertTrue(ctx.exception.action)
+        for opts in (dict(omega="1"), dict(temperature="306.15"), dict(target=TARGET),
+                     dict(resolution=["10", "10"]), dict(probes=[["1", "0", "0"]])):
+            with self.assertRaises(Refused):
+                analyze(wide, tau=["1"], at_hz=at, **(dict(omega=None) | opts))
+        with self.assertRaises(Refused) as ctx:
+            analyze(wide, None, ["1"], at_hz=at, pivots=0)
+        self.assertEqual(ctx.exception.code, d["BUDGET"])
+
+    def test_human_and_json_with_negative_celsius_and_empty_grid(self):
+        def run(raw, *args, code=0):
+            cmd = [sys.executable, "-IB", "-Werror", PROGRAM, "-", "--tau", "1", "--at-hz", "-5", "1", *args]
+            r = subprocess.run(cmd, input=raw, capture_output=True, timeout=60)
+            self.assertEqual(r.returncode, code, r.stderr)
+            self.assertNotIn(b"Traceback", r.stderr)
+            return r.stdout.decode()
+        raw = wide_sweep("268.15", "shear")
+        text = run(raw)
+        for term in ("G′ storage", "G″ loss", "-5 °C", "268.15 K", "1 Hz"):
+            self.assertIn(term, text)
+        self.assertNotIn("No nonnegative", text)
+        self.assertEqual(json.loads(run(raw, "--json")), analyze(raw, None, ["1"], at_hz=["-5", "1"]))
+        bad = raw.replace(b"9820000", b"9720000")
+        self.assertIn("No nonnegative", run(bad))
+        self.assertNotIn("storage_Pa", json.loads(run(bad, "--json")))
+        for extra in (("--omega", "1"), ("--at-hz", "-5", "2"), ("--temperature", "268.15")):
+            self.assertEqual(json.loads(run(raw, *extra, "--json", code=2))["code"], d["INVALID"])
+
+
+INSTRUMENT = (HERE / "instrument-shear.csv").read_bytes()
+EXPORT_HEADER, CHANNEL_1, CHANNEL_2 = INSTRUMENT.splitlines()
+
+
+def export_rows(*readings, specimen="strip-A", state="synthetic-dry", temperature="33"):
+    return EXPORT_HEADER + b"\n" + "".join(
+        f"{specimen},{state},shear,{temperature},0.1,0.2,{line},20,5,1\n"
+        for line in readings).encode()
+
+
+class InstrumentSweep(unittest.TestCase):
+    def check_units(self, doc):
+        # omega_bounds_rad_s is the actual converted query. All kernel coordinates,
+        # including nested witnesses and polynomial sources, must be reported in Hz.
+        body = json.dumps(doc).replace("omega_bounds_rad_s", "")
+        for name in ("rad_s", "tau_s", "rate_per_s", "rate_polynomial", "rad/s"):
+            self.assertNotIn(name, body)
+        self.assertEqual(doc["instrument"]["frequency_unit"], "Hz")
+
+    def test_export_and_exact_cyclic_rates_down_to_the_last_digit(self):
+        low, high = cycle_bounds()
+        for raw in (INSTRUMENT, INSTRUMENT.replace(b"\n", b"\r\n")):
+            for freq, storage, loss in (("0.5", "1800000", "1600000"), ("1", "3000000", "2000000"),
+                                        ("2", "4200000", "1600000")):
+                doc = analyze(raw, None, peaks_hz=GRID, at_hz=["33", freq],
+                              unlisted_times=True, target=[storage, loss])
+                self.check_units(doc)
+                self.assertEqual(doc["input_sha256"], hashlib.sha256(raw).hexdigest())
+                self.assertEqual(doc["instrument"]["dimensions_mm"], dict(length="20", width="5", thickness="1"))
+                self.assertEqual(doc["peak_Hz"], ["10", "1", "1/10"])
+                self.assertEqual(doc["band_Hz"], ["1/2", "2"])
+                self.assertEqual((doc["temperature_K"], doc["strain_fraction"], doc["linear_limit"]),
+                                 ("6123/20", "1/1000", "1/500"))
+                for peak, bounds in zip(map(F, doc["peak_Hz"]), doc["tau_bounds_s"], strict=True):
+                    self.assertLess(F(bounds[0]), 1/(high*peak))
+                    self.assertLess(1/(low*peak), F(bounds[1]))
+                self.assertEqual(doc["target"]["satisfying_spectra"], "all")
+                self.assertEqual(doc["arbitrary_times"]["decision"], "all")
+                self.assertEqual(doc["storage"]["low"]["weights_Pa"], ["0", "4000000", "0"])
+                self.assertEqual(doc["storage"]["low"]["equilibrium_Pa"], "1000000")
+                for name, value in (("storage", storage), ("loss", loss)):
+                    self.assertEqual(doc["arbitrary_times"][name+"_Pa"], [value, value])
+                    for extreme in doc[name].values():
+                        self.assertEqual(extreme[name+"_Pa"], value)
+        for target in (["2999999.999999999999", "0"], ["3000000", "2000000.000000000001"]):
+            for peaks in (["1"], ["10"], None):
+                doc = analyze(INSTRUMENT, None, peaks_hz=peaks, at_hz=["33", "1"],
+                              target=target, unlisted_times=True)
+                self.check_units(doc)
+                self.assertEqual(doc["arbitrary_times"]["decision"], "none")
+                if peaks == ["1"]:
+                    self.assertEqual(doc["target"]["satisfying_spectra"], "none")
+                else:
+                    self.assertEqual(doc["unlisted_fit"]["spring"]["peak_polynomial"], ["1", "-1"])
+
+    def test_counterexample_and_follow_up_keep_frequency_units(self):
+        raw = export_rows("0.5,2.6,3,3.4,3.8", "2,8,8.4,3.4,3.8")
+        result = analyze(raw, None, peaks_hz=["1"], at_hz=["33", "1"], target=["5700000", "4250000"],
+                         unlisted_times=True)
+        self.check_units(result)
+        self.assertEqual(result["target"]["satisfying_spectra"], "all")
+        self.assertEqual(result["arbitrary_times"]["decision"], "opposite_witnesses")
+        other = result["arbitrary_times"]["counterexample"]
+        p = F(other["peak_Hz"])
+        self.assertNotEqual(p, 1)
+        weights = [F(other["equilibrium_Pa"]), *map(F, other["weights_Pa"])]
+        for f, lo, hi in ((F(1, 2), 2600000, 3000000), (F(2), 8000000, 8400000)):
+            s, l = direct(f, [1/p], weights)
+            self.assertTrue(lo <= s <= hi and 3400000 <= l <= 3800000)
+        self.assertGreater(direct(F(1), [1/p], weights)[0], 5700000)
+        result = analyze(raw, None, peaks_hz=GRID, at_hz=["33", "1"], resolution=["40000", "40000"],
+                         probes_hz=[["1", "20000", "20000"]])
+        self.check_units(result)
+        self.assertEqual(result["resolution"]["choices_Hz"], [["1"]])
+        self.assertEqual(result["resolution"]["trials"][-1]["storage"]["common_readings"][0]["frequency_Hz"], "1")
+
+    def test_128_generated_spectra_in_mpa_and_cycles(self):
+        from random import Random
+        rng = Random(88274)
+
+        def interval(x):
+            # Independent MPa export rounded outwards to a micro-pascal.
+            def decimal(k):
+                return f"{k//10**12}.{k%10**12:012d}"
+            return decimal((x*10**6)//1) + "," + decimal(-((-x*10**6)//1))
+
+        for trial in range(128):
+            peaks = list(map(F, rng.sample(range(1, 30), 1 + trial%4)))
+            weights = [F(rng.randrange(0, 4000000)) for _ in range(len(peaks)+1)]
+
+            def at(f):
+                # Complex modulus f/(f-i*p). Keep its real and imaginary parts as exact ratios.
+                s, l = weights[0], F(0)
+                for p, k in zip(peaks, weights[1:], strict=True):
+                    s += k*f*f/(p*p+f*f)
+                    l += k*p*f/(p*p+f*f)
+                return s, l
+
+            raw = export_rows(*(f"{f}," + ",".join(map(interval, at(f))) for f in (1, 3, 11, 32)))
+            query = rng.randrange(1, 33)
+            report = analyze(raw, None, at_hz=["33", str(query)], peaks_hz=list(map(str, peaks)),
+                             unlisted_times=True)
+            self.assertEqual(report["status"], "feasible")
+            self.check_units(report)
+            for name, expected in zip(("storage", "loss"), at(query), strict=True):
+                k = name+"_Pa"
+                lo, hi = map(F, report["arbitrary_times"][k])
+                self.assertTrue(lo <= expected <= hi)
+                self.assertTrue(F(report[name]["low"][k]) <= expected <= F(report[name]["high"][k]))
+                for point in report[name].values():
+                    values = [F(point["equilibrium_Pa"]), *map(F, point["weights_Pa"])]
+                    times = [1/F(v) for v in report["peak_Hz"]]
+                    self.assertEqual(direct(F(query), times, values),
+                                     (F(point["storage_Pa"]), F(point["loss_Pa"])))
+                    for line in raw.splitlines()[1:]:
+                        f, a, b, c, e = map(F, line.decode().split(",")[6:11])
+                        s, l = direct(f, times, values)
+                        self.assertTrue(a <= s/10**6 <= b and c <= l/10**6 <= e)
+
+    def test_instrument_public_cli(self):
+        def invoke(*flags, error=False):
+            proc = subprocess.run([sys.executable, "-IB", "-Werror", PROGRAM, "-", "--at-hz", "33", "1", *flags],
+                                  input=INSTRUMENT, timeout=60, capture_output=True)
+            self.assertEqual(proc.returncode, 2 if error else 0, (proc.stderr, proc.stdout[:230]))
+            self.assertFalse(proc.stderr)
+            return proc.stdout
+        opts = ("--peaks-hz", "0.1", "1", "10", "--target", "3000000", "2000000", "--unlisted-times")
+        doc = json.loads(invoke(*opts, "--json"))
+        self.assertEqual(doc, analyze(INSTRUMENT, None, peaks_hz=GRID, at_hz=["33", "1"],
+                                     unlisted_times=True, target=["3000000", "2000000"]))
+        self.assertIn(b"3,000,000.00", invoke(*opts))
+        self.assertIn(b"Hz", invoke("--peaks-hz", "1", "--resolution", "0", "0", "--probe-hz", "1", "0", "0"))
+        for bad in (("--tau", "1"), ("--peaks-hz", "1", "--peaks-hz", "10"), ("--probe", "1", "0", "0")):
+            result = json.loads(invoke(*opts, *bad, "--json", error=True))
+            self.assertEqual(result["claim_class"], "Refused")
+
+    def test_no_guessing_units_history_or_geometry(self):
+        for a, b, expected in ((b"frequency_Hz", b"omega_rad_s", d["INVALID"]),
+                               (b"20,5,1", b"20,5,0", d["INVALID"]),
+                               (b"20,5,1", b"20,5,2", "FCHEM-ID-POOLED-METHOD"),
+                               (b"strip-A", b"strip-B", "FCHEM-ID-POOLED-METHOD"),
+                               (b"33,0.1", b"33,1", "FCHEM-PROT-STRAIN-DOMAIN"),
+                               (b"1.8,1.8", b",1.8", "FCHEM-CLM-UNSTATED-UNCERTAINTY"),
+                               (b"33,0.1", b"34,0.1", "FCHEM-PROT-TTS-INVALID"),
+                               (b"33,0.1", b"-173.16,0.1", d["INVALID"])):
+            with self.assertRaises(Refused, msg=a) as raised:
+                analyze(INSTRUMENT.replace(a, b, 1), None, at_hz=["33", "1"], peaks_hz=["1"])
+            self.assertEqual(raised.exception.code, expected)
+        for raw, w, kw in ((INSTRUMENT, "1", {}), (INSTRUMENT, None, dict(tau=["1"])),
+                           (INSTRUMENT, None, dict(peaks_hz=["1", "1.0"])),
+                           (INSTRUMENT, None, dict(peaks_hz=["0"])),
+                           (INSTRUMENT, None, dict(probes=[["1", "0", "0"]])),
+                           (INSTRUMENT, None, dict(at_hz=["33", "0.499999999999"])),
+                           (INSTRUMENT, None, dict(at_hz=["32", "1"])),
+                           (TWO, None, dict(peaks_hz=["1"])), (TWO, "1", dict(probes_hz=[["1", "0", "0"]]))):
+            with self.assertRaises(Refused, msg=(w, kw)):
+                analyze(raw, w, **(dict(at_hz=["33", "1"], unlisted_times=True) | kw))
+        # Consumers that require an SI time grid must refuse this header.
+        with self.assertRaises(Refused):
+            d["sweep"](INSTRUMENT)
+        conflict = INSTRUMENT + CHANNEL_1.replace(b"1.8,1.8", b"1.9,2.0") + b"\n"
+        doc = analyze(conflict, None, at_hz=["33", "1"], peaks_hz=["1"], unlisted_times=True)
+        self.assertEqual(doc["unlisted_fit"]["status"], "inconsistent")
+        self.assertNotIn("arbitrary_times", doc)
+
+
 class Isotherm(unittest.TestCase):
     def check_witness(self, point, answer, raw):
         times = list(map(F, answer["tau_s"]))
@@ -110,6 +375,60 @@ class Isotherm(unittest.TestCase):
         values = direct(F(answer["omega_rad_s"]), times, weights)
         self.assertEqual(values, (F(point["storage_Pa"]), F(point["loss_Pa"])))
         return values
+
+    def test_one_mode_extremes_match_independent_vertices_and_original_simplex(self):
+        # Loss-only, zero and parallel objectives have nonunique answers.
+        # Check the values and every original bound on the chosen points.
+        for raw in (TWO, FULL, FULL.replace(b"4480000,4520000", b"0,0"),
+                    FULL.replace(b"5480000,5520000", b"0,0")):
+            _, rows = d["sweep"](raw)
+            times = [F(1)]
+            for w in (F(1, 2), F("0.999999999999"), F(1), F(2)):
+                s, l = d["response"](w, times)
+                for cap in (None, F(5500000), F(0)):
+                    a, b = d["constraints"](rows, times)
+                    if cap is not None:
+                        a.append(s)
+                        b.append(cap)
+                    points = set(vertices(raw, times, w, cap))
+                    costs = (s, l, (F(0), F(0)), s)
+                    full = d["LP"]["region_projections"](a, b, costs, iter(range(1500)))
+                    for matrix, limits in ((a, b), (a[::-1], b[::-1])):
+                        fast = d["project"](matrix, limits, costs, iter(range(1500)))
+                        self.assertEqual(fast is None, not points)
+                        self.assertEqual(fast is None, full is None)
+                        if not points:
+                            continue
+                        for cost, pair, expected in zip(costs, fast, full, strict=True):
+                            for pt, other in zip(pair, expected, strict=True):
+                                self.assertGreaterEqual(min(pt), 0)
+                                self.assertTrue(all(d["LP"]["dot"](row, pt) <= rhs
+                                                    for row, rhs in zip(a, b, strict=True)))
+                                self.assertEqual(d["LP"]["dot"](cost, pt), d["LP"]["dot"](cost, other))
+                        for i in range(2):
+                            values = [v[i] for v in points]
+                            self.assertEqual([direct(w, times, x)[i] for x in fast[i]], [min(values), max(values)])
+
+    def test_full_rows_reject_a_spurious_loss_end_and_charge_both_solves(self):
+        # The relaxed LP alone allows an excessive modal weight. Its
+        # storage error cannot be corrected with a nonnegative spring.
+        rows = [(F(1, 3), F(0), F(1), F(0), F(6)),
+                (F(5, 3), F(6, 17), F(142, 17), F(24, 17), F(109, 17))]
+        a, b = d["constraints"](rows, [F(1)])
+        costs = d["response"](F(10, 3), [F(1)])
+        lp = d["LP"]
+        keep = d["one_mode_rows"](a, b, costs)
+        budget = iter(range(1500))
+        small = lp["region_projections"]([a[i] for i in keep], [b[i] for i in keep],
+                                         [costs[0], d["negative"](costs[1])], budget)
+        full = lp["region_projections"](a, b, costs, budget)
+        self.assertGreater(small[1][0][1], full[1][1][1])
+        self.assertGreater(lp["dot"](a[0], small[1][0]), b[0])
+        used = next(budget)
+        self.assertEqual(d["project"](a, b, costs, iter(range(used))), full)
+        with self.assertRaises(Refused) as err:
+            d["project"](a, b, costs, iter(range(used-1)))
+        self.assertEqual(err.exception.code, d["BUDGET"])
 
     def test_reference_moduli_recovered_at_the_reference_temperature(self):
         fixture = tomllib.loads(ORACLE.read_text())

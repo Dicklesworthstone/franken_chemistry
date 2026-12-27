@@ -1,0 +1,3 @@
+specimen,state,mode,temperature_C,strain_percent,linear_limit_percent,frequency_Hz,storage_min_MPa,storage_max_MPa,loss_min_MPa,loss_max_MPa,length_mm,width_mm,thickness_mm
+strip-A,synthetic-dry,shear,48,0.1,0.2,1,1.8,1.8,1.6,1.6,20,5,1
+strip-A,synthetic-dry,shear,48,0.1,0.2,4,4.2,4.2,1.6,1.6,20,5,1

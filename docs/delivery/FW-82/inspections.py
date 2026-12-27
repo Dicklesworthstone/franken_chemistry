@@ -47,15 +47,40 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def number(text):
-    numeric = r"[+-]?(?:[0-9]{1,38}(?:/[1-9][0-9]{0,37}|\.[0-9]{1,24})?|\.[0-9]{1,24})"
-    require(isinstance(text, str) and re.fullmatch(numeric, text),
-            "expected a bounded integer, decimal or fraction")
-    return F(text)
+MAX_EXPONENT = 30
+PLAIN_NUMBER = re.compile(r"[+-]?(?:[0-9]{1,38}(?:/[1-9][0-9]{0,37}|\.[0-9]{1,24})?|\.[0-9]{1,24})")
+TRACE_EXPONENT = re.compile(r"([+-]?[0-9]+(?:\.[0-9]+)?)[eE]([+-]?)0*([0-9]{1,2})")
 
 
-def pair(text):
-    values = tuple(number(x.strip()) for x in text.split(","))
+def trace_power(mantissa, sign, digits):
+    # tack_documents::exact parses the mantissa as a Rational before scaling.
+    # Ignore exponent padding without ever constructing an unbounded integer.
+    require(len(mantissa) <= 256 and int(digits) <= MAX_EXPONENT,
+            "expected a bounded trace number with an exponent from -30 to 30")
+    whole, _, places = mantissa.partition(".")
+    places = places.rstrip("0")
+    value = int(whole + places)
+    require(len(places) <= 38 and abs(value) < 2**128, "out of range trace mantissa")
+    base = F(value, 10**len(places))
+    scale = 10**int(digits)
+    result = base / scale if sign == "-" else base * scale
+    for q in (base, result):
+        require(-(2**127) <= q.numerator < 2**127 and q.denominator < 2**127,
+                "trace number exceeds exact rational limits")
+    return result
+
+
+def number(text, *, scientific=False):
+    require(isinstance(text, str), "expected a bounded integer, decimal or fraction")
+    if PLAIN_NUMBER.fullmatch(text):
+        return F(text)
+    if scientific and (match := TRACE_EXPONENT.fullmatch(text)):
+        return trace_power(*match.groups())
+    raise ValueError("expected a bounded integer, decimal or fraction")
+
+
+def pair(text, *, scientific=False):
+    values = tuple(number(x.strip(), scientific=scientific) for x in text.split(","))
     require(len(values) == 2, "expected two values")
     return values
 
@@ -95,34 +120,62 @@ def columns(row, n):
     return parts
 
 
-def on_trace(record, endpoint, gain, *, acquisition="withdrawal"):
-    """Return the nominal positive-tension integral or peak. Both scale linearly here."""
+def sign_turned(points, pressure_pa, area):
+    """Flag a reversed-sign pull or drifted baseline before reducing a trace.
+
+    Preserves the exact zero-tension drop screen (no pressure floor) when all
+    samples are nonpositive, and applies native fchem's `sign_turned` check
+    (with its 1,000 Pa pressure floor) when positive samples are present.
+    """
+    first = points[0][1]
+    low = min(force for _, force in points)
+    peak = max(force for _, force in points)
+    if peak <= 0:
+        if first - low > pressure_pa * area / 10:
+            return ("has no positive tension and becomes more compressive "
+                    "by over a tenth of the contact load during withdrawal.")
+        return None
+    depth = -low
+    noise = max(pressure_pa, F(1000)) * area / 10
+    if depth > noise and -first <= depth / 10 and peak <= depth / 2:
+        return (f"goes {depth} N below zero (above the {noise} N threshold) "
+                f"while peaking at only {peak} N during withdrawal.")
+    return None
+
+
+def sampled_trace(record, area, *, acquisition, baseline_floor=F(0)):
+    """Parse a withdrawal after its identity and calibration rows have been read."""
+    require(area > 0, "need positive original area")
     r = record.copy()
-    area = number(r.pop("original_area_m2"))
-    require(area > 0 and pair(r.pop("area_support_m2")) == (area, area), "need fixed positive original area")
-    require(pair(r.pop("force_gain")) == gain and pair(r.pop("baseline_offset_n")) == (0, 0)
-            and pair(r.pop("separation_gain")) == (1, 1), "only the declared shared force gain may vary")
     points = r.pop("sample")
     require(2 <= len(points) <= 4096, "expected 2 to 4096 withdrawal samples")
-    points = list(map(pair, points))
-    require(points[0][1] <= 0 and points[-1][1] <= 0, "withdrawal must start and end at or below baseline")
-    work = F(0)
-    for (x, a), (y, b) in pairwise(points):
+    points = [pair(row, scientific=True) for row in points]
+    if max(points[0][1], points[-1][1]) > baseline_floor:
+        raise TraceUnitError(
+            f"{acquisition} must start and end at or below the lowest supported baseline ({baseline_floor} N).",
+            "Repeat the pull from compression to a free probe, or measure the unloaded force more closely.",
+        )
+    for (x, _), (y, _) in pairwise(points):
         require(x >= 0 and y > x, "expected increasing nonnegative separation in metres")
-        high, low = max(a, b), min(a, b)
-        if high > 0:
-            # Trapezoid if both forces are positive. Otherwise integrate only the tensile triangle.
-            work += (y - x) / 2 * (a + b if low >= 0 else high * high / (high - low))
-            require(work.denominator.bit_length() <= 256, "work exceeds supported arithmetic size")
     for key in ("baseline_source", "area_source", "residue", "failure_mode"):
         r.pop(key)
     axes = ("probe_material", "probe_geometry", "probe_surface_finish", "substrate", "contamination")
     method = {k: r.pop(k) for k in (*axes, "calibration_source")}
     for key in ("contact_time_s", "contact_pressure_pa", "relative_humidity", "debond_rate_m_s",
                 "temperature_k", "film_thickness_m"):
-        value = number(r.pop(key))
-        require(value >= 0 if key.startswith("contact_") else
-                0 <= value <= 1 if key == "relative_humidity" else value > 0, f"invalid {key}")
+        if key == "relative_humidity":
+            raw = r.pop(key)
+            try:
+                value = number(raw, scientific=True)
+                require(0 <= value <= 1, "humidity outside [0, 1]")
+            except ValueError as exc:
+                raise TraceUnitError(
+                    f"{acquisition} relative_humidity ({raw}) must be a fraction from 0 through 1.",
+                    "Check the recorded humidity and enter a fraction. For 50% relative humidity use 0.5 or 1/2.",
+                ) from exc
+        else:
+            value = number(r.pop(key), scientific=True)
+            require(value >= 0 if key.startswith("contact_") else value > 0, f"invalid {key}")
         method[key] = value
     require(not r, "unknown withdrawal field")
     if area > MAX_AREA_M2:
@@ -157,14 +210,41 @@ def on_trace(record, endpoint, gain, *, acquisition="withdrawal"):
             f"{acquisition} temperature_k ({method['temperature_k']} K) is below this tool's minimum of {MIN_TEMP_K} K.",
             "Enter test temperature in kelvin (e.g. 25 °C as 298.15 K) and resubmit the trace.",
         )
+    return points, method
+
+
+def check_sign(points, method, area, *, acquisition):
+    # Compare nominal forces before applying any hypothetical shared gain.
+    # A genuine unloading can start in compression and relax towards zero.
+    sign_problem = sign_turned(points, method["contact_pressure_pa"], area)
+    if sign_problem is not None:
+        raise ForceSignError(f"{acquisition} {sign_problem}")
+
+
+def on_trace(record, endpoint, gain, *, acquisition="withdrawal"):
+    """Return the nominal positive-tension integral or peak. Both scale linearly here."""
+    r = record.copy()
+    area = number(r.pop("original_area_m2"), scientific=True)
+    require(area > 0 and pair(r.pop("area_support_m2"), scientific=True) == (area, area),
+            "need fixed positive original area")
+    require(pair(r.pop("force_gain"), scientific=True) == gain
+            and pair(r.pop("baseline_offset_n"), scientific=True) == (0, 0)
+            and pair(r.pop("separation_gain"), scientific=True) == (1, 1),
+            "only the declared shared force gain may vary")
+    points, method = sampled_trace(r, area, acquisition=acquisition)
+    check_sign(points, method, area, acquisition=acquisition)
     peak = max(force for _, force in points)
-    if peak <= 0:
-        # Compare nominal forces before applying any hypothetical shared gain.
-        # A genuine unloading can start in compression and relax towards zero.
-        drop = points[0][1] - min(force for _, force in points)
-        if drop > method["contact_pressure_pa"] * area / 10:
-            raise ForceSignError(f"{acquisition} has no positive tension and becomes more compressive "
-                                 "by over a tenth of the contact load during withdrawal.")
+    work = F(0)
+    for (x, a), (y, b) in pairwise(points):
+        # A baseline crossing can add a different denominator to each work
+        # segment. Peak stress depends only on the largest recorded force.
+        if endpoint == "probe_tack_max_stress":
+            continue
+        high, low = max(a, b), min(a, b)
+        if high > 0:
+            # Trapezoid if both forces are positive. Otherwise integrate only the tensile triangle.
+            work += (y - x) / 2 * (a + b if low >= 0 else high * high / (high - low))
+            require(work.denominator.bit_length() <= 256, "work exceeds supported arithmetic size")
     measure = work if endpoint == "probe_tack_work" else max(F(0), peak)
     return measure / area, method
 

@@ -32,6 +32,34 @@ fchem tack panel $T/panel.exposure $T/a-wet.tack $T/a-dry.tack $T/b-wet.tack --p
 `planning/tools/fchem_tack_cases.py`, a separate exact calculation, before the command had run.
 `annex/fchem-cli/scripts/e2e.sh` repeats all seven and stops if an input changed or a step is missing.
 
+## Did the second pull take more work?
+
+[Compare two withdrawals under one calibration](PAIRED_TACK.md). In the worked example peak
+stress rises at every allowed force zero. The work change switches sign inside the calibration
+range even though both ends suggest an increase. With `--dry-control`, compare changes
+on exposed and dry films after the same drying step. The two nominal work readings
+fall, yet the change on the exposed film exceeds the control change at every
+allowed calibration.
+
+## Did the illuminated film change more than its dark control?
+
+[Compare fresh sites on both films](LIGHT_TACK.md). The example runs the same light program at
+two humidities. The extra withdrawal work on the illuminated film is greater at the higher humidity
+for every allowed instrument setting. The comparison requires matching specimen temperatures and
+humidity throughout each exposure.
+
+## Did the shear response return after drying?
+
+[Compare both strips across the measured frequencies](DRY_SHEAR.md). At 1 Hz the storage
+reading permits a full return, while the loss reading allows at most 40%. The command
+can also show the four pull-offs beside the shear comparison.
+
+## How much came out in the washes?
+
+[Check the film and the collected material together](EXTRACTION.md). Dry weights alone leave a 2.45% removal
+limit open. With the same blank and recovery in both washes, every allowed reading exceeds it. The optional
+recipe comparison asks how much other material, or how much missed material, the ideal network would require.
+
 ## What the answers do not say
 
 - A count of the named specimens at the named inspections is no probability and no service life. Between and after the

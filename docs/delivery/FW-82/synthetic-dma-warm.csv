@@ -1,0 +1,4 @@
+specimen,state,mode,temperature_K,strain_fraction,linear_limit,omega_rad_s,storage_min_Pa,storage_max_Pa,loss_min_Pa,loss_max_Pa
+GF-01,synthetic,tension,313.0575,0.001,0.002,1,2940000,2940000,3780000,3780000
+GF-01,synthetic,tension,313.0575,0.001,0.002,2,5775000,5775000,4725000,4725000
+GF-01,synthetic,tension,313.0575,0.001,0.002,4,8610000,8610000,3780000,3780000

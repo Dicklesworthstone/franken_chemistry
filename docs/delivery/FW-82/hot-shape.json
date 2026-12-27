@@ -1,0 +1,44 @@
+{
+  "schema": "fchem.hot-shape.v1",
+  "origin": "synthetic",
+  "source": "Planted hot-stage images and collector weighings on sister cuts",
+  "balance_sha256": "53a61beb120a0626985a28fa2b99399e8910a02af6e7c4ef89052fe98318eaf5",
+  "hold_s": "600",
+  "mounting": "flat-base-free-edges-self-weight",
+  "temperature_basis": "whole-cut-throughout-hold",
+  "geometry": "Registered overhead and side views before heating and at the end of the hot hold",
+  "height_points": ["centre", "edge"],
+  "collector": {
+    "source": "SYNTHETIC conditioned pads, tare and final weighing after the same cycle",
+    "recovery_basis": "common",
+    "spike_source": "SYNTHETIC known independent dose passed through the same collector path",
+    "dose_mg": ["10", "10"],
+    "gain": ["1", "1"],
+    "blank_mg": [["50", "50"], ["50", "51"]],
+    "spiked_mg": [["41", "41"], ["50", "50"]]
+  },
+  "reference": {
+    "coupon": "R-6",
+    "contact_coupon": "R-4",
+    "material": "Open foam",
+    "state": "Conditioned sheet R, initial visit",
+    "temperature_source": "SYNTHETIC end of melting on this sheet and lower and upper temperatures across cut R-6",
+    "end_of_melting_K": ["300", "302"],
+    "hold_K": ["305", "307"],
+    "before_mm": [["100", "100"], ["100", "100"], ["25", "25"], ["25", "25"]],
+    "hot_mm": [["100", "100"], ["101", "101"], ["24.5", "24.5"], ["25", "25"]],
+    "collector_mg": [["45", "45"], ["46.9", "46.9"]]
+  },
+  "candidate": {
+    "coupon": "C-7",
+    "contact_coupon": "C-4",
+    "material": "Denser foam",
+    "state": "Conditioned sheet C, initial visit",
+    "temperature_source": "SYNTHETIC end of melting on this sheet and temperature history through cut C-7",
+    "end_of_melting_K": ["300", "303"],
+    "hold_K": ["305", "307"],
+    "before_mm": [["100", "100"], ["100", "100"], ["25", "25"], ["25", "25"]],
+    "hot_mm": [["101", "101"], ["100", "100"], ["25", "25"], ["15", "15"]],
+    "collector_mg": [["56", "56"], ["58.5", "58.5"]]
+  }
+}

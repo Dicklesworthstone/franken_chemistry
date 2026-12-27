@@ -1,0 +1,54 @@
+# Synthetic demonstration. One heating scan on either side of a timed rest.
+schema = "fchem.pcm-cycling.v1"
+origin = "synthetic"
+specimen = "return-A"
+sample = "whole-composite"
+capsule_state = "same capsules in conditioned sheet A"
+cycle_kind = "thermal"
+cycle_descriptor = "SYNTHETIC one complete melt at 305 K, cool at 2 K/min, hold 3600 s at 297 K, then scan"
+mass_basis = "original"
+original_mass_mg = ["10", "10"]
+mass_source = "SYNTHETIC weighed coupon after pan tare"
+baseline_method = "SYNTHETIC sensible background and matched blank"
+window_k = ["299", "303"]
+scan_rate_k_min = "6"
+gain_mode = "shared"
+
+[scans.0]
+scan_id = "full"
+history = "SYNTHETIC fully conditioned reference before the one melt and rest"
+event = "isolated-melt"
+sign_convention = "endotherm-positive"
+correction_gain = ["0.99", "1.01"]
+gain_source = "SYNTHETIC same response factor on the two scans"
+window_correction_mj = ["0", "0"]
+reduction_source = "SYNTHETIC linear excess between knots"
+# Elapsed seconds, indicated power in mW, baseline in mW.
+samples = [
+    ["0", "2", "2"], ["10", "9.5", "2"], ["20", "2", "2"],
+    ["30", "4.5", "2"], ["40", "2", "2"]
+]
+
+[scans.0.tail]
+method = "bounded"
+indicated_mj = ["0", "0"]
+source = "SYNTHETIC complete peak pair"
+
+[scans.1]
+scan_id = "return"
+history = "SYNTHETIC same coupon reheated after the timed hold in the declared cycle"
+event = "isolated-melt"
+sign_convention = "endotherm-positive"
+correction_gain = ["0.99", "1.01"]
+gain_source = "SYNTHETIC same response factor on the two scans"
+window_correction_mj = ["0", "0"]
+reduction_source = "SYNTHETIC linear excess between knots"
+samples = [
+    ["0", "2", "2"], ["10", "4", "2"], ["20", "2", "2"],
+    ["30", "8", "2"], ["40", "2", "2"]
+]
+
+[scans.1.tail]
+method = "bounded"
+indicated_mj = ["0", "0"]
+source = "SYNTHETIC complete peak pair"

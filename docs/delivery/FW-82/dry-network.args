@@ -1,0 +1,21 @@
+# Fresh synthetic coating on the same triol and trimer feed as coating-sink.args.
+# Pass the recipe separately. Run from the repository root.
+# fchem network --args docs/delivery/FW-82/dry-network.args < \
+#   annex/fchem-rung-meso/tests/data/recipe-network-migration/illustrative-ratio.toml
+
+--select-nominals
+--functionality polyol 3 'illustrative uniform triol'
+--functionality isocyanate 3 'illustrative uniform trimer'
+--conversion 0.75 0.75 illustrative 'declared active-H conversion for this checkpoint'
+
+# Volume of the entire dry participating population in m³, independent of the recipe mass.
+--dry-volume-m3 0.000270 0.000280 illustrative 'synthetic whole-batch dry volume interval'
+--plateau-scope cured-dry
+--temperature-k 300 300 illustrative 'temperature of the synthetic shear test'
+--frequency-hz 1 10
+--tg-k 250 260 'synthetic measured-input fixture' 'DMA tan-delta peak' cured-dry
+--plateau-margin-k 20
+
+--bound-pu --recipe -
+--batch-g 300
+--residual-water-g 0 0 illustrative 'declared dry ingredients'

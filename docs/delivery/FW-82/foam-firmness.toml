@@ -1,0 +1,25 @@
+# A synthetic, slightly irregular 20 mm foam coupon. All bounds apply together.
+schema = "fchem.foam-firmness.v1"
+origin = "synthetic"
+specimen = "pad-A"
+state = "unaged, first loading"
+method = "two successive target strains from the unloaded height"
+conditioning = "24 h in the test environment"
+protocol = "full-face-loading"
+temperature_K = "306.15"
+RH_percent = "50"
+loading_mm_s = "1"
+dwell_s = "10"
+
+# Uncompressed plan area, unloaded thickness, and mass of the same coupon.
+geometry_source = "synthetic face outline, thickness and balance readings"
+area_mm2 = ["9500", "10500"]
+height_mm = ["20", "20"]
+mass_g = ["4", "4"]
+
+# Indicated forces on one scale. Corrected force = gain times (reading - unloaded).
+force_source = "synthetic compression-positive load cell, one calibration"
+gain = ["1", "1"]
+unloaded_N = ["0.2", "0.2"]
+at_25_N = ["20.2", "20.2"]
+at_40_N = ["30.2", "30.2"]

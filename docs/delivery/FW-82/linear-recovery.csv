@@ -1,0 +1,6 @@
+specimen,state,condition,property,method_variant,basis,indentor_geometry,dwell_s,dwell_K,recovery_K,initial_min_mm,initial_max_mm,stop_min_mm,stop_max_mm,recovery_s,height_min_mm,height_max_mm
+GF-03,synthetic,conditioned-dry,compression_set_iso815_1,analytic-step,deflection,parallel-plates,79200,298.15,298.15,20,20,19.98,19.98,0,19.99,19.990001
+GF-03,synthetic,conditioned-dry,compression_set_iso815_1,analytic-step,deflection,parallel-plates,79200,298.15,298.15,20,20,19.98,19.98,1800,19.992211,19.992212
+GF-03,synthetic,conditioned-dry,compression_set_iso815_1,analytic-step,deflection,parallel-plates,79200,298.15,298.15,20,20,19.98,19.98,3600,19.993934,19.993935
+GF-03,synthetic,conditioned-dry,compression_set_iso815_1,analytic-step,deflection,parallel-plates,79200,298.15,298.15,20,20,19.98,19.98,7200,19.996321,19.996322
+GF-03,synthetic,conditioned-dry,compression_set_iso815_1,analytic-step,deflection,parallel-plates,79200,298.15,298.15,20,20,19.98,19.98,14400,19.998646,19.998647

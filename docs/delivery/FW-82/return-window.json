@@ -1,0 +1,46 @@
+{
+  "schema": "fchem.return-window.v1",
+  "origin": "synthetic",
+  "source": "Planted paired scans and independent face and bath thermometry. No specimen measurements.",
+  "scans_blake3": "b3:986e4f1fbdbfda68716b3b2e8c8099dafe9a468df24826dac0704609ac29f723",
+  "specimen": "return-A",
+  "capsule_state": "same capsules in conditioned sheet A",
+  "reference_scan": "full",
+  "remelt_scan": "return",
+  "conditioning": "full-melt-then-timed-hold",
+  "matched_by": "Same sheet, face, preparation and thermal cycle. The cooling scan continues past the hold temperature on a sister cut.",
+  "cooling": {
+    "date": "2026-12-01",
+    "scan_id": "cooling-A",
+    "rate_K_min": "2",
+    "onset_K": ["296.5", "296.5"],
+    "criterion": "Planted leading edge on cooling after a complete melt, both endpoints on the indicated scale"
+  },
+  "thermometry": {
+    "basis": "one-dsc-offset",
+    "correction_K": ["-1", "1"],
+    "source": "One unknown additive thermometer correction on cooling and both heating scans. No lag correction."
+  },
+  "face": {
+    "specimen": "contact-A",
+    "location": "article-face",
+    "maximum_K": ["302", "302"],
+    "margin_K": ["1", "1"],
+    "source": "Planted maximum at the foam surface during the contact, on an independent corrected scale",
+    "margin_source": "Hypothetical heat transfer allowance"
+  },
+  "duty": {
+    "rest_s": "3600",
+    "rest_K": "297",
+    "contact_s": "60",
+    "initial_foam_K": "297",
+    "initial_probe_K": "310",
+    "pressure_Pa": "50000",
+    "compressive_strain": "0.2",
+    "resistance_m2_K_W": "0.003",
+    "area_m2": "0.01",
+    "initial_temperature_field": "Uniform after the specified hold",
+    "contact_condition": "Same dry probe and delay after rest",
+    "rear_boundary": "Insulated backing"
+  }
+}

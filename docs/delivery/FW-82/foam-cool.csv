@@ -1,0 +1,3 @@
+specimen,state,mode,temperature_C,strain_percent,linear_limit_percent,frequency_Hz,storage_min_MPa,storage_max_MPa,loss_min_MPa,loss_max_MPa,length_mm,width_mm,thickness_mm
+foam-A,synthetic-dry,shear,18,0.1,0.2,0.125,0.020,0.020,0.040,0.040,20,10,5
+foam-A,synthetic-dry,shear,18,0.1,0.2,2,0.170,0.170,0.040,0.040,20,10,5

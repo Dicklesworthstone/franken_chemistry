@@ -1,0 +1,87 @@
+{
+  "schema": "fchem.foam-plate.v1",
+  "origin": "synthetic",
+  "source": "Synthetic paired fluxes for the shared calibration example. No specimen data.",
+  "matched_by": "Sister cuts of each conditioned sheet, same face, thickness, compression and preparation.",
+  "conditions": {
+    "temperature_K": "300",
+    "RH_percent": "50",
+    "air_velocity_m_s": "1",
+    "compressive_strain": "0.2",
+    "specimen_thickness_mm": "20",
+    "sweat_rate_g_m2_h": "300",
+    "vaporization_J_g": "2400",
+    "flow_area_m2": "0.01",
+    "flow_pressure_drop_Pa": "100",
+    "air_method": "Forward steady flow through the guarded face at test conditions"
+  },
+  "plate": {
+    "method": "steady-dry-isothermal-wet",
+    "correction": "Planted net flux after edge losses and non-evaporative heat removed, same blank per pair",
+    "dry_drop_K": ["6", "6"],
+    "wet_drop_Pa": ["1000", "1000"],
+    "dry_gain": ["1", "1"],
+    "wet_gain": ["1", "1"],
+    "dry_blank_W_m2": ["120", "120"],
+    "wet_blank_W_m2": ["100", "100"]
+  },
+  "duty": {
+    "rest_s": "3600",
+    "rest_K": "290",
+    "contact_s": "10",
+    "initial_foam_K": "290",
+    "initial_probe_K": "310",
+    "pressure_Pa": "50000",
+    "compressive_strain": "0.2",
+    "resistance_m2_K_W": "0.003",
+    "area_m2": "0.01",
+    "initial_temperature_field": "Uniform before contact",
+    "contact_condition": "Same dry probe and delay after rest",
+    "rear_boundary": "Rear heat flows to a second metered plate"
+  },
+  "contact": {
+    "temperature_at_s": "1",
+    "meter": {
+      "source": "Planted calibration of indicated flux, same gain and zero across both runs",
+      "direction": "into-foam",
+      "gain": ["0.95", "1.05"],
+      "zero_W_m2": ["0", "0"]
+    },
+    "flux_columns": ["start_s", "end_s", "reference_W_m2", "candidate_W_m2"],
+    "interval_means_W_m2": [
+      ["0", "10", "10", "20"]
+    ]
+  },
+  "remelt": {
+    "method": "Planted full melt then identical hold and remelt windows, common gain within each pair of scans",
+    "mass_basis": "original-composite",
+    "hold_s": "3600",
+    "hold_K": "290",
+    "scan_K_min": "2",
+    "window_K": ["290", "315"]
+  },
+  "reference": {
+    "material": "Open foam",
+    "state": "Conditioned batch GA, initial visit",
+    "coupons": {"dry": "GA-1", "wet": "GA-2", "air": "GA-3", "contact": "GA-4", "remelt": "GA-5"},
+    "dry_W_m2": ["60", "60"],
+    "wet_W_m2": ["50", "50"],
+    "air_L_min": ["6", "6"],
+    "touch_K": ["307", "307"],
+    "residual_J_m2": ["0", "0"],
+    "full_J_kg": ["10000", "10000"],
+    "return_J_kg": ["9000", "9000"]
+  },
+  "candidate": {
+    "material": "Denser foam",
+    "state": "Conditioned batch GB, initial visit",
+    "coupons": {"dry": "GB-1", "wet": "GB-2", "air": "GB-3", "contact": "GB-4", "remelt": "GB-5"},
+    "dry_W_m2": ["40", "40"],
+    "wet_W_m2": ["25", "25"],
+    "air_L_min": ["3", "3"],
+    "touch_K": ["305", "305"],
+    "residual_J_m2": ["0", "0"],
+    "full_J_kg": ["10000", "10000"],
+    "return_J_kg": ["7500", "7500"]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "schema": "fchem.extraction.v1",
+  "origin": "synthetic",
+  "coupon": "film-01",
+  "batch": "J-B-01 illustration",
+  "state": "After cure, before the first wash",
+  "protocol": {
+    "method": "Repeated immersion of the same supported film, fresh solvent each time",
+    "solvent": "THF",
+    "time_s_per_wash": "3600",
+    "temperature_K": "296.15",
+    "solvent_ml_per_g_initial_dry": "100",
+    "drying": "Return to the same dry endpoint on the unchanged support after each wash",
+    "collection": "One pre-tared vial per wash, same transfer and drying as the blank and spike"
+  },
+  "support_mg": ["499.95", "500.05"],
+  "applied_gross_mg": ["600.90", "601.10"],
+  "dry_gross_mg": ["599.85", "600.15"],
+  "blank_gain_mg": ["0.08", "0.12"],
+  "spike_mg": ["4", "4"],
+  "spiked_gain_mg": ["3.30", "3.30"],
+  "washes": [
+    {"dry_gross_mg": ["597.70", "598.50"], "vial_gain_mg": ["1.60", "1.60"]},
+    {"dry_gross_mg": ["597.25", "597.75"], "vial_gain_mg": ["0.60", "0.60"]}
+  ],
+  "network": {
+    "recipe_blake3": "b3:e3bed2f565551b7be6286b5283b230900705ce7bc1ad3ba542a37fc346c911a5",
+    "conversion": ["0.95", "0.95"],
+    "functionality": {"polyester_diol": "2", "triol": "3", "hdi_trimer": "3"},
+    "water": "bifunctional-linker",
+    "same_batch": "The applied deposit represents the complete recipe before any loss",
+    "other_mg_max": "0.40",
+    "missed_mg_max": "1.5",
+    "basis": "Trial allowances for unrelated solids and damage, and for retained or previously lost loose mass"
+  }
+}

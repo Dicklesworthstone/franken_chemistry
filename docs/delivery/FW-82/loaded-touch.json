@@ -1,0 +1,39 @@
+{
+  "schema": "fchem.loaded-touch.v1",
+  "origin": "synthetic",
+  "source": "Planted first contact on two fresh cuts, same full probe face throughout",
+  "material": "Denser foam",
+  "state": "Conditioned sheet C, initial visit",
+  "conditioning": "Dry, 50 percent RH, bring each coupon to its own starting temperature",
+  "contact_condition": "Same dry probe and delay after rest",
+  "probe": "Flat controlled probe on insulated backing",
+  "loading_mm_s": "5",
+  "temperature_at_s": "1",
+  "flux_bin_s": ["0", "2"],
+  "flux_direction": "into-foam",
+  "foam_K": ["290", "300"],
+  "probe_K": ["310"],
+  "pressure_kPa": ["39", "61"],
+  "meter": {
+    "source": "One synthetic normal load scale after tare, one full contact area",
+    "gain": ["0.8", "1.2"],
+    "unloaded_N": ["0", "0"],
+    "area_mm2": ["10000", "10000"]
+  },
+  "readings": [
+    {
+      "coupon": "C-4",
+      "initial_foam_K": "290", "initial_probe_K": "310",
+      "force_N": ["500", "500"],
+      "unloaded_mm": ["25", "25"], "loaded_mm": ["20", "20"],
+      "touch_K": ["305", "305"], "mean_flux_W_m2": ["150", "150"]
+    },
+    {
+      "coupon": "C-6",
+      "initial_foam_K": "300", "initial_probe_K": "310",
+      "force_N": ["500", "500"],
+      "unloaded_mm": ["25", "25"], "loaded_mm": ["18.75", "18.75"],
+      "touch_K": ["305.25", "305.5"], "mean_flux_W_m2": ["95", "105"]
+    }
+  ]
+}

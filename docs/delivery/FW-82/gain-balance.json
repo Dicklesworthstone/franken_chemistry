@@ -1,0 +1,42 @@
+{
+  "schema": "fchem.contact-balance.v1",
+  "origin": "synthetic",
+  "source": "Paired signed heat, change of phase and storage over the same two invented contacts",
+  "plate_sha256": "3e12e04cabe2488b5cf8c4e479a8e513618c7a16cc12355fdf31241e62df0edb",
+  "contact_s": "10",
+  "area_m2": "0.01",
+  "rear": {
+    "meter": {
+      "source": "A second independent sensor at the rear plate, shared across the two cuts",
+      "direction": "out-of-foam",
+      "gain": ["0.9", "1.1"],
+      "zero_W_m2": ["0", "0"]
+    },
+    "flux_columns": ["start_s", "end_s", "reference_W_m2", "candidate_W_m2"],
+    "interval_means_W_m2": [
+      ["0", "10", "6", "18"]
+    ]
+  },
+  "reference": {
+    "coupon": "GA-4",
+    "rear_residual_J_m2": ["0", "0"],
+    "sensible_source": "Planted temperature and phase histories, sensible heat only",
+    "matrix_J_m2": ["20", "20"],
+    "solid_J_m2": ["0", "0"],
+    "liquid_J_m2": ["0", "0"],
+    "transition_source": "Planted transformed mass and effective melting enthalpy along the actual path",
+    "melted_kg_m2": ["0.0001", "0.0001"],
+    "transition_J_kg": ["200000", "200000"]
+  },
+  "candidate": {
+    "coupon": "GB-4",
+    "rear_residual_J_m2": ["0", "0"],
+    "sensible_source": "Planted temperature and phase histories, sensible heat only",
+    "matrix_J_m2": ["0", "0"],
+    "solid_J_m2": ["0", "0"],
+    "liquid_J_m2": ["0", "0"],
+    "transition_source": "Planted transformed mass and effective melting enthalpy along the actual path",
+    "melted_kg_m2": ["0.00005", "0.00015"],
+    "transition_J_kg": ["200000", "200000"]
+  }
+}

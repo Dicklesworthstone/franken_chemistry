@@ -4,6 +4,10 @@ A coating can exceed a tack limit when wet and clear it after drying. Ask about 
 at both inspections. [The calculator](inspections.py) lists how many could be over the limit at
 either inspection, at the end and at both inspections, in that order.
 
+For **how much a reading changed**, [compare two withdrawals](PAIRED_TACK.md).
+That example follows one common force zero, both gains and the original area across two
+fresh sites. The count below uses its own narrower calibration assumptions.
+
 From the repository root, run this with Python 3.11 or later. It reads the
 [example panel](../../../annex/fchem-durability/examples/inputs/tack-panel/panel.exposure)
 and the three original withdrawal records. The fourth visit is missing.
@@ -65,8 +69,10 @@ into an observation. A contradiction refuses the request.
   visit needs a distinct acquisition or an explicit missing reason. An acquisition must give its own
   specimen, checkpoint, probe site and exposure protocol. Both inspections must use the same method.
   Record baseline-corrected force in newtons, positive in tension and negative in compression.
+  Withdrawal (`.tack`) numbers also accept exact decimal or integer powers of ten (`e`/`E` with
+  exponent `-30` through `30`, such as `1.25E-03`); fraction powers, schedules and CLI flags do not.
 - **An exported panel.** Give `--panel FILE` or pipe the JSON from the
-  [coating_crossing tack-panel example](../../../annex/fchem-durability/examples/coating_crossing/panel.rs)
+  [coating_crossing tack-panel command](../../../annex/fchem-durability/src/cli/tack_panel.rs)
   into `--panel -`. This consumes the example's JSON object, including its original documents.
   It recomputes the nominal traces and checks the exported supports, event counts, roster, unit,
   scope and fraction against those documents. This checks consistency. It cannot authenticate the
@@ -94,16 +100,24 @@ can otherwise look like zero work and zero peak stress. The reader checks each o
 even when the exported supports and counts agree with it.
 
 If no sample is positive, the reader compares the drop from the starting force to the most negative
-sample with one tenth of the nominal contact load (contact pressure × original area). A larger drop
-stops the calculation with `FCHEM-PROT-EXTRACT-UNDEFINED` and identifies the visit. At zero contact
-pressure any drop triggers this check. The shared gain does not change this input check.
+sample with one tenth of the nominal contact load (contact pressure × original area); at zero
+contact pressure any drop triggers this check. If a withdrawal has positive samples, it applies
+native `fchem`'s sign screen using at least 1,000 Pa for contact pressure (one tenth of
+`max(contact_pressure_pa, 1,000 Pa) × original_area_m2`): when the largest compression exceeds that
+threshold, the starting compression is at most one tenth of it, and peak positive tension is at most
+half of it, the withdrawal is refused as ambiguous. Either trigger stops the calculation with
+`FCHEM-PROT-EXTRACT-UNDEFINED` and identifies the visit. The shared gain does not change this input
+check.
 
 For the example at 10,000 Pa on 0.0001 m², the contact load is 1 N. Starting at zero, a dip to
-−0.1 N is on the allowed boundary. A dip to −3 N triggers the refusal. A probe unloading from
-−1 N toward zero can still give a zero reading. In that case the output flags the absence of
-sampled tension. This screen cannot detect every sign or baseline error. It never changes the
-input. If the instrument uses negative tension, change the sign of every force sample and
-regenerate any export. Reduced `--coupon` readings carry no trace to check.
+−0.1 N is on the allowed boundary. A dip to −3 N triggers the refusal, and so does that same −3 N
+pull preceded by a +0.001 N noise sample, whereas a genuine +3 N pull that dips to −0.5 N on
+release still passes. At zero or low contact pressure on 0.0001 m², a trace with a positive sample
+allows compression up to −0.01 N before that screen triggers. A probe unloading from −1 N toward
+zero can still give a zero reading. In that case the output flags the absence of sampled tension.
+This screen cannot detect every sign or baseline error. It never changes the input. If the
+instrument uses negative tension, change the sign of every force sample and regenerate any export.
+Reduced `--coupon` readings carry no trace to check.
 
 ## Reading the output
 

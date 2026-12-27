@@ -1,0 +1,45 @@
+# Synthetic second heating segment. Times in s and signed power bounds in mW.
+schema = "fchem.glass-step.v1"
+origin = "synthetic"
+source = "Illustrative 10 mg pan with a sloping background and a single rising step"
+specimen = "pan-A"
+state = "synthetic-dry"
+method = "tg_dsc_midpoint"
+branch = "second-heating"
+event = "isolated-glass-step"
+baseline = "linear-anchors"
+sign = "endotherm-positive"
+thermal_history = "Dry lot A heated to 305 K, held 60 s, cooled to 270 K, held 60 s before reheating"
+mass_mg = "10"
+heating_rate_K_min = "6"
+cooling_rate_K_min = "6"
+start_K = "270"
+correction_K = ["-0.2", "0.2"]
+samples = [
+    ["0",   "3",    "3"],
+    ["50",  "3.1",  "3.1"],
+    ["100", "3.35", "3.35"],
+    ["150", "3.73", "3.87"],
+    ["200", "4.25", "4.25"],
+    ["250", "4.5",  "4.5"],
+    ["300", "4.6",  "4.6"],
+]
+
+[dma]
+origin = "synthetic"
+specimen = "strip-A"
+state = "synthetic-dry"
+support = "free-standing"
+matched_by = "Companion cut from lot A after the same dry conditioning and heat-cool cycle"
+temperature_C = "33"
+
+[probe]
+origin = "synthetic"
+state = "synthetic-dry"
+specimen = "film-A"
+matched_by = "Film on glass and free strip from the same dry lot, heat-cool cycle and return to use temperature"
+exposure_protocol = "Dry lot A heated to 305 K for 60 s, cooled to 270 K for 60 s, returned dry to 306.15 K"
+checkpoint = "dry-return"
+probe_site = "unused-left"
+trace_source = "film-A/dry-return/left"
+site_history = "fresh"

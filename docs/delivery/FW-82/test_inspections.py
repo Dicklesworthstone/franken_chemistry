@@ -178,6 +178,154 @@ class Panel(unittest.TestCase):
         # Constant plateau between two triangular ramps.
         self.assertEqual(measure(["0,0", ".001,2", ".004,2", ".005,0"], "probe_tack_work"), 80)
 
+    def test_peak_stress_does_not_need_an_exact_work_integral(self):
+        # Distinct baseline crossings exhaust the exact work budget. The
+        # peak is still 3 N on the original 1/10000 m², at a gain of 1 to 2.
+        samples = ["sample=1/100000,3"]
+        for i in range(2, 180):
+            force = "1" if i % 2 else f"-{i + 1}/1000"
+            samples.append(f"sample={i}/100000,{force}")
+        noisy = TRACES[0].replace("sample=0.001,3", "\n".join(samples))
+        traces = [noisy, *TRACES[1:]]
+        gain = (F(1), F(2))
+        with self.assertRaisesRegex(ValueError, "work exceeds"):
+            m["from_documents"](PANEL, traces, gain)
+
+        doc = exported()
+        doc["withdrawal_documents"] = traces
+        peak = PANEL.replace("probe_tack_work", "probe_tack_max_stress").replace("J/m2", "Pa")
+        doc["panel_document"] = peak.replace("threshold=20", "threshold=20000")
+        doc.update(endpoint="probe_tack_max_stress", threshold="20000", unit="Pa")
+        for row in doc["specimens"]:
+            for visit in row["inspections"]:
+                if visit["support"]:
+                    visit["support"] = {k: str(1000 * int(v)) for k, v in visit["support"].items()}
+        raw = m["from_documents"](doc["panel_document"], traces, gain)
+        self.assertEqual(m["solve"](raw, {})["triples"], EXPECTED)
+        result = command("--gain", "1", "2", "--panel", "-", "--json", data=json.dumps(doc))
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(json.loads(result.stdout)["triples"], [list(t) for t in EXPECTED])
+        traces[0] = noisy.replace("sample=2/100000", "sample=1/100000")
+        with self.assertRaisesRegex(ValueError, "increasing"):
+            m["from_documents"](doc["panel_document"], traces, gain)
+
+    def test_trace_powers_of_ten_match_native_and_keep_guardrails(self):
+        # Exact parser boundaries for .tack scientific notation (-30..=30).
+        for text, expected in (
+            ("0.00E+00", F(0)),
+            ("-2.0e0", F(-2)),
+            ("2.0E-03", F(1, 500)),
+            ("0.2E1", F(2)),
+            ("5e-3", F(1, 200)),
+            ("-1000E-3", F(-1)),
+            ("1.25E-03", F(1, 800)),
+            ("+1.25e+03", F(1250)),
+            ("1e-003", F(1, 1000)),
+            ("1e-00000003", F(1, 1000)),
+            ("0." + "0" * 37 + "1e+30", F(1, 10**8)),
+            ("-0.1" + "0" * 40 + "e1", F(-1)),
+            (f"-{2**127}e0", F(-(2**127))),
+            ("1e+30", F(10**30)),
+            ("1e-30", F(1, 10**30)),
+            (f"3{'0' * 30}e-30", F(3)),
+            (f"0.{'0' * 23}1e+30", F(10**6)),
+        ):
+            with self.subTest(ok=text):
+                self.assertEqual(m["number"](text, scientific=True), expected)
+                with self.assertRaises(ValueError):
+                    m["number"](text)
+
+        for bad in (
+            "2e", "2E+", "2e-", "e-3", "+e-3", "2e0.5", "2e1/2", "1/5e2", "1/5E-3", "1e2/5",
+            "2e31", "2E+31", "2e-31", "1e309", "1e1000000", "1e-1000000",
+            "1e+" + "0" * 5000 + "31", "0." + "0" * 38 + "1e30", "0" * 256 + "1e0",
+            f"{2**127}e-1", "1" * 38 + "e30", "0." + "1" * 19 + "e-30",
+            "2e-3e1", "2 e-3", "2e -3", ".5e-3", "2.e-3", "1e1_0", "1_0e2", "1einf", "1enan",
+        ):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    m["number"](bad, scientific=True)
+
+        def trace_with(replacements):
+            data = m["fields"](TRACES[0], "sample")
+            for key in ("origin", "probe_site", "exposure_protocol", "trace_source", "specimen", "checkpoint"):
+                data.pop(key)
+            data.update(replacements)
+            return data
+
+        # Native machines_write_powers_of_ten sample encoding matches plain values for work and peak stress.
+        sci_samples = ["0.00E+00,-2.0e0", "2.0E-03,0.2E1", "5e-3,-1000E-3"]
+        for endpoint, expected in (("probe_tack_work", 30), ("probe_tack_max_stress", 20000)):
+            self.assertEqual(m["on_trace"](trace_with({"sample": sci_samples}), endpoint, (F(1), F(2)))[0], expected)
+
+        # Full scientific-notation .tack trace passes --files (stdin) and --panel - with unchanged counts.
+        sci_wet = TRACES[0]
+        for old, new in (
+            ("original_area_m2=1/10000", "original_area_m2=1.0E-04"),
+            ("contact_time_s=2", "contact_time_s=2.0E+00"),
+            ("contact_pressure_pa=10000", "contact_pressure_pa=1.0E+04"),
+            ("debond_rate_m_s=1/1000", "debond_rate_m_s=1e-3"),
+            ("temperature_k=298", "temperature_k=2.98E+02"),
+            ("relative_humidity=1/2", "relative_humidity=5E-01"),
+            ("film_thickness_m=1/10000", "film_thickness_m=1.0E-04"),
+            ("sample=0,0", "sample=0.00E+00,0e0"),
+            ("sample=0.001,3", f"sample=1{'0' * 27}e-30,3.0E+00"),
+            ("sample=0.002,0", "sample=2.0E-03,0.0E+00"),
+            ("baseline_offset_n=0,0", "baseline_offset_n=0.0E+00,-0e0"),
+            ("force_gain=1,2", "force_gain=1e0,2.0E+00"),
+            ("separation_gain=1,1", "separation_gain=1E0,1.0e+00"),
+            ("area_support_m2=0.0001,0.0001", "area_support_m2=1e-4,1.0E-04"),
+        ):
+            self.assertIn(old, sci_wet)
+            sci_wet = sci_wet.replace(old, new, 1)
+
+        files = ["-" if p == str(INPUT / "a-wet.tack") else p for p in FILES]
+        doc = exported()
+        doc["withdrawal_documents"][0] = sci_wet
+        for args, stdin in (
+            ([*files, "--json"], sci_wet),
+            (["--gain", "1", "2", "--panel", "-", "--json"], json.dumps(doc)),
+        ):
+            with self.subTest(route=args[3]):
+                reply = command(*args, data=stdin)
+                self.assertEqual(reply.returncode, 0, reply.stdout)
+                self.assertEqual(json.loads(reply.stdout)["triples"], [list(t) for t in EXPECTED])
+
+        # Exact +30 boundary inside a trace field (10^-24 * 10^30 = 1e6 Pa) and schedule refusal.
+        self.assertEqual(
+            m["on_trace"](trace_with({"contact_pressure_pa": f"0.{'0' * 23}1e+30"}),
+                          "probe_tack_work", (F(1), F(2)))[0],
+            30,
+        )
+        for old, new in (("threshold=20", "threshold=2e1"), ("horizon_s=20", "horizon_s=2e1"),
+                         ("checkpoint=10|wet", "checkpoint=1e1|wet")):
+            with self.subTest(panel_field=new), self.assertRaises(ValueError):
+                m["from_documents"](PANEL.replace(old, new, 1), TRACES, (F(1), F(2)))
+
+        # Unit caps, force-sign screen and exponent/fraction-power refusals stay enforced.
+        for label, patch, exc_type in (
+            ("force-cap", {"sample": ["0e0,0e0", "1e-3,5.01e2", "2e-3,0e0"]}, m["TraceUnitError"]),
+            ("sep-cap", {"sample": ["0e0,0e0", "2.5e-1,3e0", "5.1e-1,0e0"]}, m["TraceUnitError"]),
+            ("area-cap", {"original_area_m2": "2e-1", "area_support_m2": "2e-1,2e-1"}, m["TraceUnitError"]),
+            ("temp-cap", {"temperature_k": "2.5e1"}, m["TraceUnitError"]),
+            ("sign-nonpos", {"sample": ["0e0,0e0", "1e-3,-3e0", "2e-3,0e0"]}, m["ForceSignError"]),
+            ("sign-noisy", {"sample": ["0e0,0e0", "5e-4,1e-3", "1e-3,-3e0", "2e-3,0e0"]}, m["ForceSignError"]),
+        ):
+            with self.subTest(guardrail=label), self.assertRaises(exc_type):
+                m["on_trace"](trace_with(patch), "probe_tack_work", (F(1), F(2)))
+        for label, patch in (
+            ("exp-too-large", {"sample": ["0e0,0e0", "1e-31,3e0", "2e-3,0e0"]}),
+            ("fraction-power", {"original_area_m2": "1/10000e0", "area_support_m2": "1e-4,1e-4"}),
+        ):
+            with self.subTest(bad_trace=label), self.assertRaisesRegex(ValueError, "expected a bounded"):
+                m["on_trace"](trace_with(patch), "probe_tack_work", (F(1), F(2)))
+
+        bad_doc = exported()
+        bad_doc["withdrawal_documents"][0] = TRACES[0].replace("sample=0.001,3", "sample=1e-31,3", 1)
+        reply = command("--gain", "1", "2", "--panel", "-", "--json", data=json.dumps(bad_doc))
+        self.assertEqual(reply.returncode, 2, reply.stdout)
+        self.assertEqual(json.loads(reply.stdout)["refusal"], m["REFUSAL"])
+
     def test_reversed_force_never_clears_a_visit_even_in_a_consistent_export(self):
         inverted = TRACES[0].replace("sample=0.001,3", "sample=0.001,-3")
         files = ["-" if p == str(INPUT/"a-wet.tack") else p for p in FILES]
@@ -217,6 +365,45 @@ class Panel(unittest.TestCase):
         self.assertEqual(human.returncode, 0, human.stdout)
         self.assertIn("No positive tension", human.stdout)
 
+        # A 1 mN positive sample before the reversed -3 N pull must not clear A/wet on
+        # either --files (stdin) or a self-consistent --panel export (work or peak stress).
+        noisy_inverted = TRACES[0].replace(
+            "sample=0.001,3", "sample=0.0005,0.001\nsample=0.001,-3"
+        )
+        work_doc = exported()
+        work_doc["withdrawal_documents"][0] = noisy_inverted
+        work_doc["specimens"][0]["inspections"][0]["support"] = dict(lo="1501/600200", hi="1501/300100")
+        work_doc["specimens"][0].update(certain=False, possible=False)
+        work_doc.update(certain_count=0, possible_count=1, panel_fraction=dict(lo="0", hi="1/2"))
+
+        stress_doc = deepcopy(work_doc)
+        stress_doc["panel_document"] = (
+            PANEL.replace("probe_tack_work", "probe_tack_max_stress")
+            .replace("J/m2", "Pa")
+            .replace("threshold=20", "threshold=20000")
+        )
+        stress_doc.update(endpoint="probe_tack_max_stress", threshold="20000", unit="Pa")
+        stress_doc["specimens"][0]["inspections"][0]["support"] = dict(lo="10", hi="20")
+        stress_doc["specimens"][0]["inspections"][1]["support"] = dict(lo="10000", hi="20000")
+        stress_doc["specimens"][1]["inspections"][0]["support"] = dict(lo="20000", hi="40000")
+
+        for tag, args, stdin in (
+            ("work-files", files, noisy_inverted),
+            ("work-panel", panel, json.dumps(work_doc)),
+            ("stress-panel", panel, json.dumps(stress_doc)),
+        ):
+            with self.subTest(case=tag):
+                reply = command(*args, data=stdin)
+                self.assertEqual(reply.returncode, 2, reply.stdout[:160])
+                self.assertEqual(reply.stderr, "")
+                msg = json.loads(reply.stdout)
+                self.assertEqual(msg["refusal"], "FCHEM-PROT-EXTRACT-UNDEFINED")
+                self.assertIn("A/wet", msg["reason"])
+                self.assertIn("sign", msg["next_measurement"])
+                self.assertIs(msg["admitted"], False)
+                self.assertEqual(msg["grants"], [])
+                self.assertEqual(set(msg), {"refusal", "reason", "admitted", "grants", "next_measurement"})
+
     def test_sign_screen_uses_the_start_and_nominal_contact_load(self):
         def inspect(first, later, pressure=10000, area="1/10000", peak=False):
             doc = PANEL.replace("probe_tack_work", "probe_tack_max_stress").replace("J/m2", "Pa") if peak else PANEL
@@ -228,20 +415,70 @@ class Panel(unittest.TestCase):
                       for s in [wet, *TRACES[1:]]]
             return m["from_documents"](doc, traces, (F(1), F(2)))["readings"]["A"][0]
 
+        def inspect_samples(samples, pressure=10000, peak=False, gain=(F(1), F(2))):
+            doc = (
+                PANEL.replace("probe_tack_work", "probe_tack_max_stress")
+                .replace("J/m2", "Pa")
+                .replace("threshold=20", "threshold=20000")
+                if peak else PANEL
+            )
+            gain_text = f"{gain[0]},{gain[1]}"
+            wet = TRACES[0].replace(
+                "sample=0,0\nsample=0.001,3\nsample=0.002,0",
+                "\n".join(f"sample={row}" for row in samples),
+            )
+            traces = [
+                s.replace("contact_pressure_pa=10000", f"contact_pressure_pa={pressure}")
+                 .replace("force_gain=1,2", f"force_gain={gain_text}")
+                for s in [wet, *TRACES[1:]]
+            ]
+            return m["from_documents"](doc, traces, gain)["readings"]["A"][0]
+
         for peak in (False, True):
-            for first, later in ((0, "-0.1"), ("-0.02", "-0.12"), (-1, "-0.5"), (0, "-0.001")):
+            for first, later in ((0, "-0.1"), ("-0.02", "-0.12"), ("-0.01", "-0.11"), (-1, "-0.5"), (0, "-0.001")):
                 self.assertEqual(inspect(first, later, peak=peak), 0)
+            self.assertEqual(inspect(0, 0, 0, peak=peak), 0)
             self.assertEqual(inspect(0, "-0.15", 20000, peak=peak), 0)
             self.assertEqual(inspect(0, "-0.15", area="1/5000", peak=peak), 0)
             self.assertGreater(inspect("-1", "0.001", peak=peak), 0)
             for first, later, pressure, area in ((0, "-0.10001", 10000, "1/10000"),
                                                  ("-0.02", "-0.12001", 10000, "1/10000"),
+                                                 ("-0.01", "-0.11001", 10000, "1/10000"),
                                                  (0, "-0.08", 5000, "1/10000"),
                                                  (0, "-0.08", 10000, "1/20000"),
                                                  (0, "-0.001", 0, "1/10000")):
                 with self.subTest(peak=peak, start=first, end=later, pressure=pressure, area=area):
                     with self.assertRaisesRegex(ValueError, "A/wet"):
                         inspect(first, later, pressure, area, peak)
+
+            # Positive-sample branch uses native sign_turned (with its 1,000 Pa floor).
+            for label, samples, pressure, gain in (
+                ("normal-half-2-gain", ["0,0", "0.001,3", "0.002,0"], 10000, (F(1, 2), F(2))),
+                ("undershoot", ["0,0", "0.001,3", "0.0015,-0.5", "0.002,0"], 10000, (F(1), F(2))),
+                ("preload-pull", ["0,-2", "0.002,2", "0.005,-1"], 10000, (F(1), F(2))),
+                ("depth-at-noise", ["0,0", "0.0005,0.001", "0.001,-0.1", "0.002,0"], 10000, (F(1), F(2))),
+                ("zero-pressure-at-floor", ["0,0", "0.0005,0.001", "0.001,-0.01", "0.002,0"], 0, (F(1), F(2))),
+                ("low-pressure-at-floor", ["0,0", "0.0005,0.001", "0.001,-0.01", "0.002,0"], 500, (F(1), F(2))),
+                ("start-below-tenth", ["0,-0.30001", "0.0005,0.001", "0.001,-3", "0.002,0"], 10000, (F(1), F(2))),
+                ("peak-above-half", ["0,0", "0.0005,1500001/1000000", "0.001,-3", "0.002,0"], 10000, (F(1), F(2))),
+                ("zero-pressure-above-half", ["0,0", "0.0005,0.006", "0.001,-0.011", "0.002,0"], 0, (F(1), F(2))),
+            ):
+                with self.subTest(peak=peak, ok=label):
+                    self.assertGreater(inspect_samples(samples, pressure=pressure, peak=peak, gain=gain), 0)
+
+            for label, samples, pressure, gain in (
+                ("drifted-inverted", ["0,0", "0.0005,0.001", "0.001,-3", "0.002,0"], 10000, (F(1), F(2))),
+                ("drifted-half-2-gain", ["0,0", "0.0005,0.001", "0.001,-3", "0.002,0"], 10000, (F(1, 2), F(2))),
+                ("noisy-start-inverted", ["0,-0.01", "0.0005,0.001", "0.001,-3", "0.002,0"], 10000, (F(1), F(2))),
+                ("depth-over-noise", ["0,0", "0.0005,0.001", "0.001,-0.10001", "0.002,0"], 10000, (F(1), F(2))),
+                ("zero-pressure-over-floor", ["0,0", "0.0005,0.001", "0.001,-0.01001", "0.002,0"], 0, (F(1), F(2))),
+                ("low-pressure-over-floor", ["0,0", "0.0005,0.001", "0.001,-0.01001", "0.002,0"], 500, (F(1), F(2))),
+                ("start-at-tenth", ["0,-0.3", "0.0005,0.001", "0.001,-3", "0.002,0"], 10000, (F(1), F(2))),
+                ("peak-at-half", ["0,0", "0.0005,3/2", "0.001,-3", "0.002,0"], 10000, (F(1), F(2))),
+            ):
+                with self.subTest(peak=peak, refused=label):
+                    with self.assertRaisesRegex(m["ForceSignError"], "A/wet"):
+                        inspect_samples(samples, pressure=pressure, peak=peak, gain=gain)
 
     def test_machine_unit_traces_are_refused_on_files_and_panel_with_exact_limits(self):
         # Boundary values at the inclusive limits remain valid answers.
@@ -295,6 +532,31 @@ class Panel(unittest.TestCase):
                 self.assertIs(msg["admitted"], False)
                 self.assertEqual(msg["grants"], [])
                 self.assertNotIn("triples", msg)
+
+    def test_relative_humidity_refusal_identifies_the_visit_and_fraction(self):
+        field = "relative_humidity=1/2"
+        for value, expected in (("0", F(0)), ("1", F(1)), ("1/3", F(1, 3)), ("5e-1", F(1, 2))):
+            traces = [t.replace(field, "relative_humidity=" + value) for t in TRACES]
+            panel = m["from_documents"](PANEL, traces, (F(1), F(2)))
+            self.assertEqual(panel["context"]["method"]["relative_humidity"], expected)
+
+        files = ["-" if p == str(INPUT / "a-wet.tack") else p for p in FILES]
+        for value in ("50", "50%", "1.00001", "-1/10", "0%", "1e2"):
+            trace = TRACES[0].replace(field, "relative_humidity=" + value)
+            doc = exported()
+            doc["withdrawal_documents"][0] = trace
+            for args, data in ((files, trace), (["--gain", "1", "2", "--panel", "-"], json.dumps(doc))):
+                with self.subTest(value=value, route=args[3]):
+                    reply = command(*args, data=data)
+                    self.assertEqual(reply.returncode, 2, reply.stdout[:160])
+                    msg = json.loads(reply.stdout)
+                    self.assertEqual(msg["refusal"], "FCHEM-PROT-EXTRACT-UNDEFINED")
+                    self.assertIn("A/wet", msg["reason"])
+                    self.assertIn("relative_humidity", msg["reason"])
+                    self.assertIn("0.5", msg["next_measurement"])
+                    self.assertIs(msg["admitted"], False)
+                    self.assertEqual(msg["grants"], [])
+                    self.assertNotIn("triples", msg)
 
     def test_mutated_export_cannot_change_support_scope_or_claims(self):
         valid = exported()

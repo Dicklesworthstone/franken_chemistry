@@ -1,0 +1,74 @@
+{
+  "schema": "fchem.recharged-contact.v1",
+  "origin": "synthetic",
+  "source": "SYNTHETIC paired calorimeter, fixed original face area, contact after 3600 s at 290 K",
+  "programs": {
+    "thermal": {
+      "contact_coupon": "pad-T",
+      "dsc_specimen": "pair-thermal",
+      "dsc_input_blake3": "b3:ea2d6974996f5035c155dae3bc69e4c4a874f113563273164f255b0bcc327dfc",
+      "relationship": "SYNTHETIC sister piece from batch Z, same thermal program and rest"
+    },
+    "mechanical": {
+      "contact_coupon": "pad-M",
+      "dsc_specimen": "pair-mechanical",
+      "dsc_input_blake3": "b3:9a08955ed36b90a8a45ea082f3182846e581416c9aad726a853493ff1784d755",
+      "relationship": "SYNTHETIC sister piece from batch Z, same mechanical program and rest"
+    }
+  },
+  "duty": {
+    "rest_s": "3600",
+    "rest_K": "290",
+    "contact_s": "10",
+    "initial_foam_K": "290",
+    "initial_probe_K": "306",
+    "pressure_Pa": "50000",
+    "compressive_strain": "0.2",
+    "resistance_m2_K_W": "0.003",
+    "area_m2": "0.01",
+    "initial_temperature_field": "Uniform before each contact on both pieces",
+    "contact_condition": "SYNTHETIC same dry plate normal to the original face",
+    "rear_boundary": "SYNTHETIC insulated backing throughout contact"
+  },
+  "meter": {
+    "source": "SYNTHETIC one stable area-normalized flux calibration used on all visits",
+    "direction": "into-foam",
+    "gain": ["0.98", "1.02"],
+    "zero_W_m2": ["0", "10"]
+  },
+  "visits": [
+    {
+      "cycle_index": 0,
+      "interval_means_W_m2": [
+        ["0", "2", "200", "230"],
+        ["2", "10", "75", "80"]
+      ],
+      "residual_J_m2": {
+        "thermal": ["0", "0"],
+        "mechanical": ["0", "0"]
+      }
+    },
+    {
+      "cycle_index": 10,
+      "interval_means_W_m2": [
+        ["0", "2", "190", "195"],
+        ["2", "10", "65", "65"]
+      ],
+      "residual_J_m2": {
+        "thermal": ["0", "0"],
+        "mechanical": ["0", "0"]
+      }
+    },
+    {
+      "cycle_index": 50,
+      "interval_means_W_m2": [
+        ["0", "2", "160", "180"],
+        ["2", "10", "35", "50"]
+      ],
+      "residual_J_m2": {
+        "thermal": ["0", "0"],
+        "mechanical": ["0", "0"]
+      }
+    }
+  ]
+}

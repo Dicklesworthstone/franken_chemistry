@@ -1,0 +1,4 @@
+specimen,state,condition,property,method_variant,basis,indentor_geometry,dwell_s,dwell_K,recovery_K,initial_min_mm,initial_max_mm,stop_min_mm,stop_max_mm,recovery_s,height_min_mm,height_max_mm
+pad-R,synthetic,conditioned-dry,compression_set_iso1856,example-C,original_thickness,parallel-plates,60,306.15,306.15,20,20,15,15,1,16.9,17.1
+pad-R,synthetic,conditioned-dry,compression_set_iso1856,example-C,original_thickness,parallel-plates,60,306.15,306.15,20,20,15,15,3,18.9,19.1
+pad-R,synthetic,conditioned-dry,compression_set_iso1856,example-C,original_thickness,parallel-plates,60,306.15,306.15,20,20,15,15,10,19.5,19.7

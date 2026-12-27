@@ -1,0 +1,140 @@
+{
+  "schema": "fchem.light-tack-input.v1",
+  "origin": "synthetic-control",
+  "material": "synthetic matched coating, lot 7 on glass",
+  "matching_source": "Adjacent films from one batch, no other imposed differences. Same air and recovery before probe testing.",
+  "shared_calibration": "One zero and gains throughout, same area on each fresh site",
+  "lamp": "xenon-arc",
+  "filter": "invented daylight filter",
+  "band_nm": [
+    "300",
+    "400"
+  ],
+  "method": {
+    "baseline_source": "synthetic unloaded check on all eight sites",
+    "original_area_m2": "0.0001",
+    "area_source": "same 10 mm square punch",
+    "probe_material": "steel",
+    "probe_geometry": "10 mm square flat punch",
+    "probe_surface_finish": "polished",
+    "contact_time_s": "2",
+    "contact_pressure_pa": "10000",
+    "debond_rate_m_s": "0.001",
+    "temperature_k": "306.15",
+    "relative_humidity": "0.25",
+    "film_thickness_m": "0.001",
+    "substrate": "glass",
+    "contamination": "clean",
+    "calibration_source": "synthetic common balance, punch and travel readings",
+    "baseline_offset_n": "-1,1",
+    "force_gain": "0.9,1.1",
+    "separation_gain": "0.95,1.05",
+    "area_support_m2": "0.000099,0.000101"
+  },
+  "levels": [
+    {
+      "name": "lower",
+      "light": {
+        "specimen": "lower-light",
+        "exposure_protocol": "lower-light-program",
+        "history_source": "invented lower-light log",
+        "radiant_dose_j_m2": "90000",
+        "segments": [
+          {"duration_s": "600", "specimen_k": "308", "ambient_rh": "0.25", "irradiance_w_m2": "50", "black_standard_k": "316"},
+          {"duration_s": "1200", "specimen_k": "310", "ambient_rh": "0.25", "irradiance_w_m2": "50", "black_standard_k": "319"}
+        ],
+        "before": {
+          "probe_site": "site-1",
+          "trace_source": "synthetic-lower-light-site-1",
+          "failure_mode": "unknown",
+          "residue": "unknown",
+          "sample": ["0,-1", "0.00035,1", "0.0007,-1"]
+        },
+        "after": {
+          "probe_site": "site-2",
+          "trace_source": "synthetic-lower-light-site-2",
+          "failure_mode": "unknown",
+          "residue": "unknown",
+          "sample": ["0,-1", "0.00048,3", "0.00096,-1"]
+        }
+      },
+      "dark": {
+        "specimen": "lower-dark",
+        "exposure_protocol": "lower-dark-program",
+        "history_source": "invented lower-dark log",
+        "radiant_dose_j_m2": "0",
+        "segments": [
+          {"duration_s": "600", "specimen_k": "308", "ambient_rh": "0.25", "irradiance_w_m2": "0"},
+          {"duration_s": "300", "specimen_k": "310", "ambient_rh": "0.25", "irradiance_w_m2": "0"},
+          {"duration_s": "900", "specimen_k": "310", "ambient_rh": "0.25", "irradiance_w_m2": "0"}
+        ],
+        "before": {
+          "probe_site": "site-1",
+          "trace_source": "synthetic-lower-dark-site-1",
+          "failure_mode": "unknown",
+          "residue": "unknown",
+          "sample": ["0,-1", "0.00035,1", "0.0007,-1"]
+        },
+        "after": {
+          "probe_site": "site-2",
+          "trace_source": "synthetic-lower-dark-site-2",
+          "failure_mode": "unknown",
+          "residue": "unknown",
+          "sample": ["0,-1", "0.0003,2", "0.0006,-1"]
+        }
+      }
+    },
+    {
+      "name": "higher",
+      "light": {
+        "specimen": "higher-light",
+        "exposure_protocol": "higher-light-program",
+        "history_source": "invented higher-light log",
+        "radiant_dose_j_m2": "90000",
+        "segments": [
+          {"duration_s": "600", "specimen_k": "308", "ambient_rh": "0.75", "irradiance_w_m2": "50", "black_standard_k": "316"},
+          {"duration_s": "1200", "specimen_k": "310", "ambient_rh": "0.75", "irradiance_w_m2": "50", "black_standard_k": "319"}
+        ],
+        "before": {
+          "probe_site": "site-1",
+          "trace_source": "synthetic-higher-light-site-1",
+          "failure_mode": "unknown",
+          "residue": "unknown",
+          "sample": ["0,-1", "0.00035,1", "0.0007,-1"]
+        },
+        "after": {
+          "probe_site": "site-2",
+          "trace_source": "synthetic-higher-light-site-2",
+          "failure_mode": "unknown",
+          "residue": "unknown",
+          "sample": ["0,-1", "0.000375,5", "0.00075,-1"]
+        }
+      },
+      "dark": {
+        "specimen": "higher-dark",
+        "exposure_protocol": "higher-dark-program",
+        "history_source": "invented higher-dark log",
+        "radiant_dose_j_m2": "0",
+        "segments": [
+          {"duration_s": "600", "specimen_k": "308", "ambient_rh": "0.75", "irradiance_w_m2": "0"},
+          {"duration_s": "300", "specimen_k": "310", "ambient_rh": "0.75", "irradiance_w_m2": "0"},
+          {"duration_s": "900", "specimen_k": "310", "ambient_rh": "0.75", "irradiance_w_m2": "0"}
+        ],
+        "before": {
+          "probe_site": "site-1",
+          "trace_source": "synthetic-higher-dark-site-1",
+          "failure_mode": "unknown",
+          "residue": "unknown",
+          "sample": ["0,-1", "0.00035,1", "0.0007,-1"]
+        },
+        "after": {
+          "probe_site": "site-2",
+          "trace_source": "synthetic-higher-dark-site-2",
+          "failure_mode": "unknown",
+          "residue": "unknown",
+          "sample": ["0,-1", "0.0003,2", "0.0006,-1"]
+        }
+      }
+    }
+  ]
+}

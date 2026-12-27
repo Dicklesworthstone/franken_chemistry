@@ -1,0 +1,13 @@
+specimen,state,mode,temperature_C,strain_percent,linear_limit_percent,frequency_Hz,storage_min_MPa,storage_max_MPa,loss_min_MPa,loss_max_MPa,length_mm,width_mm,thickness_mm
+strip-A,initial,shear,33,0.1,0.2,1,3,3,1.2,1.2,20,5,1
+strip-A,initial,shear,33,0.1,0.2,2,4.2,4.2,1,1,20,5,1
+strip-A,reference,shear,33,0.1,0.2,1,3.05,3.05,1.25,1.25,20,5,1
+strip-A,reference,shear,33,0.1,0.2,2,4.22,4.22,1.05,1.05,20,5,1
+strip-A,return,shear,33,0.1,0.2,1,3.1,3.1,1.3,1.3,20,5,1
+strip-A,return,shear,33,0.1,0.2,2,4.3,4.3,1.1,1.1,20,5,1
+strip-B,initial,shear,33,0.1,0.2,1,3,3,1.2,1.2,20,5,1
+strip-B,initial,shear,33,0.1,0.2,2,4.2,4.2,1,1,20,5,1
+strip-B,reference,shear,33,0.1,0.2,1,2.05,2.05,1.75,1.75,20,5,1
+strip-B,reference,shear,33,0.1,0.2,2,3.62,3.62,1.25,1.25,20,5,1
+strip-B,return,shear,33,0.1,0.2,1,3.05,3.15,1.60,1.65,20,5,1
+strip-B,return,shear,33,0.1,0.2,2,4.15,4.25,1.10,1.20,20,5,1

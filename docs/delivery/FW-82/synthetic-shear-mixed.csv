@@ -1,0 +1,4 @@
+specimen,state,mode,temperature_K,strain_fraction,linear_limit,omega_rad_s,storage_min_Pa,storage_max_Pa,loss_min_Pa,loss_max_Pa
+film,dry-film-quarter-cleaved,shear,300,0.001,0.002,10,4745000,4745000,3325000,3325000
+film,dry-film-quarter-cleaved,shear,300,0.001,0.002,20,6680000,6680000,3380000,3380000
+film,dry-film-quarter-cleaved,shear,300,0.001,0.002,50,8885000,8885000,2885000,2885000
