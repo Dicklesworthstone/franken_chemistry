@@ -661,6 +661,7 @@ fn next(question: &CrossingQuestion<'_>, bounds: RationalInterval) -> Result<Str
             "Nobody inspected the parts at {}. An inspection then would settle it.",
             time(horizon)
         ),
+        (FailureEvent::Persistent { .. }, InspectionRule::Discrete) => "When inspection windows overlap, the bounds can count the same failure twice. To calculate a single probability, give each part's history using `law=weighted-inspections` and a `path` line for each history.".to_owned(),
         (_, InspectionRule::Discrete) => "The shares do not say whether the same parts had failed each time. Follow every part through all inspections and give the histories: `law=weighted-inspections` with a `path` line for each. Then the answer is one number.".to_owned(),
         (FailureEvent::Persistent { .. }, InspectionRule::Continuous) => format!(
             "A part can recover between two inspections without anybody seeing it, so these bounds do not use the shares. Watch the parts without a break{alone}."
@@ -777,7 +778,7 @@ pub(crate) fn crossing(args: &[String], sources: &Sources) -> Outcome {
         return Err(Refused::typed(
             UNDECLARED,
             format!(
-                "{file}: `answer=point` asks for one number, and the document only fixes it between {} and {}",
+                "{file}: `answer=point` asks for one number. The calculated bounds put it between {} and {}",
                 shown(bounds.lo()),
                 shown(bounds.hi())
             ),

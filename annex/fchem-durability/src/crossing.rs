@@ -149,7 +149,7 @@ impl FailureSchedule {
             Ok(support.lo())
         } else {
             Err(path_refusal(format!(
-                "the requested point probability is unidentified: event support is [{}, {}]",
+                "the probability bounds [{}, {}] do not give a single value under the declared rule",
                 support.lo(), support.hi(),
             )))
         }

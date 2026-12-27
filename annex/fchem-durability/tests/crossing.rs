@@ -318,3 +318,42 @@ fn the_bounds_hold_the_true_share_of_random_populations() {
     // Both kinds of answer have to occur, or the comparison shows little.
     assert!(open > 2000 && fixed > 2000, "{open} open, {fixed} fixed");
 }
+
+#[test]
+fn overlapping_nonabsorbing_dwell_keeps_conservative_marginal_bounds() {
+    let event = Persistent { dwell_s: q("10") };
+    let horizon = q("30");
+    let marginals = schedule(&["1", "2/5", "1"], false);
+    assert_eq!(
+        marginals.probability(event, Discrete, horizon).unwrap(),
+        band("2/5", "4/5")
+    );
+    let error = marginals
+        .point_probability(event, Discrete, horizon)
+        .unwrap_err();
+    assert_eq!(error.code, RefusalCode::DurabilityPathLawUndeclared);
+    assert!(error.reason.contains("bounds"), "{}", error.reason);
+    assert!(error.reason.contains("[2/5, 4/5]"), "{}", error.reason);
+
+    let mut weighted = marginals;
+    weighted.law = FailureLaw::WeightedInspections(vec![
+        InspectionPath {
+            weight: q("2/5"),
+            failed: vec![true, true, true],
+        },
+        InspectionPath {
+            weight: q("3/5"),
+            failed: vec![true, false, true],
+        },
+    ]);
+    assert_eq!(
+        weighted.probability(event, Discrete, horizon).unwrap(),
+        band("2/5", "2/5")
+    );
+    assert_eq!(
+        weighted
+            .point_probability(event, Discrete, horizon)
+            .unwrap(),
+        q("2/5")
+    );
+}

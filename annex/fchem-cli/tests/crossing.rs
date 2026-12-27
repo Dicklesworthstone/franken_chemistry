@@ -199,6 +199,34 @@ fn the_shipped_document_is_answered_for_every_event() {
     assert_valid(&lines);
 }
 
+#[test]
+fn overlapping_windows_do_not_imply_every_probability_in_the_bounds_is_possible() {
+    // The outside inspections failed on every panel. A week of observed
+    // failure is therefore equivalent to failure at the middle inspection.
+    let text = with(
+        PANELS,
+        &[
+            "event=persistent",
+            "dwell_s=604800",
+            "times_s=0,604800,1209600",
+            "probabilities=1,0.4,1",
+        ],
+    );
+    let band = answered("overlapping windows", &text);
+    assert_eq!(bounds(&band), ["2/5", "4/5"]);
+    assert!(says(&band, "payload.next").contains("overlap"));
+    let refused = ask("overlapping point", &with(&text, &["answer=point"]));
+    assert_eq!((refused.exit, refused.code()), (2, UNDECLARED));
+    assert!(says(&refused, "refusal.what").contains("bounds"));
+    assert!(says(&refused, "refusal.fix").contains("overlap"));
+
+    let paths = with(
+        &text,
+        &["law=weighted-inspections", "-probabilities", "answer=point"],
+    ) + "path=0.4,111\npath=0.6,101\n";
+    assert_eq!(bounds(&answered("overlapping paths", &paths)), ["2/5"; 2]);
+}
+
 /// Bounds are of little use without a way out of them. Take the advice each time and see whether it works.
 #[test]
 fn the_advice_narrows_the_bounds() {
