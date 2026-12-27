@@ -319,8 +319,8 @@ fn bind(card: &Card, bytes: Option<&[u8]>, compiled: &CompiledRecipe) -> Result<
     bind_values(card, compiled)
 }
 
-/// Every PU value the recipe states for the card's slot (OH number, acid number, NCO content: what the balance and the
-/// index are computed from) is the card's own row: the same labelled nominal and the same range,
+/// Each declared OH number, acid number, NCO content or equivalent weight must match the card for its slot.
+/// Compare the labelled nominal and the complete range
 /// `[v·(1 − h), v·(1 + h)]` for the row's stated relative half-width `h`. A value the card does not state, or states
 /// with no uncertainty, is refused, so a stage-2 number is never computed from figures the card does not carry
 /// (§39.11 stage 1: the catalogue cards carry the OH number and NCO %; BD-065.03: r is computed from the cards).
@@ -345,6 +345,12 @@ fn bind_values(card: &Card, compiled: &CompiledRecipe) -> Result<(), String> {
             "nco_content",
             stated
                 .nco_content()
+                .map(|v| (v.input().bounds(), v.input().nominal())),
+        ),
+        (
+            "equivalent_weight",
+            stated
+                .equivalent_weight()
                 .map(|v| (v.input().bounds(), v.input().nominal())),
         ),
     ];

@@ -273,6 +273,11 @@ pub fn budget(
     matrix: &Resolved,
     subject: [u8; 32],
 ) -> Result<Budget, String> {
+    if !(Rational::ZERO..=Rational::ONE).contains(&w) {
+        return Err(format!("w_pcm {w} is outside [0, 1]"));
+    }
+    pcm.card.check_rows()?;
+    matrix.card.check_rows()?;
     let subject = ClaimSubject {
         subject: SubjectRef::Design(CandidateDesignRef::from_full_bytes(subject)),
         checkpoint: None,
@@ -296,6 +301,9 @@ pub fn budget(
         .ok_or_else(|| format!("card `{}`: latent_heat states no value", pcm.card.id))?
         .checked_mul(scale)
         .map_err(|e| e.to_string())?;
+    if dh < Rational::ZERO {
+        return Err(format!("card `{}`: negative latent_heat", pcm.card.id));
+    }
     let j_per_kg = w.checked_mul(dh).map_err(|e| e.to_string())?;
     let mut inputs = vec![w_claim(w, subject)?.as_input(None)];
     inputs.push(row_claim(&pcm.card, &pcm.digest, latent, subject)?.as_input(None));

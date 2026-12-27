@@ -1471,3 +1471,61 @@ fn the_real_anchor_budget_is_no_claim_naming_the_fsri_pack() {
     );
     log.finish();
 }
+
+#[test]
+fn latent_budget_refuses_out_of_range_w_and_malformed_pcm_cards() {
+    fn latent_row(p: &mut Resolved) -> &mut cards::Row {
+        p.card
+            .rows
+            .iter_mut()
+            .find(|x| x.property == "latent_heat")
+            .expect("latent_heat")
+    }
+    let files = journey_files(DIR);
+    let get = |p: &str| files.get(p).map(Vec::as_slice);
+    let known = identity::identify(&get, "known-answer", None)
+        .map_err(|e| not_identified(&e))
+        .expect("identify");
+    let (pcm, matrix) = (
+        role(&known.cards, "pcm_capsule"),
+        role(&known.cards, "matrix"),
+    );
+    let subject = known.compiled.spec.id().content_hash().0;
+    for (w, expected) in [("3/10", "60000"), ("0", "0"), ("1", "200000")] {
+        let b = latent::budget(r(w), pcm, matrix, subject)
+            .unwrap_or_else(|e| panic!("control w={w} refused: {e}"));
+        assert_eq!(b.j_per_kg, r(expected), "w={w}");
+        assert_eq!(b.colour(), "Estimated", "w={w}");
+    }
+    for (label, w) in [("w < 0", "-1/10"), ("w > 1", "11/10")] {
+        assert!(
+            latent::budget(r(w), pcm, matrix, subject).is_err(),
+            "{label}"
+        );
+    }
+    type Edit = fn(&mut Resolved);
+    let cases: [(&str, Edit); 4] = [
+        ("duplicate latent_heat row", |p| {
+            let mut dup = p.card.row("latent_heat").expect("latent_heat").clone();
+            dup.value = Some(r("150"));
+            p.card.rows.push(dup);
+        }),
+        ("negative rel_half_width", |p| {
+            latent_row(p).uncertainty = cards::Uncertainty::Stated(r("-1/20"));
+        }),
+        ("inverted window_c", |p| {
+            p.card.window_c = Some((r("40"), r("20")))
+        }),
+        ("negative latent_heat value", |p| {
+            latent_row(p).value = Some(r("-200"))
+        }),
+    ];
+    for (label, edit) in cases {
+        let mut bad = pcm.clone();
+        edit(&mut bad);
+        assert!(
+            latent::budget(r("3/10"), &bad, matrix, subject).is_err(),
+            "{label}"
+        );
+    }
+}

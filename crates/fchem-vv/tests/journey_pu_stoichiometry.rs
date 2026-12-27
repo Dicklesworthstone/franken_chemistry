@@ -511,6 +511,7 @@ fn stage_one_refuses_a_recipe_value_that_is_not_the_cards() {
     let text = |p: &str| String::from_utf8(files[p].clone()).expect("utf-8");
     let nco_row = "[[row]]\nproperty = \"nco_content\"\nvalue = \"109/5\"\nunit = \"%\"\nuncertainty = \"stated\"\n\
                    rel_half_width = \"3/218\"\n\n";
+    let duplicate_nco_row = format!("{nco_row}{nco_row}");
     for (case, card, from, to, slot, property, status) in [
         (
             "diol OH moved",
@@ -544,6 +545,51 @@ fn stage_one_refuses_a_recipe_value_that_is_not_the_cards() {
             TRIMER,
             nco_row,
             "",
+            "hdi_trimer",
+            "nco_content",
+            None,
+        ),
+        (
+            "diol OH unit changed to K",
+            DIOL,
+            "unit = \"mg KOH/g\"",
+            "unit = \"K\"",
+            "polyester_diol",
+            "oh_number",
+            None,
+        ),
+        (
+            "trimer NCO unit changed to fraction",
+            TRIMER,
+            "unit = \"%\"",
+            "unit = \"fraction\"",
+            "hdi_trimer",
+            "nco_content",
+            None,
+        ),
+        (
+            "trimer equivalent weight unit changed to g",
+            TRIMER,
+            "unit = \"g/eq\"",
+            "unit = \"g\"",
+            "hdi_trimer",
+            "equivalent_weight",
+            None,
+        ),
+        (
+            "diol OH negative half-width",
+            DIOL,
+            "rel_half_width = \"1/28\"",
+            "rel_half_width = \"-1/28\"",
+            "polyester_diol",
+            "oh_number",
+            None,
+        ),
+        (
+            "trimer duplicated NCO property",
+            TRIMER,
+            nco_row,
+            duplicate_nco_row.as_str(),
             "hdi_trimer",
             "nco_content",
             None,

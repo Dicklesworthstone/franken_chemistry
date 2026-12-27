@@ -13,7 +13,7 @@
 //! §38.8), or that a corpus pack's values are right: the pack must hold every property the card lists and exactly its
 //! number of `unstated` rows (BD-027.12), but the values are not read, and a corpus card declared `stated` is refused.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use fchem_formulation::Rational;
@@ -97,6 +97,52 @@ impl Card {
             n if n == self.rows.len() => "stated",
             _ => "mixed",
         }
+    }
+
+    /// Fixture rows are keyed by property. Check the units before values are
+    /// compared with a recipe or included in a numerical claim.
+    pub(super) fn check_rows(&self) -> Result<(), String> {
+        let at = format!("slot `{}` card `{}`", self.slot, self.id);
+        if self.window_c.is_some_and(|(lo, hi)| lo > hi) {
+            return Err(format!("{at}: inverted window_c"));
+        }
+        let mut seen = BTreeSet::new();
+        for row in &self.rows {
+            let property = row.property.as_str();
+            if property.is_empty() || property.trim() != property || !seen.insert(property) {
+                return Err(format!(
+                    "{at}: empty, padded or duplicate property `{property}`"
+                ));
+            }
+            if matches!(row.uncertainty, Uncertainty::Stated(h) if h < Rational::ZERO) {
+                return Err(format!("{at}: {property} has negative rel_half_width"));
+            }
+            // Unread corpus rows carry no value or unit and yield no claim.
+            if matches!(self.source, Source::Corpus(_))
+                && row.value.is_none()
+                && row.uncertainty == Uncertainty::Unstated
+            {
+                continue;
+            }
+            let expected: &[&str] = match property {
+                "oh_number" | "acid_number" => &["mg KOH/g"],
+                "nco_content" => &["%", "mass %"],
+                "equivalent_weight" => &["g/eq"],
+                "latent_heat" => &["J/kg", "kJ/kg"],
+                "specific_heat_capacity" => &["J/(kg*K)", "kJ/(kg*K)"],
+                "thermal_conductivity" => &["W/(m*K)"],
+                "density" => &["kg/m3"],
+                _ => continue,
+            };
+            if !expected.contains(&row.unit.as_str()) {
+                return Err(format!(
+                    "{at}: {property} unit `{}` must be {}",
+                    row.unit,
+                    expected.join(" or ")
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// The row for `property`.
@@ -421,6 +467,7 @@ fn card<'a>(
         rights_source,
         id,
     };
+    card.check_rows()?;
     if card.derived_status() != card.uncertainty_status {
         return Err(format!(
             "{file} `{}`: listed `{}` but its rows are `{}`",
