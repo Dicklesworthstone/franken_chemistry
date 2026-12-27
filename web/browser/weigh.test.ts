@@ -77,6 +77,13 @@ test("weigh clears stale green output while loading a restored reading and style
     expect(okBorder).toContain("110, 231, 183");
     expect(okBorder).not.toBe(loadingBorder);
     expect(okBorder).not.toBe(jointBorder);
+    await input.focus();
+    await input.evaluate((el: HTMLInputElement) => { el.value = "61"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await input.evaluate(el => document.activeElement === el)).toBe(true);
+    expect(await weigh.getAttribute("data-outcome")).toBe("joint");
+    expect(await weigh.locator("[data-water-line]").innerText()).toBe("0.061");
+    expect(await weigh.locator('[data-range="water"] output').innerText()).toBe("0.061 g");
   } finally {
     release.resolve();
     await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -103,11 +110,22 @@ test("weigh clears the static verdict on failure and uses the restored reading o
     const out = weigh.locator("[data-out]");
     await weigh.scrollIntoViewIfNeeded();
     await weigh.locator('[data-out][aria-busy="true"]').waitFor({ timeout: 20_000 });
+    const input = weigh.locator('[data-range="water"] input');
+    // Restoring the unchanged record may keep the server's verdict while loading.
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await input.inputValue()).toBe("60");
+    expect(await weigh.locator("[data-water-line]").innerText()).toBe("0.06");
+    expect(await out.innerText()).toContain("Consistent");
+    await input.evaluate((el: HTMLInputElement) => { el.value = "61"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await weigh.getAttribute("data-outcome")).toBe("loading");
+    expect(await weigh.locator("[data-water-line]").innerText()).toBe("0.061");
+    expect(await out.innerText()).toContain("Loading");
+    expect(await out.innerText()).not.toContain("Consistent");
     fail.resolve();
     await page.locator('#fig-weigh[data-outcome="refused"]').waitFor({ timeout: 20_000 });
     expect(await weigh.getAttribute("data-ready")).toBeNull();
     expect(await out.getAttribute("aria-busy")).toBeNull();
-    const input = weigh.locator('[data-range="water"] input');
     expect(await input.isDisabled()).toBe(true);
     expect(await out.innerText()).toContain("could not load");
     expect(await out.innerText()).not.toContain("Consistent");
@@ -115,7 +133,11 @@ test("weigh clears the static verdict on failure and uses the restored reading o
     expect(refusedBorder).toContain("255, 143, 112");
     expect(refusedBorder).not.toContain("110, 231, 183");
 
-    // Even a late input event on the disabled control must leave the retry button usable.
+    // A restore in the failed state and a late input event must preserve retry.
+    await input.evaluate((el: HTMLInputElement) => { el.value = "60"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await weigh.locator("[data-water-line]").innerText()).toBe("0.06");
+    expect(await weigh.getAttribute("data-outcome")).toBe("refused");
     await input.evaluate((el: HTMLInputElement) => {
       el.value = "61";
       el.dispatchEvent(new Event("input", { bubbles: true }));

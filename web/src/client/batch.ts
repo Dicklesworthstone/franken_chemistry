@@ -291,6 +291,9 @@ async function start() {
   });
   documents.disabled = examples.disabled = false;
   select("example");
+  window.addEventListener("pageshow", () => {
+    if (!documents.disabled) syncInputs();
+  });
 }
 
 start().catch(e => reset(`FCHEM-IO-BRIDGE · ${message(e)} Generate a fresh page from the reviewed module.`));

@@ -46,6 +46,17 @@ export default async function hero(root: HTMLElement) {
   state.dry = dry.on;
   if (Number.isFinite(water.value)) state.water = water.value;
   if (Number.isFinite(index.value)) state.index = index.value;
+  const waterInput = $<HTMLInputElement>(root, '[data-range="water"] input');
+  const indexInput = $<HTMLInputElement>(root, '[data-range="index"] input');
+  function syncSliders() {
+    const w = waterInput.valueAsNumber, i = indexInput.valueAsNumber;
+    if (w === state.water && i === state.index) return false;
+    water.set(w);
+    index.set(i);
+    state.water = w;
+    state.index = i;
+    return true;
+  }
 
   const stage = $(root, ".hero-stage");
   const canvas = $<HTMLCanvasElement>(stage, "canvas");
@@ -108,9 +119,13 @@ export default async function hero(root: HTMLElement) {
   }
 
   recompute = () => pending(!!notice.querySelector("[data-retry]"));
+  window.addEventListener("pageshow", () => {
+    if (syncSliders()) recompute?.();
+  });
   const ready = loadEngineWithRetry({
     onLoading(retrying) {
       out.setAttribute("aria-busy", "true");
+      syncSliders();
       if (retrying || state.iso !== "tdi" || state.dry || state.water !== FOAM.water || state.index !== FOAM.index) {
         pending();
       }
@@ -143,11 +158,7 @@ export default async function hero(root: HTMLElement) {
   notice.remove();
   out.removeAttribute("aria-busy");
   for (const el of controls) el.disabled = false;
-  // Session history can restore a slider silently while the download is pending.
-  water.set(Number($<HTMLInputElement>(root, '[data-range="water"] input').value));
-  index.set(Number($<HTMLInputElement>(root, '[data-range="index"] input').value));
-  state.water = water.value;
-  state.index = index.value;
+  syncSliders();
   if (restoreFocus && (!document.activeElement || document.activeElement === document.body)) {
     $(root, '[data-seg="iso"] [aria-pressed="true"]').focus({ preventScroll: true });
   }
@@ -218,11 +229,9 @@ export default async function hero(root: HTMLElement) {
     view?.poke();
   }
   recompute = compute;
-
-  if (!gl) {
-    compute();
-    return;
-  }
+  // The calculator is usable even while the scene's shaders are compiling.
+  compute();
+  if (!gl) return;
   const scene = gl;
   scene.onDrag(() => view?.poke());
   const at: Pins = {};
@@ -293,6 +302,7 @@ export default async function hero(root: HTMLElement) {
     if (reduced && !scene.settled()) drawing.poke();
   });
   view = drawing;
-  compute();
+  if (syncSliders()) compute();
+  else drawing.poke();
   stage.dataset.live = "";
 }

@@ -51,6 +51,7 @@ function wire(root: HTMLElement) {
     return pending;
   };
   const fail = (error: unknown) => {
+    if (input.value !== markedText) invalidate();
     console.error("The engine console did not start", error);
     if (root.querySelector(".noscript")) return;
     const note = document.createElement("p");
@@ -61,15 +62,21 @@ function wire(root: HTMLElement) {
 
   let timer: ReturnType<typeof setTimeout> | undefined;
   let seq = 0;
+  let markedText = input.defaultValue;
+  let started = false;
   /** Answers whatever the box holds when the engine is ready. */
   const run = () => {
+    if (input.value !== markedText) invalidate();
+    started = true;
     clearTimeout(timer);
     timer = undefined;
     const id = ++seq;
     const text = input.value;
     load().then(
       (answer) => {
-        if (id === seq && input.value === text) answer(text);
+        if (id !== seq) return;
+        if (input.value !== text) invalidate();
+        answer(input.value);
       },
       (error) => {
         if (id === seq) fail(error);
@@ -78,6 +85,7 @@ function wire(root: HTMLElement) {
   };
   /** What the text reads as, and which example it is: no engine needed. */
   const mark = () => {
+    markedText = input.value;
     hint.innerHTML = hintHtml(detect(input.value));
     const text = input.value.trim();
     for (const b of chips) b.setAttribute("aria-pressed", String(b.dataset.input === text));
@@ -93,8 +101,14 @@ function wire(root: HTMLElement) {
     say.textContent = time.textContent = raw.textContent = "";
     rawBox.hidden = true;
   };
-  if (input.value !== input.defaultValue) invalidate();
-  const initialSeq = seq;
+  if (input.value !== markedText) invalidate();
+  window.addEventListener("pageshow", () => {
+    // A history restore can replace the box without dispatching input.
+    // Preserve lazy loading and leave a failed download for explicit retry.
+    if (input.value === markedText) return;
+    invalidate();
+    if (ready) run();
+  });
   input.addEventListener("input", () => {
     invalidate();
     // A pause in typing, not every keystroke, makes a call, so the polite announcement is not restarted per letter.
@@ -118,7 +132,7 @@ function wire(root: HTMLElement) {
     (entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       near.disconnect();
-      if (seq === initialSeq) run();
+      if (!started && timer === undefined && !root.querySelector(".noscript")) run();
     },
     { rootMargin: "300px 0px" },
   );

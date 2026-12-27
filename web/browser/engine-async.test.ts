@@ -126,6 +126,47 @@ test("foam clears its dose on a failed download and recovers on keyboard retry",
     expect(await hero.locator(".receipts [data-iv]").count()).toBeGreaterThan(0);
     expect(await polyol.locator("b").textContent()).toBe("100 g");
     expect(await polyol.locator("em").textContent()).toBe("Input");
+
+    // Post-ready pageshow: unchanged restore preserves focus and volatile buttons; silent slider restore recomputes.
+    const mdi = hero.getByRole("button", { name: "Polymeric MDI" });
+    const dry = hero.getByRole("button", { name: "Leave the water out" });
+    const index = hero.locator('[data-range="index"] input');
+    const dose = hero.locator('[data-n="iso"]');
+    await dry.focus();
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await dry.evaluate((el) => document.activeElement === el)).toBe(true);
+    expect(await mdi.getAttribute("aria-pressed")).toBe("true");
+    expect(await dry.getAttribute("aria-pressed")).toBe("false");
+    expect(await dose.textContent()).toBe("18.9–20.5");
+
+    await water.evaluate((el: HTMLInputElement) => { el.value = "3.5"; });
+    await index.evaluate((el: HTMLInputElement) => { el.value = "105"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await hero.locator('[data-range="water"] output').textContent()).toBe("3.5 g");
+    expect(await hero.locator('[data-range="index"] output').textContent()).toBe("105");
+    expect(await hero.locator('[data-pin="water"] b').textContent()).toBe("3.5 g");
+    expect(await mdi.getAttribute("aria-pressed")).toBe("true");
+    expect(await dry.evaluate((el) => document.activeElement === el)).toBe(true);
+    const restoredDose = await dose.textContent();
+    const restoredIv = await dose.getAttribute("data-iv");
+    expect(restoredDose).not.toBe("18.9–20.5");
+    expect(restoredIv).toBeTruthy();
+
+    // Matches handler-driven input events for the same controls, and silent restore back matches the known reading.
+    await water.evaluate((el) => el.dispatchEvent(new Event("input", { bubbles: true })));
+    await index.evaluate((el) => el.dispatchEvent(new Event("input", { bubbles: true })));
+    expect(await dose.textContent()).toBe(restoredDose);
+    expect(await dose.getAttribute("data-iv")).toBe(restoredIv);
+
+    await water.evaluate((el: HTMLInputElement) => { el.value = "0.5"; });
+    await index.evaluate((el: HTMLInputElement) => { el.value = "95"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await hero.locator('[data-range="water"] output').textContent()).toBe("0.5 g");
+    expect(await hero.locator('[data-range="index"] output').textContent()).toBe("95");
+    expect(await dose.textContent()).toBe("18.9–20.5");
+    expect(await dose.getAttribute("data-iv")).toBe(
+      "61225785839/3234341040 128204287216/6266535765",
+    );
   } finally {
     fail.resolve();
     release.resolve();
@@ -152,6 +193,19 @@ test("GPC keeps button clicks and slider moves made while the real WASM request 
 
     const gpc = page.locator("#fig-gpc");
     await gpc.locator('[data-range="peak"] input[aria-valuetext]').waitFor({ timeout: 20_000 });
+    expect(await gpc.getAttribute("data-ready")).toBeNull();
+
+    // Restoring a form may change input.value without dispatching input.
+    // An unchanged restore keeps the published result. A changed one
+    // must not pair a new slider label with the old molar masses.
+    const readings = gpc.locator("[data-out] .gpc-read");
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await readings.count()).toBeGreaterThan(0);
+    await gpc.locator('[data-range="peak"] input').evaluate((el: HTMLInputElement) => { el.value = "4.9"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await readings.count()).toBe(0);
+    expect(await gpc.locator("[data-out]").textContent()).toContain("Loading the molar-mass calculator");
+    expect(await gpc.locator('[data-range="peak"] output').textContent()).toBe("79,433 g/mol");
     expect(await gpc.getAttribute("data-ready")).toBeNull();
 
     const weight = gpc.getByRole("button", { name: "Weight fractions" });
@@ -216,6 +270,14 @@ test("console recovers from HTTP 503 and renders only the latest submitted input
     await section.locator(".noscript").waitFor({ timeout: 20_000 });
     expect(await section.getAttribute("data-ready")).toBeNull();
 
+    // Silent form restoration during initial failure clears stale SSR card, raw JSON and chip selection.
+    await input.evaluate((el: HTMLInputElement) => { el.value = "N2O"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await section.locator("[data-card]").textContent()).toBe("");
+    expect(await raw.textContent()).toBe("");
+    expect(await section.locator('button[data-input][aria-pressed="true"]').count()).toBe(0);
+    expect(await section.locator(".noscript").count()).toBe(1);
+
     // Record every real DOM render written into [data-card] once recovery begins.
     await section.locator("[data-card]").evaluate((card) => {
       const state = { renders: 0 };
@@ -258,6 +320,20 @@ test("console recovers from HTTP 503 and renders only the latest submitted input
       () => (window as unknown as { __consoleCardState?: { renders: number } }).__consoleCardState?.renders ?? -1,
     );
     expect(afterRelease).toBe(1);
+
+    // Post-ready pageshow: unchanged restore keeps CO2; changed restore clears CO2 without another WASM fetch.
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(deferredRequests).toBe(1);
+    expect(await section.locator("[data-say]").textContent()).toBe("CO2: molar mass 44.0076–44.0112 g/mol.");
+    expect(await raw.textContent()).toContain('"canonical":"CO2"');
+
+    await input.evaluate((el: HTMLInputElement) => { el.value = "N2O"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(deferredRequests).toBe(1);
+    expect(await section.locator("[data-say]").textContent()).not.toContain("CO2");
+    expect(await raw.textContent()).not.toContain('"canonical":"CO2"');
+    expect(await section.locator("[data-card]").textContent()).not.toContain("CO2");
+    expect(await section.locator('button[data-input][aria-pressed="true"]').count()).toBe(0);
   } finally {
     release.resolve();
     await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -334,6 +410,19 @@ test("balancer recovers from HTTP 503 on explicit keyboard retry without losing 
     expect(await lhs.inputValue()).toBe("2 H2 + O2");
     expect(await rhs.inputValue()).toBe("2 H2O");
 
+    // Silent lhs restoration during error must keep the retry button and its focus intact.
+    await lhs.evaluate((el: HTMLInputElement) => { el.value = "H2 + O2"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await retry.count()).toBe(1);
+    expect(await retry.evaluate((el) => document.activeElement === el)).toBe(true);
+    expect(await bal.getAttribute("data-state")).toBe("error");
+    expect(await lhs.inputValue()).toBe("H2 + O2");
+    await lhs.evaluate((el: HTMLInputElement) => { el.value = "2 H2 + O2"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await retry.count()).toBe(1);
+    expect(await retry.evaluate((el) => document.activeElement === el)).toBe(true);
+    expect(await lhs.inputValue()).toBe("2 H2 + O2");
+
     phase = "defer";
     await retry.focus();
     await page.keyboard.press("Enter");
@@ -362,6 +451,27 @@ test("balancer recovers from HTTP 503 on explicit keyboard retry without losing 
     await bal.locator(".bal-cert").waitFor({ timeout: 10_000 });
     expect(await bal.locator("[data-raw]").textContent()).toContain("fchem.conservation.v1");
     expect(await bal.locator(".ledger b").allTextContents()).toEqual(["4", "4", "2", "2"]);
+
+    // Post-ready pageshow: unchanged restore preserves the certificate and pressed preset; changed restore prompts submit.
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await bal.locator(".bal-cert").count()).toBe(1);
+    expect(await bal.locator("[data-raw]").textContent()).toContain("fchem.conservation.v1");
+    expect(await bal.locator(".ledger b").allTextContents()).toEqual(["4", "4", "2", "2"]);
+
+    const preset = bal.locator("[data-reaction]").first();
+    await preset.click();
+    expect(await preset.getAttribute("aria-pressed")).toBe("true");
+    expect(await bal.locator(".bal-cert").count()).toBe(1);
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await preset.getAttribute("aria-pressed")).toBe("true");
+    expect(await bal.locator(".bal-cert").count()).toBe(1);
+
+    await lhs.evaluate((el: HTMLInputElement) => { el.value = `${el.value} + N2`; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await bal.locator(".bal-cert").count()).toBe(0);
+    expect(await bal.locator("[data-raw]").textContent()).toBe("");
+    expect(await bal.locator('[data-reaction][aria-pressed="true"]').count()).toBe(0);
+    expect(await out.textContent()).toContain("Submit the edited reaction");
   } finally {
     release.resolve();
     await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -414,8 +524,21 @@ test("admit recovers from HTTP 503 on explicit keyboard retry without duplicate 
     expect(await input.inputValue()).toBe("H2O");
     expect(retryRequests).toBe(0);
 
-    phase = "defer";
+    // Silent input restoration during error must keep the retry button focused without extra requests.
     await retry.focus();
+    await input.evaluate((el: HTMLInputElement) => { el.value = "CO2"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await retry.count()).toBe(1);
+    expect(await retry.evaluate((el) => document.activeElement === el)).toBe(true);
+    expect(await ag.getAttribute("data-state")).toBe("error");
+    expect(retryRequests).toBe(0);
+    await input.evaluate((el: HTMLInputElement) => { el.value = "H2O"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await retry.count()).toBe(1);
+    expect(await retry.evaluate((el) => document.activeElement === el)).toBe(true);
+    expect(retryRequests).toBe(0);
+
+    phase = "defer";
     await page.keyboard.press("Enter");
     await page.locator('#fig-admit[data-state="loading"]').waitFor({ timeout: 20_000 });
     await requested.promise;
@@ -443,6 +566,28 @@ test("admit recovers from HTTP 503 on explicit keyboard retry without duplicate 
     await ag.locator(".refusal-card .rc", { hasText: "FCHEM-CLM-VERIFIER-DENY" }).waitFor({ timeout: 10_000 });
     expect(await ag.getAttribute("data-state")).toBe("denied");
     expect(await out.locator(".mol-id").count()).toBe(0);
+
+    // Post-ready pageshow: unchanged restore preserves last verdict and pressed chip; changed restore clears them.
+    const chip = ag.locator("[data-formula]").first();
+    await chip.click();
+    expect(await chip.getAttribute("aria-pressed")).toBe("true");
+    expect(await ag.getAttribute("data-state")).toBe("denied");
+    expect(await out.locator(".refusal-card").count()).toBe(1);
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await ag.getAttribute("data-state")).toBe("denied");
+    expect(await ag.getAttribute("data-denied")).toBe("");
+    expect(await out.locator(".refusal-card").count()).toBe(1);
+    expect(await chip.getAttribute("aria-pressed")).toBe("true");
+    expect(retryRequests).toBe(1);
+
+    await input.evaluate((el: HTMLInputElement) => { el.value = el.value === "CO2" ? "N2O" : "CO2"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await ag.getAttribute("data-state")).toBe("pending");
+    expect(await ag.getAttribute("data-denied")).toBeNull();
+    expect(await out.textContent()).toBe("Recompute to check this formula.");
+    expect(await out.locator(".refusal-card").count()).toBe(0);
+    expect(await ag.locator('[data-formula][aria-pressed="true"]').count()).toBe(0);
+    expect(retryRequests).toBe(1);
   } finally {
     release.resolve();
     await page.unrouteAll({ behavior: "ignoreErrors" });
@@ -496,10 +641,29 @@ test("molecules intercepts pre-load submit, keeps preset edits across 503s and r
     await retry.press("Enter");
     await card.locator("[data-retry]:not([data-old])").waitFor({ timeout: 20_000 });
     expect(await retry.evaluate((el) => document.activeElement === el)).toBe(true);
+    await input.evaluate((el: HTMLInputElement) => { el.value = "CC"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await retry.count()).toBe(1);
+    expect(await retry.evaluate((el) => document.activeElement === el)).toBe(true);
+    expect(await mol.getAttribute("data-state")).toBe("error");
+    expect(retryRequests).toBe(0);
+    await input.evaluate((el: HTMLInputElement, value: string) => { el.value = value; }, chosen);
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await retry.count()).toBe(1);
+    expect(await retry.evaluate((el) => document.activeElement === el)).toBe(true);
     phase = "defer";
     await page.keyboard.press("Enter");
     await page.locator('#fig-molecules[data-state="loading"]').waitFor({ timeout: 20_000 });
-    await retryReq.promise; releaseRetry.resolve();
+    await retryReq.promise;
+    expect(await input.isDisabled()).toBe(true);
+    for (const value of ["CC", chosen]) {
+      await input.evaluate((el: HTMLInputElement, text: string) => { el.value = text; }, value);
+      await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+      expect(await card.getAttribute("aria-busy")).toBe("true");
+      expect(await card.textContent()).toBe("Loading the molecule reader…");
+      expect(await caffeine.getAttribute("aria-pressed")).toBe(String(value === chosen));
+    }
+    releaseRetry.resolve();
     await page.locator("#fig-molecules[data-ready]").waitFor({ timeout: 20_000 });
     expect(retryRequests).toBe(1);
     expect(await mol.locator(".noscript").count()).toBe(0);
@@ -508,6 +672,21 @@ test("molecules intercepts pre-load submit, keeps preset edits across 503s and r
     expect(await caffeine.getAttribute("aria-pressed")).toBe("true");
     expect(await card.locator(".mol-formula").textContent()).toBe("C8H10N4O2");
     expect(await mol.locator(".spell").isVisible()).toBe(true);
+    const beforePageshow = requests.length;
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await caffeine.getAttribute("aria-pressed")).toBe("true");
+    expect(await card.locator(".mol-formula").textContent()).toBe("C8H10N4O2");
+    expect(await mol.locator(".spell").isVisible()).toBe(true);
+    expect(requests.length).toBe(beforePageshow);
+
+    await input.evaluate((el: HTMLInputElement) => { el.value = "CC"; });
+    await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+    expect(await card.textContent()).toBe("Read the edited SMILES to see its identity.");
+    expect(await card.locator(".mol-formula").count()).toBe(0);
+    expect(await mol.locator(".spell").isVisible()).toBe(false);
+    expect(await mol.locator('[data-mol][aria-pressed="true"]').count()).toBe(0);
+    expect(requests.length).toBe(beforePageshow);
+    expect(retryRequests).toBe(1);
     const origin = new URL(page.url()).origin;
     expect(requests.some((r) => /\/assets\/engine-.*\.wasm$/.test(new URL(r.url).pathname))).toBe(true);
     for (const r of requests) {

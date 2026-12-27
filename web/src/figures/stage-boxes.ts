@@ -29,20 +29,25 @@ export default async function stageBoxes(root: HTMLElement) {
     shown.textContent = String(v);
   };
   set();
-  input.addEventListener("input", () => {
-    root.setAttribute("data-used", "");
-    set();
+  const showOdds = () => {
     live?.scene.odds(odds);
     if (reduced) live?.scene.jump();
     live?.view.poke();
+  };
+  const change = () => {
+    root.setAttribute("data-used", "");
+    set();
+    showOdds();
+  };
+  input.addEventListener("input", change);
+  window.addEventListener("pageshow", () => {
+    if (input.value !== shown.textContent) change();
   });
   let since = 1;
   live = await start(
     root,
     (canvas, small, onUse, poke) => {
       const scene = boxScene(canvas, small, boxes, onUse, poke);
-      scene.odds(odds);
-      if (reduced) scene.jump();
       return { ...scene, labels: () => Object.fromEntries(scene.labels().map((p, i) => [String(i), p])) };
     },
     (scene, dt) => {
@@ -60,5 +65,6 @@ export default async function stageBoxes(root: HTMLElement) {
       return moving;
     },
   );
-  live?.scene.odds(odds);
+  // A user can change the activity while the renderer is compiling.
+  showOdds();
 }

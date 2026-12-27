@@ -18,12 +18,33 @@ export default async function admit(root: HTMLElement) {
   const options = $$<HTMLButtonElement>(root, "[data-submit]");
   let submit = options.find((b) => b.getAttribute("aria-pressed") === "true")?.dataset.submit ?? "honest";
 
+  let shownFormula = input.defaultValue;
+  function invalidate() {
+    // Only the submitted formula can carry its receipt. A restored value
+    // can arrive while the input is disabled and no input event fires.
+    shownFormula = input.value;
+    for (const c of chips) c.setAttribute("aria-pressed", "false");
+    out.classList.remove("stamp");
+    root.removeAttribute("data-denied");
+    if (root.dataset.state === "error" && out.querySelector("[data-retry]")) return;
+    if (root.dataset.state === "loading") {
+      out.textContent = "Loading the admission calculator…";
+      return;
+    }
+    out.textContent = "Recompute to check this formula.";
+    root.dataset.state = "pending";
+  }
+  input.addEventListener("input", invalidate);
+  window.addEventListener("pageshow", () => {
+    if (input.value !== shownFormula) invalidate();
+  });
+
   const { engine: e, restoreFocus } = await loadEngineWithRetry({
     onLoading(retrying) {
       root.dataset.state = "loading";
       root.removeAttribute("data-denied");
       out.setAttribute("aria-busy", "true");
-      if (retrying || input.value !== input.defaultValue) out.textContent = "Loading the admission calculator…";
+      if (retrying || input.value !== input.defaultValue) invalidate();
     },
     onError() {
       root.dataset.state = "error";
@@ -36,6 +57,7 @@ export default async function admit(root: HTMLElement) {
 
   function run() {
     const formula = input.value;
+    shownFormula = formula;
     try {
       const a = e.admit(admitText(formula, submit));
       const admitted =
@@ -62,14 +84,6 @@ export default async function admit(root: HTMLElement) {
     for (const c of chips) c.setAttribute("aria-pressed", String(c.dataset.formula === formula));
     for (const b of options) b.setAttribute("aria-pressed", String(b.dataset.submit === submit));
   }
-  input.addEventListener("input", () => {
-    // A receipt belongs only to the formula that was submitted.
-    out.textContent = "Recompute to check this formula.";
-    root.removeAttribute("data-denied");
-    root.dataset.state = "pending";
-    out.classList.remove("stamp");
-    for (const c of chips) c.setAttribute("aria-pressed", "false");
-  });
   for (const c of chips)
     c.addEventListener("click", () => {
       input.value = c.dataset.formula!;

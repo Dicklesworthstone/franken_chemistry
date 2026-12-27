@@ -25,24 +25,33 @@ export async function start<S extends Scene>(
   let scene: S;
   try {
     scene = make(canvas, matchMedia("(max-width: 699px)").matches, () => root.setAttribute("data-used", ""), poke);
+    // WebGL can also fail while preparing the shaders. The controls and
+    // numerical results are already live and do not need a renderer.
+    await pause();
+    await scene.studio.renderer.compileAsync(scene.studio.scene, scene.studio.camera);
   } catch (error) {
     console.warn("This scene needs WebGL", error);
     root.setAttribute("data-flat", "");
     return;
   }
   await pause();
-  await scene.studio.renderer.compileAsync(scene.studio.scene, scene.studio.camera);
-  await pause();
   // A label sits centred on its point, or to the right of it with `data-beside`, and never runs off the picture.
   const labels = $$(root, "[data-label]").map((el) => ({ el, name: el.dataset.label!, beside: "beside" in el.dataset, from: 0, to: 0 }));
-  fit(canvas, (w, h, ratio) => {
-    scene.size(w, h, ratio);
+  const measureLabels = (w: number) => {
     for (const l of labels) {
       const own = l.el.offsetWidth + 8;
       l.from = l.beside ? 0 : own / 2;
       l.to = Math.max(l.from, w - (l.beside ? own + 12 : own / 2));
     }
     poke();
+  };
+  // Counts and phase names arrive after the first draw. Their width can
+  // change again when a font loads, even if the canvas stays the same size.
+  const resizeLabels = new ResizeObserver(() => measureLabels(canvas.clientWidth));
+  for (const { el } of labels) resizeLabels.observe(el);
+  fit(canvas, (w, h, ratio) => {
+    scene.size(w, h, ratio);
+    measureLabels(w);
   });
   view = loop(canvas, (dt) => {
     const moving = draw(scene, dt);
@@ -63,6 +72,7 @@ export function track(root: HTMLElement, onMove: (v: number) => void) {
   const button = $<HTMLButtonElement>(root, ".play");
   const input = $<HTMLInputElement>(root, ".scrub input");
   let playing = !reduced;
+  let shown = Number(input.defaultValue);
   const show = () => {
     button.dataset.on = String(playing);
     button.setAttribute("aria-label", playing ? "Pause" : "Play");
@@ -72,19 +82,29 @@ export function track(root: HTMLElement, onMove: (v: number) => void) {
     show();
     onMove(input.valueAsNumber);
   });
-  input.addEventListener("input", () => {
+  const seek = () => {
     playing = false;
     show();
     onMove(input.valueAsNumber);
-  });
+  };
+  input.addEventListener("input", seek);
+  // History traversal may restore a range without sending an input event.
+  // A seek pauses playback, but an unchanged pageshow must not pause it.
+  const restore = () => {
+    if (input.valueAsNumber !== shown) seek();
+  };
+  window.addEventListener("pageshow", restore);
   show();
   return {
+    restore,
     get playing() {
       return playing;
     },
     input,
     set(v: number, text: string) {
       input.value = String(v);
+      // Range controls round the animation's fractional positions to a step.
+      shown = input.valueAsNumber;
       input.setAttribute("aria-valuetext", text);
     },
   };

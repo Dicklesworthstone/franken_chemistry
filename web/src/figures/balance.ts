@@ -22,21 +22,44 @@ export default async function balance(root: HTMLElement) {
   const raw = $(root, "[data-raw]");
   const presets = $$<HTMLButtonElement>(root, "[data-reaction]");
   const edited = () => lhs.value !== lhs.defaultValue || rhs.value !== rhs.defaultValue;
+  let shownLeft = lhs.defaultValue;
+  let shownRight = rhs.defaultValue;
+  let cleared = false;
+  function rememberInputs() {
+    shownLeft = lhs.value;
+    shownRight = rhs.value;
+  }
+  // Browsers can restore disabled inputs while the module is loading.
+  // Keep the retry button (and its focus) if the download already failed.
+  function invalidate() {
+    rememberInputs();
+    cleared = true;
+    const terms = reactionTerms(split(lhs.value), split(rhs.value));
+    action.textContent = terms.coefficients || (terms.note && !terms.charge) ? "Check" : "Balance";
+    out.classList.remove("refused");
+    raw.textContent = "";
+    for (const b of presets) b.setAttribute("aria-pressed", "false");
+    if (root.dataset.state !== "error") {
+      out.textContent = root.dataset.state === "loading"
+        ? "Loading the reaction balancer…"
+        : "Submit the edited reaction to solve or check its coefficients.";
+    }
+  }
+  form.addEventListener("input", invalidate);
+  window.addEventListener("pageshow", () => {
+    if (lhs.value !== shownLeft || rhs.value !== shownRight) invalidate();
+  });
 
   const { engine: e, recovered, restoreFocus } = await loadEngineWithRetry({
     onLoading(retrying) {
       root.dataset.state = "loading";
       out.setAttribute("aria-busy", "true");
-      if (retrying || edited()) {
-        out.textContent = "Loading the reaction balancer…";
-        raw.textContent = "";
-      }
+      if (retrying || edited()) invalidate();
     },
     onError() {
       root.dataset.state = "error";
       out.removeAttribute("aria-busy");
-      out.classList.remove("refused");
-      raw.textContent = "";
+      invalidate();
       return renderLoadError(out, "The reaction balancer could not load. Check your connection and try again.");
     },
   });
@@ -44,6 +67,7 @@ export default async function balance(root: HTMLElement) {
   delete root.dataset.state;
 
   function run(reactants: string[], products: string[], pressed?: number) {
+    rememberInputs();
     const terms = reactionTerms(reactants, products);
     if (terms.note) {
       invalidate();
@@ -69,17 +93,8 @@ export default async function balance(root: HTMLElement) {
       run(p.reactants, p.products, i);
     }),
   );
-  function invalidate() {
-    const terms = reactionTerms(split(lhs.value), split(rhs.value));
-    action.textContent = terms.coefficients || (terms.note && !terms.charge) ? "Check" : "Balance";
-    out.textContent = "Submit the edited reaction to solve or check its coefficients.";
-    out.classList.remove("refused");
-    raw.textContent = "";
-    for (const b of presets) b.setAttribute("aria-pressed", "false");
-  }
-  form.addEventListener("input", invalidate);
   if (edited()) invalidate();
-  else if (recovered) run(REACTIONS[0]!.reactants, REACTIONS[0]!.products, 0);
+  else if (cleared || recovered) run(REACTIONS[0]!.reactants, REACTIONS[0]!.products, 0);
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
     const reactants = split(lhs.value);

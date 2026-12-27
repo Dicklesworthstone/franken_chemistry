@@ -152,7 +152,7 @@ export function boxScene(canvas: HTMLCanvasElement, small: boolean, boxes: Box[]
     });
   }
 
-  function jostle(r: (typeof rigs)[number], dt: number) {
+  function jostle(r: (typeof rigs)[number], dt: number, motion = true) {
     const m = r.molecules;
     const room = r.L / 2 - ATOM * 0.95;
     const touch = 0.468;
@@ -188,7 +188,9 @@ export function boxScene(canvas: HTMLCanvasElement, small: boolean, boxes: Box[]
           a[v] *= -0.6;
         }
       a.turn.addScaledVector(DIR.copy(a.spin).cross(a.turn), dt).normalize();
-      a.here = clamp(a.here + (a.leaving ? -dt * 5 : dt * 4), 0, 1);
+      // Finish a static jump in this draw. Otherwise invisible departures
+      // can fill the box and block arrivals on the next (and last) draw.
+      a.here = motion ? clamp(a.here + (a.leaving ? -dt * 5 : dt * 4), 0, 1) : Number(!a.leaving);
       if (a.leaving && a.here <= 0) m.splice(i, 1);
     }
   }
@@ -258,13 +260,12 @@ export function boxScene(canvas: HTMLCanvasElement, small: boolean, boxes: Box[]
         r.count.hurry();
       });
     },
-    counts: () => rigs.map((r) => r.count.n),
+    counts: () => rigs.map((r) => r.molecules.reduce((n, m) => n + Number(!m.leaving), 0)),
     draw(dt: number, motion: boolean) {
       for (const r of rigs) {
         if (motion) r.count.step(r.odds, dt);
         match(r);
-        jostle(r, motion ? dt : 0.016);
-        if (!motion) for (const m of r.molecules) m.here = m.leaving ? 0 : 1;
+        jostle(r, motion ? dt : 0.016, motion);
         lay(r);
       }
       const moving = drag.step(motion ? dt : 1, motion ? 0.14 : 0);

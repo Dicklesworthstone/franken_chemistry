@@ -14,13 +14,19 @@ const HOLD = 1.6;
 
 export default async function stageFoam(root: HTMLElement) {
   const set = { ...START };
-  const total = () => PROTOCOL.contact * 3 + set.rest * 3;
+  // Keep the time scale with the solution on screen until the next
+  // animation frame commits both sliders and their new solution together.
   const solve = () => {
     const o = { ...set, every: EVERY };
-    return { wax: contacts(FOAMS.wax, o), plain: contacts(FOAMS.plain, o) };
+    return {
+      duration: 3 * (PROTOCOL.contact + o.rest),
+      wax: contacts(FOAMS.wax, o),
+      plain: contacts(FOAMS.plain, o),
+    };
   };
   let live: Live<Scene>;
   let run = solve();
+  const total = () => run.duration;
   let time = 0;
   let held = 0;
 
@@ -92,14 +98,19 @@ export default async function stageFoam(root: HTMLElement) {
     set.freeze = v;
     change();
   });
+  bar.restore();
   place();
-  // On a reload the browser may put the sliders back where the reader left them.
-  if (rest.value !== set.rest || freeze.value !== set.freeze) {
-    Object.assign(set, { rest: rest.value, freeze: freeze.value });
-    rest.set(rest.value);
-    freeze.set(freeze.value);
+  const syncFromDom = () => {
+    const restSeconds = $<HTMLInputElement>(root, '[data-range="rest"] input').valueAsNumber;
+    const freezeSeconds = $<HTMLInputElement>(root, '[data-range="freeze"] input').valueAsNumber;
+    if (restSeconds === set.rest && freezeSeconds === set.freeze) return;
+    rest.set(restSeconds);
+    freeze.set(freezeSeconds);
+    Object.assign(set, { rest: restSeconds, freeze: freezeSeconds });
     change();
-  }
+  };
+  syncFromDom();
+  window.addEventListener("pageshow", syncFromDom);
 
   live = await start(root, foamScene, (scene, dt): boolean => {
     if (bar.playing) {
@@ -113,6 +124,6 @@ export default async function stageFoam(root: HTMLElement) {
       place();
     }
     const pair: Pair = { wax: between(run.wax.moments, time), plain: between(run.plain.moments, time) };
-    return scene.draw(dt, pair, { wax: flow(run.wax.moments, time), plain: flow(run.plain.moments, time) }, !reduced);
+    return scene.draw(dt, pair, { wax: flow(run.wax.moments, time), plain: flow(run.plain.moments, time) }, !reduced) || bar.playing;
   });
 }

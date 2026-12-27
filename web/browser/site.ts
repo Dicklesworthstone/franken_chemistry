@@ -5,7 +5,7 @@ import { chromium, type Page } from "playwright-core";
 type Check = (page: Page) => Promise<void>;
 
 /** Serve OUT_DIR (default web/out). Every visit gets its own clean context and error log. */
-async function openSite() {
+async function openSite({ webgl = true }: { webgl?: boolean } = {}) {
   const out = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : resolve(import.meta.dir, "../out");
   if (!(await Bun.file(join(out, "notebook/index.html")).exists())) throw Error("Build the site before running the browser tests");
   const files = new Set(new Bun.Glob("**/*").scanSync({ cwd: out, onlyFiles: true }));
@@ -17,7 +17,9 @@ async function openSite() {
       return files.has(name) ? new Response(Bun.file(join(out, name))) : new Response("Not found", { status: 404 });
     },
   });
-  const browser = await chromium.launch({ channel: "chrome", headless: true }).catch(error => {
+  const browser = await chromium.launch({
+    channel: "chrome", headless: true, args: webgl ? [] : ["--disable-webgl"],
+  }).catch(error => {
     server.stop(true);
     throw error;
   });
@@ -43,8 +45,8 @@ async function openSite() {
   };
 }
 
-export async function onSite(check: Check) {
-  const site = await openSite();
+export async function onSite(check: Check, options?: { webgl?: boolean }) {
+  const site = await openSite(options);
   try {
     await site.visit(check);
   } finally {

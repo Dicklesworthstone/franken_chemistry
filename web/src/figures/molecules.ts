@@ -26,6 +26,7 @@ export default async function molecules(root: HTMLElement) {
   let drawing: ReturnType<typeof loop> | undefined;
   let liveRead: ((text: string, presetId?: string) => void) | undefined;
   let pending: { text: string; presetId?: string } | undefined;
+  let shownText = first.smiles;
 
   const setDisabled = (off: boolean) => {
     for (const control of controls) control.disabled = off;
@@ -42,11 +43,22 @@ export default async function molecules(root: HTMLElement) {
     drawing?.poke();
   };
   function invalidate() {
+    shownText = input.value;
+    // Keep the retry control and the last explicit submission while the
+    // input is locked. Retry rechecks the actual text before using either.
+    if (root.dataset.state === "error" || (root.dataset.state === "loading" && input.disabled)) {
+      clearStructure(pending?.text === input.value ? pending.presetId : undefined);
+      return;
+    }
     pending = undefined;
     card.textContent = "Read the edited SMILES to see its identity.";
     clearStructure();
   }
+  window.addEventListener("pageshow", () => {
+    if (input.value !== shownText) invalidate();
+  });
   function markLoading(presetId?: string) {
+    shownText = input.value;
     card.textContent = "Loading the molecule reader…";
     clearStructure(presetId);
   }
@@ -83,6 +95,7 @@ export default async function molecules(root: HTMLElement) {
       root.dataset.state = "loading";
       setDisabled(retrying);
       card.setAttribute("aria-busy", "true");
+      if (pending && pending.text !== input.value) pending = undefined;
       if (retrying || pending) markLoading(pending?.presetId);
       else if (input.value !== first.smiles) invalidate();
     },
@@ -90,7 +103,7 @@ export default async function molecules(root: HTMLElement) {
       root.dataset.state = "error";
       setDisabled(true);
       card.removeAttribute("aria-busy");
-      clearStructure(pending?.presetId);
+      clearStructure(pending?.text === input.value ? pending.presetId : undefined);
       return renderLoadError(card, "The molecule reader could not load. Check your connection and try again.");
     },
   });
@@ -108,6 +121,7 @@ export default async function molecules(root: HTMLElement) {
   await pause();
 
   function read(text: string, presetId?: string) {
+    shownText = text;
     pending = undefined;
     const a = e.smiles(text);
     const micros = e.lastMicros;

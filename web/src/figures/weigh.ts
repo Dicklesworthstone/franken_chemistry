@@ -29,9 +29,17 @@ export default async function weigh(root: HTMLElement) {
       root.dataset.outcome = "loading";
     }
   };
-  const slider = range(root, "water", (v) => `${waterText(v)} g`, (mg) => {
+  const readingChanged = (mg: number) => {
     if (compute) compute(mg);
-    else if (!input.disabled) markLoading(mg);
+    else if (input.disabled) syncReading(mg); // Keep a failure's retry button in place.
+    else markLoading(mg);
+  };
+  const slider = range(root, "water", (v) => `${waterText(v)} g`, readingChanged);
+  window.addEventListener("pageshow", () => {
+    const mg = input.valueAsNumber;
+    if (mg === slider.value) return;
+    slider.set(mg);
+    readingChanged(mg);
   });
 
   const { engine: e, restoreFocus } = await loadEngineWithRetry({
@@ -43,6 +51,8 @@ export default async function weigh(root: HTMLElement) {
     },
     onError() {
       input.disabled = true;
+      slider.set(Number(input.value));
+      syncReading(slider.value);
       out.removeAttribute("aria-busy");
       root.dataset.outcome = "refused";
       return renderLoadError(out, "The batch weighing calculator could not load. Check your connection and try again.");

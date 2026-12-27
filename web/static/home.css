@@ -175,6 +175,7 @@
 }
 .sec-head.wide .more {
   flex: none;
+  max-width: 100%;
   margin: 0;
 }
 .kicker {
@@ -227,6 +228,7 @@
   transition: color 0.2s;
 }
 .more svg {
+  flex: none;
   width: 1rem;
   height: 1rem;
   transition: transform 0.35s var(--ease);

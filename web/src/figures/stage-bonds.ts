@@ -50,6 +50,7 @@ export default async function stageBonds(root: HTMLElement) {
     if (v !== i) go(v);
     else live?.view.poke();
   });
+  bar.restore();
   show();
 
   live = await start(root, bondScene, (scene, dt) => {
@@ -61,7 +62,7 @@ export default async function stageBonds(root: HTMLElement) {
       clock += dt;
       if (clock > (i ? DWELL : DWELL * 0.8)) go((i + 1) % rows.length);
     }
-    return scene.draw(dt, !reduced);
+    return scene.draw(dt, !reduced) || bar.playing;
   });
   live?.scene.set(picture());
 }
