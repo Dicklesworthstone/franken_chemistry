@@ -153,7 +153,15 @@ pub fn verify_receipt(text: &str, corpus_digest: &[u8; 32]) -> Result<(), String
     if get("findings")? != "0" {
         return Err("a PASS receipt must report zero findings".to_owned());
     }
-    get("not_live")?;
+    // The only optional v1 slots are the two hooks and the CI record,
+    // in the order emitted by receipt_text.
+    let not_live = get("not_live")?;
+    if !matches!(
+        not_live,
+        "-" | "9" | "10" | "ci-record" | "9,10" | "9,ci-record" | "10,ci-record" | "9,10,ci-record"
+    ) {
+        return Err(format!("invalid not_live slots {not_live:?}"));
+    }
     let bound =
         parse_b3(get("corpus")?).ok_or_else(|| "invalid receipt corpus digest".to_owned())?;
     if bound != *corpus_digest {

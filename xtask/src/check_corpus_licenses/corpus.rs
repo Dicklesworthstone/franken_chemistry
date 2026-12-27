@@ -318,10 +318,15 @@ fn parse_composite(bytes: &[u8]) -> Result<(String, String, CompositeParts), Str
     }
     let mut header = BTreeMap::new();
     let mut parts = Vec::new();
+    // A role or named part must have one meaning, independent of row order.
+    let mut names = BTreeSet::new();
     for line in lines {
         let cells: Vec<&str> = line.split('\t').collect();
         match cells.as_slice() {
             ["part", name, file, _schema, flag, digest] => {
+                if !names.insert(*name) {
+                    return Err(format!("duplicate part `{name}`"));
+                }
                 if !matches!(*flag, "mandatory" | "optional") {
                     return Err(format!("part {name}: flag `{flag}`"));
                 }
@@ -337,7 +342,12 @@ fn parse_composite(bytes: &[u8]) -> Result<(String, String, CompositeParts), Str
                 parts.push(((*name).to_owned(), (*file).to_owned(), d));
             }
             [key, value] => {
-                header.insert((*key).to_owned(), (*value).to_owned());
+                if header
+                    .insert((*key).to_owned(), (*value).to_owned())
+                    .is_some()
+                {
+                    return Err(format!("duplicate header `{key}`"));
+                }
             }
             _ => return Err(format!("malformed line {line:?}")),
         }

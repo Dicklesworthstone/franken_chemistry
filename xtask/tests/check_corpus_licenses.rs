@@ -138,6 +138,42 @@ fn a_registered_hard_reject_and_an_unreadable_pack_fail_the_harness() {
 }
 
 #[test]
+fn repeated_composite_fields_never_select_a_tier_by_order() {
+    let original = honest_world();
+    assert!(run(&original).is_ok());
+    let dir = "data/chemdb/fchem-tg-polymetrix";
+    let path = format!("{dir}/COMPOSITE");
+    let body = std::str::from_utf8(&original.files[&path]).unwrap();
+    for prefix in ["pack_id\t", "role\t", "part\trights_ext\t"] {
+        let field = body.lines().find(|line| line.starts_with(prefix)).unwrap();
+        let mut w = original.clone();
+        w.add(&path, format!("{body}{field}\n"));
+        expect(&run(&w), CheckId::Harness, "pack-unreadable");
+    }
+
+    // Every listed file and digest is genuine. The two competing declarations
+    // of the same part are the error, whichever one the reader would see first.
+    let rights = "fchem.rights-ext.v1\ntier\tT-QUARANTINE\nlicence\tunknown\nlicence_map\t-\nresolution\tunmapped\n";
+    let other = format!(
+        "part\trights_ext\tother.tsv\tfchem.rights-ext.v1\tmandatory\t{}\n",
+        b3::digest(rights.as_bytes())
+    );
+    let at = body.find("part\trights_ext\t").unwrap();
+    for pos in [at, body.len()] {
+        let mut w = original.clone();
+        let mut changed = body.to_owned();
+        changed.insert_str(pos, &other);
+        w.add(&path, changed);
+        w.add(&format!("{dir}/other.tsv"), rights);
+        let c = corpus_of(&w);
+        let pack = c.packs.iter().find(|p| p.dir == dir).unwrap();
+        assert!(pack.tier.is_none());
+        assert!(pack.errors.iter().any(|e| e.contains("duplicate part")));
+        expect(&evaluate_m0(&c), CheckId::Harness, "pack-unreadable");
+    }
+}
+
+#[test]
 fn log_lines_validate_and_carry_rule_kill_and_null_refusal() {
     let mut w = honest_world();
     w.add_pack(&spec("fchem-tg-blank", "T-OPEN", CC_BY, ""));
@@ -1585,6 +1621,32 @@ fn a_seal_receipt_is_accepted_only_green_and_bound_to_the_same_corpus() {
     let r = evaluate_m0(&c);
     let receipt = ci::receipt_text(&r);
     assert!(receipt.contains("not_live\t9,10,ci-record"), "{receipt}");
+    for slots in [
+        "-",
+        "9",
+        "10",
+        "ci-record",
+        "9,10",
+        "9,ci-record",
+        "10,ci-record",
+    ] {
+        let valid = receipt.replace("9,10,ci-record", slots);
+        assert_eq!(ci::verify_receipt(&valid, &c.digest), Ok(()), "{slots}");
+    }
+    for slots in [
+        "8",
+        "unknown",
+        "9,9",
+        "10,9",
+        "9,",
+        "9,,10",
+        " 9",
+        "10 ",
+        "-,ci-record",
+    ] {
+        let bad = receipt.replace("9,10,ci-record", slots);
+        assert!(ci::verify_receipt(&bad, &c.digest).is_err(), "{slots:?}");
+    }
     assert_eq!(ci::verify_receipt(&receipt, &c.digest), Ok(()));
     for bad in [
         receipt.replace("findings\t0", "findings\t9"),
