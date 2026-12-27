@@ -8,6 +8,7 @@ import sys
 import tempfile
 import tomllib
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from check_freezes import BOOK, ROOT, History, validate, verify_lock
@@ -184,6 +185,35 @@ class Order(unittest.TestCase):
         pred = self.commit({"p": b"pred"})
         scores = self.commit({"s": b"data"})
         self.assertNotEqual(self.check_tip(self.commit({"p": b"pred", "s": b"data"}, pred, scores)), "ordered")
+
+    def test_dag_reachability_and_blob_oid_match_git_oracle_without_order_subprocesses(self):
+        root = self.commit({"p": b"pred"})
+        left = self.commit({"p": b"pred", "l": b"1"}, root)
+        right = self.commit({"p": b"pred", "r": b"2"}, root)
+        orphan = self.commit({"o": b"3"})
+        merge = self.commit({"p": b"pred", "l": b"1", "r": b"2"}, left, right)
+        tip = self.commit({"p": b"pred", "l": b"1", "r": b"2", "o": b"3", "s": b"data"}, merge, orphan)
+        self.git("update-ref", "refs/heads/main", tip, "0" * len(tip))
+        with without_git_redirects():
+            history = History(self.repo, "book")
+            commits = [root, left, right, orphan, merge, tip]
+            for a in commits:
+                for b in commits:
+                    env = {k: v for k, v in os.environ.items() if k not in GIT_REDIRECTS}
+                    probe = subprocess.run(
+                        ["git", "--no-replace-objects", "merge-base", "--is-ancestor", a, b],
+                        cwd=self.repo,
+                        env=env,
+                        check=False,
+                        timeout=10,
+                    )
+                    expected = a != b and probe.returncode == 0
+                    self.assertEqual(history.precedes(a, b), expected, (a, b))
+            for payload in (b"", b"hello\n", b"\x00\xffbinary\x00"):
+                expected_oid = self.git("hash-object", "--stdin", data=payload).encode()
+                self.assertEqual(history._blob_oid(payload), expected_oid)
+            with patch.object(history, "git", side_effect=AssertionError("order() must not spawn git subprocesses")):
+                self.assertEqual(history.order("p", b"pred", "s", b"data"), "ordered")
 
     def test_summary_never_proves_outcome_order(self):
         row = next(r for r in tomllib.loads((BOOK/"FREEZES.toml").read_text())["trial"]

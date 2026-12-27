@@ -4,7 +4,7 @@ import ast
 from collections import Counter, defaultdict
 import csv
 from functools import cache
-from hashlib import sha256
+from hashlib import sha1, sha256
 import json
 from pathlib import Path
 import re
@@ -39,14 +39,47 @@ class History:
                     if mode in (b"100644", b"100755"):
                         snapshot[path.decode().removeprefix(directory+"/")] = oid
             self.snapshots[rev] = snapshot
+        self._bit = {}
+        self._ancestors = {}
+        if self.complete:
+            graph_lines = self.git(
+                "rev-list", "--parents", "--reverse", "--topo-order", self.revision
+            ).decode().splitlines()
+            for idx, line in enumerate(graph_lines):
+                parts = line.split()
+                rev = parts[0]
+                bit = 1 << idx
+                mask = bit
+                missing_parent = False
+                for parent in parts[1:]:
+                    parent_mask = self._ancestors.get(parent)
+                    if parent_mask is None:
+                        missing_parent = True
+                        break
+                    mask |= parent_mask
+                if missing_parent:
+                    self._bit.clear()
+                    self._ancestors.clear()
+                    break
+                self._bit[rev] = bit
+                self._ancestors[rev] = mask
 
     def git(self, *args, data=None):
         return subprocess.check_output(["git", "--no-replace-objects", *args], cwd=self.repo, input=data, timeout=10)
+
+    def _blob_oid(self, contents):
+        if len(self.revision) == 40:
+            return sha1(f"blob {len(contents)}\0".encode() + contents).hexdigest().encode()
+        return self.git("hash-object", "--stdin", data=contents).strip()
 
     @cache
     def precedes(self, a, b):
         if a == b:
             return False
+        bit_a = self._bit.get(a)
+        anc_b = self._ancestors.get(b)
+        if bit_a is not None and anc_b is not None:
+            return bool(anc_b & bit_a)
         try:
             self.git("merge-base", "--is-ancestor", a, b)
         except subprocess.CalledProcessError as e:
@@ -58,14 +91,14 @@ class History:
     def order(self, prediction, contents, score, score_contents, *, scope=None):
         if not self.complete:
             return "shallow"
-        pred = self.git("hash-object", "--stdin", data=contents).strip()
-        actual = self.git("hash-object", "--stdin", data=score_contents).strip()
+        pred = self._blob_oid(contents)
+        actual = self._blob_oid(score_contents)
         first = next((rev for rev, tree in self.snapshots.items() if tree.get(prediction) == pred), None)
         if first is None:
             return "prediction absent"
         if scope is not None:
             protocol, text = scope
-            scope_oid = self.git("hash-object", "--stdin", data=text).strip()
+            scope_oid = self._blob_oid(text)
             if self.snapshots[first].get(protocol) != scope_oid:
                 return "scope absent at prediction"
         # Topological order is not enough. Check ancestry against every
