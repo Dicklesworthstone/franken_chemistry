@@ -32,9 +32,10 @@ material balance and a case where nearly all the long chains enter a very small 
 
 Use `polymer mwd FILE` to check the distribution. For `polymer solution FILE`, give
 
-- A calibrated trace with `number` or `weight` on line 1, the standard on line 2 and increasing molar
-  masses in g/mol with nonnegative relative amounts. Use `-` for standard input. Every positive
-  slice is a separate species. The command neither coarsens the trace nor infers it from moments.
+- A calibrated trace with `number` or `weight` on line 1 and the standard on line 2. Write a slice unit
+  after the basis, for example `number kg/mol`. Use `g/mol` (the default), `kg/mol` or `kDa`. List increasing
+  molar masses with nonnegative relative amounts. Each positive slice is a separate species. The command
+  converts masses to g/mol before dividing by `--segment-g-mol`. Use `-` for standard input.
 - A polymer mass in g per mole of reference sites, a solvent molecular volume in those sites and
   a polymer volume fraction strictly between zero and one. Share one site volume across the model.
 - The common solvent interaction χ per site, as a point or a closed range such as `0.4..0.6`.

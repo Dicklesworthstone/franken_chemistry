@@ -155,6 +155,29 @@ fn witness_shape_and_energy_sign_are_enforced() {
     }
 }
 
+#[test]
+fn declared_kilograms_give_the_same_phase_split_as_grams() {
+    let grams = fchem(&phase_args(SECOND));
+    let kilo = run::fchem_input(
+        &phase_args("-"),
+        Some("number kg/mol\nillustrative standard\n0.2 3\n0.4 1\n"),
+    );
+    assert_eq!(grams.exit, 0, "{}", grams.line);
+    assert_eq!(kilo.exit, 0, "{}", kilo.line);
+    assert_eq!(grams.payload(), kilo.payload());
+    assert_ne!(
+        grams.text("passport.provenance"),
+        kilo.text("passport.provenance")
+    );
+    let bad = run::fchem_input(
+        &phase_args("-"),
+        Some("number g/kg\nillustrative standard\n200 3\n400 1\n"),
+    );
+    assert_eq!(bad.code(), "FCHEM-IO-MWD-INVALID", "{}", bad.line);
+    assert_eq!(bad.payload(), &Value::Null);
+    assert_valid(&[grams.line, kilo.line, bad.line]);
+}
+
 fn phase_args(file: &str) -> Vec<&str> {
     vec![
         "polymer",

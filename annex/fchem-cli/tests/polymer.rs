@@ -524,3 +524,145 @@ fn table_and_help_name_the_units_and_measures() {
     assert!(help.line.contains("strictly below"));
     assert_valid(&[help.line]);
 }
+
+// The same five weights hide a thousand-fold unit mistake in both averages.
+// Dispersity alone cannot reveal it (fc-bd-001-0o0bk).
+#[test]
+fn declared_kda_preserves_the_high_mass_tail_above_the_old_floor() {
+    let args = ["--below-g-mol", "1000"];
+    let source = "weight\nPS\n10 1\n20 3\n50 4\n100 3\n200 1\n";
+    let legacy = piped(source.as_bytes(), &args);
+    moments(&legacy, "2400/73", "385/6", "5621/2880");
+    shares(&legacy, "1", "1");
+
+    let grams = piped(
+        b"weight\nPS\n10000 1\n20000 3\n50000 4\n100000 3\n200000 1\n",
+        &args,
+    );
+    moments(&grams, "2400000/73", "192500/3", "5621/2880");
+    shares(&grams, "0", "0");
+    let mut lines = vec![legacy.line];
+    for header in ["weight kDa", "weight kg/mol"] {
+        let marked = piped(source.replace("weight", header).as_bytes(), &args);
+        moments(&marked, "2400000/73", "192500/3", "5621/2880");
+        shares(&marked, "0", "0");
+        assert_eq!(marked.payload(), grams.payload());
+        assert_ne!(marked.text("inputs_blake3"), grams.text("inputs_blake3"));
+        assert_ne!(
+            marked.text("passport.provenance"),
+            grams.text("passport.provenance")
+        );
+        lines.push(marked.line);
+    }
+    lines.push(grams.line);
+    assert_valid(&lines);
+}
+
+#[test]
+fn normalize_each_trace_before_the_cutoff_and_pairwise_comparison() {
+    let grams = piped(b"number g/mol\npolystyrene\n100 1\n200 1\n", &[]);
+    let plain = piped(NUMBER.as_bytes(), &[]);
+    assert_eq!(grams.payload(), plain.payload());
+    assert_ne!(grams.text("inputs_blake3"), plain.text("inputs_blake3"));
+    let scaled = piped(
+        b"weight kDa\r\npolystyrene\r\n0.0100 0\r\n0.100 1\r\n0.2 2\r\n",
+        &["--against", TRACE, "--below-g-mol", "200"],
+    );
+    moments(&scaled, "150", "500/3", "10/9");
+    shares(&scaled, "1/2", "1/3");
+    assert_eq!(
+        scaled.text("payload.comparison.number.order"),
+        Some("equal")
+    );
+    assert_eq!(scaled.text("payload.comparison.mass.order"), Some("equal"));
+
+    let high = "annex/fchem-cli/examples/inputs/standard-kda.gpc";
+    let pair = piped(
+        b"weight\nPS\n10000 1\n20000 3\n50000 4\n100000 3\n200000 1\n",
+        &["--against", high, "--below-g-mol", "20000"],
+    );
+    moments(&pair, "2400000/73", "192500/3", "5621/2880");
+    shares(&pair, "20/73", "1/12");
+    assert_eq!(pair.text("payload.comparison.number.order"), Some("equal"));
+    assert_eq!(pair.text("payload.comparison.mass.order"), Some("equal"));
+    let fine = piped(
+        "number\u{85}kg/mol\nPS\n0.1 1\n0.100000000001 2".as_bytes(),
+        &["--below-g-mol", "100.000000001"],
+    );
+    assert_eq!(fine.exit, 0, "{}", fine.line);
+    shares(&fine, "1/3", "50000000000/150000000001");
+    assert_valid(&[grams.line, plain.line, scaled.line, pair.line, fine.line]);
+}
+
+#[test]
+fn spreadsheet_import_errors_identify_the_field_and_repair() {
+    let mut lines = Vec::new();
+    for (row, what, fix) in [
+        ("500,5 1,2", "mass on line 3", "point"),
+        ("1,000 4", "mass on line 3", "commas"),
+        ("500, 1", "mass on line 3", "space or tab"),
+        ("500;1", "line 3", "space or tab"),
+        ("500,1", "line 3", "space or tab"),
+        ("5.0e2 3", "mass on line 3", "exponents"),
+        ("500 -0.02", "amount on line 3", "baseline"),
+        ("500 1\n\n400 2", "line 5", "increasing mass"),
+        ("500 1\n500.0 2", "line 4", "duplicate"),
+    ] {
+        let r = piped(format!("weight g/mol\nPS\n{row}").as_bytes(), &[]);
+        assert_eq!(r.code(), INVALID, "{}", r.line);
+        assert!(r.text("refusal.what").unwrap().contains(what), "{}", r.line);
+        assert!(r.text("refusal.fix").unwrap().contains(fix), "{}", r.line);
+        assert_eq!(r.payload(), &Value::Null);
+        lines.push(r.line);
+    }
+    let wrong = piped(b"Weight\nPS\n500\t4", &[]);
+    assert!(wrong.text("refusal.what").unwrap().contains("Weight"));
+    assert!(wrong.text("refusal.fix").unwrap().contains("lowercase"));
+    let valid = piped(b"weight\nPS\n500\t4", &[]);
+    moments(&valid, "500", "500", "1");
+    lines.extend([wrong.line, valid.line]);
+    assert_valid(&lines);
+}
+
+#[test]
+fn units_must_be_unambiguous_and_cannot_mask_invalid_rows() {
+    let mut records = Vec::new();
+    for bad in [
+        "weight kda\nPS\n10 1",
+        "number log10(M)\nPS\n10 1",
+        "weight g/mol kDa\nPS\n10 1",
+        "weight kDa kDa\nPS\n10 1",
+        "kDa\nPS\n10 1",
+        "number Da\nPS\n100 1",
+        "weight kDa\n10 1\n20 2",
+        "weight kDa\n\n100 1",
+        "weight kDa\nPS\n0.009999999999 0\n0.1 1",
+        "weight kDa\nPS\n0.1000000000000 1",
+        "weight kDa\nPS\n10kDa 1",
+        "weight kg/mol\nPS\n10 1\n10.0 2",
+    ] {
+        let r = piped(bad.as_bytes(), &[]);
+        assert_eq!(r.code(), INVALID, "{bad}: {}", r.line);
+        assert_eq!(r.payload(), &Value::Null);
+        records.push(r.line);
+    }
+    for unit in ["kDa", "kg/mol"] {
+        let source = format!("number {unit}\nPS\n0.009 0\n0.1 1");
+        let r = piped(source.as_bytes(), &[]);
+        assert_eq!(r.code(), INVALID, "{}", r.line);
+        assert!(r.text("refusal.what").unwrap().contains("9 g/mol"));
+        assert!(!r.line.contains("likely kDa"));
+        assert!(
+            r.text("refusal.fix")
+                .unwrap()
+                .contains("already been converted")
+        );
+        records.push(r.line);
+    }
+    let huge = format!("number kDa\nPS\n{} 1\n", i128::MAX);
+    let r = piped(huge.as_bytes(), &[]);
+    assert_eq!(r.code(), "FCHEM-NUM-OVERFLOW", "{}", r.line);
+    assert_eq!(r.payload(), &Value::Null);
+    records.push(r.line);
+    assert_valid(&records);
+}

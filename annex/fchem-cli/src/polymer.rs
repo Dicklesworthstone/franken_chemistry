@@ -13,7 +13,7 @@ use crate::json;
 use crate::sources::{Sources, unread};
 
 pub(crate) const USAGE: &str = "fchem polymer mwd FILE|- [--below-g-mol MASS] [--against FILE|-]";
-const LAYOUT: &str = "Put number or weight on line 1, the calibration standard on line 2, then one molar mass in g/mol and relative amount per line.";
+const LAYOUT: &str = "Start with lowercase number or weight and the slice unit (g/mol, kDa or kg/mol). Without a unit, masses are in g/mol. Name the calibration on line 2. Separate each mass and relative amount with a space or tab. Use increasing masses, with no logarithm.";
 const LIMIT: usize = 256 * 1024;
 
 fn invalid(what: impl Into<String>, fix: &str) -> Refused {
@@ -37,10 +37,12 @@ fn decimal(word: &str, field: &str) -> Result<Rational, Refused> {
         || !whole.bytes().all(|b| b.is_ascii_digit())
         || !frac.bytes().all(|b| b.is_ascii_digit())
     {
-        return Err(invalid(
-            format!("{field} needs a nonnegative decimal"),
-            "Use digits and at most 12 decimal places. Enter molar masses in g/mol and omit unit suffixes.",
-        ));
+        let fix = if word.starts_with('-') {
+            "Check the sign and baseline in the source. A mass must be positive and an amount may be zero."
+        } else {
+            "Write plain decimals with a point and up to 12 places (500.5). Omit commas and exponents. Separate mass and amount with a space or tab. Put the unit on line 1 only."
+        };
+        return Err(invalid(format!("{field} needs a nonnegative decimal"), fix));
     }
     word.strip_suffix('.')
         .unwrap_or(word)
@@ -205,7 +207,7 @@ pub(crate) fn mwd_options(flags: &[String]) -> Result<(Option<Rational>, Option<
                     if e.code == FCHEM_IO_MWD_INVALID {
                         Refused::usage(
                             format!("cannot read this as a number: {raw:?} after {flag}"),
-                            e.fix,
+                            "Pass one nonnegative decimal in g/mol (for example 2000). Omit commas, exponents and unit suffixes.",
                         )
                     } else {
                         e
@@ -214,7 +216,7 @@ pub(crate) fn mwd_options(flags: &[String]) -> Result<(Option<Rational>, Option<
                 if raw.starts_with('-') || mass < Rational::integer(10) {
                     return Err(invalid(
                         "--below-g-mol needs a cutoff of at least 10 g/mol",
-                        "Use g/mol throughout. Enter 2 kDa as 2000.",
+                        "Enter cutoffs in g/mol even for a trace in kDa. For 2 kDa use 2000.",
                     ));
                 }
                 cutoff = Some(mass);
@@ -298,10 +300,29 @@ fn read_mwd<'a>(path: &str, sources: &'a Sources, usage: &str) -> Result<(Mwd, &
         ));
     }
     let mut lines = text.lines().map(str::trim);
-    let basis = match lines.next() {
+    let mut header = lines.next().unwrap_or_default().split_whitespace();
+    let basis = match header.next() {
         Some("number") => MwdBasis::Number,
         Some("weight") => MwdBasis::Weight,
-        _ => return Err(invalid("line 1 does not state the amount basis", LAYOUT)),
+        Some(word) => {
+            let found: String = word.chars().take(32).collect();
+            return Err(invalid(
+                format!("expected number or weight on line 1, found {found:?}"),
+                LAYOUT,
+            ));
+        }
+        None => return Err(invalid("line 1 is missing the amount basis", LAYOUT)),
+    };
+    // A mass without a unit has always meant g/mol.
+    let factor = match (header.next(), header.next()) {
+        (None | Some("g/mol"), None) => Rational::ONE,
+        (Some("kg/mol" | "kDa"), None) => Rational::integer(1000),
+        _ => {
+            return Err(invalid(
+                "expected one slice unit after the basis on line 1",
+                LAYOUT,
+            ));
+        }
     };
     let calibration = lines.next().unwrap_or_default();
     // A missing header would otherwise silently consume the first slice as the standard.
@@ -326,16 +347,34 @@ fn read_mwd<'a>(path: &str, sources: &'a Sources, usage: &str) -> Result<(Mwd, &
         let line_no = i + 3;
         let (Some(mass), Some(amount), None) = (words.next(), words.next(), words.next()) else {
             return Err(invalid(
-                format!("expected two fields on line {line_no}"),
-                LAYOUT,
+                format!("expected a mass and an amount on line {line_no}"),
+                "Separate the two numbers with a space or tab. Export a whitespace-delimited table without commas or semicolons.",
             ));
         };
-        points.push((
-            decimal(mass, &format!("molar mass on line {line_no}"))?,
-            decimal(amount, &format!("amount on line {line_no}"))?,
-        ));
+        let mass = decimal(mass, &format!("molar mass on line {line_no}"))?;
+        let grams = mass.checked_mul(factor).map_err(arithmetic)?;
+        let amount = decimal(amount, &format!("amount on line {line_no}"))?;
+        points.push((grams, amount, line_no));
     }
-    let trace = GpcTrace::new(points).map_err(polymer_error)?;
+    // GpcTrace decides validity on g/mol. Add source locations only on refusal.
+    let trace = GpcTrace::new(points.iter().map(|&(mass, amount, _)| (mass, amount)))
+        .map_err(|r| {
+            for ((mass, _, line), (next, _, next_line)) in points.iter().zip(points.iter().skip(1)) {
+                if next <= mass {
+                    return invalid(
+                        format!("mass on line {next_line} must exceed the mass on line {line}"),
+                        "Check duplicate slices. Sort rows by increasing mass, keeping each amount with its mass.",
+                    );
+                }
+            }
+            // Remove only the unit guess if that conversion has already happened.
+            if factor != Rational::ONE
+                && let Some(why) = r.reason.strip_suffix(" (likely kDa entered for g/mol)")
+            {
+                return invalid(why, "Check the source trace. The declared slice unit has already been converted to g/mol.");
+            }
+            polymer_error(r)
+        })?;
     let mwd = Mwd::new(
         basis,
         MwdForm::Tabulated {
