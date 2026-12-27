@@ -322,7 +322,13 @@ impl FromStr for Rational {
             if d.contains('/') || n.contains('.') || d.contains('.') {
                 return Err(invalid("a ratio requires two integers"));
             }
-            return Self::new(parse_integer(n)?, parse_integer(d)?);
+            // Check the complete ratio before range conversion. An
+            // overflowing numerator cannot make a malformed divisor valid.
+            integer_digits(n)?;
+            if integer_digits(d)?.bytes().all(|digit| digit == b'0') {
+                return Err(invalid("a rational denominator cannot be zero"));
+            }
+            return Self::new(integer_value(n)?, integer_value(d)?);
         }
         let (negative, unsigned) = match input.as_bytes()[0] {
             b'-' => (true, &input[1..]),
@@ -355,12 +361,13 @@ impl FromStr for Rational {
                 .ok_or_else(overflow)?;
             Self::from_magnitudes(n, scale, negative)
         } else {
-            Ok(Self::integer(parse_integer(input)?))
+            integer_digits(input)?;
+            Ok(Self::integer(integer_value(input)?))
         }
     }
 }
 
-fn parse_integer(value: &str) -> Result<i128> {
+fn integer_digits(value: &str) -> Result<&str> {
     let digits = value
         .strip_prefix('-')
         .or_else(|| value.strip_prefix('+'))
@@ -368,6 +375,11 @@ fn parse_integer(value: &str) -> Result<i128> {
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return Err(invalid("invalid integer encoding"));
     }
+    Ok(digits)
+}
+
+// The sign and every digit have been checked by integer_digits.
+fn integer_value(value: &str) -> Result<i128> {
     value.parse().map_err(|_| overflow())
 }
 
@@ -571,6 +583,33 @@ mod tests {
         ] {
             assert!(bad.parse::<Rational>().is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn ratio_syntax_and_zero_divisors_precede_range_checks() {
+        let huge = "9".repeat(41);
+        for bad in ["", "+", "wrong", "1e3", "-1x"] {
+            let err = format!("{huge}/{bad}").parse::<Rational>().unwrap_err();
+            assert_eq!(err.code, RefusalCode::CompositionUnclosed);
+            assert_eq!(err.reason, "invalid integer encoding");
+        }
+        for zero in ["0", "+0", "-000"] {
+            let err = format!("-{huge}/{zero}").parse::<Rational>().unwrap_err();
+            assert_eq!(err.code, RefusalCode::CompositionUnclosed);
+            assert_eq!(err.reason, "a rational denominator cannot be zero");
+        }
+        // Each integer still has to fit, even with a zero numerator.
+        for ratio in [
+            format!("{huge}/1"),
+            format!("0/{huge}"),
+            format!("{}/-1", i128::MIN),
+        ] {
+            assert_eq!(
+                ratio.parse::<Rational>().unwrap_err().code,
+                RefusalCode::Overflow
+            );
+        }
+        assert_eq!(r(&format!("{0}/{0}", i128::MIN)), Rational::ONE);
     }
 
     #[test]
