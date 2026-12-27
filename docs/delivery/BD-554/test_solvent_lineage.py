@@ -237,14 +237,53 @@ class Source(unittest.TestCase):
                     self.assertEqual(item["budget_test"], "insufficient")
                     self.assertGreater(lo, 0)
 
-    def test_integrate_all_36_cells_independently(self):
+    @staticmethod
+    def pressure_panel():
         densities, _ = s.old.tables(Path("quarantine/Tesis1601-191120.pdf").read_bytes())
         feeds = sorted({x for x, _, _ in densities})
-        panel = {
+        return {
             (i, j, k): F(densities[feeds[n], s.old.TEMPS[j], 5000000 * (k + 1)])
             for i, n in enumerate((0, 2, 3))
             for j, k in product(range(3), range(4))
         }
+
+    def test_archive_design_through_calorimetry_envelope(self):
+        from thermal import estimate
+
+        panel = self.pressure_panel()
+        design = self.result["pressure_design"]
+        for width, cases in design["scenarios"].items():
+            r = F(width)
+            profiles = []
+            for i, x in enumerate(design["x_hulls"]):
+                rows = []
+                for k in range(4):
+                    values = [panel[i, j, k] for j in range(3)]
+                    bands = [[float(d - r), float(d + r)] for d in values]
+                    rows.append(dict(pressure_Pa=5000000 * (k + 1), density_kg_m3=bands))
+                profiles.append(dict(x_first=x, isobars=rows))
+            inputs = dict(pair=["butanol", "hexene"], molar_mass_g_mol={"butanol": 74.123, "hexene": 84.162},
+                          T_K=[273.15, 293.15, 313.15], profiles=profiles, shared_offset_kg_m3=0.65)
+            for scope, case in cases.items():
+                with self.subTest(scope=scope, width=width):
+                    result = estimate(dict(operation="calorimetry_envelope", inputs=dict(inputs, offset_scope=scope)))
+                    row, = result["windows"]
+                    self.assertFalse(row["excludes_zero"])
+                    a, b = row["monotone_J_mol_K"]
+                    for prior in design["monotone_only"].values():
+                        left, right = prior["two_integrals"]
+                        self.assertLessEqual(a, left)
+                        self.assertGreaterEqual(b, right)
+                    # Compare each schedule against an independent first-order
+                    # enclosure and a concrete shift on this same design.
+                    low, high = case["max_trapezoid"]
+                    ceiling = row["trapezoid_J_mol_K"][1]
+                    self.assertLessEqual(low, ceiling)
+                    self.assertLess(ceiling, high)
+                    self.assertEqual(ceiling < -design["budget_J_mol_K"], case["budget_test"] == "separated")
+
+    def test_integrate_all_36_cells_independently(self):
+        panel = self.pressure_panel()
         for key, coords in (("archive", ("0.1", "0.4982", "0.6001")), ("thesis", ("0.1", "0.5018", "0.6"))):
             xs = tuple(map(F, coords))
             given = self.result["pressure_design"]["monotone_only"][key]

@@ -11,6 +11,11 @@ FIX = ("Supply one rectangular grid in a smooth liquid phase, with 3 to 12 inter
        "Use at most 120 density bands and bound any additional common offset separately.")
 
 
+def _stock_mass(pair, masses, x):
+    a, b = (Fraction(str(masses[k])) for k in pair)
+    return 1000*(x*a+(1-x)*b)
+
+
 def _grid(pair, masses, temps, profiles, shift):
     check(isinstance(temps, list) and 3 <= len(temps) <= 6 and all(bounded(t, 1, 10000) for t in temps)
           and isinstance(profiles, list) and 3 <= len(profiles) <= 12, "invalid recheck grid", FIX)
@@ -24,8 +29,7 @@ def _grid(pair, masses, temps, profiles, shift):
         x = Fraction(str(x))
         check(0 < x < 1 and x not in mass and isinstance(rows, list) and 1 <= len(rows) <= 8
               and len(rows)*len(ts)*len(profiles) <= 120, "invalid composition or panel size", FIX)
-        a, b = (Fraction(str(masses[k])) for k in pair)
-        mass[x] = 1000*(x*a+(1-x)*b)
+        mass[x] = _stock_mass(pair, masses, x)
         pressures = []
         for row in rows:
             check(isinstance(row, dict) and row.keys() == {"pressure_Pa", "density_kg_m3"}
@@ -205,11 +209,78 @@ def _compression_bands(xs, ts, ps, bands):
     return result
 
 
-def _pressure_window(x, triple, xs, ps, mass, bands, shift):
+# Positions in the (stock, temperature, pressure) key identifying one calibration.
+OFFSET_SCOPES = {
+    "global": ((), "one common density offset"),
+    "feed": ((0,), "one density offset per stock"),
+    "state": ((1, 2), "one density offset per temperature and pressure shared by all stocks"),
+    "feed_temperature": ((0, 1), "one density offset per stock and temperature"),
+    "reading": ((0, 1, 2), "a separate density offset per reading"),
+}
+
+
+def _state_offsets(xs, ts, ps, readings, shift):
+    """Exact limits on the shifts compatible with compression of every stock."""
+    spans = {}
+    for t in ts:
+        # For fixed shifts, choose each stock's running maximum of shifted
+        # lower endpoints. It fits iff every earlier low is <= every later
+        # high. Thus u[q] >= u[p] + gap[p,q], including nonadjacent pairs.
+        gap = {(p, q): max(readings[x, t, p][0]-readings[x, t, q][1] for x in xs)
+               for p, q in combinations(ps, 2)}
+        low, high = {}, {}
+        for q in ps:
+            low[q] = max([-shift] + [u+gap[p, q] for p, u in low.items()])
+            check(low[q] <= shift, "no common state offsets permit compression of all stocks",
+                  "Check the phase, pressure order, density limits and shared calibration at each state.")
+        for p in reversed(ps):
+            high[p] = min([shift] + [u-gap[p, q] for q, u in high.items()])
+            spans[t, p] = low[p], high[p]
+    return spans
+
+
+def _calibrated_bound(xs, ts, ps, readings, shift, scope):
+    axes, _ = OFFSET_SCOPES[scope]
+    groups = {key: tuple(key[i] for i in axes) for key in readings}
+    projected = None
+    if scope == "state" and shift:
+        spans = _state_offsets(xs, ts, ps, readings, shift)
+        radii = {g: (hi-lo)/2 for g, (lo, hi) in spans.items()}
+        bands, absolute = {}, {}
+        for key, (lo, hi) in readings.items():
+            a, b = spans[groups[key]]
+            center = (a+b)/2
+            bands[key] = lo+center, hi+center
+            absolute[key] = lo+a, hi+b
+        projected = _compression_bands(xs, ts, ps, absolute)
+    else:
+        # Independent errors widen the original bands before enforcing order.
+        # A shift constant along each isotherm cancels out of those comparisons.
+        if scope == "reading":
+            readings = {key: (lo-shift, hi+shift) for key, (lo, hi) in readings.items()}
+            shift = 0
+        bands = _compression_bands(xs, ts, ps, readings)
+        radii = dict.fromkeys(groups.values(), shift)
+
+    def bound(weights, sign):
+        blocks = {}
+        for key, c in weights.items():
+            if c:
+                blocks.setdefault(groups[key], []).append((c, bands[key]))
+        value = sum(_corner(terms, radii[g], sign) for g, terms in blocks.items())
+        if projected is None:
+            return value
+        # The block bound relaxes the ordering between shifts. Intersect it
+        # with a second bound retaining compression but dropping shared errors.
+        independent = _corner([(c, projected[k]) for k, c in weights.items() if c], 0, sign)
+        return sign*max(sign*value, sign*independent)
+
+    return bound
+
+
+def _pressure_bounds(feeds, triple, ps, bound):
     # The integrand is one signed sum of nine volumes. It need not be
     # monotone even when every individual volume decreases with pressure.
-    w = (x-xs[0])/(xs[-1]-xs[0])
-    feeds = ((xs[0], w-1), (x, 1), (xs[-1], -w))
     linear, lower, upper, error = {}, {}, {}, {}
 
     def add(terms, key, weight):
@@ -219,7 +290,7 @@ def _pressure_window(x, triple, xs, ps, mass, bands, shift):
     for p, q in pairwise(ps):
         width = (Fraction(str(q))-Fraction(str(p)))/1_000_000
         for (z, c), (t, k) in product(feeds, _window(*triple).items()):
-            factor = width*c*k*mass[z]
+            factor = width*c*k
             left, right = (z, t, p), (z, t, q)
             for key in (left, right):
                 add(linear, key, factor/2)
@@ -231,35 +302,85 @@ def _pressure_window(x, triple, xs, ps, mass, bands, shift):
             add(error, left, abs(factor)/2)
             add(error, right, -abs(factor)/2)
 
-    def bound(weights, sign):
-        return _corner([(c, bands[key]) for key, c in weights.items() if c], shift, sign)
+    return bound(lower, 1), bound(upper, -1), bound(linear, 1), bound(linear, -1), bound(error, -1)
 
-    lo, hi = bound(lower, 1), bound(upper, -1)
-    return dict(x_first=float(x), T_K=list(map(float, triple)),
+
+ASSAY = ("Give one mole fraction or [low, high] strictly inside (0, 1) for each stock. "
+         "Measure sufficiently precise fractions to keep the stock intervals disjoint.")
+
+
+def _stocks(profiles):
+    """Key a measured profile by its left endpoint. Keep its whole assay for the contrast."""
+    check(isinstance(profiles, list) and 3 <= len(profiles) <= 12, "invalid recheck grid", FIX)
+    clean, limits = [], {}
+    for profile in profiles:
+        check(isinstance(profile, dict) and "x_first" in profile, "invalid profile", FIX)
+        value = profile["x_first"]
+        bounds = value if isinstance(value, list) else [value, value]
+        check(len(bounds) == 2 and all(bounded(q, 0, 1) for q in bounds) and 0 < bounds[0] <= bounds[1] < 1,
+              "invalid stock mole fraction", ASSAY)
+        a, b = (Fraction(str(q)) for q in bounds)
+        check(a not in limits, "stock fractions can coincide", ASSAY)
+        limits[a] = (a,) if a == b else (a, b)
+        clean.append(dict(profile, x_first=bounds[0]))
+    check(all(limits[a][-1] < b for a, b in pairwise(sorted(limits))),
+          "stock fractions can overlap", ASSAY)
+    return clean, limits
+
+
+def _label(points):
+    return float(points[0]) if len(points) == 1 else list(map(float, points))
+
+
+def _pressure_window(keys, triple, ps, mass, bound, limits):
+    # Hold every density and the common offset fixed. Multiplication by b-a
+    # makes each signed sum affine in each stock fraction separately: the middle
+    # coefficient is (b-a) M(x), the outer ones (x-b) M(a) and (a-x) M(b).
+    # Signs cannot change on disjoint intervals. Dividing by positive b-a
+    # gives a monotone or constant function on each axis. Only 8 corners
+    # are needed, even on a larger panel: one window uses just three stocks.
+    corners = []
+    for a, x, b in product(*(limits[key] for key in keys)):
+        w = (x-a)/(b-a)
+        weights = ((w-1)*mass[a], mass[x], -w*mass[b])
+        feeds = tuple(zip(keys, weights, strict=True))
+        corners.append(_pressure_bounds(feeds, triple, ps, bound))
+    lows, highs, trap_lows, trap_highs, errors = zip(*corners, strict=True)
+    lo, hi = min(lows), max(highs)
+    return dict(x_first=_label(limits[keys[1]]), T_K=list(map(float, triple)),
                 monotone_J_mol_K=[outward(lo, True), outward(hi, False)],
-                trapezoid_J_mol_K=[outward(bound(linear, 1), True), outward(bound(linear, -1), False)],
-                absolute_quadrature_bound_J_mol_K=outward(bound(error, -1), False),
+                trapezoid_J_mol_K=[outward(min(trap_lows), True), outward(max(trap_highs), False)],
+                absolute_quadrature_bound_J_mol_K=outward(max(errors), False),
                 excludes_zero=lo > 0 or hi < 0)
 
 
-def calorimetry_envelope(pair, molar_mass_g_mol, T_K, profiles, shared_offset_kg_m3=0):
+def calorimetry_envelope(pair, molar_mass_g_mol, T_K, profiles, shared_offset_kg_m3=0, offset_scope="global"):
     """Bound the full pressure change without assuming linear pressure interpolation."""
+    check(isinstance(offset_scope, str) and offset_scope in OFFSET_SCOPES, "invalid density offset scope",
+          "Specify how the instrument offset is shared. Choose global, feed, state, feed_temperature or reading.")
     check(bounded(shared_offset_kg_m3, 0, 1e6), "invalid shared offset", FIX)
     shift = Fraction(str(shared_offset_kg_m3))
-    xs, ts, ps, mass, readings = _grid(pair, molar_mass_g_mol, T_K, profiles, shift)
+    clean, limits = _stocks(profiles)
+    xs, ts, ps, mass, readings = _grid(pair, molar_mass_g_mol, T_K, clean, shift)
+    for points in limits.values():
+        if len(points) == 2:
+            mass[points[1]] = _stock_mass(pair, molar_mass_g_mol, points[1])
     check(len(ps) >= 2, "pressure integration needs at least two isobars", FIX)
-    bands = _compression_bands(xs, ts, ps, readings)
+    bound = _calibrated_bound(xs, ts, ps, readings, shift, offset_scope)
     triples = zip(ts, ts[1:], ts[2:])
-    rows = [_pressure_window(x, triple, xs, ps, mass, bands, shift)
+    rows = [_pressure_window((xs[0], x, xs[-1]), triple, ps, mass, bound, limits)
             for x, triple in product(xs[1:-1], triples)]
-    return report(pair=pair, pressures_Pa=ps, anchors=[float(xs[0]), float(xs[-1])],
+    coordinates = ("One composition per stock across the grid, fixed temperatures and pressures"
+                   if any(len(points) > 1 for points in limits.values()) else "Fixed coordinates")
+    calibration = {} if offset_scope == "global" else {"offset_scope": offset_scope}
+    return report(pair=pair, pressures_Pa=ps, anchors=[_label(limits[xs[0]]), _label(limits[xs[-1]])],
                   shared_offset_kg_m3=shared_offset_kg_m3, windows=rows,
                   basis="First to last pressure change of the triangular average of (T_mid/T) Cp, "
                         "minus the chord through the outer feeds. Consecutive temperature triples. "
-                        "Fixed coordinates, one smooth liquid, nonincreasing molar volume on each "
-                        "isotherm. Bounds allow one common density offset. Trapezoids assume linear "
+                        f"{coordinates}, one smooth liquid, nonincreasing molar volume on each "
+                        f"isotherm. Bounds allow {OFFSET_SCOPES[offset_scope][1]}. Trapezoids assume linear "
                         "interpolation. The monotone bounds already include pressure interpolation "
-                        "uncertainty. No point Cp, phase identification or physical admission.")
+                        "uncertainty. No point Cp, phase identification or physical admission.", **calibration)
 
 
 def calorimetry_recheck(pair, molar_mass_g_mol, T_K, profiles, shared_offset_kg_m3=0,

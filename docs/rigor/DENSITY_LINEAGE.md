@@ -130,6 +130,19 @@ bound the exact remainder c u²/[d²(d+u)] from above. Evaluating the three choi
 an allowed combination reaches a positive trapezoid. These are tests of the stated error boxes.
 The published calibration does not establish such a split or a curvature bound.
 
+**Replay through the [public calculator](../delivery/BD-554/BATH.md#how-precise-must-the-stock-assays-be).**
+For the three stock intervals above, take molar masses 74.123 and 84.162 g/mol, individual
+reading limits ±0.005 kg/m³ and one shared ±0.65 kg/m³ offset. On the same 36 readings,
+`calorimetry_envelope` gives [−0.42722, −0.29269] J/mol/K with linear pressure interpolation.
+Keeping the signed quadratic term in the offset tightens the upper bound in the first row
+of the table. With only monotone compression the interval widens to [−26.219, 25.505] J/mol/K.
+Both smooth examples fit inside it. Even exact stock assays would leave a pressure interpolation
+question. The archive test now checks all five schedules at both individual reading limits
+against the earlier calculation. Set [`offset_scope`](../delivery/BD-554/BATH.md#when-is-a-calibration-offset-shared)
+to `global`, `feed`, `state`, `feed_temperature` or `reading` in table order. The comparison against
+−0.11125 J/mol/K is conditional on the independent curvature and endpoint budgets above.
+The compression bounds include zero in all ten cases.
+
 **Next decision.** Obtain the original workbook, standards before and after each run, preparation
 and phase records. Recompute the original projections on the recovered intervals with documented
 covariance. Before collecting any blinded observations, specify independent custody, randomization,
