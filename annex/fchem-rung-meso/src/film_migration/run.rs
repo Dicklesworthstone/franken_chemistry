@@ -134,6 +134,16 @@ pub struct FilmEvolution {
 }
 
 impl FilmEvolution {
+    pub(crate) fn check_duration(duration_s: Rational) -> Result<()> {
+        if duration_s < Rational::ZERO {
+            return Err(domain(
+                "finite-film duration cannot be negative",
+                "Declare a nonnegative duration in seconds.",
+            ));
+        }
+        Ok(())
+    }
+
     pub fn problem(&self) -> &FilmProblem {
         &self.problem
     }
@@ -587,12 +597,7 @@ pub fn evolve(
     duration_s: Rational,
     control: &TimeControl,
 ) -> Result<FilmEvolution> {
-    if duration_s < Rational::ZERO {
-        return Err(domain(
-            "finite-film duration cannot be negative",
-            "Declare a nonnegative duration in seconds.",
-        ));
-    }
+    FilmEvolution::check_duration(duration_s)?;
     let seconds = numeric(duration_s, "evolution duration")?;
     let refined_geometry = problem.geometry().refined_double()?;
     let refined_cells = refined_geometry.cells();

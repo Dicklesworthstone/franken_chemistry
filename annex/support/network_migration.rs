@@ -758,6 +758,15 @@ impl RecipeInventoryArgs {
     }
 
     fn finish(self, pu_args: &[String]) -> Result<PreparedInventory> {
+        self.finish_with(pu_args, || Ok(()))
+            .map(|(inventory, ())| inventory)
+    }
+
+    fn finish_with<T>(
+        self,
+        pu_args: &[String],
+        before_read: impl FnOnce() -> Result<T>,
+    ) -> Result<(PreparedInventory, T)> {
         if pu_args.first().is_none_or(|flag| flag != "--recipe") {
             return Err(invalid(
                 "--bound-pu must be followed by --recipe FILE and its physical binding declarations",
@@ -777,6 +786,7 @@ impl RecipeInventoryArgs {
             })
         })?;
         film_basis.agrees_with(&mobile.evaporated)?;
+        let options = before_read()?;
         let input = bound_pu::compile_input(pu_args)?;
         let bound = binding.compile(&input.bound)?;
         let BoundMobiles {
@@ -808,14 +818,17 @@ impl RecipeInventoryArgs {
                 inventory_source,
             )?,
         };
-        Ok(PreparedInventory {
-            design_record: input.design_record,
-            route: input.route,
-            film_basis_source: film_basis.source,
-            excluded_slots,
-            evaporated_slots,
-            bridge,
-        })
+        Ok((
+            PreparedInventory {
+                design_record: input.design_record,
+                route: input.route,
+                film_basis_source: film_basis.source,
+                excluded_slots,
+                evaporated_slots,
+                bridge,
+            },
+            options,
+        ))
     }
 }
 
@@ -848,7 +861,10 @@ pub fn prepare_inventory(arguments: &[String]) -> Result<PreparedInventory> {
 /// Locate the finite-film section only at an option boundary. Source text,
 /// slot names and file paths equal to "--film" remain values. The recipe-file
 /// binding grammar owns its complete prefix and rejects chemistry overrides.
-pub fn prepare_inventory_for_film(arguments: &[String]) -> Result<(PreparedInventory, usize)> {
+pub fn prepare_inventory_for_film<T>(
+    arguments: &[String],
+    parse_film: impl FnOnce(&[String]) -> Result<T>,
+) -> Result<(PreparedInventory, usize, T)> {
     design::bounded_arguments(arguments)?;
     let mut inventory = RecipeInventoryArgs::default();
     let mut cursor = 0;
@@ -879,7 +895,12 @@ pub fn prepare_inventory_for_film(arguments: &[String]) -> Result<(PreparedInven
             if cursor == arguments.len() {
                 return Err(missing("finite-film declarations after --film"));
             }
-            return Ok((inventory.finish(&arguments[pu_start..boundary])?, boundary));
+            let binding = &arguments[pu_start..boundary];
+            let (inventory, options) = inventory.finish_with(binding, || {
+                bound_pu::recipe_file::validate_options(binding)?;
+                parse_film(&arguments[cursor..])
+            })?;
+            return Ok((inventory, boundary, options));
         }
         let count = match flag.as_str() {
             "--batch-g" | "--expect-formulation" => 1,

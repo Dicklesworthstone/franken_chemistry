@@ -86,6 +86,11 @@ fn parse_options(arguments: &[String]) -> Result<(&str, Option<FormulationId>, R
         residual_water_g: residual_water_g.ok_or_else(|| missing("--residual-water-g"))?,
         inactive,
     };
+    // The CLI substitutes an empty path for an uncaptured recipe during
+    // diagnostic retries. Report invalid options before that placeholder.
+    context
+        .validate_without_recipe()
+        .map_err(formulation_error)?;
     if path.is_empty() {
         return Err(invalid("--recipe requires a nonempty file name or -"));
     }

@@ -7,7 +7,7 @@ use super::bound_pu::design::{self, CliOutcome, missing, string, strings, take};
 use super::bound_pu::pu::quantity;
 use super::bound_pu::{set_once, sourced};
 use super::migration_input::{
-    InventoryArgs, bin_json, bounds, face, face_text, rational, source_json,
+    ExternalDescriptor, InventoryArgs, bin_json, bounds, face, face_text, rational, source_json,
 };
 use fchem_claim::slot::SlotSemantics;
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
@@ -316,9 +316,16 @@ pub fn prepare(arguments: &[String]) -> Result<(FilmEvolution, TimeControl)> {
 
 /// Initial standalone film evolution with an explicit ordered-history tail.
 pub fn prepare_for_history(arguments: &[String]) -> Result<(FilmEvolution, TimeControl, usize)> {
+    let (evolution, control, tail) = prepare_history_input(arguments)?;
+    Ok((evolution, control, tail.boundary))
+}
+
+pub(super) fn prepare_history_input(
+    arguments: &[String],
+) -> Result<(FilmEvolution, TimeControl, HistoryTail)> {
     let (evolution, control, tail) = prepare_input(arguments, None, HistoryDelimiter::Required)?;
     let tail = tail.ok_or_else(|| missing("--history with ordered actions"))?;
-    Ok((evolution, control, tail.boundary))
+    Ok((evolution, control, tail))
 }
 
 /// Use an existing conserved inventory without rebuilding its masses or source
@@ -356,22 +363,36 @@ pub fn prepare_from_inventory_for_history(
     Ok((evolution, control, tail.boundary))
 }
 
-/// Prepare one initial evolution, recognizing `--history` only at an option
-/// boundary according to `history` without rescanning or recomputing.
-pub(super) fn prepare_from_inventory_with_history(
-    arguments: &[String],
-    inventory: &MobileSpeciesInventory,
-    declared_bin_ids: &BTreeSet<String>,
-    history: HistoryDelimiter,
-) -> Result<(FilmEvolution, TimeControl, Option<HistoryTail>)> {
-    prepare_input(arguments, Some((inventory, declared_bin_ids)), history)
+// Parse the declared options and ordered actions before reading a recipe.
+// Selection against actual bins and time evolution require the inventory.
+pub(super) struct FilmOptions {
+    geometry: FilmGeometry,
+    control: TimeControl,
+    time: Rational,
+    points: BTreeMap<String, (SelectedMass, Rational, String)>,
+    gamma: BTreeMap<String, QuantityInput>,
+    boundaries: BTreeMap<(String, Face), FilmBoundary>,
+    tail: Option<HistoryTail>,
 }
 
-fn prepare_input(
+/// Validate only the film and optional history arguments of a recipe
+/// command before the CLI captures its file. No inventory is evaluated.
+pub fn validate_recipe_options(arguments: &[String]) -> Result<()> {
+    parse_recipe_options(arguments, HistoryDelimiter::Optional).map(|_| ())
+}
+
+pub(super) fn parse_recipe_options(
     arguments: &[String],
-    bound_inventory: Option<(&MobileSpeciesInventory, &BTreeSet<String>)>,
     history: HistoryDelimiter,
-) -> Result<(FilmEvolution, TimeControl, Option<HistoryTail>)> {
+) -> Result<(FilmOptions, Vec<ExternalDescriptor>)> {
+    let (film, inventory) = parse_options(arguments, history)?;
+    Ok((film, inventory.finish_external()?))
+}
+
+fn parse_options(
+    arguments: &[String],
+    history: HistoryDelimiter,
+) -> Result<(FilmOptions, InventoryArgs)> {
     design::bounded_arguments(arguments)?;
     let mut inventory_args = InventoryArgs::default();
     let mut area = None;
@@ -489,23 +510,87 @@ fn prepare_input(
     } else {
         None
     };
-    let (inventory, external_descriptors) = match bound_inventory {
-        Some((inventory, declared_bin_ids)) => {
-            let external = inventory_args.finish_external()?;
-            if let Some(item) = external.iter().find(|item| {
-                declared_bin_ids.contains(&item.id)
-                    || inventory.species().iter().any(|bin| bin.id() == item.id)
-            }) {
-                return Err(invalid(format!(
-                    "external-only bin {:?} reuses an ID reserved by the original recipe, including mathematically absent bins",
-                    item.id,
-                )));
-            }
-            (inventory.clone(), external)
+    let tail = match boundary {
+        Some(at) => {
+            // The film can take seconds to calculate. A wrong word after --history is refused first.
+            let actions = super::film_history::parse_actions(&arguments[at + 1..])?;
+            Some(HistoryTail {
+                boundary: at,
+                actions,
+            })
         }
-        None => inventory_args.finish_with_external()?,
+        None => None,
     };
-    settle(&inventory, &mut points)?;
+    let geometry = FilmGeometry::new(
+        area.ok_or_else(|| missing("--area-m2"))?,
+        thickness.ok_or_else(|| missing("--thickness-m"))?,
+        cells.ok_or_else(|| missing("--cells"))?,
+        temperature.ok_or_else(|| missing("--temperature-k"))?,
+        state.ok_or_else(|| missing("--state"))?,
+        fixed_domain.ok_or_else(|| missing("--fixed-domain"))?,
+        geometry_source.ok_or_else(|| missing("--geometry-source"))?,
+    )?;
+    let control = controls.ok_or_else(|| missing("--time-control"))?;
+    let time = time.ok_or_else(|| missing("--time-s"))?;
+    FilmEvolution::check_duration(time)?;
+    let options = FilmOptions {
+        geometry,
+        control,
+        time,
+        points,
+        gamma,
+        boundaries,
+        tail,
+    };
+    Ok((options, inventory_args))
+}
+
+fn prepare_input(
+    arguments: &[String],
+    bound_inventory: Option<(&MobileSpeciesInventory, &BTreeSet<String>)>,
+    history: HistoryDelimiter,
+) -> Result<(FilmEvolution, TimeControl, Option<HistoryTail>)> {
+    if let Some((inventory, declared_bin_ids)) = bound_inventory {
+        let options = parse_recipe_options(arguments, history)?;
+        return prepare_recipe(options, inventory, declared_bin_ids);
+    }
+    let (film, inventory) = parse_options(arguments, history)?;
+    let (inventory, external) = inventory.finish_with_external()?;
+    prepare_options(film, &inventory, external)
+}
+
+pub(super) fn prepare_recipe(
+    (film, external): (FilmOptions, Vec<ExternalDescriptor>),
+    inventory: &MobileSpeciesInventory,
+    declared_bin_ids: &BTreeSet<String>,
+) -> Result<(FilmEvolution, TimeControl, Option<HistoryTail>)> {
+    if let Some(item) = external.iter().find(|item| {
+        declared_bin_ids.contains(&item.id)
+            || inventory.species().iter().any(|bin| bin.id() == item.id)
+    }) {
+        return Err(invalid(format!(
+            "external-only bin {:?} reuses an ID reserved by the original recipe, including mathematically absent bins",
+            item.id,
+        )));
+    }
+    prepare_options(film, inventory, external)
+}
+
+fn prepare_options(
+    options: FilmOptions,
+    inventory: &MobileSpeciesInventory,
+    external_descriptors: Vec<ExternalDescriptor>,
+) -> Result<(FilmEvolution, TimeControl, Option<HistoryTail>)> {
+    let FilmOptions {
+        geometry,
+        control,
+        time,
+        mut points,
+        mut gamma,
+        mut boundaries,
+        tail,
+    } = options;
+    settle(inventory, &mut points)?;
     let mut selected = BTreeMap::new();
     for bin in inventory.species() {
         selected.insert(
@@ -538,29 +623,8 @@ fn prepare_input(
             "selection, gamma or boundary declarations refer to an unknown bin",
         ));
     }
-    let geometry = FilmGeometry::new(
-        area.ok_or_else(|| missing("--area-m2"))?,
-        thickness.ok_or_else(|| missing("--thickness-m"))?,
-        cells.ok_or_else(|| missing("--cells"))?,
-        temperature.ok_or_else(|| missing("--temperature-k"))?,
-        state.ok_or_else(|| missing("--state"))?,
-        fixed_domain.ok_or_else(|| missing("--fixed-domain"))?,
-        geometry_source.ok_or_else(|| missing("--geometry-source"))?,
-    )?;
-    let problem = FilmProblem::from_inventory(&inventory, geometry, selected, external)?;
-    let control = controls.ok_or_else(|| missing("--time-control"))?;
-    let tail = match boundary {
-        Some(at) => {
-            // The film can take seconds to calculate. A wrong word after --history is refused first.
-            let actions = super::film_history::parse_actions(&arguments[at + 1..])?;
-            Some(HistoryTail {
-                boundary: at,
-                actions,
-            })
-        }
-        None => None,
-    };
-    let evolved = evolve(&problem, time.ok_or_else(|| missing("--time-s"))?, &control)?;
+    let problem = FilmProblem::from_inventory(inventory, geometry, selected, external)?;
+    let evolved = evolve(&problem, time, &control)?;
     Ok((evolved, control, tail))
 }
 

@@ -642,7 +642,11 @@ impl FilmHistory {
     }
 
     fn check_event_budget(&self) -> Result<()> {
-        if self.events.len() >= MAX_HISTORY_EVENTS {
+        Self::check_next_event(self.events.len())
+    }
+
+    pub(crate) fn check_next_event(previous: usize) -> Result<()> {
+        if previous >= MAX_HISTORY_EVENTS {
             return Err(domain(
                 "the finite-film history has reached its 128-event work cap",
                 "Use a separately reviewed history size; an event is never silently discarded.",
@@ -672,6 +676,16 @@ impl FilmHistory {
         self.advance_with_attempt_budget(duration_s, control, remaining)
     }
 
+    pub(crate) fn check_advance(duration_s: Rational) -> Result<()> {
+        if duration_s < Rational::ZERO {
+            return Err(domain(
+                "a film history cannot advance by negative time",
+                "Supply a nonnegative duration for the next segment.",
+            ));
+        }
+        Ok(())
+    }
+
     fn advance_with_attempt_budget(
         &self,
         duration_s: Rational,
@@ -679,12 +693,7 @@ impl FilmHistory {
         attempt_budget: u32,
     ) -> Result<Self> {
         self.check_event_budget()?;
-        if duration_s < Rational::ZERO {
-            return Err(domain(
-                "a film history cannot advance by negative time",
-                "Supply a nonnegative duration for the next segment.",
-            ));
-        }
+        Self::check_advance(duration_s)?;
         self.elapsed_s.checked_add(duration_s)?;
         let seconds = numeric(duration_s, "history segment duration")?;
         let mut remaining = attempt_budget.min(MAX_HISTORY_ATTEMPTS - self.attempted_steps);
@@ -888,18 +897,23 @@ impl FilmHistory {
         Ok(())
     }
 
-    /// Replace a selected fraction of a common finite contact receiver with
-    /// clean carrier of the same volume. Sealed species have no receiver mass;
-    /// every participating species must share the receiver's role and volume.
-    pub fn replace_receiver(&self, face: Face, fraction: Rational, source: String) -> Result<Self> {
-        self.check_event_budget()?;
-        text_present(&source, "receiver replacement source")?;
+    pub(crate) fn check_replacement(fraction: Rational, source: &str) -> Result<()> {
+        text_present(source, "receiver replacement source")?;
         if fraction < Rational::ZERO || fraction > Rational::ONE {
             return Err(domain(
                 "receiver replacement needs a fraction in [0,1]",
                 "Declare the removed well-mixed carrier fraction; it is not a film desorption efficiency.",
             ));
         }
+        Ok(())
+    }
+
+    /// Replace a selected fraction of a common finite contact receiver with
+    /// clean carrier of the same volume. Sealed species have no receiver mass;
+    /// every participating species must share the receiver's role and volume.
+    pub fn replace_receiver(&self, face: Face, fraction: Rational, source: String) -> Result<Self> {
+        self.check_event_budget()?;
+        Self::check_replacement(fraction, &source)?;
         let face_index = match face {
             Face::Substrate => 0,
             Face::Top => 1,

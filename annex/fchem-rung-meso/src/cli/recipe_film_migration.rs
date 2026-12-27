@@ -44,15 +44,14 @@ pub(super) fn prepare_with_history(
     arguments: &[String],
     history: film::HistoryDelimiter,
 ) -> Result<(PreparedRecipeFilm, Option<film::HistoryTail>)> {
-    let (inventory, film_boundary) = workflow::prepare_inventory_for_film(arguments)?;
+    let (inventory, film_boundary, options) =
+        workflow::prepare_inventory_for_film(arguments, |tail| {
+            film::parse_recipe_options(tail, history)
+        })?;
     let film_tail = &arguments[film_boundary + 1..];
     let declared_bin_ids = inventory.declared_bin_ids();
-    let (evolution, control, history_tail) = film::prepare_from_inventory_with_history(
-        film_tail,
-        inventory.bridge.inventory(),
-        &declared_bin_ids,
-        history,
-    )?;
+    let (evolution, control, history_tail) =
+        film::prepare_recipe(options, inventory.bridge.inventory(), &declared_bin_ids)?;
     let film_end = history_tail
         .as_ref()
         .map_or(film_tail.len(), |tail| tail.boundary);

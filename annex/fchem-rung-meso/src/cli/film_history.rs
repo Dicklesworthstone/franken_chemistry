@@ -274,20 +274,25 @@ pub fn parse_actions(tail: &[String]) -> Result<HistoryActions> {
     let mut actions = Vec::new();
     let mut cursor = 0;
     while let Some(flag) = tail.get(cursor) {
+        // The initial evolution is already the first advance on this ledger.
+        FilmHistory::check_next_event(1 + actions.len())?;
         cursor += 1;
         match flag.as_str() {
             "--replace-receiver" => {
                 let values = take(tail, &mut cursor, 3, flag)?;
+                let face = face(&values[0])?;
+                let fraction = values[1].parse()?;
+                FilmHistory::check_replacement(fraction, &values[2])?;
                 actions.push(Action::Replace {
-                    face: face(&values[0])?,
-                    fraction: values[1].parse()?,
+                    face,
+                    fraction,
                     source: values[2].clone(),
                 });
             }
             "--advance" => {
-                actions.push(Action::Advance(
-                    take(tail, &mut cursor, 1, flag)?[0].parse()?,
-                ));
+                let duration = take(tail, &mut cursor, 1, flag)?[0].parse()?;
+                FilmHistory::check_advance(duration)?;
+                actions.push(Action::Advance(duration));
             }
             "--change-boundary" => {
                 let values = take(tail, &mut cursor, 2, flag)?;
@@ -383,10 +388,9 @@ pub fn continue_from_evolution(
 /// Preserve the complete initial report together with the continued physical state.
 pub fn prepare(arguments: &[String]) -> Result<(FilmHistory, String)> {
     design::bounded_arguments(arguments)?;
-    let (initial, control, boundary) = film::prepare_for_history(arguments)?;
-    let actions = parse_actions(&arguments[boundary + 1..])?;
-    let initial_report = film::report(&arguments[..boundary], &initial, &control)?;
-    let history = continue_from_evolution(&initial, actions)?;
+    let (initial, control, tail) = film::prepare_history_input(arguments)?;
+    let initial_report = film::report(&arguments[..tail.boundary], &initial, &control)?;
+    let history = continue_from_evolution(&initial, tail.actions)?;
     Ok((history, initial_report))
 }
 

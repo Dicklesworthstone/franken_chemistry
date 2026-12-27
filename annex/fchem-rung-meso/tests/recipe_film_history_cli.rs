@@ -669,6 +669,60 @@ fn delimiter_spelling_inside_recipe_film_and_event_sources_does_not_split_the_hi
 }
 
 #[test]
+fn invalid_film_and_history_declarations_precede_opening_the_recipe() {
+    let mut base = initial(false, "1");
+    set(&mut base, "--recipe", 1, "/no/such/film-recipe.toml");
+    for (tail, reason) in [
+        (&["--no-such-action"][..], "unknown history action"),
+        (&["--advance", "-1"], "cannot advance by negative time"),
+        (
+            &["--replace-receiver", "top", "3/2", "src"],
+            "fraction in [0,1]",
+        ),
+    ] {
+        let mut bad = base.clone();
+        add(&mut bad, &["--history"]);
+        add(&mut bad, tail);
+        refused(&bad, reason);
+    }
+    let mut negative = base.clone();
+    set(&mut negative, "--time-s", 1, "-1");
+    add(&mut negative, &["--history", "--advance", "0"]);
+    refused(&negative, "duration cannot be negative");
+
+    let mut override_mass = base.clone();
+    add(
+        &mut override_mass,
+        &["--film-mass-kg", "1", "--history", "--advance", "0"],
+    );
+    refused(&override_mass, "cannot be overridden");
+
+    set(&mut base, "--cells", 1, "0");
+    add(&mut base, &["--history", "--advance", "0"]);
+    refused(&base, "2..=256 cells");
+}
+
+#[test]
+fn action_budget_counts_the_initial_evolution_before_solving() {
+    use fchem_rung_meso::cli::film_history::parse_actions;
+    let mut actions = Vec::new();
+    for _ in 0..127 {
+        add(&mut actions, &["--advance", "0"]);
+    }
+    assert!(parse_actions(&actions).is_ok());
+    add(&mut actions, &["--advance", "0"]);
+    let Err(error) = parse_actions(&actions) else {
+        panic!("accepted 129 events including the initial advance");
+    };
+    assert!(error.reason.contains("128-event work cap"));
+    let mut args = initial(false, "0");
+    set(&mut args, "--recipe", 1, "/no/such/film-recipe.toml");
+    add(&mut args, &["--history"]);
+    args.extend(actions);
+    refused(&args, "128-event work cap");
+}
+
+#[test]
 fn missing_or_incomplete_history_actions_refuse_without_partial_success() {
     let base = initial(false, "1");
     refused(&base, "--history");
