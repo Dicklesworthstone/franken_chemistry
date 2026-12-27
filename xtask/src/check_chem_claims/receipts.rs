@@ -265,10 +265,13 @@ impl OcEnvelopeSummary {
                 self.honest_failures, self.accept_max_honest_failures, self.honest_accepted
             ));
         }
-        if !self.planted_detected {
+        if self.planted_failures == 0
+            || self.planted_failures < self.planted_cutoff
+            || !self.planted_detected
+        {
             return Err(format!(
-                "{gate}: CGR-80 envelope planted arm was not detected (planted_failures={}, planted_cutoff={})",
-                self.planted_failures, self.planted_cutoff
+                "{gate}: CGR-80 envelope planted arm was not detected (planted_failures={}, planted_cutoff={}, planted_detected={})",
+                self.planted_failures, self.planted_cutoff, self.planted_detected
             ));
         }
         Ok(())
@@ -584,16 +587,36 @@ pub enum Freshness {
     DigestReuse,
 }
 
+fn is_clean_workspace_rel(path: &str) -> bool {
+    !path.is_empty()
+        && !path.starts_with('/')
+        && !path.contains('\\')
+        && !path
+            .split('/')
+            .any(|c| c.is_empty() || c == "." || c == "..")
+}
+
+fn is_lower_hex64(s: &str) -> bool {
+    s.len() == 64
+        && s.bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
 /// Resolve a `last_run` ref to the receipt's text.
 pub fn resolve_ref(env: &ReceiptEnv, r: &str) -> Result<String, String> {
     if let Some(path) = r.strip_prefix("receipt:") {
-        if path.is_empty() || path.starts_with('/') || path.split('/').any(|c| c == "..") {
+        if !is_clean_workspace_rel(path) {
             return Err(format!("receipt ref {r} is not workspace-relative"));
         }
         return std::fs::read_to_string(env.root.join(path))
             .map_err(|e| format!("in-tree receipt {path} does not resolve: {e}"));
     }
     if let Some(hex) = r.strip_prefix("ledger:b3:") {
+        if !is_lower_hex64(hex) {
+            return Err(format!(
+                "receipt {r} is not a valid lowercase 64-hex BLAKE3 content address"
+            ));
+        }
         let store = env.store.as_ref().ok_or_else(|| {
             format!("receipt {r} is out of tree and no receipt store was given (--receipt-store)")
         })?;
@@ -718,6 +741,12 @@ pub fn verify(
              exact revision (stale)"
         )
     })?;
+    if rc.observed_reads.is_empty() {
+        return Err(format!(
+            "{gate}: receipt declares empty observed_reads; ineligible for digest reuse, it runs at the exact \
+             revision (stale)"
+        ));
+    }
     if let Some(p) = rc.observed_reads.iter().find(|p| !d.covers(p)) {
         return Err(format!(
             "{gate}: the run read {p}, outside its declared input set; ineligible for digest reuse, it runs at the \
@@ -742,18 +771,25 @@ fn resolve_evidence(env: &ReceiptEnv, kind: EvidenceKind, r: &str) -> Result<(),
             let (file, name) = r
                 .split_once("::")
                 .ok_or_else(|| format!("test ref {r} is not <path>::<name>"))?;
+            if !is_clean_workspace_rel(file) {
+                return Err(format!("test ref {r} is not workspace-relative"));
+            }
             let text = std::fs::read_to_string(env.root.join(file))
                 .map_err(|e| format!("test ref {r} does not resolve: {e}"))?;
             text.contains(&format!("fn {name}("))
                 .then_some(())
                 .ok_or_else(|| format!("test ref {r}: no fn {name} in {file}"))
         }
-        EvidenceKind::Fixture => env
-            .root
-            .join(r)
-            .exists()
-            .then_some(())
-            .ok_or_else(|| format!("fixture ref {r} does not resolve")),
+        EvidenceKind::Fixture => {
+            if !is_clean_workspace_rel(r) {
+                return Err(format!("fixture ref {r} is not workspace-relative"));
+            }
+            env.root
+                .join(r)
+                .is_file()
+                .then_some(())
+                .ok_or_else(|| format!("fixture ref {r} does not resolve to a file"))
+        }
         EvidenceKind::Receipt => resolve_ref(env, r).map(|_| ()),
         EvidenceKind::Vvreg => env
             .corpus

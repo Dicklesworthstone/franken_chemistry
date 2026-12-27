@@ -199,3 +199,47 @@ fn bd_505_05_rule_7_arm_planted_one_seed_refused_and_honest_envelope_accepted() 
         println!("FCHEM_BD505_LOG:{l_honest}");
     }
 }
+
+#[test]
+fn bd_505_05_rule_7_refuses_inconsistent_planted_detected_counts() {
+    let probe = green_row(None);
+    let mut soc_env = workspace(
+        "cgr80-r7-planted-consistency",
+        std::slice::from_ref(&probe),
+        REV_A,
+    );
+    soc_env.kinds.insert(
+        GATE.into(),
+        Some("StochasticOperatingCharacteristic".into()),
+    );
+    for (name, planted_failures, planted_cutoff) in [
+        ("zero-planted-failures", 0, 0),
+        ("below-planted-cutoff", 5, 11),
+    ] {
+        let mut rc = receipt(&soc_env, &probe, Some(REV_A));
+        rc.oc_envelope = Some(OcEnvelopeSummary {
+            oc_record: "registries/oc/g_vv_cgr_80.toml".into(),
+            seed_root_digest: format!("b3:{}", "b".repeat(64)),
+            honest_seeds: 500,
+            honest_failures: 3,
+            accept_max_honest_failures: 11,
+            honest_accepted: true,
+            planted_seeds: 500,
+            planted_failures,
+            planted_cutoff,
+            planted_detected: true,
+        });
+        let mut row = green_row(Some(&commit_receipt(&soc_env, name, &rc)));
+        row.gate = GateState::Green;
+        let verdict = check::check(
+            &registry(vec![row.clone()]),
+            "b3:planted-inconsistent",
+            &context_with(soc_env.clone()),
+        );
+        let derived = receipts::derive(&row, &soc_env);
+        assert!(
+            verdict.has_rule("rule-7") && derived.state == GateState::Ungated,
+            "{name}: planted_detected=true with planted_failures={planted_failures}, planted_cutoff={planted_cutoff} must be refused by rule 7: {verdict}"
+        );
+    }
+}

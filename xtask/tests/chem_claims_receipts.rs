@@ -417,3 +417,44 @@ fn rule_2_store_lookup_finds_an_exact_revision_receipt_published_out_of_tree() {
         forged.reasons
     );
 }
+
+#[test]
+fn rule_2_refuses_empty_observed_reads_digest_reuse_and_path_traversal_refs() {
+    let probe = green_row(None);
+    let mut env = workspace("r2-soundness", std::slice::from_ref(&probe), REV_A);
+    let store = scratch("r2-soundness-ledger");
+    env.store = Some(store);
+
+    // 1. Empty observed_reads cannot reuse digests across revisions.
+    let mut empty_reads = receipt(&env, &probe, Some(REV_B));
+    empty_reads.observed_reads.clear();
+    let empty_row = green_row(Some(&commit_receipt(&env, "empty-reads", &empty_reads)));
+    let err = receipts::verify(&env, &empty_row.key, GATE, &empty_row.gate_evidence[GATE])
+        .expect_err("empty observed_reads must refuse digest reuse");
+    assert!(err.contains("empty observed_reads"), "{err}");
+
+    // 2. ledger:b3:<non-hex64> path traversal is refused before reading from store.
+    let err = receipts::resolve_ref(&env, "ledger:b3:../escape")
+        .expect_err("non-hex64 ledger ref must be refused");
+    assert!(err.contains("64-hex"), "{err}");
+
+    // 3. Fixture evidence cannot point to a directory or traverse outside the workspace.
+    for bad_fixture in [".", "fixtures", "../outside.tsv", "/etc/hosts"] {
+        let mut r = green_row(Some(&commit_receipt(
+            &env,
+            "fresh-for-fixture",
+            &receipt(&env, &probe, Some(REV_A)),
+        )));
+        r.evidence = vec![xtask::check_chem_claims::model::Evidence {
+            kind: xtask::check_chem_claims::model::EvidenceKind::Fixture,
+            reference: bad_fixture.to_owned(),
+        }];
+        let derived = receipts::derive(&r, &env);
+        assert_eq!(
+            derived.state,
+            GateState::Ungated,
+            "bad fixture ref `{bad_fixture}` must not derive green: {:?}",
+            derived.reasons
+        );
+    }
+}

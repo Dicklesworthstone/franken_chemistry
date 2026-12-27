@@ -478,6 +478,12 @@ def dump_exec_inputs(repo_root: pathlib.Path) -> dict:
     }
 
 
+def _is_clean_rel_path(rel: str) -> bool:
+    if not rel or rel.startswith("/") or "\\" in rel:
+        return False
+    return all(seg not in ("", ".", "..") for seg in rel.split("/"))
+
+
 def _verify_reusable_receipt(
     repo_root: pathlib.Path,
     gate_id: str,
@@ -485,42 +491,65 @@ def _verify_reusable_receipt(
     expected_commit: str,
     decls: dict[str, dict],
     file_cache: dict[str, str] | None = None,
+    expected_record_commit: str | None = None,
 ) -> bool:
     decl = decls.get(gate_id)
     if decl is None or not receipt_ref.startswith("receipt:"):
         return False
     rel = receipt_ref[len("receipt:"):]
-    if not rel or rel.startswith("/") or ".." in rel.split("/"):
+    if not _is_clean_rel_path(rel):
         return False
-    rp = repo_root / rel
+    root_resolved = repo_root.resolve()
+    rp = (repo_root / rel).resolve()
+    try:
+        rp.relative_to(root_resolved)
+    except ValueError:
+        return False
     if not rp.is_file():
         return False
-    rc = json.loads(rp.read_text(encoding="utf-8"))
+    try:
+        rc = json.loads(rp.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError):
+        return False
+    if not isinstance(rc, dict):
+        return False
     if rc.get("schema") != RECEIPT_SCHEMA or rc.get("digest_version") != DIGEST_VERSION:
         return False
     if rc.get("gate") != gate_id:
         return False
-    outcomes = rc.get("outcomes") or {}
+    rev = rc.get("revision")
+    if not isinstance(rev, str) or not HEX40_RE.match(rev):
+        return False
+    if expected_record_commit is not None and rev != expected_record_commit:
+        return False
+    outcomes = rc.get("outcomes")
+    if not isinstance(outcomes, dict):
+        return False
     if outcomes.get("honest") != "PASS" or outcomes.get("planted") not in ("FAIL", "CAUGHT"):
         return False
-    env = rc.get("env") or {}
+    env = rc.get("env")
+    if not isinstance(env, dict):
+        return False
     for k, v in decl["env"].items():
         if env.get(k) != v:
             return False
-    obs = rc.get("observed_reads") or []
-    if not obs or not all(_covers(decl, p) for p in obs):
+    obs = rc.get("observed_reads")
+    if not isinstance(obs, list) or not obs or not all(isinstance(p, str) and _covers(decl, p) for p in obs):
         return False
-    if (repo_root / ".git").exists() and rc.get("revision") and rc["revision"] != expected_commit:
+    if (repo_root / ".git").exists() and rev != expected_commit:
         res = subprocess.run(
-            ["git", "-C", str(repo_root), "merge-base", "--is-ancestor", rc["revision"], expected_commit],
+            ["git", "-C", str(repo_root), "merge-base", "--is-ancestor", rev, expected_commit],
             capture_output=True,
             check=False,
             timeout=120,
         )
         if res.returncode != 0:
             return False
+    digests = rc.get("digests")
+    if not isinstance(digests, dict):
+        return False
     live = compute_exec_digests(repo_root, decl, file_cache)
-    if any(rc.get("digests", {}).get(g) != live[g] for g in GROUPS):
+    if any(digests.get(g) != live[g] for g in GROUPS):
         return False
     return not undeclared_build_inputs(repo_root, decl)
 
@@ -620,7 +649,7 @@ def verify_index(
                 findings.append(f"[{rid}] stale-revision: invalid commit=`{commit}` (§50.0)")
             elif commit != expected_commit:
                 if not require_exact_commit and receipt_ref and _verify_reusable_receipt(
-                    repo_root, rid, receipt_ref, expected_commit, decls
+                    repo_root, rid, receipt_ref, expected_commit, decls, expected_record_commit=commit
                 ):
                     reused = True
                 else:
@@ -629,9 +658,18 @@ def verify_index(
                     )
             if not artefact_path or not B3_RE.match(artefact_digest):
                 findings.append(f"[{rid}] missing-artefact-digest: PASS requires resolvable artefact + b3 digest")
+            elif not _is_clean_rel_path(artefact_path):
+                findings.append(f"[{rid}] artefact-invalid-path: `{artefact_path}` must be a clean repo-relative path")
             else:
-                ap = repo_root / artefact_path
-                if not ap.is_file():
+                ap = (repo_root / artefact_path).resolve()
+                try:
+                    ap.relative_to(repo_root.resolve())
+                except ValueError:
+                    findings.append(f"[{rid}] artefact-outside-repo: `{artefact_path}` escapes repository root")
+                    ap = None
+                if ap is None:
+                    pass
+                elif not ap.is_file():
                     findings.append(f"[{rid}] artefact-absent: `{artefact_path}` missing on disk")
                 else:
                     actual_art_b3 = b3_file(ap)
@@ -871,6 +909,87 @@ class TestDeliveryIndexArms(unittest.TestCase):
         ok_mut, findings_mut, _ = verify_index(td, "docs/delivery/records/INDEX.md", new_rev)
         self.assertFalse(ok_mut)
         self.assertTrue(any("stale-revision" in f for f in findings_mut), findings_mut)
+
+    def test_reusable_receipt_rejects_bad_revision_corrupt_json_and_path_traversal(self):
+        td, old_rev, art_b3 = self._make_scratch()
+        new_rev = "b" * 40
+        (td / "crates/demo").mkdir(parents=True)
+        (td / "Cargo.toml").write_text('[workspace]\nmembers = ["crates/demo"]\n')
+        (td / "crates/demo/Cargo.toml").write_text('[package]\nname = "demo"\n')
+        (td / "crates/demo/lib.rs").write_text("pub fn f() -> u32 { 1 }\n")
+        (td / "registries").mkdir(parents=True)
+        (td / "registries/gate_inputs.toml").write_text(
+            'schema = "fchem-gate-inputs-v1"\n\n'
+            '[[gate]]\nid = "G-TEST-01"\ninputs = ["source:crates/demo/"]\n'
+            'env = { isa = "x86_64", host_class = "rch-linux" }\n'
+        )
+        decls = parse_gate_inputs(td / GATE_INPUTS_PATH)
+        digests = compute_exec_digests(td, decls["G-TEST-01"])
+        (td / "docs/delivery/receipts").mkdir(parents=True)
+        rc_path = td / "docs/delivery/receipts/g-test-01.json"
+        base_rc = {
+            "schema": RECEIPT_SCHEMA,
+            "gate": "G-TEST-01",
+            "row": "demo/test/qoi",
+            "revision": old_rev,
+            "digest_version": DIGEST_VERSION,
+            "digests": digests,
+            "observed_reads": ["crates/demo/lib.rs"],
+            "env": {"isa": "x86_64", "host_class": "rch-linux"},
+            "outcomes": {"planted": "FAIL", "honest": "PASS"},
+        }
+
+        def write_record(receipt_field: str, artefact_field: str = "docs/delivery/sample_artefact.json"):
+            rec = td / "docs/delivery/records/G-TEST-01.md"
+            rec.write_text(
+                "# G-TEST-01\n\n"
+                "- **Outcome:** `PASS`\n- **Method:** `measured`\n- **Value:** `100%`\n"
+                f"- **Artefact:** `{artefact_field}`\n"
+                f"- **Artefact Digest:** `{art_b3}`\n"
+                f"- **Receipt:** `{receipt_field}`\n"
+                f"- **Commit:** `{old_rev}`\n- **Date:** `2026-12-09`\n"
+            )
+            rec_b3 = b3_file(rec)
+            (td / "docs/delivery/records/INDEX.md").write_text(
+                "# Index\n\n| Record ID | Path | BLAKE3 Digest | Commit | Outcome |\n|---|---|---|---|---|\n"
+                f"| `G-TEST-01` | `docs/delivery/records/G-TEST-01.md` | `{rec_b3}` | `{old_rev}` | `PASS` |\n"
+            )
+
+        # 1. Empty, missing, non-40-hex, or mismatched receipt revision must refuse reuse.
+        write_record("receipt:docs/delivery/receipts/g-test-01.json")
+        for bad_rev in ("", None, "not-a-sha", "c" * 40):
+            rc_mut = dict(base_rc)
+            if bad_rev is None:
+                rc_mut.pop("revision")
+            else:
+                rc_mut["revision"] = bad_rev
+            rc_path.write_text(json.dumps(rc_mut))
+            ok, findings, _ = verify_index(td, "docs/delivery/records/INDEX.md", new_rev)
+            self.assertFalse(ok, f"expected bad revision {bad_rev!r} to refuse reuse")
+            self.assertTrue(any("stale-revision" in f for f in findings), findings)
+
+        # 2. Malformed JSON receipt must refuse cleanly instead of crashing.
+        rc_path.write_text("{bad json")
+        ok, findings, _ = verify_index(td, "docs/delivery/records/INDEX.md", new_rev)
+        self.assertFalse(ok)
+        self.assertTrue(any("stale-revision" in f for f in findings), findings)
+
+        # 3. Non-canonical receipt and artefact paths must be refused.
+        rc_path.write_text(json.dumps(base_rc))
+        for bad_ref in (
+            "receipt:docs/delivery/receipts/./g-test-01.json",
+            "receipt:docs\\delivery\\receipts\\g-test-01.json",
+            "receipt:docs//delivery/receipts/g-test-01.json",
+        ):
+            write_record(bad_ref)
+            ok, findings, _ = verify_index(td, "docs/delivery/records/INDEX.md", new_rev)
+            self.assertFalse(ok, f"expected {bad_ref!r} to refuse reuse")
+            self.assertTrue(any("stale-revision" in f for f in findings), findings)
+
+        write_record("receipt:docs/delivery/receipts/g-test-01.json", "../outside.json")
+        ok, findings, _ = verify_index(td, "docs/delivery/records/INDEX.md", new_rev)
+        self.assertFalse(ok)
+        self.assertTrue(any("artefact-invalid-path" in f for f in findings), findings)
 
 
 def main():
