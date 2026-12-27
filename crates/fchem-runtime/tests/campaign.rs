@@ -315,3 +315,41 @@ fn an_undeclared_restart_reference_is_rejected_before_the_first_attempt() {
     );
     case.pass(None);
 }
+
+#[test]
+fn saturating_bucket_totals_never_overflow_or_reset_campaign_and_resource_charges() {
+    use fchem_runtime::currency::{ResourceContract, StorageSink, TaskClass};
+
+    let id = campaign().id;
+    let half_plus_one = (u64::MAX / 2) + 1;
+
+    // CampaignLedger::spent must saturate across event buckets instead of panicking or wrapping.
+    let mut ledger = CampaignLedger::default();
+    ledger.attach(id, 1);
+    ledger
+        .spend(1, CampaignEvent::Attempt, half_plus_one)
+        .expect("attempt spend");
+    ledger
+        .spend(1, CampaignEvent::Checkpoint, half_plus_one)
+        .expect("checkpoint spend");
+    assert_eq!(ledger.spent(id), u64::MAX);
+
+    // ResourceContract multi-bucket totals (KernelTasks, StorageBytes, CampaignBudget) must also saturate.
+    let mut contract =
+        ResourceContract::new(LineageId(hash("sat")), RULE_1_1, ClockPrecision::SECOND);
+    contract.acquire_tasks(TaskClass::Execution, half_plus_one);
+    contract.acquire_tasks(TaskClass::Blocking, half_plus_one);
+    assert_eq!(contract.charge(Currency::KernelTasks).value, u64::MAX);
+
+    contract.record_storage(StorageSink::Ledger, half_plus_one);
+    contract.record_storage(StorageSink::Scratch, half_plus_one);
+    assert_eq!(contract.charge(Currency::StorageBytes).value, u64::MAX);
+
+    contract
+        .spend_campaign(CampaignEvent::Attempt, half_plus_one)
+        .expect("campaign attempt");
+    contract
+        .spend_campaign(CampaignEvent::Resume, half_plus_one)
+        .expect("campaign resume");
+    assert_eq!(contract.charge(Currency::CampaignBudget).value, u64::MAX);
+}

@@ -218,6 +218,7 @@ pub struct DetectCalibrateBound {
     regime_epoch: u64,
     state: RegimeMonitorState,
     recal_buffer: Vec<ClusterResidual>,
+    seen_clusters: BTreeSet<DependenceGroupRef>,
 }
 
 impl DetectCalibrateBound {
@@ -251,6 +252,7 @@ impl DetectCalibrateBound {
         )?;
         let min_recal_clusters = (1.0 / alpha_cov).ceil() as usize;
         let detector = Self::detector_for(1, &active_bound, alpha_detect)?;
+        let seen_clusters = initial_cal.iter().map(ClusterResidual::cluster).collect();
         Ok(Self {
             alpha_cov,
             alpha_detect,
@@ -263,6 +265,7 @@ impl DetectCalibrateBound {
             regime_epoch: 1,
             state: RegimeMonitorState::Active,
             recal_buffer: Vec::new(),
+            seen_clusters,
         })
     }
 
@@ -307,8 +310,20 @@ impl DetectCalibrateBound {
 
     /// Observe one new independent cluster residual. Returns `Ok(covered)` when active and in-regime,
     /// or `Err(FCHEM-CLM-OUT-OF-REGIME)` on shift detection and throughout recalibration until
-    /// `min_recal_clusters` have restored a valid finite-sample conformal bound.
+    /// `min_recal_clusters` have restored a valid finite-sample conformal bound. Refuses any
+    /// previously observed or calibrated `DependenceGroupRef` with `FCHEM-GYM-PSEUDOREPLICATION`
+    /// without mutating monitor or recalibration state.
     pub fn observe_cluster(&mut self, obs: ClusterResidual) -> Result<bool> {
+        if self.seen_clusters.contains(&obs.cluster()) {
+            return Err(Refusal::new(
+                RefusalCode::Pseudoreplication,
+                format!(
+                    "duplicate dependence cluster `{}` offered to DetectCalibrateBound",
+                    obs.cluster().display()
+                ),
+                "Aggregate repeated rows within each DependenceGroupId into one cluster residual before monitoring or recalibrating.",
+            ));
+        }
         match self.state {
             RegimeMonitorState::Active => {
                 let covered = obs.residual() <= self.active_bound.quantile();
@@ -317,6 +332,7 @@ impl DetectCalibrateBound {
                 let lam = self.detector.side().strict_max_lambda() * 0.5;
                 let token = self.detector.commit_bet(obs.cluster(), lam)?;
                 let step_rec = self.detector.observe(token, miss)?;
+                self.seen_clusters.insert(obs.cluster());
                 self.active_steps += 1;
                 let t = self.active_steps as f64;
                 let pi_t = 1.0 / (t * (t + 1.0));
@@ -340,6 +356,7 @@ impl DetectCalibrateBound {
                 Ok(covered)
             }
             RegimeMonitorState::Recalibrating => {
+                self.seen_clusters.insert(obs.cluster());
                 self.recal_buffer.push(obs);
                 if self.recal_buffer.len() >= self.min_recal_clusters {
                     let policy = if self.scope.permits(SelectionPolicyTag::RandomFromFrame) {
@@ -349,21 +366,29 @@ impl DetectCalibrateBound {
                     } else {
                         SelectionPolicyTag::OptimizerSelected
                     };
-                    if let Ok(new_bound) = conformal_risk_bound(
+                    match conformal_risk_bound(
                         &self.recal_buffer,
                         self.alpha_cov,
                         &self.scope,
                         self.scope.frame_label(),
                         policy,
                     ) {
-                        self.detector =
-                            Self::detector_for(self.regime_epoch + 1, &new_bound, self.alpha_detect)?;
-                        self.active_bound = new_bound;
-                        self.regime_epoch += 1;
-                        self.mixture_weight_sum = 0.0;
-                        self.active_steps = 0;
-                        self.state = RegimeMonitorState::Active;
-                        return Ok(obs.residual() <= self.active_bound.quantile());
+                        Ok(new_bound) => {
+                            self.detector = Self::detector_for(
+                                self.regime_epoch + 1,
+                                &new_bound,
+                                self.alpha_detect,
+                            )?;
+                            self.active_bound = new_bound;
+                            self.regime_epoch += 1;
+                            self.mixture_weight_sum = 0.0;
+                            self.active_steps = 0;
+                            self.recal_buffer.clear();
+                            self.state = RegimeMonitorState::Active;
+                            return Ok(obs.residual() <= self.active_bound.quantile());
+                        }
+                        Err(r) if r.code == RefusalCode::InsufficientClusters => {}
+                        Err(r) => return Err(r),
                     }
                 }
                 Err(Refusal::new(

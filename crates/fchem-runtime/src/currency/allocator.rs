@@ -270,6 +270,7 @@ impl AttemptRecord {
 struct GrantRec {
     grant: Grant,
     children_cores: u16,
+    active_threads: u16,
 }
 
 #[derive(Debug)]
@@ -403,6 +404,7 @@ impl State {
                 GrantRec {
                     grant,
                     children_cores: 0,
+                    active_threads: 0,
                 },
             );
         }
@@ -546,52 +548,92 @@ impl Allocator {
     /// Maps `partitions` onto the grant's runnable threads (≤ 8) and charges the partition count.
     ///
     /// # Errors
-    /// As [`map_partitions`].
+    /// As [`map_partitions`], or `Unknown` for an unopened lineage or released grant.
     pub fn map_partitions(
         &self,
         grant: &Grant,
         partitions: u32,
     ) -> Result<PartitionMap, ResourceError> {
-        let map = map_partitions(partitions, grant.share.runnable_threads)?;
-        self.lock()
-            .account(grant.lineage)?
-            .contract
-            .record_partitions(&map);
+        let mut s = self.lock();
+        let account = s.account(grant.lineage)?;
+        let rec = account
+            .grants
+            .get(&grant.id)
+            .ok_or_else(|| ResourceError::Unknown(format!("grant {}", grant.id.0)))?;
+        let map = map_partitions(partitions, rec.grant.share.runnable_threads)?;
+        account.contract.record_partitions(&map);
         Ok(map)
     }
 
     /// Runs a pool of `threads` runnable execution threads under `grant` (scoped OS threads, joined before return),
     /// calling `work(thread_index)` on each. Pools size their execution threads to their grant: a pool larger than
-    /// the grant's runnable threads or cores is refused before any thread starts.
+    /// the grant's available runnable threads or cores is refused before any thread starts, and a released grant is
+    /// refused with `Unknown`.
     ///
     /// # Errors
-    /// `OverGrant(Threads)` above the grant; `Unknown` for an unopened lineage.
+    /// `OverGrant(Threads)` above the grant's available runnable threads; `Unknown` for an unopened lineage or
+    /// released grant.
     pub fn run_pool(
         &self,
         grant: &Grant,
         threads: u16,
         work: impl Fn(u16) + Sync,
     ) -> Result<(), ResourceError> {
-        if threads > grant.share.runnable_threads {
-            return Err(ResourceError::OverGrant {
-                currency: Currency::Threads,
-                requested: u64::from(threads),
-                available: u64::from(grant.share.runnable_threads),
-            });
+        struct PoolGuard<'a> {
+            alloc: &'a Allocator,
+            lineage: LineageId,
+            grant: GrantId,
+            threads: u16,
         }
-        self.lock()
-            .account(grant.lineage)?
-            .contract
-            .acquire_threads(threads, 0, grant.share.cores)?;
+        impl Drop for PoolGuard<'_> {
+            fn drop(&mut self) {
+                if let Ok(account) = self.alloc.lock().account(self.lineage) {
+                    if let Some(rec) = account.grants.get_mut(&self.grant) {
+                        rec.active_threads = rec.active_threads.saturating_sub(self.threads);
+                    }
+                    account.contract.release_threads(self.threads, 0);
+                }
+            }
+        }
+        {
+            let mut s = self.lock();
+            let account = s.account(grant.lineage)?;
+            let (limit, cores, active) = {
+                let rec = account
+                    .grants
+                    .get(&grant.id)
+                    .ok_or_else(|| ResourceError::Unknown(format!("grant {}", grant.id.0)))?;
+                (
+                    rec.grant.share.runnable_threads,
+                    rec.grant.share.cores,
+                    rec.active_threads,
+                )
+            };
+            let available = limit.saturating_sub(active);
+            if threads > available {
+                return Err(ResourceError::OverGrant {
+                    currency: Currency::Threads,
+                    requested: u64::from(threads),
+                    available: u64::from(available),
+                });
+            }
+            account.contract.acquire_threads(threads, 0, cores)?;
+            if let Some(rec) = account.grants.get_mut(&grant.id) {
+                rec.active_threads = rec.active_threads.saturating_add(threads);
+            }
+        }
+        let _guard = PoolGuard {
+            alloc: self,
+            lineage: grant.lineage,
+            grant: grant.id,
+            threads,
+        };
         std::thread::scope(|scope| {
             for t in 0..threads {
                 let work = &work;
                 scope.spawn(move || work(t));
             }
         });
-        if let Ok(account) = self.lock().account(grant.lineage) {
-            account.contract.release_threads(threads, 0);
-        }
         Ok(())
     }
 

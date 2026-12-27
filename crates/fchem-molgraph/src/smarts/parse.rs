@@ -6,7 +6,7 @@
 
 use super::{
     AtomExpr, AtomPrimitive, BondExpr, BondPrimitive, ElementAromaticity, MAX_QUERY_ATOMS,
-    MAX_RECURSION_DEPTH, QueryAtom, QueryBond, QueryLigand, SmartsPattern,
+    MAX_RECURSION_DEPTH, QueryAtom, QueryBond, SmartsPattern,
 };
 use crate::graph::{Chirality, parse_element};
 use crate::refusal::Refusal;
@@ -214,15 +214,11 @@ impl Parser<'_, '_> {
                             expr,
                         });
                         // Patch placeholder slot on opening atom and push closing slot.
-                        atoms[open.atom].stereo_slots[open.slot_idx] = QueryLigand::Atom(atom_idx);
-                        atoms[atom_idx]
-                            .stereo_slots
-                            .push(QueryLigand::Atom(open.atom));
+                        atoms[open.atom].stereo_slots[open.slot_idx] = atom_idx;
+                        atoms[atom_idx].stereo_slots.push(open.atom);
                     } else {
                         let slot_idx = atoms[atom_idx].stereo_slots.len();
-                        atoms[atom_idx]
-                            .stereo_slots
-                            .push(QueryLigand::Atom(usize::MAX));
+                        atoms[atom_idx].stereo_slots.push(usize::MAX);
                         open_rings[digit] = Some(OpenRing {
                             atom: atom_idx,
                             bond_expr: explicit,
@@ -262,7 +258,7 @@ impl Parser<'_, '_> {
                         ));
                     }
                     *self.total_atoms += 1;
-                    let (expr, atom_depth, has_h_slot) = self.parse_atom()?;
+                    let (expr, atom_depth) = self.parse_atom()?;
                     max_depth = max_depth.max(atom_depth);
                     let idx = atoms.len();
                     let mut stereo_slots = Vec::new();
@@ -277,8 +273,8 @@ impl Parser<'_, '_> {
                             b: pair.1,
                             expr: be,
                         });
-                        atoms[prev].stereo_slots.push(QueryLigand::Atom(idx));
-                        stereo_slots.push(QueryLigand::Atom(prev));
+                        atoms[prev].stereo_slots.push(idx);
+                        stereo_slots.push(prev);
                         Some(prev)
                     } else {
                         if let Some((_, bp)) = pending_bond {
@@ -286,9 +282,6 @@ impl Parser<'_, '_> {
                         }
                         None
                     };
-                    if has_h_slot {
-                        stereo_slots.push(QueryLigand::ImplicitHydrogen);
-                    }
                     atoms.push(QueryAtom {
                         expr,
                         tree_parent,
@@ -448,13 +441,13 @@ impl Parser<'_, '_> {
 
     // ---- Atoms (bare or bracketed) ----
 
-    fn parse_atom(&mut self) -> Result<(AtomExpr, usize, bool), Refusal> {
+    fn parse_atom(&mut self) -> Result<(AtomExpr, usize), Refusal> {
         let pos = self.pos;
         let b = self.peek().ok_or_else(|| self.err(pos, "expected atom"))?;
         if b == b'[' {
             self.pos += 1;
-            let (expr, depth, has_h) = self.parse_bracket_atom(pos)?;
-            return Ok((expr, depth, has_h));
+            let (expr, depth) = self.parse_bracket_atom(pos)?;
+            return Ok((expr, depth));
         }
         // Bare organic/wildcard SMARTS atom.
         let prim = match b {
@@ -507,10 +500,10 @@ impl Parser<'_, '_> {
                 ));
             }
         };
-        Ok((AtomExpr::Prim(prim), self.depth, false))
+        Ok((AtomExpr::Prim(prim), self.depth))
     }
 
-    fn parse_bracket_atom(&mut self, open_pos: usize) -> Result<(AtomExpr, usize, bool), Refusal> {
+    fn parse_bracket_atom(&mut self, open_pos: usize) -> Result<(AtomExpr, usize), Refusal> {
         if self.peek() == Some(b']') {
             return Err(self.err(open_pos, "empty bracket atom '[]' is unsupported"));
         }
@@ -519,8 +512,7 @@ impl Parser<'_, '_> {
         match self.peek() {
             Some(b']') => {
                 self.pos += 1;
-                let has_h_slot = bracket_mentions_single_h(&expr);
-                Ok((expr, max_depth, has_h_slot))
+                Ok((expr, max_depth))
             }
             Some(b':') => Err(self.err(
                 self.pos,
@@ -965,19 +957,4 @@ fn organic_atomic_number(upper: u8) -> u8 {
         b'I' => 53,
         _ => unreachable!("only organic symbols reach organic_atomic_number"),
     }
-}
-
-/// True when a bracket atom carrying `@`/`@@` also constrains a single H (`H1` or `h1`),
-/// placing `ImplicitHydrogen` into the atom's SMARTS tetrahedral ligand order.
-fn bracket_mentions_single_h(expr: &AtomExpr) -> bool {
-    fn has_h1(e: &AtomExpr) -> bool {
-        match e {
-            AtomExpr::Prim(
-                AtomPrimitive::TotalHydrogens(1) | AtomPrimitive::ImplicitHydrogens(Some(1)),
-            ) => true,
-            AtomExpr::Prim(_) | AtomExpr::Not(_) => false,
-            AtomExpr::AndHigh(v) | AtomExpr::Or(v) | AtomExpr::AndLow(v) => v.iter().any(has_h1),
-        }
-    }
-    expr.contains_chirality() && has_h1(expr)
 }

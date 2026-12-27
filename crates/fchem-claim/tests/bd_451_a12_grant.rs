@@ -747,3 +747,22 @@ fn bd_451_03_exploratory_label_never_adds_a_withheld_prior_use() {
         "the reason PriorUse is withheld must survive the label"
     );
 }
+
+#[test]
+fn frozen_pipeline_digest_separates_delimiter_containing_component_fields() {
+    use fchem_claim::permission::{FrozenPipelineSpec, PipelineComponent, PipelineComponentKind};
+
+    let p1 = FrozenPipelineSpec::new(vec![
+        PipelineComponent::new(PipelineComponentKind::Provider, "a\tb", "c", [0x11; 32]).unwrap(),
+    ])
+    .unwrap();
+    let p2 = FrozenPipelineSpec::new(vec![
+        PipelineComponent::new(PipelineComponentKind::Provider, "a", "b\tc", [0x11; 32]).unwrap(),
+    ])
+    .unwrap();
+    assert_ne!(
+        p1.pipeline_digest(),
+        p2.pipeline_digest(),
+        "tab-injected id/version must produce distinct canonical pipeline_digest values"
+    );
+}

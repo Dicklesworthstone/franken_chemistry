@@ -600,3 +600,33 @@ fn only_the_recomputed_interval_admits() {
         .render();
     emit("bd050_03_property.jsonl", &[line]);
 }
+
+#[test]
+fn pu_index_refuses_negative_and_zero_isocyanate_mass() {
+    let mut admitter = Admitter::new();
+    for bad_mass in [r("-41.53"), Rational::ZERO] {
+        let def = Definition::PuStoichiometry {
+            recipe: Box::new(coating()),
+            quantity: PuQuantity::Index {
+                isocyanate_mass_g: bad_mass,
+            },
+        };
+        let err = def
+            .recompute()
+            .expect_err("non-positive isocyanate dose must not recompute");
+        assert_eq!(
+            err.code,
+            RefusalCode::Input(fchem_elements::RefusalCode::CompositionUnclosed),
+            "bad_mass={bad_mass}: {err}"
+        );
+        let claim = definitional("kver.pu_index", -100.0, -100.0, 0.0);
+        let admit_err = admitter
+            .admit_kver(&request(&admitter, &claim, &def))
+            .expect_err("non-positive isocyanate dose must not admit as Verified");
+        assert_eq!(
+            admit_err.code,
+            RefusalCode::Input(fchem_elements::RefusalCode::CompositionUnclosed),
+            "bad_mass={bad_mass}: {admit_err}"
+        );
+    }
+}

@@ -48,10 +48,7 @@ pub(crate) fn print_smarts(pattern: &SmartsPattern) -> String {
     for (atom_idx, rings) in ring_edges.iter_mut().enumerate() {
         let slots = &pattern.atoms()[atom_idx].stereo_slots;
         rings.sort_by_key(|&(other, _, _)| {
-            let pos = slots
-                .iter()
-                .position(|l| matches!(l, super::QueryLigand::Atom(v) if *v == other))
-                .unwrap_or(usize::MAX);
+            let pos = slots.iter().position(|&v| v == other).unwrap_or(usize::MAX);
             (pos, other)
         });
     }
@@ -105,17 +102,11 @@ fn emit_dfs(
 
     let mut items: Vec<(usize, usize, OutItem<'_>)> = Vec::with_capacity(ch.len() + rings.len());
     for &(other, edge_idx, bond_expr) in rings {
-        let pos = slots
-            .iter()
-            .position(|l| matches!(l, super::QueryLigand::Atom(v) if *v == other))
-            .unwrap_or(usize::MAX);
+        let pos = slots.iter().position(|&v| v == other).unwrap_or(usize::MAX);
         items.push((pos, other, OutItem::Ring(edge_idx, bond_expr)));
     }
     for &(child, bond_expr) in ch {
-        let pos = slots
-            .iter()
-            .position(|l| matches!(l, super::QueryLigand::Atom(v) if *v == child))
-            .unwrap_or(usize::MAX);
+        let pos = slots.iter().position(|&v| v == child).unwrap_or(usize::MAX);
         items.push((pos, child, OutItem::Child(child, bond_expr)));
     }
     items.sort_by_key(|&(pos, key, _)| (pos, key));

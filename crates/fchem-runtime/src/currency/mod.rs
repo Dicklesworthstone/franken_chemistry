@@ -588,7 +588,8 @@ impl ResourceContract {
     /// Takes `n` kernel tasks of `class`.
     pub fn acquire_tasks(&mut self, class: TaskClass, n: u64) {
         self.tasks[class as usize] = self.tasks[class as usize].saturating_add(n);
-        self.task_peak = self.task_peak.max(self.tasks.iter().sum());
+        let live = self.tasks.iter().copied().fold(0u64, u64::saturating_add);
+        self.task_peak = self.task_peak.max(live);
     }
 
     /// Returns `n` kernel tasks of `class`.
@@ -724,12 +725,18 @@ impl ResourceContract {
                 c
             }
             Currency::StorageBytes => {
-                let mut c = Charge::new(currency, self.storage.iter().sum(), None);
+                let total = self.storage.iter().copied().fold(0u64, u64::saturating_add);
+                let mut c = Charge::new(currency, total, None);
                 c.enforcement = Enforcement::NotEnforced;
                 c
             }
             Currency::CampaignBudget => {
-                Charge::new(currency, self.campaign.iter().sum(), self.campaign_cap)
+                let total = self
+                    .campaign
+                    .iter()
+                    .copied()
+                    .fold(0u64, u64::saturating_add);
+                Charge::new(currency, total, self.campaign_cap)
             }
         }
     }

@@ -143,13 +143,6 @@ pub enum BondExpr {
     AndLow(Vec<BondExpr>),
 }
 
-/// Ordered neighbor slot used for tetrahedral `@`/`@@` parity in SMARTS text order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(crate) enum QueryLigand {
-    Atom(usize),
-    ImplicitHydrogen,
-}
-
 /// One vertex of a parsed [`SmartsPattern`].
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct QueryAtom {
@@ -157,8 +150,8 @@ pub struct QueryAtom {
     /// Parse-tree parent vertex index (`None` for component roots), used solely by the
     /// deterministic printer so `parse -> print -> parse` preserves vertex numbering.
     pub(crate) tree_parent: Option<usize>,
-    /// Neighbor slots in SMARTS text order (for `@`/`@@` parity checks).
-    pub(crate) stereo_slots: Vec<QueryLigand>,
+    /// Explicit bonded neighbor vertex indices in SMARTS text order (for `@`/`@@` parity checks).
+    pub(crate) stereo_slots: Vec<usize>,
 }
 
 /// One bond of a parsed [`SmartsPattern`], stored with `a < b`.

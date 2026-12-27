@@ -1192,3 +1192,121 @@ fn bd_459_02_policy_fingerprint_text_is_exact() {
         );
     }
 }
+
+#[test]
+fn bd_459_01_digests_bind_all_fields_without_delimiter_or_option_collisions() {
+    let b = make_bundle(9);
+    let bound_id = b.endpoint_claim.id();
+    let cap = EndpointAdmissionCapability::for_crate_tests();
+
+    // 1. FrozenPipelineSpec::pipeline_digest must not collide on tab/newline boundaries.
+    let p1 = FrozenPipelineSpec::new(vec![
+        PipelineComponent::new(PipelineComponentKind::Provider, "a\tb", "c", [0x11; 32]).unwrap(),
+    ])
+    .unwrap();
+    let p2 = FrozenPipelineSpec::new(vec![
+        PipelineComponent::new(PipelineComponentKind::Provider, "a", "b\tc", [0x11; 32]).unwrap(),
+    ])
+    .unwrap();
+    assert_ne!(
+        p1.pipeline_digest(),
+        p2.pipeline_digest(),
+        "tab-injected component id/version must not collide in pipeline_digest"
+    );
+
+    // 2. PopulationScope strata `["a,b"]` must not collide with `["a", "b"]` in claim_digest.
+    let pop_joined =
+        PopulationScope::new(b.population.frame(), "pop", vec!["a,b".to_owned()]).unwrap();
+    let pop_split = PopulationScope::new(
+        b.population.frame(),
+        "pop",
+        vec!["a".to_owned(), "b".to_owned()],
+    )
+    .unwrap();
+    let mut t_strata = cap.mint(
+        b.pipeline.pipeline_digest(),
+        bound_id,
+        b.endpoint_id.clone(),
+        b.loss.clone(),
+        pop_joined,
+        b.validation.guarantee().clone(),
+        b.protocol,
+        b.risk_contract,
+        b.policy_fp,
+        b.validation.endpoint_rung().clone(),
+        b.validation.threshold_spec().clone(),
+    );
+    t_strata.tamper_population(pop_split);
+    assert_eq!(
+        t_strata.verify_binding(bound_id).unwrap_err().code,
+        RefusalCode::EndpointScope,
+        "tampering strata [\"a,b\"] -> [\"a\", \"b\"] must fail verify_binding"
+    );
+
+    // 3. threshold None vs Some(0.0) must not collide in claim_digest.
+    let spec_none = EndpointThresholdSpec::new(
+        key("contact_cooling_delta_t_30s"),
+        None,
+        0.5,
+        RiskTarget::ModelFree,
+        (4.8, 6.2),
+    )
+    .unwrap();
+    let spec_zero = EndpointThresholdSpec::new(
+        key("contact_cooling_delta_t_30s"),
+        Some(0.0),
+        0.5,
+        RiskTarget::ModelFree,
+        (4.8, 6.2),
+    )
+    .unwrap();
+    let mut t_thresh = cap.mint(
+        b.pipeline.pipeline_digest(),
+        bound_id,
+        b.endpoint_id.clone(),
+        b.loss.clone(),
+        b.population.clone(),
+        b.validation.guarantee().clone(),
+        b.protocol,
+        b.risk_contract,
+        b.policy_fp,
+        b.validation.endpoint_rung().clone(),
+        spec_none,
+    );
+    t_thresh.tamper_threshold_spec(spec_zero);
+    assert_eq!(
+        t_thresh.verify_binding(bound_id).unwrap_err().code,
+        RefusalCode::EndpointScope,
+        "tampering threshold None -> Some(0.0) must fail verify_binding"
+    );
+
+    // 4. threshold_spec.risk_target must be bound into claim_digest.
+    let mut t_risk = b.validation.clone();
+    let other_arm = ArmContract::new(0.90, 0.01, 30).unwrap();
+    let other_tspec = EndpointThresholdSpec::new(
+        b.validation.threshold_spec().endpoint_key().clone(),
+        b.validation.threshold_spec().threshold(),
+        b.validation.threshold_spec().margin(),
+        RiskTarget::Statistical(other_arm),
+        b.validation.threshold_spec().enclosure(),
+    )
+    .unwrap();
+    t_risk.tamper_threshold_spec(other_tspec);
+    assert_eq!(
+        t_risk.verify_binding(bound_id).unwrap_err().code,
+        RefusalCode::EndpointScope,
+        "tampering threshold_spec.risk_target must fail verify_binding"
+    );
+
+    // 5. endpoint_rung inner references (blind_set/score) must be bound into claim_digest.
+    let mut t_rung = b.validation.clone();
+    t_rung.tamper_endpoint_rung(EvidenceRung::E1 {
+        blind_set: CalibrationSplitRef::from_full_bytes([0xee; 32]),
+        score: ScoreRecordRef::from_full_bytes([0xff; 32]),
+    });
+    assert_eq!(
+        t_rung.verify_binding(bound_id).unwrap_err().code,
+        RefusalCode::EndpointScope,
+        "tampering endpoint_rung E1 blind_set/score must fail verify_binding"
+    );
+}

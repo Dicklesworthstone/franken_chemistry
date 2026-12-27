@@ -338,3 +338,78 @@ fn requests_above_8_cores_are_refused_and_top_level_grants_share_the_entitlement
     );
     finish(case, &alloc, l);
 }
+
+#[test]
+fn run_pool_rejects_released_or_oversubscribed_grants_and_releases_threads_on_panic() {
+    let (alloc, _clock, l) = manual("pool-guard", 3600);
+    let grant = alloc.request(l, None, share(4, 10)).expect("4-core grant");
+
+    // 1. A panicking worker inside `run_pool` must still release the acquired threads on unwind,
+    //    so a subsequent sequential `run_pool(&grant, 4, ...)` keeps peak Threads at 4 (not 8).
+    let panicked = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let _ = alloc.run_pool(&grant, 4, |t| {
+            if t == 0 {
+                panic!("planted worker panic");
+            }
+        });
+    }));
+    assert!(panicked.is_err(), "worker panic must propagate");
+    alloc
+        .run_pool(&grant, 4, |_| {})
+        .expect("sequential pool after panic succeeds");
+    let peak_after_panic = alloc
+        .contract(l)
+        .expect("contract")
+        .charge(Currency::Threads)
+        .value;
+    assert_eq!(
+        peak_after_panic, 4,
+        "threads acquired before worker panic leaked into peak {peak_after_panic}"
+    );
+
+    // 2. Concurrent `run_pool` calls on the same 4-core grant cannot exceed 4 runnable threads.
+    let entered = std::sync::Barrier::new(2);
+    let release_first = std::sync::Barrier::new(2);
+    std::thread::scope(|s| {
+        s.spawn(|| {
+            alloc
+                .run_pool(&grant, 3, |t| {
+                    if t == 0 {
+                        entered.wait();
+                        release_first.wait();
+                    }
+                })
+                .expect("first 3-thread pool runs");
+        });
+        entered.wait();
+        let over = alloc.run_pool(&grant, 2, |_| {});
+        assert!(
+            matches!(
+                over,
+                Err(ResourceError::OverGrant {
+                    currency: Currency::Threads,
+                    requested: 2,
+                    available: 1,
+                })
+            ),
+            "concurrent 3 + 2 threads on a 4-core grant must refuse OverGrant, got {over:?}"
+        );
+        release_first.wait();
+    });
+
+    // 3. After `release(&grant)`, both `run_pool` and `map_partitions` must refuse `Unknown`.
+    alloc.release(&grant);
+    let started = AtomicU32::new(0);
+    let stale_pool = alloc.run_pool(&grant, 1, |_| {
+        started.fetch_add(1, Ordering::SeqCst);
+    });
+    assert!(
+        matches!(stale_pool, Err(ResourceError::Unknown(_))) && started.load(Ordering::SeqCst) == 0,
+        "released grant must be refused by run_pool without starting threads, got {stale_pool:?}"
+    );
+    let stale_map = alloc.map_partitions(&grant, 4);
+    assert!(
+        matches!(stale_map, Err(ResourceError::Unknown(_))),
+        "released grant must be refused by map_partitions, got {stale_map:?}"
+    );
+}

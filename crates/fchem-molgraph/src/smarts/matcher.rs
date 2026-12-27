@@ -11,7 +11,7 @@
 
 use super::{
     AtomExpr, AtomPrimitive, BondExpr, BondPrimitive, ElementAromaticity, MatchSummary, QueryBond,
-    QueryLigand, SmartsMatch, SmartsPattern,
+    SmartsMatch, SmartsPattern,
 };
 use crate::graph::{BondOrder, Chirality, Ligand, MolGraph, TetrahedralSpec, Vertex};
 use crate::id::check_size_cap;
@@ -764,19 +764,41 @@ fn check_tetrahedral_chirality(
         return false;
     };
     let atom_info = &pattern.atoms()[q];
-    let mut q_ligands: Vec<Ligand> = Vec::with_capacity(4);
-    for &slot in &atom_info.stereo_slots {
-        match slot {
-            QueryLigand::Atom(q_nbr) => q_ligands.push(Ligand::Vertex(mapping[q_nbr])),
-            QueryLigand::ImplicitHydrogen => q_ligands.push(Ligand::ImplicitHydrogen),
+    let mut q_ligands: Vec<Ligand> = atom_info
+        .stereo_slots
+        .iter()
+        .map(|&q_nbr| Ligand::Vertex(mapping[q_nbr]))
+        .collect();
+    // When a tetrahedral query specifies 3 explicit neighbors, a single unmapped hydrogen
+    // ligand on the target (either folded `ImplicitHydrogen` or an explicit isotope H such
+    // as `[2H]`/`[3H]` retained by `H_CONVENTION`) fills the bracket-H slot (index 1 after
+    // `tree_parent`, or index 0 for a component root). Queries that already name all 4
+    // explicit neighbors use those 4 slots directly even if the bracket also mentions `H1`/`h1`.
+    if q_ligands.len() == 3 {
+        let mut missing = spec
+            .ligands
+            .iter()
+            .copied()
+            .filter(|l| !q_ligands.contains(l));
+        let fourth = match (missing.next(), missing.next()) {
+            (Some(lig), None) => lig,
+            _ => return false,
+        };
+        let is_hydrogen_ligand = match fourth {
+            Ligand::ImplicitHydrogen => true,
+            Ligand::Vertex(u) => ctx.graph.vertices()[u]
+                .atom()
+                .is_some_and(|a| a.is_hydrogen()),
+        };
+        if !is_hydrogen_ligand {
+            return false;
         }
-    }
-    if q_ligands.len() == 3
-        && !q_ligands.contains(&Ligand::ImplicitHydrogen)
-        && spec.ligands.contains(&Ligand::ImplicitHydrogen)
-    {
-        let insert_at = if atom_info.tree_parent.is_some() { 1 } else { 0 };
-        q_ligands.insert(insert_at, Ligand::ImplicitHydrogen);
+        let insert_at = if atom_info.tree_parent.is_some() {
+            1
+        } else {
+            0
+        };
+        q_ligands.insert(insert_at, fourth);
     }
     if q_ligands.len() != 4 {
         return false;

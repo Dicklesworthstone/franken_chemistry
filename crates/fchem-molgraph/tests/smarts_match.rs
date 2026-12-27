@@ -52,6 +52,181 @@ fn stereo_cap_is_neither_a_negative_match_nor_a_positive_under_negation() {
 }
 
 #[test]
+fn tetrahedral_chirality_handles_explicit_isotope_h_and_four_neighbor_h1_queries() {
+    let cases: &[(&str, &str, &str, usize, usize)] = &[
+        // 4 explicit neighbors with H1 in the bracket must not push a phantom 5th H slot.
+        (
+            "4nbr-h1-explicit-deuterium-same",
+            "F[C@]([2H])(Cl)Br",
+            "F[C@H1]([2#1])(Cl)Br",
+            1,
+            1,
+        ),
+        (
+            "4nbr-h1-explicit-deuterium-opposite",
+            "F[C@@]([2H])(Cl)Br",
+            "F[C@H1]([2#1])(Cl)Br",
+            0,
+            0,
+        ),
+        (
+            "4nbr-h1-explicit-deuterium-reordered-opposite",
+            "[2H][C@](F)(Cl)Br",
+            "F[C@H1]([2#1])(Cl)Br",
+            0,
+            0,
+        ),
+        (
+            "4nbr-h1-explicit-deuterium-unspecified-nomatch",
+            "FC([2H])(Cl)Br",
+            "F[C@H1]([2#1])(Cl)Br",
+            0,
+            0,
+        ),
+        // Negated !@ must NOT invert into a false positive on the matching enantiomer.
+        (
+            "4nbr-negated-h1-explicit-deuterium-same-nomatch",
+            "F[C@]([2H])(Cl)Br",
+            "F[C;!@;H1]([2#1])(Cl)Br",
+            0,
+            0,
+        ),
+        (
+            "4nbr-negated-h1-explicit-deuterium-opposite-match",
+            "F[C@@]([2H])(Cl)Br",
+            "F[C;!@;H1]([2#1])(Cl)Br",
+            1,
+            1,
+        ),
+        // 4 explicit heavy neighbors with H1 in an OR branch (H1,H0) must still check 4 slots.
+        (
+            "4nbr-or-h1-h0-quaternary-same",
+            "F[C@](Cl)(Br)I",
+            "F[C@;H1,H0](Cl)(Br)I",
+            1,
+            1,
+        ),
+        (
+            "4nbr-or-h1-h0-quaternary-opposite",
+            "F[C@@](Cl)(Br)I",
+            "F[C@;H1,H0](Cl)(Br)I",
+            0,
+            0,
+        ),
+        (
+            "4nbr-negated-or-h1-h0-quaternary-same-nomatch",
+            "F[C@](Cl)(Br)I",
+            "F[C;!@;H1,H0](Cl)(Br)I",
+            0,
+            0,
+        ),
+        (
+            "4nbr-negated-or-h1-h0-quaternary-opposite-match",
+            "F[C@@](Cl)(Br)I",
+            "F[C;!@;H1,H0](Cl)(Br)I",
+            1,
+            1,
+        ),
+        // 3 explicit query neighbors + H must resolve an explicit isotope H ligand under H_CONVENTION.
+        (
+            "3nbr-h-matches-explicit-deuterium-same",
+            "F[C@]([2H])(Cl)Br",
+            "F[C@H](Cl)Br",
+            1,
+            1,
+        ),
+        (
+            "3nbr-h-rejects-explicit-deuterium-opposite",
+            "F[C@@]([2H])(Cl)Br",
+            "F[C@H](Cl)Br",
+            0,
+            0,
+        ),
+        (
+            "3nbr-h-reordered-explicit-deuterium-opposite",
+            "[2H][C@](F)(Cl)Br",
+            "F[C@H](Cl)Br",
+            0,
+            0,
+        ),
+        (
+            "3nbr-h-reordered-explicit-deuterium-same",
+            "[2H][C@](F)(Cl)Br",
+            "F[C@@H](Cl)Br",
+            1,
+            1,
+        ),
+        (
+            "3nbr-root-chiral-h-matches-explicit-deuterium-same",
+            "[2H][C@](F)(Cl)Br",
+            "[C@H](F)(Cl)Br",
+            1,
+            1,
+        ),
+        (
+            "3nbr-root-chiral-h-rejects-explicit-deuterium-opposite",
+            "F[C@]([2H])(Cl)Br",
+            "[C@H](F)(Cl)Br",
+            0,
+            0,
+        ),
+        (
+            "3nbr-negated-h-explicit-deuterium-same-nomatch",
+            "F[C@]([2H])(Cl)Br",
+            "F[C;!@;H1](Cl)Br",
+            0,
+            0,
+        ),
+        (
+            "3nbr-negated-h-explicit-deuterium-opposite-match",
+            "F[C@@]([2H])(Cl)Br",
+            "F[C;!@;H1](Cl)Br",
+            1,
+            1,
+        ),
+        (
+            "3nbr-h-explicit-deuterium-unspecified-nomatch",
+            "FC([2H])(Cl)Br",
+            "F[C@H](Cl)Br",
+            0,
+            0,
+        ),
+        // Mixed implicit 1H + explicit 2H chiral center (`F[C@H]([2H])Cl`).
+        (
+            "3nbr-h2-with-explicit-deuterium-same",
+            "F[C@H]([2H])Cl",
+            "F[C@H2]([2#1])Cl",
+            1,
+            1,
+        ),
+        (
+            "3nbr-h2-with-explicit-deuterium-opposite",
+            "F[C@@H]([2H])Cl",
+            "F[C@H2]([2#1])Cl",
+            0,
+            0,
+        ),
+        // Negative control: unmapped heavy ligand (I) must NOT stand in for a bracket H slot.
+        (
+            "3nbr-unmapped-heavy-ligand-not-hydrogen",
+            "F[C@](I)(Cl)Br",
+            "F[C@](Cl)Br",
+            0,
+            0,
+        ),
+    ];
+
+    for &(label, smiles, smarts, exp_emb, exp_uniq) in cases {
+        let got = run_match(smiles, smarts);
+        assert_eq!(
+            got,
+            (exp_emb, exp_uniq),
+            "case {label}: SMARTS {smarts:?} on {smiles:?}: expected ({exp_emb}, {exp_uniq}), got {got:?}"
+        );
+    }
+}
+
+#[test]
 fn unit_tests_every_primitive_matching_and_non_matching() {
     let mut log = Log::new("smarts_match_primitives.jsonl", "BD-182.02");
     // (label, smiles, smarts, expected_embeddings, expected_unique_sets)

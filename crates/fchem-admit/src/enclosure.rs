@@ -438,6 +438,17 @@ impl Definition {
                     PuQuantity::RequiredNcoEquivalents => balance.required_nco_equivalents,
                     PuQuantity::IsocyanateMass => balance.required_isocyanate_mass_g,
                     PuQuantity::Index { isocyanate_mass_g } => {
+                        if *isocyanate_mass_g <= Rational::ZERO {
+                            return Err(Refusal::new(
+                                crate::refusal::RefusalCode::Input(
+                                    fchem_elements::RefusalCode::CompositionUnclosed,
+                                ),
+                                format!(
+                                    "K-VER cannot recompute the definition: isocyanate dose {isocyanate_mass_g} g must be strictly positive"
+                                ),
+                                "Supply a strictly positive B-side isocyanate mass in grams.",
+                            ));
+                        }
                         RationalInterval::point(*isocyanate_mass_g)
                             .checked_div(balance.nco_equivalent_weight)?
                             .checked_mul(RationalInterval::point(Rational::integer(100)))?

@@ -34,8 +34,10 @@ use super::guarantee::PredictiveGuarantee;
 use super::selection::SelectionPolicy;
 use super::types::{GrantBasis, RiskTarget, ThresholdGrant};
 use crate::claim::{ClaimId, ClaimKey, EvidenceRung};
+use crate::evidence_bridge::encode_domain;
 use crate::refs::{ProtocolRef, TargetFrameRef};
 use crate::refusal::{Refusal, RefusalCode, Result};
+use fchem_elements::codec::Encoder;
 use std::fmt::Write as _;
 
 const FROZEN_PIPELINE_DOMAIN: &str = "org.franken-chemistry.frozen-pipeline.v1";
@@ -143,18 +145,15 @@ impl FrozenPipelineSpec {
                 b.digest,
             ))
         });
-        let mut buf = String::new();
+        let mut e = Encoder::new();
+        e.field(&(sorted.len() as u64));
         for c in sorted {
-            let _ = writeln!(
-                buf,
-                "{}\t{}\t{}\t{}",
-                c.kind.as_str(),
-                c.id,
-                c.version,
-                hex32(&c.digest)
-            );
+            e.str_field(c.kind.as_str());
+            e.str_field(&c.id);
+            e.str_field(&c.version);
+            e.raw(&c.digest);
         }
-        *fs_blake3::hash_domain(FROZEN_PIPELINE_DOMAIN, buf.as_bytes()).as_bytes()
+        *fs_blake3::hash_domain(FROZEN_PIPELINE_DOMAIN, &e.finish()).as_bytes()
     }
 }
 
@@ -627,6 +626,16 @@ impl EndpointValidation {
     pub(crate) fn tamper_policy_fingerprint(&mut self, fp: [u8; 32]) {
         self.policy_fingerprint = fp;
     }
+
+    #[cfg(test)]
+    pub(crate) fn tamper_endpoint_rung(&mut self, rung: EvidenceRung) {
+        self.endpoint_rung = rung;
+    }
+
+    #[cfg(test)]
+    pub(crate) fn tamper_threshold_spec(&mut self, threshold_spec: EndpointThresholdSpec) {
+        self.threshold_spec = threshold_spec;
+    }
 }
 
 /// GR-0 state of one load-bearing pipeline input checked BEFORE any `EndpointValidation` receipt
@@ -920,39 +929,58 @@ fn compute_endpoint_claim_digest(
     endpoint_rung: &EvidenceRung,
     threshold_spec: &EndpointThresholdSpec,
 ) -> [u8; 32] {
-    let mut s = String::new();
-    let _ = writeln!(s, "pipeline={}", hex32(&pipeline_digest));
-    let _ = writeln!(s, "claim={}", endpoint_claim.display());
-    let _ = writeln!(s, "endpoint={}", endpoint.as_str());
-    let _ = writeln!(
-        s,
-        "loss={}\t{:016x}\t{}",
-        loss.kind(),
-        loss.tolerance().to_bits(),
-        loss.units()
-    );
-    let _ = writeln!(
-        s,
-        "population={}\t{}\t{}",
-        population.frame().display(),
-        population.label(),
-        population.strata().join(",")
-    );
-    let _ = writeln!(s, "guarantee={}", guarantee.id().display());
-    let _ = writeln!(s, "protocol={}", protocol.display());
-    let _ = writeln!(s, "risk={}", risk_contract.display());
-    let _ = writeln!(s, "policy={}", hex32(&policy_fingerprint));
-    let _ = writeln!(s, "rung={}", endpoint_rung.level().as_str());
-    let _ = writeln!(
-        s,
-        "threshold_spec={:?}\t{:016x}\t{:016x}\t{:016x}\t{:016x}",
-        threshold_spec.endpoint_key(),
-        threshold_spec.threshold().map_or(0u64, f64::to_bits),
-        threshold_spec.margin().to_bits(),
-        threshold_spec.enclosure().0.to_bits(),
-        threshold_spec.enclosure().1.to_bits()
-    );
-    *fs_blake3::hash_domain(ENDPOINT_VALIDATION_DOMAIN, s.as_bytes()).as_bytes()
+    let mut e = Encoder::new();
+    e.raw(&pipeline_digest);
+    e.raw(endpoint_claim.as_bytes());
+    e.str_field(endpoint.as_str());
+    e.str_field(loss.kind());
+    e.field(&loss.tolerance().to_bits());
+    e.str_field(loss.units());
+    e.field(&population.frame());
+    e.str_field(population.label());
+    e.field(&(population.strata().len() as u64));
+    for stratum in population.strata() {
+        e.str_field(stratum);
+    }
+    e.field(&guarantee.id());
+    e.field(&protocol);
+    e.raw(risk_contract.as_bytes());
+    e.raw(&policy_fingerprint);
+    match endpoint_rung {
+        EvidenceRung::N => e.field(&0u8),
+        EvidenceRung::E0 => e.field(&1u8),
+        EvidenceRung::E1 { blind_set, score } => {
+            e.field(&2u8);
+            e.field(blind_set);
+            e.field(score);
+        }
+        EvidenceRung::V { regime, dataset } => {
+            e.field(&3u8);
+            encode_domain(&mut e, regime);
+            e.field(dataset);
+        }
+    }
+    e.str_field(threshold_spec.endpoint_key().as_str());
+    match threshold_spec.threshold() {
+        None => e.field(&0u8),
+        Some(t) => {
+            e.field(&1u8);
+            e.field(&t.to_bits());
+        }
+    }
+    e.field(&threshold_spec.margin().to_bits());
+    match threshold_spec.risk_target() {
+        RiskTarget::ModelFree => e.field(&0u8),
+        RiskTarget::Statistical(arm) => {
+            e.field(&1u8);
+            e.field(&arm.p0().to_bits());
+            e.field(&arm.alpha().to_bits());
+            e.field(&arm.min_pairs());
+        }
+    }
+    e.field(&threshold_spec.enclosure().0.to_bits());
+    e.field(&threshold_spec.enclosure().1.to_bits());
+    *fs_blake3::hash_domain(ENDPOINT_VALIDATION_DOMAIN, &e.finish()).as_bytes()
 }
 
 fn hex32(bytes: &[u8; 32]) -> String {

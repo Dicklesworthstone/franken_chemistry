@@ -336,3 +336,81 @@ fn fw_68_04_e_value_and_max_e_value_track_conservative_supremum_and_refuse_plant
     // Planted wrong (b): inflating e_value above exact exp(log_wealth).
     assert!(!check_monotone_conservative(ep.log_wealth().exp() * 1.001, m2, ep.log_wealth().exp()));
 }
+
+#[test]
+fn detect_calibrate_bound_refuses_duplicate_clusters_without_wedging_recalibration() {
+    let scope =
+        ExchangeabilityScope::new("J-B/coating-frame", [SelectionPolicyTag::RandomFromFrame])
+            .unwrap();
+    let initial_cal: Vec<ClusterResidual> = (10..20_u64)
+        .map(|i| ClusterResidual::new(group(i), 0.1 * ((i - 10) as f64)).unwrap())
+        .collect();
+    let mut monitor = DetectCalibrateBound::new(&initial_cal, 0.10, 0.05, scope).unwrap();
+
+    // 1. Replaying a calibration cluster into active monitoring must refuse pseudoreplication.
+    let replay_cal = monitor.observe_cluster(initial_cal[0]).unwrap_err();
+    assert_eq!(replay_cal.code, RefusalCode::Pseudoreplication);
+
+    // 2. Drive a clear +10 shift until the monitor enters Recalibrating.
+    let mut shift_cluster = None;
+    for step in 0..40_u64 {
+        let obs = ClusterResidual::new(group(100 + step), 10.0).unwrap();
+        if let Err(err) = monitor.observe_cluster(obs) {
+            assert_eq!(err.code, RefusalCode::OutOfRegime);
+            shift_cluster = Some(obs);
+            break;
+        }
+    }
+    let shift_obs = shift_cluster.expect("sustained +10 misses must trigger recalibration");
+    assert_eq!(monitor.state(), RegimeMonitorState::Recalibrating);
+
+    // 3. Duplicate clusters offered during Recalibrating must refuse FCHEM-GYM-PSEUDOREPLICATION
+    //    and must NOT poison recal_buffer or wedge recovery.
+    assert_eq!(
+        monitor.observe_cluster(shift_obs).unwrap_err().code,
+        RefusalCode::Pseudoreplication
+    );
+    assert_eq!(
+        monitor.observe_cluster(initial_cal[0]).unwrap_err().code,
+        RefusalCode::Pseudoreplication
+    );
+
+    let first_recal = ClusterResidual::new(group(500), 10.2).unwrap();
+    assert_eq!(
+        monitor.observe_cluster(first_recal).unwrap_err().code,
+        RefusalCode::OutOfRegime
+    );
+    assert_eq!(
+        monitor.observe_cluster(first_recal).unwrap_err().code,
+        RefusalCode::Pseudoreplication
+    );
+
+    // 4. Supply the remaining 8 distinct post-shift clusters (10 total with shift_obs + first_recal)
+    //    and verify recalibration completes cleanly into epoch 2.
+    let mut recovered = false;
+    for k in 1..=8_u64 {
+        let obs = ClusterResidual::new(group(500 + k), 10.0 + 0.1 * (k as f64)).unwrap();
+        match monitor.observe_cluster(obs) {
+            Ok(_) => {
+                recovered = true;
+                break;
+            }
+            Err(err) => assert_eq!(err.code, RefusalCode::OutOfRegime),
+        }
+    }
+    assert!(
+        recovered,
+        "recalibration must not be wedged by prior duplicate rejections"
+    );
+    assert_eq!(monitor.state(), RegimeMonitorState::Active);
+    assert_eq!(monitor.regime_epoch(), 2);
+    assert!(
+        monitor
+            .current_bound(SelectionPolicyTag::RandomFromFrame)
+            .is_ok()
+    );
+
+    // 5. Replaying a cluster used in epoch 2's recalibration buffer must also refuse pseudoreplication.
+    let replay_recal = monitor.observe_cluster(first_recal).unwrap_err();
+    assert_eq!(replay_recal.code, RefusalCode::Pseudoreplication);
+}

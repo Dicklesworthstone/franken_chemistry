@@ -429,6 +429,8 @@ impl CampaignLedger {
     /// Total spent by `campaign`.
     #[must_use]
     pub fn spent(&self, campaign: CampaignId) -> u64 {
-        self.spent.get(&campaign).map_or(0, |e| e.iter().sum())
+        self.spent
+            .get(&campaign)
+            .map_or(0, |e| e.iter().copied().fold(0u64, u64::saturating_add))
     }
 }
