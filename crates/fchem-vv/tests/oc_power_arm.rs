@@ -225,3 +225,142 @@ fn fw_68_04_exact_ratio_comparisons_are_complementary() {
     // equals a listed probability: a tie would be a bug in one of the two comparisons.
     assert_eq!(ties, 0);
 }
+
+#[test]
+fn oc_envelope_rejects_seed_count_mismatches_and_vacuous_power_cutoffs() {
+    let (path, raw) = records()
+        .into_iter()
+        .find(|(n, _)| n == "g_clm_07.toml")
+        .unwrap();
+    let spec = OcSpec::parse(&raw).unwrap();
+    let ctx = EnvelopeRunContext {
+        spec: &spec,
+        revision: "0123456789abcdef0123456789abcdef01234567",
+        oc_record_path: &path,
+        oc_record_bytes: raw.as_bytes(),
+    };
+    let honest_ok = SealedSeeds::derive(b"seed-check-root", "honest", spec.seeds);
+    let planted_cutoff_ok = SealedSeeds::derive(b"seed-check-root", "planted-cutoff", spec.seeds);
+    let planted_power_ok = SealedSeeds::derive(
+        b"seed-check-root",
+        "planted-power",
+        spec.planted_seeds.unwrap(),
+    );
+
+    // Positive controls: matching seed counts run cleanly.
+    OcEnvelopeDriver::run_cutoff_envelope(ctx, &honest_ok, |_| true, &planted_cutoff_ok, |_| false)
+        .expect("matching cutoff seed counts must run");
+    OcEnvelopeDriver::run_power_envelope(ctx, &honest_ok, |_| true, &planted_power_ok, |_| true)
+        .expect("matching power seed counts must run");
+
+    // 1. run_cutoff_envelope must reject wrong planted_seeds counts (empty or inflated).
+    for bad_n in [0_u32, spec.seeds - 1, spec.seeds + 100] {
+        let bad_planted = SealedSeeds::derive(b"seed-check-root", "bad-planted", bad_n);
+        let err = OcEnvelopeDriver::run_cutoff_envelope(
+            ctx,
+            &honest_ok,
+            |_| true,
+            &bad_planted,
+            |_| false,
+        )
+        .expect_err(&format!(
+            "run_cutoff_envelope must reject planted_seeds len {bad_n}"
+        ));
+        assert!(
+            matches!(err, OcError::BinomialBoundViolated { .. }),
+            "bad_n={bad_n}: {err:?}"
+        );
+    }
+
+    // 2. run_power_envelope must reject wrong honest_seeds counts, wrong planted_seeds counts,
+    //    and missing spec.planted_seeds.
+    for bad_h in [0_u32, 1, spec.seeds - 1, spec.seeds + 1] {
+        let short_honest = SealedSeeds::derive(b"seed-check-root", "bad-honest", bad_h);
+        let err = OcEnvelopeDriver::run_power_envelope(
+            ctx,
+            &short_honest,
+            |_| true,
+            &planted_power_ok,
+            |_| true,
+        )
+        .expect_err(&format!(
+            "run_power_envelope must reject honest_seeds len {bad_h}"
+        ));
+        assert!(
+            matches!(err, OcError::BinomialBoundViolated { .. }),
+            "bad_h={bad_h}: {err:?}"
+        );
+    }
+    let p_expected = spec.planted_seeds.unwrap();
+    for bad_p in [0_u32, p_expected - 1, p_expected + 100] {
+        let bad_planted = SealedSeeds::derive(b"seed-check-root", "bad-power-planted", bad_p);
+        let err =
+            OcEnvelopeDriver::run_power_envelope(ctx, &honest_ok, |_| true, &bad_planted, |_| true)
+                .expect_err(&format!(
+                    "run_power_envelope must reject planted_seeds len {bad_p}"
+                ));
+        assert!(
+            matches!(err, OcError::BinomialBoundViolated { .. }),
+            "bad_p={bad_p}: {err:?}"
+        );
+    }
+    let mut no_planted_seeds = spec.clone();
+    no_planted_seeds.planted_seeds = None;
+    let err = OcEnvelopeDriver::run_power_envelope(
+        EnvelopeRunContext {
+            spec: &no_planted_seeds,
+            ..ctx
+        },
+        &honest_ok,
+        |_| true,
+        &planted_power_ok,
+        |_| true,
+    )
+    .expect_err("run_power_envelope must refuse when spec.planted_seeds is absent");
+    assert!(
+        matches!(
+            err,
+            OcError::MissingParameter {
+                parameter: "planted_seeds",
+                ..
+            }
+        ),
+        "{err:?}"
+    );
+
+    // 3. OcSpec::validate must reject vacuous accept_min_planted_detections=0, planted_seeds < 2,
+    //    and accept_min_planted_detections > planted_seeds.
+    let mut zero_det = spec.clone();
+    zero_det.accept_min_planted_detections = Some(0);
+    assert!(
+        matches!(
+            zero_det.validate(None),
+            Err(OcError::BinomialBoundViolated { .. })
+        ),
+        "vacuous accept_min_planted_detections=0 must fail validate()"
+    );
+    for bad_ps in [0_u32, 1] {
+        let mut tiny_ps = spec.clone();
+        tiny_ps.planted_seeds = Some(bad_ps);
+        tiny_ps.accept_min_planted_detections = Some(0);
+        assert!(
+            matches!(
+                tiny_ps.validate(None),
+                Err(OcError::MissingParameter {
+                    parameter: "planted_seeds",
+                    ..
+                })
+            ),
+            "planted_seeds={bad_ps} must fail validate()"
+        );
+    }
+    let mut over_det = spec.clone();
+    over_det.accept_min_planted_detections = Some(p_expected + 1);
+    assert!(
+        matches!(
+            over_det.validate(None),
+            Err(OcError::BinomialBoundViolated { .. })
+        ),
+        "accept_min_planted_detections > planted_seeds must fail validate()"
+    );
+}

@@ -1338,6 +1338,38 @@ pub fn score_target(
 
     let (compiled_budget, residual_sd_mpa) = match residual_spec {
         Some(spec) => {
+            // The standalone residual calculation assumes the same thermometer
+            // on both sides. A matching slope alone cannot justify cancellation.
+            if !report.shared_nodes.iter().any(|node| {
+                node.kind == SharedNodeKind::SharedExogenousCondition
+                    && node
+                        .source
+                        .as_ref()
+                        .is_some_and(|id| id.as_str() == spec.temp_source_id)
+            }) {
+                return Err(TargetAuditRefusal::structural(
+                    format!(
+                        "temperature source {:?} is not a shared exogenous input of target {:?} and its provider",
+                        spec.temp_source_id, audit.target_id
+                    ),
+                    "link the same measured temperature source to both sides of the audit, or omit the shared-temperature residual",
+                ));
+            }
+            // This two-source model adds DMA noise only to the observation.
+            // An audited shared calibration also affects the provider and
+            // cannot be silently counted as independent instrument noise.
+            if shared_sources
+                .iter()
+                .any(|id| id.as_str() == spec.dma_source_id)
+            {
+                return Err(TargetAuditRefusal::structural(
+                    format!(
+                        "DMA noise source {:?} is shared with the provider for target {:?}",
+                        spec.dma_source_id, audit.target_id
+                    ),
+                    "name the observation-only DMA noise or model the shared covariance separately",
+                ));
+            }
             let b = compile_shared_t_residual_budget(
                 spec.sigma_dma_mpa,
                 spec.sigma_t_k,

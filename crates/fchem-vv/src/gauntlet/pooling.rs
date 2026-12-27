@@ -7,6 +7,7 @@
 //! - Copies/reprints of one physical event collapse to one [`PhysicalMeasurementEventId`] (§30.9):
 //!   ten copies of one table yield one event with an undefined spread (`UndefinedSingleEvent`),
 //!   never a small uncertainty; offering copies-as-sources refuses `FCHEM-DATA-SPREAD-AS-UNCERTAINTY`.
+//!   Conflicting transcriptions refuse `FCHEM-ID-SOURCE-AMBIGUOUS` before any observation is shifted.
 //! - Differing protocol conditions (e.g. two DSC scan rates for one Tg) are not pooled without a
 //!   registered [`PoolingTransferRule::RegisteredMethodTransfer`].
 //! - A between-lab component `sigma_L` is emitted ONLY when two or more independent labs are
@@ -123,6 +124,99 @@ fn invalid(reason: impl Into<String>, repair: impl Into<String>) -> SpreadRefusa
     }
 }
 
+fn finite(value: f64, field: &str) -> Result<f64, SpreadRefusal> {
+    if value.is_finite() {
+        Ok(value)
+    } else {
+        Err(SpreadRefusal {
+            code: Some("FCHEM-NUM-NONFINITE"),
+            reason: format!("{field} cannot be represented as a finite pooled quantity"),
+            repair: "check the protocol transfer and express all readings and uncertainties in common units with a representable scale".to_owned(),
+        })
+    }
+}
+
+/// Pair by logical ID order and carry the Neumaier correction from each
+/// subtree through the final rounding (§45.3).
+fn corrected_sum(values: &[f64], term: &impl Fn(f64) -> f64) -> (f64, f64) {
+    match values {
+        [] => (0.0, 0.0),
+        [x] => (term(*x), 0.0),
+        _ => {
+            let (left, right) = values.split_at(values.len() / 2);
+            let (a, ca) = corrected_sum(left, term);
+            let (b, cb) = corrected_sum(right, term);
+            let total = a + b;
+            let roundoff = if a.abs() >= b.abs() {
+                (a - total) + b
+            } else {
+                (b - total) + a
+            };
+            (total, (ca + cb) + roundoff)
+        }
+    }
+}
+
+/// Reduce by a power of two when a sum of finite readings might overflow.
+/// Every caller has at least one observation.
+fn mean(values: &[f64]) -> f64 {
+    let divisor = values.len().next_power_of_two() as f64;
+    let scale = if values.iter().any(|x| x.abs() > f64::MAX / divisor) {
+        divisor
+    } else {
+        1.0
+    };
+    let (sum, error) = corrected_sum(values, &|x| x / scale);
+    ((sum + error) / values.len() as f64) * scale
+}
+
+/// Compute sqrt(sum(x²)) / divisor without squaring the measurement scale.
+fn normalized_norm(values: &[f64], divisor: f64) -> f64 {
+    let scale = values.iter().fold(0.0_f64, |s, x| s.max(x.abs()));
+    if scale == 0.0 {
+        return 0.0;
+    }
+    let (sum, error) = corrected_sum(values, &|x| (x / scale).powi(2));
+    scale * ((sum + error).sqrt() / divisor)
+}
+
+/// Compare the original readings before protocol transfer. A shifted copy
+/// can agree numerically with a reading made under a different protocol.
+fn distinct_observations(
+    rows: &[SourceObservation],
+) -> Result<BTreeMap<PhysicalMeasurementEventId, &SourceObservation>, SpreadRefusal> {
+    let mut events = BTreeMap::new();
+    for row in rows {
+        let prior = events.entry(row.event_id).or_insert(row);
+        let difference = if prior.protocol_condition != row.protocol_condition {
+            "protocol condition"
+        } else if prior.lab_id != row.lab_id {
+            "laboratory"
+        } else if prior.dependence_group != row.dependence_group {
+            "dependence group"
+        } else if prior.value != row.value {
+            "measured value"
+        } else {
+            // Multiple extractions of one event contribute at most once.
+            if row.sigma_r > prior.sigma_r {
+                *prior = row;
+            }
+            continue;
+        };
+        let mut ids = [&prior.row_id, &row.row_id];
+        ids.sort_unstable();
+        return Err(SpreadRefusal {
+            code: Some("FCHEM-ID-SOURCE-AMBIGUOUS"),
+            reason: format!(
+                "rows `{}` and `{}` disagree on the {difference} of one physical measurement event",
+                ids[0], ids[1]
+            ),
+            repair: "reconcile the transcriptions with the primary record and check the event identifiers before pooling".to_owned(),
+        });
+    }
+    Ok(events)
+}
+
 /// Pool observations ONLY through a registered [`HierarchicalPoolingModel`] (BD-559.03).
 pub fn pool_observations(
     model: Option<&HierarchicalPoolingModel>,
@@ -154,7 +248,10 @@ pub fn pool_observations(
     // Validate observations, method-key homogeneity, and dependence-group registration.
     let method_key = observations[0].method_key.clone();
     if method_key.trim().is_empty() {
-        return Err(invalid("blank method_key", "declare a registered §30.5 method key"));
+        return Err(invalid(
+            "blank method_key",
+            "declare a registered §30.5 method key",
+        ));
     }
     for obs in observations {
         if obs.method_key != method_key {
@@ -164,8 +261,9 @@ pub fn pool_observations(
                     "cannot pool distinct method keys `{method_key}` and `{}` (§34.7)",
                     obs.method_key
                 ),
-                repair: "keep distinct method keys separate or apply an explicit registered transfer"
-                    .to_owned(),
+                repair:
+                    "keep distinct method keys separate or apply an explicit registered transfer"
+                        .to_owned(),
             });
         }
         if !obs.value.is_finite() || !obs.sigma_r.is_finite() || obs.sigma_r <= 0.0 {
@@ -191,7 +289,7 @@ pub fn pool_observations(
     for obs in observations {
         conditions.insert(obs.protocol_condition.as_str());
     }
-    let transfer_extra_var: f64 = match &model.protocol_rule {
+    let transfer_sigma: f64 = match &model.protocol_rule {
         PoolingTransferRule::SameProtocolOnly => {
             if conditions.len() > 1 {
                 return Err(unregistered(format!(
@@ -225,36 +323,16 @@ pub fn pool_observations(
                     )));
                 }
             }
-            if conditions.len() > 1 {
-                *sigma_transfer * *sigma_transfer
+            // A pool of source-only rows still uses the mapping, even when its shift is zero.
+            if conditions.contains(from_condition.as_str()) {
+                *sigma_transfer
             } else {
                 0.0
             }
         }
     };
 
-    // Deduplicate copies/reprints by PhysicalMeasurementEventId (§30.9, BD-555.03).
-    let mut events: BTreeMap<PhysicalMeasurementEventId, (f64, f64, DependenceGroupId, LabId)> =
-        BTreeMap::new();
-    for obs in observations {
-        let adjusted_value = match &model.protocol_rule {
-            PoolingTransferRule::RegisteredMethodTransfer {
-                from_condition,
-                shift,
-                ..
-            } if obs.protocol_condition == *from_condition => obs.value + *shift,
-            _ => obs.value,
-        };
-        events
-            .entry(obs.event_id)
-            .and_modify(|existing| {
-                // Keep conservative max sigma_r if identical event has multiple extractions.
-                if obs.sigma_r > existing.1 {
-                    existing.1 = obs.sigma_r;
-                }
-            })
-            .or_insert((adjusted_value, obs.sigma_r, obs.dependence_group, obs.lab_id.clone()));
-    }
+    let events = distinct_observations(observations)?;
 
     let distinct_events = events.len();
     let raw_row_count = observations.len();
@@ -277,49 +355,46 @@ pub fn pool_observations(
 
     // Group deduplicated physical events by DependenceGroupId.
     // Within each dependence group, use a conservative monotone variance bound:
-    //   var_g = (max_{e in g} sigma_r(e))^2 + (0.5 * (max_val_g - min_val_g))^2 + transfer_extra_var
+    //   var_g = (max_{e in g} sigma_r(e))^2 + (0.5 * (max_val_g - min_val_g))^2 + transfer_sigma^2
     // so adding a duplicate/copied row inside a dependence group NEVER shrinks var_g or sigma_pooled!
     struct GroupAgg {
         min_val: f64,
         max_val: f64,
         max_sigma_r: f64,
-        sum_val: f64,
-        count: usize,
+        values: Vec<f64>,
     }
     let mut by_group: BTreeMap<DependenceGroupId, GroupAgg> = BTreeMap::new();
     let mut by_lab: BTreeMap<LabId, Vec<f64>> = BTreeMap::new();
-    for (val, sig_r, dg, lab) in events.values() {
-        by_lab.entry(lab.clone()).or_default().push(*val);
+    for obs in events.values() {
+        let val = match &model.protocol_rule {
+            PoolingTransferRule::RegisteredMethodTransfer {
+                from_condition,
+                shift,
+                ..
+            } if obs.protocol_condition == *from_condition => obs.value + *shift,
+            _ => obs.value,
+        };
+        finite(val, "reading after protocol transfer")?;
+        by_lab.entry(obs.lab_id.clone()).or_default().push(val);
         by_group
-            .entry(*dg)
+            .entry(obs.dependence_group)
             .and_modify(|g| {
-                if *val < g.min_val {
-                    g.min_val = *val;
-                }
-                if *val > g.max_val {
-                    g.max_val = *val;
-                }
-                if *sig_r > g.max_sigma_r {
-                    g.max_sigma_r = *sig_r;
-                }
-                g.sum_val += *val;
-                g.count += 1;
+                g.min_val = g.min_val.min(val);
+                g.max_val = g.max_val.max(val);
+                g.max_sigma_r = g.max_sigma_r.max(obs.sigma_r);
+                g.values.push(val);
             })
             .or_insert(GroupAgg {
-                min_val: *val,
-                max_val: *val,
-                max_sigma_r: *sig_r,
-                sum_val: *val,
-                count: 1,
+                min_val: val,
+                max_val: val,
+                max_sigma_r: obs.sigma_r,
+                values: vec![val],
             });
     }
 
     let distinct_groups = by_group.len();
-    let group_means: Vec<f64> = by_group
-        .values()
-        .map(|g| g.sum_val / (g.count as f64))
-        .collect();
-    let overall_mean = group_means.iter().sum::<f64>() / (distinct_groups as f64);
+    let group_means: Vec<_> = by_group.values().map(|g| mean(&g.values)).collect();
+    let overall_mean = finite(mean(&group_means), "mean")?;
 
     // Between-lab component identification (§8.4, OPEN-ID-04, G-DATA-98 arm (c)).
     let transfer_identifies_between_lab = matches!(
@@ -334,20 +409,21 @@ pub fn pool_observations(
                 && by_lab.len() >= 2
                 && by_lab.keys().all(|l| design.independent_labs.contains(l)) =>
         {
-            let lab_means: Vec<f64> = by_lab
-                .values()
-                .map(|vs| vs.iter().sum::<f64>() / (vs.len() as f64))
-                .collect();
-            let grand = lab_means.iter().sum::<f64>() / (lab_means.len() as f64);
-            let ss: f64 = lab_means
-                .iter()
-                .map(|m| {
-                    let d = m - grand;
-                    d * d
-                })
-                .sum();
-            let var_l = ss / ((lab_means.len() - 1) as f64);
-            Some(var_l.sqrt())
+            let mut lab_means: Vec<_> = by_lab.values().map(|values| mean(values)).collect();
+            let grand = finite(mean(&lab_means), "laboratory mean")?;
+            // A single deviation can exceed binary64 when the laboratory
+            // means have opposite signs, even for representable sample SD.
+            let scale = if lab_means.iter().any(|m| m.abs() > f64::MAX / 2.0) {
+                2.0
+            } else {
+                1.0
+            };
+            for value in &mut lab_means {
+                *value = *value / scale - grand / scale;
+            }
+            let divisor = ((lab_means.len() - 1) as f64).sqrt();
+            let sigma = normalized_norm(&lab_means, divisor) * scale;
+            Some(finite(sigma, "between-laboratory standard deviation")?)
         }
         _ => {
             if require_between_lab {
@@ -360,17 +436,49 @@ pub fn pool_observations(
         }
     };
 
-    // Conservative group-level variance aggregation (never divides by raw_row_count or within-group count!).
-    let mut sum_group_var = 0.0;
+    // Accumulate standard deviations in quadrature. Squaring a raw
+    // measurement scale can underflow to a false zero or overflow to infinity.
+    let group_count = distinct_groups as f64;
+    let mut components = Vec::with_capacity(3 * distinct_groups);
     for g in by_group.values() {
-        let half_range = 0.5 * (g.max_val - g.min_val);
-        let var_g = g.max_sigma_r * g.max_sigma_r + half_range * half_range + transfer_extra_var;
-        sum_group_var += var_g;
+        let half_range = if g.min_val < 0.0 && g.max_val > 0.0 {
+            0.5 * g.max_val - 0.5 * g.min_val
+        } else {
+            0.5 * (g.max_val - g.min_val)
+        };
+        components.extend([g.max_sigma_r, half_range, transfer_sigma]);
     }
-    let g_f = distinct_groups as f64;
-    let between_var = sigma_between_lab.map_or(0.0, |s| s * s);
-    let pooled_var = (sum_group_var / (g_f * g_f)) + (between_var / g_f);
-    let sigma_pooled = pooled_var.sqrt();
+    let group_sigma = normalized_norm(&components, group_count);
+
+    // A lab effect is shared by all of that lab's events. Sum its event
+    // weights before taking the norm. For L balanced labs this is σ_L / √L.
+    let lab_sigma = sigma_between_lab.map_or(0.0, |sigma| {
+        let mut weights = BTreeMap::<&LabId, Vec<f64>>::new();
+        for obs in events.values() {
+            let n = by_group[&obs.dependence_group].values.len();
+            weights.entry(&obs.lab_id).or_default().push(1.0 / n as f64);
+        }
+        let totals: Vec<_> = weights
+            .values()
+            .map(|ws| {
+                let (sum, error) = corrected_sum(ws, &|x| x);
+                sum + error
+            })
+            .collect();
+        sigma * normalized_norm(&totals, group_count)
+    });
+    let sigma_pooled = finite(
+        normalized_norm(&[group_sigma, lab_sigma], 1.0),
+        "pooled uncertainty",
+    )?;
+    if sigma_pooled == 0.0 {
+        return Err(SpreadRefusal {
+            code: Some("FCHEM-CLM-UNSTATED-UNCERTAINTY"),
+            reason: "the strictly positive repeatability uncertainty rounded to zero".to_owned(),
+            repair: "rescale the readings and all uncertainty terms to smaller common units"
+                .to_owned(),
+        });
+    }
 
     Ok(PoolingResult {
         model_id: model.model_id.clone(),
@@ -415,7 +523,8 @@ pub fn reject_scan_rate_spread_as_uncertainty(
         .iter()
         .map(|o| o.protocol_condition.as_str())
         .collect();
-    if distinct_conditions.len() > 1 && matches!(protocol_rule, PoolingTransferRule::SameProtocolOnly)
+    if distinct_conditions.len() > 1
+        && matches!(protocol_rule, PoolingTransferRule::SameProtocolOnly)
     {
         return Err(spread_as_uncert(
             format!(

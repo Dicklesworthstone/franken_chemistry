@@ -166,6 +166,64 @@ fn make_mixed_graph(
 }
 
 #[test]
+fn shared_temperature_cancellation_requires_the_named_shared_input() {
+    let mut spec = SharedExogenousResidualSpec {
+        sigma_dma_mpa: 0.2,
+        sigma_t_k: 2.0,
+        slope_obs_mpa_per_k: 0.025,
+        slope_pred_mpa_per_k: 0.025,
+        temp_source_id: "thermometer:dma-400k".to_owned(),
+        dma_source_id: "dma:noise".to_owned(),
+    };
+    let plain = make_mixed_graph("plain", 4, false, false, false, false);
+    let ordinary = score_target(&plain, None).unwrap();
+    assert_eq!(ordinary.scope, ScoreScope::Unconditional);
+    assert!(ordinary.residual_sd_mpa.is_none());
+    let refused = |audit: &TargetAudit, spec: &SharedExogenousResidualSpec| {
+        let err = score_target(audit, Some(spec)).unwrap_err();
+        assert!(err.reason.contains(&spec.temp_source_id));
+        assert!(!err.repair.is_empty());
+    };
+    refused(&plain, &spec);
+    let matched = make_mixed_graph("matched", 5, false, false, false, true);
+    let verdict = score_target(&matched, Some(&spec)).unwrap();
+    assert!(matches!(verdict.scope, ScoreScope::Conditional { .. }));
+    assert!((verdict.residual_sd_mpa.unwrap() - 0.2).abs() < 1e-12);
+    for excluded in [
+        AuditEdgeKind::ConditionsTarget,
+        AuditEdgeKind::ConditionsProvider,
+    ] {
+        let mut one_sided = matched.clone();
+        one_sided.edges.retain(|edge| edge.kind != excluded);
+        refused(&one_sided, &spec);
+    }
+    let mixed = make_mixed_graph("shared-cal", 7, false, false, true, true);
+    assert!(score_target(&mixed, None).is_ok());
+    assert!(score_target(&mixed, Some(&spec)).is_ok());
+    for source in ["cal:dma-loadcell", "thermometer:dma-400k"] {
+        let collision = SharedExogenousResidualSpec {
+            dma_source_id: source.to_owned(),
+            ..spec.clone()
+        };
+        let err = score_target(&mixed, Some(&collision)).unwrap_err();
+        assert!(err.reason.contains(source));
+        assert!(err.repair.contains("observation-only"));
+    }
+    let mut unnamed = matched.clone();
+    for node in &mut unnamed.nodes {
+        if let AuditNodeRole::ExogenousCondition { source, .. } = &mut node.role {
+            *source = None;
+        }
+    }
+    refused(&unnamed, &spec);
+    spec.temp_source_id = "thermometer:other".to_owned();
+    refused(&matched, &spec);
+    let calibration = make_mixed_graph("calibration", 6, false, false, true, false);
+    spec.temp_source_id = "cal:dma-loadcell".to_owned();
+    refused(&calibration, &spec);
+}
+
+#[test]
 fn bd_560_03_unit_tautology_leakage_refusal_and_exact_shared_t_derivations() {
     let started = Instant::now();
 

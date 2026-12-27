@@ -240,7 +240,150 @@ fn profile_refusals(
     Ok(out)
 }
 
+/// Check only the outer task reference. Its clauses belong to the stage
+/// that interprets the requirement, and some stages first run after M0.
+fn task_header(text: &str) -> Option<&str> {
+    fn skip(mut rest: &str) -> &str {
+        loop {
+            rest = rest.trim_start();
+            if !rest.starts_with(';') {
+                return rest;
+            }
+            rest = rest.split_once('\n').map_or("", |(_, next)| next);
+        }
+    }
+    fn word(rest: &str) -> (&str, &str) {
+        let end = rest.find(|c: char| c.is_whitespace() || matches!(c, '(' | ')' | ';' | '"'));
+        rest.split_at(end.unwrap_or(rest.len()))
+    }
+    let (kind, rest) = word(skip(skip(text).strip_prefix('(')?));
+    let (id, body) = word(skip(rest));
+    (kind == "task" && !id.is_empty() && skip(body).starts_with('(')).then_some(id)
+}
+
+/// The bundle supplies the evidence named by the declaration, even when a stage
+/// is not scheduled yet. Executing the nulls and foils belongs to the arena.
+fn control_ids(
+    bundle: &Bundle,
+    file: &str,
+    kind: &str,
+    schema: &str,
+    journey: &str,
+) -> Result<BTreeSet<String>, SpecError> {
+    let invalid = |why: &str| bad(format!("INV-WEDGE-06: {file}: {why}"));
+    let bytes = bundle.file(file).ok_or_else(|| invalid("missing file"))?;
+    let text = std::str::from_utf8(bytes).map_err(|_| invalid("not UTF-8"))?;
+    let doc = toml::parse(text).map_err(|e| invalid(&e.to_string()))?;
+    for (key, expected) in [("schema_version", schema), ("journey_id", journey)] {
+        if !doc
+            .root
+            .iter()
+            .any(|(k, v)| k == key && matches!(v, Value::Str(s) if s == expected))
+        {
+            return Err(invalid(&format!("expected {key} = {expected:?}")));
+        }
+    }
+    let mut ids = BTreeSet::new();
+    for table in doc.tables.iter().filter(|t| t.array && t.path == [kind]) {
+        let Some((_, Value::Str(id))) = table.entries.iter().find(|(k, _)| k == "id") else {
+            return Err(invalid(&format!("[[{kind}]] needs an id")));
+        };
+        if id.is_empty() || id.trim() != id || !ids.insert(id.clone()) {
+            return Err(invalid(&format!("invalid or repeated {kind} id {id:?}")));
+        }
+    }
+    if ids.is_empty() {
+        return Err(invalid(&format!("no [[{kind}]] entries")));
+    }
+    Ok(ids)
+}
+
 impl JourneySpec {
+    fn check_declarations(&self, bundle: &Bundle) -> Result<(), SpecError> {
+        let budget = &self.budget;
+        if !budget.retries_charged {
+            return Err(bad("budget.retries_charged must be true (RULE 1.1)"));
+        }
+        if budget.per_run.wall > budget.journey_total.wall {
+            return Err(bad("budget.per_run_wall_s exceeds journey_total_wall_s"));
+        }
+        if budget.per_run.mem_bytes > budget.journey_total.mem_bytes {
+            return Err(bad("budget.per_run_rss_mib exceeds journey_total_rss_mib"));
+        }
+        if budget.per_run.cores > budget.journey_total.cores {
+            return Err(bad("budget.per_run_cores exceeds journey_total_cores"));
+        }
+        if self.stages.is_empty() {
+            return Err(bad("missing [[stages]]"));
+        }
+        for stage in &self.stages {
+            if stage.name.trim().is_empty() || stage.owner_crate.trim().is_empty() {
+                return Err(bad(format!(
+                    "stage {:?} needs a name and an owner_crate",
+                    stage.name
+                )));
+            }
+        }
+        let mut seen = BTreeSet::new();
+        if self.tasks.is_empty()
+            || self
+                .tasks
+                .iter()
+                .any(|task| task.trim().is_empty() || !seen.insert(task))
+        {
+            return Err(bad(
+                "tasks must name at least one task, without blanks or duplicates",
+            ));
+        }
+        for task in &self.tasks {
+            let path = format!("tasks/{task}.req");
+            let declared = bundle
+                .file(&path)
+                .and_then(|bytes| std::str::from_utf8(bytes).ok())
+                .and_then(task_header);
+            if task.contains(['/', '\\']) || declared != Some(task.as_str()) {
+                return Err(bad(format!("{path} must declare task {task:?}")));
+            }
+        }
+        Ok(())
+    }
+
+    fn check_controls(&self, bundle: &Bundle) -> Result<(), SpecError> {
+        let required = self.stages.iter().any(|stage| {
+            !stage.profile_refusals.is_empty()
+                || stage
+                    .allowed
+                    .values()
+                    .flatten()
+                    .any(|a| !matches!(a, AllowedOutcome::Indeterminate))
+        });
+        if !required {
+            return Ok(());
+        }
+        let Some(foils) = self.foils.as_deref().filter(|s| !s.trim().is_empty()) else {
+            return Err(bad("INV-WEDGE-06: missing foil set"));
+        };
+        if self.nulls.is_empty() {
+            return Err(bad("INV-WEDGE-06: missing null arms"));
+        }
+        let mut ids = control_ids(
+            bundle,
+            "nulls.toml",
+            "null_arm",
+            "fchem.journey-nulls.v1",
+            &self.id,
+        )?;
+        for id in &self.nulls {
+            if !ids.remove(id) {
+                return Err(bad(format!(
+                    "INV-WEDGE-06: undefined or repeated null arm {id:?}"
+                )));
+            }
+        }
+        control_ids(bundle, foils, "foil", "fchem.journey-foils.v1", &self.id)?;
+        Ok(())
+    }
+
     /// Read `journey.toml` from `bundle`; `spec_hash` is the bundle's.
     pub fn from_bundle(bundle: &Bundle) -> Result<JourneySpec, SpecError> {
         let bytes = bundle
@@ -254,6 +397,9 @@ impl JourneySpec {
             return Err(bad(format!(
                 "schema_version `{schema}` is not `{JOURNEY_SCHEMA}`"
             )));
+        }
+        if root.entries.contains_key("first_phase") {
+            root.phase("first_phase")?;
         }
         let mut budget = None;
         let mut stages: Vec<JourneyStage> = Vec::new();
@@ -354,7 +500,7 @@ impl JourneySpec {
                 )));
             }
         }
-        Ok(JourneySpec {
+        let spec = JourneySpec {
             id: root.str("id")?,
             profiles,
             flagship: root.str("flagship")?,
@@ -365,6 +511,9 @@ impl JourneySpec {
             cadence: root.str("cadence")?,
             budget: budget.ok_or_else(|| bad("missing [budget]"))?,
             stages,
-        })
+        };
+        spec.check_declarations(bundle)?;
+        spec.check_controls(bundle)?;
+        Ok(spec)
     }
 }

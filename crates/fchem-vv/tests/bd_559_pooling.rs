@@ -73,6 +73,291 @@ fn obs(
     }
 }
 
+fn scan_transfer() -> HierarchicalPoolingModel {
+    HierarchicalPoolingModel {
+        model_id: "hier-scan-transfer".to_owned(),
+        registered_groups: BTreeSet::from([dg(1), dg(2)]),
+        transfer_condition: TransferCondition::RegisteredTransfer {
+            applicability: "dsc-scan-rate-5-to-20".to_owned(),
+            source_text: "moynihan-shift-cal".to_owned(),
+        },
+        protocol_rule: PoolingTransferRule::RegisteredMethodTransfer {
+            transfer_model_id: "dsc-moynihan-v1".to_owned(),
+            from_condition: "5_K_per_min".to_owned(),
+            to_condition: "20_K_per_min".to_owned(),
+            shift: 7.5,
+            sigma_transfer: 1.5,
+        },
+        between_lab_design: None,
+    }
+}
+
+fn independent_labs() -> HierarchicalPoolingModel {
+    HierarchicalPoolingModel {
+        model_id: "hier-interlab".to_owned(),
+        registered_groups: BTreeSet::from([dg(1), dg(2)]),
+        transfer_condition: TransferCondition::RegisteredTransfer {
+            applicability: "interlab-iso11357".to_owned(),
+            source_text: "round-robin-2026".to_owned(),
+        },
+        protocol_rule: PoolingTransferRule::SameProtocolOnly,
+        between_lab_design: Some(BetweenLabDesign {
+            design_id: "rr-2026".to_owned(),
+            material_id: "pu-foam-a".to_owned(),
+            method_key: "tg_dsc_midpoint".to_owned(),
+            independent_labs: BTreeSet::from([lab("lab:a"), lab("lab:b")]),
+            identified_by_transfer_design: true,
+        }),
+    }
+}
+
+#[test]
+fn positive_uncertainty_survives_scaling_and_large_cancelling_group_means() {
+    let model = scan_transfer();
+    let check = |values: &[f64], sigma: f64, wanted: f64, expected_sigma: f64| {
+        let mut rows: Vec<_> = values
+            .iter()
+            .enumerate()
+            .map(|(i, &value)| {
+                obs(
+                    &format!("row-{i}"),
+                    i as u64 + 1,
+                    1,
+                    "lab:a",
+                    "20_K_per_min",
+                    value,
+                    sigma,
+                )
+            })
+            .collect();
+        for _ in 0..2 {
+            let result = pool_observations(Some(&model), &rows, false).unwrap();
+            let PooledUncertainty::Pooled {
+                mean, sigma_pooled, ..
+            } = result.uncertainty
+            else {
+                panic!("separate events should yield a pooled estimate");
+            };
+            assert_eq!(mean, wanted);
+            assert!(sigma_pooled.is_finite() && sigma_pooled > 0.0);
+            assert!(
+                (sigma_pooled / expected_sigma - 1.0).abs() < 1e-14,
+                "{sigma_pooled}"
+            );
+            rows.reverse();
+        }
+    };
+    for sigma in [1e-200, 0.5, 1e200] {
+        check(&[1e308, 1e308], sigma, 1e308, sigma);
+    }
+    check(&[1e16, 1.0, -1e16], 1.0, 1.0 / 3.0, 1e16);
+    check(&[-1e308, 1e308], 1.0, 0.0, 1e308);
+}
+
+#[test]
+fn laboratory_and_transfer_errors_scale_in_the_same_units_as_the_readings() {
+    for unit in [1e-200, 1.0, 1e200] {
+        let rows = [
+            obs("one", 1, 1, "lab:a", "5_K_per_min", 0.0, 2.0 * unit),
+            obs("two", 2, 2, "lab:b", "5_K_per_min", 10.0 * unit, 2.0 * unit),
+        ];
+        let mut model = independent_labs();
+        model.protocol_rule = PoolingTransferRule::RegisteredMethodTransfer {
+            transfer_model_id: "offset".to_owned(),
+            from_condition: "5_K_per_min".to_owned(),
+            to_condition: "20_K_per_min".to_owned(),
+            shift: 5.0 * unit,
+            sigma_transfer: 1.5 * unit,
+        };
+        let result = pool_observations(Some(&model), &rows, true).unwrap();
+        let PooledUncertainty::Pooled {
+            mean,
+            sigma_pooled,
+            sigma_between_lab: Some(sigma_lab),
+            ..
+        } = result.uncertainty
+        else {
+            panic!("two independent laboratories with a registered transfer");
+        };
+        assert!((mean / unit - 10.0).abs() < 1e-13);
+        assert!(((sigma_lab / unit).powi(2) - 50.0).abs() < 1e-12);
+        // Two equally represented labs. Each group variance is 4 + 2.25.
+        assert!(((sigma_pooled / unit).powi(2) - 28.125).abs() < 1e-12);
+    }
+    let mut model = scan_transfer();
+    if let PoolingTransferRule::RegisteredMethodTransfer { shift, .. } = &mut model.protocol_rule {
+        *shift = f64::MAX;
+    }
+    let rows = [
+        obs("one", 1, 1, "lab:a", "5_K_per_min", f64::MAX, 1.0),
+        obs("two", 2, 2, "lab:b", "20_K_per_min", 1.0, 1.0),
+    ];
+    let error = pool_observations(Some(&model), &rows, false).unwrap_err();
+    assert_eq!(error.code, Some("FCHEM-NUM-NONFINITE"));
+    assert!(error.reason.contains("transfer"));
+}
+
+#[test]
+fn conflicting_reprints_refuse_in_every_order_even_if_the_shifted_values_match() {
+    let model = scan_transfer();
+    let first = obs("primary", 1, 1, "lab:a", "20_K_per_min", 10.0, 1.0);
+    let other = obs("independent", 2, 2, "lab:b", "20_K_per_min", 50.0, 1.0);
+    let mut copy = first.clone();
+    copy.row_id = "copy".into();
+    copy.sigma_r = 2.0;
+    let mut different_value = copy.clone();
+    different_value.value = 30.0;
+    let mut different_lab = copy.clone();
+    different_lab.lab_id = lab("lab:b");
+    let mut different_group = copy.clone();
+    different_group.dependence_group = dg(2);
+    let mut different_scan = copy.clone();
+    different_scan.protocol_condition = "5_K_per_min".into();
+    different_scan.value = 2.5; // 2.5 + 7.5 = 10 after the registered transfer.
+
+    for (duplicate, field) in [
+        (different_value, "measured value"),
+        (different_lab, "laboratory"),
+        (different_group, "dependence group"),
+        (different_scan, "protocol condition"),
+        (copy, ""),
+    ] {
+        let source = [&first, &duplicate, &other];
+        for order in [
+            [0, 1, 2],
+            [0, 2, 1],
+            [1, 0, 2],
+            [1, 2, 0],
+            [2, 0, 1],
+            [2, 1, 0],
+        ] {
+            let rows = order.map(|i| source[i].clone());
+            let result = pool_observations(Some(&model), &rows, false);
+            if field.is_empty() {
+                let PooledUncertainty::Pooled {
+                    mean,
+                    sigma_pooled,
+                    distinct_events,
+                    distinct_groups,
+                    raw_row_count,
+                    ..
+                } = result.unwrap().uncertainty
+                else {
+                    panic!("two events remain after deduplicating a consistent reprint");
+                };
+                assert_eq!((distinct_events, distinct_groups, raw_row_count), (2, 2, 3));
+                assert_eq!(mean, 30.0);
+                // The larger extraction sigma (2) and the independent event's
+                // sigma (1) give (4 + 1)/4. No transfer was needed.
+                assert!((sigma_pooled.powi(2) - 1.25).abs() < 1e-12);
+            } else {
+                let error = result.unwrap_err();
+                assert_eq!(error.code, Some("FCHEM-ID-SOURCE-AMBIGUOUS"));
+                for word in [field, "primary", "copy"] {
+                    assert!(error.reason.contains(word), "{}", error.reason);
+                }
+                assert!(error.repair.contains("primary record"));
+            }
+        }
+    }
+}
+
+#[test]
+fn transfer_uncertainty_follows_the_mapping_even_without_target_rows() {
+    let source = |event| obs("source", event, 1, "lab:a", "5_K_per_min", 10.0, 2.0);
+    let target = |event| obs("target", event, 1, "lab:a", "20_K_per_min", 17.5, 2.0);
+    let mut model = scan_transfer();
+    let check = |model: &HierarchicalPoolingModel, a, b, mean: f64, sigma: f64| {
+        let mut rows: Vec<SourceObservation> = vec![a, b];
+        rows[1].row_id = "second".into();
+        let mut copy = rows[0].clone();
+        copy.row_id = "reprint".into();
+        let reprinted = [copy, rows[1].clone(), rows[0].clone()];
+        for rows in [rows.as_slice(), &reprinted] {
+            let result = pool_observations(Some(model), rows, false).unwrap();
+            let PooledUncertainty::Pooled {
+                mean: actual,
+                sigma_pooled,
+                distinct_events,
+                ..
+            } = result.uncertainty
+            else {
+                panic!("expected a two-event pool");
+            };
+            assert_eq!(distinct_events, 2);
+            assert!((actual - mean).abs() < 1e-12);
+            assert!((sigma_pooled - sigma).abs() < 1e-12);
+        }
+    };
+    check(&model, source(1), source(2), 17.5, 2.5);
+    check(&model, source(1), target(2), 17.5, 2.5);
+    check(&model, target(1), target(2), 17.5, 2.0);
+    if let PoolingTransferRule::RegisteredMethodTransfer { shift, .. } = &mut model.protocol_rule {
+        *shift = 0.0;
+    }
+    check(&model, source(1), source(2), 10.0, 2.5);
+}
+
+#[test]
+fn lab_effect_is_shared_across_groups_in_the_pooled_mean() {
+    let mut model = independent_labs();
+    model.registered_groups = (1..=10).map(dg).collect();
+    let a = |id, group| {
+        obs(
+            &format!("a{id}"),
+            id,
+            group,
+            "lab:a",
+            "10_K_per_min",
+            0.0,
+            0.1,
+        )
+    };
+    let b = |id, group| {
+        obs(
+            &format!("b{id}"),
+            id,
+            group,
+            "lab:b",
+            "10_K_per_min",
+            10.0,
+            0.1,
+        )
+    };
+    let check = |rows: &[SourceObservation], mean: f64, variance: f64| {
+        let result = pool_observations(Some(&model), rows, true).unwrap();
+        let PooledUncertainty::Pooled {
+            mean: actual,
+            sigma_between_lab: Some(sigma_l),
+            sigma_pooled,
+            ..
+        } = result.uncertainty
+        else {
+            panic!("expected an identified lab effect");
+        };
+        assert!((actual - mean).abs() < 1e-12);
+        assert!((sigma_l.powi(2) - 50.0).abs() < 1e-12);
+        assert!((sigma_pooled.powi(2) - variance).abs() < 1e-12);
+    };
+
+    // One group per lab, then five per lab. Only repeatability averages down further.
+    check(&[a(1, 1), b(2, 2)], 5.0, 25.005);
+    let mut balanced: Vec<_> = (1..=5).map(|i| a(i, i)).collect();
+    balanced.extend((6..=10).map(|i| b(i, i)));
+    check(&balanced, 5.0, 25.001);
+    // Groups split 3:1 between labs. Their squared weights sum to 10/16.
+    check(&[a(1, 1), a(2, 2), a(3, 3), b(4, 4)], 2.5, 31.2525);
+    // One mixed group and one A-only group give those same weights. The mixed
+    // group also contributes a squared half-range of 25, with coefficient 1/4.
+    let mut shared = vec![a(1, 1), b(2, 1), a(3, 2)];
+    check(&shared, 2.5, 37.505);
+    let mut copy = shared[1].clone();
+    copy.row_id = "copy".into();
+    shared.push(copy);
+    shared.reverse();
+    check(&shared, 2.5, 37.505);
+}
+
 #[test]
 fn bd_559_03_unit_unregistered_refusal_copies_scan_rates_and_between_lab() {
     let started = Instant::now();
@@ -109,7 +394,17 @@ fn bd_559_03_unit_unregistered_refusal_copies_scan_rates_and_between_lab() {
 
     // 2. Ten copies of one table -> one event with undefined spread, never small.
     let copies: Vec<SourceObservation> = (0..10)
-        .map(|i| obs(&format!("copy-{i}"), 99, 1, "lab:a", "10_K_per_min", 251.4, 0.8))
+        .map(|i| {
+            obs(
+                &format!("copy-{i}"),
+                99,
+                1,
+                "lab:a",
+                "10_K_per_min",
+                251.4,
+                0.8,
+            )
+        })
         .collect();
     let res_copies = pool_observations(Some(&partial_model), &copies, false)
         .expect("single-event deduplication returns UndefinedSingleEvent");
@@ -140,22 +435,7 @@ fn bd_559_03_unit_unregistered_refusal_copies_scan_rates_and_between_lab() {
     assert_eq!(err_rates.code, Some(CODE_POOLING_UNREGISTERED));
 
     // With a registered transfer model, the two scan rates pool with transfer uncertainty included.
-    let transfer_model = HierarchicalPoolingModel {
-        model_id: "hier-scan-transfer".to_owned(),
-        registered_groups: BTreeSet::from([dg(1), dg(2)]),
-        transfer_condition: TransferCondition::RegisteredTransfer {
-            applicability: "dsc-scan-rate-5-to-20".to_owned(),
-            source_text: "moynihan-shift-cal".to_owned(),
-        },
-        protocol_rule: PoolingTransferRule::RegisteredMethodTransfer {
-            transfer_model_id: "dsc-moynihan-v1".to_owned(),
-            from_condition: "5_K_per_min".to_owned(),
-            to_condition: "20_K_per_min".to_owned(),
-            shift: 7.5,
-            sigma_transfer: 1.5,
-        },
-        between_lab_design: None,
-    };
+    let transfer_model = scan_transfer();
     let pooled_rates = pool_observations(Some(&transfer_model), &two_rates, false)
         .expect("registered transfer model allows pooling across scan rates");
     match pooled_rates.uncertainty {
@@ -175,22 +455,7 @@ fn bd_559_03_unit_unregistered_refusal_copies_scan_rates_and_between_lab() {
     };
     assert!(pool_observations(Some(&no_design_model), &rows, true).is_err());
 
-    let id_design_model = HierarchicalPoolingModel {
-        model_id: "hier-interlab".to_owned(),
-        registered_groups: BTreeSet::from([dg(1), dg(2)]),
-        transfer_condition: TransferCondition::RegisteredTransfer {
-            applicability: "interlab-iso11357".to_owned(),
-            source_text: "round-robin-2026".to_owned(),
-        },
-        protocol_rule: PoolingTransferRule::SameProtocolOnly,
-        between_lab_design: Some(BetweenLabDesign {
-            design_id: "rr-2026".to_owned(),
-            material_id: "pu-foam-a".to_owned(),
-            method_key: "tg_dsc_midpoint".to_owned(),
-            independent_labs: BTreeSet::from([lab("lab:a"), lab("lab:b")]),
-            identified_by_transfer_design: true,
-        }),
-    };
+    let id_design_model = independent_labs();
     let interlab = pool_observations(Some(&id_design_model), &rows, true)
         .expect("identifying two-lab design yields between-lab component");
     match interlab.uncertainty {
@@ -256,16 +521,23 @@ fn bd_559_03_property_duplication_never_shrinks_and_splitting_keeps_events_256_c
         dup_copied_table.push(copied);
 
         let res_rep = pool_observations(Some(&model), &dup_reprint, false).expect("reprint pool");
-        let res_cop = pool_observations(Some(&model), &dup_copied_table, false).expect("copied pool");
+        let res_cop =
+            pool_observations(Some(&model), &dup_copied_table, false).expect("copied pool");
 
         match (&base.uncertainty, &res_rep.uncertainty) {
             (
                 PooledUncertainty::UndefinedSingleEvent { .. },
-                PooledUncertainty::UndefinedSingleEvent { distinct_events, .. },
+                PooledUncertainty::UndefinedSingleEvent {
+                    distinct_events, ..
+                },
             ) => assert_eq!(*distinct_events, 1, "seed={SEED_DUP:#x} case={case}"),
             (
-                PooledUncertainty::Pooled { sigma_pooled: s0, .. },
-                PooledUncertainty::Pooled { sigma_pooled: s1, .. },
+                PooledUncertainty::Pooled {
+                    sigma_pooled: s0, ..
+                },
+                PooledUncertainty::Pooled {
+                    sigma_pooled: s1, ..
+                },
             ) => assert!(
                 *s1 + 1e-15 >= *s0,
                 "seed={SEED_DUP:#x} case={case} reprint shrank pooled uncertainty: base={s0} after={s1} rows={rows:?}"
@@ -273,8 +545,12 @@ fn bd_559_03_property_duplication_never_shrinks_and_splitting_keeps_events_256_c
             (a, b) => panic!("seed={SEED_DUP:#x} case={case} unexpected transition {a:?} -> {b:?}"),
         }
         if let (
-            PooledUncertainty::Pooled { sigma_pooled: s0, .. },
-            PooledUncertainty::Pooled { sigma_pooled: s2, .. },
+            PooledUncertainty::Pooled {
+                sigma_pooled: s0, ..
+            },
+            PooledUncertainty::Pooled {
+                sigma_pooled: s2, ..
+            },
         ) = (&base.uncertainty, &res_cop.uncertainty)
         {
             assert!(

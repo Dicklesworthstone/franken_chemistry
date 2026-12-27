@@ -553,6 +553,183 @@ fn bd064_02_permuting_the_listing_never_changes_spec_hash() {
     log.finish();
 }
 
+#[test]
+fn bd064_01_the_runner_resolves_tasks_controls_and_retry_limits_in_the_bundle() {
+    let mut log = Log::new("bd064_01_declarations.jsonl");
+    let original = Bundle::from_dir(&fixture_dir()).expect("fixture");
+    let captured = Bundle::decode(&original.encode()).unwrap();
+    let control = JourneySpec::from_bundle(&captured).unwrap();
+    assert_eq!(control.spec_hash, original.spec_hash());
+    let journey = "journey.toml";
+    let nulls = "nulls.toml";
+    let foils = "foils.toml";
+    let req = "tasks/TASK-J-Z-01-01.req";
+    for (case, file, from, to, reason) in [
+        (
+            "fail-retry",
+            journey,
+            "retries_charged = true",
+            "retries_charged = false",
+            "retries_charged",
+        ),
+        (
+            "fail-wall",
+            journey,
+            "per_run_wall_s = 60",
+            "per_run_wall_s = 301",
+            "per_run_wall_s",
+        ),
+        (
+            "fail-memory",
+            journey,
+            "per_run_rss_mib = 1024",
+            "per_run_rss_mib = 2049",
+            "per_run_rss_mib",
+        ),
+        (
+            "fail-cores",
+            journey,
+            "per_run_cores = 1",
+            "per_run_cores = 3",
+            "per_run_cores",
+        ),
+        (
+            "fail-phase",
+            journey,
+            r#"first_phase = "M0""#,
+            r#"first_phase = "M7""#,
+            "first_phase",
+        ),
+        (
+            "fail-owner",
+            journey,
+            r#"owner_crate = "fchem-arena""#,
+            r#"owner_crate = " ""#,
+            "owner_crate",
+        ),
+        ("fail-task", journey, r#"["TASK-J-Z-01-01"]"#, "[]", "tasks"),
+        (
+            "dangling",
+            journey,
+            "TASK-J-Z-01-01",
+            "TASK-J-Z-01-02",
+            "tasks/TASK-J-Z-01-02.req",
+        ),
+        (
+            "displaced",
+            req,
+            "(task TASK-J-Z-01-01",
+            "(task TASK-J-Z-01-02",
+            req,
+        ),
+        ("fail-null", journey, r#"["NULL-0"]"#, "[]", "INV-WEDGE-06"),
+        (
+            "dangling-null",
+            journey,
+            "NULL-0",
+            "NULL-missing",
+            "INV-WEDGE-06",
+        ),
+        (
+            "duplicate-null",
+            journey,
+            r#"["NULL-0"]"#,
+            r#"["NULL-0","NULL-0"]"#,
+            "INV-WEDGE-06",
+        ),
+        (
+            "fail-foil",
+            journey,
+            "foils.toml",
+            "missing.toml",
+            "INV-WEDGE-06",
+        ),
+        (
+            "fail-null-schema",
+            nulls,
+            "journey-nulls.v1",
+            "journey-nulls.v2",
+            "INV-WEDGE-06",
+        ),
+        (
+            "fail-foil-schema",
+            foils,
+            "journey-foils.v1",
+            "journey-nulls.v1",
+            "INV-WEDGE-06",
+        ),
+        (
+            "wrong-journey",
+            foils,
+            r#"journey_id = "J-Z-01""#,
+            r#"journey_id = "J-Z-02""#,
+            "INV-WEDGE-06",
+        ),
+        (
+            "wrong-table",
+            nulls,
+            "[[null_arm]]",
+            "[[foil]]",
+            "INV-WEDGE-06",
+        ),
+    ] {
+        let t = Instant::now();
+        let mut files = captured.files().clone();
+        let text = std::str::from_utf8(&files[file]).unwrap();
+        let edited = text.replacen(from, to, 1);
+        assert_ne!(text, edited, "{case}");
+        files.insert(file.into(), edited.into_bytes());
+        let bundle = Bundle::from_files(files).unwrap();
+        let err = JourneySpec::from_bundle(&bundle).unwrap_err();
+        assert!(err.0.contains(reason), "{case}: {err}");
+        log.push(case_line(
+            "BD-064.01",
+            format!("bundle/{case}"),
+            &bundle.to_hex(),
+            true,
+            t,
+        ));
+    }
+
+    let t = Instant::now();
+    let mut files = captured.files().clone();
+    let text = std::str::from_utf8(&files[journey]).unwrap();
+    let (head, _) = text.split_once("[[stages]]").unwrap();
+    let header = head
+        .replace("foils = \"foils.toml\"\n", "")
+        .replace(r#"["NULL-0"]"#, "[]");
+    files.insert(journey.into(), header.clone().into_bytes());
+    let absent = Bundle::from_files(files.clone()).unwrap();
+    assert!(
+        JourneySpec::from_bundle(&absent)
+            .unwrap_err()
+            .0
+            .contains("[[stages]]")
+    );
+    let indeterminate = format!(
+        "{header}\n[[stages]]\nname = \"future\"\nowner_crate = \"fchem-arena\"\nfirst_phase = \"M1\"\nallowed = {{ M1 = [\"Indeterminate\"] }}\n"
+    );
+    files.insert(journey.into(), indeterminate.clone().into_bytes());
+    let permitted = Bundle::from_files(files.clone()).unwrap();
+    let parsed = JourneySpec::from_bundle(&permitted).unwrap();
+    assert!(parsed.nulls.is_empty() && parsed.foils.is_none());
+    let with_profile = indeterminate
+        .replace("aliases = []", "aliases = []\nprofiles = [\"scope\"]")
+        + "profile_refusals = { scope = { M1 = [\"Refused(FCHEM-DATA-ROLE-DESTINATION)\"] } }\n";
+    files.insert(journey.into(), with_profile.into_bytes());
+    let refused = Bundle::from_files(files).unwrap();
+    let err = JourneySpec::from_bundle(&refused).unwrap_err();
+    assert!(err.0.contains("INV-WEDGE-06"), "{err}");
+    log.push(case_line(
+        "BD-064.01",
+        "bundle/profile".into(),
+        &refused.to_hex(),
+        true,
+        t,
+    ));
+    log.finish();
+}
+
 fn fixture_receipt() -> JourneyReceipt {
     let bundle = Bundle::from_dir(&fixture_dir()).expect("fixture");
     let spec = JourneySpec::from_bundle(&bundle).expect("fixture journey.toml");

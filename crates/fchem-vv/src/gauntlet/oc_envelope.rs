@@ -640,9 +640,32 @@ impl OcSpec {
             }
         }
 
-        // If a detection-power arm is declared, verify exact lower tail <= max_false_rejection.
+        // If a detection-power arm is declared, reject vacuous cutoffs/seed counts and verify exact lower tail.
+        if let Some(p_seeds) = self.planted_seeds
+            && p_seeds < 2
+        {
+            return Err(OcError::MissingParameter {
+                gate: g.clone(),
+                parameter: "planted_seeds",
+            });
+        }
+        if self.accept_min_planted_detections == Some(0) {
+            return Err(OcError::BinomialBoundViolated {
+                gate: g.clone(),
+                detail: "accept_min_planted_detections=0 is vacuous (accepts zero detections)"
+                    .to_owned(),
+            });
+        }
         if let (Some(p_seeds), Some(min_k)) = (self.planted_seeds, self.accept_min_planted_detections)
         {
+            if min_k > p_seeds {
+                return Err(OcError::BinomialBoundViolated {
+                    gate: g.clone(),
+                    detail: format!(
+                        "accept_min_planted_detections={min_k} exceeds planted_seeds={p_seeds}"
+                    ),
+                });
+            }
             let miss = exact_lower_tail(p_seeds, power, min_k);
             if !miss.le_prob(self.max_false_rejection) {
                 return Err(OcError::BinomialBoundViolated {
@@ -889,6 +912,16 @@ impl OcEnvelopeDriver {
                 ),
             });
         }
+        if planted_seeds.seeds.len() != spec.seeds as usize {
+            return Err(OcError::BinomialBoundViolated {
+                gate: spec.gate.clone(),
+                detail: format!(
+                    "planted seed count {} != registered {}",
+                    planted_seeds.seeds.len(),
+                    spec.seeds
+                ),
+            });
+        }
         let mut h_out = Vec::with_capacity(honest_seeds.seeds.len());
         let mut h_failures = 0_u32;
         for (i, &seed) in honest_seeds.seeds.iter().enumerate() {
@@ -961,6 +994,32 @@ impl OcEnvelopeDriver {
                 gate: spec.gate.clone(),
                 parameter: "accept_min_planted_detections",
             })?;
+        let expected_planted = spec
+            .planted_seeds
+            .ok_or_else(|| OcError::MissingParameter {
+                gate: spec.gate.clone(),
+                parameter: "planted_seeds",
+            })?;
+        if honest_seeds.seeds.len() != spec.seeds as usize {
+            return Err(OcError::BinomialBoundViolated {
+                gate: spec.gate.clone(),
+                detail: format!(
+                    "honest seed count {} != registered {}",
+                    honest_seeds.seeds.len(),
+                    spec.seeds
+                ),
+            });
+        }
+        if planted_seeds.seeds.len() != expected_planted as usize {
+            return Err(OcError::BinomialBoundViolated {
+                gate: spec.gate.clone(),
+                detail: format!(
+                    "planted seed count {} != registered {}",
+                    planted_seeds.seeds.len(),
+                    expected_planted
+                ),
+            });
+        }
         let mut h_out = Vec::with_capacity(honest_seeds.seeds.len());
         let mut h_failures = 0_u32;
         for (i, &seed) in honest_seeds.seeds.iter().enumerate() {
