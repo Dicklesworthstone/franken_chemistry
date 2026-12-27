@@ -276,6 +276,102 @@ reversal, batch-scale invariance, input refusals and zero-heat limits. The stage
 `foam_thermal_cli` controls check the complete recipe/DSC/thermal output,
 separate full-box retention, source escaping and typed command refusals.
 
+## Binary melting heat and weighing
+
+`melt_window::Window::compare` uses the mass fraction of the first component in two combined feeds.
+Both isolated melts and a single ideal liquid in equilibrium with pure crystals use the same masses and
+temperatures. Changes of slope and the ends of the share interval suffice for all piecewise affine extrema.
+The [comparison](../../docs/implementation/MELT_WINDOW.md) is conditional on supplied pure properties.
+
+`melt_window::recipes::Scale::recipes` applies those extrema to a nominal batch on a scale. Each nominal
+mass may vary independently within the stated absolute error. The support is continuous for one setting,
+possibly disconnected across settings. The solver classifies a whole block only if the same conclusion
+holds for each tick. It bisects undecided blocks down to individual settings. Exact rational comparisons
+handle isolated melts and regions with whole-component melting. Other numerical ties stay unresolved.
+See the [weighing proof, examples and caps](../../docs/implementation/MELT_RECIPES.md). Tests
+`melt_window` and `melt_recipes` exercise both directions of the same model.
+
+## Fixed-pressure phase competition
+
+`fusion::Isobar::fusion` bounds the last melting temperature and heat for one liquid and
+1 to 32 specified crystal forms. All branches must cover the same 2 to 256 temperatures in K.
+A phase supplies molar enthalpy bounds and a first-point Gibbs energy range or a linear coupling
+path with 2 to 1024 nodes on one fixed ensemble support. The branch restrictions and reference
+normalization must agree. The kernel enforces the necessary monotonicity conditions and bounds
+each Gibbs difference using the Gibbs–Helmholtz identity. Candidate heats include only temperatures
+where the form could melt last. Overlapping intervals do not establish coexistence of the candidates.
+
+The [derivation and limits](../../docs/implementation/FUSION.md) give the outward rounding and
+decimal input domain. `tests/fusion.rs` checks competing forms, ties, common shifts, full-grid
+monotonicity, coupling concavity, the logarithmic heat-capacity control and refusal boundaries.
+No bulk-convergence, measurement, rate or hysteresis claim follows.
+
+`fusion::cell::Cell::fusion` takes whole-cell energies, volumes and multiplicities on a common
+measure at fixed pressure. It evaluates finite partition sums and proves positive fusion enthalpy
+on the entire input interval before bounding the last crossing, its molar heat and volume and
+each local pressure slope. [Examples and restrictions](../../docs/implementation/CELL_FUSION.md)
+explain why equal temperatures need not imply equal heats. See `tests/cell_fusion.rs`.
+
+## Integer liquidus design
+
+`fusion::liquidus::design` shares the molar phase preparation and enthalpy limits with pure fusion.
+`fusion::liquidus::design_from_phases` accepts `fusion::PhaseData` for each component. Finite
+cells and molar functions can coexist in a recipe. Each cell's Gibbs difference is divided by its
+molecule count before testing the mixing term. All the cells share one work allowance.
+Find a minimum over 2–16 component allocations of 1–1000000 equal mole portions. Treat a zero amount
+as absent. Reverse the Gibbs–Helmholtz calculation against each present pure crystal to bound the
+allowed mixing term at a target temperature. For each component, binary search the largest
+supported count and the largest count still possible. Check whole batches by intersecting these caps
+with the given ingredient limits and testing the sum. The [boundary and scope](../../docs/implementation/LIQUIDUS.md)
+describe the temperature search, directed rounding and interpretation of the returned recipe.
+
+The functions above assume ideal mixing. For a [binary regular liquid](../../docs/implementation/REGULAR_LIQUID.md),
+call `design` or `design_with_fractions` on `fusion::liquidus::Liquid::Regular { interaction_j_mol }`.
+The coefficient bounds the constant multiplying x(1−x) in the molar excess Gibbs energy.
+The solver checks convexity and partial fusion heats across the whole range, then adds the
+partial excess energy of each component at every trial temperature and composition.
+`tests/regular_liquid.rs` covers sign changes, crystal switches, cell normalization and both
+limits of stability.
+
+`fusion::liquidus::design_with_fractions` returns the same design plus the
+[phase amounts](../../docs/implementation/PHASE_FRACTIONS.md) at the target temperature for its
+chosen allocation. It inverts the directed chemical potential limits, then solves the continuous
+inventory balance for each saturation bound. Both endpoints survive when equilibrium is
+nonunique. `tests/phase_fractions.rs` checks conservation, dry and fully liquid feeds, a pure
+transition, finite cells, small concentrations and uncertain inputs.
+
+`fusion::liquidus::Liquid::melting_range` returns the same design and target amounts with the
+[solidus](../../docs/implementation/SOLIDUS.md) of its actual charge. It brackets the sum of saturations
+over present ingredients. At coexistence, composition and the maximum liquid fraction are separate outputs.
+The common cell budget includes additional probes for this search. `tests/solidus.rs` checks analytic
+solutions, the pure limit, trace and absent feeds, different cell sizes, interaction ranges and budget refusal.
+
+`Liquid::heating` additionally bounds [equilibrium heat](../../docs/implementation/MIXTURE_HEATING.md)
+between a supplied start and the target. It partitions the same charge twice and compares with the pure
+ingredients kept separate. The basis is J/mol of feed. Molar inputs use monotone branch enthalpies.
+Cell inputs use the mean of E+pV per molecule. The regular term uses the amount and composition of
+liquid at each endpoint with one common W. Heating shares the finite-cell work limit with the allocation
+and optional first-melt search. `tests/mixture_heating.rs` includes a reversal, competing crystals, repeated
+cells, arbitrary energy origins, an uncertain interaction and sensible heating.
+
+## Rigid dimer second virial
+
+`virial::Pair` integrates a tabulated classical pair interaction. It accepts 3 to 128 radii
+in [0.01, 1000] Å separated by at least 10⁻⁹ Å, and 1 to 128 orientations with finite positive
+weights summing to one within 10⁻¹². It normalizes the weights. Every orientation requires a
+positive innermost energy, and all |U/k_B| must be finite and at most 10¹⁰ K. Temperatures
+must be positive, below 10⁵ K and satisfy −U/(k_B T) < 600 at every node. The staged command
+uses only the six [reviewed grids](../../docs/implementation/PAIR_VIRIAL.md) and narrower limits.
+
+Each orientation uses a monotone piecewise Hermite interpolant on each knot interval.
+`Order::Issued` uses 16 Gauss–Legendre nodes per interval and `Order::Refined` uses 32.
+The kernel integrates the Mayer function with the pinned FrankenSim math implementation,
+compensated sums, an infinite inner core and zero outer tail. It returns nonnegative repulsion
+and attraction magnitude, their difference B₂, and the result of averaging energy first,
+all in cm³/mol. `boyle` bisects a sign change for at most 64 steps. A missing crossing returns
+`None`. Unresolved weights or a failed search refuse. All are same-ISA numerical estimates.
+The solver has no finite-density equation of state, phase authority or measurement inputs.
+
 ## Synthetic melting scan
 
 `dsc::Scan::run` generates a GF-02a coupon trace and passes it to

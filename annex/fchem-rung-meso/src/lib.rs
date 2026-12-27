@@ -17,6 +17,7 @@ pub mod dsc;
 pub mod film_migration;
 pub mod foam;
 pub mod frozen;
+pub mod fusion;
 pub mod handoff;
 pub mod melt_window;
 pub mod melting_neighbour;
@@ -27,6 +28,7 @@ pub mod pcm_history;
 pub mod pcm_inventory;
 pub mod pcm_population;
 pub mod touch;
+pub mod virial;
 
 use fchem_elements::{Rational, RationalInterval, Refusal, RefusalCode, Result};
 use fchem_formulation::{InputKind, QuantityInput};
