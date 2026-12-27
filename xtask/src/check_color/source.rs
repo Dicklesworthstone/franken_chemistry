@@ -178,19 +178,8 @@ pub fn starts_with_inner_test_cfg(trees: &[Tree]) -> bool {
 // In-sequence test regions.
 // ---------------------------------------------------------------------------------------------------------------
 
-/// The index after the attributed item starting at `i` (after its attributes), or `None` when the scan cannot
-/// delimit it (then nothing is exempt).
-fn item_end(seq: &[Tree], mut i: usize) -> Option<usize> {
-    // Further outer attributes.
-    while i + 1 < seq.len() && seq[i].is_punct("#") && seq[i + 1].group('[').is_some() {
-        i += 2;
-    }
-    if seq.get(i).is_some_and(|t| t.is_ident("pub")) {
-        i += 1;
-        if seq.get(i).and_then(|t| t.group('(')).is_some() {
-            i += 1;
-        }
-    }
+/// Skip item qualifiers and the optional ABI after `extern`, leaving `const` items intact.
+pub(crate) fn skip_qualifiers(seq: &[Tree], mut i: usize) -> usize {
     loop {
         match seq.get(i) {
             Some(t) if t.is_ident("unsafe") || t.is_ident("async") || t.is_ident("default") => {
@@ -218,6 +207,23 @@ fn item_end(seq: &[Tree], mut i: usize) -> Option<usize> {
             _ => break,
         }
     }
+    i
+}
+
+/// The index after the attributed item starting at `i` (after its attributes), or `None` when the scan cannot
+/// delimit it (then nothing is exempt).
+fn item_end(seq: &[Tree], mut i: usize) -> Option<usize> {
+    // Further outer attributes.
+    while i + 1 < seq.len() && seq[i].is_punct("#") && seq[i + 1].group('[').is_some() {
+        i += 2;
+    }
+    if seq.get(i).is_some_and(|t| t.is_ident("pub")) {
+        i += 1;
+        if seq.get(i).and_then(|t| t.group('(')).is_some() {
+            i += 1;
+        }
+    }
+    i = skip_qualifiers(seq, i);
     let kw = seq.get(i)?.ident()?;
     let to_semicolon = |from: usize| {
         (from..seq.len())
@@ -441,6 +447,14 @@ pub type ParsedPackage = (
 /// Tokenise every readable file of a package.
 #[must_use]
 pub fn parse_package(pkg: &PackageSource) -> ParsedPackage {
+    parse_package_with(pkg, parse)
+}
+
+/// Preserve the same refusal and file handling for lints that need string tokens.
+pub(crate) fn parse_package_with(
+    pkg: &PackageSource,
+    parse: fn(&str) -> Result<Vec<Tree>, super::lex::LexError>,
+) -> ParsedPackage {
     let mut texts = BTreeMap::new();
     let mut trees = BTreeMap::new();
     let mut refusals = Vec::new();

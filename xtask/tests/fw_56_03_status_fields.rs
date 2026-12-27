@@ -25,6 +25,119 @@ fn scratch(name: &str) -> PathBuf {
     dir
 }
 
+/// Exercise the public checker with Rust source, including the original evasions
+/// and unrelated literals which previously caused false alarms on the same line.
+#[test]
+fn status_is_bound_to_its_declaration_pattern_or_argument() {
+    use FindingKind::{Field, KeyRead, Setter};
+    use xtask::check_color::source::PackageSource;
+
+    let planted = r###"pub struct A<F: Fn(u8)> { pub verified: bool, callback: F }
+pub struct B<F> where F: Fn() -> bool { pub(crate) is_sound: Option<bool>, f: F }
+pub extern "C" fn set_admitted(_: bool) {}
+pub(crate) extern fn force_proven(_: bool) {}
+fn parse_key(k: &str, enabled: bool) -> bool {
+    match k {
+        "consistent" | "ok" => true,
+        "validated" if enabled => true,
+        "certified"
+            => true,
+        r#"is_verified"# => true,
+        _ => false,
+    }
+}
+fn parse_field(entries: &Map) {
+    string_field(
+        entries,
+        "compatible",
+    );
+}"###;
+    let additional = r###"pub struct C<const N: usize = { 1 + 2 }> {
+    pub is_compatible: Result<u8, bool>,
+}
+pub(super) unsafe extern "C" fn mark_validated() {}
+fn read(text: &str, c: bool, table: &Map) -> Result<bool, E> {
+    table.get /* field */ (r##"admitted"##);
+    table.get::<str>("ver\x69fied");
+    let url = "https://example.org"; table.lookup("is_\u{73}ound");
+    match text {
+        "x" => { Ok(true) }
+        | r"exact" | "is_consistent"
+            if c => Ok(false),
+        "proven" => Err(E).or(Ok(true)),
+        "validated" => return Err(E),
+        _ => Ok(false),
+    }
+}"###;
+    let honest = r###"pub struct B<F: Fn()>(F);
+pub fn verified(_: &B<fn()>) -> bool { true }
+fn read(text: &str, c: bool, table: &Map) -> Result<bool, E> {
+    let note = "compatible"; table.get("units");
+    table.get("value"); /* "verified" */
+    let other = "sound"; table.get("https://example.com");
+    let _ = table.get(format_field(foo("admitted")));
+    match text {
+        "validated" | "exact" if c => Err(E),
+        "certified" => return Err(E),
+        "set" if text == "proven" => Ok(true),
+        "tag" => { log("consistent"); Ok(false) }
+        "unknown" => Err(E), "other" => Ok(false),
+        _ => Ok(false),
+    }
+}
+#[cfg(test)]
+pub extern "C" fn set_sound(_: bool) {}"###;
+    let pkg = PackageSource::new(
+        "fchem-fixture",
+        &[
+            ("src/lib.rs", "mod planted; mod additional; mod honest;"),
+            ("src/planted.rs", planted),
+            ("src/additional.rs", additional),
+            ("src/honest.rs", honest),
+        ],
+    );
+    let report = check(&[pkg], &[]);
+    assert!(report.refused.is_empty(), "{:?}", report.refused);
+    assert_eq!(report.files, 4);
+    let hits = |file: &str| {
+        report
+            .unallowed
+            .iter()
+            .filter(|f| f.file == file)
+            .map(|f| (f.line, f.kind, f.name.as_str()))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        hits("src/planted.rs"),
+        [
+            (1, Field, "verified"),
+            (2, Field, "is_sound"),
+            (3, Setter, "set_admitted"),
+            (4, Setter, "force_proven"),
+            (7, KeyRead, "consistent"),
+            (8, KeyRead, "validated"),
+            (9, KeyRead, "certified"),
+            (11, KeyRead, "is_verified"),
+            (18, KeyRead, "compatible"),
+        ]
+    );
+    assert_eq!(
+        hits("src/additional.rs"),
+        [
+            (2, Field, "is_compatible"),
+            (4, Setter, "mark_validated"),
+            (6, KeyRead, "admitted"),
+            (7, KeyRead, "verified"),
+            (8, KeyRead, "is_sound"),
+            (11, KeyRead, "exact"),
+            (11, KeyRead, "is_consistent"),
+            (13, KeyRead, "proven"),
+        ]
+    );
+    assert_eq!(hits("src/honest.rs"), [], "{report:?}");
+    assert_eq!(report.unallowed.len(), 17);
+}
+
 #[test]
 fn fw_56_03_planted_assigned_statuses_fail_and_a_computed_one_passes() {
     let pub_field = check(&[fixture("planted_pub_field")], &[]);

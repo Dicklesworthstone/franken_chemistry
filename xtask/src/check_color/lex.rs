@@ -28,7 +28,7 @@ pub enum Kind {
 pub struct Token {
     /// Its kind.
     pub kind: Kind,
-    /// Its text (empty for literals).
+    /// Its text (empty for literals in the default parser).
     pub text: String,
     /// 1-based line.
     pub line: usize,
@@ -282,6 +282,15 @@ impl Lexer {
 /// An unterminated literal or block comment, an unbalanced or mismatched delimiter, or a character that starts no
 /// Rust token.
 pub fn parse(src: &str) -> Result<Vec<Tree>, LexError> {
+    parse_with_strings(src, |_| String::new())
+}
+
+/// Apply a lint's projection to each complete string token, including its prefix and quotes.
+/// Numbers and characters stay opaque. Other consumers of `parse` never see literal contents.
+pub(crate) fn parse_with_strings(
+    src: &str,
+    map_string: impl Fn(&[char]) -> String,
+) -> Result<Vec<Tree>, LexError> {
     let mut lx = Lexer {
         ch: src.chars().collect(),
         i: 0,
@@ -318,6 +327,7 @@ pub fn parse(src: &str) -> Result<Vec<Tree>, LexError> {
             lx.block_comment()?;
             continue;
         }
+        let start = lx.i;
         // Prefixed literals and raw identifiers: r"…", r#"…"#, b"…", br"…", c"…", cr"…", b'…', r#ident.
         if matches!(c, 'r' | 'b' | 'c') {
             let n1 = lx.at(1);
@@ -330,19 +340,19 @@ pub fn parse(src: &str) -> Result<Vec<Tree>, LexError> {
             }
             if c == 'r' && matches!(n1, Some('"' | '#')) {
                 lx.raw()?;
-                cur.push(leaf(Kind::Literal, String::new()));
+                cur.push(leaf(Kind::Literal, map_string(&lx.ch[start..lx.i])));
                 continue;
             }
             if matches!(c, 'b' | 'c') && n1 == Some('r') && matches!(n2, Some('"' | '#')) {
                 lx.i += 1;
                 lx.raw()?;
-                cur.push(leaf(Kind::Literal, String::new()));
+                cur.push(leaf(Kind::Literal, map_string(&lx.ch[start..lx.i])));
                 continue;
             }
             if matches!(c, 'b' | 'c') && n1 == Some('"') {
                 lx.i += 1;
                 lx.quoted()?;
-                cur.push(leaf(Kind::Literal, String::new()));
+                cur.push(leaf(Kind::Literal, map_string(&lx.ch[start..lx.i])));
                 continue;
             }
             if c == 'b' && n1 == Some('\'') {
@@ -364,7 +374,7 @@ pub fn parse(src: &str) -> Result<Vec<Tree>, LexError> {
         }
         if c == '"' {
             lx.quoted()?;
-            cur.push(leaf(Kind::Literal, String::new()));
+            cur.push(leaf(Kind::Literal, map_string(&lx.ch[start..lx.i])));
             continue;
         }
         if c == '\'' {

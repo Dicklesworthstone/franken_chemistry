@@ -8,9 +8,9 @@
 //!   mentions `bool`, an enum declared in the workspace, or a type whose CamelCase name has a status word
 //!   (`Admitted`, `VerifiedRecord`).
 //! - **Setter**: a public function named `set_*`, `mark_*`, `with_*` or `force_*` with a status word in its name.
-//! - **Key read**: a string key that is a status word, read from input: a match arm `"verified" => …` whose body
-//!   is not a refusal (`Err(…)`, `return Err(…)`), or a lookup call (`get("compatible")`, `string_field(e,
-//!   "admitted")`, …) naming one.
+//! - **Key read**: a string key bearing a status word in a non-refusing match pattern (including alternatives
+//!   and guarded arms), or as a literal argument of a lookup call (`get("compatible")`, `string_field(e,
+//!   "admitted")`, …). Each finding points to the literal, even in a multiline expression.
 //!
 //! The status words are [`VOCAB`]. A finding is accepted only by an entry in `registries/status_fields.toml`
 //! naming its package, file and name, with a reason. An allowlist entry that matches nothing is itself a finding,
@@ -23,9 +23,10 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use crate::check_color::lex::{Kind as TokKind, Tree, parse};
+use crate::check_color::lex::{Kind as TokKind, Tree, parse, parse_with_strings};
+use crate::check_color::literal::arm_body_end;
 use crate::check_color::source::{
-    PackageSource, load_package, parse_package, split_commas, test_only_files, test_ranges,
+    PackageSource, load_package, parse_package_with, skip_qualifiers, test_only_files, test_ranges,
 };
 use crate::journey::b3::digest;
 use crate::journey::run_log::RunLine;
@@ -245,9 +246,113 @@ fn skip_attrs(seq: &[Tree]) -> usize {
     i
 }
 
+/// Track only angle brackets. The lexer has already grouped everything else, including
+/// `Fn(...)`, the braces of a const argument and any comparisons inside them.
+fn angle_depth(depth: usize, tree: &Tree) -> usize {
+    if tree.is_punct("<") {
+        depth + 1
+    } else if tree.is_punct("<<") {
+        depth + 2
+    } else if tree.is_punct(">") {
+        depth.saturating_sub(1)
+    } else if tree.is_punct(">>") {
+        depth.saturating_sub(2)
+    } else {
+        depth
+    }
+}
+
+/// Find the named fields. A unit or tuple struct ends at a semicolon. Parentheses
+/// can also occur in bounds and function pointer types, so they do not end a header.
+fn named_body(header: &[Tree]) -> Option<usize> {
+    let mut depth = 0;
+    for (i, t) in header.iter().enumerate() {
+        if t.is_punct(";") {
+            return None;
+        }
+        // A brace after name! can belong to a type macro. A bare ! after
+        // the arrow of a function bound is the return type itself.
+        if depth == 0
+            && t.group('{').is_some()
+            && !matches!(&header[..i], [.., name, bang] if name.ident().is_some() && bang.is_punct("!"))
+        {
+            return Some(i);
+        }
+        depth = angle_depth(depth, t);
+    }
+    None
+}
+
+fn lookup_args(mut tail: &[Tree]) -> Option<&[Tree]> {
+    if let [path, open, rest @ ..] = tail
+        && path.is_punct("::")
+        && open.is_punct("<")
+    {
+        let mut depth = 1;
+        let end = rest.iter().position(|t| {
+            depth = angle_depth(depth, t);
+            depth == 0
+        })?;
+        tail = &rest[end + 1..];
+    }
+    Some(&tail.first()?.group('(')?.trees)
+}
+
+/// Look through parentheses around a single argument, preserving a nested
+/// call's argument list and tuple contents as separate expressions.
+fn ungroup_argument(mut arg: &[Tree]) -> &[Tree] {
+    loop {
+        match arg {
+            [t, rest @ ..] if t.is_punct("&") || t.is_punct("&&") => arg = rest,
+            [Tree::Group(g)] if g.delim == '(' && !g.trees.iter().any(|t| t.is_punct(",")) => {
+                arg = &g.trees;
+            }
+            _ => return arg,
+        }
+    }
+}
+
+/// Only a direct error is a refusal. `Err(e).or(Ok(...))` accepts an input.
+fn refusal(body: &[Tree]) -> bool {
+    match body {
+        [Tree::Group(g)] if g.delim == '{' || g.delim == '(' => refusal(&g.trees),
+        [ret, rest @ ..] if ret.is_ident("return") => {
+            let expr = match rest {
+                [expr @ .., semi] if semi.is_punct(";") => expr,
+                _ => rest,
+            };
+            refusal(expr)
+        }
+        [err, args] => err.is_ident("Err") && args.group('(').is_some(),
+        _ => false,
+    }
+}
+
+/// Keep the actual pattern separate from its guard and body. Nested patterns can
+/// carry keys too, as in `Some("admitted" | "verified")`.
+fn pattern_keys(seq: &[Tree], out: &mut Vec<Hit>) {
+    for t in &seq[skip_attrs(seq)..] {
+        match t {
+            Tree::Leaf(tok) if tok.kind == TokKind::Literal && !tok.text.is_empty() => {
+                out.push((
+                    tok.line,
+                    FindingKind::KeyRead,
+                    tok.text.clone(),
+                    format!("\"{}\" => …", tok.text),
+                ));
+            }
+            Tree::Group(g) => pattern_keys(&g.trees, out),
+            _ => {}
+        }
+    }
+}
+
+type Hit = (usize, FindingKind, String, String);
+
 /// Scan one sequence of trees (a file, or the inside of a block) for findings, skipping test-only items.
-fn scan_seq(seq: &[Tree], lines: &[&str], enums: &BTreeSet<String>, out: &mut Vec<(usize, FindingKind, String, String)>) {
+fn scan_seq(seq: &[Tree], enums: &BTreeSet<String>, out: &mut Vec<Hit>) {
     let skip = test_ranges(seq);
+    let mut arm_start = 0;
     let mut i = 0;
     while i < seq.len() {
         if let Some(&(_, end)) = skip.iter().find(|(s, _)| *s == i) {
@@ -256,62 +361,67 @@ fn scan_seq(seq: &[Tree], lines: &[&str], enums: &BTreeSet<String>, out: &mut Ve
         }
         let t = &seq[i];
         // `struct Name … { fields }`
-        if t.is_ident("struct") {
-            let mut j = i + 1;
-            while j < seq.len() && !seq[j].is_punct(";") && seq[j].group('{').is_none() && seq[j].group('(').is_none() {
-                j += 1;
-            }
-            if let Some(body) = seq.get(j).and_then(|b| b.group('{')) {
-                scan_fields(&body.trees, enums, out);
-                i = j + 1;
-                continue;
-            }
+        if t.is_ident("struct")
+            && let Some(offset) = named_body(&seq[i + 1..])
+            && let Some(body) = seq[i + 1 + offset].group('{')
+        {
+            scan_fields(&body.trees, enums, out);
+            i += 2 + offset;
+            continue;
         }
         // `pub fn set_verified(`
         if let Some((vis, used)) = visibility(&seq[i..]) {
-            let mut j = i + used;
-            while seq.get(j).is_some_and(|n| n.is_ident("const") || n.is_ident("async") || n.is_ident("unsafe")) {
-                j += 1;
-            }
+            let j = skip_qualifiers(seq, i + used);
             if seq.get(j).is_some_and(|n| n.is_ident("fn"))
                 && let Some(name) = seq.get(j + 1).and_then(Tree::ident)
-                && name.split('_').next().is_some_and(|v| SETTER_VERBS.contains(&v))
+                && name
+                    .split('_')
+                    .next()
+                    .is_some_and(|v| SETTER_VERBS.contains(&v))
                 && snake_has_status(name)
             {
-                out.push((seq[j + 1].line(), FindingKind::Setter, name.to_owned(), format!("{vis} fn {name}")));
+                out.push((
+                    seq[j + 1].line(),
+                    FindingKind::Setter,
+                    name.to_owned(),
+                    format!("{vis} fn {name}"),
+                ));
             }
         }
-        // `"verified" => …` not a refusal
-        if let Tree::Leaf(tok) = t
-            && tok.kind == TokKind::Literal
-            && seq.get(i + 1).is_some_and(|n| n.is_punct("=>"))
-        {
-            let body = &seq[i + 2..];
-            let refusal = body.first().is_some_and(|b| b.is_ident("Err"))
-                || (body.first().is_some_and(|b| b.is_ident("return")) && body.get(1).is_some_and(|b| b.is_ident("Err")));
-            if !refusal {
-                for key in literal_keys(lines, tok.line, r"\s*=>") {
-                    out.push((tok.line, FindingKind::KeyRead, key.clone(), format!("\"{key}\" => …")));
-                }
+        if t.is_punct("=>") {
+            let end = arm_body_end(seq, i + 1);
+            if !refusal(&seq[i + 1..end])
+                && let Some(head) = seq.get(arm_start..i)
+            {
+                let guard = head
+                    .iter()
+                    .position(|t| t.is_ident("if"))
+                    .unwrap_or(head.len());
+                pattern_keys(&head[..guard], out);
             }
+            arm_start = end + usize::from(seq.get(end).is_some_and(|t| t.is_punct(",")));
         }
-        // `get("compatible")`, `string_field(entries, "admitted")`
+        // Inspect only literals belonging to this call, even if several share a line.
         if let Some(verb) = t.ident()
             && is_lookup_verb(verb)
-            && let Some(args) = seq.get(i + 1).and_then(|n| n.group('('))
-            && args.trees.iter().any(|a| matches!(a, Tree::Leaf(l) if l.kind == TokKind::Literal))
+            && let Some(args) = lookup_args(&seq[i + 1..])
         {
-            for key in literal_keys(lines, args.line, "") {
-                if lines
-                    .get(args.line - 1)
-                    .is_some_and(|l| l.contains(&format!("{verb}(")))
+            for arg in args.split(|t| t.is_punct(",")).flat_map(ungroup_argument) {
+                if let Tree::Leaf(tok) = arg
+                    && tok.kind == TokKind::Literal
+                    && !tok.text.is_empty()
                 {
-                    out.push((args.line, FindingKind::KeyRead, key.clone(), format!("{verb}(…\"{key}\"…)")));
+                    out.push((
+                        tok.line,
+                        FindingKind::KeyRead,
+                        tok.text.clone(),
+                        format!("{verb}(…\"{}\"…)", tok.text),
+                    ));
                 }
             }
         }
         if let Tree::Group(g) = t {
-            scan_seq(&g.trees, lines, enums, out);
+            scan_seq(&g.trees, enums, out);
         }
         i += 1;
     }
@@ -326,43 +436,59 @@ pub fn is_lookup_verb(name: &str) -> bool {
         || name.ends_with("_field")
 }
 
-/// The status-word string literals on 1-based `line` followed by `suffix` (a regex fragment).
-fn literal_keys(lines: &[&str], line: usize, suffix: &str) -> Vec<String> {
-    let Some(text) = lines.get(line.wrapping_sub(1)) else {
-        return Vec::new();
-    };
-    let mut out = Vec::new();
-    let bytes = text.as_bytes();
-    let mut k = 0;
-    while let Some(start) = text[k..].find('"').map(|p| p + k) {
-        let Some(end) = text[start + 1..].find('"').map(|p| p + start + 1) else {
-            break;
-        };
-        let key = &text[start + 1..end];
-        let rest = &text[end + 1..];
-        let follows = if suffix.is_empty() {
-            true
-        } else {
-            rest.trim_start().starts_with("=>")
-        };
-        if follows
-            && !key.is_empty()
-            && key.bytes().all(|b| b.is_ascii_lowercase() || b == b'_')
-            && snake_has_status(key)
-            && !text[..start].contains("//")
-        {
-            out.push(key.to_owned());
+/// The lexer supplies one complete token. Keep only keys in the vocabulary,
+/// including ASCII encoded by Rust hexadecimal, Unicode or continuation escapes.
+/// Raw strings are never unescaped. No source-line search or comment guessing.
+fn status_key(token: &[char]) -> Option<String> {
+    let start = token.iter().position(|&c| c == '"')?;
+    let end = token.iter().rposition(|&c| c == '"')?;
+    let raw = token[..start].contains(&'r');
+    let mut chars = token.get(start + 1..end)?.iter().copied().peekable();
+    let mut key = String::new();
+    while let Some(mut c) = chars.next() {
+        if c == '\\' && !raw {
+            let escaped = chars.next()?;
+            c = match escaped {
+                'x' => {
+                    let hi = chars.next()?.to_digit(16)?;
+                    char::from_u32(16 * hi + chars.next()?.to_digit(16)?)?
+                }
+                'u' if chars.next()? == '{' => {
+                    let mut n = 0_u32;
+                    loop {
+                        match chars.next()? {
+                            '}' => break,
+                            '_' => {}
+                            d => n = n.checked_mul(16)?.checked_add(d.to_digit(16)?)?,
+                        }
+                    }
+                    char::from_u32(n)?
+                }
+                '\n' | '\r' => {
+                    // Rust normalizes CRLF before interpreting continuations.
+                    if escaped == '\r' && chars.next()? != '\n' {
+                        return None;
+                    }
+                    while chars.next_if(|c| c.is_ascii_whitespace()).is_some() {}
+                    continue;
+                }
+                _ => return None,
+            };
         }
-        k = end + 1;
-        if k >= bytes.len() {
-            break;
+        if !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_') {
+            return None;
         }
+        key.push(c);
     }
-    out
+    snake_has_status(&key).then_some(key)
 }
 
-fn scan_fields(trees: &[Tree], enums: &BTreeSet<String>, out: &mut Vec<(usize, FindingKind, String, String)>) {
-    for field in split_commas(trees) {
+fn scan_fields(trees: &[Tree], enums: &BTreeSet<String>, out: &mut Vec<Hit>) {
+    let mut depth = 0;
+    for field in trees.split(|t| {
+        depth = angle_depth(depth, t);
+        depth == 0 && t.is_punct(",")
+    }) {
         let a = skip_attrs(field);
         let rest = &field[a..];
         let Some((vis, used)) = visibility(rest) else {
@@ -385,7 +511,9 @@ fn scan_fields(trees: &[Tree], enums: &BTreeSet<String>, out: &mut Vec<(usize, F
 /// Scan one package's production files; `enums` is every enum declared in the workspace.
 #[must_use]
 pub fn scan_package(pkg: &PackageSource, enums: &BTreeSet<String>) -> (Vec<Finding>, Vec<(String, usize, String)>, usize) {
-    let (texts, trees, refusals) = parse_package(pkg);
+    let (texts, trees, refusals) = parse_package_with(pkg, |text| {
+        parse_with_strings(text, |token| status_key(token).unwrap_or_default())
+    });
     let tests = test_only_files(&texts, &trees);
     let mut findings = Vec::new();
     let mut files = 0;
@@ -394,9 +522,8 @@ pub fn scan_package(pkg: &PackageSource, enums: &BTreeSet<String>) -> (Vec<Findi
             continue;
         }
         files += 1;
-        let lines: Vec<&str> = texts.get(rel).map(|s| s.lines().collect()).unwrap_or_default();
         let mut hits = Vec::new();
-        scan_seq(t, &lines, enums, &mut hits);
+        scan_seq(t, enums, &mut hits);
         for (line, kind, name, detail) in hits {
             findings.push(Finding { package: pkg.package.clone(), file: rel.clone(), line, kind, name, detail });
         }
@@ -713,6 +840,93 @@ mod tests {
                 (FindingKind::KeyRead, "validated".to_owned()),
             ]
         );
+    }
+
+    #[test]
+    fn keys_stay_in_their_own_arm_or_call() {
+        let src = r##"
+            match k {
+                Some("verified" | r#"proven"#) if enabled => Ok(1),
+                Some("exact") => { return Err(e); }
+                Some("consistent") => (Err(e)),
+                None => table.get("compatible"),
+                _ if table.get("admitted") => Ok(2),
+                _ => Ok(0),
+            }
+            lookup(
+                "plain", // "sound"
+                "certi\
+                    fied",
+            ); print("validated");
+        "##;
+        let want: Vec<_> = ["admitted", "certified", "compatible", "proven", "verified"]
+            .into_iter()
+            .map(|name| (FindingKind::KeyRead, name.to_owned()))
+            .collect();
+        assert_eq!(scan(src), want);
+    }
+
+    #[test]
+    fn grouping_and_line_endings_do_not_hide_a_direct_key() {
+        let src = r##"
+            table.get::<str>((("verified")));
+            string_field(record, &(r#"is_sound"#));
+            table.get("certi\
+                 fied");
+            table.get(("compatible",));
+            table.get((f("admitted")));
+            table.get(("proven", "exact"));
+            match k {
+                ("consistent" | "is_validated") => { return Err(e); }
+                _ => Ok(()),
+            }
+        "##;
+        let want: Vec<_> = ["certified", "is_sound", "verified"]
+            .into_iter()
+            .map(|name| (FindingKind::KeyRead, name.to_owned()))
+            .collect();
+        assert_eq!(scan(src), want);
+        assert_eq!(scan(&src.replace('\n', "\r\n")), want);
+    }
+
+    #[test]
+    fn distinguish_a_return_type_from_a_type_macro_before_the_fields() {
+        let src = r#"
+            pub struct Never<F> where F: Fn() -> ! { pub sound: bool, call: F }
+            pub struct HasType<F> where F: Fn() -> callback_type! {} { pub exact: bool, call: F }
+        "#;
+        assert_eq!(
+            scan(src),
+            [
+                (FindingKind::Field, "exact".to_owned()),
+                (FindingKind::Field, "sound".to_owned())
+            ]
+        );
+    }
+
+    #[test]
+    fn a_projection_never_changes_default_literal_opacity() {
+        let src = r##""verified" r#"admitted"# b"exact" br"compatible" 4 'y'"##;
+        assert!(parse(src).expect("tokens").iter().all(|t| {
+            matches!(t, Tree::Leaf(l) if l.kind == TokKind::Literal && l.text.is_empty())
+        }));
+        for key in [
+            r#""\x69s_sound""#,
+            r#""\u{69}s_sound""#,
+            r##"r#"is_sound"#"##,
+        ] {
+            assert_eq!(
+                status_key(&key.chars().collect::<Vec<_>>()).as_deref(),
+                Some("is_sound")
+            );
+        }
+        for other in [
+            r#"r"\x69s_sound""#,
+            r#""\u{FFFF_FFFF_FFFF}""#,
+            r#""not a key: verified""#,
+        ] {
+            assert_eq!(status_key(&other.chars().collect::<Vec<_>>()), None);
+        }
     }
 
     #[test]
