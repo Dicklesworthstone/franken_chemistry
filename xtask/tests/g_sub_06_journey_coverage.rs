@@ -256,6 +256,48 @@ fn g_sub_06_planted_14d_linked_only_and_noop_freeze_fail_with_rule7() {
     }
 }
 
+#[test]
+fn only_targets_recorded_by_the_consuming_stage_count() {
+    let raw = r#"{
+        "crates_exercised": ["mass","wrong-key","wrong-stage","unnamed","denied","wrong-code","missing"],
+        "stages": [
+            {
+                "outcome":{"kind":"Evaluated"},
+                "produced":[{"key":"mass_g"}],
+                "consumed":[
+                    {"crate":"mass","operation":"weigh","into":"quantity","target":"mass_g"},
+                    {"crate":"wrong-key","operation":"weigh","into":"quantity","target":"volume"},
+                    {"crate":"wrong-stage","operation":"check","into":"refusal","target":"FCHEM-DATA-RIGHTS-PURPOSE"},
+                    {"crate":"unnamed","operation":" ","into":"quantity","target":"mass_g"}
+                ]
+            },
+            {
+                "outcome":{"kind":"Refused","code":"FCHEM-DATA-RIGHTS-PURPOSE"},
+                "produced":[],
+                "consumed":[
+                    {"crate":"denied","operation":"audit","into":"refusal","target":"FCHEM-DATA-RIGHTS-PURPOSE"},
+                    {"crate":"wrong-code","operation":"audit","into":"refusal","target":"FCHEM-DUR-SERVICE-LIFE"},
+                    {"crate":"missing","operation":"weigh","into":"quantity","target":"mass_g"}
+                ]
+            }
+        ]
+    }"#;
+    let exercised = |text: &str| {
+        parse_receipt("targets.json", text, d("2026-12-19"))
+            .unwrap()
+            .genuinely_exercised
+    };
+    let expected = BTreeSet::from(["mass".to_owned(), "denied".to_owned()]);
+    assert_eq!(exercised(raw), expected);
+    // A refusal does not erase a different quantity the same stage really produced.
+    let mixed = raw.replace(r#""produced":[]"#, r#""produced":[{"key":"mass_g"}]"#);
+    let mut with_quantity = expected;
+    with_quantity.insert("missing".to_owned());
+    assert_eq!(exercised(&mixed), with_quantity);
+    assert!(exercised(r#"{"crates_exercised":["mass"]}"#).is_empty());
+    assert!(exercised(r#"{"crates_exercised":["mass"],"stages":true}"#).is_empty());
+}
+
 /// BD-068.03: Explicit G-SUB-06 / KILL-WEDGE-10 planted & honest arms:
 /// (1) absent 14 days freezes, (2) linked-never-called freezes, (3) span-only no-op freezes,
 /// (4) genuinely consumed crate passes; emits valid §56.0 non-journey JSON line.
@@ -269,10 +311,10 @@ fn bd_068_03_planted_three_cases_freeze_and_honest_consumed_passes() {
         "stages": [
             {
                 "id": "s1",
-                "produced": ["w_pcm"],
+                "produced": [{"key":"w_pcm"}],
                 "consumed": [
                     {"crate": "crate-span-noop", "into": "span"},
-                    {"crate": "crate-consumed", "into": "quantity"}
+                    {"crate":"crate-consumed","into":"quantity","operation":"weigh","target":"w_pcm"}
                 ]
             },
             {
@@ -433,12 +475,14 @@ fn bd_068_04_property_1000_seeded_receipt_histories() {
                 if is_genuine {
                     exercised.push(format!("\"{cn}\""));
                     noisy_exercised.push(format!("\"{cn}\""));
-                    let kind = if (bits & 8) == 0 {
-                        "quantity"
+                    let (kind, target) = if (bits & 8) == 0 {
+                        ("quantity", "q")
                     } else {
-                        "refusal"
+                        ("refusal", "FCHEM-DATA-RIGHTS-PURPOSE")
                     };
-                    let row = format!("{{\"crate\":\"{cn}\",\"into\":\"{kind}\"}}");
+                    let row = format!(
+                        r#"{{"crate":"{cn}","into":"{kind}","operation":"read","target":"{target}"}}"#
+                    );
                     consumed.push(row.clone());
                     noisy_consumed.push(row.clone());
                     if (bits & 16) == 0 {
@@ -452,7 +496,10 @@ fn bd_068_04_property_1000_seeded_receipt_histories() {
             }
             let mk_json = |l: &[String], e: &[String], c: &[String]| {
                 format!(
-                    "{{\"recorded_on\":\"{rec_day}\",\"crates_linked\":[{}],\"crates_exercised\":[{}],\"stages\":[{{\"id\":\"s\",\"produced\":[\"q\"],\"consumed\":[{}]}}]}}",
+                    r#"{{"recorded_on":"{rec_day}","crates_linked":[{}],"crates_exercised":[{}],
+                        "stages":[{{"id":"s","produced":[{{"key":"q"}}],
+                            "outcome":{{"kind":"Refused","code":"FCHEM-DATA-RIGHTS-PURPOSE"}},
+                            "consumed":[{}]}}]}}"#,
                     l.join(","),
                     e.join(","),
                     c.join(",")
@@ -509,6 +556,29 @@ fn bd_068_04_property_1000_seeded_receipt_histories() {
             .render()
             .expect("valid §56.0 log line");
     assert!(line.contains("\"bead\":\"BD-068.04\"") && line.contains("\"cases\":1000"));
+}
+
+fn exercised_receipt(crates: &[&str], day: Option<&str>) -> String {
+    let date = day
+        .map(|d| format!(r#""recorded_on":"{d}","#))
+        .unwrap_or_default();
+    let names = crates
+        .iter()
+        .map(|c| format!(r#""{c}""#))
+        .collect::<Vec<_>>()
+        .join(",");
+    let consumed = crates
+        .iter()
+        .map(|c| {
+            format!(r#"{{"crate":"{c}","operation":"weigh","into":"quantity","target":"mass"}}"#)
+        })
+        .collect::<Vec<_>>()
+        .join(",");
+    format!(
+        r#"{{{date}"crates_exercised":[{names}],"crates_linked":[{names}],"stages":[{{
+            "produced":[{{"key":"mass"}}],"consumed":[{consumed}]
+        }}]}}"#
+    )
 }
 
 fn git_at(dir: &std::path::Path, date: &str, args: &[&str]) {
@@ -591,7 +661,7 @@ fn bd_027_35_cli_fail_on_frozen_dates_a_receipt_by_its_run() {
     git_at(&repo, "2026-11-20", &["commit", "-q", "-m", "crate"]);
     write(
         "ledger/journeys/J-A-01/r.json",
-        "{\"crates_exercised\": [\"fchem-elements\"], \"crates_linked\": [\"fchem-elements\"]}",
+        &exercised_receipt(&["fchem-elements"], None),
     );
     write(
         "ledger/journeys/J-A-01/r.jsonl",
@@ -634,7 +704,7 @@ fn bd_027_35_cli_fail_on_frozen_dates_a_receipt_by_its_run() {
     // A receipt without a run log lifts the freeze before it is committed (dated today) and after (dated by its commit).
     write(
         "ledger/journeys/J-A-01/r2.json",
-        "{\"crates_exercised\": [\"fchem-elements\"], \"crates_linked\": [\"fchem-elements\"]}",
+        &exercised_receipt(&["fchem-elements"], None),
     );
     let (code, text) = coverage(&repo, &[], true);
     assert_eq!(code, 0, "an uncommitted receipt of today\n{text}");
@@ -681,16 +751,7 @@ fn bd_027_36_fail_on_frozen_names_every_stale_crate() {
         std::fs::create_dir_all(p.parent().expect("parent")).expect("mkdir");
         std::fs::write(p, text).expect("write");
     };
-    let receipt = |crates: &[&str]| {
-        let list = crates
-            .iter()
-            .map(|c| format!("\"{c}\""))
-            .collect::<Vec<_>>()
-            .join(",");
-        format!(
-            "{{\"recorded_on\":\"DATE\",\"crates_exercised\":[{list}],\"crates_linked\":[{list}]}}"
-        )
-    };
+    let receipt = |crates: &[&str]| exercised_receipt(crates, Some("DATE"));
     let ws = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let budget = std::fs::read_to_string(ws.join("registries/loc_budget.toml")).expect("budget");
     write("registries/loc_budget.toml", &budget);
@@ -875,9 +936,9 @@ fn bd_068_13_ten_day_warning_and_planted_span_only_xcheck_rejection() {
           "stages": [
             {
               "id": "stoichiometry",
-              "produced": ["stoichiometry_admission"],
+              "produced": [{"key":"stoichiometry_admission"}],
               "consumed": [
-                {"crate": "fchem-xcheck", "into": "quantity"}
+                {"crate":"fchem-xcheck","into":"quantity","operation":"check","target":"stoichiometry_admission"}
               ]
             }
           ]

@@ -137,41 +137,55 @@ pub fn parse_receipt(
     let crates_linked = str_set(obj, "crates_linked");
     let crates_exercised = str_set(obj, "crates_exercised");
 
+    // Mirror fchem-vv's StageTrace::counts on the recorded outputs. The
+    // aggregate list alone cannot show that an operation contributed anything.
+    // A refusing stage may also have produced useful quantities.
     let mut genuine = BTreeSet::new();
     let stages = obj.get("stages").and_then(JsonValue::as_array);
-    if let Some(st_arr) = stages {
-        for sv in st_arr {
-            let Some(so) = sv.as_object() else { continue };
-            let has_output = so
-                .get("produced")
-                .and_then(JsonValue::as_array)
-                .is_some_and(|p| !p.is_empty())
-                || matches!(
-                    so.get("outcome")
-                        .and_then(JsonValue::as_object)
-                        .and_then(|o| o.get("kind"))
-                        .and_then(JsonValue::as_str),
-                    Some("Refused")
-                );
-            if !has_output {
+    for stage in stages
+        .into_iter()
+        .flatten()
+        .filter_map(JsonValue::as_object)
+    {
+        let Some(consumed) = stage.get("consumed").and_then(JsonValue::as_array) else {
+            continue;
+        };
+        let produced: BTreeSet<&str> = stage
+            .get("produced")
+            .and_then(JsonValue::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_object()?.get("key")?.as_str())
+            .collect();
+        let refusal = stage
+            .get("outcome")
+            .and_then(JsonValue::as_object)
+            .filter(|o| o.get("kind").and_then(JsonValue::as_str) == Some("Refused"))
+            .and_then(|o| o.get("code"))
+            .and_then(JsonValue::as_str);
+
+        for use_record in consumed.iter().filter_map(JsonValue::as_object) {
+            let field = |key: &str| use_record.get(key).and_then(JsonValue::as_str);
+            let (Some(name), Some(operation), Some(target)) =
+                (field("crate"), field("operation"), field("target"))
+            else {
+                continue;
+            };
+            if operation.trim().is_empty()
+                || target.trim().is_empty()
+                || !crates_exercised.contains(name)
+            {
                 continue;
             }
-            if let Some(consumed) = so.get("consumed").and_then(JsonValue::as_array) {
-                for cv in consumed {
-                    let Some(co) = cv.as_object() else { continue };
-                    let into = co.get("into").and_then(JsonValue::as_str).unwrap_or("");
-                    if matches!(into, "quantity" | "refusal")
-                        && let Some(c) = co.get("crate").and_then(JsonValue::as_str)
-                        && crates_exercised.contains(c)
-                    {
-                        genuine.insert(c.to_owned());
-                    }
-                }
+            let reached = match field("into") {
+                Some("quantity") => produced.contains(target),
+                Some("refusal") => refusal == Some(target),
+                _ => false,
+            };
+            if reached {
+                genuine.insert(name.to_owned());
             }
         }
-    } else {
-        // Legacy fixture without stages: trust `crates_exercised` literally (still excludes `crates_linked`-only).
-        genuine = crates_exercised.clone();
     }
 
     Ok(ReceiptCoverage {

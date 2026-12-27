@@ -76,7 +76,10 @@ fn write_receipt(dir: &Path, name: &str, day: &str) {
     let path = dir.join("ledger/journeys/J-A-01").join(name);
     std::fs::write(
         path.with_extension("json"),
-        "{\"crates_linked\":[\"fchem-elements\"],\"crates_exercised\":[\"fchem-elements\"],\"stages\":[{\"produced\":[{}],\"consumed\":[{\"crate\":\"fchem-elements\",\"into\":\"quantity\"}]}]}\n",
+        r#"{"crates_linked":["fchem-elements"],"crates_exercised":["fchem-elements"],
+            "stages":[{"produced":[{"key":"mass"}],"consumed":[
+                {"crate":"fchem-elements","operation":"weigh","into":"quantity","target":"mass"}
+            ]}]}"#,
     )
     .unwrap();
     std::fs::write(path.with_extension("jsonl"), format!("{{\"ts\":\"{day}T12:00:00.000Z\"}}\n")).unwrap();
