@@ -150,16 +150,23 @@ Module families: [emit, identity, import, licence, lint, manifest, pack, quarant
 - `seal`: `Partition` (`data/chemdb`, `data/chemdb/models`, `data/chemdb/sharealike`, `data/inferred`),
   `SealedCorpus::scan` (a partition absent only on `NotFound`), `open_pack`, `check_pack_in` (the rules one pack must
   meet to sit in a partition, shared by the scan and by placement), `seal_digest`, SEAL file text, `check_seal_file`,
-  `write_seal_file`, `resolve`.
+  `write_seal_file`, `resolve`. Each part has its own file. For a material pack the listed manifest and
+  source must reproduce the pack ID and exact compiled bytes. The month-4 scan checks both files again
+  before reading specimen and method labels. It uses the manifest's property names, including v2 and
+  v3 renames, so it classifies the same properties as the compiler.
 - `manifest`: `MvcManifest` of `MvcRow` (§34.5 minimal fields: pack_id, claim_id, tier, typed_root, uncertainty
   status, event_id, target_class, seal_digest); `counted` and `incomplete`.
 - `manifest::tripwire`: `TripwireManifest`, `count_tripwire`, `evaluate_tripwire` (G-DATA-18).
   `TripwireManifest::scan_workspace_chemdb` reads the sealed `data/chemdb/` and the records in `RECORDS_DIR`
   (`data/mvc0-manifest/`): `*.manifest.tsv` rows and `*.extractions.tsv`, each two `fchem.extraction.v1` rows a pair.
   A claim is admitted and audited only when its MVC row, written against the same seal, cites an occurrence of a pair
-  whose curators agree on every field (`Pair::agreed_occurrences`). A benchmark rests on its pack's admitted claims:
-  DSC by property key or method, contact or effusivity by `CONTACT_KEYS`. Formulation labels that share an event are
-  one formulation. An admitting row whose claim id the pack does not have refuses.
+  whose curators agree on every field (`Pair::agreed_occurrences`). A pack supplies at most one benchmark.
+  Its admitted DSC and contact or effusivity claims must share a specimen. For one coupon the records
+  cannot name different specimen IDs, or two specimen labels within the same first report. Labels in
+  different works are local to those works. Only the thermal events of complete specimens link benchmark
+  reprints. All scalar claims remain visible in the formulation list.
+  DSC is recognized by property key or method, contact or effusivity by `CONTACT_KEYS`. Formulation labels
+  that share an event are one formulation. An admitting row whose claim id the pack does not have refuses.
 - `import`: provisional `UpstreamLock` (`fchem.upstream-lock.v1`; BD-181 owns the real one), `verify_binary`,
   `verify_compiled`, `compile_upstream`, `locate_frankensim`, `read_seed_pack` (OPEN-DATA-10 default over
   `SEED_TG_PACKS`), `Parity`, `g_data_05_green`.

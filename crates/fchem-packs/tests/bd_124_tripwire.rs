@@ -10,7 +10,8 @@ mod support;
 use fchem_packs::emit::{emit, material_tsv, place};
 use fchem_packs::identity::curation::{Curator, Pair, ReadingKind, TwoKeyExtraction};
 use fchem_packs::identity::{
-    EventFields, PhysicalMeasurementEvent, Reading, SourceF64, SourceWork, Specimen, WorkType,
+    EventFields, PhysicalMeasurementEvent, Reading, SourceF64, SourceWork, Specimen, SpecimenId,
+    WorkType,
 };
 use fchem_packs::licence::LicenseTier;
 use fchem_packs::licence::map::LicenceMap;
@@ -76,6 +77,110 @@ fn admitted_form(
             dependence_group: format!("grp-{event}"),
         },
         uncertainty: UncertaintyStatus::Stated,
+    }
+}
+
+#[test]
+fn bd_124_01_manifest_decode_rejects_malformed_cells_and_injected_rows() {
+    let mut valid = TripwireManifest::new("clean");
+    valid
+        .formulations
+        .push(admitted_form("f1", "PU-A", "ev-1", "pu", "DMA"));
+    let mut unaud = admitted_form("f2", "PU-B", "ev-2", "pu", "DMA");
+    unaud.audit = AuditStatus::Unaudited;
+    valid.formulations.push(unaud);
+    let enc = valid.encode();
+    assert_eq!(TripwireManifest::decode(&enc).unwrap(), valid);
+
+    for (case, from, to) in [
+        ("empty-resolution", "\tadmitted:res-f1\t", "\tadmitted:\t"),
+        ("blank-group", "\tgrp-ev-1\t", "\t \t"),
+        (
+            "wrong-family",
+            "\tfchem-pu-f1\tev-1\tpu\t",
+            "\tfchem-pu-f1\tev-1\tpe\t",
+        ),
+        ("tab-in-name", "name\tclean\n", "name\tclean\textra\n"),
+        (
+            "unaudited-meta",
+            "\tunaudited\t-\t-\t-\t",
+            "\tunaudited\t-\t-\tgrp-x\t",
+        ),
+    ] {
+        let bad = enc.replacen(from, to, 1);
+        assert_ne!(bad, enc, "{case}");
+        assert!(TripwireManifest::decode(&bad).is_err(), "{case}");
+    }
+
+    let mut second = TripwireManifest::new("second");
+    second
+        .formulations
+        .push(admitted_form("f0", "PU-Z", "ev-0", "pu", "DMA"));
+    let row = second.encode().lines().nth(2).unwrap().to_owned();
+    let mut forged = TripwireManifest::new(format!("clean\n{row}"));
+    forged
+        .formulations
+        .push(admitted_form("f1", "PU-A", "ev-1", "pu", "DMA"));
+    assert!(forged.try_encode().is_err());
+    assert!(TripwireManifest::decode(&forged.encode()).is_err());
+    assert!(forged.digest_b3().is_empty());
+    let counts = count_tripwire(&forged);
+    assert_eq!(counts.matched_formulation_pairs, 0);
+    assert_eq!(counts.excluded[0].kind, "manifest");
+    let blocked = evaluate_tripwire(Some(counts), UnmeasuredReason::NoManifest);
+    assert!(blocked.counts.is_none());
+    assert_eq!(
+        blocked.kill_data_03.status.test_disposition,
+        TestDisposition::OperationallyBlocked
+    );
+    validate_tripwire_evaluation(&blocked).unwrap();
+
+    let mut benchmark = admitted_pcm("b", "pcm-ev");
+    benchmark.pack_id = valid.formulations[0].pack_id.clone();
+    valid.pcm_benchmarks.push(benchmark);
+    assert!(valid.try_encode().is_err());
+
+    valid.pcm_benchmarks.clear();
+    valid.pcm_benchmarks.push(admitted_pcm("f1", "pcm-ev-1"));
+    let shared_id_enc = valid.try_encode().unwrap();
+    assert_eq!(TripwireManifest::decode(&shared_id_enc).unwrap(), valid);
+    assert_eq!(count_tripwire(&valid).admitted_pcm_benchmarks, 1);
+
+    let mut dup_pcm = valid.clone();
+    dup_pcm.pcm_benchmarks.push(admitted_pcm("f1", "pcm-ev-2"));
+    let pcm_row = shared_id_enc.lines().nth(2).unwrap();
+    let wire_dup_pcm = shared_id_enc.replacen(
+        pcm_row,
+        &format!("{pcm_row}\n{}", pcm_row.replace("pcm-ev-1", "pcm-ev-2")),
+        1,
+    );
+
+    let mut dup_form = valid;
+    dup_form
+        .formulations
+        .push(admitted_form("f1", "PU-C", "ev-3", "pu", "DMA"));
+    let wire_dup_form = shared_id_enc.replacen("formulation\tf2\t", "formulation\tf1\t", 1);
+
+    for (case, manifest, wire) in [
+        ("dup-pcm-id", dup_pcm, wire_dup_pcm),
+        ("dup-form-id", dup_form, wire_dup_form),
+    ] {
+        assert_ne!(wire, shared_id_enc, "{case}");
+        assert!(manifest.try_encode().is_err(), "{case}");
+        assert!(manifest.digest_b3().is_empty(), "{case}");
+        assert!(TripwireManifest::decode(&wire).is_err(), "{case}");
+        let counts = count_tripwire(&manifest);
+        assert_eq!(counts.admitted_pcm_benchmarks, 0, "{case}");
+        assert_eq!(counts.matched_formulation_pairs, 0, "{case}");
+        assert_eq!(counts.excluded[0].kind, "manifest", "{case}");
+        let blocked = evaluate_tripwire(Some(counts), UnmeasuredReason::NoManifest);
+        assert!(blocked.counts.is_none(), "{case}");
+        assert_eq!(
+            blocked.kill_data_03.status.test_disposition,
+            TestDisposition::OperationallyBlocked,
+            "{case}"
+        );
+        validate_tripwire_evaluation(&blocked).unwrap();
     }
 }
 
@@ -443,6 +548,94 @@ fn bd_124_04_only_committed_two_key_records_admit_a_sealed_pack() {
     assert!(TripwireManifest::scan_workspace_chemdb(&ws).is_err());
 }
 
+#[test]
+fn bd_124_04_tripwire_uses_the_sealed_property_mapping_and_declared_source() {
+    use fchem_packs::pack::{COMPOSITE_FILE, CompositeManifest};
+
+    const ID: &str = "fchem-pcm-bd124-mapped";
+    let ws = scratch("bd124-04-mapped-source");
+    let chemdb = ws.join("data/chemdb");
+    let source = tsv(
+        ID,
+        "mapped thermal pair",
+        "CC-BY-4.0",
+        &[
+            Scalar::new("contact_temperature", "305", "K").stated("1", "K"),
+            Scalar::new("melting_temperature_dsc", "301", "K").stated("1", "K"),
+        ],
+    );
+    let material = material_tsv::read(&source).unwrap();
+    let mut pack = emit(&request(
+        ID,
+        material,
+        measured(1),
+        LicenseTier::OpenRedistributable,
+    ))
+    .unwrap();
+    // Recompile a v3 manifest with a different filename and a local name for
+    // the contact reading. Only the property mapping identifies it as contact.
+    let raw = pack.files.remove("properties.tsv").unwrap();
+    let source = String::from_utf8(raw)
+        .unwrap()
+        .replace("\tcontact_temperature\t", "\tsurface_probe\t");
+    assert!(source.contains("\tsurface_probe\t"));
+    let mut header = std::str::from_utf8(&pack.files["manifest.tsv"])
+        .unwrap()
+        .replace("matdb-manifest.v1", "matdb-manifest.v3")
+        .replace("properties.tsv", "readings.tsv");
+    header.push_str("property\tsurface_probe\tcontact_temperature\tK\n");
+    let mut mapped = material_tsv::TsvFiles::default();
+    mapped
+        .files
+        .insert("manifest.tsv".to_owned(), header.into_bytes());
+    mapped
+        .files
+        .insert("readings.tsv".to_owned(), source.into_bytes());
+    let material = material_tsv::read(&mapped).unwrap();
+    pack.files.extend(mapped.files);
+    pack.files
+        .insert("pack.bin".to_owned(), material.pack.to_bytes());
+    let mut composite =
+        CompositeManifest::parse(std::str::from_utf8(&pack.files[COMPOSITE_FILE]).unwrap())
+            .unwrap();
+    composite.compiled_hash = *material.pack.content_hash().as_bytes();
+    for part in &mut composite.parts {
+        if part.name == "source" {
+            part.file = "readings.tsv".into();
+        }
+        part.digest = *fs_blake3::hash_bytes(&pack.files[&part.file]).as_bytes();
+    }
+    pack.files
+        .insert(COMPOSITE_FILE.to_owned(), composite.encode().into_bytes());
+    place(&pack, &chemdb).unwrap();
+    let corpus = SealedCorpus::scan(&chemdb, Partition::Root).unwrap();
+    corpus.write_seal_file().unwrap();
+    let bare = TripwireManifest::scan_workspace_chemdb(&ws).unwrap();
+    assert!(
+        bare.formulations
+            .iter()
+            .any(|row| row.protocol_key == "method 0::contact_temperature")
+    );
+    assert!(bare.pcm_benchmarks[0].has_contact_or_effusivity);
+    assert!(bare.pcm_benchmarks[0].has_dsc);
+    assert_eq!(count_tripwire(&bare).admitted_pcm_benchmarks, 0);
+
+    let read = |property, value| {
+        ["curator-a", "curator-b"]
+            .map(|c| blind_reading(c, "mapped-work", "specimen 0", property, value))
+    };
+    write_records(
+        &ws,
+        corpus.digest,
+        &[
+            (ID, "claim-1", read("Tc", 305)),
+            (ID, "claim-2", read("Tm", 301)),
+        ],
+    );
+    let admitted = TripwireManifest::scan_workspace_chemdb(&ws).unwrap();
+    assert_eq!(count_tripwire(&admitted).admitted_pcm_benchmarks, 1);
+}
+
 fn pcm_with_repeated_contact(chemdb: &Path, id: &str, specimen: &str, method: &str) {
     let mut files = tsv(
         id,
@@ -664,6 +857,16 @@ fn bd_124_04_admitted_claims_enforces_narrower_tier_and_matching_event_id() {
     write_records_with(&ws, corpus.digest, &base, set_facts_tier);
     assert_eq!(totals(), (3, 6));
 
+    // Three contact pairs remain, but only CTRL and FACTS can still
+    // support a matched DSC pair. Uncertainty is not a gate for (a).
+    write_records_with(&ws, corpus.digest, &base, |row| {
+        set_facts_tier(row);
+        if row.pack_id.as_str() == OPEN && row.claim_id == DSC {
+            row.uncertainty = UncertaintyStatus::Unstated;
+        }
+    });
+    assert_eq!(totals(), (3, 4));
+
     for reading_tier in [
         LicenseTier::AttributedFactsBounded,
         LicenseTier::ShareAlikeIsolated,
@@ -763,6 +966,452 @@ fn bd_124_04_rejects_one_event_for_distinct_properties_outside_pcm() {
     );
 }
 
+/// DSC and contact claims on different specimens in one pack do not compose into a PCM benchmark.
+#[test]
+fn bd_124_04_split_specimen_axes_do_not_make_a_pcm_benchmark() {
+    const PACK: &str = "fchem-pcm-split";
+    for (contact_specimen, expected_benchmarks) in [("foam-b", 0), ("foam-a", 1)] {
+        let ws = scratch("bd124-04-split-specimen");
+        let chemdb = ws.join("data/chemdb");
+        let dsc = Scalar::new("melting_temperature_dsc", "301", "K").stated("1", "K");
+        let mut contact = Scalar::new("contact_temperature", "305", "K").stated("1", "K");
+        contact.observation = 1;
+        let mut files = tsv(
+            PACK,
+            "two specimens in one pack",
+            "CC-BY-4.0",
+            &[dsc, contact],
+        );
+        let source = files.files.get_mut("properties.tsv").unwrap();
+        *source = String::from_utf8(source.clone())
+            .unwrap()
+            .replace("specimen 0", "foam-a")
+            .replace("specimen 1", contact_specimen)
+            .into_bytes();
+        let pack = material_tsv::read(&files).unwrap();
+        let req = request(PACK, pack, measured(1), LicenseTier::OpenRedistributable);
+        place(&emit(&req).unwrap(), &chemdb).unwrap();
+        let emitted = std::fs::read_to_string(chemdb.join(PACK).join("properties.tsv")).unwrap();
+        assert!(emitted.contains("scalar\tclaim-1\tobs-2\tcontact_temperature\t"));
+        assert!(emitted.contains("scalar\tclaim-2\tobs-1\tmelting_temperature_dsc\t"));
+
+        let corpus = SealedCorpus::scan(&chemdb, Partition::Root).unwrap();
+        corpus.write_seal_file().unwrap();
+
+        let read = |specimen: &str, property: &str, ticks| {
+            ["curator-a", "curator-b"]
+                .map(|c| blind_reading(c, "work-a", specimen, property, ticks))
+        };
+        write_records(
+            &ws,
+            corpus.digest,
+            &[
+                (PACK, "claim-1", read(contact_specimen, "Tc", 305)),
+                (PACK, "claim-2", read("foam-a", "Tm", 301)),
+            ],
+        );
+
+        let manifest = TripwireManifest::scan_workspace_chemdb(&ws).unwrap();
+        assert_eq!(manifest.formulations.len(), 2);
+        assert!(manifest.formulations.iter().all(|f| {
+            matches!(f.curation, CurationStatus::AdmittedTwoKey { .. })
+                && matches!(
+                    f.audit,
+                    AuditStatus::Audited {
+                        target_class: TargetClass::IndependentEndpoint,
+                        ..
+                    }
+                )
+        }));
+        let specimen_for = |claim: &str| {
+            manifest
+                .formulations
+                .iter()
+                .find(|f| f.item_id == format!("{PACK}:{claim}"))
+                .unwrap()
+                .formulation_id
+                .as_str()
+        };
+        assert_eq!(specimen_for("claim-1"), contact_specimen);
+        assert_eq!(specimen_for("claim-2"), "foam-a");
+
+        let counts = count_tripwire(&manifest);
+        assert_eq!(counts.admitted_pcm_benchmarks, expected_benchmarks);
+        assert_eq!(counts.matched_formulation_pairs, 0);
+    }
+}
+
+/// An incomplete coupon inside a pack with a complete coupon cannot bridge that pack to an external benchmark.
+#[test]
+fn bd_124_04_partial_coupon_in_mixed_pack_does_not_bridge_external_benchmark() {
+    const MIXED: &str = "fchem-pcm-mixed-part";
+    const EXT: &str = "fchem-pcm-ext-ctrl";
+    let ws = scratch("bd124-04-mixed-partial");
+    let chemdb = ws.join("data/chemdb");
+
+    let ext_dsc = Scalar::new("melting_temperature_dsc", "302", "K").stated("1", "K");
+    let mut ext_contact = Scalar::new("contact_temperature", "306", "K").stated("1", "K");
+    ext_contact.observation = 1;
+    let mut ext_files = tsv(
+        EXT,
+        "external benchmark",
+        "CC-BY-4.0",
+        &[ext_dsc, ext_contact],
+    );
+    let ext_src = ext_files.files.get_mut("properties.tsv").unwrap();
+    *ext_src = String::from_utf8(ext_src.clone())
+        .unwrap()
+        .replace("specimen 0", "foam-b")
+        .replace("specimen 1", "foam-b")
+        .into_bytes();
+    let ext_pack = material_tsv::read(&ext_files).unwrap();
+    let ext_req = request(EXT, ext_pack, measured(1), LicenseTier::OpenRedistributable);
+    place(&emit(&ext_req).unwrap(), &chemdb).unwrap();
+    let emitted_ext = std::fs::read_to_string(chemdb.join(EXT).join("properties.tsv")).unwrap();
+    assert!(emitted_ext.contains("scalar\tclaim-1\tobs-2\tcontact_temperature\t"));
+    assert!(emitted_ext.contains("scalar\tclaim-2\tobs-1\tmelting_temperature_dsc\t"));
+
+    let dsc_a = Scalar::new("melting_temperature_dsc", "301", "K").stated("1", "K");
+    let mut contact_a = Scalar::new("contact_temperature", "305", "K").stated("1", "K");
+    contact_a.observation = 1;
+    let mut contact_b = Scalar::new("contact_temperature", "306", "K").stated("1", "K");
+    contact_b.observation = 2;
+    let mut mixed_files = tsv(
+        MIXED,
+        "complete coupon plus partial reprint",
+        "CC-BY-4.0",
+        &[dsc_a, contact_a, contact_b],
+    );
+    let mixed_src = mixed_files.files.get_mut("properties.tsv").unwrap();
+    *mixed_src = String::from_utf8(mixed_src.clone())
+        .unwrap()
+        .replace("specimen 0", "foam-a")
+        .replace("specimen 1", "foam-a")
+        .replace("specimen 2", "foam-b")
+        .replace("method 2", "method 1")
+        .into_bytes();
+    let mixed_pack = material_tsv::read(&mixed_files).unwrap();
+    let mixed_req = request(
+        MIXED,
+        mixed_pack,
+        measured(1),
+        LicenseTier::OpenRedistributable,
+    );
+    place(&emit(&mixed_req).unwrap(), &chemdb).unwrap();
+    let emitted_mixed = std::fs::read_to_string(chemdb.join(MIXED).join("properties.tsv")).unwrap();
+    assert!(emitted_mixed.contains("scalar\tclaim-1\tobs-2\tcontact_temperature\t"));
+    assert!(emitted_mixed.contains("scalar\tclaim-2\tobs-3\tcontact_temperature\t"));
+    assert!(emitted_mixed.contains("scalar\tclaim-3\tobs-1\tmelting_temperature_dsc\t"));
+
+    let corpus = SealedCorpus::scan(&chemdb, Partition::Root).unwrap();
+    corpus.write_seal_file().unwrap();
+
+    let read = |work: &str, specimen: &str, property: &str, ticks| {
+        ["curator-a", "curator-b"].map(|c| blind_reading(c, work, specimen, property, ticks))
+    };
+    let shared_contact_b = read("work-b", "foam-b", "Tc", 306);
+    write_records(
+        &ws,
+        corpus.digest,
+        &[
+            (MIXED, "claim-1", read("work-a", "foam-a", "Tc", 305)),
+            (MIXED, "claim-2", shared_contact_b.clone()),
+            (MIXED, "claim-3", read("work-a", "foam-a", "Tm", 301)),
+            (EXT, "claim-1", shared_contact_b),
+            (EXT, "claim-2", read("work-b", "foam-b", "Tm", 302)),
+        ],
+    );
+
+    let manifest = TripwireManifest::scan_workspace_chemdb(&ws).unwrap();
+    assert_eq!(manifest.formulations.len(), 5);
+    assert!(manifest.formulations.iter().all(|f| {
+        matches!(f.curation, CurationStatus::AdmittedTwoKey { .. })
+            && matches!(
+                f.audit,
+                AuditStatus::Audited {
+                    target_class: TargetClass::IndependentEndpoint,
+                    ..
+                }
+            )
+    }));
+
+    let counts = count_tripwire(&manifest);
+    assert_eq!(counts.admitted_pcm_benchmarks, 2);
+    assert_eq!(counts.matched_formulation_pairs, 2);
+}
+
+/// One pack specimen cannot combine admitted axes whose curated events name conflicting specimens.
+#[test]
+fn bd_124_04_rejects_conflicting_curated_specimens_on_one_pack_label() {
+    const ID: &str = "fchem-pcm-event-spec";
+    let ws = scratch("bd124-04-event-specimen");
+    let chemdb = ws.join("data/chemdb");
+    let files = tsv(
+        ID,
+        "single pack specimen",
+        "CC-BY-4.0",
+        &[
+            Scalar::new("contact_temperature", "305", "K").stated("1", "K"),
+            Scalar::new("melting_temperature_dsc", "301", "K").stated("1", "K"),
+        ],
+    );
+    let pack = material_tsv::read(&files).unwrap();
+    let req = request(ID, pack, measured(1), LicenseTier::OpenRedistributable);
+    place(&emit(&req).unwrap(), &chemdb).unwrap();
+    let emitted = std::fs::read_to_string(chemdb.join(ID).join("properties.tsv")).unwrap();
+    assert!(emitted.contains("scalar\tclaim-1\tobs-1\tcontact_temperature\t"));
+    assert!(emitted.contains("scalar\tclaim-2\tobs-1\tmelting_temperature_dsc\t"));
+
+    let corpus = SealedCorpus::scan(&chemdb, Partition::Root).unwrap();
+    corpus.write_seal_file().unwrap();
+
+    let read = |work: &str, specimen: &Specimen, property: &str, ticks| {
+        ["curator-a", "curator-b"].map(|c| {
+            let mut r = blind_reading(c, work, "placeholder", property, ticks);
+            let mut fields = r.event.fields().clone();
+            fields.specimen = specimen.clone();
+            r.event = PhysicalMeasurementEvent::new(fields).unwrap();
+            r
+        })
+    };
+    let id_a = Specimen::Identified(SpecimenId::from_full_bytes([1; 32]));
+    let id_b = Specimen::Identified(SpecimenId::from_full_bytes([2; 32]));
+    let label_a = Specimen::Label("coupon-a".to_owned());
+    let label_b = Specimen::Label("coupon-b".to_owned());
+
+    for (case, w_tc, s_tc, w_tm, s_tm) in [
+        ("durable-same-work", "work-a", &id_a, "work-a", &id_b),
+        ("durable-cross-work", "work-a", &id_a, "work-b", &id_b),
+        ("label-same-work", "work-a", &label_a, "work-a", &label_b),
+    ] {
+        write_records(
+            &ws,
+            corpus.digest,
+            &[
+                (ID, "claim-1", read(w_tc, s_tc, "Tc", 305)),
+                (ID, "claim-2", read(w_tm, s_tm, "Tm", 301)),
+            ],
+        );
+        let err = TripwireManifest::scan_workspace_chemdb(&ws).unwrap_err();
+        assert!(err.reason.contains("conflicting specimen"), "{case}: {err}");
+    }
+
+    for (case, w_tc, s_tc, w_tm, s_tm) in [
+        (
+            "same-durable-id-same-work",
+            "work-a",
+            &id_a,
+            "work-a",
+            &id_a,
+        ),
+        (
+            "same-durable-id-cross-work",
+            "work-a",
+            &id_a,
+            "work-b",
+            &id_a,
+        ),
+        (
+            "same-in-report-label",
+            "work-a",
+            &label_a,
+            "work-a",
+            &label_a,
+        ),
+    ] {
+        write_records(
+            &ws,
+            corpus.digest,
+            &[
+                (ID, "claim-1", read(w_tc, s_tc, "Tc", 305)),
+                (ID, "claim-2", read(w_tm, s_tm, "Tm", 301)),
+            ],
+        );
+        let manifest = TripwireManifest::scan_workspace_chemdb(&ws).unwrap();
+        assert_eq!(
+            count_tripwire(&manifest).admitted_pcm_benchmarks,
+            1,
+            "{case}"
+        );
+    }
+}
+
+/// An admitted claim lacking stated uncertainty in either the sealed pack or the MVC row
+/// cannot bridge formulation aliases through `formulation_witnesses`.
+#[test]
+fn bd_124_04_unstated_claim_does_not_bridge_formulation_aliases() {
+    const A: &str = "fchem-pcm-unc-a";
+    const B: &str = "fchem-pcm-unc-b";
+    const C: &str = "fchem-pcm-unc-c";
+    let id_a = Specimen::Identified(SpecimenId::from_full_bytes([11; 32]));
+    let id_b = Specimen::Identified(SpecimenId::from_full_bytes([12; 32]));
+    let read = |work: &str, specimen: &Specimen, property: &str, ticks, replicate| {
+        ["curator-a", "curator-b"].map(|c| {
+            let mut r = blind_reading(c, work, "placeholder", property, ticks);
+            let mut fields = r.event.fields().clone();
+            fields.specimen = specimen.clone();
+            fields.replicate = replicate;
+            r.event = PhysicalMeasurementEvent::new(fields).unwrap();
+            r
+        })
+    };
+    let rows = [
+        (A, "claim-1", read("work-a", &id_a, "Tc", 305, 0)),
+        (B, "claim-1", read("work-b", &id_b, "Tc", 306, 0)),
+        (C, "claim-1", read("work-c", &id_a, "Tm", 301, 1)),
+    ];
+
+    for (case, sealed_stated, mvc_uncertainty, expected_pairs) in [
+        ("mvc-unstated", true, UncertaintyStatus::Unstated, 1),
+        ("sealed-unstated", false, UncertaintyStatus::Stated, 1),
+        ("both-stated", true, UncertaintyStatus::Stated, 0),
+    ] {
+        let ws = scratch(&format!("bd124-04-unc-bridge-{case}"));
+        let chemdb = ws.join("data/chemdb");
+        let c_scalar = if sealed_stated {
+            Scalar::new("melting_temperature_dsc", "301", "K").stated("1", "K")
+        } else {
+            Scalar::new("melting_temperature_dsc", "301", "K")
+        };
+        for (id, specimen, scalar) in [
+            (
+                A,
+                "foam-a",
+                Scalar::new("contact_temperature", "305", "K").stated("1", "K"),
+            ),
+            (
+                B,
+                "foam-b",
+                Scalar::new("contact_temperature", "306", "K").stated("1", "K"),
+            ),
+            (C, "foam-b", c_scalar),
+        ] {
+            let mut files = tsv(id, &format!("citation of {id}"), "CC-BY-4.0", &[scalar]);
+            let src = files.files.get_mut("properties.tsv").unwrap();
+            *src = String::from_utf8(src.clone())
+                .unwrap()
+                .replace("specimen 0", specimen)
+                .into_bytes();
+            let pack = material_tsv::read(&files).unwrap();
+            let req = request(id, pack, measured(1), LicenseTier::OpenRedistributable);
+            place(&emit(&req).unwrap(), &chemdb).unwrap();
+        }
+        let corpus = SealedCorpus::scan(&chemdb, Partition::Root).unwrap();
+        corpus.write_seal_file().unwrap();
+        write_records_with(&ws, corpus.digest, &rows, |row| {
+            if row.pack_id.as_str() == C {
+                row.uncertainty = mvc_uncertainty;
+            }
+        });
+
+        let manifest = TripwireManifest::scan_workspace_chemdb(&ws).unwrap();
+        let c_item = manifest
+            .formulations
+            .iter()
+            .find(|f| f.item_id == format!("{C}:claim-1"))
+            .unwrap();
+        let expected_c_unc = if sealed_stated && mvc_uncertainty == UncertaintyStatus::Stated {
+            UncertaintyStatus::Stated
+        } else {
+            UncertaintyStatus::Unstated
+        };
+        assert_eq!(c_item.uncertainty, expected_c_unc, "{case}");
+        let counts = count_tripwire(&manifest);
+        assert_eq!(counts.matched_formulation_pairs, expected_pairs, "{case}");
+    }
+}
+
+/// A second measurement of an identified coupon cannot create a new formulation pair.
+#[test]
+fn bd_124_04_one_specimen_under_two_labels_is_not_two_formulations() {
+    const A: &str = "fchem-pcm-label-a";
+    const B: &str = "fchem-pcm-label-b";
+    const C: &str = "fchem-pcm-label-c";
+    let ws = scratch("bd124-04-partial-reprint-label");
+    let chemdb = ws.join("data/chemdb");
+
+    let place_pack = |id: &str, specimen: Option<&str>, scalars: &[Scalar]| {
+        let mut files = tsv(id, &format!("citation of {id}"), "CC-BY-4.0", scalars);
+        if let Some(name) = specimen {
+            let src = files.files.get_mut("properties.tsv").unwrap();
+            *src = String::from_utf8(src.clone())
+                .unwrap()
+                .replace("specimen 0", name)
+                .into_bytes();
+        }
+        let pack = material_tsv::read(&files).unwrap();
+        let req = request(id, pack, measured(1), LicenseTier::OpenRedistributable);
+        place(&emit(&req).unwrap(), &chemdb).unwrap();
+    };
+    place_pack(
+        A,
+        Some("foam-a"),
+        &[
+            Scalar::new("melting_temperature_dsc", "301", "K").stated("1", "K"),
+            Scalar::new("contact_temperature", "305", "K").stated("1", "K"),
+        ],
+    );
+    place_pack(
+        B,
+        Some("foam-b"),
+        &[
+            Scalar::new("melting_temperature_dsc", "302", "K").stated("1", "K"),
+            Scalar::new("contact_temperature", "306", "K").stated("1", "K"),
+        ],
+    );
+    place_pack(
+        C,
+        Some("foam-c"),
+        &[Scalar::new("melting_temperature_dsc", "303", "K").stated("1", "K")],
+    );
+    for (id, expected) in [
+        (A, "scalar\tclaim-2\tobs-1\tmelting_temperature_dsc\t"),
+        (B, "scalar\tclaim-2\tobs-1\tmelting_temperature_dsc\t"),
+        (C, "scalar\tclaim-1\tobs-1\tmelting_temperature_dsc\t"),
+    ] {
+        let emitted = std::fs::read_to_string(chemdb.join(id).join("properties.tsv")).unwrap();
+        assert!(emitted.contains(expected), "{id}: {emitted}");
+    }
+
+    let corpus = SealedCorpus::scan(&chemdb, Partition::Root).unwrap();
+    corpus.write_seal_file().unwrap();
+
+    let read = |work: &str, specimen: &Specimen, property: &str, ticks, replicate| {
+        ["curator-a", "curator-b"].map(|c| {
+            let mut r = blind_reading(c, work, "placeholder", property, ticks);
+            let mut fields = r.event.fields().clone();
+            fields.specimen = specimen.clone();
+            fields.replicate = replicate;
+            r.event = PhysicalMeasurementEvent::new(fields).unwrap();
+            r
+        })
+    };
+    let id_a = Specimen::Identified(SpecimenId::from_full_bytes([1; 32]));
+    let id_b = Specimen::Identified(SpecimenId::from_full_bytes([2; 32]));
+    let label = Specimen::Label("coupon".to_owned());
+    for (case, original, work, later, expected) in [
+        ("durable", &id_a, "work-c", &id_a, 2),
+        ("local", &label, "work-a", &label, 2),
+        ("other work", &label, "work-c", &label, 4),
+    ] {
+        let rows = [
+            (A, "claim-1", read("work-a", original, "Tc", 305, 0)),
+            (A, "claim-2", read("work-a", original, "Tm", 301, 0)),
+            (B, "claim-1", read("work-b", &id_b, "Tc", 306, 0)),
+            (B, "claim-2", read("work-b", &id_b, "Tm", 302, 0)),
+            (C, "claim-1", read(work, later, "Tm", 303, 1)),
+        ];
+        // A different numeric reading alone does not change an event ID.
+        assert_ne!(rows[1].2[0].event.id(), rows[4].2[0].event.id(), "{case}");
+        write_records(&ws, corpus.digest, &rows);
+        let manifest = TripwireManifest::scan_workspace_chemdb(&ws).unwrap();
+        let counts = count_tripwire(&manifest);
+        assert_eq!(counts.admitted_pcm_benchmarks, 2, "{case}");
+        // A/B contact and A/B DSC. Only a distinct C adds A/C and B/C DSC.
+        assert_eq!(counts.matched_formulation_pairs, expected, "{case}");
+    }
+}
+
 /// "Contact or effusivity" is the registry's `contact` family, whatever instrument a source names.
 #[test]
 fn bd_124_04_contact_keys_are_the_registrys_contact_family() {
@@ -844,6 +1493,39 @@ fn synthetic_counts(a: usize, b: usize) -> TripwireCounts {
         matched_formulation_pairs: b,
         excluded: vec![],
     }
+}
+
+#[test]
+fn bd_124_02_invalid_or_mismatched_counts_refuse_and_block() {
+    let green = evaluate_tripwire(Some(synthetic_counts(5, 1)), UnmeasuredReason::NoManifest);
+    validate_tripwire_evaluation(&green).unwrap();
+
+    let variants: [(&str, fn(&mut TripwireCounts)); 3] = [
+        ("bad-digest", |c| c.manifest_digest_b3 = "b3:bad".to_owned()),
+        ("duplicate-event", |c| {
+            c.counted_pcm_events[1] = c.counted_pcm_events[0].clone();
+        }),
+        ("missing-event", |c| c.counted_pcm_events.truncate(4)),
+    ];
+    for (case, mutate) in variants {
+        let mut broken = synthetic_counts(5, 1);
+        mutate(&mut broken);
+        let blocked = evaluate_tripwire(Some(broken.clone()), UnmeasuredReason::NoManifest);
+        assert!(blocked.counts.is_none(), "{case}");
+        assert_eq!(blocked.kill_data_03.fire_kind, KillFireKind::UnmeasuredKilled, "{case}");
+        assert_eq!(
+            blocked.kill_data_03.status.test_disposition,
+            TestDisposition::OperationallyBlocked,
+            "{case}"
+        );
+        validate_tripwire_evaluation(&blocked).unwrap();
+        let mut forged = green.clone();
+        forged.counts = Some(broken);
+        assert!(validate_tripwire_evaluation(&forged).is_err(), "{case}");
+    }
+    let mut mismatched = green;
+    mismatched.counts.as_mut().unwrap().matched_formulation_pairs = 0;
+    assert!(validate_tripwire_evaluation(&mismatched).is_err());
 }
 
 #[test]

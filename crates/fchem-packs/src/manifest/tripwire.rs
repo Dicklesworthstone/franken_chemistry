@@ -6,8 +6,8 @@
 //! Nothing here computes a property value or mints an epistemic colour: every output carries the
 //! `Estimated` ceiling statement (§52.1 F3; RISK-07).
 
-use crate::emit::material_tsv::SOURCE_FILE;
 use crate::identity::curation::{Pair, TwoKeyExtraction};
+use crate::identity::{SourceWorkId, Specimen};
 use crate::licence::{LicenseTier, parse_tier};
 use crate::manifest::{
     MvcManifest, TargetClass, TypedRoot, UncertaintyStatus, parse_target, target_cells,
@@ -92,6 +92,7 @@ pub struct PcmBenchmarkItem {
     pub curation: CurationStatus,
     pub audit: AuditStatus,
     pub has_dsc: bool,
+    /// When DSC is present, this axis must belong to a specimen with DSC.
     pub has_contact_or_effusivity: bool,
 }
 
@@ -135,6 +136,42 @@ fn bad_record(why: String) -> Refusal {
     )
 }
 
+fn tripwire_field(value: &str, label: &str) -> Result<()> {
+    if value.trim().is_empty() || value.chars().any(char::is_control) {
+        return Err(bad_manifest(format!("invalid {label}")));
+    }
+    Ok(())
+}
+
+fn validate_evidence(
+    item: &str,
+    event: &str,
+    curation: &CurationStatus,
+    audit: &AuditStatus,
+) -> Result<()> {
+    tripwire_field(item, "item id")?;
+    tripwire_field(event, "measurement event")?;
+    if let CurationStatus::AdmittedTwoKey { resolution_id } = curation {
+        super::field(resolution_id, "resolution id")?;
+    }
+    if let AuditStatus::Audited {
+        target_class,
+        dependence_group,
+    } = audit
+    {
+        super::field(dependence_group, "dependence group")?;
+        if let TargetClass::IndirectUnderModel {
+            equation,
+            assumptions,
+        } = target_class
+        {
+            super::field(equation, "equation")?;
+            super::field(assumptions, "assumptions")?;
+        }
+    }
+    Ok(())
+}
+
 impl TripwireManifest {
     pub fn new(manifest_name: impl Into<String>) -> Self {
         Self {
@@ -144,9 +181,50 @@ impl TripwireManifest {
         }
     }
 
-    /// Canonical TSV encoding (deterministic order by `item_id`).
+    fn validate(&self) -> Result<()> {
+        tripwire_field(&self.manifest_name, "manifest name")?;
+        // Each section is keyed and canonically ordered by item id.
+        let mut ids = BTreeSet::new();
+        for p in &self.pcm_benchmarks {
+            if !ids.insert(&p.item_id) {
+                return Err(bad_manifest("duplicate PCM benchmark item id".to_owned()));
+            }
+            if p.pack_id.family() != "pcm" {
+                return Err(bad_manifest(format!(
+                    "non-PCM benchmark pack {}",
+                    p.pack_id
+                )));
+            }
+            validate_evidence(&p.item_id, &p.measurement_event_id, &p.curation, &p.audit)?;
+        }
+        ids.clear();
+        for f in &self.formulations {
+            if !ids.insert(&f.item_id) {
+                return Err(bad_manifest("duplicate formulation item id".to_owned()));
+            }
+            validate_evidence(&f.item_id, &f.measurement_event_id, &f.curation, &f.audit)?;
+            tripwire_field(&f.formulation_id, "formulation id")?;
+            tripwire_field(&f.protocol_key, "protocol key")?;
+            if f.polymer_family != f.pack_id.family() {
+                return Err(bad_manifest(format!("family disagrees with {}", f.pack_id)));
+            }
+        }
+        Ok(())
+    }
+
+    /// Canonical v1 TSV for a valid manifest. Invalid in-memory fields produce
+    /// no bytes. Use [`Self::try_encode`] for the typed refusal.
     #[must_use]
     pub fn encode(&self) -> String {
+        self.try_encode().unwrap_or_default()
+    }
+
+    /// Canonical TSV in item-id order.
+    ///
+    /// # Errors
+    /// A required field is missing, would change row boundaries, or contradicts its pack.
+    pub fn try_encode(&self) -> Result<String> {
+        self.validate()?;
         let mut out = format!("{MANIFEST_SCHEMA}\nname\t{}\n", self.manifest_name);
         let mut pcms = self.pcm_benchmarks.clone();
         pcms.sort_by(|a, b| a.item_id.cmp(&b.item_id));
@@ -220,7 +298,7 @@ impl TripwireManifest {
                 unc
             ));
         }
-        out
+        Ok(out)
     }
 
     pub fn decode(raw: &str) -> Result<Self> {
@@ -252,6 +330,9 @@ impl TripwireManifest {
                         return Err(bad_manifest(format!("invalid curation `{}`", c[6])));
                     };
                     let audit = if c[7] == "unaudited" {
+                        if c[8..11] != ["-", "-", "-"] {
+                            return Err(bad_manifest("unaudited PCM row carries metadata".into()));
+                        }
                         AuditStatus::Unaudited
                     } else {
                         AuditStatus::Audited {
@@ -288,6 +369,9 @@ impl TripwireManifest {
                         return Err(bad_manifest(format!("invalid curation `{}`", c[9])));
                     };
                     let audit = if c[10] == "unaudited" {
+                        if c[11..14] != ["-", "-", "-"] {
+                            return Err(bad_manifest("unaudited formulation carries metadata".into()));
+                        }
                         AuditStatus::Unaudited
                     } else {
                         AuditStatus::Audited {
@@ -319,13 +403,19 @@ impl TripwireManifest {
                 _ => return Err(bad_manifest(format!("unrecognized row `{line}`"))),
             }
         }
+        out.validate()?;
         Ok(out)
     }
 
-    /// Canonical BLAKE3 digest `b3:<64-hex>` of the manifest.
+    /// Canonical BLAKE3 digest `b3:<64-hex>`, or no digest for invalid input.
     #[must_use]
     pub fn digest_b3(&self) -> String {
-        format!("b3:{}", b3_hex(&b3(self.encode().as_bytes())))
+        self.try_digest_b3().unwrap_or_default()
+    }
+
+    fn try_digest_b3(&self) -> Result<String> {
+        let raw = self.try_encode()?;
+        Ok(format!("b3:{}", b3_hex(&b3(raw.as_bytes()))))
     }
 
     /// The month-4 manifest of a workspace's sealed `data/chemdb/` and the records in [`RECORDS_DIR`] (`BD-124.04`).
@@ -347,13 +437,13 @@ impl TripwireManifest {
 
         let mut manifest = Self::new("month4-mvc0-data-chemdb");
         let mut pcm_events = Vec::new();
+        let mut formulation_witnesses = Vec::new();
         let mut event_properties = BTreeMap::new();
         for (pack_id, pack) in &corpus.packs {
             if pack.composite.kind != PackKind::MaterialTsvV1 {
                 continue;
             }
-            let props = std::fs::read_to_string(pack.dir.join(SOURCE_FILE))
-                .map_err(|e| Refusal::io("read properties.tsv", &e))?;
+            let (declarations, props) = pack.material_source()?;
             let origin = match pack.composite.origin {
                 OriginClass::Measured => ItemOrigin::Measured,
                 _ => ItemOrigin::Computed,
@@ -378,7 +468,13 @@ impl TripwireManifest {
             }
 
             let mut claims = Vec::new();
-            for (claim, observation, property) in scalars {
+            for (claim, observation, raw_property) in scalars {
+                // Manifest v2/v3 can rename a source key. Classify and compare
+                // events by the property the compiled claim actually measures.
+                let property = declarations
+                    .properties
+                    .get(raw_property)
+                    .map_or(raw_property, String::as_str);
                 // A scalar can summarize several observations. It still names
                 // one claim and one physical event, never one item per reference.
                 let mut links = observation.split(',').map(|id| {
@@ -412,6 +508,11 @@ impl TripwireManifest {
                     .unwrap_or_else(|| {
                         ClaimRecord::missing(format!("event:{pack_id}:{observation}:{property}"))
                     });
+                // An admitted formulation needs stated uncertainty in both
+                // the sealed observation and its MVC row. Pair agreement
+                // already checks the declarations of the two curators.
+                let has_uncertainty = stated.contains(claim)
+                    && record.mvc_uncertainty != Some(UncertaintyStatus::Unstated);
                 let contact = CONTACT_KEYS.contains(&property);
                 // A contact observation can mention a DSC run in its method.
                 // It still measures only one property (§30.9).
@@ -433,7 +534,22 @@ impl TripwireManifest {
                         )));
                     }
                 }
-                claims.push((dsc, contact, record.clone()));
+                // A second measurement of the very same coupon cannot
+                // establish a second formulation under a new pack label.
+                // Only rows eligible for (b) can connect two formulations.
+                if let Some((work, identity)) = &record.reported_specimen
+                    && origin == ItemOrigin::Measured
+                    && is_rights_cleared(pack.rights.tier)
+                    && is_audited_primary(&record.audit)
+                    && has_uncertainty
+                {
+                    let scope = matches!(identity, Specimen::Label(_)).then_some(*work);
+                    formulation_witnesses.push((
+                        manifest.formulations.len(),
+                        (pack_id.family().to_owned(), scope, identity.clone()),
+                    ));
+                }
+                claims.push((specimen, dsc, contact, record.clone()));
                 manifest.formulations.push(FormulationItem {
                     item_id: format!("{pack_id}:{claim}"),
                     formulation_id: specimen.to_owned(),
@@ -445,7 +561,7 @@ impl TripwireManifest {
                     origin,
                     curation: record.curation,
                     audit: record.audit,
-                    uncertainty: if stated.contains(claim) {
+                    uncertainty: if has_uncertainty {
                         UncertaintyStatus::Stated
                     } else {
                         UncertaintyStatus::Unstated
@@ -462,19 +578,59 @@ impl TripwireManifest {
             if pack_id.family() == "pcm" {
                 // A benchmark rests on the pack's admitted claims alone. A pack that has none is listed with all of
                 // its claims, unadmitted.
-                let admits = |(_, _, r): &(bool, bool, ClaimRecord)| is_audited_primary(&r.audit);
+                let admits =
+                    |(_, _, _, r): &(&str, bool, bool, ClaimRecord)| is_audited_primary(&r.audit);
                 let admitted = claims.iter().any(admits);
                 if admitted {
                     claims.retain(admits);
+                    // One pack label cannot pool two identified coupons. Labels
+                    // in a publication, unlike SpecimenIds, are local to that
+                    // first report and may be renamed by another publication.
+                    let mut reported = BTreeMap::new();
+                    for (specimen, dsc, contact, record) in &claims {
+                        if !(*dsc || *contact) {
+                            continue;
+                        }
+                        if let Some((work, identity)) = &record.reported_specimen {
+                            let scope = match identity {
+                                Specimen::Identified(_) => None,
+                                Specimen::Label(_) => Some(work),
+                            };
+                            if let Some(other) = reported.insert((*specimen, scope), identity)
+                                && other != identity
+                            {
+                                return Err(bad_record(format!(
+                                    "{pack_id}: conflicting specimen identities for coupon {specimen:?}"
+                                )));
+                            }
+                        }
+                    }
                 }
-                let events: BTreeSet<&String> = claims.iter().map(|(_, _, r)| &r.event).collect();
+                // A pack is at most one benchmark. Two incomplete coupons cannot supply each other's
+                // thermal axes, or connect a complete coupon to an unrelated reprint.
+                let mut axes = BTreeMap::new();
+                for &(specimen, dsc, contact, _) in &claims {
+                    let pair = axes.entry(specimen).or_insert((false, false));
+                    pair.0 |= dsc;
+                    pair.1 |= contact;
+                }
+                if axes.values().any(|&(dsc, contact)| dsc && contact) {
+                    claims.retain(|&(specimen, dsc, contact, _)| {
+                        (dsc || contact) && axes[specimen] == (true, true)
+                    });
+                } else if axes.values().any(|&(dsc, _)| dsc) {
+                    // Report DSC with no matching contact. Individual formulation claims remain intact.
+                    claims.retain(|&(_, dsc, _, _)| dsc);
+                }
+                let events: BTreeSet<&String> =
+                    claims.iter().map(|(_, _, _, r)| &r.event).collect();
                 let benchmark = events
                     .first()
                     .copied()
                     .cloned()
                     .unwrap_or_else(|| format!("event:{pack_id}"));
-                let has_dsc = claims.iter().any(|(dsc, _, _)| *dsc);
-                let has_contact_or_effusivity = claims.iter().any(|(_, contact, _)| *contact);
+                let has_dsc = claims.iter().any(|(_, dsc, _, _)| *dsc);
+                let has_contact_or_effusivity = claims.iter().any(|(_, _, contact, _)| *contact);
                 if admitted
                     && origin == ItemOrigin::Measured
                     && is_rights_cleared(pack.rights.tier)
@@ -486,7 +642,7 @@ impl TripwireManifest {
                 }
                 let first = claims.first().map_or_else(
                     || ClaimRecord::missing(benchmark.clone()),
-                    |(_, _, r)| r.clone(),
+                    |(_, _, _, r)| r.clone(),
                 );
                 manifest.pcm_benchmarks.push(PcmBenchmarkItem {
                     item_id: format!("pcm:{pack_id}"),
@@ -506,6 +662,19 @@ impl TripwireManifest {
         for (index, event) in event_components(pcm_events) {
             manifest.pcm_benchmarks[index].measurement_event_id = event;
         }
+        // Pick the least nominal label per connected group. A specimen
+        // identifies aliases, never distinct formulations: two coupons may
+        // have the same formulation. Keep event IDs and protocols intact.
+        let labels = event_components(formulation_witnesses.iter().map(|(i, witness)| {
+            let item = &manifest.formulations[*i];
+            (witness, (witness.0.as_str(), item.formulation_id.clone()))
+        }));
+        for (i, witness) in &formulation_witnesses {
+            manifest.formulations[*i]
+                .formulation_id
+                .clone_from(&labels[witness].1);
+        }
+        manifest.validate()?;
         Ok(manifest)
     }
 }
@@ -538,6 +707,8 @@ pub struct TripwireCounts {
 #[derive(Clone)]
 struct ClaimRecord {
     event: String,
+    reported_specimen: Option<(SourceWorkId, Specimen)>,
+    mvc_uncertainty: Option<UncertaintyStatus>,
     curation: CurationStatus,
     audit: AuditStatus,
 }
@@ -547,6 +718,8 @@ impl ClaimRecord {
     fn missing(event: String) -> Self {
         Self {
             event,
+            reported_specimen: None,
+            mvc_uncertainty: None,
             curation: CurationStatus::Unadmitted,
             audit: AuditStatus::Unaudited,
         }
@@ -627,6 +800,11 @@ fn admitted_claims(
             (row.pack_id.clone(), row.claim_id.clone()),
             ClaimRecord {
                 event: event.clone(),
+                mvc_uncertainty: Some(row.uncertainty),
+                reported_specimen: Some((
+                    reading.event.lineage(),
+                    reading.event.fields().specimen.clone(),
+                )),
                 curation: CurationStatus::AdmittedTwoKey {
                     resolution_id: format!("b3:{}", hex(digest)),
                 },
@@ -704,6 +882,24 @@ fn event_components<K: Ord, E: Ord + Clone>(
 /// (`BD-124.01`; §33, §34.1, §34.7, §50.1 G-DATA-18, R1P-095, NL-01, NL-05).
 #[must_use]
 pub fn count_tripwire(manifest: &TripwireManifest) -> TripwireCounts {
+    // The fields are public, so in-process callers can bypass the TSV decoder.
+    let manifest_digest_b3 = match manifest.try_digest_b3() {
+        Ok(digest) => digest,
+        Err(why) => {
+            return TripwireCounts {
+                manifest_name: manifest.manifest_name.clone(),
+                manifest_digest_b3: String::new(),
+                admitted_pcm_benchmarks: 0,
+                counted_pcm_events: Vec::new(),
+                matched_formulation_pairs: 0,
+                excluded: vec![ExcludedItem {
+                    item_id: manifest.manifest_name.clone(),
+                    kind: "manifest",
+                    reason: why.to_string(),
+                }],
+            };
+        }
+    };
     let mut counted_pcm_events = BTreeSet::new();
     let mut excluded = Vec::new();
 
@@ -855,7 +1051,7 @@ pub fn count_tripwire(manifest: &TripwireManifest) -> TripwireCounts {
 
     TripwireCounts {
         manifest_name: manifest.manifest_name.clone(),
-        manifest_digest_b3: manifest.digest_b3(),
+        manifest_digest_b3,
         admitted_pcm_benchmarks: counted_pcm_events.len(),
         counted_pcm_events: counted_pcm_events.into_iter().collect(),
         matched_formulation_pairs: matched_pairs,
@@ -985,6 +1181,54 @@ pub struct TripwireEvaluation {
     pub estimated_ceiling: &'static str,
 }
 
+impl TripwireCounts {
+    // Check only the receipt's internal consistency. Proving the digest and
+    // the matched formulations still requires replaying the source manifest.
+    fn intact(&self) -> bool {
+        let mut events = BTreeSet::new();
+        crate::rights::types::is_b3(&self.manifest_digest_b3)
+            && tripwire_field(&self.manifest_name, "manifest name").is_ok()
+            && self.admitted_pcm_benchmarks == self.counted_pcm_events.len()
+            && self.counted_pcm_events.iter().all(|event| {
+                tripwire_field(event, "measurement event").is_ok() && events.insert(event)
+            })
+    }
+}
+
+struct TripwireDecision {
+    pm3: bool,
+    pm6: bool,
+    gate: TestDisposition,
+    kill: KillFireKind,
+}
+
+fn tripwire_decision(counts: Option<&TripwireCounts>) -> TripwireDecision {
+    let Some(c) = counts else {
+        return TripwireDecision {
+            pm3: true,
+            pm6: true,
+            gate: TestDisposition::Pending,
+            kill: KillFireKind::UnmeasuredKilled,
+        };
+    };
+    let pm3 = c.admitted_pcm_benchmarks < PCM_BENCHMARK_THRESHOLD;
+    let pm6 = c.matched_formulation_pairs < MATCHED_PAIR_THRESHOLD;
+    TripwireDecision {
+        pm3,
+        pm6,
+        gate: if pm3 || pm6 {
+            TestDisposition::CriterionNotMet
+        } else {
+            TestDisposition::CriterionMet
+        },
+        kill: if pm3 {
+            KillFireKind::MeasuredMiss
+        } else {
+            KillFireKind::NotFired
+        },
+    }
+}
+
 /// Map measured counts (or `None` when no count ran by month 4) to G-DATA-18, `KILL-DATA-03` +
 /// `KILL-WEDGE-09` (one linked event), and `RISK-06` (`BD-124.02`; §54.0 rules 3 & 7).
 #[must_use]
@@ -992,115 +1236,63 @@ pub fn evaluate_tripwire(
     counts: Option<TripwireCounts>,
     unmeasured_reason: UnmeasuredReason,
 ) -> TripwireEvaluation {
+    // A malformed count receipt blocked the count. It was never a measured miss.
+    let (counts, unmeasured_reason) = match counts {
+        Some(c) if !c.intact() => (None, UnmeasuredReason::CountBlocked),
+        other => (other, unmeasured_reason),
+    };
     let re_entry = format!(
         "admitted rights-cleared PCM-composite benchmarks (DSC + contact or effusivity) reaching >= {PCM_BENCHMARK_THRESHOLD}"
     );
     let kd03_fallback = "KILL-DATA-03: the thermal-contact public journey runs on synthetic oracles only; lab ask sent to owner under OPEN-OWN-06 (default: accept Estimated ceiling, wet-lab spend zero).".to_owned();
     let kw09_fallback = "KILL-WEDGE-09: F-E2 unscored; G-WEDGE-01 thermal half stated as synthetic oracles and seed-v1 anchors; the thermal-contact journey capped at tooling correctness (scoped to that journey; other rows untouched).".to_owned();
 
-    match counts {
-        Some(c) => {
-            let pm3_fired = c.admitted_pcm_benchmarks < PCM_BENCHMARK_THRESHOLD;
-            let pm6_fired = c.matched_formulation_pairs < MATCHED_PAIR_THRESHOLD;
-            let g_disp = if !pm3_fired && !pm6_fired {
-                TestDisposition::CriterionMet
-            } else {
-                TestDisposition::CriterionNotMet
-            };
-            let g_action = if !pm3_fired && !pm6_fired {
-                PortfolioAction::Continue
-            } else {
-                PortfolioAction::Shelve
-            };
-            let (fire_kind, kill_status) = if pm3_fired {
-                (
-                    KillFireKind::MeasuredMiss,
-                    Rule7Status {
-                        test_disposition: TestDisposition::CriterionNotMet,
-                        scientific_conclusion: ScientificConclusion::Inconclusive,
-                        portfolio_action: PortfolioAction::Shelve,
-                    },
-                )
-            } else {
-                (
-                    KillFireKind::NotFired,
-                    Rule7Status {
-                        test_disposition: TestDisposition::CriterionMet,
-                        scientific_conclusion: ScientificConclusion::Inconclusive,
-                        portfolio_action: PortfolioAction::Continue,
-                    },
-                )
-            };
-            TripwireEvaluation {
-                counts: Some(c),
-                g_data_18: Rule7Status {
-                    test_disposition: g_disp,
-                    scientific_conclusion: ScientificConclusion::Inconclusive,
-                    portfolio_action: g_action,
-                },
-                pm3_fired,
-                pm6_fired,
-                kill_data_03: KillRecord {
-                    kill_id: "KILL-DATA-03",
-                    fire_kind,
-                    status: kill_status,
-                    fallback_text: kd03_fallback,
-                    re_entry_criterion: re_entry.clone(),
-                },
-                kill_wedge_09: KillRecord {
-                    kill_id: "KILL-WEDGE-09",
-                    fire_kind,
-                    status: kill_status,
-                    fallback_text: kw09_fallback,
-                    re_entry_criterion: re_entry,
-                },
-                risk_06_proxy_transfer_warning: pm6_fired,
-                estimated_ceiling: ESTIMATED_CEILING_STATEMENT,
-            }
-        }
-        None => {
-            let kill_disp = match unmeasured_reason {
-                UnmeasuredReason::NoManifest => TestDisposition::Unavailable,
-                UnmeasuredReason::CountBlocked => TestDisposition::OperationallyBlocked,
-            };
-            let kill_status = Rule7Status {
-                test_disposition: kill_disp,
-                scientific_conclusion: ScientificConclusion::Inconclusive,
-                portfolio_action: PortfolioAction::Shelve,
-            };
-            TripwireEvaluation {
-                counts: None,
-                g_data_18: Rule7Status {
-                    test_disposition: TestDisposition::Pending,
-                    scientific_conclusion: ScientificConclusion::Inconclusive,
-                    portfolio_action: PortfolioAction::Shelve,
-                },
-                pm3_fired: true,
-                pm6_fired: true,
-                kill_data_03: KillRecord {
-                    kill_id: "KILL-DATA-03",
-                    fire_kind: KillFireKind::UnmeasuredKilled,
-                    status: kill_status,
-                    fallback_text: kd03_fallback,
-                    re_entry_criterion: re_entry.clone(),
-                },
-                kill_wedge_09: KillRecord {
-                    kill_id: "KILL-WEDGE-09",
-                    fire_kind: KillFireKind::UnmeasuredKilled,
-                    status: kill_status,
-                    fallback_text: kw09_fallback,
-                    re_entry_criterion: re_entry,
-                },
-                risk_06_proxy_transfer_warning: true,
-                estimated_ceiling: ESTIMATED_CEILING_STATEMENT,
-            }
-        }
+    let decision = tripwire_decision(counts.as_ref());
+    let status = |test_disposition| Rule7Status {
+        test_disposition,
+        scientific_conclusion: ScientificConclusion::Inconclusive,
+        portfolio_action: if test_disposition == TestDisposition::CriterionMet {
+            PortfolioAction::Continue
+        } else {
+            PortfolioAction::Shelve
+        },
+    };
+    let kill_status = status(match decision.kill {
+        KillFireKind::NotFired => TestDisposition::CriterionMet,
+        KillFireKind::MeasuredMiss => TestDisposition::CriterionNotMet,
+        KillFireKind::UnmeasuredKilled => match unmeasured_reason {
+            UnmeasuredReason::NoManifest => TestDisposition::Unavailable,
+            UnmeasuredReason::CountBlocked => TestDisposition::OperationallyBlocked,
+        },
+    });
+    TripwireEvaluation {
+        counts,
+        g_data_18: status(decision.gate),
+        pm3_fired: decision.pm3,
+        pm6_fired: decision.pm6,
+        kill_data_03: KillRecord {
+            kill_id: "KILL-DATA-03",
+            fire_kind: decision.kill,
+            status: kill_status,
+            fallback_text: kd03_fallback,
+            re_entry_criterion: re_entry.clone(),
+        },
+        kill_wedge_09: KillRecord {
+            kill_id: "KILL-WEDGE-09",
+            fire_kind: decision.kill,
+            status: kill_status,
+            fallback_text: kw09_fallback,
+            re_entry_criterion: re_entry,
+        },
+        risk_06_proxy_transfer_warning: decision.pm6,
+        estimated_ceiling: ESTIMATED_CEILING_STATEMENT,
     }
 }
 
 /// Validate §54.0 rule 3 & rule 7 invariants on a [`TripwireEvaluation`] (`BD-124.02`).
 ///
 /// Rejects:
+/// - a malformed count receipt or a gate, trigger, kill or warning inconsistent with the counts;
 /// - `KILL-DATA-03` and `KILL-WEDGE-09` carrying unequal status or fire-kind values (must be one event);
 /// - any fired kill carrying `Continue` or an empty fallback text;
 /// - any kill carrying `Disproven`;
@@ -1114,17 +1306,40 @@ pub fn validate_tripwire_evaluation(eval: &TripwireEvaluation) -> Result<()> {
             "produce the evaluation through evaluate_tripwire() obeying §54.0 rules 3 and 7",
         ))
     };
-    if eval.counts.is_none() && eval.g_data_18.test_disposition == TestDisposition::CriterionMet {
-        return refuse("unrun count cannot record G-DATA-18 CriterionMet (G-VV-100)");
+    if eval.counts.as_ref().is_some_and(|c| !c.intact()) {
+        return refuse("count receipt has invalid digest, manifest name or PCM event list");
+    }
+    let expected = tripwire_decision(eval.counts.as_ref());
+    if eval.pm3_fired != expected.pm3
+        || eval.pm6_fired != expected.pm6
+        || eval.risk_06_proxy_transfer_warning != expected.pm6
+        || eval.g_data_18.test_disposition != expected.gate
+        || eval.kill_data_03.fire_kind != expected.kill
+    {
+        return refuse(
+            "G-DATA-18, PM-3, PM-6, linked kills and RISK-06 must follow the recorded counts",
+        );
+    }
+    if eval.kill_data_03.kill_id != "KILL-DATA-03" || eval.kill_wedge_09.kill_id != "KILL-WEDGE-09"
+    {
+        return refuse("kill records must name the linked month-four criteria");
+    }
+    if eval.g_data_18.scientific_conclusion != ScientificConclusion::Inconclusive
+        || (eval.g_data_18.portfolio_action == PortfolioAction::Continue)
+            != (expected.gate == TestDisposition::CriterionMet)
+    {
+        return refuse("G-DATA-18 is a portfolio decision and cannot establish scientific truth");
     }
     if eval.kill_data_03.fire_kind != eval.kill_wedge_09.fire_kind
         || eval.kill_data_03.status != eval.kill_wedge_09.status
     {
-        return refuse("KILL-DATA-03 and KILL-WEDGE-09 must carry identical fire_kind and status (one event)");
+        return refuse(
+            "KILL-DATA-03 and KILL-WEDGE-09 must carry identical fire_kind and status (one event)",
+        );
     }
     for k in [&eval.kill_data_03, &eval.kill_wedge_09] {
-        if k.status.scientific_conclusion == ScientificConclusion::Disproven {
-            return refuse("kill record must never record ScientificConclusion::Disproven (§54.0 rule 7)");
+        if k.status.scientific_conclusion != ScientificConclusion::Inconclusive {
+            return refuse("kill record must remain scientifically inconclusive (§54.0 rule 7)");
         }
         match k.fire_kind {
             KillFireKind::NotFired => {
@@ -1136,7 +1351,9 @@ pub fn validate_tripwire_evaluation(eval: &TripwireEvaluation) -> Result<()> {
             }
             KillFireKind::MeasuredMiss => {
                 if k.status.portfolio_action == PortfolioAction::Continue {
-                    return refuse("fired MEASURED-MISS kill must not carry PortfolioAction::Continue");
+                    return refuse(
+                        "fired MEASURED-MISS kill must not carry PortfolioAction::Continue",
+                    );
                 }
                 if k.fallback_text.trim().is_empty() {
                     return refuse("fired MEASURED-MISS kill must state its fallback text");
@@ -1147,7 +1364,9 @@ pub fn validate_tripwire_evaluation(eval: &TripwireEvaluation) -> Result<()> {
             }
             KillFireKind::UnmeasuredKilled => {
                 if k.status.portfolio_action == PortfolioAction::Continue {
-                    return refuse("fired UNMEASURED-KILLED kill must not carry PortfolioAction::Continue");
+                    return refuse(
+                        "fired UNMEASURED-KILLED kill must not carry PortfolioAction::Continue",
+                    );
                 }
                 if k.fallback_text.trim().is_empty() {
                     return refuse("fired UNMEASURED-KILLED kill must state its fallback text");
