@@ -44,6 +44,7 @@ class Pull(NamedTuple):
     identity: dict
     area: F
     bounds: dict
+    setup: dict
 
 
 def check(condition, message, fix=METHOD_FIX, code=UNDEFINED):
@@ -81,6 +82,9 @@ def read(text, role):
         record.pop(key)
     check(identity["origin"] in ("synthetic-control", "declared-measurement"), "unsupported origin")
     identity["sha256"] = hashlib.sha256(text.encode()).hexdigest()
+    # Retain the original calibration text for companion-scan replay.
+    setup = {k: record[k] for k in ("baseline_source", "area_source", "failure_mode", "residue",
+                                     "original_area_m2", *CALIBRATION)}
     area = PANEL["number"](record.pop("original_area_m2"), scientific=True)
     bounds = {name: PANEL["pair"](record.pop(name), scientific=True) for name in CALIBRATION}
     for name, nominal in zip(CALIBRATION, (ZERO, ONE, ONE, area), strict=True):
@@ -93,7 +97,7 @@ def read(text, role):
     units(points, method, bounds)
     PANEL["check_sign"](points, method, area, acquisition=role)
     identity["samples"] = len(points)
-    return Pull(points, method, identity, area, bounds)
+    return Pull(points, method, identity, area, bounds, setup)
 
 
 def same_instrument(a, b):

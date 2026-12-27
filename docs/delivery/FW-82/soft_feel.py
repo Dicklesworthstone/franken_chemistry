@@ -28,8 +28,8 @@ AGAIN = "Repeat the isolated second heating with tighter power bounds and two cl
 MATCH = "Measure a shear strip with the same conditioning and identify the matching scan and strip."
 PULL = ("Use a signed dry-strip.tack withdrawal at the same temperature and thickness on a fresh companion "
         "site. Match its exposure, checkpoint and acquisition in the [probe] table of the scan.")
-CALIBRATE = ("Check the original samples and calibration. Use fixed area, zero baseline offset, separation "
-             "gain 1 and a positive force gain range containing 1 as in dry-strip.tack.")
+CALIBRATE = ("Check the signed samples, force zero, force and travel gains and original area. "
+             "Use ordered limits containing the indicated settings as in dry-strip-bounds.tack.")
 SIGN = "Check the force sign and unloaded zero against a known pull, then repeat on a fresh site."
 LIMIT = 64 * 1024
 ROWS = 512
@@ -184,19 +184,19 @@ def shear(raw, match):
 def pull(raw, plan, reading, work_max, actions):
     """One independently acquired pull at the strip isotherm and film thickness."""
     check(0 < len(raw) <= LIMIT, "Expected a nonempty withdrawal up to 64 KiB", BUDGET, PULL)
-    trace = runpy.run_path(str(HERE / "inspections.py"))
+    tack = runpy.run_path(str(HERE / "paired_tack.py"))
+    trace = tack["PANEL"]
     try:
-        record = trace["fields"](raw.decode("utf-8"), "sample")
+        sample = tack["read"](raw.decode("utf-8"), plan["trace_source"])
         origin = "synthetic-control" if plan["origin"] == "synthetic" else "declared-measurement"
         match = {k: plan[k] for k in ("specimen", "checkpoint", "exposure_protocol", "probe_site", "trace_source")}
         for k, value in dict(match, origin=origin).items():
-            check(record.pop(k) == value, f"Withdrawal and planned {k} differ", POOLED, PULL)
-        gain = trace["pair"](record["force_gain"], scientific=True)
-        check(0 < gain[0] <= 1 <= gain[1], "Positive force gain bounds must include 1", UNDEFINED, CALIBRATE)
-        work, method = trace["on_trace"](record, "probe_tack_work", gain, acquisition=plan["trace_source"])
-        peak, _ = trace["on_trace"](record, "probe_tack_max_stress", gain, acquisition=plan["trace_source"])
+            check(sample.identity[k] == value, f"Withdrawal and planned {k} differ", POOLED, PULL)
+        measured = tack["individual"](sample)
     except Refused:
         raise
+    except tack["Refused"] as exc:
+        raise Refused(str(exc), exc.code, exc.fix) from exc
     except trace["TraceUnitError"] as exc:
         raise Refused(str(exc), UNDEFINED, exc.next_measurement) from exc
     except trace["ForceSignError"] as exc:
@@ -205,29 +205,49 @@ def pull(raw, plan, reading, work_max, actions):
         raise Refused(f"Withdrawal is missing {exc.args[0]}", MISSING, PULL) from exc
     except ValueError as exc:
         raise Refused(f"Invalid withdrawal. {exc}", UNDEFINED, CALIBRATE) from exc
+    method = sample.method
     check(method["temperature_k"] == F(reading["temperature_K"]),
           "Probe and shear temperatures differ", POOLED, PULL)
     check(method["film_thickness_m"] * 1000 == F(reading["dimensions_mm"]["thickness"]),
           "Probe film and shear strip thickness differ", POOLED, PULL)
-    low, high = (work * x for x in gain)
-    result = dict(task="TASK-J-B-02-01", protocol="PROT-TACK-01", input_sha256=hashlib.sha256(raw).hexdigest(),
-                  plan=plan, samples=len(record["sample"]), origin=origin,
-                  method={k: str(v) for k, v in method.items()},
-                  setup={k: v for k, v in record.items() if k not in method and k != "sample"},
-                  work_J_m2=str(work), peak_Pa=str(peak), work_range_J_m2=[str(low), str(high)],
-                  peak_range_Pa=[str(peak * x) for x in gain], positive_tension=peak > 0,
-                  scope="One withdrawal at one site and checkpoint. Straight segments, fixed area, zero baseline "
-                        "and separation scale one. Only force gain varies. No skin or lifetime inference.")
-    if peak == 0:
+    work, peak = measured["work_j_m2"], measured["max_stress_pa"]
+    low, high = work["lo"], work["hi"]
+    gain_only = all(lo == hi for key, (lo, hi) in sample.bounds.items() if key != "force_gain")
+    result = dict(task="TASK-J-B-02-01", protocol="PROT-TACK-01", input_sha256=sample.identity["sha256"],
+                  plan=plan, samples=sample.identity["samples"], origin=origin,
+                  method={k: str(v) for k, v in method.items()}, setup=sample.setup,
+                  work_J_m2=str(work["nominal"]), peak_Pa=str(peak["nominal"]),
+                  work_range_J_m2=[str(low), str(high)], peak_range_Pa=[str(peak["lo"]), str(peak["hi"])],
+                  positive_tension=peak["nominal"] > 0)
+    if gain_only:
+        result["scope"] = ("One withdrawal at one site and checkpoint. Straight segments, fixed area, zero baseline "
+                           "and separation scale one. Only force gain varies. No skin or lifetime inference.")
+    else:
+        # Increasing the force zero clips tension from every segment. Both
+        # extrema use the same settings for work and stress. Peak ignores travel.
+        for i, end in enumerate(("minimum", "maximum")):
+            result[end + "_settings"] = dict(baseline_offset_n=str(sample.bounds["baseline_offset_n"][1-i]),
+                                             force_gain=str(sample.bounds["force_gain"][i]),
+                                             separation_gain=str(sample.bounds["separation_gain"][i]),
+                                             original_area_m2=str(sample.bounds["area_support_m2"][1-i]))
+        result["scope"] = ("One withdrawal at one site and checkpoint. Straight segments. Positive tension is "
+                           "reported at the indicated zero. Ranges allow all combinations of force zero, both "
+                           "gains and original area. No skin or lifetime inference.")
+    if peak["hi"] == 0:
         actions.append("No tensile sample recorded. " + SIGN)
+    elif peak["lo"] == 0:
+        actions.append("The force zero determines whether any tension remains. " + SIGN)
     if work_max is not None:
         limit = decimal(work_max, "maximum work")
         check(limit >= 0, "Maximum work must be nonnegative", INVALID, PULL)
         relation = "inside" if high <= limit else "outside" if low > limit else "unresolved"
         result["trial"] = dict(max_work_J_m2=str(limit), relation=relation)
-        if relation == "unresolved":
-            result["trial"]["last_gain_inside"] = str(limit / work)
+        if relation == "unresolved" and gain_only:
+            result["trial"]["last_gain_inside"] = str(limit / work["nominal"])
             actions.append("Calibrate the force gain more tightly around the value at the work limit.")
+        elif relation == "unresolved":
+            actions.append("Check the unloaded zero, force and travel gains and original contact area together "
+                           "against the two limiting calibrations.")
     return result
 
 

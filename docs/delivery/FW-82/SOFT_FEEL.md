@@ -66,14 +66,47 @@ cannot establish soft feel.
   specimen, exposure protocol, checkpoint, probe site and trace source. For `synthetic` give
   `origin=synthetic-control`. For `instrument` give `origin=declared-measurement`. Keep the actual
   substrate, surface condition, probe, dwell, pressure, rate and humidity with the observation.
-* Supply 2 to 4,096 samples of increasing separation in metres and baseline-corrected force in newtons.
-  Tension is positive. Start and end at or below the baseline. Use the
+* Supply 2 to 4,096 samples of increasing separation in metres and force in newtons. Tension is
+  positive. Start and end at or below the **lowest supported force zero**. Use the
   [inspection reader's sign and unit checks](INSPECTIONS.md#check-the-force-sign). If no tensile
   force was recorded, verify the sign and baseline before interpreting a zero.
-* Only the common force gain varies. Give a positive interval containing 1. Use fixed original area,
-  zero residual baseline offset and unit separation gain. For other calibration uncertainties use
-  the native trace calculation separately. Include instrument noise and sampling limitations when
-  designing the experiment. This comparison assumes straight segments between recorded points.
+* Record the calibration source and four ordered intervals. The residual force zero in newtons must
+  include 0. Both gains must be positive and contain 1. The supported original area in m² must be
+  positive and contain the indicated area. The [paired reader](PAIRED_TACK.md) checks calibrated
+  loads and travel too. For example, a peak above 10 MPa anywhere in the range requires a check of
+  the units, force zero, gain and punch area.
+* The calculation assumes straight segments between recorded points and allows every combination
+  of the four settings. Include noise, sampling limits and shared errors in the experimental design.
+
+### Does the calibration change the comparison?
+
+Repeat the same dry-strip calculation with [alternative calibration bounds](dry-strip-bounds.tack).
+The sample positions and forces are identical. This is a sensitivity check on one synthetic withdrawal.
+
+```sh
+python3 -IB soft_feel.py glass-step.toml --sweep instrument-shear.csv \
+    --window-k 283 287 --storage-mpa 2.9 3.1 --probe dry-strip-bounds.tack --work-max 20
+```
+
+| Setting | Minimum work | Maximum work |
+| --- | ---: | ---: |
+| Force zero (N) | 1 | 0 |
+| Force gain | 0.9 | 1.1 |
+| Travel gain | 0.8 | 1.2 |
+| Original area (mm²) | 110 | 90 |
+| Work per area (J/m²) | 84/11 | 38.5 |
+| Peak stress (Pa) | 180000/11 | 110000/3 |
+
+Raising the force zero clips more of each segment. At 1 N the two tensile triangles have height
+2 N and bases 1/2 and 2/3 mm. Together they give 7/6 mJ before the gains. The smallest gains and
+largest area then give (7/6) × 0.9 × 0.8 × 1000/110 = 84/11 J/m². The same settings minimize
+peak stress, which is independent of travel. Opposite settings maximize both.
+
+The two bulk trials still fall inside their windows. The work comparison is now **unresolved**.
+One force gain alone cannot decide it. In the JSON, `minimum_settings` and `maximum_settings` give
+the simultaneous corrections in SI units when more than force gain can vary. The nominal
+`positive_tension` flag uses the indicated zero. Check the peak range to see whether tension is
+present at every calibration. Repeat the controls that leave the work limit in doubt.
 
 The optional check covers one PROT-TACK-01 withdrawal for TASK-J-B-02-01 after the declared
 exposure. It cannot predict skin perception, unobserved changes between visits, service life or

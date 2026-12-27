@@ -42,6 +42,16 @@ def run(*args, data=None, code=0):
     return result
 
 
+def cli_report(raw):
+    try:
+        report = json.loads(raw)
+    except ValueError as exc:
+        raise AssertionError(f"Invalid CLI response {raw[:160]!r}") from exc
+    if report.get("admitted") is not False or report.get("grants") != []:
+        raise AssertionError("A soft-feel result must keep the admission boundary explicit")
+    return report
+
+
 class StepTests(unittest.TestCase):
     def test_extrapolations_are_exactly_the_same_samples(self):
         # The ordinate at t=1 raises F(1) but lowers F(2). Taking the largest
@@ -231,7 +241,7 @@ class TrialTests(unittest.TestCase):
         ]
         for flags, expected, code in cases:
             with self.subTest(flags=flags):
-                result = json.loads(run("absent.toml", *flags, "--json", code=2).stdout)
+                result = cli_report(run("absent.toml", *flags, "--json", code=2).stdout)
                 self.assertEqual(result["code"], code)
                 self.assertIn(expected, result["reason"])
                 self.assertEqual((result["admitted"], result["grants"]), (False, []))
@@ -240,7 +250,7 @@ class TrialTests(unittest.TestCase):
         with subprocess.Popen([sys.executable, "-IB", str(CMD), "-", "--work-max", "3", "--json"],
                               stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
             self.assertEqual(child.wait(timeout=10), 2)
-            self.assertIn("--probe", json.loads(child.stdout.read())["reason"])
+            self.assertIn("--probe", cli_report(child.stdout.read())["reason"])
 
     def test_real_cli_stdin_replay_and_typed_mutations(self):
         args = (str(HERE / "glass-step.toml"), "--sweep", str(HERE / "instrument-shear.csv"),
@@ -256,9 +266,9 @@ class TrialTests(unittest.TestCase):
                         saved.replace(b'"admitted": false', b'"admitted": true, "admitted": false')):
             self.assertNotEqual(saved, changed)
             refused = run(*args, "--replay", "-", "--json", data=changed, code=2)
-            self.assertEqual(json.loads(refused.stdout)["claim_class"], "Refused")
+            self.assertEqual(cli_report(refused.stdout)["claim_class"], "Refused")
         for case in (("-", "--sweep", "-"), (*args, "--margin-k", "22"), (*args, "--product")):
-            answer = json.loads(run(*case, "--json", data=RAW, code=2).stdout)
+            answer = cli_report(run(*case, "--json", data=RAW, code=2).stdout)
             self.assertEqual((answer["admitted"], answer["grants"]), (False, []))
             self.assertTrue(answer["next_actions"])
             self.assertTrue(answer["code"].startswith("FCHEM-"))
@@ -365,10 +375,93 @@ class MatchedWithdrawal(unittest.TestCase):
             with self.assertRaises(Refused):
                 compare(**args)
 
+    def test_declared_calibration_limits_move_the_work_trial_only(self):
+        baseline = compare()
+        trace = (HERE / "dry-strip-bounds.tack").read_bytes()
+        report = compare(trace)
+        for key in ("dsc", "shear", "both_trials", "product_verdict", "admitted", "grants"):
+            self.assertEqual(report[key], baseline[key])
+        p = report["probe"]
+        self.assertEqual((p["work_J_m2"], p["peak_Pa"]), ("105/4", "30000"))
+        # At b=1 the two positive triangles have height 2 N and bases
+        # 1/2 and 2/3 mm. Lower work is (7/6) mJ * .9 * .8 / 110 mm².
+        self.assertEqual(p["work_range_J_m2"], ["84/11", "77/2"])
+        self.assertEqual(p["peak_range_Pa"], ["180000/11", "110000/3"])
+        self.assertEqual(p["trial"], {"max_work_J_m2": "20", "relation": "unresolved"})
+        self.assertEqual(p["minimum_settings"], dict(baseline_offset_n="1", force_gain="9/10",
+                                                      separation_gain="4/5", original_area_m2="11/100000"))
+        self.assertEqual(p["maximum_settings"], dict(baseline_offset_n="0", force_gain="11/10",
+                                                      separation_gain="6/5", original_area_m2="9/100000"))
+        for limit, side in (("38.5", "inside"), ("38.499999999999", "unresolved"),
+                            ("7.636363636363", "outside"), ("7.636363636364", "unresolved")):
+            self.assertEqual(compare(trace, maximum=limit)["probe"]["trial"]["relation"], side)
+        text = TOOL["summary"](report)
+        self.assertIn("Work (7.6363, 38.5] J/m²", text)
+        self.assertNotIn("up to force gain", text)
+
+    def test_signed_protocol_control_at_all_sixteen_calibrations(self):
+        # The tensile base on the rising side is (2-b)/2 mm and
+        # on the falling side (2-b) mm. Include the sloped tails.
+        raw = (HERE / "dry-strip-bounds.tack").read_bytes()
+        raw = raw.replace(b"sample=0,-1", b"sample=0,-2").replace(b"sample=0.002,0", b"sample=0.005,-1")
+        raw = raw.replace(b"sample=0.001,3", b"sample=0.002,2").replace(b"offset_n=0,1", b"offset_n=-0.5,0.5")
+        observed = compare(raw)["probe"]
+        corners = product((F(-1, 2), F(1, 2)), (F(9, 10), F(11, 10)), (F(4, 5), F(6, 5)), (90, 110))
+        work, peak = [], []
+        for b, force, stretch, area in corners:
+            work.append(750*(2-b)**2*force*stretch/area)
+            peak.append(10**6*(2-b)*force/area)
+        self.assertEqual((observed["work_J_m2"], observed["peak_Pa"]), ("30", "20000"))
+        self.assertEqual(observed["work_range_J_m2"], list(map(str, (min(work), max(work)))))
+        self.assertEqual(observed["peak_range_Pa"], list(map(str, (min(peak), max(peak)))))
+
+    def test_individual_corrections_and_tension_across_zero(self):
+        for a, b, expected in ((b"offset_n=0,0", b"offset_n=0,1", ["21/2", "231/8"]),
+                               (b"gain=1,1", b"gain=1,2", ["189/8", "231/4"]),
+                               (b"0.0001,0.0001", b"0.0001,0.0002", ["189/16", "231/8"])):
+            p = compare(PROBE.replace(a, b), maximum="25")["probe"]
+            self.assertEqual(p["work_range_J_m2"], expected)
+            self.assertNotIn("last_gain_inside", p["trial"])
+        zero = (PROBE.replace(b"0.001,3", b"0.001,0").replace(b"0.002,0", b"0.002,-1")
+                .replace(b"offset_n=0,0", b"offset_n=-0.5,0.5"))
+        answer = compare(zero, maximum="0")
+        p = answer["probe"]
+        self.assertFalse(p["positive_tension"])
+        self.assertEqual(p["work_range_J_m2"], ["0", "11/4"])
+        self.assertEqual(p["trial"]["relation"], "unresolved")
+        self.assertIn("zero determines", " ".join(answer["next_actions"]))
+
+    def test_every_calibrated_limit_applies_before_the_trial(self):
+        # Upper calibrated peak is exactly 10 MPa on the boundary.
+        trace = PROBE.replace(b"0.001,3", b"0.001,4").replace(b"0.9,1.1", b"0.9,250")
+        self.assertEqual(compare(trace)["probe"]["peak_range_Pa"][1], "10000000")
+        for a, b, cause in ((b"0.9,1.1", b"0.9,400", "10 MPa"),
+                            (b"gain=1,1", b"gain=1,51", "travel"),
+                            (b"0.0001,0.0001", b"0.0001,0.011", "area"),
+                            (b"offset_n=0,0", b"offset_n=-0.1,0", "baseline")):
+            with self.subTest(a=a), self.assertRaisesRegex(Refused, cause) as err:
+                compare(PROBE.replace(a, b))
+            self.assertEqual(err.exception.code, "FCHEM-PROT-EXTRACT-UNDEFINED")
+            self.assertTrue(err.exception.action)
+
+    def test_wider_calibration_live_replay_binds_inputs_and_extremes(self):
+        trace = HERE / "dry-strip-bounds.tack"
+        args = (str(HERE / "glass-step.toml"), "--sweep", str(HERE / "instrument-shear.csv"),
+                "--work-max", "20", "--json", "--probe")
+        saved = run(*args, str(trace)).stdout
+        self.assertEqual(run(*args, "-", data=trace.read_bytes()).stdout, saved)
+        self.assertEqual(run(*args, str(trace), "--replay", "-", data=saved).stdout, saved)
+        modified = saved.replace(b"84/11", b"85/11")
+        self.assertNotEqual(modified, saved)
+        for name, raw in ((trace, modified), (HERE / "dry-strip.tack", saved)):
+            err = cli_report(run(*args, str(name), "--replay", "-", data=raw, code=2).stdout)
+            self.assertEqual(err["code"], "FCHEM-GYM-REPLAY-DIFFERS")
+            self.assertNotIn("probe", err)
+
     def test_units_direction_and_control_data(self):
         for key, value in ((b"0.9,1.1", b"0.9,0.99"), (b"0.9,1.1", b"0,1.1"), (b"0.9,1.1", b"2,1"),
-                           (b"offset_n=0,0", b"offset_n=0,1"), (b"gain=1,1", b"gain=1,2"),
-                           (b"0.0001,0.0001", b"0.0001,0.0002"), (b"0.001,3", b"0.001,-4"),
+                           (b"offset_n=0,0", b"offset_n=0.1,1"), (b"gain=1,1", b"gain=1.1,2"),
+                           (b"0.0001,0.0001", b"0.00015,0.0002"), (b"0.001,3", b"0.001,-4"),
                            (b"0.001,3", b"0.001,501"), (b"0.002,0", b"0.002,1"),
                            (b"humidity=0.25", b"humidity=25"), (b"0.002,0", b"0.0002,0")):
             with self.subTest(key=key, value=value), self.assertRaises(Refused) as err:
@@ -385,7 +478,7 @@ class MatchedWithdrawal(unittest.TestCase):
             trace = PROBE.replace(b"relative_humidity=0.25", b"relative_humidity=" + value)
             reply = run(str(HERE / "glass-step.toml"), "--sweep", str(HERE / "instrument-shear.csv"),
                         "--work-max", "20", "--probe", "-", "--json", data=trace, code=2)
-            msg = json.loads(reply.stdout)
+            msg = cli_report(reply.stdout)
             self.assertEqual(msg["code"], "FCHEM-PROT-EXTRACT-UNDEFINED")
             self.assertIn("film-A/dry-return/left", msg["reason"])
             self.assertIn("relative_humidity", msg["reason"])
@@ -401,7 +494,7 @@ class MatchedWithdrawal(unittest.TestCase):
         args = (*opts, str(HERE / "dry-strip.tack"))
         saved = run(*args, "--json").stdout
         self.assertEqual(saved, run(*opts, "-", "--json", data=PROBE).stdout)
-        self.assertEqual(json.loads(saved), compare())
+        self.assertEqual(cli_report(saved), compare())
         text = run(*args).stdout.decode()
         self.assertIn("Tg and G′ trials · inside", text)
         self.assertIn("Work ≤ 20 J/m² · outside", text)
@@ -412,7 +505,7 @@ class MatchedWithdrawal(unittest.TestCase):
             self.assertIn(b"REPLAY-DIFFERS", run(*args, "--replay", "-", "--json", data=changed, code=2).stdout)
         for trial in ((*pair, "--work-max", "20"), (*args, "--product"), (*args, "--work-max", "21"),
                       (*args, "--probe", "-"), (*opts, "-", "--replay", "-")):
-            msg = json.loads(run(*trial, "--json", data=PROBE, code=2).stdout)
+            msg = cli_report(run(*trial, "--json", data=PROBE, code=2).stdout)
             self.assertEqual(msg["claim_class"], "Refused")
             self.assertTrue(msg["next_actions"])
 
