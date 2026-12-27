@@ -518,10 +518,14 @@ button.tag {
   background: none;
   min-height: 2.2rem;
 }
-button.tag:hover,
+button.tag:not(:disabled):hover,
 button.tag[aria-pressed="true"] {
   border-color: var(--chapter);
   color: #fff;
+}
+button.tag:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 .reads {
   display: grid;

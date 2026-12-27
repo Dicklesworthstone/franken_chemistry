@@ -24,6 +24,8 @@ def plans(base, fine):
         duty = test["protocol"]
         check(run["specimen"] == "PUF-PCM5.0" and run["foil"] == "PUF" and test["cells"] == cells
               and duty["pressure_Pa"] == 50000 and duty["rest_s"] == 300 and duty["cycles"] == 3
+              and duty["contact_resistance"] == .005 and min(run["study"]["face_grid_m2K_W"]) == .03
+              and max(run["study"]["face_grid_m2K_W"]) == .04
               and test["times_s"] == [0, 1, 10, 60, 300] and run["study"]["error_K"] == .01
               and len(run["cases"]) == 132, "unexpected foam protocol")
         # signals() reads by column position. Check the clock on every article,
@@ -49,6 +51,8 @@ def plans(base, fine):
     # refinement checks resistance, interface, mixing law and freezing time case by case.
     check(all(base[k] == fine[k] for k in ("study", "layout", "inventory", "compression"))
           and study["refinement"](base, fine) == base["refinement"], "inconsistent grid refinement")
+    # After matching grids, also verify the two alternatives named on the page.
+    check({c["interface_m2K_W"] for c in base["cases"]} == {0, .01}, "unexpected buried interface")
     grids = [([c["gain_J_m2"][2] for c in run["cases"]], study["signals"](run["cases"], run["uniform"]))
              for run in (base, fine)]
     expected = {(use, "probe_center", t) for use in (1, 2) for t in (10, 60, 300)}
@@ -105,8 +109,29 @@ def plans(base, fine):
         five, full = (s[assumption]["cases"] for s in schedules[1:])
         check(all(a["between"]["last_use"] == b["between"]["last_use"] for a, b in zip(five, full, strict=True)),
               "revisit the five-pair schedule")
+    # Export the very columns and adjacent cases used above. No third-contact
+    # thermometer channel enters the fit. Its heat is a target on each grid.
+    keys = sorted(expected)
+    replay_inputs = {
+        "protocol": {"specimen": base["specimen"], "profile": base["study"]["profile"],
+                     "pressure_Pa": test["protocol"]["pressure_Pa"], "contact_s": test["times_s"][-1],
+                     "rest_s": test["protocol"]["rest_s"]},
+        "archive_sha256": replay["SHA256"],
+        "channels": schedules[-1]["free"]["samples"],
+        "pairs": model.pairs,
+        "resistance_m2K_W": [c["face_resistance_m2K_W"] for c in base["cases"]],
+        "interface_m2K_W": [c["interface_m2K_W"] for c in base["cases"]],
+        "uniform_face_m2K_W": test["protocol"]["contact_resistance"],
+        "grids": [{
+            "gain_J_m2": gains,
+            "pairs_K": [columns[key] for key in keys],
+            "front_J_m2": [[c["contacts"][2]["front_J_m2"],
+                            run["uniform"][c["uniform_index"]]["contacts"][2]["front_J_m2"]]
+                           for c in run["cases"]],
+        } for run, (gains, columns) in zip((base, fine), grids, strict=True)],
+    }
     return {"colour": "Estimated", "admitted": False, "grants": [], "cases": rows,
-            "schedules": schedules, "error_K": error}
+            "schedules": schedules, "error_K": error, "replay": replay_inputs}
 
 
 if __name__ == "__main__":

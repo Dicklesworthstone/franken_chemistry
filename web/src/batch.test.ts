@@ -149,3 +149,31 @@ test("record text cannot add markup or smuggle a second document, invalid respon
   expect(() => decodeDocument(new Uint8Array([0xc3, 0x28]))).toThrow();
   expect(decodeDocument(new TextEncoder().encode("\ufeffx\r\n"))).toBe("\ufeffx\r\n");
 });
+
+test("repeat ratio classifies strictly positive bounded ratios, zero, zero-lower and >100% accurately", () => {
+  const [before, repeat] = record.split("[article.latent.repeat]");
+  const editRepeat = (from: string, to: string) => `${before!}[article.latent.repeat]${repeat!.replace(from, to)}`;
+  const flat = run(editRepeat('[["0","1","1"], ["10","9","2"], ["20","5","3"]]', '[["0","1","1"], ["10","1","1"], ["20","1","1"]]'));
+  const open = run(editRepeat('window_correction_mj = "0"', 'window_correction_mj = ["-90", "0"]'));
+  const exactOne = run(editRepeat('[["0","1","1"], ["10","9","2"], ["20","5","3"]]', '[["0","1","1"], ["10","16","2"], ["20","7","3"]]'));
+  const highRepeat = repeat!.replace('["10","9","2"]', '["10","23","2"]').replace('["20","5","3"]', '["20","9","3"]');
+  const high = run(`${before!}[article.latent.repeat]${highRepeat}`);
+  const spanning = run(`${before!}[article.latent.repeat]${highRepeat.replace('window_correction_mj = "0"', 'window_correction_mj = ["-270", "0"]')}`);
+  for (const [reply, state, shown] of [
+    [answer, "positive", "50%"],
+    [exactOne, "positive", "100%"],
+    [flat, "zero", "0%"],
+    [open, "open", "0–50%"],
+    [high, "exceeds", "150%"],
+    [spanning, "exceeds", "0–150%"],
+  ] as const) {
+    const html = batchView(reply);
+    expect(html).toContain(`data-ratio="${state}"`);
+    expect(html).toContain(`<strong id="ratio">${shown}</strong>`);
+  }
+  for (const bad of [{ lo: "-1/2", hi: "1/2" }, { lo: "1/2", hi: "1/4" }]) {
+    const tampered = structuredClone(answer);
+    (core(tampered) as { rest_repeat: { repeat_over_reference: { lo: string; hi: string; unit: string } } }).rest_repeat.repeat_over_reference = { ...bad, unit: "1" };
+    expect(() => batchView(tampered)).toThrow("ratio");
+  }
+});

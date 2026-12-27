@@ -6,18 +6,51 @@
  * The plot draws each reading as the band of calibrations (scale s, offset o) that would explain it,
  * s × reading + o = programmed mass, from the numbers the Rust echoes back. The verdict and the witness are the Rust's.
  */
-import { engine } from "./engine";
+import { loadEngineWithRetry, renderLoadError } from "./engine";
 import { $, fit, range } from "./lib";
 import { WEIGH, WEIGH_SLOTS, frac, waterText, weighOutcome, weighText, weighView } from "./shared";
 
 type Json = Record<string, any>;
 
 export default async function weigh(root: HTMLElement) {
-  const e = await engine();
-  const src = JSON.parse($(root, "script[data-src]").textContent!) as { recipe: string; record: string; requireCertificate: boolean };
   const out = $(root, "[data-out]");
   const line = root.querySelector<HTMLElement>("[data-water-line]");
   const marker = root.querySelector<HTMLElement>(".wg-map b");
+  const input = $<HTMLInputElement>(root, '[data-range="water"] input');
+  const syncReading = (mg: number) => {
+    if (line) line.textContent = waterText(mg);
+    if (marker) marker.style.left = `${(((mg - WEIGH.min) / (WEIGH.max - WEIGH.min)) * 100).toFixed(2)}%`;
+  };
+  let compute: ((mg: number) => void) | undefined;
+  const markLoading = (mg: number, force = false) => {
+    syncReading(mg);
+    if (force || mg !== WEIGH.record) {
+      out.textContent = "Loading the batch weighing calculator…";
+      root.dataset.outcome = "loading";
+    }
+  };
+  const slider = range(root, "water", (v) => `${waterText(v)} g`, (mg) => {
+    if (compute) compute(mg);
+    else if (!input.disabled) markLoading(mg);
+  });
+
+  const { engine: e, restoreFocus } = await loadEngineWithRetry({
+    onLoading(retrying) {
+      input.disabled = retrying;
+      out.setAttribute("aria-busy", "true");
+      if (retrying) slider.set(Number(input.value));
+      markLoading(slider.value, retrying);
+    },
+    onError() {
+      input.disabled = true;
+      out.removeAttribute("aria-busy");
+      root.dataset.outcome = "refused";
+      return renderLoadError(out, "The batch weighing calculator could not load. Check your connection and try again.");
+    },
+  });
+  out.removeAttribute("aria-busy");
+
+  const src = JSON.parse($(root, "script[data-src]").textContent!) as { recipe: string; record: string; requireCertificate: boolean };
   const canvas = $<HTMLCanvasElement>(root, ".wg-plot canvas");
   const ctx = canvas.getContext("2d")!;
   const mono = getComputedStyle(document.documentElement).getPropertyValue("--mono") || "ui-monospace, monospace";
@@ -25,8 +58,7 @@ export default async function weigh(root: HTMLElement) {
   let cited: string[] = [];
 
   function run(mg: number) {
-    if (line) line.textContent = waterText(mg);
-    if (marker) marker.style.left = `${(((mg - WEIGH.min) / (WEIGH.max - WEIGH.min)) * 100).toFixed(2)}%`;
+    syncReading(mg);
     try {
       const a = e.weighed(weighText(src.recipe, src.record, mg));
       if ((a.status === 0) !== (a.json.ok === true)) throw Error("Inconsistent weighing status");
@@ -45,7 +77,7 @@ export default async function weigh(root: HTMLElement) {
     }
     draw();
   }
-  const slider = range(root, "water", (v) => `${waterText(v)} g`, run);
+  compute = run;
 
   let W = 0;
   let H = 0;
@@ -199,5 +231,10 @@ export default async function weigh(root: HTMLElement) {
     draw();
   });
   // The browser can restore a value before the engine has loaded.
+  slider.set(Number(input.value));
   run(slider.value);
+  input.disabled = false;
+  if (restoreFocus && (!document.activeElement || document.activeElement === document.body)) {
+    input.focus({ preventScroll: true });
+  }
 }

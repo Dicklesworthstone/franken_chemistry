@@ -2,9 +2,9 @@
 import { weighingText } from "./batch-input";
 import { batchView } from "./batch-view";
 import type { Answer, Engine } from "./figures/engine";
-import { outward } from "./figures/shared";
 import { escape } from "./html";
 import { checkedCommand, type CommandEvidence } from "./weighing-check";
+import { readingBounds } from "./weighing-units";
 import { calibration, readings } from "./window-view";
 
 function discrepancy(feed: CommandEvidence) {
@@ -13,9 +13,9 @@ function discrepancy(feed: CommandEvidence) {
   const missed = match.projections.filter(p => !p.contains_programmed);
   const example = missed.find(p => match.conflict.slots.includes(p.slot)) ?? missed[0]!;
   const { programmed_g } = feed.slots.find(s => s.slot === example.slot)!;
-  const format = (lo: string, hi = lo) => outward(lo, hi, 4, { trim: true });
-  return `<p>${escape(example.slot)} · Programmed ${format(programmed_g)} g.
-    Corrected reading ${format(example.corrected.lo, example.corrected.hi)} g.</p>`;
+  const { programmed, corrected } = readingBounds(programmed_g, example.corrected);
+  return `<p>${escape(example.slot)} · Programmed ${programmed} g.
+    Corrected reading ${corrected} g.</p>`;
 }
 
 export function padWeighing(engine: Pick<Engine, "weighed">, recipe: string, record: string) {

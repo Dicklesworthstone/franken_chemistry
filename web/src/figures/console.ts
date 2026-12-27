@@ -23,23 +23,33 @@ function wire(root: HTMLElement) {
 
   let ready: Promise<(text: string) => void> | undefined;
   /** The engine (already shared with the other figures) and the renderer, loaded once. */
-  const load = () =>
-    (ready ??= Promise.all([import("./engine"), import("./console-view")]).then(async ([{ engine }, view]) => {
-      const e = await engine();
-      return (text: string) => {
-        const r = view.ask(e, text);
-        card.innerHTML = r.html;
-        if (r.kind === "reaction" && r.ms === null) chargeChoice(card, detect(text), input);
-        if (r.offer) spellingChoice(card, r.offer, input);
-        card.classList.toggle("refused", r.kind !== "empty" && !r.ok && r.ms !== null);
-        raw.innerHTML = r.raw;
-        rawBox.hidden = !r.raw;
-        say.textContent = r.say;
-        time.textContent = r.ms === null ? "" : view.timing(r.ms, r.calls);
-        root.dataset.kind = r.kind;
-        root.dataset.ready = "";
-      };
-    }));
+  const load = () => {
+    if (ready) return ready;
+    const pending: Promise<(text: string) => void> = Promise.all([import("./engine"), import("./console-view")])
+      .then(async ([{ engine }, view]) => {
+        const e = await engine();
+        return (text: string) => {
+          root.querySelector(".noscript")?.remove();
+          const r = view.ask(e, text);
+          card.innerHTML = r.html;
+          if (r.kind === "reaction" && r.ms === null) chargeChoice(card, detect(text), input);
+          if (r.offer) spellingChoice(card, r.offer, input);
+          card.classList.toggle("refused", r.kind !== "empty" && !r.ok && r.ms !== null);
+          raw.innerHTML = r.raw;
+          rawBox.hidden = !r.raw;
+          say.textContent = r.say;
+          time.textContent = r.ms === null ? "" : view.timing(r.ms, r.calls);
+          root.dataset.kind = r.kind;
+          root.dataset.ready = "";
+        };
+      })
+      .catch((error: unknown) => {
+        if (ready === pending) ready = undefined;
+        throw error;
+      });
+    ready = pending;
+    return pending;
+  };
   const fail = (error: unknown) => {
     console.error("The engine console did not start", error);
     if (root.querySelector(".noscript")) return;
@@ -50,13 +60,21 @@ function wire(root: HTMLElement) {
   };
 
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let seq = 0;
   /** Answers whatever the box holds when the engine is ready. */
   const run = () => {
     clearTimeout(timer);
+    timer = undefined;
+    const id = ++seq;
     const text = input.value;
-    load().then((answer) => {
-      if (input.value === text) answer(text);
-    }, fail);
+    load().then(
+      (answer) => {
+        if (id === seq && input.value === text) answer(text);
+      },
+      (error) => {
+        if (id === seq) fail(error);
+      },
+    );
   };
   /** What the text reads as, and which example it is: no engine needed. */
   const mark = () => {
@@ -66,6 +84,9 @@ function wire(root: HTMLElement) {
   };
 
   const invalidate = () => {
+    seq++;
+    clearTimeout(timer);
+    timer = undefined;
     mark();
     card.textContent = "";
     card.classList.remove("refused");
@@ -73,9 +94,9 @@ function wire(root: HTMLElement) {
     rawBox.hidden = true;
   };
   if (input.value !== input.defaultValue) invalidate();
+  const initialSeq = seq;
   input.addEventListener("input", () => {
     invalidate();
-    clearTimeout(timer);
     // A pause in typing, not every keystroke, makes a call, so the polite announcement is not restarted per letter.
     timer = setTimeout(run, 180);
   });
@@ -97,7 +118,7 @@ function wire(root: HTMLElement) {
     (entries) => {
       if (!entries.some((e) => e.isIntersecting)) return;
       near.disconnect();
-      run();
+      if (seq === initialSeq) run();
     },
     { rootMargin: "300px 0px" },
   );

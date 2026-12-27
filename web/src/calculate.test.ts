@@ -166,6 +166,51 @@ test("an index in ratio units cannot produce a dose, a weighing, a new form or a
   }
 }, 60_000);
 
+test("a strict MWD cutoff reports the chain and mass shares on the declared basis", () => {
+  const known = "number\nPS\n100 1\n300 1";
+  const weight = known.replace("number", "weight");
+  for (const [input, number_fraction, mass_fraction] of [[known, "1/2", "1/4"], [weight, "3/4", "1/2"]] as const) {
+    const a = cli(["mwd", "-", "--below-g-mol", "300."], input);
+    expect(a.status, a.line).toBe(0);
+    expect(a.json).toEqual({ ...bridge.mwd(input).json, below: { cutoff_g_mol: "300", number_fraction, mass_fraction } });
+  }
+  for (const bad of ["2", ".3", "2e2", "200 g/mol", "100.0000000000001"]) {
+    const a = cli(["mwd", "-", "--below-g-mol", bad], known);
+    expect(a.status).toBe(2);
+    expect(a.json.code).toBe("FCHEM-IO-MWD-INVALID");
+    expect(a.json.mn).toBeUndefined();
+  }
+  expect(cli(["mwd", "-", "--below-g-mol"], known).status).toBe(2);
+}, 120_000);
+
+test("mwd --against accepts a pipe on either side and rejects an unusable pair as a whole", () => {
+  const file = join(root, "annex/fchem-cli/examples/inputs/oligomer.gpc");
+  const other = "weight\r\npolystyrene\r\n100 2\r\n1000 10\r\n";
+  const a = cli(["mwd", file, "--against", "-", "--below-g-mol", "200"], other);
+  expect(a.status, a.line).toBe(0);
+  expect(a.json).toMatchObject({
+    below: { number_fraction: "1/2", mass_fraction: "1/3" },
+    comparison: {
+      second: { below: { number_fraction: "2/3", mass_fraction: "1/6" } },
+      number: { order: "crosses", first_leads: { gap: "1/3" }, second_leads: { gap: "1/6" } },
+      mass: { order: "first_never_lower", first_leads: { gap: "5/6", cutoff_g_mol: "1000" } },
+    },
+  });
+  const swapped = cli(["mwd", "-", "--below-g-mol", "200", "--against", file], other);
+  expect(swapped.json.comparison.mass.order).toBe("second_never_lower");
+  expect(swapped.json.comparison.mass.second_leads.gap).toBe("5/6");
+  const equal = cli(["mwd", file, "--against", file]);
+  expect(equal.json.comparison.mass).toEqual({ order: "equal" });
+  expect(equal.json.comparison.second.below).toBeUndefined();
+  for (const opts of [["-", "--against", "-"], [file, "--against"], [file, "--against", "-", "--against", file],
+    [file, "--below-g-mol", "200", "--below-g-mol", "300"], [file, "--against", "-"], ["-", "--against", file]]) {
+    const bad = cli(["mwd", ...opts], other.replace("polystyrene", "PS"));
+    expect(bad.status, bad.line).toBe(2);
+    expect(bad.json.mn).toBeUndefined();
+    expect(bad.json.comparison).toBeUndefined();
+  }
+}, 60_000);
+
 test("piped documents outside the workspace retain order, units, calibration and the original exit", () => {
   const trace = "number\npolystyrene\n100 1\n200 1\n";
   const answer = cli(["mwd", "-"], trace);
@@ -207,6 +252,26 @@ test("history checks kelvin on every exposure and recovery before returning an I
   const malformed = exposure.replace("305.15", "32") + "\nrecovery 60";
   same(run(malformed), bridge.history(malformed), 2);
 });
+
+test("mwd never consumes the first slice as the calibration standard (fc-bd-001-oaj6r)", () => {
+  for (const row of ["100 1", "2 1", "100. 0.5", "100\u00851", "1e2 1", "1/2 2", "2,5 1", "9".repeat(80) + " 1",
+    "PS\tlot 8"]) {
+    const doc = "weight\r\n" + row + "\r\n200 1\r\n";
+    const refused = cli(["mwd", "-"], doc);
+    same(refused, bridge.mwd(doc), 2);
+    expect(refused.status, row).toBe(2);
+    expect(refused.json.code).toBe("FCHEM-IO-MWD-INVALID");
+    expect(refused.json.reason).toContain("calibration");
+    expect(refused.json.next_actions.join(" ")).toContain("polystyrene");
+    for (const key of ["mn", "mw", "dispersity", "slices"]) expect(refused.json[key]).toBeUndefined();
+  }
+  const valid = 'number\r\nPS "batch 1"\r\n100. 1\r\n200 1\r\n';
+  const result = cli(["mwd", "-"], valid);
+  same(result, bridge.mwd(valid));
+  expect(result.json).toMatchObject({ calibration: 'PS "batch 1"', slices: 2, mn: { lo: "150" } });
+  const malformed = "weight\n100 1\nbad\n";
+  same(cli(["mwd", "-"], malformed), bridge.mwd(malformed), 2);
+}, 60_000);
 
 test("mwd checks molar mass in g/mol on every slice before returning moments (fc-bd-001-pa2ay)", () => {
   const run = (doc: string) => cli(["mwd", "-"], doc);

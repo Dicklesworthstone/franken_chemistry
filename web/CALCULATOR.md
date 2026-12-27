@@ -330,6 +330,85 @@ is distributed evenly across the 12 K, the extra heat capacity suffices. Both cu
 The overall answer stays `Indeterminate`. Measure cumulative heat versus temperature within the window,
 loaded properties and contact resistance. Check flux and temperatures at both faces over the whole duty.
 
+### Does any pad in the specified range meet the duty?
+
+Take the same 162 g example at a loaded thickness of 9 to 11 mm and an area of 0.324 m².
+The source supplies 50 W/m² for 1,800 s and may rise by 12 K. Choose **Wide range** or
+**Tighter range** on the page, or run these commands with the same two paths.
+
+```sh
+bun web/src/calculate.ts heat-duty "$recipe" "$record" 0.324 9..11 1500..1800 0.034..0.046 0.02..0.05 12 50 1800 --flux-step 1
+bun web/src/calculate.ts heat-duty "$recipe" "$record" 0.324 9..11 1650..1700 0.036..0.042 0.02..0.04 12 50 1800 --flux-step 5
+```
+
+| Loaded properties | Sufficient throughout | Unresolved | Ruled out throughout |
+|---|---|---|---|
+| Wide, 1 W/m² steps | 1 through 4 | 5 through 10 | 11 through 50 |
+| Tighter, 5 W/m² steps | 5 | None | 10 through 50 in steps of 5 |
+
+All settings in the table are in W/m². In the wide case even the largest storage budget gives
+only 17,475 J/m² at the requested flux. That covers at most 349.5 s. Reducing the flux by 46 steps
+suffices. At least 40 steps are necessary. The exact minimum is open.
+
+For the tighter case, 5 W/m² needs at most
+`5 × (0.04 + 1800/825 + 0.011/(3 × 0.036)) < 11.62 K` even without melting.
+At 10 W/m² storage is at most `850 × 11.8 + 7575 = 17605 J/m²`, below the required 18,000.
+Nine downward steps are therefore the smallest change **on this dial**. Select **Try lower flux**
+to rerun with just that change. These are conditional model examples. A range does not establish
+that any member can be manufactured or that the pad survives a second duty.
+
+Use a single decimal or `low..high` for each of thickness, specific heat, conductivity and contact
+resistance. Each is fixed within one run. The area and weighing never vary between controller settings.
+For a dial, give a positive decimal step and a requested flux equal to 1 through 10¹² whole steps.
+The menu starts one step above zero and ends at the request. Omit `--flux-step` to allow continuous
+adjustment. Either form accepts `--melt-window` next and `--check REPORT` last. Curve bounds must
+hold throughout the stated range. Changing a limit, step or reading requires a new report.
+
+With ranges or a dial, inspect `family`, `exclusion_bound` and `sufficiency_bound`. Each bound names
+the property values used. The two `at_ceiling` records can refer to different face temperatures.
+`controller.unresolved_ticks` uses inclusive step numbers. A null `sufficient_through` gives no
+positive setting to recommend. Only a proved minimum populates `decrease.minimum_on_this_dial`.
+
+### Which part of the melting curve would settle the question?
+
+Choose **Same heat, two curves**. Open **Use a partial melting curve** and choose **Find useful readings**.
+The calculator asks how much of the first full melting heat the pad has absorbed by a given temperature.
+For the same 6 W/m² load, try the two illustrative rows separately.
+
+| Pad rise in K · lower fraction · upper fraction | Conditional result over 1,800 s |
+|---|---|
+| No rows | Indeterminate. Full melting heat alone leaves the timing open. |
+| `8 0.30 1` | Sufficient. At the face ceiling the pad would have taken up at least 10,911 J/m². |
+| `12 0 0.15` | Excluded. Even the generous storage limit falls to 10,710.45 J/m². |
+
+Supply cumulative **equilibrium** fractions in [0, 1] from one initial state. The temperature rises
+are in the pad relative to that state. Use the same loaded article and heating history as the duty.
+Subtract base sensible heat. Correct instrument response and bound baseline and transfer errors before
+using a scan. A partial instrument integral or the ratio of the second scan to the first does not establish
+these bounds. No curve is inferred from the measured total. The rows are conditional assumptions.
+
+```sh
+recipe=crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml
+record=web/examples/paired-melt.toml
+bun web/src/calculate.ts heat-duty "$recipe" "$record" 0.324 10 1620 0.039 0.03 12 6 1800 --melt-window
+bun web/src/calculate.ts heat-duty "$recipe" "$record" 0.324 10 1620 0.039 0.03 12 6 1800 --melt-window 8 0.30 1
+bun web/src/calculate.ts heat-duty "$recipe" "$record" 0.324 10 1620 0.039 0.03 12 6 1800 --melt-window 12 0 0.15
+```
+
+Give up to 32 triples after one `--melt-window`, in order of strictly increasing positive rise.
+For example, `--melt-window 8 0.2 0.5 11 0.4 0.45` describes two uncertain readings.
+The bounds must allow a nondecreasing curve. An upper bound just short of the face limit cannot
+cap later uptake. No slope or interpolation between readings is assumed.
+Append `--check heat-duty.json` to recompute a download with the same documents, load and rows.
+Omit the option entirely to reproduce reports made with full heat alone.
+
+In `melt_window.at_ceiling`, a fraction below `necessary_fraction_at_face_ceiling` at the stated
+face limit excludes the duty. A lower bound reaching `one_sufficient_reading.fraction_at_least`
+by its stated rise suffices. These are separate tests. For this example, less than 0.1618 by
+11.82 K rules out the load and at least 0.283 by 10.2815 K suffices. Gaps between the tests can
+remain. A null suggested reading gives no test of that kind. The original flux suggestion and
+`source_rise_sufficient_K` use sensible heat alone even when `sufficient_by` credits melting.
+
 ### Assumptions and bounds
 
 One uniform, fixed, one-dimensional slab starts at uniform temperature with its sides and rear insulated.
@@ -363,6 +442,191 @@ The subscripts “lo” and “hi” below use the endpoints returned by the wei
   It suffices that `q [R + tn/C_lo + d/(3kn)] ≤ Δ`. The smallest bracket over positive integers uses
   the first `n` with `n(n+1)t/C_lo ≥ d/(3k)`, by subtracting adjacent terms. Dividing `Δ` by that bracket
   gives the sufficient flux. This comparison changes no physical dimension of the pad.
+* **Partial melting curve.** Let `F(z)` be the fraction absorbed by a pad rise `z`.
+  Cap `L_hi` in the necessary calculation by multiplying it by the smallest upper fraction
+  at or beyond `H` (default 1). Solving `U ≥ max(qt, d q² t / (2kH))` for the minimum fraction
+  gives the necessary reading. The full latent inventory in the report stays unchanged.
+* **First arrival at the face limit.** Temperature is nondecreasing in time by comparison with
+  a time shift under the same imposed flux. Thus `k T_xx = u_s ≥ 0`, so `−q/k ≤ T_x ≤ 0`.
+  At first arrival the rise at fractional depth `y` must be at least `max(0,H − B y)` with
+  `B = qd/k`. At least `a(z) = clamp((H − z)/B, 0, 1)` of the pad has then reached rise `z`.
+  Integrate this ramp to obtain a sensible lower bound `C_lo a(0) [H − B a(0)/2]`.
+  In order of increasing rise, let `f_i` be the running maximum lower fraction, initially zero.
+  Add `(L_lo/A) Σ a(z_i) (f_i − f_previous)` for the latent contribution. Each increment counts
+  only once. If the sum of the two bounds reaches `qt`, the ceiling cannot be reached before
+  the duty ends. This includes equality. For a suggested single reading the calculator uses
+  `z = H − B` when positive, otherwise `H/2`, and solves the same inequality for a sufficient
+  fraction at that rise. Other combinations of readings can work too.
+* **Ranges and controller steps.** The storage ceiling increases with the available rise, the
+  upper mass and specific heat. The conduction time cap also increases with `k/d`.
+  Use the smallest resistance and thickness and the largest conductivity and specific heat to
+  exclude the entire range. Reverse these choices for sufficiency. This maximizes the comparison
+  rise for every cut and minimizes the first-arrival ramp pointwise. Correlations that keep these
+  corners from coexisting can make the bounds loose. No fitted joint distribution is assumed.
+  As flux increases, `H` falls or stays fixed. The cap on accessible latent heat can only decrease
+  because more upper readings apply. The first-arrival ramp only drops. Required energy and the
+  comparison rise increase. Two binary searches therefore bracket the gap without skipping a
+  possible setting. Each boundary report includes the calculation at its own flux.
+
+### Next use after a bath
+
+The [worked overnight example](../docs/delivery/BD-554/README.md#which-listed-rest-covers-the-next-use)
+runs through `exposure.py duty`. The command uses the same comparison, storage, moment and dial searches.
+For this calculation the mass is fixed per article. `C` is the heating capacity per unit area.
+`L₋` and `L₊` below are the low and high **recovered** latent energies per unit area. Each article
+starts from its own stage temperature. All rises refer to that start. The equilibrium fraction `F`
+is continuous and linear between specified knots. The time comparison and slope bounds above still
+apply at corners by smoothing the enthalpy curve, keeping the same lower and upper heat capacities
+and passing to the limit. A jump would need a separate treatment.
+
+For a segment from rise `a` to `b` with fraction increment `w`, add
+`w clamp((z − a)/(b − a), 0, 1)` to `F(z)`. Thus the latent cap at the source limit is `L₊ F(H)`.
+For the first-arrival test integrate that segment along the ramp. Write
+`P(z) = ∫₀¹ max(0, H − B y − z) dy`, where `B = qd/k`. The segment adds
+`L₋ w [P(a) − P(b)]/(b − a)`. The separate first-use option `--melt-window` supplies inequalities
+at individual readings. It cannot use these slopes.
+
+**Earlier absorption can suffice.** Write `T` for pad rise and `ℓ` for absorbed latent energy per area
+at a position, scaled so its depth average is the energy per pad area. In fractional depth `y`,
+`C T_s = (k/d) T_yy − ℓ_s`, with `ℓ_s ≥ 0`. Compare with the purely sensible solution at the same
+flux. The difference has insulated boundaries. Every unit of latent energy absorbed at least
+`τ = 4Cd/(9k)` seconds before the end reduces the final face rise by at least `0.95/C` per unit area.
+Indeed, the insulated heat kernel at the front after lag `u` is
+
+```text
+1 + 2 Σ_{n≥1} cos(nπy) exp(−n²π²ku/(Cd)).
+```
+
+For `u ≥ τ`, the sum including the factor 2 has magnitude at most `2 Σ exp(−4n) < 2/49 < 0.05`
+since `π > 3` and `exp(4) > 50`. Later absorption also cools the face because the heat kernel is
+nonnegative. The maximum face temperature occurs at the end under constant flux.
+
+Use the whole-pad sensible upper rise `U = qt/C + B/3`. For `t > τ` and `U > H` the required
+early uptake is `Y = C(U − H)/0.95`. At `t − τ`, compare the actual mean rise with
+`m = [q(t − τ) − Y]/C`. Below `m`, conservation already gives more than `Y` latent uptake.
+At or above `m`, bound the average fraction for each segment from below by
+
+```text
+w max(0, 1 − ∫₀¹ max(0, b − m − B(½ − y)) dy / (b − a)).
+```
+
+To see why, the actual profile has slope in `[−B, 0]`. Its difference from the line
+`m + B(½ − y)` is nondecreasing and has nonnegative mean. On any rear interval, its integral
+is therefore nonnegative. The positive deficit below `b` lies on a rear interval, so its integral
+cannot exceed that for the line. Extending the segment below zero fraction only lowers its contribution.
+Multiply the sum by `L₋`. If it reaches `Y`, both mean cases suffice. The `earlier` record gives
+the time, split mean, target and conditional lower bound. This last bound applies only on the higher
+mean branch.
+
+**Late heating can exclude a load.** Set `M = C + L₊ s`, where `s` is the largest segment slope
+`F′` over segments whose intersection with `[0, H]` has positive width (segments starting strictly
+below `H`, or `0` if melting starts at or above `H`). On any feasible duty, temperature stays in
+`[0, H]` and never decreases, so enthalpy is only traversed on `[0, H]`. Because `F` is continuous
+and piecewise linear, a segment starting at `H` meets `[0, H]` in a single point of zero width and
+adds no heat capacity on `[0, H]`, whereas a segment straddling `H` (`a < H < b`) keeps its full
+slope unchanged on `[a, H]`. Over the last `v = Md/(6k)` seconds, comparison with a slab of
+constant areal capacity `M` gives a lower bound on the actual rise. In fact `M T_s ≥ (k/d) T_yy`
+holds throughout any feasible run because `0 ≤ T ≤ H` and temperature never decreases.
+The initial profile for this comparison is the profile at `t − v`. Its insulated evolution at the
+front stays above its original mean because the profile is nonincreasing in depth and the mean is
+conserved. The additional rise from the imposed flux at the front after time `v` is
+
+```text
+qv/M + B [1/3 − (2/π²) Σ_{n≥1} exp(−n²π²kv/(Md))/n²].
+```
+
+This follows by subtracting the particular solution `qs/M + B(1/3 − y + y²/2)` and expanding
+the initial difference in insulated cosine modes. Every exponential is less than `1/4`, so the
+bracket exceeds `1/4`. At the start of this interval the mean is at least
+`[q(t − v) − L₊ F(H)]/C` for any feasible duty. Adding the face rise and requiring at most `H`
+gives the additional time cap
+
+```text
+max(v, [C H + L₊ F(H)]/q − (d/k)[C/4 − (M − C)/6]).
+```
+
+The maximum with `v` leaves shorter runs alone. Only a strict violation excludes by `diffusion`.
+The calculation retains `late_diffusion` when it tightens the storage cap.
+
+Both comparisons preserve the dial ordering. As flux increases, the early target rises and the split
+mean falls. The line spreads more, which can only increase its integrated positive deficit at fixed
+mean. For the late diffusion cap, increasing flux decreases or fixes `H = hot_K − initial_K − qR`,
+so the set of segments with `a < H` can only shrink; therefore `s`, `M` and `v` decrease or stay
+fixed, the time penalty `(d/k)[C/4 − (M − C)/6]` increases or stays fixed, and the storage time
+`[C H + L₊ F(H)]/q` decreases. Taking the minimum of storage time with
+`max(v, [C H + L₊ F(H)]/q − (d/k)[C/4 − (M − C)/6])` therefore decreases or stays fixed even across
+chart knots or sign changes of the time penalty. This applies only to the continuous reheat law and
+leaves the separate first-melt `--melt-window` inequalities and unadmitted `Estimated` scope
+unchanged. Each search uses exact rational arithmetic on the supplied inputs, including the binary64
+cooling outputs. This does not bound the underlying numerical or physical errors of the recharge
+model.
+
+### Melting scan thresholds
+
+For `exposure.py duty --scan-targets`, fix one article, one rest and the requested positive flux.
+Find the smallest recovered latent energy per area `L` that avoids exclusion, then the smallest
+that establishes sufficiency. These invert the comparisons above. Neither one locates the exact
+transition of the heat equation. Put `X = qt`, `H = hot_K − initial_K − qR`, `B = qd/k`, `a = F(H)`
+and `s = max F′` over the same reachable segments that overlap `[0, H]` with positive width (`0`
+when melting starts at or above `H`). If `H ≤ 0`, no finite heat suffices or avoids exclusion.
+
+Write `D(z,p)` for the least nonnegative `L` with `Lp ≥ z`. It is zero when `z ≤ 0`, infinite
+when `z > 0` and `p = 0`, and `z/p` otherwise. For positive head the necessary threshold is
+
+```text
+max( D(max(X, XB/(2H)) − CH, a),
+     min(D(6kt/d − C, s), D(X − CH + BC/4, a + Bs/6)) ).
+```
+
+Storage and the depth moment both have to hold, so `CH + La` must cover the larger demand.
+The late time cap is a maximum. Either its lag `(C + Ls)d/(6k)` covers the entire duration or
+its other term must reach `t`. Solving these inequalities gives the inner minimum. A nonpositive
+time penalty makes the second alternative automatic once storage passes. When no melting is
+reachable (`a = 0` and `s = 0`), any pure-sensible storage, conduction or diffusion exclusion makes
+`necessary` infinite (`null`), because no finite latent heat above `H` avoids exclusion.
+
+The sensible-only test gives a sufficient threshold of zero when it passes. Otherwise let `E`
+be the average sensible energy per area along the lower ramp `max(0, H − By)` and `f` the average
+of `F` there. First arrival requires `E + Lf ≥ X` to certify the duty. The earlier-absorption
+comparison gives another way to certify it. With `g` the sum of the lower segment fractions at
+the split mean above, use
+
+```text
+min(D(X − E, f), D(Y, g)).
+```
+
+Omit the second term if `t ≤ τ` or `q(t − τ) ≤ Y`. Equality at a finite threshold satisfies
+the corresponding test. Multiplication by pad area gives the recovered joules in `heat_targets`.
+A null threshold denotes infinity.
+
+To infer a target for the original full melting scan in J/g of core, divide each joule threshold
+by the selected grams of core times the recovered fraction weighted by **melting** shares. At
+zero recovery, zero demand stays zero and a positive demand is unreachable. Take each maximum
+separately across the articles. One shared scan has to work for all of them, regardless of counts.
+Intersect the resulting bands with the retained scan, which is a singleton for a selected joint
+point. Below the necessary threshold at least one article is excluded. At or above the sufficient
+threshold all pass the conditional comparison. The gap remains unresolved.
+
+## Do earlier temperature readings identify a gain on contact three?
+
+Open **Try paired temperatures** under Research → Measurements in a site build with this tool.
+Load case 39 and use three pairs. Enter a range of 0.0329 to 0.0331 m² K/W for the contact
+between probe and layered foam at 50 kPa. The interpolated comparison now favors the layered
+foam. Try 0.0335 at both ends to see how a different buried join can change the answer, even
+with that face resistance fixed. The uniform control stays at 0.005. Both examples are simulations.
+
+**Save readings** includes the selected temperature pairs, duty, source label and any face limits.
+**Save comparison** adds the case indices, exact fractions and heat predictions that set each
+interval. To replay the readings offline, put the first download in the project folder.
+
+```sh
+python3 -IB docs/delivery/BD-554/probe_replay.py --readings probe-readings.json --between --both --offset-K .008
+```
+
+Compare `between` with `conditioned` when using face limits. Check the corresponding
+`_free_error` entries before relying on stable calibration. A missing fit needs investigation.
+[The experiment notes](../docs/delivery/BD-554/README.md#would-measuring-the-face-resistance-settle-case-39)
+give the scope, sensor assumptions and the two modeled joins.
 
 ## Composition, identity and admission
 
@@ -388,8 +652,10 @@ printf 'formula H2O\nunit kg/mol\nsubmit honest\n' | bun web/src/calculate.ts ad
 
 ## Molecular-weight distributions and exposure histories
 
-A GPC trace gives the amount basis (`number` or `weight`), calibration standard and then one
-molar mass in g/mol and amount per line. The terminal calculator requires at least 10 g/mol for
+A GPC trace gives the amount basis (`number` or `weight`) on line 1, the name of the calibration
+standard on line 2 and then one molar mass in g/mol and amount per line. A row of numbers on
+line 2 could be the first slice. The terminal calculator refuses it. Include the name of the
+standard alongside any lot number. The calculator requires at least 10 g/mol for
 every slice. Write 2 kDa as `2000`. A slice below 10 g/mol stops the command and identifies the
 slice without converting it. In this number-basis example the two amounts are equal.
 
@@ -399,6 +665,53 @@ printf 'number\npolystyrene\n100 1\n200 1\n' | bun web/src/calculate.ts mwd -
 
 The number average is 150 g/mol, the weight average is 500/3 g/mol and the dispersity is 10/9.
 These moments describe the stated trace and calibration.
+
+To count chains below a chosen mass, add `--below-g-mol`. Give a decimal of at least 10 g/mol
+with up to 12 decimal places. A slice at the cutoff stays out. Try these synthetic traces.
+
+```sh
+printf 'number\npolystyrene\n100 1\n300 3\n' | bun web/src/calculate.ts mwd - --below-g-mol 200
+printf 'weight\npolystyrene\n100 0\n200 3\n400 2\n' | bun web/src/calculate.ts mwd - --below-g-mol 200
+```
+
+Both give Mn = 250 g/mol, Mw = 280 g/mol and Đ = 28/25. The first result's `below` object
+has `number_fraction` equal to `1/4` and `mass_fraction` equal to `1/10`. One of four chains
+is below 200 g/mol. It contributes 100 of the total 1000 mass units. In the second trace
+the amount at 100 g/mol is zero. Change the cutoff and the ranking reverses twice.
+
+| Strictly below (g/mol) | A · chain share | A · mass share | B · chain share | B · mass share |
+| ---: | ---: | ---: | ---: | ---: |
+| 200 | 1/4 | 1/10 | 0 | 0 |
+| 300 | 1/4 | 1/10 | 3/4 | 3/5 |
+| 400 | 1 | 1 | 3/4 | 3/5 |
+
+In a local site build, open the GPC figure (`/#gpc`), expand **Check your own trace or
+compare two** and select **Compare a second trace**. The examples above are loaded as
+A and B. Paste a trace or choose **Open file**. **Save input** and **Save result** give you
+the text and the JSON for that side. In **Across all cutoffs**, select any gap or interval
+to use its cutoff above. **Save comparison** gives you both results with the largest gap in
+each direction. Reproduce the same JSON from the two saved inputs with
+
+```sh
+bun web/src/calculate.ts mwd trace-A.gpc --against trace-B.gpc --below-g-mol 200
+```
+
+Either trace can be `-` for standard input. Omit `--below-g-mol` to compare all cutoffs without
+picking one. The two amount bases may differ. Both traces must name the same calibration
+standard. Check that the methods and sampling are comparable before interpreting the difference.
+
+The reader checks the original traces with the installed Rust module. For a slice at mass M,
+number share f gives mass share f M / Mn. For weight input it uses the same relation in reverse.
+It merges the two ordered sets of positive slices and evaluates the strict shares just before
+including each new mass. Between adjacent masses u and v, every cutoff T with u < T ≤ v gives
+the same answer. Tied largest gaps use the first such upper limit. Outside those intervals
+the shares agree. Zero amounts have no effect.
+
+Read `comparison.number` and `comparison.mass` separately. Each `order` is `equal`,
+`first_never_lower`, `second_never_lower` or `crosses`. In this example both cross.
+The greatest excess of A over B by number is 1/4 at 200 g/mol, while by mass it is 2/5
+at 400 g/mol. B leads by 1/2 on both measures at 300 g/mol. These are **percentage-point
+differences** when multiplied by 100. Neither share measures migration or coating tack.
 
 For a history each line gives exposure or recovery, duration in seconds, temperature in kelvin,
 ambient relative humidity as a fraction, medium, strain and irradiance in W/m². The terminal

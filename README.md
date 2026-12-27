@@ -77,6 +77,14 @@ in your own recipe and values, and run it with `--args`. All values in them are 
 Every result says what kind of claim it is. This early build prints `NoClaim` for bookkeeping, `Estimated` for models
 and `Refused` with a reason. `"$fchem_bin" --help` lists the verbs. [More in `annex/`](annex/README.md#try-it).
 
+Two worked examples show how a choice of inputs can change a decision.
+
+- [Which chains can separate from a solvent?](docs/implementation/POLYMER_SOLUTION.md) Two synthetic distributions
+  have the same number and weight averages. Only one can lower its free energy by separating in the model.
+- [Should two capsule feeds share a liquid?](docs/implementation/MELT_WINDOW.md) Changing the starting temperature
+  can reverse the comparison. With a measured scan, you can also [integrate the heat in the working range](docs/implementation/PCM_RETENTION.md)
+  or [use the scan shape in a contact calculation](docs/implementation/SCAN_TOUCH.md).
+
 ## Status
 
 > **M0 is partially implemented.** The thirteen M0 crates cover exact arithmetic and atomic weights, formulas and
@@ -114,13 +122,13 @@ and `Refused` with a reason. `"$fchem_bin" --help` lists the verbs. [More in `an
 >
 > **M0 exit (BD-075) remains open.** On 26 December every check of the merge lane passed at one revision, `30adb700`.
 > The [record of attempts](docs/delivery/FW-74/attempts.jsonl) lists the runs that failed or were lost before that, with
-> their causes. At the same revision the [exit record](docs/delivery/G-WEDGE-00.md) finds eight of the nine
-> criteria of plan §37.5 met. The ninth, structure parsing, missed its target of 100% (98.3% parsed) and exits on its
-> fallback, which is not a pass. No kill criterion fired. All 29 M0 gates have a valid receipt there. A receipt goes
-> stale when a file its gate reads changes, so check [the receipts](docs/delivery/BD-063/receipts/) against a later
-> revision before counting passes. Only the x86-64 branch was run
-> ([single-ISA record](docs/delivery/SINGLE_ISA_BRANCH.md)). The exit waits for one protected integration (G-SUB-103)
-> and for the close-out of its remaining issues.
+> their causes. The [exit record](docs/delivery/G-WEDGE-00.md) shows eight of the nine criteria of plan §37.5
+> met. Structure parsing missed its target and used its fallback. No kill criterion fired.
+> All 29 M0 verification gates have a reusable receipt there. [Replay the review](docs/delivery/BD-075/README.md)
+> to see which receipts still apply after a change and how the five components and the graph round trip
+> determine `G-RUNG-01`. Only the x86-64
+> branch was run ([single-ISA record](docs/delivery/SINGLE_ISA_BRANCH.md)). The exit waits for one
+> protected integration (G-SUB-103) and for the close-out of its remaining issues.
 > K-VER admits model-free enclosures only. No measured or validated chemistry claim is admitted.
 > See the [23 December reality check](docs/delivery/REALITY_CHECK_2026-12-22.md) for the working examples and gaps,
 > the [21 December review](docs/delivery/REALITY_CHECK_2026-12-21.md) for the previous comparison,
@@ -198,6 +206,78 @@ from 26 to 27.5 °C clears both in the chart. Try 2 K to see where the two range
 python3 -IB docs/delivery/FW-73/both.py 26 27.5 --pair 113.4 4 --threshold 0.9
 ```
 
+**Can the model name the winner and miss both heat totals?** In a local website preview, open
+`/research/measurements/#probe-reader`. Keep the three simulated pairs for case 39. Choose
+**Try 0.0329–0.0331**, open **Do both heat totals fit?** and try the case 39 heats.
+Then add 1,000 J/m² to both with **Try both +1,000**. The sign still agrees, but no single
+history fits both totals. The [raw flux example](docs/delivery/BD-554/PROBE_HEAT.md) also allows
+uncertainty in the meter gain.
+
+**Does cooler foam let as much water evaporate?** In the [paired plate example](docs/delivery/FW-82/BREATHE.md),
+the synthetic candidate absorbs 530 J/m² in ten seconds against 400 J/m² for the reference.
+Its vapour resistance is 30 m² Pa/W against 10 for the reference. In a local website preview, open
+`/research/measurements/#wet-plate` and choose **Overlap**. The two ranges overlap, yet the
+candidate still resists vapour more because the foams share one calibration. Choose **Tie**
+or **Reverse**, then save the readings to replay that comparison from the command line.
+
+The [heat balance](docs/delivery/FW-82/CONTACT_BALANCE.md) follows the same two contacts. In this example the
+denser cut takes in 130 J/m² more and uses 60 J/m² less for melting. The [force and thickness readings](docs/delivery/FW-82/LOADED_TOUCH.md)
+show why two cold cuts can each appear soft enough yet require different calibrations of the same force gauge.
+
+**Does a foam stay within a stiffness range at every test point?** In the
+[nine-point shear example](docs/delivery/FW-82/DMA.md#does-the-foam-stay-inside-its-storage-band), the
+synthetic foam gives 95 kPa at 33 °C and 1 Hz. That clears a 40–150 kPa window. At 30 °C and 2 Hz
+it exceeds the ceiling. At 36 °C and 0.5 Hz it falls below the floor. The command tests those listed
+conditions only. A separate recovery measurement is needed to judge how the foam springs back.
+
+```sh
+D=docs/delivery/FW-82
+python3 -IB "$D/superpose.py" "$D/foam-cool.csv" "$D/foam-reference.csv" "$D/foam-warm.csv" \
+  --reference 306.15 --vertical none --glass-events 1 --first-order none \
+  --factors 0.5 1 2 --peaks-hz 1 --laws 0.001 5 --unlisted-times \
+  --storage-grid 40000 150000 --temperatures-c 30 33 36 --frequencies-hz 0.5 1 2
+```
+
+The [paired recovery example](docs/delivery/FW-82/DMA.md#does-the-same-foam-recover-in-time) adds a
+height record from that synthetic foam. At 5 s the foam is back to 98% of its original height.
+With a height speed limit of 0.25 mm/s it must have reached 95% between 4 and 4.4 s.
+
+**How much melting heat survived cycling?** In [the synthetic cycling example](docs/implementation/PCM_RETENTION.md),
+a coupon drops from 10 mg to 8 mg. Both scans give 10 J/g of the material left in the pan at unit gain,
+but only 80% of the original melting heat remains. `fchem durability retention` compares both scans
+on the original composite mass basis.
+
+To [read the scans partway through heating](docs/implementation/PCM_RETENTION.md#how-much-of-the-signal-has-arrived-by-301-k),
+add `--through-k 301`. By 301 K the cycled coupon has given 40 mJ of indicated heat, half its own
+total and 40% of the original full signal. The temperature is the instrument setting.
+To [estimate how much heat crosses a loaded surface](docs/implementation/SCAN_TOUCH.md), give
+`fchem meso touch --instantaneous-scan` the power readings, current mass and layer properties.
+This assumes the heating response is local and immediate.
+
+**Can one foam meet its firmness and density limits?** The [synthetic compression readings](docs/delivery/FW-82/FIRMNESS.md)
+give 20 N at 25% compression and 30 N at 40%. Each stress range overlaps its target. Meeting both requires
+a density of at least 20.2 kg/m³, above the example ceiling of 20 kg/m³.
+
+```sh
+D=docs/delivery/FW-82
+python3 -IB "$D/firmness.py" "$D/foam-firmness.toml" \
+  --stress-kpa 2.02 2.12 3.03 3.18 --max-density-kg-m3 20
+```
+
+**How long did the foam take to spring back?** In [this synthetic height series](docs/delivery/FW-82/RECOVERY.md),
+a 20 mm coupon was compressed to 15 mm. The first reading at or above 95% of its initial height could
+be the one at three or ten seconds. At three seconds the same height loss gives 4.5–5.5% of the original
+thickness and 18–22% of the imposed compression. Which percentage the lab reports matters.
+
+```sh
+D=docs/delivery/FW-82
+python3 -IB "$D/recovery.py" "$D/foam-recovery.csv" --height-fraction 0.95 --max-set-percent 5
+```
+
+[Compare a dry coupon with a humid one](docs/delivery/FW-82/RECOVERY.md#can-dry-and-humid-coupons-agree-at-every-visit).
+At each time the two readings could mean equal compression set. One initial thickness per coupon
+must explain all the readings, and that leaves at least a 0.4743 percentage point gap somewhere.
+
 **Which coating reading would settle the result?** In the synthetic J-B
 [two-inspection example](docs/delivery/FW-82/INSPECTIONS.md), one coupon exceeds 20 J/m² when wet
 and clears that limit after drying. The other lacks a dry reading. Recovering it settles the final
@@ -213,12 +293,35 @@ python3 -IB docs/delivery/FW-82/inspections.py --gain 1 2 --files "$p/panel.expo
 readings on either side of 1 rad/s leave two possibilities. Some spectra meet a storage ceiling of 5.6 MPa
 and a loss floor of 4.4 MPa together, and others miss. The command below includes a third reading at 1 rad/s.
 Now every compatible spectrum on the stated grid meets both limits. This calculation gives no tack or service
-life estimate.
+life estimate. The [soft-feel example](docs/delivery/FW-82/SOFT_FEEL.md) pairs the 1 Hz shear response with a
+separately measured glass-transition step on the same material.
 
 ```sh
 python3 -IB docs/delivery/FW-82/dma.py docs/delivery/FW-82/synthetic-dma.csv \
   --omega 1 --tau 0.1 1 10 --target 5600000 4400000
 ```
+
+**Can I combine sweeps at different temperatures?** In the [three-temperature example](docs/delivery/FW-82/DMA.md#can-the-same-spectrum-describe-three-temperatures),
+one of nine combinations of frequency shifts fits all three synthetic sweeps on the chosen relaxation grid.
+At 313.0575 K and 2 rad/s, the storage modulus is 5.775 MPa and the loss modulus is 4.725 MPa.
+Add [`--laws 0.001 5`](docs/delivery/FW-82/DMA.md#which-temperature-laws-still-fit) to see why the shifts
+can fit a Williams–Landel–Ferry curve yet leave its coefficients poorly constrained.
+
+**What is E′ at 1 Hz and 33 °C?** [Ask in laboratory units](docs/delivery/FW-82/DMA.md#a-reading-at-1-hz-and-33-c)
+with `--at-hz 33 1`. The wide synthetic tension sweep gives about 9.78 MPa on its declared grid.
+The narrower GF-01 sweeps support 0.2 Hz at this temperature and refuse 1 Hz.
+
+**Can I use an export in Hz, °C and MPa?** The [rectangular specimen example](docs/delivery/FW-82/DMA.md#read-a-sweep-in-hz)
+uses two synthetic shear readings. At 1 Hz they fix G′ at 3 MPa and G″ at 2 MPa in the passive model.
+Grid frequencies name the peaks of the relaxing modes. The two limits on the command line use Pa.
+
+```sh
+python3 -IB docs/delivery/FW-82/dma.py docs/delivery/FW-82/instrument-shear.csv \
+  --at-hz 33 1 --peaks-hz 0.1 1 10 --target 3000000 2000000 --unlisted-times
+```
+
+For a recipe with a declared cure, [compare the permanent shear from the network](docs/delivery/FW-82/DMA.md#which-dry-volume-would-agree-with-a-freshly-cured-recipe)
+with the spring allowed by a sweep. The worked coating rules out the affine member even when relaxation times are free.
 
 The M0 identity APIs now include explicit polymer microstructure, versioned equivalence with retained input
 receipts, attributed normalizer migrations, stable formulation concepts, and competing specimen interpretations
@@ -565,6 +668,10 @@ Authored `plateau` queries then estimate permanent affine and phantom shear on a
 dry reference, with measured method-keyed Tg, temperature/frequency applicability and optional separately mapped
 retained mass. Each reference belongs to one physical-history checkpoint; stale cards refuse.
 
+Compare either estimate with a [shear sweep on the same dry reference](docs/delivery/FW-82/DMA.md#how-much-permanent-shear-can-the-readings-support).
+In the synthetic example, the joint readings leave at most 740,000 Pa for a permanent spring. This rules out
+the affine estimate even though it lies below every storage reading.
+
 `migrant_film` continues an accepted reaction checkpoint through passive finite-film transport in **moles**.
 Remaining reactants, products and the same water inventory keep their molecular identities; every excluded
 positive entry is explicitly retained. The command preserves the exact ledger beside its separate numerical
@@ -629,9 +736,9 @@ A capability is *implemented* only when all seven items of plan §0.2 hold:
 7. docs: the `fchem --json` schema, stable exit and refusal codes, a Claim Passport rendering and an executed
    `robot-docs` example.
 
-Anything less is *partial*. Effort spent never counts. Of the 18 claims-registry rows, 6 are `green`: every gate they
-name has a valid receipt in [`docs/delivery/BD-063/receipts`](docs/delivery/BD-063/receipts). The other 12 are not
-implemented and stay `ungated`. A green stage can demonstrate an exact calculation or a correctly refused question while the broader
+Anything less is *partial*. Of the 18 claims-registry rows, 6 are `green`: every gate they name has a valid receipt in
+[`docs/delivery/BD-063/receipts`](docs/delivery/BD-063/receipts). The other 12 are not implemented and
+stay `ungated`. A green stage can demonstrate an exact calculation or a correctly refused question while the broader
 capability remains partial. Apply the seven conditions above to each capability and check gate evidence at the
 candidate revision.
 

@@ -112,6 +112,15 @@ for (const pu of [false, true]) {
       await at("recipe").evaluate(el => { (el as HTMLTextAreaElement).value += "\n# restored by browser"; });
       await save.click();
       expect(await status.innerText()).toContain("recipe changed");
+      expect(await at("raw").textContent()).toBe("");
+      expect(await at("copy").isVisible()).toBe(false);
+      expect(await at("form-preview").textContent()).toBe("");
+      expect(await at("save-blank").isVisible()).toBe(false);
+      expect(await at("state").innerText()).toContain("Inputs changed");
+      if (!pu) {
+        expect(await at("save-check").isVisible()).toBe(false);
+        expect(await at("duty").isVisible()).toBe(false);
+      }
       await check.click();
       expect(await save.isVisible()).toBe(false);
       await at("recipe").fill(old + "\n# other command document");
@@ -120,6 +129,7 @@ for (const pu of [false, true]) {
       expect(await save.isVisible()).toBe(false);
       await at("recipe").fill(old);
       await open();
+      expect(await at("save-blank").isVisible()).toBe(true);
       expect(await water.inputValue()).toBe(pu ? "0.061" : "1.8");
       expect(await save.isVisible()).toBe(false);
       await at("file-record").setInputFiles(saved);

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cards, checkChoice, checkForecastScopes, checkPublishedChoices, gallery, readNotebookRecord, reports, study, type Choice, type Trial } from "./notebook";
+import { cards, chart, checkChoice, checkForecastScopes, checkPublishedChoices, gallery, readNotebookRecord, reports, study, type Choice, type Trial } from "./notebook";
 
 const archive = join(import.meta.dir, "../../docs/lab-notebook");
 const { trial } = Bun.TOML.parse(readFileSync(join(archive, "FREEZES.toml"), "utf8")) as { trial: Trial[] };
@@ -242,4 +242,123 @@ test("the published cooling table preserves the controls, unit conversion and re
     const values = rows.slice(1).map((row) => Number(row[column + 1]!.replace("−", "-")));
     expect(values).toEqual(matches[0].foil.map((joules: number) => Number((joules / 1000).toFixed(2))));
   }
+});
+
+function tallyRows(html: string) {
+  const rows: { tone: string; label: string; count: string; barLeft: string | null }[] = [];
+  new HTMLRewriter()
+    .on(".nb-chart.tally .ty", {
+      element(el) {
+        const tone = (el.getAttribute("class") ?? "").split(/\s+/).find((name) => name !== "ty") ?? "";
+        rows.push({ tone, label: "", count: "", barLeft: null });
+      },
+    })
+    .on(".nb-chart.tally .ty p > span", { text(t) { rows.at(-1)!.label += t.text; } })
+    .on(".nb-chart.tally .ty p > b", { text(t) { rows.at(-1)!.count += t.text; } })
+    .on(".nb-chart.tally .ty .tk s", {
+      element(el) {
+        rows.at(-1)!.barLeft = /left:([^;]+)/.exec(el.getAttribute("style") ?? "")?.[1] ?? "";
+      },
+    })
+    .transform(html);
+  return rows;
+}
+
+test("tally charts apply declared bars, draw track bar marks, and reject invalid thresholds", () => {
+  const bySlug = (slug: string) => tallyRows(study(cards.find((c) => c.slug === slug)!));
+  expect(bySlug("thermal-memory")).toEqual([
+    { tone: "pass", label: "Survey, three papers", count: "130 of 135", barLeft: "75.000%" },
+    { tone: "pass", label: "Transfer, three papers", count: "122 of 149", barLeft: "75.000%" },
+    { tone: "part", label: "High pressure, 40–80 MPa", count: "76 of 117", barLeft: null },
+  ]);
+  expect(bySlug("phase").map((r) => [r.label, r.tone])).toEqual([
+    ["Fan 2022 eutectics (primary)", "pass"],
+    ["Zhou 2023 eutectics", "pass"],
+    ["Sarı 2005 eutectics", "part"],
+    ["Sarı 2004 eutectics", "part"],
+    ["Ambient curve, liquid compositions", "pass"],
+    ["Pressure, octanoic and myristic", "pass"],
+    ["Pressure, lauric and myristic", "pass"],
+  ]);
+  expect(bySlug("thermal-memory-extension").map((r) => [r.label, r.tone, r.barLeft])).toEqual([
+    ["Octadecane with decanoic or dodecanoic acid", "part", null],
+    ["Butyl stearate with 1-tetradecanol", "pass", null],
+    ["Octanol with decanol, scored separately", "neutral", null],
+    ["C8 and C10 acids with alcohols", "neutral", null],
+  ]);
+
+  // Non-75% bars prove the threshold comes from item.bar rather than a hardcoded 0.75 cutoff.
+  const custom = tallyRows(chart({
+    kind: "tally",
+    title: "Threshold controls",
+    caption: "Synthetic",
+    source: "synthetic",
+    items: [
+      { label: "Below 80% bar", hit: 76, total: 100, bar: 0.8 },
+      { label: "At 80% bar", hit: 80, total: 100, bar: 0.8 },
+      { label: "Above 50% bar", hit: 60, total: 100, bar: 0.5 },
+      { label: "Zero on barred item", hit: 0, total: 20, bar: 0.5 },
+      { label: "Empty barred item", hit: 0, total: 0, bar: 0.5 },
+      { label: "Track at 80% bar", hit: 160, total: 200, bar: 0.8 },
+    ],
+  }, 0));
+  expect(custom.map((r) => [r.label, r.tone, r.barLeft])).toEqual([
+    ["Below 80% bar", "part", null],
+    ["At 80% bar", "pass", null],
+    ["Above 50% bar", "pass", null],
+    ["Zero on barred item", "fail", null],
+    ["Empty barred item", "neutral", null],
+    ["Track at 80% bar", "pass", "80.000%"],
+  ]);
+
+  for (const bad of [0, -0.1, 1.05, Number.NaN]) {
+    expect(() => chart({ kind: "tally", title: "Bad", caption: "Bad", source: "synthetic", items: [{ label: "x", hit: 1, total: 2, bar: bad }] }, 0))
+      .toThrow("Invalid tally bar");
+  }
+  for (const [hit, total] of [[3, 2], [-1, 2], [0, Number.MAX_SAFE_INTEGER + 1], [1.5, 2]] as const) {
+    expect(() => chart({ kind: "tally", title: "Bad", caption: "Bad", source: "synthetic", items: [{ label: "x", hit, total }] }, 0))
+      .toThrow("Invalid tally count");
+  }
+});
+
+test("unbarred tallies stay neutral even at high shares or zero controls", () => {
+  const css = readFileSync(join(import.meta.dir, "../static/notebook.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const neutralRule = /\.ty\.neutral\s*\{([^}]*)\}/.exec(css)?.[1] ?? "";
+  expect(neutralRule).toMatch(/(?:^|;)\s*--k\s*:\s*var\(\s*--estimated\s*\)\s*(?:;|$)/);
+  for (const slug of ["liquid-response", "ternary-response", "reversible-coating", "acoustic", "contact"]) {
+    const rows = tallyRows(study(cards.find((c) => c.slug === slug)!));
+    expect(rows.length).toBeGreaterThan(0);
+    for (const row of rows) expect([slug, row.label, row.tone, row.barLeft]).toEqual([slug, row.label, "neutral", null]);
+  }
+});
+
+test("post-hoc and unmasked tally charts cannot imply a pass bar while masked cards keep declared bars", () => {
+  const coexistence = cards.find((c) => c.slug === "coexistence")!;
+  expect(coexistence.tags).toContain("Post-hoc design");
+  expect(tallyRows(study(coexistence))).toEqual([
+    { tone: "neutral", label: "Selection scenarios", count: "120 of 120", barLeft: null },
+    { tone: "neutral", label: "DSC-only inputs, ±0.75 K shift", count: "2 of 4", barLeft: null },
+    { tone: "neutral", label: "Historical pure inputs, zero shift", count: "48 of 128", barLeft: null },
+  ]);
+
+  const probes = cards.find((c) => c.slug === "cooling-probes")!;
+  expect(probes.method.masked).toBe(false);
+  expect(tallyRows(study(probes)).every((r) => r.tone === "neutral" && r.barLeft === null)).toBe(true);
+  const barredProbes = structuredClone(probes);
+  const first = barredProbes.charts[0]!;
+  if (first.kind !== "tally") throw Error("Expected tally chart on cooling-probes");
+  first.items[0]!.bar = 0.5;
+  expect(() => study(barredProbes)).toThrow("unmasked tally chart cannot carry a pass bar");
+
+  // Cards with a post-hoc revision elsewhere still preserve their declared masked tally bars.
+  const melting = cards.find((c) => c.slug === "melting")!;
+  expect(melting.tags).toContain("Post-hoc design");
+  expect(tallyRows(study(melting)).map((r) => [r.label, r.tone])).toEqual([
+    ["Hexadecane, ideal", "part"],
+    ["Hexadecane, UNIFAC", "pass"],
+    ["Alcohol and acid, ideal", "pass"],
+    ["Alcohol and acid, UNIFAC", "pass"],
+    ["Three acids, ideal", "part"],
+    ["Three acids, UNIFAC", "part"],
+  ]);
 });

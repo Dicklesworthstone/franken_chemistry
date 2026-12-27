@@ -29,7 +29,10 @@ export function refusalText(json: Record<string, unknown>) {
 }
 
 /** Keep a separate, unsaved draft for each exact recipe in this tab. Never copy the open weighing. */
-export function connectEntry(engine: Pick<Engine, "weighed">, save: (name: string, data: string, type: string) => void) {
+export function connectEntry(
+  engine: Pick<Engine, "weighed">, save: (name: string, data: string, type: string) => void,
+  recipeChanged: () => void,
+) {
   const panel = document.querySelector<HTMLDetailsElement>("#entry")!;
   const legend = panel.querySelector("summary")!;
   const body = document.getElementById("entry-fields")!;
@@ -58,6 +61,7 @@ export function connectEntry(engine: Pick<Engine, "weighed">, save: (name: strin
   function currentRecipe(active: Sheet) {
     if (recipe.value === active.recipe.replace(/\r\n?/g, "\n")) return true;
     invalidate();
+    recipeChanged();
     status.textContent = "The recipe changed. Reopen the intended recipe and prepare its blank again.";
     return false;
   }

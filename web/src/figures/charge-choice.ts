@@ -23,9 +23,11 @@ export function chargeChoice(out: HTMLElement, terms: Detected, left: HTMLInputE
   if (!range || (field.maxLength >= 0 && field.value.length >= field.maxLength)) return;
 
   const lhs = left.value, rhs = right?.value;
-  out.replaceChildren(choices(`Which charge do you mean for ${c.word} on the ${onLeft ? "reactant" : "product"} side?`, [
-    [c.ion, `Charge ${c.sign}${c.magnitude}`],
-    [c.literal, `Charge ${c.sign}1 · keep the count`],
+  const scope = c.part ? `each unit of part ${c.part} in ${c.word}` : c.word;
+  const unit = c.part ? " per unit" : "";
+  out.replaceChildren(choices(`Which charge do you mean for ${scope} on the ${onLeft ? "reactant" : "product"} side?`, [
+    [c.ion, `Charge ${c.sign}${c.magnitude}${unit}`],
+    [c.literal, `Charge ${c.sign}1${unit} · keep the count`],
   ], button => out.contains(button) && left.value === lhs && right?.value === rhs, field, range));
 }
 

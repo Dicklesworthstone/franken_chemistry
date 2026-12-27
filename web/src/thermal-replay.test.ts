@@ -50,13 +50,16 @@ test("a thermal command that fails before writing its report preserves the Pytho
     .toThrow(/melt_window\.py \(exit 2\).*usage:[\s\S]*recipe_report/);
 });
 
-test("the Rust recipe engine accepts both thermal extrema and requires the final reading", () => {
+test("the Rust recipe matches the input to the thermal replay", () => {
   const original = engine.recipe(recipe);
   expect(original.status).toBe(0);
   expect(original.json).toEqual(JSON.parse(read(fixture + "/recipe.json")));
-  const window = [dir + "/melt_window.py", fixture + "/recipe.json", fixture + "/synthetic-cards.json",
-    "295", "307", "--weighed", "-"];
-  for (const record of [full, partial]) {
+});
+
+for (const [label, record] of [["full retention", full], ["half the decanoic charge lost", partial]] as const) {
+  test(`${label} · both thermal extrema need the final article reading`, () => {
+    const window = [dir + "/melt_window.py", fixture + "/recipe.json", fixture + "/synthetic-cards.json",
+      "295", "307", "--weighed", "-"];
     const support = weigh(record, []);
     expect(support.status, support.line).toBe(0);
     const { weighed } = thermal(window, support.line);
@@ -73,8 +76,8 @@ test("the Rust recipe engine accepts both thermal extrema and requires the final
       expect(selected.window_J_g).toBeCloseTo(end.window_J_g, 7);
       expect(selected.window_J_g).toBe(end.replay_J_g);
     }
-  }
-});
+  });
+}
 
 test("Rust conditional retention reaches the counted contact model on the exact same draws", () => {
   const draws = JSON.parse(read(fixture + "/finished-observations.json"));
@@ -172,25 +175,27 @@ test("the worst sampled calibration corner replays through Rust and defeats the 
   expect(replay.contact.status).toBe("outside");
 });
 
-test("a recovered assay constrains the same Rust balance in both cells, even away from corners", () => {
-  const { inputs: { recipe, pair, packages, acid_window }, split, record } = twoCellSample();
-  const batch = [split, "%%RECORD%%", record];
-  const support = engine.weighed(batch.join("\n"));
-  expect(support.status, support.line).toBe(0);
-  const assay = (fraction: number, error = 0) => ({ fraction, error, unrecovered_g: 0 });
-  const run = (assays: unknown[], feed: object) => thermal([dir + "/thermal.py", "-"], JSON.stringify({
-    operation: "assay_window", inputs: { recipe, pair, packages, acid_window, assays, inventory_error_g: 0,
-      source: "synthetic test", ...feed },
-  }));
-  const one = [null, assay(.41, .001)];
-  expect(run(one, {}).status).toBe("inside");
-  for (const assays of [one, [assay(.47), assay(.41)]]) {
-    const result = run(assays, { support: support.json });
-    expect(result.status).toBe(assays === one ? "unresolved" : "inside");
+const assay = (fraction: number, error = 0) => ({ fraction, error, unrecovered_g: 0 });
+for (const [name, assays, expected] of [
+  ["one recovered assay", [null, assay(.41, .001)], "unresolved"],
+  ["both recovered assays", [assay(.47), assay(.41)], "inside"],
+] as const) {
+  test(`${name} · constrain the same Rust balance in both cells, even away from corners`, () => {
+    const { inputs: { recipe, pair, packages, acid_window }, split, record } = twoCellSample();
+    const batch = [split, "%%RECORD%%", record];
+    const support = engine.weighed(batch.join("\n"));
+    expect(support.status, support.line).toBe(0);
+    const run = (feed: object) => thermal([dir + "/thermal.py", "-"], JSON.stringify({
+      operation: "assay_window", inputs: { recipe, pair, packages, acid_window, assays, inventory_error_g: 0,
+        source: "synthetic test", ...feed },
+    }));
+    if (assays[0] === null) expect(run({}).status).toBe("inside");
+    const result = run({ support: support.json });
+    expect(result.status).toBe(expected);
     for (const witness of [...result.extrema.flat(), result.joint]) {
       const point = engine.weighed([...batch, "%%ARGS%%", ...witness.recipe_args].join("\n"));
       expect(point.status, point.line).toBe(0);
-      const replay = run(assays, { weighed: point.json });
+      const replay = run({ weighed: point.json });
       expect(replay.selected.weighing_record_blake3).toBe(result.weighing_record_blake3);
       expect(replay.selected.grams).toEqual(witness.grams);
       for (const [i, [lo, hi]] of replay.acid_fractions.entries()) {
@@ -198,8 +203,8 @@ test("a recovered assay constrains the same Rust balance in both cells, even awa
         expect(witness.acid_fractions[i]).toBeLessThanOrEqual(hi);
       }
     }
-  }
-}, 15000);
+  }, 15000);
+}
 
 test("a coded composition comparison carries every Rust weighing through the blind score", () => {
   const { inputs: { recipe, pair }, split, record } = twoCellSample();
@@ -240,7 +245,7 @@ test("a coded composition comparison carries every Rust weighing through the bli
   expect(run(2).cause).toContain("weighing record reused");
 }, 15000);
 
-test("two bright controls require different rates until a shorter liquid time can be replayed", () => {
+function brightControls(shortestK29: number) {
   const { inputs: { recipe, pair, packages }, split, record } = twoCellSample();
   const { specimens, acid_window } = JSON.parse(read(fixture + "/readout.json")).inputs;
   const batch = [split, "%%RECORD%%", record];
@@ -250,12 +255,9 @@ test("two bright controls require different rates until a shorter liquid time ca
     liquid_s: [59, 61], assays: packages.map(p => specimens[code].cells[p].assay),
   });
   const trials = { K17: trial("K17"), K29: trial("K29") };
+  trials.K29.liquid_s[0] = shortestK29;
   const run = (operation: string, args: object) => thermal([dir + "/thermal.py", "-"],
     JSON.stringify({ operation, inputs: { recipe, packages, pair, acid_window, ...args } }));
-  const conflict = run("exchange_series", { trials, support: support.json });
-  expect(conflict.status).toBe("incompatible");
-  expect(conflict.witness).toBeNull();
-  expect(conflict.trials.K29.necessary_max_liquid_s).toBeLessThan(7.74);
   function replay(answer: ReturnType<typeof run>, other: string[]) {
     expect(answer.status).toBe("witnessed");
     const { exchange_g_s } = answer.witness;
@@ -283,17 +285,30 @@ test("two bright controls require different rates until a shorter liquid time ca
       }
     }
   }
+  return { split, record, batch, support, trials, run, replay };
+}
 
+test("two bright controls cannot share one rate at the same liquid time", () => {
+  const { run, trials, support } = brightControls(59);
+  const conflict = run("exchange_series", { trials, support: support.json });
+  expect(conflict.status).toBe("incompatible");
+  expect(conflict.witness).toBeNull();
+  expect(conflict.trials.K29.necessary_max_liquid_s).toBeLessThan(7.74);
+}, 15000);
+
+test("a shorter liquid time allows both controls on the same calibration", () => {
   // No midpoint pair works. An interior recovery balance and a corner do.
-  trials.K29.liquid_s[0] = 7.6;
+  const { run, trials, support, batch, replay } = brightControls(7.6);
   const tight = run("exchange_series", { trials, support: support.json, shared_calibration: true });
   replay(tight, batch);
   expect(tight.shared_calibration).toBe(true);
   expect(tight.witness.trials.K17.recipe_args.slice(1, 3)).toEqual(tight.witness.trials.K29.recipe_args.slice(1, 3));
   expect(tight.witness.trials.K17.selection).toBe("recovery");
   expect(tight.witness.trials.K29.selection).toBe("corner");
+}, 15000);
 
-  trials.K29.liquid_s[0] = 5;
+test("separate calibrations require each bright control to replay on its own weighing", () => {
+  const { split, record, run, trials, support, batch, replay } = brightControls(5);
   // K29 uses a second illustrative calibration. Replaying it on K17's record must fail.
   const other = [split, "%%RECORD%%", record.replace("synthetic two-cell feed", "second synthetic feed")
     .replace('["0.999", "1.001"]', '["1.009", "1.011"]')];

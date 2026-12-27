@@ -4,6 +4,7 @@ import { join } from "node:path";
 import screen from "../../docs/delivery/BD-554/isotope/formate-screen.json";
 import { fieldNotes, researchData, researchLink } from "./field-notes";
 import { repo } from "./layout";
+import { readNotebookRecord } from "./notebook";
 
 const root = join(import.meta.dir, "../..");
 const source = (path: string) => readFileSync(join(root, path), "utf8");
@@ -126,4 +127,65 @@ test("research notes have their own search entry and no archive verdict or trial
     if (!path) throw Error(`Missing source path in ${url}`);
     expect(existsSync(join(root, path))).toBeTrue();
   }
+});
+
+test("chain-length melting summary keeps failed odd-acid scores and excluded family decline", () => {
+  const { bradley, webbook } = JSON.parse(readNotebookRecord("thermal-memory/extension/transfer-checks.json").toString()).series;
+  for (const collection of [bradley, webbook]) {
+    expect([collection.alkane.passes, collection.alkane.scores.damped.within_3K, collection.alkane.scores.damped.n]).toEqual([true, 11, 11]);
+    expect([collection.alcohol.passes, collection.alcohol.scores.damped.within_3K, collection.alcohol.scores.damped.n]).toEqual([true, 4, 4]);
+    expect(collection.acid.passes).toBeFalse();
+    expect(collection.acid.scores.damped.mae_K).toBeGreaterThan(collection.acid.scores.linear.mae_K);
+  }
+  expect([bradley.acid.scores.damped.within_3K, bradley.acid.scores.damped.n, bradley.acid.scores.damped.mae_K.toFixed(2)]).toEqual([3, 4, "2.26"]);
+  expect([webbook.acid.scores.damped.within_3K, webbook.acid.scores.damped.n, webbook.acid.scores.damped.mae_K.toFixed(2)]).toEqual([2, 4, "4.12"]);
+  expect(source("docs/lab-notebook/thermal-memory/extension/TRANSFER.md")).toContain("The calculator now declines odd-acid predictions.");
+  expect(html).toContain("Odd-chain acids failed both screens (3/4 on Bradley at 2.26 K mean error, 2/4 on WebBook at 4.12 K, trailing a straight line in both), so the calculator declines odd-chain acid predictions.");
+
+  const run = (inputs: object) => Bun.spawnSync(["python3", "-IB", "-Werror", "docs/delivery/BD-554/thermal.py", "-"], {
+    cwd: root, stdin: Buffer.from(JSON.stringify({ operation: "melting", inputs })),
+  });
+  const refused = run({ smiles: "CCCCCCC(=O)O", references_K: { "CCCCCCCCC(=O)O": 285.5, "CCCCCCCCCCCCC(=O)O": 314.7 }, exploratory: true });
+  expect(refused.exitCode).toBe(2);
+  expect(JSON.parse(refused.stdout.toString()).cause).toBe("odd acids failed the held-out melting comparison");
+  const control = run({ smiles: "CCCCCCCO", references_K: { CCCCCCCCCO: 268.2, CCCCCCCCCCCCCO: 304.0 }, exploratory: true });
+  expect(control.exitCode, control.stderr.toString()).toBe(0);
+  const parsed = JSON.parse(control.stdout.toString());
+  expect([parsed.colour, parsed.admitted, parsed.grants]).toEqual(["Estimated", false, []]);
+  expect(Number.isFinite(parsed.tm_K)).toBeTrue();
+});
+
+test("triglyceride, wax and pressure-heat-capacity summaries retain subgroup misses and pure controls", () => {
+  const triesters = source("docs/delivery/BD-554/TRIESTERS.md");
+  expect(triesters).toContain("| **Primary, two references** | **1.957** | **87** |");
+  expect(triesters).toContain("38/54 on triolein, below 75%. It hit 49/55 on trilaurin.");
+  expect(triesters).toContain("The alternative hit 43/54 and 53/55.");
+  expect(triesters).toContain("UNIFAC on 98/109");
+  expect(87 / 109 >= 0.75 && 38 / 54 < 0.75 && 49 / 55 >= 0.75).toBeTrue();
+  expect(html).toContain("primary ideal model got 87/109 temperatures within 3 K overall but missed the 75% bar on triolein (38/54 against 49/55 on trilaurin). UNIFAC reached 96/109 (43/54 and 53/55) but missed 11 crystal identities.");
+
+  const lipid = source("docs/delivery/BD-554/LIPID.md");
+  expect(lipid).toContain("| **Primary, both in toluene** | **13** | **17.70** | **2.25** | **0 → 9** |");
+  expect(lipid).toContain("required at least 11 of 13 within 3 K");
+  expect(html).toContain("wax transfer missed its target (9/13 in toluene, needing 11)");
+
+  const bath = source("docs/delivery/BD-554/BATH.md");
+  expect(bath).toContain("| Second, pure Cp changes plus excess volume | **25/27** | 0.353 | 22 |");
+  expect(bath).toContain("| Second, pure Cp changes alone | 24/27 | 0.603 | 24 |");
+  expect(bath).toContain("| Second, full density response | 0/27 | 3.515 | 27 |");
+  expect(bath).toContain("| Pure Cp changes plus excess volume | **11/27** | 1.952 | **15/27** | 1.106 |");
+  expect(bath).toContain("| Pure Cp changes alone | 12/27 | 1.794 | 15/27 | 1.165 |");
+  const contrasts = [
+    ["20/21", 21, 0.3383, 0.3132],
+    ["13/18", 18, 0.7484, 0.6799],
+    ["16/18", 18, 0.3962, 0.3951],
+  ] as const;
+  expect(contrasts.reduce((sum, row) => sum + row[1], 0)).toBe(57);
+  for (const [hits, , densityMae, zeroMae] of contrasts) {
+    expect(bath).toContain(`| ${hits} |`);
+    expect(bath).toContain(`| ${densityMae.toFixed(4)} | ${zeroMae.toFixed(4)} |`);
+    expect(zeroMae).toBeLessThan(densityMae);
+  }
+  expect(html).toContain("got 25/27 on another panel, where pure changes alone already got 24/27 (full density got 0/27)");
+  expect(html).toContain("failed at both temperatures (11/27 and 15/27; sources disagree about which hydrocarbon was present), and on 57 pure-shift-free contrasts zero curvature beat density on mean error in all three panels.");
 });

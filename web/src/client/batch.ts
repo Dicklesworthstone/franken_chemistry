@@ -47,8 +47,12 @@ function clearForm() {
   formStatus.textContent = preview.textContent = "";
 }
 
-function reset(message: string) {
-  clearForm();
+function reset(message: string, keepEntry = false) {
+  if (keepEntry) {
+    // The open entry still needs to show why this draft cannot be saved.
+    get("save-blank").hidden = true;
+    formStatus.textContent = preview.textContent = "";
+  } else clearForm();
   duty();
   answer.replaceChildren();
   get("tools").hidden = get("raw").hidden = true;
@@ -59,16 +63,16 @@ function reset(message: string) {
   state.textContent = notice.textContent = message;
 }
 
-function remember() {
+function remember(keepEntry = false) {
   saved = { ...inputs };
   get("edit").textContent = "My inputs ↓";
   for (const button of cases) button.setAttribute("aria-pressed", "false");
-  reset("Inputs changed. Calculate to see a new answer.");
+  reset("Inputs changed. Calculate to see a new answer.", keepEntry);
 }
 
 // Restoring a form can bypass input events. Keep the original file bytes when
 // the only difference is the textarea's normalization of line endings.
-function syncInputs() {
+function syncInputs(keepEntry = false) {
   let changed = false;
   for (const name of ["recipe", "record"] as const) {
     const visible = get<HTMLTextAreaElement>(name).value;
@@ -82,7 +86,7 @@ function syncInputs() {
     inputs.include = include.checked;
     changed = true;
   }
-  if (changed) remember();
+  if (changed) remember(keepEntry);
 }
 
 function onBatchClick(button: Element, action: () => void) {
@@ -157,7 +161,7 @@ async function start() {
     throw Error("The embedded module no longer matches its reviewed SHA-256.");
   const { instance } = await WebAssembly.instantiate(bytes, {});
   const engine = editableEngine(instance);
-  const showEntry = connectEntry(engine, save);
+  const showEntry = connectEntry(engine, save, () => syncInputs(true));
   entry = showEntry;
 
   function run() {
@@ -227,9 +231,12 @@ async function start() {
 
   editor("recipe");
   editor("record");
-  onBatchClick(prepare, () => {
-    if (prepare.getAttribute("aria-expanded") === "true") return clearForm();
+  prepare.addEventListener("click", () => {
+    // Synchronization can clear the form. Honor the action the button offered.
+    const closing = prepare.getAttribute("aria-expanded") === "true";
+    syncInputs();
     clearForm();
+    if (closing) return;
     try {
       const { answer: { json }, sheet } = prepareWeighing(engine, inputs.recipe, !!settings);
       if (!sheet) {
@@ -241,6 +248,7 @@ async function start() {
       formStatus.textContent = `${json.slot_count} separate readings. ` + (json.programmed_total_g === null
         ? "Enter the programmed batch mass in grams. The recipe gives proportions only."
         : `Programmed total · ${json.programmed_total_g} g. Keep the full value.`);
+      get("save-blank").hidden = false;
       get("blank").hidden = false;
       prepare.textContent = "Close preview";
       prepare.setAttribute("aria-expanded", "true");

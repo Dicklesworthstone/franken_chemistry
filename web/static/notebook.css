@@ -147,6 +147,9 @@
 .ty.fail {
   --k: var(--refused);
 }
+.ty.neutral {
+  --k: var(--estimated);
+}
 .ty .tk i {
   background: var(--k);
 }

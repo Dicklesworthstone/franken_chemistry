@@ -8,6 +8,7 @@ import { detect, formulaReading } from "./figures/console-kind";
 import { prepareIndexWindow } from "./index-window";
 import { weighingForm } from "./weighing-form";
 import { prepareHeatDuty } from "./heat-duty";
+import { readGpc } from "./gpc-input";
 import { admitText, balanceArgs } from "./figures/shared";
 
 const operations = ["formula", "pu", "recipe", "weighed", "smiles", "mwd", "history", "admit"] as const;
@@ -22,11 +23,18 @@ const help = `Run the reviewed FrankenChemistry web calculators locally
   weighing-form RECIPE [--pu]      Start a new weighing. Read the blank TOML from .toml
   weighed RECIPE RECORD [FLAGS]    Check the recorded feed against a recipe
                                    Scale and gain 0.5 to 2, scan mass ≥ 0.01 mg, enthalpy ≤ 3000 J/g-core, rest ≥ 100 K
-  heat-duty RECIPE RECORD AREA_M2 DEPTH_MM CP K R RISE_K W_M2 SECONDS [--check REPORT]
+  heat-duty RECIPE RECORD AREA_M2 DEPTH_MM CP K R RISE_K W_M2 SECONDS
+            [--flux-step STEP] [--melt-window [PAD_RISE_K LOW_FRACTION HIGH_FRACTION]...] [--check REPORT]
+            For DEPTH_MM, CP, K and R give a value or a closed range LOW..HIGH.
+            STEP in W/m² checks positive controller settings up to the requested flux.
+            Use --melt-window alone for measurement targets or give up to 32 first-heating bounds.
                                    Insulated pad. CP ≥ 50 J/(kg·K), K in W/(m·K), R in m²K/W
   index-window RECIPE LOW HIGH STEP_G ERROR_G [RECORD]
                                    Check an index band and the optional recorded batch
-  mwd FILE                         GPC trace, number or weight basis, molar mass ≥ 10 g/mol
+  mwd FILE [--below-g-mol MASS] [--against FILE]
+                                   GPC trace, number or weight basis, molar mass ≥ 10 g/mol
+                                   Optional chain and mass shares strictly below MASS in g/mol
+                                   Compare all cutoffs on one calibration with --against
   history FILE                     Ordered exposure and recovery segments, temperature ≥ 100 K
   admit FORMULA [--submit MODE]    Check a molar mass in g/mol with K-VER
   admit --input FILE               Read the formula, unit and submission fields
@@ -122,11 +130,12 @@ function invoke(op: string, args: string[]): Answer {
     "At most 256 arguments and 256 KiB of argument text.");
   // A bad numeric request must not wait for (or consume) a document on stdin.
   if (op === "heat-duty") {
-    check(second && (args.length === 10 || (args.length === 12 && args[10] === "--check")),
-      "Supply RECIPE RECORD AREA_M2 DEPTH_MM CP K R RISE_K W_M2 SECONDS [--check REPORT].");
-    const saved = args[11];
+    const replay = args.length >= 12 && args.at(-2) === "--check";
+    check(second && (args.length === (replay ? 12 : 10) || args[10] === "--melt-window" || args[10] === "--flux-step"),
+      "Supply RECIPE RECORD AREA_M2 DEPTH_MM CP K R RISE_K W_M2 SECONDS [--flux-step STEP] [--melt-window ...] [--check REPORT].");
+    const saved = replay ? args.at(-1) : undefined;
     check([first, second, saved].filter(s => s === "-").length <= 1, "Read only one document from standard input.");
-    const run = prepareHeatDuty(args.slice(2, 10));
+    const run = prepareHeatDuty(args.slice(2, replay ? -2 : undefined));
     const { engine } = load();
     const recipe = documentText(first);
     const feed = engine.weighed(weighingText(recipe, documentText(second)));
@@ -176,9 +185,17 @@ function invoke(op: string, args: string[]): Answer {
       return engine.history(text);
     }
     case "mwd": {
-      check(args.length === 1, "mwd takes one file or -.");
-      const text = documentText(first);
-      return engine.mwd(text);
+      let cutoff: string | undefined, against: string | undefined;
+      for (let i = 1; i < args.length; i += 2) {
+        const value = args[i + 1];
+        check(value && !value.startsWith("--"), "Supply a value for each GPC option.");
+        if (args[i] === "--below-g-mol" && cutoff === undefined) cutoff = value;
+        else if (args[i] === "--against" && against === undefined) against = value;
+        else throw new BadInput("Use --below-g-mol MASS and --against FILE at most once each.");
+      }
+      check(first !== "-" || against !== "-", "Read only one GPC trace from standard input.");
+      const source = documentText(first);
+      return readGpc(engine, source, cutoff, against === first ? source : against && documentText(against));
     }
     case "recipe":
       check(args.length === 1, "recipe takes one file or -.");

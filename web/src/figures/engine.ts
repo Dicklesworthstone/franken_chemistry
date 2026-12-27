@@ -261,19 +261,86 @@ export function wrap(instance: WebAssembly.Instance, mode: "installed" | "candid
   return engine;
 }
 
-let loading: Promise<Engine> | undefined;
+/** Compile the engine from a resolved URL once, clearing the cache on failure so later callers can retry. */
+export function createEngineLoader(resolveUrl: () => string | undefined): () => Promise<Engine> {
+  let loading: Promise<Engine> | undefined;
+  return () => {
+    if (loading) return loading;
+    const pending: Promise<Engine> = (async () => {
+      const url = resolveUrl();
+      if (!url) throw Error("The page names no engine");
+      const response = await fetch(url);
+      if (!response.ok) {
+        void response.body?.cancel().catch(() => {});
+        throw Error(`Failed to fetch engine (${response.status})`);
+      }
+      let instance: WebAssembly.Instance;
+      if ("instantiateStreaming" in WebAssembly && typeof response.clone === "function") {
+        try {
+          ({ instance } = await WebAssembly.instantiateStreaming(response.clone(), {}));
+          void response.body?.cancel().catch(() => {});
+        } catch {
+          ({ instance } = await WebAssembly.instantiate(await response.arrayBuffer(), {}));
+        }
+      } else {
+        ({ instance } = await WebAssembly.instantiate(await response.arrayBuffer(), {}));
+      }
+      return wrap(instance);
+    })().catch((error: unknown) => {
+      if (loading === pending) loading = undefined;
+      throw error;
+    });
+    loading = pending;
+    return pending;
+  };
+}
+
+const loadDefault = createEngineLoader(
+  () => document.querySelector<HTMLMetaElement>('meta[name="fchem-engine"]')?.content,
+);
 /** The engine named by the page's `<meta name="fchem-engine">`, compiled once and shared by every figure. */
 export function engine(): Promise<Engine> {
-  return (loading ??= (async () => {
-    const url = document.querySelector<HTMLMetaElement>('meta[name="fchem-engine"]')?.content;
-    if (!url) throw Error("The page names no engine");
-    const response = fetch(url);
-    const { instance } =
-      "instantiateStreaming" in WebAssembly
-        ? await WebAssembly.instantiateStreaming(response, {}).catch(async () =>
-            WebAssembly.instantiate(await (await fetch(url)).arrayBuffer(), {}),
-          )
-        : await WebAssembly.instantiate(await (await response).arrayBuffer(), {});
-    return wrap(instance);
-  })());
+  return loadDefault();
+}
+
+/** Render one bounded load-failure notice with an explicit keyboard-accessible retry button. */
+export function renderLoadError(out: HTMLElement, message: string): HTMLButtonElement {
+  const note = document.createElement("p");
+  note.textContent = message;
+  const retry = document.createElement("button");
+  retry.type = "button";
+  retry.className = "btn sm";
+  retry.dataset.retry = "";
+  retry.textContent = "Try again";
+  out.replaceChildren(note, retry);
+  return retry;
+}
+
+/** Keep the figure pending across failures. Only activating the current button starts a new attempt. */
+export async function loadEngineWithRetry(options: {
+  onLoading: (retrying: boolean) => void;
+  onError: () => HTMLButtonElement;
+}): Promise<{ engine: Engine; recovered: boolean; restoreFocus: boolean }> {
+  let recovered = false;
+  let restoreFocus = false;
+  for (;;) {
+    options.onLoading(recovered);
+    try {
+      return { engine: await engine(), recovered, restoreFocus };
+    } catch (error) {
+      console.error("Engine load failed", error);
+      const retry = options.onError();
+      if (restoreFocus && (!document.activeElement || document.activeElement === document.body)) {
+        retry.focus({ preventScroll: true });
+      }
+      restoreFocus = await new Promise<boolean>((resolve) => {
+        retry.addEventListener("click", () => {
+          const focused = document.activeElement === retry;
+          retry.disabled = true;
+          resolve(focused);
+        }, { once: true });
+      });
+      recovered = true;
+    }
+  }
 }

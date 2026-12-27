@@ -3,34 +3,71 @@
  * the Rust recomputes the enclosure from the pinned atomic weights and admits the claim as Verified only if it states
  * exactly that interval, with no model behind it.
  */
-import { engine } from "./engine";
+import { loadEngineWithRetry, renderLoadError } from "./engine";
 import { $, $$ } from "./lib";
 import { admitHtml, admitText } from "./shared";
 
+const RECEIPT_RE = /^fchem:admission-receipt:[0-9a-f]{64}$/;
+
 export default async function admit(root: HTMLElement) {
-  const e = await engine();
   const form = $<HTMLFormElement>(root, "[data-ag-form]");
   const input = $<HTMLInputElement>(form, "input");
+  const submitButton = $<HTMLButtonElement>(form, "button");
   const out = $(root, "[data-out]");
   const chips = $$<HTMLButtonElement>(root, "[data-formula]");
   const options = $$<HTMLButtonElement>(root, "[data-submit]");
   let submit = options.find((b) => b.getAttribute("aria-pressed") === "true")?.dataset.submit ?? "honest";
 
+  const { engine: e, restoreFocus } = await loadEngineWithRetry({
+    onLoading(retrying) {
+      root.dataset.state = "loading";
+      root.removeAttribute("data-denied");
+      out.setAttribute("aria-busy", "true");
+      if (retrying || input.value !== input.defaultValue) out.textContent = "Loading the admission calculator…";
+    },
+    onError() {
+      root.dataset.state = "error";
+      root.removeAttribute("data-denied");
+      out.removeAttribute("aria-busy");
+      return renderLoadError(out, "The admission calculator could not load. Check your connection and try again.");
+    },
+  });
+  out.removeAttribute("aria-busy");
+
   function run() {
     const formula = input.value;
-    const a = e.admit(admitText(formula, submit));
-    out.innerHTML = admitHtml(a.json, e.lastMicros);
-    root.toggleAttribute("data-denied", a.status !== 0);
+    try {
+      const a = e.admit(admitText(formula, submit));
+      const admitted =
+        a.status === 0 &&
+        a.json?.ok === true &&
+        a.json?.colour === "Verified" &&
+        typeof a.json?.receipt === "string" &&
+        RECEIPT_RE.test(a.json.receipt);
+      const refused = a.status !== 0 && a.json?.ok === false && typeof a.json?.code === "string" && a.json.code.length > 0;
+      if (!admitted && !refused) throw Error("Inconsistent admission response");
+      out.innerHTML = admitHtml(a.json, e.lastMicros);
+      root.toggleAttribute("data-denied", refused);
+      root.dataset.state = admitted ? "admitted" : "denied";
+      out.classList.remove("stamp");
+      void out.offsetWidth;
+      out.classList.add("stamp");
+    } catch (error) {
+      out.textContent = "This claim could not be checked. Reload the page to try again.";
+      root.removeAttribute("data-denied");
+      root.dataset.state = "error";
+      out.classList.remove("stamp");
+      console.error("Admission check unavailable", error);
+    }
     for (const c of chips) c.setAttribute("aria-pressed", String(c.dataset.formula === formula));
     for (const b of options) b.setAttribute("aria-pressed", String(b.dataset.submit === submit));
-    out.classList.remove("stamp");
-    void out.offsetWidth;
-    out.classList.add("stamp");
   }
   input.addEventListener("input", () => {
     // A receipt belongs only to the formula that was submitted.
     out.textContent = "Recompute to check this formula.";
     root.removeAttribute("data-denied");
+    root.dataset.state = "pending";
+    out.classList.remove("stamp");
     for (const c of chips) c.setAttribute("aria-pressed", "false");
   });
   for (const c of chips)
@@ -47,7 +84,9 @@ export default async function admit(root: HTMLElement) {
     ev.preventDefault();
     run();
   });
-  // Keep the static receipt bound to its example until all the controls work.
-  if (input.value !== input.defaultValue) run();
-  for (const control of [input, $<HTMLButtonElement>(form, "button"), ...chips, ...options]) control.disabled = false;
+  run();
+  for (const control of [input, submitButton, ...chips, ...options]) control.disabled = false;
+  if (restoreFocus && (document.activeElement === document.body || document.activeElement === null)) {
+    input.focus({ preventScroll: true });
+  }
 }

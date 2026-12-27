@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { findings, progress, research } from "./findings";
-import { cards } from "./notebook";
+import { cards, readNotebookRecord } from "./notebook";
 import { verdict } from "./scenes/coat-view";
 
 const record = (name: string) => JSON.parse(readFileSync(join(import.meta.dir, "../../docs/lab-notebook/coating-mechanics", name), "utf8"));
@@ -81,4 +81,19 @@ test("every tile opens its own study and carries that study's verdict", () => {
   expect(links.length).toBe(5);
   for (const [, slug, shown] of links) expect([slug, shown!]).toEqual([slug, cards.find((c) => c.slug === slug)!.verdict]);
   expect(html).toContain(`holds ${cards.length} studies`);
+});
+
+test("the pooled liquidus row matches cold-scores.json and surfaces the 19/26 and 5/5 split", () => {
+  const { "alkane/last_K": alk, "ester/last_K": est, "fresh/last_K": fresh } =
+    JSON.parse(readNotebookRecord("thermal-memory/extension/cold-scores.json").toString()).summary;
+  expect([alk.card.within + est.card.within, alk.n + est.n]).toEqual([fresh.card.within, fresh.n]);
+  expect([alk.passed, est.passed, fresh.passed]).toEqual([false, true, true]);
+  const tally = cards.find((c) => c.slug === "thermal-memory-extension")!.charts[0]!;
+  expect(tally.kind === "tally" && tally.items.slice(0, 2).map((i) => [i.label.split(" with ")[0]!.toLowerCase(), i.hit, i.total]))
+    .toEqual([["octadecane", alk.card.within, alk.n], ["butyl stearate", est.card.within, est.n]]);
+  const row = column("yes").rows.find((r) => r.result.startsWith(`${fresh.card.within} of ${fresh.n}`))!;
+  expect(row.what).toBe("Liquidus temperatures with pure-component data held back");
+  expect(row.limit).toBe(`needed 75% overall (${alk.card.within}/${alk.n} octadecane, ${est.card.within}/${est.n} butyl stearate)`);
+  expect(meets(row.result, row.limit)).toBe(true);
+  expect(meets(`${alk.card.within} of ${alk.n} within 3 K`, row.limit)).toBe(false);
 });

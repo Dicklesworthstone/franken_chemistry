@@ -291,7 +291,7 @@ type Score = [what: string, result: string, limit: string, to: string];
 const scores = (): { held: Score[]; missed: Score[] } => ({
   held: [
     ["Melting points of two-part blends", quote("thermal-memory", "130 of 135 within 3 K", "130 of 135"), "needed 75%", "/notebook/thermal-memory/"],
-    ["The same, with the pure ingredient’s data held back", quote("thermal-memory-extension", "24 of 31 within 3 K", "24 of 31"), "needed 75%", "/notebook/thermal-memory-extension/"],
+    ["Liquidus temperatures with pure-component data held back", quote("thermal-memory-extension", "24 of 31 within 3 K", "24 of 31"), quote("thermal-memory-extension", "needed 75% overall (19/26 octadecane, 5/5 butyl stearate)", "19 of 26"), "/notebook/thermal-memory-extension/"],
     ["Bubble points of liquid pairs", quote("surface", "4 of 5 systems"), "passed", "/notebook/surface/"],
     ["What a sensor in a robot’s contact pad reads", quote("contact", "0.150 K off", "0.150 K"), "limit 0.5 K", "/notebook/contact/"],
     ["Gel temperature, first lab", quote("coating-kinetics", "3.43 °C off", "3.43 °C"), "limit 5 °C", "/notebook/coating-kinetics/"],

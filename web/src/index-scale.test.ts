@@ -1,9 +1,11 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { weighingText } from "./batch-input";
 import { calculate, reviewedEngine } from "./calculate";
 import { enginePins } from "./engine-pin";
 import { wrap, type Answer } from "./figures/engine";
+import { indexWindow } from "./index-window";
 
 const pin = enginePins();
 const bytes = readFileSync(pin.path);
@@ -66,4 +68,40 @@ test("each requested limit must be on the index scale before reading any recipe"
     refused(calculate(["index-window", "missing", "100", n, "0.01", "0"]), "upper index", ...bySite);
   }
   expect(calculate(["index-window", path, "10", "1000", "0.01", "0"]).status).toBe(0);
+});
+
+test("editableEngine refuses unsupported mixed channels without caching and preserves supported recipes (fc-bd-001-stioq)", () => {
+  const recordPath = resolve(import.meta.dir, "../../crates/fchem-formulation/tests/data/weighings/illustrative-2k-pu-a.toml");
+  const record = readFileSync(recordPath, "utf8");
+  const feedOnly = record.split("[pu]")[0]!;
+  const mixedIso = recipe.replace(
+    "nco_pct = [21.5, 22.1], nominal = 21.8",
+    "nco_pct = [21.5, 22.1], nco_pct_nominal = 21.8, oh_number = [50, 60], oh_number_nominal = 55",
+  );
+  const mixedCatalyst = recipe.replace(
+    'tier = "T-OPEN", amount = "0.05"',
+    'tier = "T-OPEN", nco_pct = [15, 16], nominal = 15.5, amount = "0.05"',
+  );
+
+  // Calling weighed before recipe, recipe before weighed, or after caching a valid recipe must all refuse.
+  for (const [doc, slot, kind] of [
+    [mixedIso, "hdi_trimer", "oh_number"],
+    [mixedCatalyst, "catalyst", "nco_pct"],
+  ] as const) {
+    const fresh = reviewedEngine(bytes, pin);
+    for (const reply of [
+      fresh.weighed(weighingText(doc, feedOnly)),
+      fresh.recipe(doc),
+      fresh.weighed(weighingText(doc, record)),
+      indexWindow(fresh, doc, ["100", "110", "0.01", "0.01"]),
+    ]) {
+      expect(reply.status).toBe(2);
+      expect(reply.json).toMatchObject({ schema: "fchem.refusal.v1", ok: false, code: "FCHEM-ID-COMPOSITION-UNCLOSED" });
+      expect(reply.json.reason).toContain(`"${slot}"`);
+      expect(reply.json.reason).toContain(kind);
+      expect(reply.line).not.toMatch(/"window"|"formulation_id"|"quantities"|"receipts"/);
+    }
+    expect(fresh.recipe(recipe)).toEqual(raw.recipe(recipe));
+    expect(fresh.weighed(weighingText(doc, feedOnly)).status).toBe(2);
+  }
 });

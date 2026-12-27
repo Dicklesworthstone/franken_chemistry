@@ -20,7 +20,7 @@ interface Threshold {
 type Chart =
   | { kind: "bars"; title: string; caption: string; source: string; unit: string; items: { label: string; value: number; tone?: Tone }[]; threshold?: Threshold }
   | { kind: "grouped"; title: string; caption: string; source: string; unit: string; categories: string[]; series: { label: string; values: (number | null)[] }[]; threshold?: Threshold }
-  | { kind: "tally"; title: string; caption: string; source: string; items: { label: string; hit: number; total: number }[] }
+  | { kind: "tally"; title: string; caption: string; source: string; items: { label: string; hit: number; total: number; bar?: number }[] }
   | { kind: "lines"; title: string; caption: string; source: string; unit: string; x_label: string; y_label: string; series: { label: string; points: [number, number][] }[]; threshold?: Threshold };
 export type Verdict = "held" | "missed" | "mixed" | "reversed" | "open";
 export interface Card {
@@ -55,8 +55,13 @@ export const cards: Card[] = readdirSync(cardDir)
   .filter((f) => f.endsWith(".json"))
   .map((f) => JSON.parse(readFileSync(join(cardDir, f), "utf8")) as Card)
   .sort((a, b) => GROUPS.findIndex((g) => g[0] === a.group) - GROUPS.findIndex((g) => g[0] === b.group) || a.order - b.order);
+function checkTallyBars(c: Card) {
+  if (!c.method.masked && c.charts.some((ch) => ch.kind === "tally" && ch.items.some((it) => it.bar !== undefined)))
+    throw Error(`${c.slug}: unmasked tally chart cannot carry a pass bar`);
+}
 for (const c of cards) {
   if (!GROUPS.some((g) => g[0] === c.group)) throw Error(`${c.slug}: unknown group ${c.group}`);
+  checkTallyBars(c);
   for (const path of [c.read_first, ...(c.interactive ? [c.interactive] : []), ...c.evidence.map((e) => e.path)])
     if (!existsSync(join(root, path.replace(/[#:].*$/, "")))) throw Error(`${c.slug}: ${path} is not in the repository`);
 }
@@ -144,12 +149,18 @@ function grouped(c: Extract<Chart, { kind: "grouped" }>) {
 function tally(c: Extract<Chart, { kind: "tally" }>) {
   return `<div class="tallies">${c.items
     .map((it) => {
+      if (!Number.isSafeInteger(it.hit) || !Number.isSafeInteger(it.total) || it.total < 0 || it.hit < 0 || it.hit > it.total)
+        throw Error(`Invalid tally count ${it.hit}/${it.total} for ${it.label}`);
+      const threshold = it.bar;
+      if (threshold !== undefined && (typeof threshold !== "number" || !Number.isFinite(threshold) || threshold <= 0 || threshold > 1))
+        throw Error(`Invalid tally bar ${String(threshold)} for ${it.label}`);
       const share = it.total ? it.hit / it.total : 0;
-      const tone = share === 0 ? "fail" : share >= 0.75 ? "pass" : "part";
+      const tone = threshold === undefined || it.total === 0 ? "neutral" : share >= threshold ? "pass" : share === 0 ? "fail" : "part";
+      const barMark = threshold === undefined ? "" : `<s style="left:${(threshold * 100).toFixed(3)}%" aria-hidden="true"></s>`;
       const marks =
         it.total <= 120
           ? `<span class="dots" aria-hidden="true">${"<i class=on></i>".repeat(it.hit)}${"<i></i>".repeat(it.total - it.hit)}</span>`
-          : `<span class="tk" aria-hidden="true"><i style="left:0;width:${(share * 100).toFixed(3)}%"></i></span>`;
+          : `<span class="tk" aria-hidden="true"><i style="left:0;width:${(share * 100).toFixed(3)}%"></i>${barMark}</span>`;
       return `<div class="ty ${tone}"><p><span>${escape(it.label)}</span><b>${it.hit.toLocaleString("en-US")}<small> of ${it.total.toLocaleString("en-US")}</small></b></p>${marks}</div>`;
     })
     .join("")}</div>`;
@@ -676,6 +687,7 @@ const followUps = new Map<string, [string, string]>([
 ]);
 
 export function study(c: Card) {
+  checkTallyBars(c);
   const followUp = followUps.get(c.slug);
   const list = cards.filter((x) => x.group === c.group);
   const i = list.indexOf(c);

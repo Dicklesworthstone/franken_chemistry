@@ -25,6 +25,11 @@ test("the offline index band separates a grid limit from a recorded weighing and
     await page.route(url + "?broken", route => route.fulfill({contentType:"text/html",body:unreadable}));
     const at = (s: string) => page.locator(s);
     const read = async () => JSON.parse((await at("#raw").textContent())!);
+    const windowState = () => at("#indications").evaluate(node => ({
+      text: node.textContent,
+      window: node.getAttribute("data-window"),
+      color: getComputedStyle(node).color,
+    }));
     const cleared = async () => {
       expect(await at("#indications").count()).toBe(0);
       expect(await at("#readings, #loss-check").count()).toBe(0);
@@ -34,7 +39,7 @@ test("the offline index band separates a grid limit from a recorded weighing and
     const error = at('[data-field="3"]');
     await page.goto(url);
     await at("#indications").waitFor();
-    expect(await at("#indications").innerText()).toBe("41.44 to 41.49 g");
+    expect(await windowState()).toEqual({ text: "41.44 to 41.49 g", window: "available", color: "rgb(159, 240, 203)" });
     expect(await at("#batch-fit").innerText()).toContain("scale 1 and offset 0 g");
     expect(await at("#loss-check").innerText()).toContain("At least 34.687 g");
     expect((await read()).weighed.evidence).toEqual(calculate(["weighed", recipe, record, "--check-command", "--check-co2"]).json);
@@ -50,6 +55,15 @@ test("the offline index band separates a grid limit from a recorded weighing and
       await page.setViewportSize({width,height:850});
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
     }
+    await at('[data-field="1"]').fill("109.810373");
+    await error.fill("0.0000001");
+    await at("#apply").click();
+    expect(await at("#indications").innerText()).toBe("41.43 g");
+    const card = await at(".index-card").innerText();
+    expect(card).toContain("100.002795069–109.810372529");
+    expect(card).toContain("rounded down · ±0.000000277 g");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await at("[data-case=example]").click();
     await at("[data-case=moisture]").click();
     const wet = await read();
     expect(wet.weighed.implied_residual_water_g).toEqual({lo:"0",hi:"1/50",unit:"g"});
@@ -67,8 +81,10 @@ test("the offline index band separates a grid limit from a recorded weighing and
     expect(await at("#indications").innerText()).toBe("41.44 to 41.49 g");
     await at("[data-case=tight]").click();
     expect((await read()).window.reason).toBe("assays");
+    expect(await windowState()).toEqual({ text: "No display value", window: "empty", color: "rgb(255, 207, 147)" });
     await at("[data-case=coarse]").click();
     expect((await read()).window.reason).toBe("spacing");
+    expect(await windowState()).toEqual({ text: "No display value", window: "empty", color: "rgb(255, 207, 147)" });
     await at("[data-case=water]").click();
     expect((await read()).weighed.command_match).toBe("incompatible");
     expect(await at("#batch-fit").innerText()).toContain("Incompatible weighing");
@@ -80,6 +96,7 @@ test("the offline index band separates a grid limit from a recorded weighing and
     await cleared();
     await at("#apply").click();
     expect((await read()).window.reason).toBe("error");
+    expect(await windowState()).toEqual({ text: "No display value", window: "empty", color: "rgb(255, 207, 147)" });
     expect((await read()).weighed.command_match).toBe("incompatible");
     await at("#include").uncheck();
     await cleared();

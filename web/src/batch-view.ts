@@ -1,6 +1,6 @@
 /** Render the installed recipe example's response. All physical quantities and limits come from Rust. */
 import { escape } from "./html";
-import { exactOf, frac, outward } from "./figures/shared";
+import { exactOf, frac, outward, roundedText } from "./figures/shared";
 import type { Answer } from "./figures/engine";
 
 type Q = { lo: string; hi: string; unit: string };
@@ -14,16 +14,17 @@ type Repeat = Scan & {
   admitted: false; reference_indicated_heat: Q; repeat_indicated_heat: Q; repeat_over_reference: Q;
 };
 type Capacity = {
-  branch: string; status: string; authority: string; grants: unknown[];
+  capsule_slot: string; branch: string; status: string; authority: string; grants: unknown[];
   retained_core_mass: Q; total: Q; per_finished_mass: Q; core_retention_source: string; enthalpy_transfer_source: string;
   dsc: Scan & { enthalpy: Q; scan_rate_k_per_min: string }; rest_repeat?: Repeat;
 };
+type Slots = { slot: string }[];
 type Feed = {
-  admitted: false; corrected_total: Q; origin: string;
-  article?: { admitted: false; corrected_mass: Q; latent_capacity?: Capacity };
+  admitted: false; corrected_total: Q; origin: string; slots?: Slots;
+  article?: { admitted: false; corrected_mass: Q; retained?: Slots; latent_capacity?: Capacity };
 };
 
-const format = (lo: string, hi: string) => outward(lo, hi, 2, { group: true, trim: true });
+const format = (lo: string, hi: string, digits = 2) => outward(lo, hi, digits, { group: true, trim: true });
 
 function quantity(q: Q, unit: string) {
   if (q.unit !== unit) throw Error("Unexpected units in weighing result.");
@@ -35,13 +36,28 @@ function percent(x: string) {
   return `${100n * n}/${d}`;
 }
 
+function ratioPlaces(value: string, up: boolean) {
+  const [n, d] = exactOf(value);
+  const sign = (x: bigint) => x < 0n ? -1 : x > 0n ? 1 : 0;
+  const keeps = (places: number) => {
+    const [v, w] = exactOf(roundedText(value, places, up));
+    return sign(v) === sign(n) && sign(v - 100n * w) === sign(n - 100n * d);
+  };
+  return [2, 4, 6, 9, 12].find(keeps) ?? Math.max(2, d.toString().length);
+}
+
 function ratio(q: Q) {
   if (q.unit !== "1") throw Error("Expected a dimensionless ratio.");
-  const [n, d] = exactOf(q.hi);
-  const note = n > d ? "The repeat can exceed the reference. Check conditioning, baseline and calibration." :
+  const [ln, ld] = exactOf(q.lo);
+  const [hn, hd] = exactOf(q.hi);
+  if (ln < 0n || hn < 0n || ln * hd > hn * ld) throw Error("Unexpected repeat ratio.");
+  const state = hn > hd ? "exceeds" : ln > 0n ? "positive" : hn === 0n ? "zero" : "open";
+  const note = state === "exceeds" ? "The repeat can exceed the reference. Check conditioning, baseline and calibration." :
     "The shared power gain and sample mass cancel in this ratio.";
-  return `<div><h2>Repeat over reference</h2>
-    <strong id="ratio">${format(percent(q.lo), percent(q.hi))}%</strong>
+  const lo = percent(q.lo), hi = percent(q.hi);
+  const digits = Math.max(ratioPlaces(lo, false), ratioPlaces(hi, true));
+  return `<div data-ratio="${state}"><h2>Repeat over reference</h2>
+    <strong id="ratio">${format(lo, hi, digits)}%</strong>
     <p>${note}</p></div>`;
 }
 
@@ -84,22 +100,36 @@ function scan(s: Scan, name: string) {
     <p>Source · ${escape(s.source)}</p></div>`;
 }
 
-function capacity(c: Capacity, mass: Q) {
+function retainedSlot(slot: unknown, feed?: Slots, retained?: Slots) {
+  // A slot in the original feed need not remain in the finished article.
+  const namedOnce = (rows?: Slots) =>
+    Array.isArray(rows) && rows.filter(row => row && typeof row === "object" && row.slot === slot).length === 1;
+  if (typeof slot !== "string" || !slot.trim() || /[\x00-\x1f\x7f]/.test(slot) ||
+      !namedOnce(feed) || !namedOnce(retained))
+    throw Error("Unexpected retained capsule slot on the supplied article.");
+  return slot;
+}
+
+function capacity(c: Capacity, mass: Q, feed?: Slots, retained?: Slots) {
   if (c.authority !== "unadmitted" || c.status !== "Estimated" || c.grants.length !== 0)
     throw Error("Unexpected authority on the supplied article.");
+  const slot = escape(retainedSlot(c.capsule_slot, feed, retained));
+  if (c.branch !== "melting" && c.branch !== "crystallization")
+    throw Error("Unexpected transition branch on the supplied article.");
   const r = c.rest_repeat;
   return `${r ? repeat(c, r) : "<p class='note'>One scan only. There is no repeat ratio.</p>"}
     <section class="budget">
-      <h2>Finished article · full transition</h2>
+      <h2>Retained slot ${slot} · full transition</h2>
       <div class="numbers">
         <p>Estimated heat<strong>${quantity(c.total, "J/article")} J</strong></p>
         <p>Per finished gram<strong>${quantity(c.per_finished_mass, "J/g-finished-article")} J/g</strong></p>
         <p>Retained core<strong>${quantity(c.retained_core_mass, "g")} g</strong></p>
         <p>Finished mass<strong>${quantity(mass, "g")} g</strong></p>
       </div>
-      <p>The ${escape(c.branch)} budget uses ${quantity(c.dsc.enthalpy, "J/g-core")} J per gram of core
-        from the ${r ? "reference " : ""}scan at ${escape(c.dsc.scan_rate_k_per_min)} K/min.
-        The repeat ratio does not rescale that budget.</p>
+      <p>This ${escape(c.branch)} estimate covers only the retained capsule slot ${slot}, using
+        ${quantity(c.dsc.enthalpy, "J/g-core")} J per gram of core from the ${r ? "reference " : ""}scan at
+        ${escape(c.dsc.scan_rate_k_per_min)} K/min. It does not include any other capsule slots, transitions
+        or whole-article total, and the repeat ratio does not rescale it.</p>
       <p>Transfer assumptions · ${escape(c.core_retention_source)} · ${escape(c.enthalpy_transfer_source)}</p>
     </section>
     <details id="traces"><summary>How the heat was obtained</summary>
@@ -119,11 +149,11 @@ export function batchView(answer: Answer) {
   }
   if (answer.status !== 0 || j.schema !== "fchem.weighed-feed.v1" || j.ok !== true || j.admitted !== false)
     throw Error("Unexpected response from the weighing calculator.");
-  const { origin, corrected_total, article } = j as Feed;
+  const { origin, corrected_total, slots, article } = j as Feed;
   if (article && article.admitted !== false) throw Error("Unexpected authority on the article.");
   const c = article?.latent_capacity;
   return `<p class="stamp">${escape(origin)} · ${quantity(corrected_total, "g")} g feed · ${c ? "Estimated" : "Weighing only"} · No admission</p>
-    ${article && c ? capacity(c, article.corrected_mass) : `<p class="note">${article ?
+    ${article && c ? capacity(c, article.corrected_mass, slots, article.retained) : `<p class="note">${article ?
       `Finished mass ${quantity(article.corrected_mass, "g")} g. No scan supplied.` : "No finished article supplied."}
       To estimate heat, include the retained capsule and its core scan in the weighing record.</p>`}
     <p class="fine">Displayed intervals round outward. The JSON retains exact fractions.

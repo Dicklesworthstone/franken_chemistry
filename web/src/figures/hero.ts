@@ -5,7 +5,7 @@
  * A request it refuses (water left out) gets no foam, no dose and the refusal code.
  */
 import { beaker, prepare, type Pins } from "./beaker";
-import { engine } from "./engine";
+import { loadEngineWithRetry, renderLoadError } from "./engine";
 import { $, $$, fit, loop, range, reduced, seg, toggle } from "./lib";
 import { FOAM, foamArgs, foamView, receiptDigits, setIv, type Iv } from "./shared";
 
@@ -22,10 +22,31 @@ const pause = (): Promise<void> => {
 export default async function hero(root: HTMLElement) {
   // The hero starts in steps, each its own task, so that the first seconds of the page answer a tap: the calculator
   // downloads and compiles while the beaker is built, and is waited for before anything is computed.
-  const ready = engine();
-  ready.catch(() => {}); // Awaited below; this only keeps an early failure from being reported as unhandled first.
-  // This module and three.js have just been evaluated in this task; the beaker is built in the next.
-  await pause();
+  const state = { water: FOAM.water, index: FOAM.index, iso: "tdi", dry: false };
+  /** Runs once the engine is loaded; pre-load control clicks and drags update `state` immediately. */
+  let recompute: (() => void) | undefined;
+  const iso = seg(root, "iso", (v) => {
+    state.iso = v;
+    recompute?.();
+  });
+  const dry = toggle(root, "dry", (on) => {
+    state.dry = on;
+    recompute?.();
+  });
+  const water = range(root, "water", (v) => `${g(v)} g`, (v) => {
+    state.water = v;
+    recompute?.();
+  });
+  const index = range(root, "index", (v) => String(v), (v) => {
+    state.index = v;
+    recompute?.();
+  });
+  // The user or browser form restoration can move a control before the figure mounts.
+  if (iso.value in FOAM.iso) state.iso = iso.value;
+  state.dry = dry.on;
+  if (Number.isFinite(water.value)) state.water = water.value;
+  if (Number.isFinite(index.value)) state.index = index.value;
+
   const stage = $(root, ".hero-stage");
   const canvas = $<HTMLCanvasElement>(stage, "canvas");
   const pins = new Map($$(stage, "[data-pin]").map((el) => [el.dataset.pin!, el]));
@@ -40,12 +61,70 @@ export default async function hero(root: HTMLElement) {
     setIv(el, null);
     el.textContent = "—";
   };
-  const state = { water: FOAM.water, index: FOAM.index, iso: "tdi", dry: false };
   /** The drawing loop; set once the scene exists. Changes before then are drawn by its first frame. */
   let view: { poke(): void } | undefined;
   /** Set when a pin's width may have changed (new text, a resize, a font); the next frame measures them again. */
   let stale = true;
 
+  const out = $(root, "[data-out]");
+  const notice = document.createElement("div");
+  notice.setAttribute("role", "status");
+  const controls = $$<HTMLInputElement | HTMLButtonElement>(root, ".console-place button, .console-dials input");
+
+  function clearResult() {
+    clearReading(n("iso"));
+    for (const key of ["water", "polyol"]) {
+      n(key).textContent = "—";
+      bar(key).style.removeProperty("flex-grow");
+    }
+    for (const el of receipts) {
+      el.classList.add("off");
+      clearReading($(el, "[data-v]"));
+    }
+  }
+
+  // The example from the static page describes only the initial recipe. Drop its
+  // dose and exact receipts as soon as the displayed inputs differ or loading fails.
+  function pending(failed = false) {
+    root.removeAttribute("data-status");
+    for (const el of okRows) el.hidden = true;
+    clearResult();
+    receiptStatus.className = "cs";
+    receiptStatus.textContent = failed ? "Unavailable" : "Loading";
+    for (const [id, el] of pins) {
+      if (id === "polyol") continue; // Fixed recipe input, independent of the engine.
+      if (id === "water") {
+        $(el, "b").textContent = state.dry ? "not stated" : `${g(state.water)} g`;
+        continue;
+      }
+      if (id === "iso") $(el, "span").textContent = state.iso === "mdi" ? "Polymeric MDI to weigh" : "TDI 80/20 to weigh";
+      clearReading($(el, "b"));
+      const tag = $(el, "em");
+      tag.className = "tag";
+      tag.textContent = receiptStatus.textContent;
+    }
+    if (!notice.parentNode) out.append(notice);
+    if (!failed) notice.textContent = "Loading the foam calculator…";
+  }
+
+  recompute = () => pending(!!notice.querySelector("[data-retry]"));
+  const ready = loadEngineWithRetry({
+    onLoading(retrying) {
+      out.setAttribute("aria-busy", "true");
+      if (retrying || state.iso !== "tdi" || state.dry || state.water !== FOAM.water || state.index !== FOAM.index) {
+        pending();
+      }
+    },
+    onError() {
+      for (const el of controls) el.disabled = true;
+      out.removeAttribute("aria-busy");
+      pending(true);
+      return renderLoadError(notice, "The foam calculator could not load. Check your connection and try again.");
+    },
+  });
+
+  // Build the beaker on the next task, in parallel with the first download.
+  await pause();
   let gl: ReturnType<typeof beaker> | undefined;
   try {
     prepare();
@@ -60,7 +139,18 @@ export default async function hero(root: HTMLElement) {
   // The shaders compile in the GPU process while the controls are wired up; the first frame waits for them, not on them.
   const compiled = gl?.compile();
   await pause();
-  const e = await ready;
+  const { engine: e, restoreFocus } = await ready;
+  notice.remove();
+  out.removeAttribute("aria-busy");
+  for (const el of controls) el.disabled = false;
+  // Session history can restore a slider silently while the download is pending.
+  water.set(Number($<HTMLInputElement>(root, '[data-range="water"] input').value));
+  index.set(Number($<HTMLInputElement>(root, '[data-range="index"] input').value));
+  state.water = water.value;
+  state.index = index.value;
+  if (restoreFocus && (!document.activeElement || document.activeElement === document.body)) {
+    $(root, '[data-seg="iso"] [aria-pressed="true"]').focus({ preventScroll: true });
+  }
 
   /** One readout: its value, and the tag that says what kind of number it is. A computed value is written from the
    * engine's exact endpoints and carries them (FW-69.02); plain text replaces it, endpoints and all. */
@@ -98,17 +188,7 @@ export default async function hero(root: HTMLElement) {
       const j = answer.json as { code?: string; next_actions?: string[] };
       $(refusal, "[data-code]").textContent = j.code ?? "refused";
       $(refusal, "[data-why]").textContent = j.next_actions?.[0] ?? "";
-      // A refused recipe has no dose or intermediate results. Do not leave the
-      // preceding recipe's values in the readouts or their exact interval tags.
-      clearReading(n("iso"));
-      for (const key of ["water", "polyol"]) {
-        n(key).textContent = "—";
-        bar(key).style.removeProperty("flex-grow");
-      }
-      for (const el of receipts) {
-        el.classList.add("off");
-        clearReading($(el, "[data-v]"));
-      }
+      clearResult();
       pin("water", state.dry ? "not stated" : `${g(state.water)} g`, state.dry ? "refused" : "input");
       pin("iso", "—", "refused", `${isoName} to weigh`);
       for (const id of ["co2", "urea", "urethane"]) pin(id, "—", "refused");
@@ -137,23 +217,7 @@ export default async function hero(root: HTMLElement) {
     gl?.set({ rise: Math.min(1, v.co2 / MAX_CO2), iso: state.iso, refused: false });
     view?.poke();
   }
-
-  seg(root, "iso", (v) => {
-    state.iso = v;
-    compute();
-  });
-  toggle(root, "dry", (on) => {
-    state.dry = on;
-    compute();
-  });
-  range(root, "water", (v) => `${g(v)} g`, (v) => {
-    state.water = v;
-    compute();
-  });
-  range(root, "index", (v) => String(v), (v) => {
-    state.index = v;
-    compute();
-  });
+  recompute = compute;
 
   if (!gl) {
     compute();

@@ -155,43 +155,47 @@ describe("fc-bd-001-glhim release-check", () => {
     expect(hasDuplicateJsonKeys(dupInsideNested)).toBe(true);
   });
 
-  test("unit & metamorphic checks: asset rename, duplicate meta, cross-origin, non-versioned path, missing approval, unidentified bytes", () => {
-    const app = approval();
-
-    // 1. Missing approval -> indeterminate (exit 2), NEVER synthesized from artifact!
+  test("missing approval leaves a real module indeterminate", () => {
     const noApp = evaluateReleaseObservation(baseObs(), null);
     expect(noApp.decision).toBe("indeterminate");
     expect(noApp.exit_code).toBe(2);
+    expect(noApp.first_difference).toContain("no release-specific approval");
+  });
 
-    // 2. Duplicate <meta name="fchem-engine"> -> incoherent_page_and_module
-    const dupMetaHtml = `<meta name="fchem-engine" content="/assets/engine-${localAssetHash}.wasm">` +
-      `<meta name="fchem-engine" content="/assets/engine-990a9c1a8c.wasm">`;
-    expect(evaluateReleaseObservation(baseObs({ page_html: dupMetaHtml }), app).decision).toBe("incoherent_page_and_module");
+  // Each page case still probes the real engine. Check why the page was
+  // rejected so an unrelated display error cannot make the test pass.
+  test("duplicate engine metadata is rejected even when the receipts are present", () => {
+    const html = goodHtml().replace("</head>", '<meta name="fchem-engine" content="/assets/engine-990a9c1a8c.wasm"></head>');
+    const res = evaluateReleaseObservation(baseObs({ page_html: html }), approval());
+    expect(res.decision).toBe("incoherent_page_and_module");
+    expect(res.first_difference).toContain('duplicate <meta name="fchem-engine">');
+    expect(res.display.status).toBe("match");
+  });
 
-    // 3. Versioned path absence (/engine.wasm) -> incoherent_page_and_module
-    expect(
-      evaluateReleaseObservation(
-        baseObs({
-          page_html: goodHtml("/engine.wasm"),
-          resolved_module_url: "https://preview.local/engine.wasm",
-          final_module_url: "https://preview.local/engine.wasm",
-        }),
-        app,
-      ).decision,
-    ).toBe("incoherent_page_and_module");
+  test("the approved bytes still require a versioned module path", () => {
+    const res = evaluateReleaseObservation(baseObs({
+      page_html: goodHtml("/engine.wasm"),
+      resolved_module_url: "https://preview.local/engine.wasm",
+      final_module_url: "https://preview.local/engine.wasm",
+    }), approval());
+    expect(res.decision).toBe("incoherent_page_and_module");
+    expect(res.first_difference).toContain("non-versioned module path");
+    expect(res.identity.module_sha256_match).toBeTrue();
+  });
 
-    // 4. Cross-origin module reference -> incoherent_page_and_module
-    expect(
-      evaluateReleaseObservation(
-        baseObs({
-          page_html: goodHtml(`https://evil.example/assets/engine-${localAssetHash}.wasm`),
-          resolved_module_url: `https://evil.example/assets/engine-${localAssetHash}.wasm`,
-        }),
-        app,
-      ).decision,
-    ).toBe("incoherent_page_and_module");
+  test("a cross-origin engine reference fails even with a local final URL", () => {
+    const url = `https://evil.example/assets/engine-${localAssetHash}.wasm`;
+    const res = evaluateReleaseObservation(baseObs({
+      page_html: goodHtml(url),
+      resolved_module_url: url,
+    }), approval());
+    expect(res.decision).toBe("incoherent_page_and_module");
+    expect(res.first_difference).toContain("cross-origin module URL");
+    expect(res.observation.same_origin_module).toBeFalse();
+  });
 
-    // 5. Metamorphic: renaming an asset without changing bytes cannot turn an unknown release into a match!
+  test("renaming unidentified bytes changes the inconsistency but cannot establish a match", () => {
+    const app = approval();
     const unknownBytesSha = sha256Hex("unknown-older-wasm-bytes");
     const unknownHash = siteAssetHash("unknown-older-wasm-bytes");
     const renamed = evaluateReleaseObservation(
@@ -212,6 +216,7 @@ describe("fc-bd-001-glhim release-check", () => {
       app,
     );
     expect(renamed.decision).toBe("incoherent_page_and_module");
+    expect(renamed.first_difference).toContain("module filename hash");
 
     // Even when filename matches the unknown bytes' own Bun.hash, full SHA-256 is unidentified -> indeterminate!
     const unid = evaluateReleaseObservation(
@@ -232,14 +237,17 @@ describe("fc-bd-001-glhim release-check", () => {
     );
     expect(unid.decision).toBe("indeterminate");
     expect(unid.exit_code).toBe(2);
+    expect(unid.identity.unknown_fields).toContain("release_identity");
+  });
 
-    // 6. Network refusal -> indeterminate (never parity!)
+  test("connection refusal makes the observation indeterminate", () => {
     const netFail = evaluateReleaseObservation(
       baseObs({ mode: "http_readonly", network_error: "ECONNREFUSED", module_bytes: null }),
-      app,
+      approval(),
     );
     expect(netFail.decision).toBe("indeterminate");
     expect(netFail.exit_code).toBe(2);
+    expect(netFail.first_difference).toContain("ECONNREFUSED");
   });
 
   test("planted defects on known release: altered manifest, placeholder receipt, wrong table, repeated checker, refusal badge leak", () => {

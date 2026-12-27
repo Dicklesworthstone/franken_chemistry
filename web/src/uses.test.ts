@@ -5,7 +5,9 @@
 import { expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkUses, usesLanding } from "./claims";
+import { gunzipSync } from "node:zlib";
+import { gzipSync } from "fflate";
+import { checkClaims, checkUses, landingPage, usesLanding } from "./claims";
 import { layout, clashes, type Graph } from "./depict";
 import { codes, recipeToml, rustAtBuild, wasmBytes } from "./facts";
 import { ask, PRESETS } from "./figures/console-view";
@@ -230,22 +232,42 @@ test("the refusal inventory and the browser example each have their own evidence
   expect(() => checkUses(html.replace("refusal codes in Rust", "refusal codes in the browser"))).toThrow("/uses/#company");
 });
 
+test("the reviewed size is the gzip size of the downloadable module on both pages", () => {
+  const packed = gzipSync(wasmBytes, { level: 6, mtime: 0 });
+  expect(gunzipSync(packed).equals(wasmBytes)).toBeTrue();
+  const size = Math.round(packed.length / 1024) + " KiB";
+  const home = "<main>" + landingPage() + "</main>";
+  const company = "<main>" + usesLanding() + "</main>";
+  expect(home).toContain(size + "</b><strong>compressed module");
+  expect(company).toContain(size + " compressed with gzip");
+  expect(() => checkClaims(home.replace(size, "9" + size))).toThrow("/#stats");
+  expect(() => checkUses(company.replace(size, "9" + size))).toThrow("/uses/#company");
+}, 20000);
+
 test("the engine module imports nothing and the site scripts send no input", () => {
   expect(WebAssembly.Module.imports(new WebAssembly.Module(wasmBytes))).toEqual([]);
-  // The only requests the site's scripts make are for the module and for static site files.
+  const site = join(import.meta.dir, "../static/site.js");
+  const loader = join(import.meta.dir, "figures/engine.ts");
   const sources = [
-    join(import.meta.dir, "../static/site.js"),
+    site,
     ...["client", "figures"].flatMap((d) => readdirSync(join(import.meta.dir, d)).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts")).map((f) => join(import.meta.dir, d, f))),
   ];
-  const calls: string[] = [];
+  // A streaming fallback uses the body of the first response. Only the loader
+  // can request the module, and the site script may read two static indices.
+  const expected = new Map([
+    [site, ['"/jump.json"', 'new URL("definitions.json", location.origin + location.pathname)']],
+    [loader, ["url"]],
+  ]);
+  expect(sources).toContain(loader);
   for (const file of sources) {
     const text = readFileSync(file, "utf8");
     expect(text, file).not.toMatch(/sendBeacon|XMLHttpRequest|new WebSocket|EventSource|navigator\.sendBeacon/);
-    for (const m of text.matchAll(/fetch\(([^)]*\)?)/g)) {
+    const calls: string[] = [];
+    for (const m of text.matchAll(/\bfetch\s*\(([^)]*\)?)/g)) {
       const arg = m[1]!.trim();
       // The pattern takes one closing parenthesis too many when the argument has none of its own.
       calls.push(arg.split("(").length < arg.split(")").length ? arg.slice(0, -1) : arg);
     }
+    expect(calls.sort(), file).toEqual(expected.get(file) ?? []);
   }
-  expect(calls.sort()).toEqual(['"/jump.json"', "url", "url", 'new URL("definitions.json", location.origin + location.pathname)'].sort());
 });

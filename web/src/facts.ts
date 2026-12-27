@@ -1,6 +1,7 @@
 /** Facts read from the repository at build time, so the page follows the code and the data it describes. */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { gzipSync } from "fflate";
 import { wrap, type Engine } from "./figures/engine";
 
 export const root = resolve(import.meta.dir, "../..");
@@ -86,7 +87,9 @@ export function rustAtBuild() {
   return engine;
 }
 /** The module compressed locally at build time, in KiB. */
-export const engineKB = Math.round(Bun.gzipSync(wasmBytes).length / 1024);
+// Both public pages quote this size. Use the same pinned encoder and level as
+// wasm.ts so changing Bun or the build host cannot change a reviewed claim.
+export const engineKB = Math.round(gzipSync(wasmBytes, { level: 6, mtime: 0 }).length / 1024);
 export const recipePath = "crates/fchem-formulation/tests/data/recipes/illustrative-2k-pu-a.toml";
 export const recipeToml = read(recipePath);
 /** The synthetic weighing record for the same coating, checked against the recipe by the batch figure. */

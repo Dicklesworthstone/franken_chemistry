@@ -3,7 +3,7 @@
  * asks Rust to solve for whole-number coefficients or check the ones supplied.
  * The ledger counts each element with the same formula parser.
  */
-import { engine } from "./engine";
+import { loadEngineWithRetry, renderLoadError } from "./engine";
 import { $, $$ } from "./lib";
 import { REACTIONS, balanceHtml } from "./shared";
 import { highlight } from "../highlight";
@@ -13,14 +13,35 @@ import { chargeChoice } from "./charge-choice";
 const split = (s: string) => s.split(",").flatMap(part => part.trim() ? species(part) : [""]);
 
 export default async function balance(root: HTMLElement) {
-  const e = await engine();
   const form = $<HTMLFormElement>(root, "[data-bal-form]");
   const lhs = $<HTMLInputElement>(form, '[name="lhs"]');
   const rhs = $<HTMLInputElement>(form, '[name="rhs"]');
+  const submitButton = $<HTMLButtonElement>(form, "button");
   const action = $(form, "[data-action]");
   const out = $(root, "[data-out]");
   const raw = $(root, "[data-raw]");
   const presets = $$<HTMLButtonElement>(root, "[data-reaction]");
+  const edited = () => lhs.value !== lhs.defaultValue || rhs.value !== rhs.defaultValue;
+
+  const { engine: e, recovered, restoreFocus } = await loadEngineWithRetry({
+    onLoading(retrying) {
+      root.dataset.state = "loading";
+      out.setAttribute("aria-busy", "true");
+      if (retrying || edited()) {
+        out.textContent = "Loading the reaction balancer…";
+        raw.textContent = "";
+      }
+    },
+    onError() {
+      root.dataset.state = "error";
+      out.removeAttribute("aria-busy");
+      out.classList.remove("refused");
+      raw.textContent = "";
+      return renderLoadError(out, "The reaction balancer could not load. Check your connection and try again.");
+    },
+  });
+  out.removeAttribute("aria-busy");
+  delete root.dataset.state;
 
   function run(reactants: string[], products: string[], pressed?: number) {
     const terms = reactionTerms(reactants, products);
@@ -57,7 +78,8 @@ export default async function balance(root: HTMLElement) {
     for (const b of presets) b.setAttribute("aria-pressed", "false");
   }
   form.addEventListener("input", invalidate);
-  if (lhs.value !== lhs.defaultValue || rhs.value !== rhs.defaultValue) invalidate();
+  if (edited()) invalidate();
+  else if (recovered) run(REACTIONS[0]!.reactants, REACTIONS[0]!.products, 0);
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
     const reactants = split(lhs.value);
@@ -67,5 +89,8 @@ export default async function balance(root: HTMLElement) {
   });
   // The rendered result belongs to the initial example. Keep its inputs
   // locked until both the module and the edit handlers are ready.
-  for (const control of [lhs, rhs, $<HTMLButtonElement>(form, "button"), ...presets]) control.disabled = false;
+  for (const control of [lhs, rhs, submitButton, ...presets]) control.disabled = false;
+  if (restoreFocus && (document.activeElement === document.body || document.activeElement === null)) {
+    lhs.focus({ preventScroll: true });
+  }
 }

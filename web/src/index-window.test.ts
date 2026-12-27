@@ -88,6 +88,22 @@ test("the limits distinguish an assay obstruction, excessive error, and missing 
   expect(first.weighed).toBeNull();
 });
 
+test("a single admissible reading keeps its nonzero error allowance and stays inside the band", () => {
+  const limits = ["100", "109.810373", "0.01", "0.0000001"];
+  const answer = indexWindow(engine, recipe, limits);
+  expect(answer.status).toBe(0);
+  const w = (answer.json as IndexReport).window;
+  expect(w).toMatchObject({count: "1", first: {g: "4143/100"}, max_grid_error_g: "1034229789/3722861301250000"});
+  const panel = windowView(answer);
+  expect(panel).toContain("100.002795069–109.810372529");
+  expect(panel).toContain("rounded down · ±0.000000277 g");
+  const [n, d] = exactOf(w.max_grid_error_g!);
+  expect(277n * d <= n * 1000000000n).toBe(true);
+  expect(ask(["100", "109.810373", "0.01", "0.000000278"]).window.count).toBe("0");
+  const zero = windowView(indexWindow(engine, single, ["100", "100", "1", "0"]));
+  expect(zero).toContain("rounded down · ±0.000000 g");
+});
+
 test("equality is inclusive and tick counts retain digits beyond binary64", () => {
   const at = (l: string, h: string, q: string, e: string) => ask([l, h, q, e], single).window;
   expect(at("100","100","1","0")).toMatchObject({count:"1", max_grid_error_g:"0", first:{g:"100"}, last:{g:"100"}});
@@ -143,4 +159,19 @@ test("invalid scopes, wrong input identities, malformed limits and partial answe
   const invalid = indexWindow(engine, single.replace('eq_weight = "44.25"', "eq_weight = 44.25"), usual);
   expect(invalid.status).toBe(2);
   expect(windowView(invalid)).toContain("eq_weight");
+});
+
+test("empty display windows mark empty and fail closed on zero count while positive windows mark available", () => {
+  for (const limits of [["101", "109", "0.01", "0"], ["100", "110", "0.01", "0.05"], ["100", "110", "1", "0"]]) {
+    const html = windowView(indexWindow(engine, recipe, limits, record));
+    expect(html).toContain('<strong id="indications" data-window="empty">No display value</strong>');
+  }
+  for (const [doc, limits] of [[recipe, usual], [single, ["10.000000000001", "999999999999", "0.000000000001", "0"]]] as const) {
+    const html = windowView(indexWindow(engine, doc, [...limits]));
+    expect(html).toContain('<strong id="indications" data-window="available">');
+    expect(html).not.toContain("No display value");
+  }
+  const broken = structuredClone(indexWindow(engine, recipe, usual));
+  (broken.json as IndexReport).window.count = "0";
+  expect(windowView(broken)).toContain('<strong id="indications" data-window="empty">No display value</strong>');
 });

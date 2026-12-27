@@ -47,7 +47,9 @@ button:disabled { opacity: .7; cursor: wait }
 .comparison, .budget { padding: clamp(1.15rem, 3vw, 2rem); margin-top: .9rem; background: var(--card); border: 1px solid var(--line); border-radius: 1rem }
 .comparison, .scans, .editors, .numbers { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.4rem }
 .comparison { grid-template-columns: 4fr 5fr; align-items: center; background: linear-gradient(110deg, #123030, var(--card) 75%) }
-#ratio { display: block; color: var(--b); margin: .65rem 0; font-size: clamp(2.5rem, 5vw, 4rem); letter-spacing: -.06em; line-height: 1.1 }
+#ratio { display: block; color: var(--a); margin: .65rem 0; font-size: clamp(2.5rem, 5vw, 4rem); letter-spacing: -.06em; line-height: 1.1 }
+[data-ratio=positive] #ratio { color: var(--b) }
+[data-ratio=exceeds] #ratio { color: #ffcf93 }
 .comparison p, .numbers p, .fine { font-size: .88rem }
 .bar { padding: .72rem 0 0; color: var(--a); font-size: .94rem }
 .bar + .bar { color: var(--b) }
@@ -131,7 +133,8 @@ textarea { width: 100%; display: block; resize: vertical; margin: .6rem 0 }
 @media(max-width: 900px) { .duty-inputs { grid-template-columns: repeat(2,minmax(0,1fr)) } }
 @media(max-width: 510px) { .duty-inputs { grid-template-columns: minmax(0,1fr) } }
 #indications { font-size: clamp(1.65rem, 3.6vw, 2.55rem); line-height: 1.2;
-  letter-spacing: -.045em; color: var(--b); display: block; margin-top: .4rem }
+  letter-spacing: -.045em; color: #ffcf93; display: block; margin-top: .4rem }
+#indications[data-window=available] { color: var(--b) }
 .index-card { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); padding-block: 1.1rem }
 .index-card p { margin-top: .36rem }
 .idx-row { display: grid; grid-template-columns: minmax(11rem, 1fr) minmax(0, 2fr) 8rem; gap: 1rem;

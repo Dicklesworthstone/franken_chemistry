@@ -3,27 +3,101 @@
  * A structure is read, drawn from the graph the Rust returns, and given its content-addressed MoleculeId; the other
  * spellings of the same structure are read too, to show they land on the same ID.
  */
-import { engine } from "./engine";
+import { loadEngineWithRetry, renderLoadError } from "./engine";
 import { $, $$, fit, loop, pause, reduced } from "./lib";
 import { molview, type Graph } from "./molview";
 import { MOLECULES, moleculeCard, spellHtml } from "./shared";
 
 export default async function molecules(root: HTMLElement) {
-  const e = await engine();
   const form = $<HTMLFormElement>(root, "[data-mol-form]");
   const input = $<HTMLInputElement>(form, "input");
+  const submitButton = $<HTMLButtonElement>(form, "button");
   const presets = $$<HTMLButtonElement>(root, "[data-mol]");
+  const controls: (HTMLInputElement | HTMLButtonElement)[] = [input, submitButton, ...presets];
   const card = $(root, "[data-card]");
   const spell = $(root, "[data-spell]");
   const spellBox = $(root, ".spell");
   const stage = $(root, ".mol-view");
   const canvas = $<HTMLCanvasElement>(stage, "canvas");
   const empty = $(stage, "[data-empty]");
+  const first = MOLECULES.find((m) => m.id === root.dataset.start) ?? MOLECULES[0]!;
+
+  let view: ReturnType<typeof molview> | undefined;
+  let drawing: ReturnType<typeof loop> | undefined;
+  let liveRead: ((text: string, presetId?: string) => void) | undefined;
+  let pending: { text: string; presetId?: string } | undefined;
+
+  const setDisabled = (off: boolean) => {
+    for (const control of controls) control.disabled = off;
+  };
+  const markPreset = (presetId?: string) => {
+    for (const b of presets) b.setAttribute("aria-pressed", String(b.dataset.mol === presetId));
+  };
+  const clearStructure = (presetId?: string) => {
+    spell.replaceChildren();
+    spellBox.hidden = true;
+    empty.hidden = false;
+    view?.show({ atoms: [], bonds: [], stereo: [] });
+    markPreset(presetId);
+    drawing?.poke();
+  };
+  function invalidate() {
+    pending = undefined;
+    card.textContent = "Read the edited SMILES to see its identity.";
+    clearStructure();
+  }
+  function markLoading(presetId?: string) {
+    card.textContent = "Loading the molecule reader…";
+    clearStructure(presetId);
+  }
+
+  for (const b of presets)
+    b.addEventListener("click", () => {
+      if (root.dataset.state === "error") return;
+      const m = MOLECULES.find((x) => x.id === b.dataset.mol)!;
+      input.value = m.smiles;
+      if (liveRead) liveRead(m.smiles, m.id);
+      else {
+        pending = { text: m.smiles, presetId: m.id };
+        markLoading(m.id);
+      }
+    });
+  input.addEventListener("input", () => {
+    if (root.dataset.state === "error") return;
+    invalidate();
+  });
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    if (root.dataset.state === "error") return;
+    const text = input.value;
+    const match = MOLECULES.find((m) => m.smiles === text);
+    if (liveRead) liveRead(text, match?.id);
+    else {
+      pending = { text, presetId: match?.id };
+      markLoading(match?.id);
+    }
+  });
+
+  const { engine: e, restoreFocus } = await loadEngineWithRetry({
+    onLoading(retrying) {
+      root.dataset.state = "loading";
+      setDisabled(retrying);
+      card.setAttribute("aria-busy", "true");
+      if (retrying || pending) markLoading(pending?.presetId);
+      else if (input.value !== first.smiles) invalidate();
+    },
+    onError() {
+      root.dataset.state = "error";
+      setDisabled(true);
+      card.removeAttribute("aria-busy");
+      clearStructure(pending?.presetId);
+      return renderLoadError(card, "The molecule reader could not load. Check your connection and try again.");
+    },
+  });
 
   // The figure starts while the page scrolls towards it, so it starts in steps, each its own task: the WebGL view, then
   // the first molecule read and drawn. Done in one task, the start held the page for a frame or more on a phone.
   await pause();
-  let view: ReturnType<typeof molview> | undefined;
   try {
     view = molview(canvas);
   } catch (error) {
@@ -34,6 +108,7 @@ export default async function molecules(root: HTMLElement) {
   await pause();
 
   function read(text: string, presetId?: string) {
+    pending = undefined;
     const a = e.smiles(text);
     const micros = e.lastMicros;
     card.innerHTML = moleculeCard(a.json, micros);
@@ -45,34 +120,10 @@ export default async function molecules(root: HTMLElement) {
     empty.hidden = a.status === 0;
     if (a.status === 0) view?.show(a.json as unknown as Graph);
     else view?.show({ atoms: [], bonds: [], stereo: [] });
-    for (const b of presets) b.setAttribute("aria-pressed", String(b.dataset.mol === presetId));
+    markPreset(presetId);
     drawing?.poke();
   }
-
-  for (const b of presets)
-    b.addEventListener("click", () => {
-      const m = MOLECULES.find((x) => x.id === b.dataset.mol)!;
-      input.value = m.smiles;
-      read(m.smiles, m.id);
-    });
-  function invalidate() {
-    card.textContent = "Read the edited SMILES to see its identity.";
-    spell.replaceChildren();
-    spellBox.hidden = true;
-    empty.hidden = false;
-    view?.show({ atoms: [], bonds: [], stereo: [] });
-    for (const b of presets) b.setAttribute("aria-pressed", "false");
-    drawing?.poke();
-  }
-  input.addEventListener("input", invalidate);
-  form.addEventListener("submit", (ev) => {
-    ev.preventDefault();
-    const text = input.value;
-    const match = MOLECULES.find((m) => m.smiles === text);
-    read(text, match?.id);
-  });
-
-  let drawing: ReturnType<typeof loop> | undefined;
+  liveRead = read;
   if (view) {
     const v = view;
     fit(canvas, (w, h, r) => {
@@ -109,8 +160,14 @@ export default async function molecules(root: HTMLElement) {
       30,
     );
   }
-  const first = MOLECULES.find((m) => m.id === root.dataset.start) ?? MOLECULES[0]!;
-  if (input.value === first.smiles) read(first.smiles, first.id);
+  card.removeAttribute("aria-busy");
+  delete root.dataset.state;
+  if (pending && input.value === pending.text) read(pending.text, pending.presetId);
+  else if (input.value === first.smiles) read(first.smiles, first.id);
   else invalidate();
+  setDisabled(false);
+  if (restoreFocus && (!document.activeElement || document.activeElement === document.body)) {
+    input.focus({ preventScroll: true });
+  }
   stage.dataset.live = "";
 }

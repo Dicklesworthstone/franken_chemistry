@@ -7,6 +7,13 @@ type DatasheetInput =
   | { kind: "density"; input: { quantity: Quantity }; temperature_k: string }
   | { kind: string; input?: { quantity?: Quantity }; temperature_k?: string };
 
+type RecipeSlotReport = {
+  name: string;
+  role: string;
+  commanded_amount?: { value: string };
+  datasheet_inputs: DatasheetInput[];
+};
+
 type RouteSegment = { start: string; end: string };
 type RouteOperation = {
   kind: string;
@@ -92,6 +99,37 @@ export function recipeUnitProblem(report: Record<string, unknown>): string | und
         const problem = kelvinProblem(`Route stream "${op.stream}" "${name}" temperature_k`, knot.temperature_k);
         if (problem) return problem;
       }
+    }
+  }
+}
+
+function unsupportedReactiveKind(role: string, kind: string): boolean {
+  if (role === "water")
+    return kind === "oh_number" || kind === "equivalent_weight" || kind === "acid_number" || kind === "nco_pct";
+  if (role === "isocyanate")
+    return kind === "oh_number" || kind === "equivalent_weight" || kind === "acid_number";
+  return kind === "nco_pct";
+}
+
+/** Match RecipeDecl::bind_pu's positive-slot mixed-chemistry guard for target-index recipes. */
+export function recipeChemistryProblem(report: Record<string, unknown>): string | undefined {
+  if (report.target_index == null) return;
+  const slots = report.slots as RecipeSlotReport[];
+  if (!Array.isArray(slots)) throw Error("Cannot identify the slots in the recipe report.");
+  for (const slot of slots) {
+    if (!slot || typeof slot.name !== "string" || typeof slot.role !== "string" ||
+        typeof slot.commanded_amount?.value !== "string" || !Array.isArray(slot.datasheet_inputs))
+      throw Error("Cannot identify the slots in the recipe report.");
+    if (exactOf(slot.commanded_amount.value)[0] <= 0n) continue;
+    const unsupported: string[] = [];
+    for (const item of slot.datasheet_inputs) {
+      if (!item || typeof item.kind !== "string")
+        throw Error("Cannot identify the datasheet inputs in the recipe report.");
+      if (unsupportedReactiveKind(slot.role, item.kind)) unsupported.push(item.kind);
+    }
+    if (unsupported.length) {
+      return `Positive ${slot.role} slot ${JSON.stringify(slot.name)} declares reactive assay kinds ` +
+        `(${unsupported.join(", ")}) that this PU-CONV-1 model cannot account for.`;
     }
   }
 }

@@ -1,3 +1,8 @@
+import { editProbeReadings } from "./probe-fit";
+import { setupPlate } from "./plate";
+import { setupHeat } from "./joint-heat";
+import { setupPull } from "./pull";
+
 // The server renders a complete example. Change only the displayed case,
 // using the same precomputed two-grid decisions as the downloaded report.
 const panel = document.querySelector<HTMLElement>("#probe-plan")!;
@@ -24,9 +29,11 @@ function showCase() {
     line.setAttribute("x2", String(high));
   });
   for (const current of panel.querySelectorAll("[data-current]")) current.textContent = selected.value;
+  panel.querySelector("[data-load]")!.textContent = "Load case " + selected.value;
 }
 
 picker.addEventListener("change", showCase);
+window.addEventListener("pageshow", showCase);
 for (const button of panel.querySelectorAll<HTMLButtonElement>("button[data-case]")) {
   button.addEventListener("click", () => {
     picker.value = button.dataset.case!;
@@ -35,3 +42,7 @@ for (const button of panel.querySelectorAll<HTMLButtonElement>("button[data-case
 }
 showCase();
 for (const controls of panel.querySelectorAll<HTMLElement>(".rn-pick")) controls.hidden = false;
+editProbeReadings(panel.querySelector<HTMLDetailsElement>("#probe-reader")!, picker);
+setupPlate(document.querySelector<HTMLElement>("#wet-plate")!);
+void setupHeat(document.querySelector<HTMLElement>("#joint-heat")!);
+void setupPull(document.querySelector<HTMLElement>("#pull-off")!);

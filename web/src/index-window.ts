@@ -24,8 +24,8 @@ function limits(fields: string[]) {
     error: decimal(fields[3]!, "total half-error in grams", true) };
 }
 
-function assess(q: Quantity, band: ReturnType<typeof limits>) {
-  const [a, b] = quantity(q, "index");
+function assess(q: Quantity, band: ReturnType<typeof limits>, allowZero = false) {
+  const [a, b] = quantity(q, "index", allowZero);
   const coverage = cmp(a, band.low) >= 0n && cmp(b, band.high) <= 0n ? "inside"
     : cmp(a, band.high) > 0n || cmp(b, band.low) < 0n ? "outside" : "overlap";
   return { lo: q.lo, hi: q.hi, coverage } as const;
@@ -84,7 +84,7 @@ function recordResult(answer: Answer, recipe: Recipe, band: ReturnType<typeof li
   const { evidence, moisture } = checkedEvidence(j, recipe);
   return { weighing_record_blake3, origin, method: pu.method, command_match: evidence.command_match.status,
     implied_residual_water_g: moisture, programmed_mass_index: assess(pu.programmed_mass_index, band),
-    achieved_index: assess(pu.achieved_index, band), evidence };
+    achieved_index: assess(pu.achieved_index, band, true), evidence };
 }
 
 export type IndexReport = {
@@ -147,8 +147,9 @@ function compare(engine: Pick<Engine, "recipe" | "weighed">, recipe: string,
       nominal: assess(r.achieved_index_nominal.quantity, band), range: assess(index, band) },
     window: solve(mass, index, band), weighed,
     scope: "Conditional arithmetic for one variable mass. All other masses stay fixed. Independent assay intervals. " +
-      "Positive multiples of the spacing with total absolute error including rounding. The weighing uses its own joint calibration. " +
-      "No recipe change, manufacturing instruction or material approval.",
+      "Positive multiples of the spacing with total absolute error including rounding. " +
+      "The display window uses the original recipe and excludes residual water in the weighing record. " +
+      "The weighing uses its own joint calibration. No recipe change, manufacturing instruction or material approval.",
   };
   return { status: 0, json, line: JSON.stringify(json) };
 }

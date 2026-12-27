@@ -1,9 +1,11 @@
-import { expect, test } from "bun:test";
-import { onSite } from "./site";
+import { describe, expect, test } from "bun:test";
+import { sharedSite } from "./site";
 import study from "../../docs/delivery/BD-554/origin/diagnostics/rounding.json";
 
-test("one reservoir moves both nitrogen curves with reported uncertainty", async () => {
-  await onSite(async page => {
+describe("one reservoir moves both nitrogen curves with reported uncertainty", () => {
+  const visit = sharedSite();
+
+  test("the download and the initial figure work without scripting", () => visit(async page => {
     await page.goto("/research/#nitrogen");
     const figure = page.locator(".rn-phase");
     const slider = figure.getByRole("slider");
@@ -23,8 +25,15 @@ test("one reservoir moves both nitrogen curves with reported uncertainty", async
     } finally {
       await plain.close();
     }
-    const pct = (p: number) => (100 * p).toFixed(1);
-    for (const width of [320, 390, 1200]) {
+  }), 30_000);
+
+  for (const width of [320, 390, 1200]) {
+    test(`the slider preserves both curves and paired errors at ${width}px`, () => visit(async page => {
+      await page.goto("/research/#nitrogen");
+      const figure = page.locator(".rn-phase");
+      const slider = figure.getByRole("slider");
+      await slider.waitFor();
+      const pct = (p: number) => (100 * p).toFixed(1);
       await page.setViewportSize({ width, height: 900 });
       await slider.press("Home");
       for (const i of study.activity_A3_inv.keys()) {
@@ -42,6 +51,6 @@ test("one reservoir moves both nitrogen curves with reported uncertainty", async
         expect(await g.locator("rect").getAttribute("transform")).toBe(`translate(0 ${large!})`);
       }
       expect(await figure.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth)).toBeTrue();
-    }
-  });
-}, 30000);
+    }), 30_000);
+  }
+});

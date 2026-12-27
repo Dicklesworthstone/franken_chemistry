@@ -1,6 +1,6 @@
 /** Limits for editable records. Inspect the parsed Rust quantities, including both ends of each interval. */
 import { cmp, quantity, type Quantity } from "./batch-math";
-import { outward } from "./figures/shared";
+import { exactOf, outward, roundedText } from "./figures/shared";
 
 type Extraction = { sample_mass: Quantity; correction_gain: Quantity; full: Quantity };
 type Latent = {
@@ -14,6 +14,32 @@ function reading(q: Quantity) {
   return q.lo === q.hi && shown.includes("–") ? q.lo : shown;
 }
 
+// Keep an outside point and range visibly disjoint, preserving outward rounding
+// even when both intervals expand toward each other.
+export function readingBounds(programmed: string, corrected: { lo: string; hi: string }, minPlaces: 4 | 6 = 4) {
+  const [a, b] = exactOf(programmed);
+  const [loN, loD] = exactOf(corrected.lo);
+  const [hiN, hiD] = exactOf(corrected.hi);
+  const below = a * loD < loN * b;
+  const above = a * hiD > hiN * b;
+  let digits: number = minPlaces;
+  if (below || above) {
+    const d = below ? loD : hiD;
+    const edge = below ? corrected.lo : corrected.hi;
+    const separated = (places: number) => {
+      const [pN, pD] = exactOf(roundedText(programmed, places, below));
+      const [cN, cD] = exactOf(roundedText(edge, places, above));
+      return below ? pN * cD < cN * pD : pN * cD > cN * pD;
+    };
+    const ladder = minPlaces === 6 ? [6, 9, 12] : [4, 6, 9, 12];
+    digits = ladder.find(separated) ?? Math.max(minPlaces, 1 + b.toString().length + d.toString().length);
+  }
+  return {
+    programmed: outward(programmed, programmed, digits, { trim: true }),
+    corrected: outward(corrected.lo, corrected.hi, digits, { trim: true }),
+  };
+}
+
 function factor(name: string, q: Quantity) {
   const [lo, hi] = quantity(q, "1");
   if (cmp(lo, [1n, 2n]) < 0n || cmp(hi, [2n, 1n]) > 0n)
@@ -22,7 +48,7 @@ function factor(name: string, q: Quantity) {
 }
 
 function enthalpy(name: string, q: Quantity) {
-  const [, hi] = quantity(q, "J/g-core");
+  const [, hi] = quantity(q, "J/g-core", true);
   if (cmp(hi, [3000n, 1n]) > 0n)
     return `${name} enthalpy (${reading(q)} J/g-core) exceeds this calculator’s maximum of 3000 J/g-core. ` +
       "Check the units: enter 200000 J/kg as 200 J/g-core, sample mass in mg, and trace power in mW.";

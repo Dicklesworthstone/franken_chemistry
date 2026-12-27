@@ -3,6 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { experimentData, experiments } from "./experiments";
 import { FOAM_PATH } from "./foam-decision";
+import { frac } from "./figures/shared";
+import { probeReader } from "./probe-fit";
 
 const docs = join(import.meta.dir, "../../docs");
 const notebook = (path: string) => readFileSync(join(docs, "lab-notebook", path));
@@ -199,6 +201,111 @@ test("every displayed range follows from one resistance and four independent the
   expect(html).toContain("Both outcomes fit between sampled points");
 });
 
+for (const schedule of data.foam.plans.schedules) {
+  test(`all 132 editable ${schedule.free.samples.length}-pair inputs reproduce the two error models on both grids`, () => {
+    const model = data.foam.plans.replay;
+    const read = probeReader(model);
+    const records = notebook(data.foam.path).toString().split("\n");
+    const fine = JSON.parse(records[4]!);
+    for (let i = 0; i < 132; i++) {
+      const a = fine.cases[i], b = fine.uniform[a.uniform_index];
+      const rows = schedule.free.samples.map(k => {
+        const index = model.channels.findIndex(c => c.use === k.use && c.channel === k.channel && c.time_s === k.time_s);
+        const temperature = (contact: { after_rest_face_K: number; trace: { time_s: number; probe_center_K: number }[] }) =>
+          String(k.channel === "rest_face" ? contact.after_rest_face_K :
+            contact.trace.find(s => s.time_s === k.time_s)!.probe_center_K);
+        return { index, layered: temperature(a.contacts[k.use - 1]), uniform: temperature(b.contacts[k.use - 1]) };
+      });
+      const answer = read(rows, "simulation");
+      for (const assumption of ["free", "stable"] as const) {
+        for (const model of ["points", "between"] as const) {
+          const actual = answer[assumption][model], expected = schedule[assumption].cases[i]![model];
+          expect(actual.last_use).toBe(expected.last_use);
+          for (const [side, target] of [[actual.min!, expected.gain_range_J_m2[0]], [actual.max!, expected.gain_range_J_m2[1]]] as const) {
+            // Binary display of a rational witness may round once in each runtime.
+            expect(Math.abs(frac(side.gain_J_m2) - target)).toBeLessThanOrEqual(2 * Number.EPSILON * Math.abs(target));
+          }
+          expect(Number(actual.outward_J_m2![0])).toBeLessThanOrEqual(expected.gain_range_J_m2[0]);
+          expect(Number(actual.outward_J_m2![1])).toBeGreaterThanOrEqual(expected.gain_range_J_m2[1]);
+        }
+      }
+    }
+  });
+}
+
+test("a layered contact range narrows only the interpolated answer and keeps the generating history", () => {
+  const model = data.foam.plans.replay, read = probeReader(model);
+  const raw = JSON.parse(notebook(data.foam.path).toString().split("\n")[4]!);
+  for (const width of [0, 1]) {
+    const counts = { free: [0, 0, 0, 0], stable: [0, 0, 0, 0] };
+    for (const [i, article] of raw.cases.entries()) {
+      const observed = [1, 3, 6].map(index => {
+        const [a, b] = model.grids[1].pairs_K[index]![i]!;
+        return { index, layered: String(a), uniform: String(b) };
+      });
+      const r = Math.round(article.face_resistance_m2K_W * 10000);
+      const band = [String(Math.max(300, r - width) / 10000), String(Math.min(400, r + width) / 10000)] as const;
+      const answer = read(observed, "fine simulation", band);
+      for (const kind of ["free", "stable"] as const) {
+        const { conditioned, between } = answer[kind];
+        const fit = conditioned!, sign = fit.last_use;
+        expect(fit.refusal).toBeUndefined();
+        expect(frac(fit.min!.gain_J_m2)).toBeGreaterThanOrEqual(frac(between.min!.gain_J_m2) - 1e-12);
+        expect(frac(fit.max!.gain_J_m2)).toBeLessThanOrEqual(frac(between.max!.gain_J_m2) + 1e-12);
+        const own = fit.by_interface.find(j => j.interface_m2K_W === article.interface_m2K_W)!;
+        expect(own.refusal).toBeUndefined();
+        expect(frac(own.min!.gain_J_m2)).toBeLessThanOrEqual(article.gain_J_m2[2] + 1e-12);
+        expect(frac(own.max!.gain_J_m2)).toBeGreaterThanOrEqual(article.gain_J_m2[2] - 1e-12);
+        counts[kind][sign === "positive" ? 0 : sign === "nonpositive" ? 1 : 2]!++;
+        const groups = new Set(fit.by_interface.map(r => r.last_use));
+        if (groups.has("positive") && groups.has("nonpositive")) counts[kind][3]!++;
+      }
+    }
+    for (const tally of Object.values(counts)) expect(tally).toEqual([56, 60, 16, 8]);
+  }
+});
+
+test("all 132 archived pairs fit together, a common 1,000 J/m² shift preserves the sign but breaks the fit", () => {
+  const model = data.foam.plans.replay, read = probeReader(model);
+  const records = notebook(data.foam.path).toString().split("\n");
+  const temperatures = (i: number) => [1, 3, 6].map(index => {
+    const [a, b] = model.grids[1].pairs_K[index]![i]!;
+    return { index, layered: String(a), uniform: String(b) };
+  });
+  for (const [grid, line] of model.grids.entries()) {
+    const raw = JSON.parse(records[3 + grid]!);
+    for (const [i, a] of raw.cases.entries())
+      expect(line.front_J_m2[i]).toEqual([a.contacts[2].front_J_m2, raw.uniform[a.uniform_index].contacts[2].front_J_m2]);
+  }
+  const agreements = { free: 0, stable: 0 };
+  for (const [i, [a, b]] of model.grids[1].front_J_m2.entries()) {
+    const rows = temperatures(i);
+    const compare = (shift: number) => read(rows, "simulation", undefined, {
+      layered: (a + shift).toFixed(6), uniform: (b + shift).toFixed(6), separate: "0.05", common: "3",
+    });
+    const base = compare(0), moved = compare(1000);
+    expect(base.third_contact!.difference_J_m2).toEqual(moved.third_contact!.difference_J_m2);
+    for (const k of ["free", "stable"] as const) {
+      const result = base[k].heat_check!;
+      expect(result.joint_check).toBe("compatible");
+      if (result.sign_check === "agrees") agreements[k]++;
+      else expect(result.sign_check).toBe("ambiguous_forecast");
+      expect(moved[k].heat_check).toMatchObject({ joint_check: "incompatible", sign_check: result.sign_check });
+      expect(moved[k].between).toEqual(base[k].between);
+    }
+  }
+  expect(agreements).toEqual({ free: 70, stable: 90 });
+
+  // probe_heat.py with the independently rounded flux bins from probe-flux.json
+  // and gain fixed to one. These are deliberately not the rounded end values.
+  const measured = { layered: "8288.384732", uniform: "8286.460429", separate: "0.05", common: "3" };
+  const answer = read(temperatures(39), "simulation", ["0.0329", "0.0331"], measured);
+  for (const k of ["free", "stable"] as const)
+    expect(answer[k].heat_check).toMatchObject({ joint_check: "compatible", sign_check: "agrees", matching_segments: 6,
+      witness: { fit_cells: 24, heat_cells: 48, cases: [27, 39], fraction: "7637153885104/7737309320539",
+        common_correction_J_m2: "50062761263/1000000000000", errors_J_m2: { layered: "1/20", uniform: "-1/20" } } });
+});
+
 test("the visible heat interval encloses both binary endpoints even when scaling rounds inward", () => {
   const altered = structuredClone(data);
   const range = altered.foam.plans.schedules[0]!.stable.cases[39]!.between;
@@ -209,25 +316,47 @@ test("the visible heat interval encloses both binary endpoints even when scaling
   expect(() => experiments(altered)).toThrow("Recheck the heat scale and sign");
 });
 
-test("the probe planner rejects mismatched grids and cannot see third-contact temperatures", () => {
+function alteredProbe() {
   const path = data.foam.path;
   const records = notebook(path).toString().split("\n");
   const fine = JSON.parse(records[4]!);
   const render = () => experimentData((file) => file === path
     ? Buffer.from([...records.slice(0, 4), JSON.stringify(fine)].join("\n")) : notebook(file));
   fine.cases[49].contacts[2].trace[1].probe_center_K += 100;
+  return { fine, render };
+}
+
+test("third-contact temperatures cannot change the probe plan or the editable inputs", () => {
+  const { render } = alteredProbe();
   expect(render().foam.plans).toEqual(data.foam.plans);
+}, 20_000);
+
+test("the planner refuses an admitted simulation", () => {
+  const { fine, render } = alteredProbe();
   fine.admitted = true;
   expect(render).toThrow("expected unadmitted simulations");
-  fine.admitted = false;
-  const original = fine.uniform[1].contacts[0].rest_s;
-  fine.uniform[1].contacts[0].rest_s = original - 1;
+}, 20_000);
+
+test("the planner refuses to pair readings at different times", () => {
+  const { fine, render } = alteredProbe();
+  fine.uniform[1].contacts[0].rest_s -= 1;
   expect(render).toThrow("misaligned probe sampling times");
-  fine.uniform[1].contacts[0].rest_s = original;
-  const hot = fine.base_test.hot_K;
-  fine.base_test.hot_K = hot + 1;
+}, 20_000);
+
+test("the planner requires the same hot temperature in both grids", () => {
+  const { fine, render } = alteredProbe();
+  fine.base_test.hot_K += 1;
   expect(render).toThrow("grid refinement changed the physical test");
-  fine.base_test.hot_K = hot;
+}, 20_000);
+
+test("a different uniform contact cannot masquerade as a measured layered face", () => {
+  const { fine, render } = alteredProbe();
+  fine.base_test.protocol.contact_resistance = .033;
+  expect(render).toThrow("unexpected foam protocol");
+}, 20_000);
+
+test("the planner refuses to compare different surface treatments", () => {
+  const { fine, render } = alteredProbe();
   fine.cases[49].interface_m2K_W += 0.1;
   expect(render).toThrow("unaligned surface or control");
 }, 20_000);
@@ -252,4 +381,24 @@ test("solvent and resolution sensitivities remain traceable to the post-reveal c
   for (const r of data.pressure.precision)
     expect(report(data.pressure.source)).toContain(`| ${r.density} | ${r.capacity} | ${r.separated} |`);
   expect(html).not.toMatch(/data-verdict|data-trial/);
+});
+
+test("pressure resolution panels sum to the pooled counts and surface subgroup zeros", () => {
+  const bath = report("BATH.md");
+  const { panels, precision, total } = data.pressure;
+  expect(panels).toHaveLength(4);
+  for (const p of panels) {
+    expect(bath).toContain(`| ${p.panel} | ${p.sharedOnly}/${p.total} | ${p.r005}/${p.total} | ${p.r004}/${p.total} | ${p.r0005Cp001}/${p.total} |`);
+    expect(html).toContain(`<strong>${p.panel}</strong> (${p.total} designs): ${p.sharedOnly}/${p.total} shared offset only; ${p.r004}/${p.total} at 0.04 kg/m³; ${p.r005}/${p.total} at 0.05 kg/m³; ${p.r0005Cp001}/${p.total} at 0.005 kg/m³ and 0.01 J/(mol·K).`);
+  }
+  const sum = (field: "total" | "sharedOnly" | "r004" | "r005" | "r0005Cp001") => panels.reduce((acc, p) => acc + p[field], 0);
+  expect(sum("total")).toBe(total);
+  expect([sum("sharedOnly"), sum("r004"), sum("r005"), sum("r0005Cp001")]).toEqual(precision.map((r) => r.separated));
+  const singleBath = panels.filter((p) => !p.panel.includes("paired"));
+  expect(singleBath.reduce((acc, p) => acc + p.total, 0)).toBe(624);
+  expect(singleBath.reduce((acc, p) => acc + p.r004, 0)).toBe(0);
+  expect(panels.find((p) => p.panel === "1-Hexene, 313.15 K")!.r0005Cp001).toBe(0);
+  expect(panels.find((p) => p.panel === "1-Hexene, 293.15 K")!.r0005Cp001).toBeGreaterThan(0);
+  expect(html).toContain("At 0.04 kg/m³, all 4 surviving designs are paired 1-hexene baths (0 of 624 single-bath designs).");
+  expect(html).toContain("At 0.005 kg/m³ and 0.01 J/(mol·K), 1-hexene at 313.15 K still leaves 0 of 60 separated.");
 });

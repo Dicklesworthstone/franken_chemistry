@@ -355,6 +355,47 @@ function compiler() {
 }
 
 /* ---------- 03 · Polymers ---------- */
+function gpcEditor() {
+  const trace = (side: "A" | "B", initial: string) => `<div class="gpc-side" data-trace="${side}"${side === "B" ? " hidden" : ""}>
+    <div class="gpc-choices"><label for="trace-${side}">Trace ${side}</label>
+      <button type="button" data-load-trace aria-label="Open file for trace ${side}">Open file</button>
+      <input type="file" aria-label="Trace ${side} file" hidden>
+      <button type="button" data-use-plot aria-label="Copy the plotted demo into trace ${side}">Use plot</button>
+    </div>
+    <textarea id="trace-${side}" rows="5" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="trace-format">${escape(initial)}</textarea>
+    <div data-trace-output aria-live="polite"></div>
+    <div class="gpc-choices" data-trace-save hidden><button type="button" data-save-input aria-label="Save input for trace ${side}">Save input</button><button type="button" data-save-result aria-label="Save result for trace ${side}">Save result</button></div>
+  </div>`;
+  return `<details class="gpc-edit" hidden>
+    <summary>Check your own trace or compare two</summary>
+    <p id="trace-format">Paste or open plain text, up to 256 KiB. Start with <code>number</code> or <code>weight</code>, then the calibration name on its own line. Enter one mass in g/mol and one relative amount per line, in order of increasing mass. The calculation runs in this tab.</p>
+    <div class="gpc-choices"><label for="trace-cutoff">Strictly below</label><input id="trace-cutoff" inputmode="decimal" autocomplete="off" type="text" value="200" aria-label="Cutoff in g/mol"> g/mol
+      <label class="gpc-pair"><input type="checkbox" id="trace-pair"> Compare a second trace</label>
+      <button type="button" data-trace-reset>Reset examples</button></div>
+    <p data-trace-comparison role="status" hidden></p>
+    <button type="button" data-jump-sweep hidden>See all cutoffs</button>
+    <div class="gpc-inputs">
+      ${trace("A", "number\npolystyrene\n100 1\n300 3")}
+      ${trace("B", "weight\npolystyrene\n100 0\n200 3\n400 2")}
+    </div>
+    <div class="gpc-sweep" role="group" aria-label="Across all cutoffs" tabindex="-1" data-sweep hidden>
+      <div class="gpc-choices"><strong>Across all cutoffs</strong>
+        <button type="button" data-save-pair>Save comparison</button>
+        <button type="button" data-edit-cut>Edit cutoff</button></div>
+      <p data-cut-note>The buttons show the largest lead for each trace. A +1/4 means the share in A is 25 percentage points higher.</p>
+      <div data-ranks></div>
+      <table aria-label="Which trace has the larger share below each cutoff">
+        <thead><tr><th scope="col">Cutoff T in g/mol</th><th scope="col">Chains</th><th scope="col">Mass</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="gpc-choices" data-pages hidden><button type="button" data-prev>Previous</button>
+        <span aria-live="polite"></span><button type="button" data-next>Next</button></div>
+      <p data-row-note>Each row uses its upper limit when selected. Outside these ranges both shares agree. Zero amounts do not change a share.</p>
+    </div>
+    <p>The examples have the same averages. Compare them at 200, 300 and 400 g/mol. A slice exactly at the cutoff stays out. A low molar mass alone cannot tell you whether a chain will migrate or make a coating sticky.</p>
+  </details>`;
+}
+
 function gpc() {
   const e = rustAtBuild();
   const trace = gpcTrace(GPC);
@@ -381,7 +422,8 @@ function gpc() {
       "number",
     )}<p class="micro">Calibrated against</p>${seg("calibration", "Calibration", GPC.calibrations, GPC.calibrations[0]![0])}</div></div>
 <div class="gpc-plot"><canvas role="img" aria-label="The trace on a log molar-mass axis, with Mn and Mw marked on both bases."></canvas><ul class="ch-key"><li style="--k:#ffffff">Mn (dashed) and Mw, this basis</li><li style="--k:#9ba1be">The same marks on the other basis</li></ul></div>
-<div class="gpc-out" data-out aria-live="polite">${gpcHtml(a.number, a.weight, "number")}</div></div>`,
+<div class="gpc-out" data-out aria-live="polite">${gpcHtml(a.number, a.weight, "number")}</div>
+${gpcEditor()}</div>`,
     note: "The demo trace has 36 slices with round-number masses and integer amounts, so the arithmetic is easy to follow. Mn, Mw and Đ are exact fractions from fchem-polymer, shown rounded with the exact value beneath. Choose “Not stated” to watch the engine refuse a trace with no calibration.",
   });
 }
@@ -760,7 +802,7 @@ export function renderChapters(ref: Refs) {
         id: "gpc",
         eyebrow: "Moments from a trace",
         title: "Same trace, *two answers*.",
-        kicker: "Read one GPC trace as number fractions and as weight fractions, and both averages change by more than a factor of two at the initial settings. The Rust computes both exactly and refuses a trace that does not say how it was calibrated.",
+        kicker: "Read one GPC trace as number fractions and as weight fractions, and both averages change by more than a factor of two at the initial settings. The Rust module computes both exactly and refuses a blank calibration. The editable calculator also checks for a numeric row in place of the standard.",
         more: ["Polymers in SR0 identity", "13"],
         body: gpc(),
         ref,

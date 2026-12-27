@@ -14,6 +14,7 @@
 import { existsSync, mkdtempSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { gzipSync } from "fflate";
 import { checkCandidate } from "./check-wasm";
 import { planBuild } from "./restore-wasm";
 import { wasmSource } from "./wasm-source";
@@ -38,7 +39,7 @@ async function sh(cmd: string[], cwd: string, env: Record<string, string> = {}) 
   if (code !== 0) throw Error(`${cmd[0]} exited with ${code}`);
 }
 
-const kb = (bytes: number) => (bytes / 1024).toFixed(1) + " KB";
+const kb = (bytes: number) => (bytes / 1024).toFixed(1) + " KiB";
 
 const install = planBuild(repo);
 const source = wasmSource(repo);
@@ -93,5 +94,5 @@ await sh(["cargo", "test", "--locked", "-j", "1", "--manifest-path", manifest], 
   { RCH_SYNC_TIMEOUT_MS: "400000", CARGO_TARGET_DIR: targetDir, RUST_TEST_THREADS: "1" });
 const { previous, manifest: builtManifest } = install(bytes, wasmSource(repo));
 if (previous) console.log("Previous module preserved at " + previous);
-const gz = Bun.gzipSync(new Uint8Array(bytes)).length;
+const gz = gzipSync(new Uint8Array(bytes), { level: 6, mtime: 0 }).length;
 console.log(`engine.wasm: ${kb(raw)} raw, ${kb(bytes.byteLength)} packaged, ${kb(gz)} gzipped -> ${out} (closure ${builtManifest.closure_b3.slice(0, 15)})`);

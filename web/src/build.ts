@@ -28,21 +28,28 @@ if (process.env.OUT_DIR !== undefined) {
     throw Error("OUT_DIR must name a new or empty preview directory");
 }
 
-// The home figures check the shipping engine, including every permitted water reading.
-// A failed certificate check must leave the last build intact and the preview path reusable.
-const completed = new Set<object>();
-function checked<T extends unknown[]>(gate: (...args: T) => void, ...args: T) {
-  gate(...args);
-  completed.add(gate);
+// Verify the full set before rendering a page. A skipped check must fail
+// even if a different page would hit an expensive computation or an error.
+const checks = new Map<object, () => void>();
+function checked<T extends unknown[]>(gate: (...args: T) => void, prepare: () => [...T]) {
+  checks.set(gate, () => gate(...prepare()));
 }
-checked(checkEvidence);
-const landing = landingPage();
-checked(checkClaims, `<main>${landing}</main>`);
-const uses = usesLanding();
-checked(checkUses, `<main>${uses}</main>`);
-for (const gate of [checkEvidence, checkClaims, checkUses]) {
-  if (!completed.has(gate)) throw Error("Skipped build check: " + gate.name);
-}
+let landing = "", uses = "";
+checked(checkEvidence, () => []);
+checked(checkClaims, () => {
+  landing = landingPage();
+  return [`<main>${landing}</main>`];
+});
+checked(checkUses, () => {
+  uses = usesLanding();
+  return [`<main>${uses}</main>`];
+});
+const required = [checkEvidence, checkClaims, checkUses].map(gate => {
+  const run = checks.get(gate);
+  if (!run) throw Error("Skipped build check: " + gate.name);
+  return run;
+});
+for (const run of required) run();
 // Verify the solver environment and paired archive before writing any output.
 const measurements = experimentData(readNotebookRecord);
 const measurementPage = keep(experiments(measurements));

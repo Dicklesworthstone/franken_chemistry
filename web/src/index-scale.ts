@@ -1,15 +1,19 @@
 /** A target is on the 100-based scale. A ratio in this field commands a hundredth of the intended dose. */
 import { BadInput } from "./batch-input";
+import { capsuleBalanceProblem } from "./capsule-balance";
 import type { Fraction, Quantity } from "./batch-math";
 import { wrap, type Answer, type Engine } from "./figures/engine";
 import { exactOf } from "./figures/shared";
-import { puUnitProblem, recipeUnitProblem } from "./recipe-units";
+import { puUnitProblem, recipeChemistryProblem, recipeUnitProblem } from "./recipe-units";
 import { weighingUnitProblem } from "./weighing-units";
 
-function outOfDomain(reason: string, action: string): Answer {
-  const json = { schema: "fchem.refusal.v1", ok: false, code: "FCHEM-RUNG-OUT-OF-DOMAIN", reason,
-    next_actions: [action] };
+function refuse(code: string, reason: string, action: string): Answer {
+  const json = { schema: "fchem.refusal.v1", ok: false, code, reason, next_actions: [action] };
   return { status: 2, json, line: JSON.stringify(json) };
+}
+
+function outOfDomain(reason: string, action: string): Answer {
+  return refuse("FCHEM-RUNG-OUT-OF-DOMAIN", reason, action);
 }
 
 export function indexProblem(field: string, [n, d]: Fraction): Answer | undefined {
@@ -25,6 +29,7 @@ export function indexProblem(field: string, [n, d]: Fraction): Answer | undefine
 export function editableEngine(instance: WebAssembly.Instance): Engine {
   const raw = wrap(instance, "installed");
   let checkedRecipe: string | undefined;
+  let recipeLine = "";
   function recipe(doc: string): Answer {
     const answer = raw.recipe(doc);
     if (answer.status !== 0) return answer;
@@ -35,7 +40,17 @@ export function editableEngine(instance: WebAssembly.Instance): Engine {
     }
     const unitProblem = recipeUnitProblem(answer.json);
     if (unitProblem) return outOfDomain(unitProblem, "Check the units against the original datasheet or process record.");
+    const chemistryProblem = recipeChemistryProblem(answer.json);
+    if (chemistryProblem) {
+      return refuse(
+        "FCHEM-ID-COMPOSITION-UNCLOSED",
+        chemistryProblem,
+        "Keep NCO content on the single isocyanate slot, disjoint OH/COOH or total active-H capacity on other reacting slots, " +
+          "and ordinary H2O on water slots; supply an explicit component model for mixed chemistry instead of discarding an assay.",
+      );
+    }
     checkedRecipe = doc;
+    recipeLine = answer.line;
     return answer;
   }
   return {
@@ -67,7 +82,27 @@ export function editableEngine(instance: WebAssembly.Instance): Engine {
       const answer = raw.weighed(request);
       if (answer.status !== 0) return answer;
       const problem = weighingUnitProblem(answer.json);
-      return problem ? outOfDomain(problem, "Check the units against the original calibration or scan record.") : answer;
+      if (problem) return outOfDomain(problem, "Check the units against the original calibration or scan record.");
+      const feed = answer.json;
+      if (!(feed.article as { latent_capacity?: unknown } | undefined)?.latent_capacity) return answer;
+
+      // The installed module includes the physical residual water bound in its
+      // CO₂ check. Ask about the same record, keeping the original reply intact.
+      let evidence = feed;
+      if (feed.pu && !feed.co2_check) {
+        const marker = "\n%%ARGS%%\n";
+        const args = request.indexOf(marker, end);
+        if (args < 0) throw new BadInput("Missing weighing argument delimiter.");
+        const checked = raw.weighed(request.slice(0, args + marker.length) + "--check-co2");
+        if (checked.status !== 0) return checked;
+        if (checked.json.recipe_blake3 !== feed.recipe_blake3 ||
+            checked.json.weighing_record_blake3 !== feed.weighing_record_blake3)
+          throw Error("The moisture check used different weighing documents.");
+        evidence = checked.json;
+      }
+      const balance = capsuleBalanceProblem(JSON.parse(recipeLine), evidence);
+      return balance ? refuse("FCHEM-ID-COMPOSITION-UNCLOSED", balance,
+        "Check the moisture and assay bounds. Model any transfer from the capsule before counting its heat.") : answer;
     },
   };
 }

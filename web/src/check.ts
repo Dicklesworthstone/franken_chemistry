@@ -2,20 +2,11 @@ import { readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import assert from "node:assert/strict";
 import { host, origin } from "./layout";
-import { batchPage, batchTools } from "./batch";
-import { checkClaims, checkEvidence, checkUses, evidencePage } from "./claims";
 import { readPinnedManifest } from "./check-wasm";
 import { sourceLag } from "./wasm-source";
 import { checkLanguage } from "./claim-language";
-import { checkReadme } from "./readme-status";
-import { CATALOG_PATH, catalog, reviewedCatalog } from "./catalog";
-import { calorimeter } from "./calorimeter";
-import { SCAN_PATH, heatingInputs } from "./scan-model";
-import { checkContactChart } from "./contact";
-import { FOAM_PATH, foamDecision } from "./foam-decision";
 import { researchShare } from "./site-assets";
 import { wasmBytes } from "./facts";
-import { cards as studies, checkForecastScopes, checkPublishedChoices } from "./notebook";
 import { rustAtBuild } from "./facts";
 import { FOAM, foamArgs } from "./figures/shared";
 import { checkPage, heroProblems } from "./page-check";
@@ -23,20 +14,18 @@ import { appendFileSync } from "node:fs";
 
 const root = resolve(import.meta.dir, "..");
 const out = process.env.OUT_DIR ? resolve(process.env.OUT_DIR) : join(root, "out");
-checkEvidence();
-{
-  const repoRoot = resolve(root, "..");
-  const lag = sourceLag(repoRoot, readPinnedManifest(repoRoot));
-  if (lag) console.warn("WARNING: " + lag.message);
-}
 // Fail on a different engine or an unreviewed landing page before scanning the entire archive.
 const landing = readFileSync(join(out, "index.html"), "utf8");
 const engine = landing.match(/<meta name="fchem-engine" content="(\/assets\/engine-[a-f0-9]+\.wasm)">/)?.[1];
 assert(engine && wasmBytes.equals(readFileSync(join(out, engine))), "The downloadable module differs from the checked module");
+
+// Loading the page renderers also reads the notebook and its archived checks.
+// A different engine download can be rejected before any of that work.
+const { checkClaims, checkEvidence, checkUses, evidencePage } = await import("./claims");
+checkEvidence();
 checkClaims(landing);
 checkUses(readFileSync(join(out, "uses/index.html"), "utf8"));
 checkLanguage(out);
-checkReadme();
 // Priority claims have their own reviewed inventory, including the archived studies.
 // Only the standalone test:claims command appends a notebook result.
 {
@@ -49,6 +38,20 @@ checkReadme();
   assert.match(report, /\band [1-9]\d* rendered pages\./, "Priority review skipped the rendered site");
   console.log(report.trim());
 }
+// Only hash the whole Rust source tree after the module and wording checks have passed.
+{
+  const repoRoot = resolve(root, "..");
+  const lag = sourceLag(repoRoot, readPinnedManifest(repoRoot));
+  if (lag) console.warn("WARNING: " + lag.message);
+}
+const { batchPage, batchTools } = await import("./batch");
+const { CATALOG_PATH, catalog, reviewedCatalog } = await import("./catalog");
+const { calorimeter } = await import("./calorimeter");
+const { SCAN_PATH, heatingInputs } = await import("./scan-model");
+const { checkContactChart } = await import("./contact");
+const { FOAM_PATH, foamDecision } = await import("./foam-decision");
+const { cards: studies, checkForecastScopes, checkPublishedChoices } = await import("./notebook");
+
 assert(readFileSync(join(out, "evidence/index.html"), "utf8").includes(`<main id="main">${evidencePage(engine)}</main>`),
   "The published evidence differs from the checked examples");
 const source = readFileSync(join(root, "../COMPREHENSIVE_PLAN_FOR_FRANKEN_CHEMISTRY.md"));

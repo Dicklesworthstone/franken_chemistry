@@ -4,8 +4,11 @@ import { resolve } from "node:path";
 import { BadInput, weighingText } from "./batch-input";
 import { reviewedEngine } from "./calculate";
 import { enginePins } from "./engine-pin";
+import { exactOf } from "./figures/shared";
+import { indexWindow, type IndexReport } from "./index-window";
 import { checkEntry, type Sheet } from "./weighing-entry";
 import { prepareWeighing, weighingForm } from "./weighing-form";
+import { windowView } from "./window-view";
 
 const pin = enginePins();
 const engine = reviewedEngine(readFileSync(pin.path), pin);
@@ -90,4 +93,42 @@ slot = [{ name = ${JSON.stringify(name)}, role = "solvent", smiles = "CCO", vola
     const fake = { weighed: () => ({ ...result.answer, json: { ...result.answer.json, ...change } }) };
     expect(() => checkEntry(fake, sheet, values)).toThrow();
   }
+});
+
+test("entered coating records with exact zero, lower-zero and near-positive isocyanate round-trip into indexWindow (fc-bd-001-ylli1)", () => {
+  const sheet = sheetFor(coating, true);
+  const isoIdx = sheet.fields.findIndex(f => f.name === "hdi_trimer");
+  const offsetIdx = sheet.fields.findIndex(f => f.name === "offset_g");
+  expect(isoIdx >= 0 && offsetIdx >= 0).toBeTrue();
+  const band = ["100", "110", "0.01", "0.01"];
+
+  const nearEntered = full(sheet, coatingValues.with(isoIdx, "0.0102 .. 41.6"));
+  expect(nearEntered.evidence!.command_match.status).toBe("compatible");
+  const nearAssessed = indexWindow(engine, coating, band, nearEntered.toml!);
+  expect(nearAssessed.status).toBe(0);
+  const near = (nearAssessed.json as IndexReport).weighed!;
+  expect(exactOf(near.achieved_index.lo)[0] > 0n).toBeTrue();
+  expect(near.achieved_index.coverage).toBe("overlap");
+
+  const lowerEntered = full(sheet, coatingValues.with(isoIdx, "1/99 .. 41.6"));
+  expect(lowerEntered.evidence!.command_match.status).toBe("compatible");
+  const lowerAssessed = indexWindow(engine, coating, band, lowerEntered.toml!);
+  expect(lowerAssessed.status).toBe(0);
+  const lower = (lowerAssessed.json as IndexReport).weighed!;
+  expect(lower.command_match).toBe("compatible");
+  expect(lower.achieved_index.lo).toBe("0");
+  expect(lower.achieved_index.coverage).toBe("overlap");
+  expect(windowView(lowerAssessed)).toContain("<h3>Recorded batch</h3><span>0–");
+
+  const zeroEntered = full(sheet, coatingValues.with(offsetIdx, "0").with(isoIdx, "0"));
+  expect(zeroEntered.evidence!.command_match.status).toBe("incompatible");
+  const zeroAssessed = indexWindow(engine, coating, band, zeroEntered.toml!);
+  expect(zeroAssessed.status).toBe(0);
+  const zero = (zeroAssessed.json as IndexReport).weighed!;
+  expect(zero.command_match).toBe("incompatible");
+  expect(zero.achieved_index).toEqual({ lo: "0", hi: "0", coverage: "outside" });
+  const html = windowView(zeroAssessed);
+  expect(html).toContain("Incompatible weighing.");
+  expect(html).toContain("<h3>Recorded batch</h3><span>0</span>");
+  expect(html).toContain('<strong class="outside">Outside</strong>');
 });

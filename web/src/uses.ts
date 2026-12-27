@@ -457,7 +457,7 @@ function roles() {
 
 function company(d: ReturnType<typeof usesData>) {
   const tiles: [Icon, string, string, string][] = [
-    ["world", String(d.imports), "imports in the engine module", `The calculators are a ${engineKB} KiB WebAssembly module that imports nothing, so it cannot open a connection or read a file. It runs in your tab, and nothing you type into a calculator is sent anywhere.`],
+    ["world", String(d.imports), "imports in the engine module", `The WebAssembly module is ${engineKB} KiB compressed with gzip. It imports nothing, so it cannot open a connection or read a file. It runs in your tab, and nothing you type into a calculator is sent anywhere.`],
     ["layers", "BLAKE3", "content addresses", "Molecules, ingredients, formulations, process routes and exposure histories are named by a hash of their content. Two sites holding the same ID hold the same record."],
     ["evidence", "Receipts", "on balances, doses and claims", "Balances carry a certificate, doses carry their arithmetic receipts, and an admitted claim carries a receipt beside the policy and the atomic-weight table it was checked against."],
     ["cross", String(codes.size), "refusal codes in Rust", "This counts distinct codes in the source. Try a reaction with multiple possible balances to see how the browser reports the ambiguity."],

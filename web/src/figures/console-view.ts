@@ -125,9 +125,17 @@ export function ask(e: Calls, input: string, clock: () => number = () => perform
   const reply = answer(e, input, clock);
   const offer = reply.ok || reply.kind === "empty" ? undefined : plainSpelling(input);
   if (!offer) return reply;
-  // Offer only what the engine can read. It may still refuse the chemistry, and then the reader sees that reason.
+  // Offer only what the engine can read, without crossing from a formula or reaction into SMILES.
+  // It may still refuse the chemistry, and then the reader sees that reason.
+  const offered = detect(offer);
+  if ((reply.kind === "formula" || reply.kind === "reaction") && offered.kind !== reply.kind) return reply;
+  if (offered.kind === "reaction" && offered.charge) {
+    // Parse every stripped species token without running --balance or --reaction.
+    if ([...new Set([...offered.reactants, ...offered.products])].some((w) => e.formula([w]).status !== 0)) return reply;
+    return { ...reply, offer, say: `${reply.say} You can use the plain spelling ${offer}.` };
+  }
   const next = answer(e, offer, clock);
-  if (!next.ok && !detect(offer).charge && (!next.json || /-SYNTAX$/.test(String(next.json.code)))) return reply;
+  if (!next.ok && (!next.json || /-SYNTAX$/.test(String(next.json.code)) || next.json.code === "FCHEM-ID-UNKNOWN-ELEMENT")) return reply;
   return { ...reply, offer, say: `${reply.say} You can use the plain spelling ${offer}.` };
 }
 

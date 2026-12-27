@@ -1,5 +1,5 @@
 /** Keep the Rust weighing evidence with the index result, including the article when supplied. */
-import { cmp, minus, over, plus, quantity, text, times, type Fraction, type Quantity } from "./batch-math";
+import { cmp, minus, over, plus, quantity, reduced, text, times, type Fraction, type Quantity } from "./batch-math";
 import type { Answer, CommandConflict, Engine } from "./figures/engine";
 import { exactOf } from "./figures/shared";
 import { explanation } from "./figures/weigh-evidence";
@@ -33,7 +33,8 @@ export type WeighingEvidence = CommandEvidence & {
   pu: { programmed_mass_index: Quantity; achieved_index: Quantity };
   article?: {
     admitted: boolean; method: string; residual_gap: string; basis: string;
-    indicated: Quantity; unassigned_net_loss: Quantity;
+    indicated: Quantity; unassigned_net_loss: Quantity; net_loss?: Quantity;
+    retained?: { slot: string; conditional?: boolean; retained_input_fraction?: string }[];
   };
   co2_check?: Loss;
 };
@@ -71,11 +72,21 @@ function recordMoisture(feed: WeighingEvidence, recipe: WeighingRecipe, mass: Fr
     throw Error("The recorded index is inconsistent with additional moisture at the programmed masses.");
   // A command witness puts the entire programmed interval, at the record's
   // moisture, inside the achieved interval. It need not include the dry recipe.
+  // A zero isocyanate reading or lower corner gives an achieved index starting at zero.
   const achieved = feed.pu.achieved_index;
-  quantity(achieved, "index");
+  quantity(achieved, "index", true);
   if (feed.command_match.status === "compatible" && (!inside(a, achieved) || !inside(b, achieved)))
     throw Error("The recorded index excludes a compatible programmed batch.");
   return { lo: text(lo), hi: text(hi), unit: "g" };
+}
+
+function lossBounds(
+  diffLo: Fraction, diffHi: Fraction, offsetWeight: Fraction,
+  sLo: Fraction, sHi: Fraction, oLo: Fraction, oHi: Fraction,
+): [Fraction, Fraction] {
+  const lo = plus(times(diffLo, diffLo[0] >= 0n ? sLo : sHi), times(offsetWeight, offsetWeight[0] >= 0n ? oLo : oHi));
+  const hi = plus(times(diffHi, diffHi[0] >= 0n ? sHi : sLo), times(offsetWeight, offsetWeight[0] >= 0n ? oHi : oLo));
+  return [lo, hi];
 }
 
 /** Check the reported minimizing point. Only Rust searches the joint support. */
@@ -90,12 +101,45 @@ function checkLoss(feed: WeighingEvidence, recipe: Map<string, RecipeSlot>, mois
   if (!inside(scale, calibration.scale) || !inside(offset, calibration.offset))
     throw Error("The loss check is outside the recorded calibration.");
 
+  if (!Array.isArray(article.retained))
+    throw Error("Unexpected article retention evidence.");
+  const one: Fraction = [1n, 1n];
+  const seenRetained = new Set<string>();
+  const partialFractions = new Map<string, Fraction>();
+  for (const entry of article.retained) {
+    if (!entry || typeof entry !== "object" || typeof entry.slot !== "string" ||
+        !recipe.has(entry.slot) || seenRetained.has(entry.slot))
+      throw Error("Unexpected article retention evidence.");
+    seenRetained.add(entry.slot);
+    if (entry.conditional === true) {
+      if (typeof entry.retained_input_fraction !== "string")
+        throw Error("Missing conditional retention fraction.");
+      const fraction = exactOf(entry.retained_input_fraction);
+      if (fraction[0] < 0n || cmp(fraction, one) > 0n)
+        throw Error("Conditional retention fraction is out of range.");
+      partialFractions.set(entry.slot, fraction);
+    } else if (entry.conditional !== undefined || "retained_input_fraction" in entry) {
+      throw Error("Unexpected article retention evidence.");
+    }
+  }
+  const hasPartial = partialFractions.size > 0;
+  if (hasPartial ? !article.net_loss : "net_loss" in article)
+    throw Error("Unexpected article net loss scope.");
+
   // At this extremum the article takes its highest reading and non-water feeds their lowest.
   // Water can be interior at the reagent switch. Apply the same offset once to each reading.
   const correct = (reading: Fraction) => plus(times(scale, reading), offset);
   let waterLo: Fraction = [0n, 1n], waterHi: Fraction = [0n, 1n], other: Fraction = [0n, 1n];
+  let feedLo: Fraction = [0n, 1n], feedHi: Fraction = [0n, 1n];
+  let unLo: Fraction = [0n, 1n], unHi: Fraction = [0n, 1n], unWeight: Fraction = [0n, 1n];
   for (const row of feed.slots) {
     const [lo, hi] = quantity(row.indicated, "g", true);
+    feedLo = reduced(plus(feedLo, lo));
+    feedHi = reduced(plus(feedHi, hi));
+    const q = partialFractions.get(row.slot) ?? one;
+    unLo = reduced(plus(unLo, times(lo, q)));
+    unHi = reduced(plus(unHi, times(hi, q)));
+    unWeight = reduced(plus(unWeight, q));
     const role = recipe.get(row.slot)!.role;
     if (role === "water") {
       waterLo = plus(waterLo, correct(lo));
@@ -106,17 +150,32 @@ function checkLoss(feed: WeighingEvidence, recipe: Map<string, RecipeSlot>, mois
       other = plus(other, correct(lo));
     }
   }
+  const [artLo, artHi] = quantity(article.indicated, "g", true);
+  const [sLo, sHi] = quantity(calibration.scale, "1");
+  const oLo = exactOf(calibration.offset.lo), oHi = exactOf(calibration.offset.hi);
+  const [expectedTotalLo, expectedTotalHi] = lossBounds(
+    minus(feedLo, artHi), minus(feedHi, artLo), [BigInt(feed.slots.length - 1), 1n], sLo, sHi, oLo, oHi);
+  const [expectedUnLo, expectedUnHi] = hasPartial
+    ? lossBounds(minus(unLo, artHi), minus(unHi, artLo), minus(unWeight, one), sLo, sHi, oLo, oHi)
+    : [expectedTotalLo, expectedTotalHi];
+  const [unassignedLo, unassignedHi] = quantity(article.unassigned_net_loss, "g", true);
+  const totalLoss = hasPartial ? article.net_loss! : article.unassigned_net_loss;
+  const [totalLo, totalHi] = hasPartial ? quantity(totalLoss, "g", true) : [unassignedLo, unassignedHi];
+  if (cmp(totalLo, expectedTotalLo) || cmp(totalHi, expectedTotalHi) ||
+      cmp(unassignedLo, expectedUnLo) || cmp(unassignedHi, expectedUnHi) ||
+      cmp(unassignedLo, totalLo) > 0n || cmp(unassignedHi, totalHi) > 0n)
+    throw Error("The article loss bounds disagree with the weighing and retention declarations.");
+
   const water = exactOf(loss.water_g);
   const residual = exactOf(loss.residual_water_upper_g);
   const waterEq = over(plus(water, residual), waterPerEq);
   const ncoEq = over(exactOf(loss.isocyanate_g), ewLo);
   const extent = over(cmp(waterEq, ncoEq) <= 0n ? waterEq : ncoEq, [2n, 1n]);
-  const net = minus(plus(other, water), correct(quantity(article.indicated, "g", true)[1]));
+  const net = minus(plus(other, water), correct(artHi));
   const ceiling = exactOf(loss.co2_ceiling_g), excess = exactOf(loss.excess_loss_lower_g);
   const gap = minus(net, ceiling);
-  quantity(article.unassigned_net_loss, "g", true);
   if (cmp(water, waterLo) < 0n || cmp(water, waterHi) > 0n || cmp(net, exactOf(loss.net_loss_g)) ||
-      !inside(net, article.unassigned_net_loss) || ceiling[0] < 0n || cmp(residual, exactOf(moisture.hi)) ||
+      !inside(net, totalLoss) || ceiling[0] < 0n || cmp(residual, exactOf(moisture.hi)) ||
       cmp(extent, exactOf(loss.max_water_extent_mol)) || cmp(ceiling, times(extent, co2PerMol)) ||
       cmp(excess, gap[0] > 0n ? gap : [0n, 1n]) ||
       loss.status !== (gap[0] > 0n ? "water-co2-alone-insufficient" : "inconclusive"))

@@ -12,11 +12,16 @@ export const over = ([a, b]: Fraction, [c, d]: Fraction): Fraction => [a * d, b 
 export const cmp = ([a, b]: Fraction, [c, d]: Fraction) => a * d - c * b;
 export const half = ([a, b]: Fraction): Fraction => [a, 2n * b];
 
-export function text([n, d]: Fraction) {
+export function reduced([n, d]: Fraction): Fraction {
   if (n < 0n || d <= 0n) throw Error("Invalid sign in the batch calculation.");
   let a = n, b = d;
   while (b) [a, b] = [b, a % b];
-  return a === d ? String(n / a) : `${n / a}/${d / a}`;
+  return [n / a, d / a];
+}
+
+export function text(q: Fraction) {
+  const [n, d] = reduced(q);
+  return d === 1n ? String(n) : `${n}/${d}`;
 }
 
 export function decimal(s: string, label: string, allowZero = false) {

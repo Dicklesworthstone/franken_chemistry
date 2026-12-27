@@ -102,6 +102,14 @@ test("restored documents and settings cannot download an earlier batch or run a 
         if (el instanceof HTMLInputElement && el.type === "checkbox") el.checked = !el.checked;
         else (el as HTMLInputElement | HTMLTextAreaElement).value = "invalid restored value";
       });
+      await at("#edit").click();
+      await at("#prepare").click();
+      expect(await at("#blank").isVisible()).toBe(true);
+      await at("#recipe").evaluate(el => { (el as HTMLTextAreaElement).value += "\n# restored"; });
+      await at("#prepare").click();
+      expect(await at("#blank").isVisible()).toBe(false);
+      expect(await at("#prepare").getAttribute("aria-expanded")).toBe("false");
+      expect(await at("#raw").textContent()).toBe("");
       const cases: [string, string][] = [["#record", "#copy"], ["#recipe", "#save-blank"]];
       if (index) cases.push(['[data-field="1"]', "#copy"], ["#include", "#copy"]);
       else cases.push(["#record", "#duty-save"], ["#recipe", "#save-check"]);
@@ -171,9 +179,14 @@ test("the offline batch page replays Rust bytes, preserves local edits and withh
       expect(await el("#save-check").isVisible()).toBe(false);
       expect(await el("#pad-check").count()).toBe(0);
     };
+    const ratioState = () => el("#ratio").evaluate(node => ({
+      state: node.parentElement?.getAttribute("data-ratio"),
+      color: getComputedStyle(node).color,
+    }));
     await page.goto(url);
     await el("#ratio").waitFor();
     expect(await el("#ratio").innerText()).toBe("50%");
+    expect(await ratioState()).toEqual({ state: "positive", color: "rgb(159, 240, 203)" });
     expect(await el("#answer").innerText()).toContain("2,117.22–2,454.3 J");
     const terminal = calculate(["weighed", recipe, weighing]);
     expect(terminal.status).toBe(0);
@@ -190,6 +203,7 @@ test("the offline batch page replays Rust bytes, preserves local edits and withh
     await el("[data-case=larger]").focus();
     await page.keyboard.press("Enter");
     expect(await el("#ratio").innerText()).toBe("150%");
+    expect(await ratioState()).toEqual({ state: "exceeds", color: "rgb(255, 207, 147)" });
     await el("#traces summary").click();
     expect(await el("#traces").innerText()).toContain("240 mJ");
     for (const w of [960, 375, 320]) await width(w);
@@ -233,6 +247,17 @@ test("the offline batch page replays Rust bytes, preserves local edits and withh
     expect((await download("[data-save=record]")).equals(crlf)).toBe(true);
     await el("#run").click();
     expect(await el("#ratio").innerText()).toBe("50%");
+    const [beforeRepeat, repeatBlock] = original.split("[article.latent.repeat]");
+    await el("#record").fill(`${beforeRepeat!}[article.latent.repeat]${repeatBlock!.replace(
+      '[["0","1","1"], ["10","9","2"], ["20","5","3"]]', '[["0","1","1"], ["10","1","1"], ["20","1","1"]]')}`);
+    await el("#run").click();
+    expect(await el("#ratio").innerText()).toBe("0%");
+    expect(await ratioState()).toEqual({ state: "zero", color: "rgb(148, 221, 251)" });
+    await el("#record").fill(`${beforeRepeat!}[article.latent.repeat]${repeatBlock!.replace(
+      'window_correction_mj = "0"', 'window_correction_mj = ["-90", "0"]')}`);
+    await el("#run").click();
+    expect(await el("#ratio").innerText()).toBe("0–50%");
+    expect(await ratioState()).toEqual({ state: "open", color: "rgb(148, 221, 251)" });
     await el("#record").fill(original + "\n%%ARGS%%\n--check-command");
     await el("#run").click();
     await clear();

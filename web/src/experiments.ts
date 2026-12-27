@@ -5,8 +5,12 @@ import { CATALOG_PATH } from "./catalog";
 import { SCAN_PATH } from "./scan-model";
 import { FOAM_PATH } from "./foam-decision";
 import { icon, title } from "./parts";
+import { checkPlates, plateExercise, type Plates } from "./plate";
+import { checkJointHeat, heatExercise, type JointHeat } from "./joint-heat";
+import { checkPulls, pullExercise, type Pulls } from "./pull";
 import { escape } from "./html";
 import { outward } from "./figures/shared";
+import { channelLabel, probeReader, type ProbeModel } from "./probe-fit";
 
 type Reader = (path: string) => Buffer;
 
@@ -84,6 +88,7 @@ type Plan = {
 };
 type Reading = { candidate_K: number; uniform_K: number };
 type ProbePlans = {
+  replay: ProbeModel;
   colour: "Estimated"; admitted: false; grants: [];
   cases: { index: number; readings: [Reading, Reading]; probe: Plan; rest: Plan }[];
   error_K: number;
@@ -110,6 +115,13 @@ function planReadings(records: string[], path: string): ProbePlans {
         throw Error("Unexpected resistance comparison");
     }
   }
+  const replay = result.replay;
+  if (replay.protocol.specimen !== "PUF-PCM5.0" || replay.protocol.profile !== "loaded-front" ||
+      replay.protocol.pressure_Pa !== 50_000 || replay.protocol.contact_s !== 300 || replay.protocol.rest_s !== 300 ||
+      replay.pairs.length !== 120 || replay.resistance_m2K_W.length !== result.cases.length ||
+      JSON.stringify(replay.channels) !== JSON.stringify(result.schedules[2]!.free.samples))
+    throw Error("Recheck the 50 kPa input and thermometers");
+  probeReader(replay);
   return result;
 }
 
@@ -176,20 +188,54 @@ function coatingScreen(read: Reader, program: "redistribute" | "warm") {
   };
 }
 
-// Aggregate design calculations from ROUTE_PRESSURE.md. No measured density or heat capacity rows.
+// Aggregate and per-panel design calculations from ROUTE_PRESSURE.md and BATH.md. No measured density or heat capacity rows.
 const precision = [
   { density: 0, capacity: 0, separated: 744 },
   { density: 0.04, capacity: 0, separated: 4 },
   { density: 0.05, capacity: 0, separated: 0 },
   { density: 0.005, capacity: 0.01, separated: 104 },
 ];
+const pressurePanels = [
+  { panel: "Cyclohexane, 313.15 K", total: 504, sharedOnly: 504, r005: 0, r004: 0, r0005Cp001: 55 },
+  { panel: "1-Hexene, 293.15 K", total: 60, sharedOnly: 60, r005: 0, r004: 0, r0005Cp001: 27 },
+  { panel: "1-Hexene, 313.15 K", total: 60, sharedOnly: 60, r005: 0, r004: 0, r0005Cp001: 0 },
+  { panel: "1-Hexene, paired baths", total: 120, sharedOnly: 120, r005: 0, r004: 4, r0005Cp001: 22 },
+];
+for (const [field, expected] of [
+  ["total", 744], ["sharedOnly", 744], ["r004", 4], ["r005", 0], ["r0005Cp001", 104],
+] as const) {
+  if (pressurePanels.reduce((sum, row) => sum + row[field], 0) !== expected)
+    throw Error(`Pressure panel sum mismatch for ${field}`);
+}
+
+export function plateCases() {
+  const run = Bun.spawnSync(["python3", "-IB", "-Werror", "plate_cases.py"], { cwd: import.meta.dir, timeout: 30_000 });
+  if (run.exitCode !== 0) throw Error("Synthetic plate comparison failed: " + run.stderr);
+  return checkPlates(parseRecord<Plates>(run.stdout.toString(), "plate_cases.py"));
+}
+
+export function heatCases() {
+  const run = Bun.spawnSync(["python3", "-IB", "-Werror", "joint_heat_cases.py"], { cwd: import.meta.dir, timeout: 30_000 });
+  if (run.exitCode !== 0) throw Error("Synthetic heat comparison failed: " + run.stderr);
+  const cases = parseRecord<JointHeat>(run.stdout.toString(), "joint_heat_cases.py");
+  return checkJointHeat(cases, Bun.SHA256.hash(JSON.stringify(cases), "hex"));
+}
+
+export function pullCases() {
+  const run = Bun.spawnSync(["python3", "-IB", "-Werror", "pull_cases.py"], { cwd: import.meta.dir, timeout: 30_000 });
+  if (run.exitCode !== 0) throw Error("Synthetic pull-off comparison failed: " + run.stderr);
+  return checkPulls(parseRecord<Pulls>(run.stdout.toString(), "pull_cases.py"));
+}
 
 export function experimentData(read: Reader) {
   return {
-    scope: "Estimated. Simulated foam and coating cases, plus post-reveal pressure sensitivity. No measured outcomes.",
+    scope: "Estimated. Simulated foam and coating cases, synthetic plate, heat and pull-off comparisons, plus post-reveal pressure sensitivity. No measured outcomes.",
     foam: compareProbes(read),
+    plate: plateCases(),
+    heat: heatCases(),
+    pulls: pullCases(),
     coatings: [coatingScreen(read, "redistribute"), coatingScreen(read, "warm")],
-    pressure: { source: "ROUTE_PRESSURE.md", sharedOffset_kg_m3: 0.65, densityUnit: "kg/m³", capacityUnit: "J/(mol·K)", total: 744, precision },
+    pressure: { source: "ROUTE_PRESSURE.md", sharedOffset_kg_m3: 0.65, densityUnit: "kg/m³", capacityUnit: "J/(mol·K)", total: 744, precision, panels: pressurePanels },
   };
 }
 
@@ -315,6 +361,125 @@ function resistanceChart(plans: ProbePlans, index: number) {
   </div>`;
 }
 
+function readingForm(plans: ProbePlans, initial: number) {
+  const { channels, grids } = plans.replay;
+  const presets = plans.schedules.map(s => s.free.samples.map(k =>
+    channels.findIndex(c => c.use === k.use && c.channel === k.channel && c.time_s === k.time_s)));
+  const rows = channels.map((key, i) => {
+    const label = channelLabel(key);
+    const pair = grids[1].pairs_K[i]![initial]!;
+    return `<div class="rn-sample">
+      <label><input type="checkbox" ${presets[0]!.includes(i) ? "checked" : ""}>${label}</label>
+      ${pair.map((v, j) => `<label>${j ? "Uniform" : "Layered"} (K)
+        <input type="text" inputmode="decimal" autocomplete="off" spellcheck="false" value="${v}"
+          aria-label="${label}, ${j ? "uniform" : "layered"} in K"></label>`).join("")}
+    </div>`;
+  }).join("");
+  return `<details id="probe-reader" class="rn-live" hidden data-pagefind-ignore
+      data-preset="${JSON.stringify(presets)}" data-model="${escape(JSON.stringify(plans.replay))}">
+    <summary>Try your own paired temperatures</summary>
+    <p>Use the same 50 kPa setup as the simulations above. Each contact and each rest lasts 300 s.
+      Choose pairs from the two earlier uses. Read the probe center during contact and the foam face
+      during rest. Calculations stay in this tab.</p>
+    <div class="rn-live-grid">
+      <div class="rn-readings">
+        <div class="rn-pick" aria-label="Reading examples" role="group">
+          <button type="button" data-load>Load case ${initial}</button>
+          <button type="button" data-clear>Clear readings</button>
+        </div>
+        <div class="rn-pick" aria-label="Reading schedules" role="group">
+          ${presets.map((list, i) => `<button type="button" data-schedule="${i}">Use ${list.length} pairs</button>`).join("")}
+        </div>
+        <a class="rn-jump" href="#probe-answer">Jump to the estimate${icon("down")}</a>
+        ${rows}
+        <p class="rn-fine">Use decimal kelvin. The long example values keep the simulation’s precision.
+          Unchecked pairs stay out of the calculation and the downloads.</p>
+        <fieldset class="rn-face">
+          <legend>Layered face resistance (optional)</legend>
+          <p class="rn-fine">If you measured the contact between the probe and the layered foam
+            under load, enter its limits in m² K/W. Use one range within 0.030 to 0.040 for all three
+            contacts. The uniform foam stays at 0.005. Leave both fields blank to use the temperatures alone.</p>
+          <div>
+            <label>Lower limit (m² K/W)<input type="text" inputmode="decimal" autocomplete="off" data-face-low></label>
+            <label>Upper limit (m² K/W)<input type="text" inputmode="decimal" autocomplete="off" data-face-high></label>
+          </div>
+          <div class="rn-pick" role="group" aria-label="Try face resistances">
+            <button type="button" data-face-example="0.0329 0.0331">Try 0.0329–0.0331</button>
+            <button type="button" data-face-example="0.0335 0.0335">Try 0.0335</button>
+            <button type="button" data-face-example="">Clear limits</button>
+          </div>
+          <p class="rn-fine">Try both examples on case 39. At 0.0335 the result depends on the join
+            inside the foam, even with the face resistance fixed.</p>
+        </fieldset>
+      </div>
+      <div class="rn-answer" id="probe-answer" tabindex="-1">
+        <h3>Extra heat on contact three</h3>
+        <p class="rn-fine">Layered minus uniform, in J/m². A positive gain favors the layered foam.</p>
+        <div role="status" aria-live="polite" aria-atomic="true">
+          <p class="kick small" data-reading-source></p>
+          <p data-probe-message></p>
+        </div>
+        <div data-probe-results hidden>
+          ${["Free error", "Stable offsets"].map((name, i) => `<div class="rn-fit" data-error="${i ? "stable" : "free"}">
+            <strong>${name}</strong>
+            <p class="rn-fine">${i ? "Each sensor keeps its own offset within ±0.008 K, with ±0.002 K left per reading." :
+              "Each reading can vary by ±0.010 K in either direction."}</p>
+            ${["Sampled only", "With interpolation"].map((label, j) => `<div data-model-fit="${j ? "between" : "points"}">
+                <span>${label}</span><strong></strong><span data-limits></span></div>`).join("")}
+            <div data-restricted hidden>
+              <div data-model-fit="conditioned"><span>Interpolation with face limits</span><strong></strong><span data-limits></span></div>
+              <div class="rn-fine" data-joins></div>
+            </div>
+            <details><summary>What sets these limits?</summary><div data-witness></div></details>
+          </div>`).join("")}
+          <details class="rn-heat-check" data-heat-panel>
+            <summary>Do both heat totals fit?</summary>
+            <p class="rn-fine">A correct winner can hide two wrong amounts. Compare the signed heat
+              each foam took in through its front face over the third contact. Apply the meter gain
+              first. This check uses your current temperatures and any face limits.</p>
+            <fieldset class="rn-face">
+              <legend>Third contact · J/m²</legend>
+              <div>
+                <label>Layered heat<input type="text" inputmode="decimal" autocomplete="off" data-heat="layered"></label>
+                <label>Uniform heat<input type="text" inputmode="decimal" autocomplete="off" data-heat="uniform"></label>
+                <label>Separate error ±<input type="text" inputmode="decimal" autocomplete="off" data-heat="separate"></label>
+                <label>Common error ±<input type="text" inputmode="decimal" autocomplete="off" data-heat="common"></label>
+              </div>
+              <p class="rn-fine">Use simultaneous error limits in J/m². Each article can have its own
+                error up to the separate limit. Only a shared meter offset cancels from the difference.</p>
+            </fieldset>
+            <div class="rn-pick" role="group" aria-label="Heat examples">
+              <button type="button" data-heat-example="0">Try case 39 heats</button>
+              <button type="button" data-heat-example="1000">Try both +1,000</button>
+              <button type="button" data-heat-clear>Clear heats</button>
+            </div>
+            <div role="status" aria-live="polite" aria-atomic="true" data-heat-status></div>
+            <p class="rn-fine">Retrospective check only. The examples change the heat fields alone.
+              Save comparison includes the check. Save readings keeps only the early inputs.
+              <a href="${blob("docs/delivery/BD-554/PROBE_HEAT.md")}">Check raw flux records in Python${icon("out")}</a></p>
+          </details>
+          <div class="rn-pick">
+            <button type="button" data-save-readings>Save readings</button>
+            <button type="button" data-save-probe>Save comparison</button>
+          </div>
+        </div>
+        <p class="rn-fine">Each grid needs a whole history that fits both foams. Both grids contribute
+          heat estimates at each match. The sampled and unrestricted interpolated rows use temperatures
+          alone. The interpolation error is unknown. Check sensor drift and
+          measure both third-contact heats before drawing conclusions about a physical sample.</p>
+        <details><summary>Replay the saved readings in Python</summary>
+          <p>Save the readings in the project folder. Run this command there to compare the same
+            schedules and calibration assumptions. The file includes any face limits you entered.
+            Look for <code>conditioned</code> and <code>conditioned_free_error</code> for those results.</p>
+          <p><code>python3 -IB docs/delivery/BD-554/probe_replay.py --readings probe-readings.json --offset-K 0.008 --between --both</code></p>
+          <a href="${blob("docs/delivery/BD-554/README.md")}#does-thermometer-stability-change-the-foam-experiment">Read the experiment notes${icon("out")}</a>
+        </details>
+        <a class="rn-jump" href="#probe-reader">Back to readings</a>
+      </div>
+    </div>
+  </details>`;
+}
+
 function planner(foam: Data["foam"]) {
   const rows = foam.plans.cases;
   const clear = (step: "probe" | "rest", gaps = false) =>
@@ -351,6 +516,7 @@ function planner(foam: Data["foam"]) {
       <p>We match the unrounded simulated readings on both foams. The planner chooses the fewest remaining paired readings that preserve all available distinctions. It never uses third-contact temperatures. These simulations cannot establish how a real foam performs.</p>
     </details>
     ${resistanceChart(foam.plans, initial)}
+    ${readingForm(foam.plans, initial)}
   </section>`;
 }
 
@@ -415,23 +581,28 @@ function solvents() {
 }
 
 function pressureTest(p: Data["pressure"]) {
-  return `<section id="pressure" class="rn-split" aria-labelledby="pressure-title">
-    <div class="rn-copy">
-      <p class="kick small">04 · After reveal</p>
-      <h2 class="d3" id="pressure-title">What disappears when density is rounded?</h2>
-      <p>We tried to infer how a mixture’s heat capacity changes with pressure from the curvature of volume with temperature. Subtracting nearby readings makes the result sensitive to the last digit.</p>
-      <p>We found one set of densities consistent with <strong>all 188 rounded values</strong> in two studies. It made every one of the 744 pressure comparisons zero at once. We used no heat capacity outcomes to construct it.</p>
-      <p>The actual signal could still be present. Before using this method we’d ask for unrounded densities and separate a calibration offset shared by the instrument from errors that vary between readings.</p>
-      <p class="rn-links">${source("ROUTE_PRESSURE.md","Rounding calculation")}<a href="/research/#transfer">Forecast scores${icon("right")}</a></p>
+  return `<section id="pressure" aria-labelledby="pressure-title">
+    <div class="rn-split">
+      <div class="rn-copy">
+        <p class="kick small">04 · After reveal</p>
+        <h2 class="d3" id="pressure-title">What disappears when density is rounded?</h2>
+        <p>We tried to infer how a mixture’s heat capacity changes with pressure from the curvature of volume with temperature. Subtracting nearby readings makes the result sensitive to the last digit.</p>
+        <p>We found one set of densities consistent with <strong>all 188 rounded values</strong> in two studies. It made every one of the 744 pressure comparisons zero at once. We used no heat capacity outcomes to construct it.</p>
+        <p>The actual signal could still be present. Before using this method we’d ask for unrounded densities and separate a calibration offset shared by the instrument from errors that vary between readings.</p>
+        <p class="rn-links">${source("ROUTE_PRESSURE.md","Rounding calculation")}${source("BATH.md#can-density-predict-the-pressure-response","Per-panel counts")}<a href="/research/#transfer">Forecast scores${icon("right")}</a></p>
+      </div>
+      <figure class="rn-gas">
+        <figcaption>How many comparisons stay distinguishable?</figcaption>
+        <table>
+          <thead><tr><th scope="col">Density error<br>kg/m³</th><th scope="col">Heat capacity error<br>J/(mol·K)</th><th scope="col">Separated<br>of ${p.total}</th></tr></thead>
+          <tbody>${p.precision.map((r) => `<tr><td>${r.density}</td><td>${r.capacity}</td><td>${r.separated}<span class="tk" aria-hidden="true"><i style="width:${100 * r.separated / p.total}%"></i></span></td></tr>`).join("")}</tbody>
+        </table>
+        <p class="rn-fine">Each row assumes a possible shared density offset of ±${p.sharedOffset_kg_m3} kg/m³ plus the listed errors per reading. At 0.04 kg/m³, all 4 surviving designs are paired 1-hexene baths (0 of 624 single-bath designs). At 0.005 kg/m³ and 0.01 J/(mol·K), 1-hexene at 313.15 K still leaves 0 of 60 separated. Counts describe the resolution of these calculations under those assumptions. They do not measure prediction accuracy.</p>
+      </figure>
     </div>
-    <figure class="rn-gas">
-      <figcaption>How many comparisons stay distinguishable?</figcaption>
-      <table>
-        <thead><tr><th scope="col">Density error<br>kg/m³</th><th scope="col">Heat capacity error<br>J/(mol·K)</th><th scope="col">Separated<br>of ${p.total}</th></tr></thead>
-        <tbody>${p.precision.map((r) => `<tr><td>${r.density}</td><td>${r.capacity}</td><td>${r.separated}<span class="tk" aria-hidden="true"><i style="width:${100 * r.separated / p.total}%"></i></span></td></tr>`).join("")}</tbody>
-      </table>
-      <p class="rn-fine">Each row assumes a possible shared density offset of ±${p.sharedOffset_kg_m3} kg/m³ plus the listed errors per reading. Counts describe the resolution of these calculations under those assumptions. They do not measure prediction accuracy.</p>
-    </figure>
+    <details><summary>Breakdown by mixture panel (${p.panels.length} panels, ${p.total} total)</summary>
+      <ul>${p.panels.map((r) => `<li><strong>${r.panel}</strong> (${r.total} designs): ${r.sharedOnly}/${r.total} shared offset only; ${r.r004}/${r.total} at 0.04 kg/m³; ${r.r005}/${r.total} at 0.05 kg/m³; ${r.r0005Cp001}/${r.total} at 0.005 kg/m³ and 0.01 J/(mol·K).</li>`).join("")}</ul>
+    </details>
   </section>`;
 }
 
@@ -475,7 +646,9 @@ export function experiments(data: Data) {
         <p class="lede">In two simulations a foam cooled a probe by the same amount. On reuse, one beat the control and the other lost. Could a thermometer have told us which would win?</p>
       </div>${foamSection()}</div>
       <nav aria-label="Experiment topics" data-pagefind-ignore>
-        <a href="#foam">Cooling foam${icon("down")}</a><a href="#coating">Coatings${icon("down")}</a>
+        <a href="#foam">Cooling foam${icon("down")}</a><a href="#wet-plate">Vapour resistance${icon("down")}</a>
+        <a href="#joint-heat">Heat balance${icon("down")}</a>
+        <a href="#coating">Coatings${icon("down")}</a><a href="#pull-off">Probe tack${icon("down")}</a>
         <a href="#solvents">Solvents${icon("down")}</a><a href="#pressure">Pressure${icon("down")}</a>
         <a href="${CATALOG_PATH}">Look up published material data${icon("right")}</a>
         <a href="${SCAN_PATH}">Compare melting curves${icon("right")}</a>
@@ -494,7 +667,8 @@ export function experiments(data: Data) {
           <p>We called a win only if every match predicted more heat absorbed than the control. If none did, we called no win. Otherwise we left the case open. Then we checked the call against the finer simulation. The heat range check can overlap any of these outcomes.</p>
           <p>All temperatures and outcomes are estimates from the same model. The counts depend on the grid. A physical test would need direct third-contact heat measurements on both foams.</p>
         </details>
-        <p class="rn-links"><a href="/notebook/cooling-probes/">Probe study${icon("right")}</a><a href="${blob("docs/lab-notebook/cooling-rate/PROBES.md")}">Case comparison${icon("out")}</a></p>
+        <p class="rn-links"><a hidden href="#probe-reader">Try paired temperatures${icon("down")}</a>
+          <a href="/notebook/cooling-probes/">Probe study${icon("right")}</a><a href="${blob("docs/lab-notebook/cooling-rate/PROBES.md")}">Case comparison${icon("out")}</a></p>
         <aside class="rn-result" aria-labelledby="compare-foam">
           <h3 id="compare-foam">Which filling absorbs more heat?</h3>
           <p>In a separate model, try two phase-change materials in the same 25 mm layer. Find the error in melting point that changes the winner, then check whether the foam can recharge overnight.</p>
@@ -504,17 +678,20 @@ export function experiments(data: Data) {
       ${probeChart(data.foam)}
     </section>
     ${planner(data.foam)}
+    ${plateExercise(data.plate)}
+    ${heatExercise(data.heat, blob("docs/delivery/FW-82/CONTACT_BALANCE.md"))}
     <section id="coating" class="rn-split" aria-labelledby="coating-title">
       <div class="rn-copy">
         <p class="kick small">02 · Simulation</p>
         <h2 class="d3" id="coating-title">Did the same bonds survive?</h2>
         <p>A coating might soften at its surface and then reconnect as it cools. Replacement bonds can reconnect the network even when few original strands remain. In one promising set of 13 simulations, even the best case retained just 1.13% in the weakest cell of the body.</p>
         <p>After seeing those results we set two illustrative targets for the two-hour mark. The weakest body cell had to keep <strong>10%</strong> of its original strands intact. The weakest surface cell had to recover <strong>50%</strong> of its starting count, including replacements.</p>
-        <p>Changing the mass split and warming the coating during recovery both fell short. These simulations track connections. To learn whether the coating can still carry a load, measure stress retention under the same heating and unloading history. Tack needs its own test.</p>
+        <p>Changing the mass split and warming the coating during recovery both fell short. These simulations track connections. To learn whether the coating can still carry a load, measure stress retention under the same heating and unloading history. For tack, try a <a href="#pull-off">separate pull-off test</a>.</p>
         <p class="rn-links"><a href="/notebook/coating-mechanics/">Coating study${icon("right")}</a><a href="${blob("docs/lab-notebook/coating-mechanics/RESULTS.md")}">Screen results${icon("out")}</a></p>
       </div>
       ${coatingChart(data.coatings)}
     </section>
+    ${pullExercise(data.pulls, blob("docs/delivery/FW-82/SOFT_FEEL.md"))}
     <section id="calculators" class="rn-split" aria-label="Batch calculators">
       ${batchTools.map(tool => `<div class="rn-copy">
         <p class="kick small">Synthetic batch · ${tool.index ? "Coating" : "Cooling pad"}</p>
@@ -530,7 +707,7 @@ export function experiments(data: Data) {
     ${pressureTest(data.pressure)}
     <footer class="rn-end">
       <h2 class="d3">From a simulation to a test</h2>
-      <p>These are estimates from research calculations. The foam and coating plots replay archived simulations. The solvent and pressure tests use published results we had already seen. A lab could now freeze its predictions, record the measurement errors and compare against withheld outcomes. These analyses add no trials to the archive.</p>
-      <div class="cta"><a class="btn go" href="/research/">Explore the other studies${icon("right")}</a><a class="btn" href="/research/measurements/results.json" download>Simulation and pressure data · JSON${icon("down")}</a></div>
+      <p>These are estimates from research calculations. The thermometer and bond plots replay archived simulations. The plate, heat and pull-off comparisons use synthetic readings. The solvent and pressure tests use published results we had already seen. A lab could now freeze its predictions, record the measurement errors and compare against withheld outcomes. These analyses add no trials to the archive.</p>
+      <div class="cta"><a class="btn go" href="/research/">Explore the other studies${icon("right")}</a><a class="btn" href="/research/measurements/results.json" download>Study data · JSON${icon("down")}</a></div>
     </footer></article>`;
 }
