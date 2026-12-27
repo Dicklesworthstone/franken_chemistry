@@ -641,6 +641,23 @@ class InvariantBounds(unittest.TestCase):
         # Only the JSON is input. Do not execute the shell in the guide.
         examples = re.findall(r"<<'JSON'\n(.*?)\nJSON", guide, re.S)
         requests = [json.loads(text) for text in examples]
+        # Replay the structure example separately. Indexing both stability
+        # requests by operation would silently discard the first result.
+        graph, = [cmd for cmd in requests if "structures" in cmd["inputs"]]
+        self.assertEqual(graph["operation"], "liquid_stability")
+        self.assertEqual(graph["inputs"].pop("structures"), {"B": "CCCC", "C": "CO"})
+        # Use the guide's standalone substitution. The native test also
+        # checks that the graphs yield exactly these group counts.
+        graph["inputs"]["counts"] = {"B": {"CH3": 2, "CH2": 2}, "C": {"CH3OH": 1}}
+        fine = run_cli(graph)
+        self.assertFalse(fine["ideal_excluded"])
+        self.assertTrue(fine["group_stability"]["excluded"])
+        self.assertGreater(fine["group_stability"]["gap_J_mol_lower"], 62)
+        graph["inputs"]["activity_grid"]["x_slices"] = 8
+        coarse = run_cli(graph)["group_stability"]
+        self.assertFalse(coarse["excluded"])
+        self.assertEqual([r["x_first_interval"] for r in coarse["unresolved_regions"]], [[.375, .5], [.5, .625]])
+        requests = [cmd for cmd in requests if cmd is not graph]
         self.assertCountEqual([cmd["operation"] for cmd in requests], [
             "invariant_check", "eutectic_bounds", "liquid_stability", "transition_cycle",
             "liquidus_heat_contrast", "liquidus_transfer",

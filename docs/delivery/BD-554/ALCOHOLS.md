@@ -338,8 +338,9 @@ failure of the liquid model or a different event. No surviving row establishes e
 
 Give `liquid_stability` the same `counts` and `parameters` as `group_phase_curve`. The optional
 `group_stability.gap_J_mol_lower` reports a lower bound on the extra stabilization required.
-Zero is inconclusive. The original model must have at most two active main groups with both
-directed interaction temperatures nonnegative. The solver refuses unsupported cases.
+Zero is inconclusive. The original sign test requires at most two active main groups with both
+directed interaction temperatures nonnegative. For other cases use the
+[interval calculation](#signed-interactions-and-temperature-dependent-stability) below.
 
 To see why, write the [original UNIFAC](https://thermo.readthedocs.io/thermo.unifac.html)
 mixing energy in units of RT. The residual per surface area is a sum of terms
@@ -358,6 +359,57 @@ the minimum to tighten the bound. The right side still has the analytic entropy 
 used in [liquid stability](#why-composition-can-be-eliminated), including a restricted liquid
 assay interval. A poor pivot can weaken the test but cannot rule out a feasible liquid.
 The bound applies to the sum, so it gives no separate activity coefficient for either molecule.
+
+### Signed interactions and temperature-dependent stability
+
+Use `activity_grid` to cover a liquid composition and temperature range when
+the directed interactions have either sign or more than two main groups occur.
+The same option works with original and Dortmund UNIFAC. This calculation
+asks whether the liquid can compete with the pure phases anywhere in that
+range. The composition must describe the **liquid**. If the only known quantity
+is the bulk feed, omit `x_first_interval` to cover all liquid compositions.
+
+This synthetic example uses the same invented group parameters and pure phases as
+[the solid assay](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#how-much-solid-remains-in-the-bath).
+Run it from the repository root. Both substances have an assumed 300 K melting
+point and a 12 kJ/mol fusion heat. The molecules only determine the subgroup counts.
+
+```sh
+F="${CARGO_TARGET_DIR:-annex/target}/release/fchem"
+python3 -IB docs/delivery/BD-554/thermal.py --fchem "$F" - <<'JSON'
+{"operation":"liquid_stability","inputs":{
+  "pair":["B","C"],"structures":{"B":"CCCC","C":"CO"},
+  "pressure_Pa":100000,"temperature_interval_K":[264,266],
+  "activity_grid":{"x_slices":32,"temperature_slices":1},
+  "cards":{
+    "B":{"pressure_Pa":100000,"tm_K":[300,300],"fusion_J_mol":[12000,12000],"delta_cp_J_mol_K":[0,0]},
+    "C":{"pressure_Pa":100000,"tm_K":[300,300],"fusion_J_mol":[12000,12000],"delta_cp_J_mol_K":[0,0]}},
+  "parameters":{"model":"dortmund",
+    "subgroups":{"CH3":["1",0.25,0.25],"CH2":["1",0.25,0.25],"CH3OH":["6",1,1]},
+    "interaction_K":{"1":{"6":[55,0.06,0.00012]},"6":{"1":[55,0.06,0.00012]}}}}}
+JSON
+```
+
+The ideal comparison is inconclusive. With the stated liquid model,
+`group_stability.gap_J_mol_lower` exceeds **62 J/mol** over the entire range.
+Change `x_slices` to 8 and the looser bounds leave two regions unresolved, from
+0.375 to 0.5 and from 0.5 to 0.625 mole fraction B. No observation changed.
+
+Each rectangle bounds both log activity coefficients before adding ideal mixing.
+For each component, add that lower bound to the smallest allowed pure driving
+force in units of RT. The two resulting constants play the role of `dᵢ` in the
+entropy minimum above. This bounds the average Gibbs gap and the largest
+present component's chemical potential gap over the entire interval. At a pure
+end, only that species competes. A positive `largest_component_gap_J_mol_lower`
+can rule out the liquid even when the average is inconclusive. A remaining
+region in `unresolved_regions` only says the test did not exclude it. The
+calculation cannot establish equilibrium or eliminate a competing liquid split.
+
+The two slice counts are positive integers with a product at most 256. A
+point interval uses one slice. Dortmund defaults to 32 composition slices
+and one temperature slice. Omit the grid with original parameters to replay
+the earlier sign test. To run without the native program, replace `structures`
+with `"counts":{"B":{"CH3":2,"CH2":2},"C":{"CH3OH":1}}` and omit `--fchem "$F"`.
 
 ## The other 85 temperatures
 

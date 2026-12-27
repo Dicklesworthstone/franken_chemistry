@@ -145,10 +145,12 @@ from the choice of a model or source of energies.
   undersaturated liquid. This assumes positive partial fusion heats throughout. Detectable reversals
   and unbracketed transitions are refused. Temperatures between samples are never interpolated.
 * `group_phase_curve` is the empirical comparison. Use [phase_curve](PARAFFINS.md#calculator)
-  with separate crystals and supply `counts` by identity plus original `parameters` with
-  subgroup sizes and directed interactions. See [forecast](diacid_trial.py). It checks analytical
-  activities against sampled bulk energies. Neither sampled convexity nor ordinary fusion is
-  guaranteed between samples. Phase curves require SciPy.
+  with separate crystals, `counts` by identity and one `parameters` table. Alternatively
+  [assign groups from SMILES](../../../delivery/BD-554/BATH.md#start-from-structures).
+  Original UNIFAC takes directed interaction temperatures. The Dortmund model takes a
+  directed triple for every interaction. Both models check analytical activities against
+  sampled bulk energies. Neither sampled convexity nor ordinary fusion is guaranteed
+  between samples.
 * `eutectic_requirements` takes `pair`, `pressure_Pa`, `phases`, `temperature_interval_K` and
   `x_first_interval`. It returns the natural-log activity coefficients required by coexistence,
   the two Ω/(RT) intervals and any conflict with pure-liquid stability. Overlap is inconclusive.
@@ -193,6 +195,246 @@ bracket solver, using the same pure controls and group parameters as the analyti
 All 121 analytical temperatures lie in their brackets after 14 subdivisions from 150–500 K.
 Each bracket is 0.02136 K wide. This tests agreement between implementations. Both calculations
 can share a physical error.
+
+### Try a temperature-dependent liquid
+
+For this synthetic control both pure substances melt at 300 K. They have one crystal
+apiece, an enthalpy of fusion of 12,000 J/mol and equal group sizes and surfaces.
+Run from the repository root.
+
+```sh
+python3 -IB docs/delivery/BD-554/thermal.py - <<'JSON'
+{"operation":"group_phase_curve","inputs":{
+  "pair":["A","B"],"target_x":[0,0.2,0.5,0.8,1],
+  "phases":{
+    "A":{"pressure_Pa":100000,"grid_K":[200,400],
+         "liquid":{"g_ref_J_mol":[4000,4000],"h_J_mol":[[12000,12000],[12000,12000]]},
+         "crystals":{"alpha":{"g_ref_J_mol":[0,0],"h_J_mol":[[0,0],[0,0]]}}},
+    "B":{"pressure_Pa":100000,"grid_K":[200,400],
+         "liquid":{"g_ref_J_mol":[4000,4000],"h_J_mol":[[12000,12000],[12000,12000]]},
+         "crystals":{"alpha":{"g_ref_J_mol":[0,0],"h_J_mol":[[0,0],[0,0]]}}}},
+  "counts":{"A":{"CH3":1},"B":{"ACH":1}},
+  "parameters":{"model":"dortmund","subgroups":{"CH3":["1",1,1],"ACH":["3",1,1]},
+                "interaction_K":{"1":{"3":[55,0.06,0.00012]},"3":{"1":[55,0.06,0.00012]}}}}}
+JSON
+```
+
+Both solids can disappear last at **268.934326 K** and mole fraction 0.5.
+The corresponding ideal result is about 262.22 K. With these invented coefficients,
+the symmetric equation is `12000/T − 40 − R ln(1 + exp(−55/T − 0.06 − 0.00012 T)) = 0`.
+The difference shows how the assumed liquid changes the prediction. It says nothing
+about the accuracy of either model for a specimen.
+
+Supply each directed triple as `[A,B,C]` in K, dimensionless units and K⁻¹ respectively.
+The liquid calculation reevaluates `A/T + B + CT` at each temperature. Its enthalpy
+depends on `A − CT²`. For Dortmund the solver checks the pure fusion heat floor plus
+the partial excess heat at 17 temperatures per branch and at the resolved crossings.
+A nonpositive or unresolved value stops the comparison. The calculation assumes a single
+convex liquid and ordinary fusion throughout. Discrete checks can miss extra transitions.
+
+The solver uses SciPy's bracketed Brent method when installed. Standalone Python
+uses bisection with the same residual checks. The Dortmund and standalone reports
+give the method in `root_solver`. Last-place differences between methods are numerical.
+Reproduce the checks with `python3 -IB docs/delivery/BD-554/test_group_curve.py`.
+
+### How much solid remains in the bath?
+
+A liquidus gives a temperature. The mass of crystal left at a specified temperature
+also depends on how much of each substance went into the bath. The following example
+uses the same **synthetic** phases and interactions as above. It uses the graphs of
+butane and methanol to assign groups, with invented group sizes, a hypothetical assay
+and explicit molar masses. These are not physical phase data for those substances.
+
+Run from the repository root with the [staged executable](../../../../annex/README.md#try-it).
+
+```sh
+F="${CARGO_TARGET_DIR:-annex/target}/release/fchem"
+python3 -IB docs/delivery/BD-554/thermal.py --fchem "$F" - <<'JSON'
+{"operation":"phase_assay","inputs":{
+  "pair":["B","C"],"structures":{"B":"CCCC","C":"CO"},
+  "molar_mass_g_mol":{"B":58.123,"C":32.042},
+  "mass_fraction_first":0.7075,"mass_fraction_error":0.001,
+  "temperature_K":271,"temperature_error_K":0.15,
+  "decision_mass_fraction":0.04,"assay_error":0.01,
+  "identified_solid":"B","assay_readings":[0.110,0.112],
+  "scenarios":{"base":{
+    "B":{"pressure_Pa":100000,"grid_K":[200,400],
+         "liquid":{"g_ref_J_mol":[4000,4000],"h_J_mol":[[12000,12000],[12000,12000]]},
+         "crystals":{"alpha":{"g_ref_J_mol":[0,0],"h_J_mol":[[0,0],[0,0]]}}},
+    "C":{"pressure_Pa":100000,"grid_K":[200,400],
+         "liquid":{"g_ref_J_mol":[4000,4000],"h_J_mol":[[12000,12000],[12000,12000]]},
+         "crystals":{"alpha":{"g_ref_J_mol":[0,0],"h_J_mol":[[0,0],[0,0]]}}}}},
+  "parameters":{"model":"dortmund",
+    "subgroups":{"CH3":["1",0.25,0.25],"CH2":["1",0.25,0.25],"CH3OH":["6",1,1]},
+    "interaction_K":{"1":{"6":[55,0.06,0.00012]},"6":{"1":[55,0.06,0.00012]}}}}}
+JSON
+```
+
+At the centre of this range the ideal comparison is all liquid. The Dortmund
+calculation leaves about **11.09% of the feed** as solid B. Its remaining liquid has
+B mole fraction 0.52929. Both readings concern the same specimen. Their error bands
+intersect at 0.102–0.120 solid by mass. Only the group model fits (`group_only`).
+The `inversion` uses the assay, identified solid, pure phase data and mass balance
+to infer what the liquid activity coefficient would have to be. This comparison
+cannot establish the model or identify a crystal on its own.
+
+For a different question, keep the pair, masses, structures and parameters.
+Manual `counts` can replace `structures` without the executable.
+
+| Operation | Other inputs |
+| --- | --- |
+| `phase_partition` | One `phases` map such as the contents of `base`, `mass_fraction_first` and `temperature_K` |
+| `phase_contrast` | `scenarios`, `mass_fractions_first` as a list, both feed and bath errors, and `minimum_solid_mass_fraction` |
+| `phase_readout` | The example without `identified_solid` or `assay_readings` |
+| `phase_assay` | Add one to 64 repeat readings and optionally a measured crystal identity |
+
+Every mass fraction refers to the original charge. The solver compares both pure
+solids, the whole liquid and the two ways one crystal can coexist with liquid. It
+checks each equilibrium against the chemical potentials. For Dortmund and for
+standalone Python it finds the stationary amounts by bisection and compares their
+bulk Gibbs energies. With SciPy the original model retains its bounded minimization
+for scalar masses. Intervals use bisection at both mass limits for either model.
+The contrast and assay require monotone solubility, one convex liquid, distinct
+pure crystals, equilibrium and no loss. Exact coexistence can leave amounts
+undetermined. These estimates do not address kinetics or solid recovery.
+
+#### Let the graph supply the molar masses
+
+Omit the `molar_mass_g_mol` line in the example to use the standard atomic weight
+ranges from `structure inspect`. Look for `structure_basis.mass_source` and the
+original g/mol limits under each molecule. The reader rounds the two decimal
+ends outwards. The same synthetic assay still returns `group_only`. The estimates
+for solid B change with the allowed inputs.
+
+| Uncertainty included | Solid B as a percentage of initial feed |
+| --- | ---: |
+| Graph molar masses alone at the stated feed and temperature | 11.081–11.099% |
+| Graph masses, feed and bath errors together | 10.253–11.917% |
+
+The values are rounded for display. Use `phase_partition` for the first row and
+`prediction.solid_mass_fraction_by_scenario` in `phase_assay` for the second.
+All four operations also accept explicit values or ordered pairs, for example
+`"molar_mass_g_mol":{"B":[58.1167,58.1276],"C":[32.0399,32.0439]}`. An explicit
+map supplies both species and takes precedence. Scalar inputs keep the point
+report. With intervals, `phase_partition` reports `feed_x_first_interval`,
+`mass_cases` and the liquid and solid fraction ranges for each model.
+
+For first-component mass fraction `w` and mass ratio `r = M_second / M_first`,
+the first mole fraction is `wr / (1 − w + wr)`. It increases with both inputs.
+The calculation varies the two masses independently. A common isotope source
+could narrow this range. At a fixed bath, as the first mole fraction rises, its
+crystal fraction can only increase and the second crystal fraction can only
+decrease. If opposite crystals remain at the two mass limits above the eutectic,
+a completely liquid composition lies between them. The maximum liquid fraction
+is then one even though neither endpoint is clear. Do not combine individual
+solid maxima as though they occurred at the same composition.
+
+#### Inventory with uncertain pure phases
+
+Use `phase_inventory` when the pure Gibbs energies have widths or the charge
+might be at the eutectic. At one bath temperature the calculation only needs
+both phase grids to cover the bath at the same pressure. The pure melting points
+can be outside the grids. These **synthetic** inputs combine a finite cell for A
+with molar functions for B. The counts and interactions illustrate the calculation.
+
+```sh
+python3 -IB docs/delivery/BD-554/thermal.py - <<'JSON'
+{"operation":"phase_inventory","inputs":{
+  "pair":["A","B"],"temperature_K":284,"mass_fraction_first":0.4,
+  "mass_fraction_error":0.002,"molar_mass_g_mol":{"A":100,"B":[199,201]},
+  "phases":{
+    "A":{"pressure_Pa":100000,"grid_K":[200,400],"molecules_per_cell":1,
+         "liquid":[{"energy_eV":0.1,"volume_A3":110,"degeneracy":32}],
+         "crystals":{"alpha":[{"energy_eV":0,"volume_A3":100,"degeneracy":1}]}},
+    "B":{"pressure_Pa":100000,"grid_K":[200,400],
+         "liquid":{"g_ref_J_mol":[3920,4080],"h_J_mol":[[12000,12000],[12000,12000]]},
+         "crystals":{"alpha":{"g_ref_J_mol":[0,0],"h_J_mol":[[0,0],[0,0]]}}}},
+  "counts":{"A":{"CH3":1},"B":{"ACH":1}},
+  "parameters":{"model":"dortmund","subgroups":{"CH3":["1",1,1],"ACH":["3",1,1]},
+                "interaction_K":{"1":{"3":[55,0.06,0.00012]},"3":{"1":[55,0.06,0.00012]}}}}}
+JSON
+```
+
+At 284 K the ideal calculation leaves **4.63–5.61% of the charge** as solid A.
+Dortmund leaves **14.01–14.84%**. Both dissolve all of B. For Dortmund, 63.09–64.79%
+of the original A is in the liquid (`melted_fraction_by_species`). Values here
+are rounded for display. Omit `counts` and `parameters` for the ideal case alone.
+The same [graph and mass options](#let-the-graph-supply-the-molar-masses) work
+when supplying a group model.
+
+For each species the largest pure driving force among its crystals determines
+the first limit on dissolution. The report retains all candidates for the
+lowest crystal Gibbs energy, including ties. In a single convex liquid,
+solve `ln(sᵢ γᵢ) = −(G_liquid,i − G_crystal,i) / (RT)` for the saturation
+mole fraction of **that species**. Use one if the pure liquid already wins.
+A numerical curvature check covers the full binary liquid. The group calculation
+checks the signs on both sides of each proposed interior root with directed
+bounds on activity.
+
+* If `s_A + s_B < 1`, both species are solid. There is no liquid composition.
+* If the sum exceeds one, clip the feed mole fraction of A to `[1 − s_B, s_A]`.
+  The crystal of the excess component accounts for the remaining mass.
+* At equality, the allowed liquid amount ranges from zero to the lever-rule
+  maximum. The calculation retains this possibility when the bounds overlap.
+
+Each reported range is an outer estimate. `liquid_x_first_interval` is conditional
+on liquid being present. Different extrema can come from different inputs. A
+possible lowest crystal need not be present. Nothing here establishes phase
+completeness, bulk convergence of a finite cell or equilibration time.
+
+Run `python3 -IB docs/delivery/BD-554/test_phase_inventory.py` to check these cases.
+
+#### Heat between two baths
+
+Use `phase_heat` for one closed charge at constant pressure, with only pressure–volume
+work. Keep the inventory inputs and replace `temperature_K` with `initial_K` and
+`final_K`. Here is the same synthetic example warmed from 230 to 284 K.
+
+```sh
+python3 -IB docs/delivery/BD-554/thermal.py - <<'JSON'
+{"operation":"phase_heat","inputs":{
+  "pair":["A","B"],"initial_K":230,"final_K":284,"batch_g":150,"mass_fraction_first":0.4,
+  "mass_fraction_error":0.002,"molar_mass_g_mol":{"A":100,"B":[199,201]},
+  "phases":{
+    "A":{"pressure_Pa":100000,"grid_K":[200,400],"molecules_per_cell":1,
+         "liquid":[{"energy_eV":0.1,"volume_A3":110,"degeneracy":32}],
+         "crystals":{"alpha":[{"energy_eV":0,"volume_A3":100,"degeneracy":1}]}},
+    "B":{"pressure_Pa":100000,"grid_K":[200,400],
+         "liquid":{"g_ref_J_mol":[3920,4080],"h_J_mol":[[12000,12000],[12000,12000]]},
+         "crystals":{"alpha":{"g_ref_J_mol":[0,0],"h_J_mol":[[0,0],[0,0]]}}}},
+  "counts":{"A":{"CH3":1},"B":{"ACH":1}},
+  "parameters":{"model":"dortmund","subgroups":{"CH3":["1",1,1],"ACH":["3",1,1]},
+                "interaction_K":{"1":{"3":[55,0.06,0.00012]},"3":{"1":[55,0.06,0.00012]}}}}}
+JSON
+```
+
+Here the ideal model gives **68.99–70.34 J/g**. Dortmund gives **61.05–62.09 J/g**,
+including 0.884–0.899 J/g from mixing. For the 150 g batch the latter estimate
+is 9.16–9.31 kJ. These display values are rounded. The optional `batch_g` accepts
+one positive mass or a pair of limits and adds `heat_J` alongside `heat_J_g`.
+
+Positive heat enters the charge. Reverse the two temperatures to reverse
+the sign. The `initial` and `final` inventories show which phases contribute.
+For each model, `pure_phase_change_J_g` includes sensible heating, melting
+and any change of crystal. `mixing_change_J_g` is the change in excess enthalpy
+of the liquid per gram of **initial charge**. The liquid term uses the actual
+moles in solution and the composition of that liquid. A completely solid
+state has zero mixing heat and no liquid molar excess property.
+
+On a molar grid, the enthalpy at a node uses that node's bounds. Between nodes
+it uses monotonicity, with no linear interpolation. Finite cells use the
+pressure-dependent energy moments of their supplied states. Only differences
+on the same reference enter the balance. For an uncertain liquid composition
+each directed group term includes its possible interior extremum.
+
+The outer estimates can be wide because the two baths can share uncertain
+inputs. Read `enthalpy_order` in either direction. A `decrease_on_heating`
+contradicts stable equilibrium. Check the pure heat capacities, liquid
+interactions, missing phases and energy references. Consistent endpoint
+order alone cannot establish heat capacity along the path, usable cooling
+power or bulk convergence.
+
+Reproduce the energy balances with `python3 -IB docs/delivery/BD-554/test_phase_heat.py`.
 
 ## What does the butanoic acid contradiction require?
 

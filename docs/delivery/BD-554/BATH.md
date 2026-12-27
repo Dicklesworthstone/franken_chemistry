@@ -1654,6 +1654,143 @@ of 500 and 750 Pa, with first-component vapor fraction 0.4.
   "pair":["A","B"],"T_K":300,"x_first":0.25,"pure_pressure_Pa":{"A":2000,"B":1000}}}
 ```
 
+### Start from structures
+
+The staged Rust command can supply the subgroup counts. From the repository root, after
+[building fchem](../../../annex/README.md#try-it), try these two isomers with synthetic
+parameters. Both liquids have formula C₄H₁₀ and the example gives them equal pure vapor
+pressures. The interaction table is empty because every group belongs to main group 1.
+
+```sh
+B=docs/delivery/BD-554
+F="${CARGO_TARGET_DIR:-annex/target}/release/fchem"
+python3 -IB "$B/thermal.py" --fchem "$F" - <<'JSON'
+{"operation":"binary_vapor","inputs":{
+  "pair":["straight","branched"],
+  "structures":{"straight":"CCCC","branched":"CC(C)C"},
+  "T_K":310,"x_first":0.5,
+  "pure_pressure_Pa":{"straight":1500,"branched":1500},
+  "parameters":{"subgroups":{"CH3":["1",1,1],"CH2":["1",1,1],"CH":["1",1.5,0.75]},
+                "interaction_K":{}}}}
+JSON
+```
+
+Look at `structure_basis` for each SMILES, its canonical form, molecule ID and assigned
+groups. The straight chain has two CH₃ and two CH₂ groups. The branched chain has
+three CH₃ and one CH. With these invented sizes and surfaces the estimated partial
+pressures are 813.25 and 809.64 Pa. These numbers describe just the example.
+
+Replace manual `counts` with one `structures` map in `inputs`. The executable path goes
+on the command line only. The graph reader runs once per species, including any
+reference solvent and cosolvent. Use different labels only for distinct molecules.
+Repeated observations of a solvent reuse its label. Keep the parameter tables, pure
+properties and measurement inputs explicit. For the solid amount, assay, inventory
+and two-bath heat calculations, omit `molar_mass_g_mol` to
+[use the molar mass ranges from each graph](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#let-the-graph-supply-the-molar-masses).
+
+| Question | Operations accepting structures |
+| --- | --- |
+| Vapor, heat and liquid separation | `binary_vapor`, `liquid_properties`, `liquid_cloud`, `liquid_flash`, `liquid_tie_line` |
+| Solubility and saturation | `solute_solubility`, `solute_saturation`, `solute_order`, `solute_bath` |
+| Transfer without crystals | `solute_transfer` accepts one or two `group_models` with `parameters` alone. |
+| Last crystal and eutectic | [`group_phase_curve`](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#calculator) |
+| Can any liquid compete with the pure phases? | [`liquid_stability`](ALCOHOLS.md#signed-interactions-and-temperature-dependent-stability) |
+| [Solid amount and assay](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#how-much-solid-remains-in-the-bath) | `phase_partition`, `phase_contrast`, `phase_readout`, `phase_assay` |
+| [Inventory with uncertain pure phases](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#inventory-with-uncertain-pure-phases) | `phase_inventory` |
+| [Heat between two baths](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#heat-between-two-baths) | `phase_heat` |
+
+For the [naphthalene comparison](../../rigor/NAPHTHALENE_TRANSFER.md), three entries suffice
+when the labels in the request are `S`, `E` and `H`.
+
+```json
+{"S":"c1cccc2ccccc12","E":"CCO","H":"CCCCCCC"}
+```
+
+This gives 8 ACH and 2 AC for S, 1 CH₃, 1 CH₂ and a primary alcohol group for E,
+and 2 CH₃ plus 5 CH₂ for H. The alcohol group is `OH` for original UNIFAC and
+`OH (P)` for Dortmund. The calculator keeps the two assignments separate.
+
+`fchem structure inspect` counts the [SMARTS patterns](thermal_groups.py).
+Composite groups consume their constituent atoms once. The assignments must account
+for the formula and every heavy atom in one neutral molecule without isotope labels.
+The supported set covers acyclic alkanes from ethane, methanol, acyclic primary and
+secondary monoalcohols, acetone, cyclohexane, hydrocarbons with six-membered aromatic
+rings and at most methyl side chains, and saturated acyclic monocarboxylic acids for
+original UNIFAC. Unsupported groups stop the calculation. Different stereoisomers
+and even different connectivities can have the same counts. These models cannot
+resolve differences between such structures from their counts alone.
+
+To compare the native reader with the manual calculations, run
+`python3 -IB "$B/test_thermal_groups.py" --fchem "$F"`.
+
+### Can two vapor readings distinguish the liquid models?
+
+Use `solute_transfer` for **unsaturated** liquids in a common bath. It compares the
+same solute in two or more liquids without choosing its pure vapor pressure or
+melting curve. Use `solute_bath` below for equilibria with a common pure solid.
+
+Try this synthetic example from the repository root. Each liquid contains 50 mol% S.
+The two interaction tables use invented parameters with opposite effects.
+
+```sh
+B=docs/delivery/BD-554
+python3 -IB "$B/thermal.py" - <<'JSON'
+{"operation":"solute_transfer","inputs":{
+  "solute":"S","temperature_K":[309.98,310.02],"pressure_Pa":101000,
+  "solutions":{"a":{"solvent":"A","x_solute":[0.5,0.5]},
+               "b":{"solvent":"B","x_solute":[0.5,0.5]}},
+  "group_models":[
+    {"counts":{"S":{"CH2":1},"A":{"CH3":1},"B":{"ACH":1}},
+     "parameters":{"subgroups":{"CH2":["1",1,1],"CH3":["1",1,1],"ACH":["3",1,1]},
+                   "interaction_K":{"1":{"3":310},"3":{"1":0}}}},
+    {"counts":{"S":{"CH2":1},"A":{"CH3":1},"B":{"ACH":1}},
+     "parameters":{"model":"dortmund",
+                   "subgroups":{"CH2":["1",1,1],"CH3":["1",1,1],"ACH":["3",1,1]},
+                   "interaction_K":{"1":{"3":[0,-1,0]},"3":{"1":[0,0,0]}}}}],
+  "vapor":{"blank_Pa":[-1,1],"readings":{
+    "a":{"partial_pressure_Pa":[100,100],"ln_correction":[-0.05,0.05]},
+    "b":{"partial_pressure_Pa":[126,126],"ln_correction":[-0.05,0.05]}}}}}
+JSON
+```
+
+Omit `vapor` to design the comparison before obtaining readings. The ideal log fugacity
+ratio a/b is zero. Original UNIFAC predicts about −0.231 and Dortmund about +0.231.
+Each per-reading log error expands the ratio interval on both sides. For two models
+the gap must exceed four times this error. Here a total log half-width below **0.05776**
+per indication would separate all three predictions. Include all systematic errors that
+do not cancel. A zero limit means that these bounds cannot guarantee separation.
+
+With the synthetic readings, the observed log ratio spans about −0.3332 to −0.1291.
+Only original UNIFAC survives the comparison. In a real experiment, use the solute
+partial pressure on the instrument scale, subtract the **same** blank from every
+indication, and include gas nonideality, sampling and pressure transfer in
+`ln_correction`. The convention is `f = gain × (indication − blank) × exp(correction)`.
+Use a positive common gain. A possible nonpositive corrected signal stops the calculation.
+
+For 2–16 named liquids, the sample names match the readings exactly. The field
+`x_solute` bounds the liquid mole fraction after equilibration. Use one temperature
+interval and one total pressure in Pa. Verify phase identity, stock purity, equilibrium
+and pressure matching independently. Omit `group_models` for the ideal test alone.
+For other liquids supply [group counts and directed parameters](LIPID.md#run-a-liquid-calculation)
+for each model. The program does not infer groups from the sample names.
+
+The pair results eliminate the common pure-liquid reference. They report
+`ln(fᵢ/fⱼ)` and `ln(γᵢ/γⱼ) = ln(fᵢ/fⱼ) − ln(xᵢ/xⱼ)`. The full `panel` test asks
+whether the intervals for `fᵢ/(gain × xᵢ γᵢ)` can share one value at one blank.
+For example, ideal mole fractions 1/8, 1/4, 1/2 and exact indications 10, 15, 24 Pa
+with zero corrections require three different blanks within [4,7] Pa. Any pair fits.
+The panel fails. Changing 24 to 25 makes 5 Pa work throughout.
+
+`possible_blank_Pa` bounds the blanks left by this test. If none remain,
+`conflicting_samples` identifies a conflicting subset and `extra_ln_half_width_lower`
+bounds from below how much more log uncertainty each reading would have to allow.
+A conflict calls for checking the experiment and model independently. The outer bounds
+allow the uncertain temperature to vary by row. Overlap proves neither a joint equilibrium
+nor stability. A match here cannot identify a crystal or establish behavior at saturation.
+See the [naphthalene design](../../rigor/NAPHTHALENE_TRANSFER.md#what-to-measure-first).
+
+### Can two saturated solutions share one solid?
+
 ```json
 {"operation":"solute_bath","inputs":{
   "solute":"A","pressure_Pa":101325,"T_K":300,"observations":[
@@ -1929,8 +2066,75 @@ at the middle feed and temperature, where the three readings are 1000, [900, 150
 Compression limits the middle density to [1000, 1250]. The trapezoid gives [−150, −30] J/mol/K.
 The monotone integral gives **[−240, 0] J/mol/K**, so the readings alone do not exclude zero.
 The absolute error bound is 90 J/mol/K and is already accounted for in the monotone interval.
-Adding it again would count the same uncertainty twice. The calculation assumes exact
-composition, temperature and pressure coordinates. Phase changes need a different treatment.
+Adding it again would count the same uncertainty twice. Temperature and pressure coordinates
+are fixed. Phase changes need a different treatment.
+
+#### How precise must the stock assays be?
+
+For `calorimetry_envelope` each `x_first` can be an exact mole fraction or a pair
+`[low, high]` strictly inside (0, 1). Different stocks must have disjoint ranges. Reuse
+the same stock at every temperature and pressure. A fresh preparation at each point would
+need a different calculation. The inverse tests in `calorimetry_recheck` still need fixed
+fractions.
+
+For example, change the central assay below to `0.5` and the answer is −6 J/mol/K.
+With the stated range it is **[−28.8, 16.8] J/mol/K**. The isotherms here are flat, so the
+uncertainty comes entirely from composition. Pass this request to `thermal.py -` on standard input.
+
+```json
+{"operation":"calorimetry_envelope","inputs":{
+  "pair":["A","B"],"molar_mass_g_mol":{"A":40,"B":120},"T_K":[290,300,310],
+  "profiles":[{"x_first":0.25,"isobars":[
+    {"pressure_Pa":1000000,"density_kg_m3":[[1000,1000],[1000,1000],[1000,1000]]},
+    {"pressure_Pa":2000000,"density_kg_m3":[[1000,1000],[1000,1000],[1000,1000]]}]},
+    {"x_first":[0.45,0.55],"isobars":[
+    {"pressure_Pa":1000000,"density_kg_m3":[[1000,1000],[1250,1250],[1000,1000]]},
+    {"pressure_Pa":2000000,"density_kg_m3":[[1000,1000],[1250,1250],[1000,1000]]}]},
+    {"x_first":0.75,"isobars":[
+    {"pressure_Pa":1000000,"density_kg_m3":[[1000,1000],[2000,2000],[1000,1000]]},
+    {"pressure_Pa":2000000,"density_kg_m3":[[1000,1000],[2000,2000],[1000,1000]]}]}]}}
+```
+
+Each window uses the actual fractions a < x < b in both the molar masses and the chord.
+For fixed density histories, multiplying the contrast by b−a makes it affine in each
+fraction separately. Since b−a stays positive, each direction is monotone or constant.
+Testing the eight corners covers the whole box. Bounds apply to each window separately.
+Different rows can reach their limits at different assays. See the
+[1-butanol and 1-hexene comparison](../../rigor/DENSITY_LINEAGE.md#what-a-new-comparison-must-control)
+for a case where uncertainty between pressures is decisive.
+
+#### When is a calibration offset shared?
+
+In `calorimetry_envelope`, `shared_offset_kg_m3` is the maximum absolute offset in addition to
+the supplied density bands. Set `offset_scope` in `inputs` to match how the instrument was
+calibrated. Each group can have a different offset within the limit. This describes possible
+errors without assigning them probabilities.
+
+| `offset_scope` | Readings that share an offset |
+| --- | --- |
+| `global` (default) | The entire panel |
+| `feed` | All readings on one stock |
+| `state` | Every stock at one temperature and pressure |
+| `feed_temperature` | One stock at one temperature over all pressures |
+| `reading` | None. Each reading has its own offset. |
+
+For `state`, a single sequence of shifts must allow every stock to compress. For example,
+if one stock requires the shift to rise by 2 kg/m³ between the first two pressures and
+another requires the same rise between the next two, ±1 kg/m³ fails. The sequence −2, 0, +2
+fits both constraints at the ±2 limit. The calculator checks all pressure pairs. It then
+bounds each window conservatively, so the reported endpoints need not be attainable.
+
+Try the preceding example with both molar masses set to 100 g/mol, central fraction 0.5,
+and every density 1000 kg/m³ except for the central stock at 300 K, where both densities
+are 1001. Add `"shared_offset_kg_m3":0.65` and `"offset_scope":"state"` to `inputs`.
+With straight lines the interval is [−0.601, −0.598] J/mol/K. With compression alone it
+is [−2.159, +0.960] J/mol/K. The change of sign is possible even on smooth curves.
+Take offsets −0.65 and +0.65 at the two pressures. For fractional pressure u, interpolate
+each volume drop by 0.1u + 0.9u³ or its reflection 0.1u + 0.9(1−(1−u)³). Apply the first
+to positive terms of the contrast and the second to negative terms for +0.102 J/mol/K.
+Reversing them gives −1.301 J/mol/K. A single offset for the whole run excludes zero here.
+
+#### Testing a proposed pair of liquid phases
 
 The first phase test is unresolved because the three volumes obey the
 lever rule. The second excludes the proposed tie under the specified

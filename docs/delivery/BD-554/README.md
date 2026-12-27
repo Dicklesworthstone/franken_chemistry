@@ -25,6 +25,7 @@ and optional private study replays.
 |---|---|
 | Can a dry electric film push and release a loaded pad? | [Compare the actuator models](actuation/README.md), [inspect contact and compression](actuation/compression.html) or [replay the forecasts](actuation/REPLAY.md) |
 | Can we predict a phase boundary from molecular structure alone? | [From N≡N to liquid and vapor via a quantum dimer calculation](origin/README.md) |
+| How much of the mixture melts and how much heat enters it? | [Inventory at one bath](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#inventory-with-uncertain-pure-phases) and [heat between two baths](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#heat-between-two-baths) |
 | Which carbonyl should carry a carbon-13 label? | [Enumerate label sites and estimate spectral separation](isotope/README.md#screen-a-molecule) · [See the locked gas-phase tests](isotope/README.md#locked-tests) |
 | Can a gas blend separate density from sound speed? | [Two routes to a common center and the measured-data challenge](gas/README.md) |
 | Can mixing two crystal-rich feeds absorb heat on demand? | [Two issued recipes, 186 masked temperatures, three eutectics and a test of the solvent model](CLEARING.md) |
@@ -62,6 +63,7 @@ and optional private study replays.
 | Which measurement would resolve the device decision? | [Compute the observable differences](ROUTE_OBSERVABLES.md), [select a joint experiment](ROUTE_SELECTOR.md) and [replay the actual stop reason](ROUTE_NEXT.md) |
 | Can two liquid feeds vary glycol content at fixed tension and density? | [Compare the five original choices or score another panel](#two-feed-surface-trial) |
 | Can a blend retain a change after cooling? | [Thermal history, pressure, heat and missing pure inputs](../../lab-notebook/thermal-memory/extension/RESULTS.md) · [Run thermal.py](../../lab-notebook/thermal-memory/extension/REPLAY.md) |
+| Could a weighed liquid coexist with a proposed last crystal? | [Calculate the required activity coefficient from the same batch](../../implementation/WEIGHED_ACTIVITY.md) |
 | Can one melting point and fusion heat explain multiple mixtures? | [Check the temperature readings and bound the shared pure properties](ALCOHOLS.md#try-the-calculators) |
 | Does a phase diagram need a different interpretation? | [Check for one minimum, unknown last crystals and changing fusion heat](ALCOHOLS.md#identify-a-liquidus-conflict) |
 | Can pure crystals explain melting across different solvents? | [Test both possible last crystals and bound the stabilization a mixed crystal would need](ALCOHOLS.md#changing-the-solvent) |

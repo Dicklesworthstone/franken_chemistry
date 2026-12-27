@@ -199,10 +199,14 @@ def _series_support(record, amounts, layout, command, trials, acid_window=None, 
     return dict(result, command=command, origin=origins.pop())
 
 
-def estimate(request):
+def estimate(request, *, fchem=None):
     """Keep a completed report independent of inputs reused for later calculations."""
     # Copy once at the public boundary, after validation and selection. Copying the
     # request first would also traverse withheld measurements and rejected inputs.
+    if fchem is not None or (isinstance(request, dict) and isinstance(request.get("inputs"), dict)
+                             and "structures" in request["inputs"]):
+        import thermal_groups
+        return deepcopy(thermal_groups.from_graphs(request, fchem, _estimate))
     return deepcopy(_estimate(request))
 
 
@@ -552,6 +556,16 @@ def group_mixture(result, partner, parameters, pressure_Pa, *, contrast_mass_fra
 
 
 def calculate(op, args):
+    if op in ("phase_inventory", "phase_heat"):
+        import thermal_inventory
+        solve = thermal_inventory.phase_heat if op == "phase_heat" else thermal_inventory.phase_inventory
+        return solve(**args)
+    if op == "solute_transfer":
+        import thermal_transfer
+        return thermal_transfer.solute_transfer(args)
+    if op == "phase_composition":
+        import thermal_composition
+        return thermal_composition.phase_composition(args)
     if op == "readout":
         import thermal_readout
         return thermal_readout.score(args, estimate)
@@ -696,7 +710,9 @@ def calculate(op, args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("request")
-    name = parser.parse_args().request
+    parser.add_argument("--fchem", type=Path, help="use this executable to assign liquid groups from structures")
+    options = parser.parse_args()
+    name = options.request
     try:
         if name == "-":
             raw = sys.stdin.buffer.read(1_048_577)
@@ -706,7 +722,7 @@ def main():
         model.check(len(raw) <= 1_048_576, "request exceeds 1 MiB")
         # Use the same strict parser as the recipe reader, including in excluded
         # records. The standard JSON defaults accept NaN, Infinity and 1e999.
-        result = estimate(model.mw["document"](StringIO(raw.decode("utf8"))))
+        result = estimate(model.mw["document"](StringIO(raw.decode("utf8"))), fchem=options.fchem)
         print(json.dumps(result, sort_keys=True, allow_nan=False))
         return 0
     except model.DomainError as exc:

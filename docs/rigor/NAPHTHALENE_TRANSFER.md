@@ -18,6 +18,13 @@ or a second liquid, pressure matching, convergence from both directions and inde
 preparations. Retain both raw signals, blanks, uncertainties and exclusions. Freeze the analysis and
 withhold the paired observations independently.
 
+Run the [vapor comparison](../delivery/BD-554/BATH.md#can-two-vapor-readings-distinguish-the-liquid-models)
+with `solute_transfer`. Use the two solute fraction intervals above and the same temperature interval,
+with the original and modified group tables for this system. Omit the vapor readings when making the
+forecast. With the reported bands the smallest gap divided by four is about 0.061 per reading in log
+units, above the 0.05 target. The calculator example uses synthetic liquids. No paired measurements
+have been added here.
+
 At common T and p the same pure-liquid reference cancels from
 `ln(f_N in ethanol / f_N in heptane) = ln(x_E γ_NE) − ln(x_H γ_NH)`, where both x's denote **solute**
 fractions. A solid free energy never enters the expression. Allow both concentrations to vary independently.
