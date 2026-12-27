@@ -1,0 +1,2 @@
+{"args":["screen","virial","--no-such-flag"],"claim_class":"Refused","blake3":"d0bd6fe1e5606da05278aecc427930e28308386130a1ee4eff89e2faf2d738df"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem screen virial SMILES --kelvin T","proposed":true,"what":"unknown option --no-such-flag"}}
