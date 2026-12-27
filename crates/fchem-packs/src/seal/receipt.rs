@@ -62,6 +62,9 @@ impl Receipt {
             if !matches!(key, "verdict" | "corpus" | "findings" | "not_live") {
                 return Err(refused(format!("unknown receipt field {key:?}")));
             }
+            if value.trim().is_empty() || value.contains('\t') {
+                return Err(refused(format!("malformed receipt field {key:?}")));
+            }
             if fields.insert(key, value).is_some() {
                 return Err(refused(format!("receipt field {key:?} repeated")));
             }
@@ -74,6 +77,9 @@ impl Receipt {
         };
         let corpus = get("corpus")?;
         let not_live = get("not_live")?;
+        if get("verdict")? == "PASS" && get("findings")? != "0" {
+            return Err(refused("a PASS receipt must report zero findings"));
+        }
         Ok(Self {
             verdict: get("verdict")?.to_owned(),
             corpus: corpus

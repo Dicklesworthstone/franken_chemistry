@@ -211,6 +211,19 @@ fn planted_licence_check_failure_writes_no_seal() {
     );
     let planted = [
         ("fail-verdict", receipt_text("FAIL", &now, 1)),
+        ("pass-with-findings", receipt_text("PASS", &now, 9)),
+        (
+            "conflicting-verdicts",
+            receipt_text("PASS", &now, 0).replace("verdict\tPASS", "verdict\tFAIL\nverdict\tPASS"),
+        ),
+        (
+            "missing-findings",
+            receipt_text("PASS", &now, 0).replace("findings\t0\n", ""),
+        ),
+        (
+            "missing-slots",
+            receipt_text("PASS", &now, 0).replace("not_live\t9,10,ci-record", "not_live\t"),
+        ),
         ("stale-corpus", receipt_text("PASS", &stale_corpus, 0)),
         (
             "malformed",
