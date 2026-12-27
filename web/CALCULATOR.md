@@ -652,12 +652,15 @@ printf 'formula H2O\nunit kg/mol\nsubmit honest\n' | bun web/src/calculate.ts ad
 
 ## Molecular-weight distributions and exposure histories
 
-A GPC trace gives the amount basis (`number` or `weight`) on line 1, the name of the calibration
-standard on line 2 and then one molar mass in g/mol and amount per line. A row of numbers on
-line 2 could be the first slice. The terminal calculator refuses it. Include the name of the
-standard alongside any lot number. The calculator requires at least 10 g/mol for
-every slice. Write 2 kDa as `2000`. A slice below 10 g/mol stops the command and identifies the
-slice without converting it. In this number-basis example the two amounts are equal.
+Start a GPC trace with the amount basis (`number` or `weight`) and the slice unit
+(`g/mol`, `kg/mol` or `kDa`). A basis alone means g/mol. Name the calibration standard on line 2,
+including the name alongside any lot number. A row of numbers there could be a lost first slice.
+Then give one increasing molar mass and relative amount per line, separated by whitespace.
+The calculator converts declared kDa or kg/mol to g/mol before checking the minimum of 10 g/mol
+per slice. For 2 kDa write `2` under `number kDa` or `2000` under `number g/mol`. Cutoffs and
+reported averages always use g/mol. Saving the input preserves the original units.
+
+In this number-basis example the two amounts are equal.
 
 ```sh
 printf 'number\npolystyrene\n100 1\n200 1\n' | bun web/src/calculate.ts mwd -

@@ -368,7 +368,7 @@ function gpcEditor() {
   </div>`;
   return `<details class="gpc-edit" hidden>
     <summary>Check your own trace or compare two</summary>
-    <p id="trace-format">Paste or open plain text, up to 256 KiB. Start with <code>number</code> or <code>weight</code>, then the calibration name on its own line. Enter one mass in g/mol and one relative amount per line, in order of increasing mass. The calculation runs in this tab.</p>
+    <p id="trace-format">Paste or open plain text, up to 256 KiB. Start with the basis and slice unit, for example <code>weight kDa</code> or <code>number g/mol</code>. A basis alone means g/mol. You can also use kg/mol. Put the calibration on line 2, then a mass and relative amount on each line in order of increasing mass. Cutoffs always use g/mol. The calculation runs in this tab.</p>
     <div class="gpc-choices"><label for="trace-cutoff">Strictly below</label><input id="trace-cutoff" inputmode="decimal" autocomplete="off" type="text" value="200" aria-label="Cutoff in g/mol"> g/mol
       <label class="gpc-pair"><input type="checkbox" id="trace-pair"> Compare a second trace</label>
       <button type="button" data-trace-reset>Reset examples</button></div>

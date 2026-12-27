@@ -8,7 +8,7 @@ import { detect, formulaReading } from "./figures/console-kind";
 import { prepareIndexWindow } from "./index-window";
 import { weighingForm } from "./weighing-form";
 import { prepareHeatDuty } from "./heat-duty";
-import { readGpc } from "./gpc-input";
+import { gpcCutoff, readGpc } from "./gpc-input";
 import { admitText, balanceArgs } from "./figures/shared";
 
 const operations = ["formula", "pu", "recipe", "weighed", "smiles", "mwd", "history", "admit"] as const;
@@ -33,6 +33,7 @@ const help = `Run the reviewed FrankenChemistry web calculators locally
                                    Check an index band and the optional recorded batch
   mwd FILE [--below-g-mol MASS] [--against FILE]
                                    GPC trace, number or weight basis, molar mass ≥ 10 g/mol
+                                   Line 1 can give the unit after the basis (g/mol by default, kDa or kg/mol)
                                    Optional chain and mass shares strictly below MASS in g/mol
                                    Compare all cutoffs on one calibration with --against
   history FILE                     Ordered exposure and recovery segments, temperature ≥ 100 K
@@ -96,6 +97,16 @@ function documentText(path: string): string {
   }
 }
 
+// Resolve each fixed input once before reading a live channel. The order of
+// arguments still determines which trace, recipe or record it represents.
+function documentReader(...paths: (string | undefined)[]) {
+  const files = new Map<string, string>();
+  for (const path of paths) {
+    if (path && path !== "-" && !files.has(path)) files.set(path, documentText(path));
+  }
+  return (path: string) => path === "-" ? documentText(path) : files.get(path)!;
+}
+
 function message(e: unknown) {
   return e instanceof Error ? e.message : String(e);
 }
@@ -137,10 +148,11 @@ function invoke(op: string, args: string[]): Answer {
     check([first, second, saved].filter(s => s === "-").length <= 1, "Read only one document from standard input.");
     const run = prepareHeatDuty(args.slice(2, replay ? -2 : undefined));
     const { engine } = load();
-    const recipe = documentText(first);
-    const feed = engine.weighed(weighingText(recipe, documentText(second)));
+    const read = documentReader(first, second, saved);
+    const recipe = read(first);
+    const feed = engine.weighed(weighingText(recipe, read(second)));
     if (feed.status === 2) return feed;
-    return run(feed, engine.recipe(recipe), saved && documentText(saved));
+    return run(feed, engine.recipe(recipe), saved && read(saved));
   }
   if (op === "index-window") {
     const record = args[5];
@@ -148,7 +160,8 @@ function invoke(op: string, args: string[]): Answer {
     check(!(first === "-" && record === "-"), "Read only one document from standard input.");
     const run = prepareIndexWindow(args.slice(1, 5));
     if (typeof run !== "function") return run;
-    return run(load().engine, documentText(first), record && documentText(record));
+    const read = documentReader(first, record);
+    return run(load().engine, read(first), record && read(record));
   }
   if (op === "weighing-form") {
     check(args.length === 1 || (args.length === 2 && second === "--pu"), "Supply RECIPE and optionally --pu.");
@@ -194,8 +207,12 @@ function invoke(op: string, args: string[]): Answer {
         else throw new BadInput("Use --below-g-mol MASS and --against FILE at most once each.");
       }
       check(first !== "-" || against !== "-", "Read only one GPC trace from standard input.");
-      const source = documentText(first);
-      return readGpc(engine, source, cutoff, against === first ? source : against && documentText(against));
+      if (cutoff !== undefined) {
+        const checked = gpcCutoff(cutoff);
+        if (typeof checked !== "bigint") return checked;
+      }
+      const read = documentReader(first, against);
+      return readGpc(engine, read(first), cutoff, against && read(against));
     }
     case "recipe":
       check(args.length === 1, "recipe takes one file or -.");
@@ -213,8 +230,8 @@ function invoke(op: string, args: string[]): Answer {
       check(second && !(first === "-" && second === "-"), "Supply a recipe and a record. At most one can be -.");
       check(flags.every(flag => flag === "--check-command" || flag === "--check-co2") &&
         new Set(flags).size === flags.length, "Expected --check-command or --check-co2, at most once each.");
-      const recipe = documentText(first), record = documentText(second);
-      return engine.weighed(weighingText(recipe, record) + flags.join("\n"));
+      const read = documentReader(first, second);
+      return engine.weighed(weighingText(read(first), read(second)) + flags.join("\n"));
     }
     default:
       throw new BadInput(`Unknown calculator ${op}.`);

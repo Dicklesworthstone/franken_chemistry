@@ -2277,6 +2277,8 @@ html:not(.js) .nl-panel + .nl-panel {
 .gpc-plot canvas {
   display: block;
   flex: 1;
+  /* Keep the canvas's initial ratio when the plot updates its pixel buffer on resize. */
+  aspect-ratio: 2 / 1;
   width: 100%;
   height: clamp(15rem, 52vw, 20rem);
   min-height: 15rem;

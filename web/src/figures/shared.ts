@@ -499,7 +499,7 @@ export function decimal(s: string, digits: number) {
   const Q = BigInt(q);
   const scale = 10n ** BigInt(digits);
   const v = (P * scale * 2n + Q) / (2n * Q);
-  const whole = Number(v / scale).toLocaleString("en-US");
+  const whole = (v / scale).toLocaleString("en-US");
   return digits ? `${whole}.${(v % scale).toString().padStart(digits, "0")}` : whole;
 }
 
@@ -633,10 +633,15 @@ export function balanceHtml(e: Pick<Engine, "formula" | "lastMicros">, reactants
 
 /** The moments of a trace on both bases, from the Rust: what the GPC figure prints. */
 export function gpcAnswers(e: Pick<Engine, "mwd">, trace: [number, number][], calibration: string) {
-  return {
-    number: e.mwd(gpcText("number", calibration, trace)).json as Json,
-    weight: e.mwd(gpcText("weight", calibration, trace)).json as Json,
+  const measure = (basis: "number" | "weight") => {
+    const j = e.mwd(gpcText(basis, calibration, trace)).json as Json;
+    if (j.ok === false) return j;
+    const exact = (k: string) => typeof j[k]?.lo === "string" && j[k].lo === j[k].hi && /^[1-9]\d*(?:\/[1-9]\d*)?$/.test(j[k].lo);
+    if (j.ok !== true || j.unit !== "g/mol" || j.basis !== basis || !["mn", "mw", "dispersity"].every(exact))
+      throw Error("Expected exact GPC moments on the requested basis in g/mol.");
+    return j;
   };
+  return { number: measure("number"), weight: measure("weight") };
 }
 export function gpcHtml(n: Json, w: Json, basis: "number" | "weight", micros?: number) {
   const j = basis === "number" ? n : w;
@@ -644,7 +649,11 @@ export function gpcHtml(n: Json, w: Json, basis: "number" | "weight", micros?: n
   if (!j.ok) return `${verdictOpen(j)}<span class="cs refused">Refused</span>${time(micros)}</div>${refusalHtml(j)}`;
   const read = (k: string, label: string, unit: string, digits: number) =>
     `<div class="gpc-read" data-m="${k}"><small>${label}</small><b>${decimal(j[k].lo, digits)}<i>${unit}</i></b><code title="The exact value FrankenChemistry computed">= ${escape(j[k].lo)}</code></div>`;
-  return `${verdictOpen(j)}<span class="cs verified">Exact · ${basis} basis</span>${time(micros)}</div><div class="gpc-reads">${read("mn", "Mn", " g/mol", 0)}${read("mw", "Mw", " g/mol", 0)}${read("dispersity", "Đ = Mw/Mn", "", 3)}</div><p class="gpc-other">Read as <b>${basis === "number" ? "weight" : "number"} fractions</b> instead, the same trace gives Mn <b>${decimal(other.mn.lo, 0)}</b> and Mw <b>${decimal(other.mw.lo, 0)}</b> g/mol.</p>`;
+  const opposite = basis === "number" ? "weight" : "number";
+  const comparison = other.ok
+    ? `<p class="gpc-other">Read as <b>${opposite} fractions</b> instead, the same trace gives Mn <b>${decimal(other.mn.lo, 0)}</b> and Mw <b>${decimal(other.mw.lo, 0)}</b> g/mol.</p>`
+    : `<p>The ${opposite} basis was refused.</p>${refusalHtml(other)}`;
+  return `${verdictOpen(j)}<span class="cs verified">Exact · ${basis} basis</span>${time(micros)}</div><div class="gpc-reads">${read("mn", "Mn", " g/mol", 0)}${read("mw", "Mw", " g/mol", 0)}${read("dispersity", "Đ = Mw/Mn", "", 3)}</div>${comparison}`;
 }
 
 /* ---------- The admission gate ---------- */

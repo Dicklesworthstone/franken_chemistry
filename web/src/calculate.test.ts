@@ -273,6 +273,20 @@ test("mwd never consumes the first slice as the calibration standard (fc-bd-001-
   same(cli(["mwd", "-"], malformed), bridge.mwd(malformed), 2);
 }, 60_000);
 
+test("mwd normalizes each declared slice unit without changing the cutoff unit", () => {
+  const file = join(root, "annex/fchem-cli/examples/inputs/standard-kda.gpc");
+  const scaled = "weight g/mol\nPS\n10000 1\n20000 3\n50000 4\n100000 3\n200000 1";
+  const pair = cli(["mwd", file, "--against", "-", "--below-g-mol", "20000"], scaled);
+  expect(pair.status, pair.line).toBe(0);
+  expect(pair.json).toMatchObject({
+    mn: { lo: "2400000/73" }, mw: { lo: "192500/3" },
+    below: { number_fraction: "20/73", mass_fraction: "1/12" },
+    comparison: { number: { order: "equal" }, mass: { order: "equal" } },
+  });
+  same(cli(["mwd", "-"], "number kg/mol\nPS\n0.01 1\n0.2 3"), bridge.mwd("number\nPS\n10 1\n200 3"));
+  expect(cli(["mwd", "-"], "weight kda\nPS\n10 1").json.code).toBe("FCHEM-IO-MWD-INVALID");
+}, 60_000);
+
 test("mwd checks molar mass in g/mol on every slice before returning moments (fc-bd-001-pa2ay)", () => {
   const run = (doc: string) => cli(["mwd", "-"], doc);
   for (const [value, doc] of [
@@ -295,6 +309,31 @@ test("mwd checks molar mass in g/mol on every slice before returning moments (fc
   const malformed = "number\npolystyrene\n0.1 1\nbad\n";
   same(run(malformed), bridge.mwd(malformed), 2);
 });
+
+test("missing inputs and an invalid GPC cutoff take precedence over a piped document", () => {
+  const absent = join(root, "no-such-calculator-document.toml");
+  const heat = ["0.05", "25", "1620", "0.039", "0.03", "12", "50", "1800"];
+  const band = ["100", "110", "0.01", "0.01"];
+  // Invalid UTF-8 makes even a single accidental read observable.
+  const bad = new Uint8Array([0xff]);
+  for (const args of [
+    ["mwd", "-", "--against", absent], ["mwd", absent, "--against", "-"],
+    ["weighed", "-", absent], ["weighed", absent, "-"],
+    ["index-window", "-", ...band, absent], ["index-window", absent, ...band, "-"],
+    ["heat-duty", "-", absent, ...heat], ["heat-duty", absent, "-", ...heat],
+    ["heat-duty", "-", record, ...heat, "--check", absent],
+    ["heat-duty", recipe, "-", ...heat, "--check", absent],
+  ]) {
+    const answer = cli(args, bad);
+    expect(answer.status).toBe(2);
+    expect(answer.json.code).toBe("FCHEM-IO-BRIDGE");
+    expect(answer.json.reason).toContain("Cannot read " + absent);
+  }
+  const cutoff = cli(["mwd", "-", "--below-g-mol", "200 g/mol"], bad);
+  expect(cutoff.status).toBe(2);
+  expect(cutoff.json.code).toBe("FCHEM-IO-MWD-INVALID");
+  expect(cutoff.json.reason).toContain("cutoff");
+}, 120_000);
 
 test("bad batch settings are refused before opening a document or consuming a pipe", () => {
   const missing = join(root, "does-not-exist-batch.toml");

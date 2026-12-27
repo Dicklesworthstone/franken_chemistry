@@ -5,7 +5,7 @@
  */
 import { decodeDocument, fileLimit } from "../batch-input";
 import { cmp, text, type Fraction } from "../batch-math";
-import { compareGpc, cutoffText, inspectGpc, type GpcLead, type GpcOrder, type GpcStep } from "../gpc-input";
+import { compareGpc, cutoffText, gpcInputUnit, inspectGpc, type GpcLead, type GpcOrder, type GpcStep } from "../gpc-input";
 import { escape } from "../html";
 import { loadEngineWithRetry, renderLoadError, type Engine } from "./engine";
 import { $, clamp, fit, loop, range, seg } from "./lib";
@@ -80,6 +80,13 @@ export default async function gpc(root: HTMLElement) {
     state.basis !== "number" ||
     state.calibration !== GPC.calibrations[0]![0];
 
+  // A page can be restored while the first download is still pending.
+  // The static moments belong only to the original controls.
+  window.addEventListener("pageshow", () => {
+    syncFromDom();
+    if (recompute || changedFromInitial()) onControlChange();
+  });
+
   const { engine: e, restoreFocus } = await loadEngineWithRetry({
     onLoading(retrying) {
       loadPhase = "loading";
@@ -91,6 +98,7 @@ export default async function gpc(root: HTMLElement) {
     },
     onError() {
       loadPhase = "error";
+      syncFromDom();
       root.dataset.state = "error";
       root.removeAttribute("data-refused");
       out.removeAttribute("aria-busy");
@@ -107,15 +115,21 @@ export default async function gpc(root: HTMLElement) {
   const sans = getComputedStyle(document.body).fontFamily;
   const mono = getComputedStyle(document.documentElement).getPropertyValue("--mono") || "ui-monospace, monospace";
   let trace = gpcTrace(state);
-  let answers = gpcAnswers(e, trace, state.calibration);
+  let answers: ReturnType<typeof gpcAnswers> | undefined;
 
   function compute() {
     trace = gpcTrace(state);
     const t0 = performance.now();
-    answers = gpcAnswers(e, trace, state.calibration);
-    const micros = Math.round(((performance.now() - t0) * 1000) / 2);
-    out.innerHTML = gpcHtml(answers.number, answers.weight, state.basis, micros);
-    root.toggleAttribute("data-refused", !answers.number.ok);
+    try {
+      answers = gpcAnswers(e, trace, state.calibration);
+      const micros = Math.round(((performance.now() - t0) * 1000) / 2);
+      out.innerHTML = gpcHtml(answers.number, answers.weight, state.basis, micros);
+      root.toggleAttribute("data-refused", !answers[state.basis].ok);
+    } catch {
+      answers = undefined;
+      root.setAttribute("data-refused", "");
+      out.textContent = "The calculator did not return usable molar masses. Try again.";
+    }
     view.poke();
   }
 
@@ -132,7 +146,7 @@ export default async function gpc(root: HTMLElement) {
       const x = (logM: number) => pad.l + ((logM - GPC.lo + 0.05) / (GPC.hi - GPC.lo + 0.1)) * (W - pad.l - pad.r);
       const max = Math.max(...trace.map(([, a]) => a), 1);
       const y = (a: number) => H - pad.b - (a / max) * (H - pad.t - pad.b);
-      const refused = !answers.number.ok;
+      const refused = !answers?.[state.basis].ok;
       const tone = state.basis === "number" ? "#bef264" : "#5cc8ff";
 
       // Decades along the bottom.
@@ -179,7 +193,7 @@ export default async function gpc(root: HTMLElement) {
         ctx.fill();
       }
       ctx.globalAlpha = 1;
-      if (refused) return;
+      if (refused || !answers) return;
 
       // Mn and Mw on both bases: the chosen one solid, the other faint.
       const mark = (j: Record<string, any>, k: "mn" | "mw", strong: boolean, colour: string) => {
@@ -209,8 +223,10 @@ export default async function gpc(root: HTMLElement) {
       const mine = state.basis === "number" ? answers.number : answers.weight;
       const other = state.basis === "number" ? answers.weight : answers.number;
       const otherTone = "#9ba1be";
-      mark(other, "mn", false, otherTone);
-      mark(other, "mw", false, otherTone);
+      if (other.ok) {
+        mark(other, "mn", false, otherTone);
+        mark(other, "mw", false, otherTone);
+      }
       mark(mine, "mn", true, "#ffffff");
       mark(mine, "mw", true, "#ffffff");
     },
@@ -240,7 +256,7 @@ type Cut = {
   below: { number_fraction: string; mass_fraction: string };
 };
 
-function gpcReadout(j: Cut) {
+function gpcReadout(j: Cut, source: string) {
   const bar = (name: string, ratio: string, kind: string) => {
     const [n, d] = exactOf(ratio);
     const scaled = (n * 10000n + d / 2n) / d; // hundredths of one percent
@@ -249,7 +265,7 @@ function gpcReadout(j: Cut) {
     return `<div class="gpc-share" data-share="${kind}"><span>${name}</span>
       <b>${label}%</b><code>${escape(ratio)}</code><span class="gpc-bar" aria-hidden="true"><i style="width:${rounded}%"></i></span></div>`;
   };
-  return `<p class="gpc-calibration">${escape(j.calibration)} · ${j.basis} basis · ${j.slices} ${j.slices === 1 ? "slice" : "slices"}</p>
+  return `<p class="gpc-calibration">${escape(j.calibration)} · ${j.basis} basis · ${j.slices} ${j.slices === 1 ? "slice" : "slices"} · input in ${escape(gpcInputUnit(source))}</p>
     ${bar("Chains", j.below.number_fraction, "chains")}${bar("Mass", j.below.mass_fraction, "mass")}
     <dl class="gpc-moments"><dt>Mn</dt><dd>${escape(j.mn.lo)} g/mol</dd><dt>Mw</dt><dd>${escape(j.mw.lo)} g/mol</dd>
       <dt>Đ</dt><dd>${escape(j.dispersity.lo)}</dd></dl>`;
@@ -312,6 +328,15 @@ function editTraces(root: HTMLElement, e: Engine, plotted: () => string) {
       notice = problem;
       update();
     }
+    // Browser form restoration need not dispatch input. Preserve original
+    // file bytes when the textarea has only normalized line endings.
+    function restored() {
+      if (area.value === raw.replace(/\r\n?/g, "\n")) return false;
+      revision++;
+      raw = area.value;
+      notice = "";
+      return true;
+    }
     area.addEventListener("input", () => change(area.value));
     $(card, "[data-use-plot]").addEventListener("click", () => change(plotted()));
     $(card, "[data-load-trace]").addEventListener("click", () => file.click());
@@ -319,20 +344,24 @@ function editTraces(root: HTMLElement, e: Engine, plotted: () => string) {
       const chosen = file.files?.[0];
       if (!chosen) return;
       file.value = "";
+      restored(); // A new selection takes precedence over an earlier restore.
       const request = ++revision;
       notice = "Reading file…";
       update();
+      let text = "", problem = "";
       try {
         if (chosen.size > fileLimit) throw Error("Input exceeds 256 KiB.");
-        const contents = decodeDocument(new Uint8Array(await chosen.arrayBuffer()));
-        if (request === revision) change(contents);
+        text = decodeDocument(new Uint8Array(await chosen.arrayBuffer()));
       } catch {
-        if (request === revision) change("", "FCHEM-IO-MWD-INVALID · Open nonempty UTF-8 text up to 256 KiB without NUL or field separators.");
+        problem = "FCHEM-IO-MWD-INVALID · Open nonempty UTF-8 text up to 256 KiB without NUL or field separators.";
       }
+      if (request !== revision) return;
+      if (restored()) update();
+      else change(text, problem);
     });
 
     function save(input: boolean) {
-      update();
+      refresh();
       if (!result || card.hidden) return;
       download("trace-" + side + (input ? ".gpc" : ".json"), input ? raw : result + "\n", input);
     }
@@ -345,10 +374,8 @@ function editTraces(root: HTMLElement, e: Engine, plotted: () => string) {
       card.hidden = side === "B" && !pair.checked;
       if (card.hidden) return;
       out.classList.add("gpc-problem");
+      restored();
       if (notice) { out.textContent = notice; return; }
-      // A textarea normalizes line endings. Keep the original file bytes
-      // for the calculation and download until an actual edit.
-      if (area.value !== raw.replace(/\r\n?/g, "\n")) raw = area.value;
       try {
         const trace = inspectGpc(e, raw, cutoff.value);
         const answer = trace.answer;
@@ -358,7 +385,7 @@ function editTraces(root: HTMLElement, e: Engine, plotted: () => string) {
           return;
         }
         const j = answer.json as Cut;
-        out.innerHTML = gpcReadout(j);
+        out.innerHTML = gpcReadout(j, raw);
         out.classList.remove("gpc-problem");
         result = answer.line;
         links.hidden = false;
@@ -367,7 +394,7 @@ function editTraces(root: HTMLElement, e: Engine, plotted: () => string) {
         out.textContent = "FCHEM-IO-BRIDGE · Could not read the trace result. Check the input and reload the calculator.";
       }
     }
-    return { render, reset: () => change(area.defaultValue) };
+    return { render, restored, reset: () => change(area.defaultValue) };
   }
   const a = editor("A"), b = editor("B");
   const sweep = $(panel, "[data-sweep]");
@@ -401,25 +428,44 @@ function editTraces(root: HTMLElement, e: Engine, plotted: () => string) {
         <td>${difference(step.number)}</td><td>${difference(step.mass)}</td></tr>`;
     }).join("");
   }
-  prev.addEventListener("click", () => { page--; showPage(); });
-  next.addEventListener("click", () => { page++; showPage(); });
+  function turnPage(direction: -1 | 1) {
+    const button = direction > 0 ? next : prev;
+    const focused = document.activeElement === button;
+    page += direction;
+    showPage();
+    // At either end the button just used becomes disabled and loses focus.
+    if (focused && button.disabled) (direction > 0 ? prev : next).focus({ preventScroll: true });
+  }
+  prev.addEventListener("click", () => turnPage(-1));
+  next.addEventListener("click", () => turnPage(1));
   sweep.addEventListener("click", ev => {
     const button = ev.target instanceof Element && ev.target.closest<HTMLButtonElement>("button[data-cut]");
     if (!button || !button.dataset.cut) return;
     const label = button.getAttribute("aria-label");
     cutoff.value = button.dataset.cut;
     update();
-    // The cutoff may have opened a different page. Restore keyboard focus.
+    // The row may have moved to a different page, or a refused cutoff
+    // may have removed the whole sweep. Keep the next edit within reach.
     for (const el of sweep.querySelectorAll<HTMLButtonElement>("button[data-cut]")) {
-      if (el.getAttribute("aria-label") === label) el.focus({ preventScroll: true });
+      if (el.getAttribute("aria-label") === label) {
+        el.focus({ preventScroll: true });
+        return;
+      }
     }
+    cutoff.focus();
   });
   $(sweep, "[data-save-pair]").addEventListener("click", () => {
-    const json = update();
-    if (json) download("traces-A-B.json", json + "\n");
+    refresh();
+    if (pairResult) download("traces-A-B.json", pairResult + "\n");
   });
 
+  let renderedCutoff: string | undefined;
+  let renderedPair = pair.checked;
+  let pairResult: string | undefined;
   function update() {
+    pairResult = undefined;
+    renderedCutoff = cutoff.value;
+    renderedPair = pair.checked;
     const first = a.render(), second = b.render();
     message.hidden = true;
     message.textContent = "";
@@ -450,7 +496,7 @@ function editTraces(root: HTMLElement, e: Engine, plotted: () => string) {
       page = Math.max(0, Math.floor(selected / size));
       showPage();
       sweep.hidden = false;
-      return answer.line;
+      pairResult = answer.line;
     } catch {
       message.textContent = "FCHEM-IO-BRIDGE · Cannot compare these records. Check both traces and reload.";
     }
@@ -463,6 +509,14 @@ function editTraces(root: HTMLElement, e: Engine, plotted: () => string) {
   cutoff.addEventListener("input", update);
   pair.addEventListener("change", update);
   panel.addEventListener("toggle", update);
-  window.addEventListener("pageshow", update);
+  // Saving or restoring unchanged values must leave the current page and
+  // focus intact. Check both textareas even when the first one has changed.
+  function refresh() {
+    const first = a.restored(), second = b.restored();
+    if (first || second || renderedCutoff !== cutoff.value || renderedPair !== pair.checked) update();
+  }
+  window.addEventListener("pageshow", () => {
+    if (panel.open) refresh();
+  });
   panel.hidden = false;
 }

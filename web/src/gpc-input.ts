@@ -4,8 +4,8 @@ import { cmp, minus, over, plus, reduced, text, times, type Fraction } from "./b
 import type { Answer, Engine } from "./figures/engine";
 import { exactOf } from "./figures/shared";
 
-function invalid(reason: string, next: string): Answer {
-  const json = { schema: "fchem.refusal.v1", ok: false, code: "FCHEM-IO-MWD-INVALID", reason, next_actions: [next] };
+function invalid(reason: string, next: string, code = "FCHEM-IO-MWD-INVALID"): Answer {
+  const json = { schema: "fchem.refusal.v1", ok: false, code, reason, next_actions: [next] };
   return { status: 2, line: JSON.stringify(json), json };
 }
 
@@ -38,6 +38,11 @@ function parseCutoff(word: string): bigint | null {
   return value < 10n * scale ? null : value;
 }
 
+export function gpcCutoff(word: string): bigint | Answer {
+  return parseCutoff(word) ?? invalid("Enter a cutoff of at least 10 g/mol as a decimal with up to 12 places.",
+    "Enter cutoffs in g/mol even for a trace in kDa. For 2 kDa use 2000.");
+}
+
 function mn(answer: Answer): Fraction {
   const q = answer.json.mn as { lo: string; hi: string };
   if (answer.json.unit !== "g/mol" || q.lo !== q.hi || typeof q.lo !== "string")
@@ -45,6 +50,43 @@ function mn(answer: Answer): Fraction {
   const mass = exactOf(q.lo);
   if (mass[0] <= 0n) throw Error("Expected a positive Mn.");
   return mass;
+}
+
+// The pinned bridge takes g/mol. Change only declared slice masses before
+// it validates the trace. The original text remains available for export.
+function header(source: string) {
+  return source.split("\n", 1)[0]!.match(/\P{White_Space}+/gu) ?? [];
+}
+
+/** Shown beside a successful result, including when the legacy unit was implicit. */
+export function gpcInputUnit(source: string) {
+  return header(source)[1] ?? "g/mol (default)";
+}
+
+function inGrams(source: string): string | Answer {
+  const [basis, unit, extra] = header(source);
+  if (unit === undefined) return source;
+  if ((basis !== "number" && basis !== "weight") || extra !== undefined ||
+      (unit !== "g/mol" && unit !== "kg/mol" && unit !== "kDa"))
+    return invalid("Unrecognized GPC header.", "Use number or weight followed by one slice unit (g/mol, kDa or kg/mol).");
+  const lines = source.split("\n");
+  lines[0] = basis;
+  if (unit !== "g/mol") {
+    for (let i = 2; i < lines.length; i++) {
+      const fields = lines[i]!.match(/\P{White_Space}+/gu);
+      if (!fields) continue;
+      const [mass, amount] = fields;
+      if (fields.length !== 2 || !mass || !amount || mass.length > 256 || !/^\d+(?:\.\d{0,12})?$/.test(mass))
+        return invalid("Expected one molar mass and amount on line " + (i + 1) + ".",
+          "Use ordinary decimals with at most 12 places. Put the slice unit on line 1 only.");
+      const grams = scaled(mass) * 1000n;
+      if (grams > maxI128 && reduced([grams, scale])[0] > maxI128)
+        return invalid(`The converted mass on line ${i + 1} exceeds the exact arithmetic limit.`,
+          "Check the declared unit and slice mass.", "FCHEM-NUM-OVERFLOW");
+      lines[i] = decimalAt(grams) + " " + amount;
+    }
+  }
+  return lines.join("\n");
 }
 
 type Slice = { mass: bigint; amount: bigint };
@@ -56,23 +98,28 @@ function read(engine: Pick<Engine, "mwd">, source: string, cutoff?: string, poin
   } catch {
     return invalid("Expected nonempty UTF-8 text up to 256 KiB.", "Use plain text without NUL or field separators.");
   }
-  const answer = engine.mwd(source);
-  // The pinned engine owns calibration, molar-mass units and slice validity.
+  const grams = inGrams(source);
+  if (typeof grams !== "string") return grams;
+  const answer = engine.mwd(grams);
+  // Keep the bridge's decision and normalized mass. Its unit guess is for raw g/mol input only.
+  if (answer.status !== 0 && answer.json.code === "FCHEM-IO-MWD-INVALID") {
+    const guess = " (likely kDa entered for g/mol)";
+    const { reason } = answer.json;
+    const unit = header(source)[1];
+    if ((unit === "kDa" || unit === "kg/mol") && typeof reason === "string" && reason.endsWith(guess))
+      return invalid(reason.slice(0, -guess.length),
+        "Check the source trace. The declared slice unit has already been converted to g/mol.");
+  }
+  // The pinned engine checks calibration, the mass floor and slice validity.
   // Read the rows again only when a cutoff or a comparison needs them.
   if (answer.status !== 0 || (!points && cutoff === undefined)) return answer;
   const { calibration, basis } = answer.json;
   if (typeof calibration !== "string" || !calibration || (basis !== "weight" && basis !== "number"))
     throw Error("The GPC response omitted its calibration or basis.");
 
-  let threshold: bigint | undefined;
-  if (cutoff !== undefined) {
-    const parsed = parseCutoff(cutoff);
-    if (parsed === null)
-      return invalid("Enter a cutoff of at least 10 g/mol as a decimal with up to 12 places.",
-        "Use g/mol throughout. Enter 2 kDa as 2000.");
-    threshold = parsed;
-  }
-  const lines = source.split(/\r?\n/);
+  const threshold = cutoff === undefined ? undefined : gpcCutoff(cutoff);
+  if (typeof threshold === "object") return threshold;
+  const lines = grams.split(/\r?\n/);
   let slices = 0, end = 2;
   let total = 0n, lower = 0n;
   for (let i = 2; i < lines.length; i++) {
@@ -115,7 +162,9 @@ function read(engine: Pick<Engine, "mwd">, source: string, cutoff?: string, poin
 /** Keep the engine-checked slices for the comparison. The Answer stays usable on its own. */
 export function inspectGpc(engine: Pick<Engine, "mwd">, source: string, cutoff?: string) {
   const points: Slice[] = [];
-  return { answer: read(engine, source, cutoff, points), points };
+  const answer = read(engine, source, cutoff, points);
+  // A cutoff can fail after all the rows were collected. Only publish points for a usable trace.
+  return { answer, points: answer.status === 0 ? points : [] };
 }
 
 type Trace = ReturnType<typeof inspectGpc>;
