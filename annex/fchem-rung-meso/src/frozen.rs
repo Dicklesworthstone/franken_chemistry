@@ -31,7 +31,11 @@ impl Frozen {
         self.refuse(format!("{key:?} is missing or has another type"))
     }
 
-    pub(crate) fn check(&self, text: &str) -> Result<()> {
+    /// Require an exact byte match before decoding a frozen study asset.
+    ///
+    /// # Errors
+    /// Returns a source refusal when its BLAKE3 digest differs.
+    pub fn check(&self, text: &str) -> Result<()> {
         let digest = document_hash(text).to_hex();
         if digest == self.blake3 {
             Ok(())

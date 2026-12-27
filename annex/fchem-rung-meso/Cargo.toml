@@ -13,6 +13,7 @@ fchem-formulation.workspace = true
 fchem-molgraph.workspace = true
 fchem-polymer.workspace = true
 fchem-rung-network = { path = "../fchem-rung-network" }
+fs-math.workspace = true
 
 [lints]
 workspace = true

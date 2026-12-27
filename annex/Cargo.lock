@@ -601,6 +601,7 @@ dependencies = [
  "fchem-molgraph",
  "fchem-polymer",
  "fchem-rung-network",
+ "fs-math",
 ]
 
 [[package]]
