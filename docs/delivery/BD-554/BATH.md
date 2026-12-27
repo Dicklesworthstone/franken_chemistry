@@ -1691,6 +1691,7 @@ and two-bath heat calculations, omit `molar_mass_g_mol` to
 | Question | Operations accepting structures |
 | --- | --- |
 | Vapor, heat and liquid separation | `binary_vapor`, `liquid_properties`, `liquid_cloud`, `liquid_flash`, `liquid_tie_line` |
+| [Layer composition and feed balance](#did-the-two-layers-come-from-the-same-charge) | `liquid_layer_test` |
 | Solubility and saturation | `solute_solubility`, `solute_saturation`, `solute_order`, `solute_bath` |
 | Transfer without crystals | `solute_transfer` accepts one or two `group_models` with `parameters` alone. |
 | Last crystal and eutectic | [`group_phase_curve`](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#calculator) |
@@ -1698,6 +1699,8 @@ and two-bath heat calculations, omit `molar_mass_g_mol` to
 | [Solid amount and assay](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#how-much-solid-remains-in-the-bath) | `phase_partition`, `phase_contrast`, `phase_readout`, `phase_assay` |
 | [Inventory with uncertain pure phases](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#inventory-with-uncertain-pure-phases) | `phase_inventory` |
 | [Heat between two baths](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#heat-between-two-baths) | `phase_heat` |
+| [Two independent weighings](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#two-independent-weighings) | `phase_inventory` or `phase_heat` with `grams` |
+| [Two liquids and competing crystals](../../lab-notebook/thermal-memory/extension/ACTIVITY.md#what-if-the-liquid-separates) | `phase_inventory` or `phase_heat` with `allow_liquid_split` |
 
 For the [naphthalene comparison](../../rigor/NAPHTHALENE_TRANSFER.md), three entries suffice
 when the labels in the request are `S`, `E` and `H`.
@@ -1867,6 +1870,75 @@ lower estimate of the gap for C in J/mol.
   "parameters":{"subgroups":{"CH2":["1",1,1],"OH":["5",1,1]},
                 "interaction_K":{"1":{"5":235},"5":{"1":235}}}}}
 ```
+
+#### Did the two layers come from the same charge?
+
+Give `liquid_layer_test` an **independent** overall analysis. Keep the
+reported layers separate from that input. This synthetic example uses
+[structure inspection](#start-from-structures) for counts and molar masses.
+The interaction parameters, layer ranges and weighed amounts are invented.
+
+```sh
+F="${CARGO_TARGET_DIR:-annex/target}/release/fchem"
+python3 -IB docs/delivery/BD-554/thermal.py --fchem "$F" - <<'JSON'
+{"operation":"liquid_layer_test","inputs":{
+  "T_K":300,"pressure_Pa":101325,"balance_species":"C",
+  "layers":[{"A":[0.019,0.021],"B":[0.14,0.17]},
+            {"A":[0.019,0.021],"B":[0.825,0.847]}],
+  "grams":{"A":0.9214,"B":17.436,"C":21.7872},
+  "structures":{"A":"CCO","B":"CCCC","C":"CO"},
+  "parameters":{
+    "subgroups":{"CH3":["1",0.5,0.5],"CH2":["1",0.5,0.5],
+                 "OH":["5",1,1],"CH3OH":["6",2,2]},
+    "interaction_K":{"1":{"5":235,"6":235},"5":{"1":235,"6":0},"6":{"1":235,"5":0}}}}}
+JSON
+```
+
+Material balance alone permits **76.64–80.80%** of the liquid moles in the
+first layer, rounded for display. The full result is `unresolved`. This
+means the checks have not excluded every candidate. They do not prove
+coexistence, stability or the presence of these particular layers.
+
+For a contrasting case, replace the `grams` line with the following fields.
+
+```text
+"mole_fractions":{"A":0.02,"B":0.50,"C":0.48},
+"first_layer_mole_share":0.5,
+```
+
+Now the result is `excluded` with `exclusion` set to `joint`. Half of each
+layer can match this feed, and the reported ranges can accommodate a pair
+in chemical equilibrium. No pair in the ranges meets both requirements at
+once. Without the measured share the conflict disappears. Changing the
+feed to 0.02, 0.49, 0.49 also removes it.
+
+* Supply all three `mole_fractions`, or `grams` and `molar_mass_g_mol` for all
+  three species. With structures the executable can supply the masses. Each
+  input accepts a value or two ordered bounds. A point mole feed must sum
+  to one within 10⁻¹² and is normalized. Ranges must admit a common unit sum.
+* The optional `first_layer_mole_share` applies to the **first listed layer**.
+  It is a mole share of liquid, independent of density or sampling order.
+  With no feed the original test checks chemical potentials alone.
+* `material_balance.first_layer_mole_share_interval` reports the lever-rule
+  range, including limiting amounts. A null range means the material balance
+  failed. `minimum_feed_shift_interval` bounds the smallest change needed
+  to reconcile the feed with the layers alone, measured by the largest
+  absolute change to any of the three mole fractions. It precedes the
+  10⁻¹² numerical allowance. The layer share and discrepancy are independent
+  of the chemical potential calculation.
+* `exclusion` distinguishes `material_balance`, `chemical_potentials`,
+  `both` and `joint`. For the joint check, each subdivision keeps the
+  original layer order and the same feed. A null reason indicates that
+  the test is inconclusive.
+
+The weighted calculation normalizes each corner of the three mole ranges
+and uses their convex hull. This preserves the shared denominator. For
+example, 1–2 mol of each ingredient gives individual mole fraction ranges
+of 0.2–0.5. Yet (0.5, 0.3, 0.2) requires an A/C ratio of 2.5 where only 2
+is possible. Moving 1/30 from A to C reaches the nearest feasible feed.
+
+Run `python3 -IB docs/delivery/BD-554/test_layer_balance.py` to reproduce
+the balance and joint exclusion checks.
 
 ### Try a surface split
 

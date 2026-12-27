@@ -133,6 +133,12 @@ def _species(op, args):
             rows = args.get("observations")
             check(isinstance(rows, list) and 2 <= len(rows) <= 256, "expected solvent observations", FIX)
         names = [args.get("solute")]
+    elif op == "liquid_layer_test":
+        layers = args.get("layers")
+        check(isinstance(layers, list) and len(layers) == 2
+              and all(isinstance(layer, dict) and len(layer) == 2 for layer in layers)
+              and layers[0].keys() == layers[1].keys(), "expected the same two ternary layer coordinates", FIX)
+        names, rows = [*layers[0], args.get("balance_species")], []
     elif op == "liquid_flash":
         feed = args.get("mole_fractions")
         check(isinstance(feed, dict) and 2 <= len(feed) <= 3, "expected liquid mole fractions", FIX)
@@ -142,7 +148,7 @@ def _species(op, args):
         check(isinstance(names, list) and len(names) == 3, "expected three liquid components", FIX)
     else:
         check(op in ("liquid_properties", "binary_vapor", "liquid_cloud", "group_phase_curve",
-                     "phase_partition", "phase_inventory", "phase_heat", "phase_contrast",
+                     "phase_partition", "phase_inventory", "phase_heat", "phase_contact", "phase_contrast",
                      "phase_readout", "phase_assay", "liquid_stability",
                      "solute_solubility", "solute_saturation"), "unsupported structure calculation", FIX)
         names, rows = args.get("pair"), []
@@ -208,8 +214,9 @@ def from_graphs(request, binary, solve):
         program = Path(binary).resolve(strict=True)
     except (OSError, RuntimeError, ValueError) as exc:
         raise DomainError("could not locate fchem", REPLAY) from exc
-    weighted = op in ("phase_partition", "phase_inventory", "phase_heat",
+    weighted = op in ("phase_partition", "phase_inventory", "phase_heat", "phase_contact",
                       "phase_contrast", "phase_readout", "phase_assay")
+    weighted = weighted or (op == "liquid_layer_test" and "grams" in args)
     use_masses = weighted and "molar_mass_g_mol" not in args
     if use_masses:
         args["molar_mass_g_mol"] = {}

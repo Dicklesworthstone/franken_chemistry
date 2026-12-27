@@ -322,6 +322,64 @@ def native_cases(binary):
                     self.assertTrue(lo < .1108925194 < hi)
                     self.assertLess(hi-lo, .001)
 
+        def test_supported_liquid_layers_and_competing_crystal_from_graphs(self):
+            from test_phase_layers import tie
+            from thermal_estimates import R
+            term = [235, 0, 0]
+            p = dict(model="dortmund", subgroups={"CH3": ["1", .5, .5], "CH2": ["1", .5, .5],
+                                                   "CH3OH": ["6", 2, 2]},
+                     interaction_K={"1": {"6": term}, "6": {"1": term}})
+            counts = {"B": {"CH3": 2, "CH2": 2}, "C": {"CH3OH": 1}}
+            data = dict(pair=["B", "C"], structures={"B": "CCCC", "C": "CO"}, parameters=p,
+                        molar_mass_g_mol={"B": 100, "C": 200}, mass_fraction_first=1/3,
+                        phases={"B": pure(), "C": pure()}, allow_liquid_split=True)
+            warm = self.run_case("phase_heat", dict(data, initial_K=210, final_K=300), counts)
+            self.assertEqual(len(warm["group"]["final_liquid"]["layers"]), 2)
+            self.assertAlmostEqual(warm["group"]["heat_J_g"][0], 84.148728375, places=8)
+            measured = dict(data, initial_K=210, final_K=300, grams={"B": [29.05, 29.07], "C": 16.021})
+            measured.pop("molar_mass_g_mol")
+            measured.pop("mass_fraction_first")
+            actual = self.cli(dict(operation="phase_heat", inputs=measured))
+            proof = actual.pop("structure_basis")
+            masses = {k: groups._mass_range(v) for k, v in proof["molecules"].items()}
+            manual = dict(measured, counts=counts, molar_mass_g_mol=masses)
+            manual.pop("structures")
+            self.assertEqual(actual, thermal.estimate(dict(operation="phase_heat", inputs=manual)))
+            for layer in actual["group"]["final_liquid"]["layers"]:
+                lo, hi = layer["liquid_mol"]
+                self.assertTrue(.499 < lo < .5 < hi < .501)
+            self.assertEqual(actual["final"]["group"]["liquid_g"], actual["batch_g"])
+            _, common = tie(300)
+            for shift in (0, 50):
+                data["phases"]["B"] = pure(4000-200*R*common+shift)
+                result = self.run_case("phase_inventory", dict(data, temperature_K=300), counts)
+                self.assertEqual(result["group"]["miscibility_gap"]["split_possible"], shift == 0)
+                self.assertEqual(result["group"]["liquid_mass_fraction_interval"][1] == 1, shift == 0)
+
+        def test_ternary_layer_test_uses_the_independently_weighed_graph_feed(self):
+            counts = {"A": {"CH3": 1, "CH2": 1, "OH": 1}, "B": {"CH3": 2, "CH2": 2}, "C": {"CH3OH": 1}}
+            params = dict(subgroups={"CH3": ["1", .5, .5], "CH2": ["1", .5, .5],
+                                     "OH": ["5", 1, 1], "CH3OH": ["6", 2, 2]},
+                          interaction_K={"1": {"5": 235, "6": 235}, "5": {"1": 235, "6": 0},
+                                         "6": {"1": 235, "5": 0}})
+            data = dict(pressure_Pa=101325, T_K=300, balance_species="C", parameters=params,
+                        structures={"A": "CCO", "B": "CCCC", "C": "CO"},
+                        layers=[dict(A=[.019, .021], B=[.14, .17]), dict(A=[.019, .021], B=[.825, .847])])
+            combined = dict(data, mole_fractions={"A": .02, "B": .5, "C": .48}, first_layer_mole_share=.5)
+            self.assertEqual(self.run_case("liquid_layer_test", combined, counts)["exclusion"], "joint")
+            data["grams"] = {"A": .9214, "B": 17.436, "C": 21.7872}
+            result = self.cli(dict(operation="liquid_layer_test", inputs=data))
+            proof = result.pop("structure_basis")
+            self.assertEqual(proof["mass_source"], "structure_inspect")
+            self.assertEqual(result["status"], "unresolved")
+            masses = {k: groups._mass_range(v) for k, v in proof["molecules"].items()}
+            self.assertTrue(all(a < b for a, b in masses.values()))
+            manual = dict(data, counts=counts, molar_mass_g_mol=masses)
+            manual.pop("structures")
+            self.assertEqual(result, thermal.estimate(dict(operation="liquid_layer_test", inputs=manual)))
+            data["layers"][1]["D"] = data["layers"][1].pop("B")
+            self.assertIn("refusal", self.cli(dict(operation="liquid_layer_test", inputs=data), 2))
+
         def test_whole_composition_interval_from_the_graph(self):
             counts = {"B": {"CH3": 2, "CH2": 2}, "C": {"CH3OH": 1}}
             term = [55, .06, .00012]

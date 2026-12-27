@@ -436,6 +436,116 @@ power or bulk convergence.
 
 Reproduce the energy balances with `python3 -IB docs/delivery/BD-554/test_phase_heat.py`.
 
+#### Two independent weighings
+
+When each ingredient has a scale reading, supply `grams` for the two
+ingredients. The same amounts determine the batch mass, liquid fraction
+and heat. This synthetic example melts two crystals with a heat of
+12 kJ/mol each in the ideal model.
+
+```sh
+python3 -IB docs/delivery/BD-554/thermal.py - <<'JSON'
+{"operation":"phase_heat","inputs":{
+  "pair":["A","B"],"initial_K":230,"final_K":315,
+  "grams":{"A":[40,60],"B":[80,120]},"molar_mass_g_mol":{"A":100,"B":200},
+  "phases":{
+    "A":{"pressure_Pa":100000,"grid_K":[200,400],
+         "liquid":{"g_ref_J_mol":[4000,4000],"h_J_mol":[[12000,12000],[12000,12000]]},
+         "crystals":{"alpha":{"g_ref_J_mol":[0,0],"h_J_mol":[[0,0],[0,0]]}}},
+    "B":{"pressure_Pa":100000,"grid_K":[200,400],
+         "liquid":{"g_ref_J_mol":[4000,4000],"h_J_mol":[[12000,12000],[12000,12000]]},
+         "crystals":{"alpha":{"g_ref_J_mol":[0,0],"h_J_mol":[[0,0],[0,0]]}}}}}}
+JSON
+```
+
+The final liquid contains **0.8–1.2 mol**. The heat into the charge is
+**9.60–14.40 kJ**. The total mass ranges from 120 to 180 g and the heat
+per gram from 75 to about 85.71 J/g. Multiplying the high ends gives
+15.43 kJ, but a 180 g batch requires 60 g of A and 120 g of B. The
+highest heat per gram requires only 80 g of B.
+
+* Each amount can be a positive gram reading or a pair of positive
+  ordered limits. The upper batch limit is 10¹² g. Leave out `batch_g`,
+  `mass_fraction_first` and `mass_fraction_error`. The same `grams`
+  work with `phase_inventory` at one `temperature_K`.
+* For either model, `liquid_g` and `liquid_mol` cover all liquids.
+  `dissolved_g`, `solid_g`, `dissolved_mol` and `solid_mol` give
+  separate ranges by ingredient. A saturation limit on one ingredient
+  depends on how much of its partner is available. A eutectic can
+  leave the entire charge solid. The two mass ranges can admit a
+  completely liquid state even when each extreme ratio leaves a solid.
+* `heat_J` includes `pure_phase_change_J` and `mixing_change_J`.
+  Each ingredient keeps the same total moles in both baths. The
+  calculation checks the endpoints and every amount where a different
+  limit on dissolved or solid moles becomes active. These are outer
+  estimates. Extremes for different quantities may occur separately.
+
+The [structure reader](../../../delivery/BD-554/BATH.md#start-from-structures)
+can supply the molar mass ranges from `structures` when using a group model.
+For example, in the two-liquid calculation below, replace the line containing
+`molar_mass_g_mol` and `mass_fraction_first` with the following line.
+
+```text
+  "grams":{"B":[29.05,29.07],"C":16.021},
+```
+
+Each liquid then contains about 0.5 mol in this synthetic example. Check
+`group.final_liquid.layers` for the individual `liquid_mol` ranges.
+
+Reproduce the balances with `python3 -IB docs/delivery/BD-554/test_phase_weighings.py`.
+
+#### What if the liquid separates?
+
+Set `"allow_liquid_split":true` with a group model in `phase_inventory` or
+`phase_heat` to allow one binary miscibility gap. Without the flag both
+operations require a single convex liquid. This example uses the two graphs
+only for their group counts. All masses, group sizes, interactions and phase
+energies are **invented** to show the effect of separation.
+
+```sh
+F="${CARGO_TARGET_DIR:-annex/target}/release/fchem"
+python3 -IB docs/delivery/BD-554/thermal.py --fchem "$F" - <<'JSON'
+{"operation":"phase_heat","inputs":{
+  "pair":["B","C"],"structures":{"B":"CCCC","C":"CO"},
+  "molar_mass_g_mol":{"B":100,"C":200},"mass_fraction_first":0.3333333333333333,
+  "initial_K":210,"final_K":300,"allow_liquid_split":true,
+  "phases":{
+    "B":{"pressure_Pa":100000,"grid_K":[200,400],
+         "liquid":{"g_ref_J_mol":[4000,4000],"h_J_mol":[[12000,12000],[12000,12000]]},
+         "crystals":{"alpha":{"g_ref_J_mol":[0,0],"h_J_mol":[[0,0],[0,0]]}}},
+    "C":{"pressure_Pa":100000,"grid_K":[200,400],
+         "liquid":{"g_ref_J_mol":[4000,4000],"h_J_mol":[[12000,12000],[12000,12000]]},
+         "crystals":{"alpha":{"g_ref_J_mol":[0,0],"h_J_mol":[[0,0],[0,0]]}}}},
+  "parameters":{"model":"dortmund",
+    "subgroups":{"CH3":["1",0.5,0.5],"CH2":["1",0.5,0.5],"CH3OH":["6",2,2]},
+    "interaction_K":{"1":{"6":[235,0,0]},"6":{"1":[235,0,0]}}}}}
+JSON
+```
+
+At 210 K both components are crystalline. At 300 K the charge is fully liquid.
+Its pooled mole fraction of B is 0.5. The two layers contain equal numbers of
+molecules, but one has **13.61% B** by mole and the other **86.39% B**. The
+heat estimate is **84.15 J/g**, including 4.15 J/g from mixing in those layers.
+Replacing them with one liquid at the pooled composition changes the energy.
+
+Look under `final.group.miscibility_gap` for both contact compositions, common
+log activities, and the possible layers ordered by increasing first-component
+mole fraction. Each `mole_share_interval` uses total **liquid** moles. The
+layer enthalpies appear under `group.final_liquid.layers`. For standalone
+Python, replace `structures` with `"counts":{"B":{"CH3":2,"CH2":2},"C":{"CH3OH":1}}`
+and omit `--fchem "$F"`.
+
+The [liquid flash](../../../delivery/BD-554/BATH.md#a-liquid-feed-or-one-layer-coordinate)
+proposes a common tangent and checks it across the binary. The inventory
+calculation brackets its slope and checks both outer branches for convexity.
+A crystal can displace one or both liquids. If the saturation chemical potential
+coincides with that of both layers, a range of phase amounts can satisfy the
+balances. A gap in the liquid model alone does not imply two layers in the
+actual charge. The calculation refuses unresolved contacts or additional
+nonconvex regions. It cannot identify which layer floats.
+
+Reproduce these checks with `python3 -IB docs/delivery/BD-554/test_phase_layers.py`.
+
 ## What does the butanoic acid contradiction require?
 
 The [earlier test](LATTICES.md#removing-the-pure-inputs) compares two points at 84.5 kPa in
