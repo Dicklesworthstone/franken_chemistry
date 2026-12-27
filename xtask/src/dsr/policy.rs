@@ -178,6 +178,8 @@ impl QualificationPolicy {
                         | "src"
                         | "registries"
                         | "data"
+                        | "formal"
+                        | "web"
                         | ".github"
                         | ".git"
                         | ".deps"
@@ -191,11 +193,15 @@ impl QualificationPolicy {
             );
             let too_broad_root = segments.len() < 2
                 && matches!(segments.first().copied(), Some("docs" | "ledger"));
-            if p.is_empty()
+            if prefix != p
+                || p.is_empty()
                 || !p.ends_with('/')
                 || p.starts_with('/')
+                || p.contains('\\')
                 || p.contains("..")
-                || segments.iter().any(|s| s.is_empty())
+                || segments
+                    .iter()
+                    .any(|s| s.is_empty() || *s == "." || *s == "..")
                 || forbidden_root
                 || too_broad_root
             {
@@ -275,9 +281,13 @@ impl QualificationPolicy {
                     format!("canonicalize policy `{}`: {e}", policy_path.display()),
                 )
             })?;
-            if let Ok(canon_c) = std::fs::canonicalize(cand)
-                && canon_p.starts_with(&canon_c)
-            {
+            let canon_c = std::fs::canonicalize(cand).map_err(|e| {
+                DsrError::new(
+                    "dsr/policy-io",
+                    format!("canonicalize candidate root `{}`: {e}", cand.display()),
+                )
+            })?;
+            if canon_p.starts_with(&canon_c) {
                 return Err(DsrError::new(
                     "dsr/policy-inside-candidate-tree",
                     format!(
@@ -353,12 +363,32 @@ impl QualificationPolicy {
         })
     }
 
-    /// True iff `rel_path` falls under one of this policy's declared receipt-only prefixes.
+    /// True iff `rel_path` is a normalized relative path falling under one of this policy's
+    /// declared receipt-only prefixes. Traversal, leading separators, backslashes, or non-normal
+    /// components always return `false` (fail-closed).
     #[must_use]
     pub fn is_receipt_only_path(&self, rel_path: &str) -> bool {
-        self.receipt_only_prefixes
-            .iter()
-            .any(|pref| rel_path.starts_with(pref.as_str()))
+        if rel_path.is_empty()
+            || rel_path.starts_with('/')
+            || rel_path.contains('\\')
+            || rel_path
+                .split('/')
+                .any(|seg| seg.is_empty() || seg == "." || seg == "..")
+        {
+            return false;
+        }
+        let mut saw_normal = false;
+        for comp in Path::new(rel_path).components() {
+            match comp {
+                std::path::Component::Normal(_) => saw_normal = true,
+                _ => return false,
+            }
+        }
+        saw_normal
+            && self
+                .receipt_only_prefixes
+                .iter()
+                .any(|pref| rel_path.starts_with(pref.as_str()))
     }
 }
 
@@ -369,16 +399,23 @@ pub fn verify_policy_upgrade(
     new_root: &QualificationPolicy,
     strong_att: Option<&StrongPrincipalAttestation>,
 ) -> Result<(), DsrError> {
-    old_root.validate(None)?;
+    old_root.validate(strong_att)?;
     new_root.validate(strong_att)?;
-    if new_root.policy_version != old_root.policy_version + 1 {
+    let Some(expected_version) = old_root.policy_version.checked_add(1) else {
+        return Err(DsrError::new(
+            "dsr/upgrade-version-invalid",
+            format!(
+                "upgrade cannot increment policy_version from {} without overflow",
+                old_root.policy_version
+            ),
+        ));
+    };
+    if new_root.policy_version != expected_version {
         return Err(DsrError::new(
             "dsr/upgrade-version-invalid",
             format!(
                 "upgrade must increment policy_version from {} to {}, got {}",
-                old_root.policy_version,
-                old_root.policy_version + 1,
-                new_root.policy_version
+                old_root.policy_version, expected_version, new_root.policy_version
             ),
         ));
     }

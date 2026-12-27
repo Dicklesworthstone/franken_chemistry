@@ -2595,3 +2595,106 @@ fn bd_603_12_an_interrupted_promotion_is_whole_or_repairable() {
     repair(&direct);
     print_line("BD-603.12", "g-sub-103/interrupted", started, &direct);
 }
+
+#[test]
+fn dsr_policy_fail_closed_outside_tree_traversal_prefixes_and_strong_upgrade() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let scratch = Scratch::new("policy_fail_closed");
+    let policy = QualificationPolicy::default_cooperative("installed-authority-v1");
+
+    // (1) load_outside_tree must fail closed when candidate_root cannot be canonicalized.
+    let pol_path = scratch.path().join("policy.toml");
+    std::fs::write(&pol_path, policy.to_canonical_toml()).unwrap();
+    let missing_root = scratch.path().join("does-not-exist-candidate-root");
+    assert_eq!(
+        QualificationPolicy::load_outside_tree(&pol_path, Some(&missing_root))
+            .expect_err("nonexistent candidate_root must fail closed")
+            .rule,
+        "dsr/policy-io"
+    );
+
+    // (2) is_receipt_only_path must reject traversal, dot segments, leading slashes, and backslashes.
+    assert!(policy.is_receipt_only_path("docs/delivery/dsr/run1/receipt.json"));
+    for unsafe_path in [
+        "docs/delivery/dsr/../../../crates/fchem-admit/src/lib.rs",
+        "docs/delivery/dsr/./receipt.json",
+        "docs/delivery/dsr//receipt.json",
+        "docs/delivery/dsr\\..\\crates\\lib.rs",
+        "/docs/delivery/dsr/receipt.json",
+    ] {
+        assert!(
+            !policy.is_receipt_only_path(unsafe_path),
+            "unsafe path must not be classified as receipt-only: {unsafe_path}"
+        );
+    }
+
+    // (3) validate must reject ./, padded whitespace, backslashes, formal/, and web/ prefixes.
+    for bad_prefix in [
+        "./",
+        "docs/delivery/dsr/./",
+        " docs/delivery/dsr/",
+        "docs\\delivery\\dsr/",
+        "formal/",
+        "web/",
+    ] {
+        let mut bad = policy.clone();
+        bad.receipt_only_prefixes = vec![bad_prefix.to_owned()];
+        assert_eq!(
+            bad.validate(None).unwrap_err_or_panic(bad_prefix).rule,
+            "dsr/unsafe-receipt-prefix",
+            "prefix `{bad_prefix}` must be rejected"
+        );
+    }
+
+    // (4) verify_policy_upgrade must support strong->strong v2->v3 upgrades with valid attestation,
+    // still refuse without attestation, and handle policy_version == u64::MAX without panic.
+    let att = StrongPrincipalAttestation {
+        verifier_principal: "uid:1001(fchem-verifier)".to_owned(),
+        candidate_principal: "uid:1002(fchem-candidate)".to_owned(),
+        principal_test_digest: b3::digest(b"bd-608-os-principal-pass"),
+    };
+    let mut pol_v2 = policy.clone();
+    pol_v2.policy_version = 2;
+    pol_v2.previous_policy_digest = Some(policy.canonical_digest());
+    pol_v2.approved_by_previous_root = true;
+    pol_v2.separation_mode = SeparationMode::StrongPrincipal;
+    pol_v2.strong_promotion_enabled = true;
+    verify_policy_upgrade(&policy, &pol_v2, Some(&att)).expect("v1->v2 strong upgrade");
+
+    let mut pol_v3 = pol_v2.clone();
+    pol_v3.policy_version = 3;
+    pol_v3.previous_policy_digest = Some(pol_v2.canonical_digest());
+    pol_v3.approved_by_previous_root = true;
+    verify_policy_upgrade(&pol_v2, &pol_v3, Some(&att))
+        .expect("v2->v3 strong-to-strong upgrade must succeed with attestation");
+    assert_eq!(
+        verify_policy_upgrade(&pol_v2, &pol_v3, None)
+            .expect_err("strong-to-strong upgrade without attestation must fail")
+            .rule,
+        "dsr/strong-principal-unverified"
+    );
+
+    let mut pol_max = policy.clone();
+    pol_max.policy_version = u64::MAX;
+    assert_eq!(
+        verify_policy_upgrade(&pol_max, &pol_max, None)
+            .expect_err("u64::MAX upgrade must return typed error without overflow")
+            .rule,
+        "dsr/upgrade-version-invalid"
+    );
+}
+
+trait UnwrapErrMsg<E> {
+    fn unwrap_err_or_panic(self, ctx: &str) -> E;
+}
+
+impl<T: std::fmt::Debug, E> UnwrapErrMsg<E> for Result<T, E> {
+    fn unwrap_err_or_panic(self, ctx: &str) -> E {
+        match self {
+            Ok(v) => panic!("expected Err for `{ctx}`, got Ok({v:?})"),
+            Err(e) => e,
+        }
+    }
+}
