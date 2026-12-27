@@ -17,6 +17,7 @@ use std::time::Duration;
 
 use asupersync::{Budget, Cx, Outcome};
 use common::{Case, SplitMix64, master_seed};
+use fchem_runtime::currency::accounting::{Interval, WallBasis};
 use fchem_runtime::currency::allocator::{
     Allocator, AttemptKind, AttemptOutcome, AttemptRecord, Share,
 };
@@ -498,4 +499,83 @@ fn a_judged_attempt_is_charged_as_its_caller_judges_it() {
         None,
     );
     case.pass(None);
+}
+
+#[test]
+fn judge_panic_still_charges_observed_failure_and_allows_retry() {
+    let (alloc, clock) = manual();
+    let l = lineage("judged-panic");
+    open(&alloc, l, 20);
+    let full = |wall_ticks| Share {
+        cores: 8,
+        runnable_threads: 8,
+        ..share(wall_ticks)
+    };
+    let out = entered(async |cx: &Cx| {
+        let first = run_judged(
+            cx,
+            &alloc,
+            l,
+            AttemptKind::First,
+            full(10),
+            |value: &u32| {
+                assert_eq!(*value, 42);
+                clock.advance(Duration::from_secs(4));
+                panic!("planted judge failure");
+            },
+            |_cp, _kb| {
+                clock.advance(Duration::from_secs(3));
+                42_u32
+            },
+        );
+        let grants_after_first = alloc.grants(l).map(|g| g.is_empty());
+        let remaining_after_first = alloc.remaining_wall_ticks(l);
+        let retry = run_judged(
+            cx,
+            &alloc,
+            l,
+            AttemptKind::Retry,
+            full(13),
+            |ok: &bool| {
+                if *ok {
+                    AttemptOutcome::Completed
+                } else {
+                    AttemptOutcome::Failed
+                }
+            },
+            |_cp, _kb| {
+                clock.advance(Duration::from_secs(5));
+                true
+            },
+        );
+        (
+            matches!(first, Outcome::Panicked(_)),
+            grants_after_first,
+            remaining_after_first,
+            matches!(retry, Outcome::Ok(true)),
+        )
+    });
+    assert_eq!(out, Some((true, Ok(true), Ok(13), true)));
+
+    let attempts = alloc.attempts(l).unwrap();
+    assert_eq!(attempts.len(), 2);
+    assert_eq!(attempts[0].lineage, l);
+    assert_eq!(attempts[0].kind, AttemptKind::First);
+    assert_eq!(attempts[0].outcome, AttemptOutcome::Failed);
+    assert_eq!(attempts[0].basis, WallBasis::Observed);
+    assert_eq!(attempts[0].interval, Interval::new(0, 7));
+    assert_eq!(attempts[0].overrun_ticks, None);
+    assert_eq!(attempts[1].lineage, l);
+    assert_eq!(attempts[1].kind, AttemptKind::Retry);
+    assert_eq!(attempts[1].outcome, AttemptOutcome::Completed);
+    assert_eq!(attempts[1].basis, WallBasis::Observed);
+    assert_eq!(attempts[1].interval, Interval::new(7, 12));
+    assert_eq!(alloc.remaining_wall_ticks(l), Ok(8));
+    assert!(alloc.grants(l).unwrap().is_empty());
+
+    let contract = alloc.contract(l).unwrap();
+    let wall = contract.charge(Currency::ElapsedWall);
+    assert_eq!(wall.value, 12);
+    assert_eq!(wall.estimated, 0);
+    assert_eq!(contract.charge(Currency::Processes).value, 1);
 }

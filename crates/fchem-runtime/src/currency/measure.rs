@@ -56,10 +56,13 @@ impl ManualClock {
         ManualClock::default()
     }
 
-    /// Moves the clock forward by `d`.
+    /// Moves the clock forward by `d`, saturating at the last representable nanosecond.
     pub fn advance(&self, d: Duration) {
         let n = u64::try_from(d.as_nanos()).unwrap_or(u64::MAX);
-        self.nanos.fetch_add(n, Ordering::SeqCst);
+        self.nanos
+            .update(Ordering::SeqCst, Ordering::SeqCst, |now| {
+                now.saturating_add(n)
+            });
     }
 }
 

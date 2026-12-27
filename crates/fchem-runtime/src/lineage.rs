@@ -15,8 +15,10 @@
 //! - [`run_judged`] is the same path for a caller that judges the value the kernel returned: a value it will retry is
 //!   charged as `failed`, so no retry in the record follows a completed attempt (BD-075.07; the journey runner).
 
+use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::time::Duration;
 
+use asupersync::types::PanicPayload;
 use asupersync::{Budget, Cx, Outcome};
 
 use crate::checkpoint::Checkpoint;
@@ -25,7 +27,7 @@ use crate::currency::allocator::{
     Allocator, AttemptKind, AttemptOutcome, AttemptRecord, AttemptReport, Share,
 };
 use crate::currency::measure::{self_cpu_ticks, self_rss_peak_bytes};
-use crate::enter::run_bounded;
+use crate::enter::{panic_message, run_bounded};
 use crate::envelope::{KernelBudget, LineageId};
 use crate::error::{FchemError, ResourceError};
 
@@ -125,7 +127,8 @@ pub fn run_attempt<T>(
 }
 
 /// Runs and charges one attempt as [`run_attempt`] does, under the context's own budget, with `judge` naming the class
-/// a returned value is charged under. Its record is the last of [`Allocator::attempts`]. A refused reservation is
+/// a returned value is charged under. A panic in the judge, like a kernel panic, returns
+/// `Outcome::Panicked` and records a failed attempt. A refused reservation is
 /// `Outcome::Err` with the allocator's error: nothing ran and nothing was charged.
 pub fn run_judged<T>(
     cx: &Cx,
@@ -157,7 +160,20 @@ fn charge<T>(
     let precision = allocator.contract(lineage)?.precision();
     let lease = allocator.begin_attempt(lineage, kind, share)?;
     let cpu_before = self_cpu_ticks(precision);
-    let outcome = run_bounded(cx, &lineage, lease.reserved.envelope(precision), budget, f);
+    // The kernel boundary does not cover the caller's judge. Include it in
+    // the accounting interval and settle the lease even if it unwinds.
+    let run = catch_unwind(AssertUnwindSafe(|| {
+        let outcome = run_bounded(cx, &lineage, lease.reserved.envelope(precision), budget, f);
+        let charged_as = class(&outcome);
+        (outcome, charged_as)
+    }));
+    let (outcome, charged_as) = match run {
+        Ok(pair) => pair,
+        Err(payload) => (
+            Outcome::Panicked(PanicPayload::new(panic_message(payload.as_ref()))),
+            AttemptOutcome::Failed,
+        ),
+    };
     let cpu = match (cpu_before, self_cpu_ticks(precision)) {
         (Some((u0, s0, _)), Some((u1, s1, source))) => {
             Some((u1.saturating_sub(u0), s1.saturating_sub(s0), source))
@@ -165,7 +181,7 @@ fn charge<T>(
         _ => None,
     };
     let report = AttemptReport {
-        outcome: class(&outcome),
+        outcome: charged_as,
         ended: true,
         cpu,
         group_memory: None,

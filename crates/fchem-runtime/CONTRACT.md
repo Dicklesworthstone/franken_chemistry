@@ -44,9 +44,9 @@ enforcement. `currency::accounting` holds the interval union (`union_measure`) a
 admission over a `HostCapacity` record. `campaign` holds `ExecutionAttempt`, `ExecutionGroupId`, `ExecutionGroup`,
 `ResumableStudy`, `Campaign` (`dry_run`, `execute`), `FeasibilityReport` and `CampaignLedger`. `lineage::admit`
 compares a caller's `RunEstimate` with the lineage's remaining envelope; `lineage::run_attempt` reserves, runs under
-`run_bounded` and settles one attempt; `lineage::run_judged` does the same for an attempt whose class its caller judges
-(a journey stage that returned but failed is charged as failed). `budget::kernel` holds `BudgetedCheckpoint` and
-`KernelArena`;
+`run_bounded` and settles one attempt. `lineage::run_judged` includes the caller's judgment in the attempt.
+If that judgment panics the caller receives `Outcome::Panicked` and the ledger retains the failed attempt's charge.
+`budget::kernel` holds `BudgetedCheckpoint` and `KernelArena`.
 `envelope::threads` holds `ensure_thread_env`, `verify_thread_env`, `apply_thread_env` and `core_grant`;
 `profile::reserve::ProfileReservations` charges a profile's workers, blocking and control capacity to a lineage.
 
@@ -65,16 +65,29 @@ compares a caller's `RunEstimate` with the lineage's remaining envelope; `lineag
 - `enter` returns only after the entry region is quiescent, so no task spawned under it outlives it.
 - The profile is versioned and declared. The effective settings read back through `Runtime::config()` and the
   blocking handle equal the declared ones. A `Forbidden` pool admits nothing and starts no thread.
-- One allocator: every pool's share comes from `Allocator`; nested grants are `meet(parent, request)` and draw
-  from the parent's free cores; a request above 8 cores, or for more runnable threads than its cores, is refused.
+- Each pool draws from its allocator grant. Nested grants take the fieldwise minimum of parent and request.
+  Child reservations and active parent workers share the parent's core and runnable-thread limits. Workers
+  reserved by open profiles and active pools also share one lineage-wide runnable-thread limit. I/O-blocked
+  threads are counted separately. A request above eight cores or for more runnable threads than cores is
+  refused. Direct release closes the subtree to new work. Cores remain charged until the last worker joins,
+  including on panic.
 - An attempt runs only after its wall is reserved atomically against the lineage's remaining envelope (cap -
   charged - open reservations); every attempt is charged whatever its outcome; nothing removes a charge, so a retry
   never clears one. An overrun stays in the charge as an explicit breach, never clipped. An unresolved reservation
   and a restart gap are charged and tagged estimated (R6X E15).
+- A grant snapshot cannot release an attempt or a host job. Only the original lease can settle an attempt.
+  An attempt reported complete while a pool is still running is charged as unresolved. The ledger keeps
+  larger observations of CPU and memory. The initial wall charge covers the reservation and any observed
+  overrun. Workers joining later add only the time beyond that charge. The process stays live through
+  the final join. If the caller's clock panics during settlement, the allocator accounts for the full
+  reservation and releases idle grants before propagating the panic. A busy host job keeps its scheduler
+  slot and its cores until retirement is retried after the workers join.
 - A lineage's elapsed wall is the union of its intervals, never a sum of concurrent children; its CPU is a sum.
-- Host admission charges jobs by their scientific root (`JobRequest::root`), keeps `HostCapacity` apart from every
-  lineage contract, holds ≤ 8 cores and zero unqualified slots without a recorded authority, and joins the
-  allocator and scheduler ledgers under one lock: a refused join changes neither (R6X E17).
+- Host admission keys live jobs by a unique job id and charges each scientific root (`JobRequest::root`) against its
+  separate lineage contract. The requested memory and declared runnable and I/O threads must fit with existing
+  grants under the host's memory and kernel task budgets. The OS boundary enforces any hard task limit. Without
+  recorded authority the ceiling is eight cores and zero unqualified slots. A refused allocator or scheduler
+  join leaves both ledgers unchanged (R6X E17).
 - `enter` verifies `RAYON_NUM_THREADS` within the profile's core grant before the runtime starts and never
   re-executes; `ensure_thread_env` re-executes a standalone binary once, in place, and never twice. Nothing mutates
   the process environment (INV-SUB-08).
@@ -114,7 +127,7 @@ is the gym area's).
 | `RuntimeProfile` validation and `CaptureReservations` | `ExactValue` | n/a (exact) | `cross-isa` (fails closed to same-isa until OPEN-SUB-102) | None | shown on x86_64 Linux (rch) only |
 | `ResourceContract::{new, lineage, caps, precision, wall_cap_ticks, wall, cpu, record_wall, observe_cpu, estimate_cpu, acquire_cores, release_cores, meter_bandwidth, acquire_threads, release_threads, record_partitions, process_started, process_exited, set_process_enforcement, acquire_tasks, release_tasks, live_tasks, observe_group_memory, reserve_unobserved_memory, observe_lease, leases, record_storage, bind_campaign_cap, spend_campaign, campaign_spend, charge, charges, to_json}`, `Charge::to_json`, `Charges::{get, to_json}`, `Currency::{name, unit}`, `Source::{is_diagnostic, name}`, `Enforcement::name`, `ClockPrecision::{new, tick_nanos, ticks_floor, ticks_ceil, duration}`, `map_partitions`, `PartitionMap::{threads, partitions}` (BD-602.01) | `ExactValue` (integer ticks, bytes and counts; no floating point) | n/a (exact) | `same-isa` (a pure function of the recorded inputs, integer only) | None | shown on x86_64 Linux (rch) only |
 | `accounting::union_measure`, `Interval::{new, len, is_empty}`, `WallLedger::{record, entries, observed_ticks, charged_ticks, estimated_ticks}`, `CpuLedger::{observe, estimate, samples, observed_ticks, estimated_ticks, charged_ticks, weakest_source}` (BD-602.03) | `ExactValue` (integer ticks: sort, merge, sum) | n/a (exact) | `same-isa` (integer only; checked against an independent clock-tick oracle) | None | shown on x86_64 Linux (rch) only |
-| `Allocator::{new, with_clock, open_lineage, now_ticks, request, request_joined, release, map_partitions, run_pool, begin_attempt, finish_attempt, record_restart_gap, remaining_wall_ticks, with_contract, contract, attempts, grants}`, `Share::{of_envelope, meet, envelope}`, `AttemptReport::{ended, unresolved}`, `AttemptKind::name`, `AttemptOutcome::name`, `AttemptRecord::to_json` (BD-602.02, BD-602.03) | `ExactValue` (integer ticks and counts) | n/a (exact) | `none` on `MonotonicClock` (attempt intervals read the wall clock); the same inputs on a `ManualClock` give the same ledger | None | shown on x86_64 Linux (rch) only |
+| `Allocator::{new, with_clock, open_lineage, now_ticks, request, request_joined, release, map_partitions, run_pool, begin_attempt, finish_attempt, record_restart_gap, remaining_wall_ticks, meter_bandwidth, record_partitions, record_storage, spend_campaign, contract, attempts, grants}`, `Share::{of_envelope, meet, envelope}`, `AttemptReport::{ended, unresolved}`, `AttemptKind::name`, `AttemptOutcome::name`, `AttemptRecord::to_json` (BD-602.02, BD-602.03) | `ExactValue` (integer ticks and counts) | n/a (exact) | `none` on `MonotonicClock` (attempt intervals read the wall clock); the same inputs on a `ManualClock` give the same ledger | None | shown on x86_64 Linux (rch) only |
 | `measure::{self_cpu_ticks, parse_proc_stat, self_rss_peak_bytes}`, `MonotonicClock::start`, `ManualClock::{new, advance}` (BD-602.01, BD-030.03) | `ExactValue` (integer conversion of host counters) | n/a (exact) | `none` (host measurements; diagnostics) | None | `/proc` read on x86_64 Linux (rch) only; `None` elsewhere |
 | `HostCapacity::ceiling_cores`, `HostLedger::{new, capacity, live, held_cores, admit, retire}`, `RecordSlots` claim and release (BD-602.04) | `ExactValue` (integer cores) | n/a (exact) | `same-isa` (integer only, over fixture records) | None | shown on x86_64 Linux (rch) only |
 | `Campaign::{dry_run, execute}`, `FeasibilityReport::{canonical_text, digest}`, `CampaignLedger::{attach, spend, spent}`, `ResumableStudy::{new, declare_reference, reference, stopping_criterion, checkpoint, begin_attempt, record_checkpoint, resume}`, `ExecutionAttempt::{new, envelope}`, `ExecutionGroup::{open, restart}` (BD-602.05) | `ExactValue` (nearest-rank integer quantiles, BLAKE3 digests) | n/a (exact) | `same-isa` for the report, its digest and the refusals; an attempt's interval keeps the `Allocator` row | None | shown on x86_64 Linux (rch) only |

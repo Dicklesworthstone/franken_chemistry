@@ -19,7 +19,7 @@ use fchem_runtime::currency::accounting::{Interval, WallBasis};
 use fchem_runtime::currency::allocator::{
     Allocator, AttemptKind, AttemptOutcome, AttemptReport, Share,
 };
-use fchem_runtime::currency::measure::ManualClock;
+use fchem_runtime::currency::measure::{ManualClock, TickClock};
 use fchem_runtime::currency::{ClockPrecision, Currency};
 use fchem_runtime::{Envelope, LineageId, RULE_1_1};
 
@@ -289,4 +289,82 @@ fn splitting_a_job_into_two_sequential_attempts_leaves_the_total_unchanged() {
         );
     }
     case.pass(None);
+}
+
+#[test]
+fn overlapping_and_repeated_restart_gaps_deduplicate_wall_and_cpu_estimates() {
+    use fchem_runtime::currency::Source;
+
+    let (alloc, clock, l) = manual("overlapping-restart-gaps", 100);
+    clock.advance(Duration::from_secs(12));
+    for gap in [
+        Interval::new(2, 7),
+        Interval::new(4, 10),
+        Interval::new(2, 7),
+        Interval::new(11, 12),
+        Interval::new(12, 12),
+    ] {
+        alloc.record_restart_gap(l, gap).unwrap();
+    }
+
+    let cap = u64::from(RULE_1_1.cores);
+    assert_eq!(cap, 8);
+    let before = alloc.contract(l).unwrap();
+    let wall = before.charge(Currency::ElapsedWall);
+    assert_eq!((wall.value, wall.estimated), (9, 9));
+    let cpu = before.charge(Currency::CpuSeconds);
+    assert_eq!((cpu.value, cpu.estimated), (9 * cap, 9 * cap));
+    assert_eq!(before.cpu().observed_ticks(), 0);
+    assert_eq!(alloc.remaining_wall_ticks(l), Ok(91));
+
+    let lease = alloc
+        .begin_attempt(l, AttemptKind::Resume, share(30))
+        .unwrap();
+    assert_eq!(lease.start_tick, 12);
+    clock.advance(Duration::from_secs(2));
+    let record = alloc
+        .finish_attempt(
+            lease,
+            AttemptReport {
+                cpu: Some((2, 0, Source::LinuxCgroup2)),
+                group_memory: Some((1 << 20, Source::LinuxCgroup2)),
+                ..AttemptReport::ended(AttemptOutcome::Completed)
+            },
+        )
+        .unwrap();
+    assert_eq!(record.interval, Interval::new(12, 14));
+    assert_eq!(record.basis, WallBasis::Observed);
+    assert_eq!(record.cpu_ticks, 2);
+    assert!(!record.cpu_estimated);
+    assert!(!record.memory_estimated);
+
+    let after = alloc.contract(l).unwrap();
+    let wall_after = after.charge(Currency::ElapsedWall);
+    assert_eq!((wall_after.value, wall_after.estimated), (11, 9));
+    let cpu_after = after.charge(Currency::CpuSeconds);
+    assert_eq!(
+        (cpu_after.value, cpu_after.estimated),
+        (9 * cap + 2, 9 * cap)
+    );
+    assert_eq!(after.cpu().observed_ticks(), 2);
+    assert_eq!(alloc.remaining_wall_ticks(l), Ok(89));
+}
+
+#[test]
+fn manual_clock_advance_saturates_instead_of_wrapping_backwards() {
+    let max = Duration::from_nanos(u64::MAX);
+    let half = Duration::from_secs(10_000_000_000);
+    for (start, delta) in [
+        (Duration::from_nanos(u64::MAX - 5), Duration::from_nanos(10)),
+        (Duration::from_secs(10), Duration::MAX),
+        (half, half),
+    ] {
+        let clock = ManualClock::new();
+        clock.advance(start);
+        assert_eq!(clock.elapsed(), start);
+        clock.advance(delta);
+        assert_eq!(clock.elapsed(), max);
+        clock.advance(Duration::from_nanos(1));
+        assert_eq!(clock.elapsed(), max);
+    }
 }

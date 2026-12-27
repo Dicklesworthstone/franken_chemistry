@@ -381,6 +381,57 @@ fn kernel_tasks_are_counted_by_class() {
 }
 
 #[test]
+fn a_memory_reservation_cannot_borrow_the_boundary_source_of_a_smaller_sample() {
+    for source in [
+        Source::LinuxCgroup2,
+        Source::LinuxProcSelf,
+        Source::MacosDevPs,
+    ] {
+        let mut c = contract();
+        c.observe_group_memory(400, source);
+        c.reserve_unobserved_memory(600);
+        let mixed = c.charge(Currency::ChargedMemory);
+        assert_eq!((mixed.value, mixed.estimated), (600, 200));
+        assert_eq!(
+            mixed.source,
+            if source.is_diagnostic() {
+                source
+            } else {
+                Source::Declared
+            }
+        );
+        c.observe_group_memory(700, source);
+        let covered = c.charge(Currency::ChargedMemory);
+        assert_eq!((covered.value, covered.estimated), (700, 0));
+        assert_eq!(covered.source, source);
+    }
+}
+
+#[test]
+fn equal_memory_peaks_keep_the_weakest_source_in_either_order() {
+    for (stronger, weaker) in [
+        (Source::LinuxCgroup2, Source::Declared),
+        (Source::LinuxCgroup2, Source::LinuxProcSelf),
+        (Source::LinuxCgroup2, Source::MacosDevPs),
+        (Source::Declared, Source::LinuxProcSelf),
+        (Source::Declared, Source::MacosDevPs),
+    ] {
+        for sources in [[stronger, weaker], [weaker, stronger]] {
+            let mut c = contract();
+            for source in sources {
+                c.observe_group_memory(600, source);
+            }
+            let tied = c.charge(Currency::ChargedMemory);
+            assert_eq!((tied.value, tied.estimated, tied.source), (600, 0, weaker));
+            // Only the figures contributing to the new maximum count.
+            c.observe_group_memory(700, stronger);
+            c.observe_group_memory(500, weaker);
+            assert_eq!(c.charge(Currency::ChargedMemory).source, stronger);
+        }
+    }
+}
+
+#[test]
 fn charged_memory_is_the_group_peak_not_the_sum_of_lease_peaks() {
     let case = case("memory");
     let mut c = contract();
@@ -464,4 +515,96 @@ fn campaign_budget_is_spent_by_every_attempt_checkpoint_and_resume() {
         None,
     );
     finish(case, &c);
+}
+
+#[test]
+fn cpu_weakest_source_orders_cgroup_declared_and_diagnostics_with_estimates() {
+    let mut cgroup_only = contract();
+    cgroup_only.observe_cpu(CpuSample {
+        process: 0,
+        user: 4,
+        system: 1,
+        source: Source::LinuxCgroup2,
+    });
+    let only = cgroup_only.charge(Currency::CpuSeconds);
+    assert_eq!(only.value, 5);
+    assert_eq!(only.estimated, 0);
+    assert_eq!(only.source, Source::LinuxCgroup2);
+    assert!(!only.source.is_diagnostic());
+    assert_eq!(cgroup_only.cpu().weakest_source(), Source::LinuxCgroup2);
+
+    for pair in [
+        [Source::LinuxCgroup2, Source::Declared],
+        [Source::Declared, Source::LinuxCgroup2],
+    ] {
+        let mut c = contract();
+        c.observe_cpu(CpuSample {
+            process: 0,
+            user: 4,
+            system: 1,
+            source: pair[0],
+        });
+        c.observe_cpu(CpuSample {
+            process: 1,
+            user: 2,
+            system: 1,
+            source: pair[1],
+        });
+        let cpu = c.charge(Currency::CpuSeconds);
+        assert_eq!(cpu.value, 8);
+        assert_eq!(cpu.estimated, 0);
+        assert_eq!(cpu.source, Source::Declared);
+        assert!(!cpu.source.is_diagnostic());
+        assert_eq!(c.cpu().observed_ticks(), 8);
+        assert_eq!(c.cpu().estimated_ticks(), 0);
+        assert_eq!(c.cpu().weakest_source(), Source::Declared);
+
+        c.estimate_cpu(2, Interval::new(0, 3));
+        let with_est = c.charge(Currency::CpuSeconds);
+        assert_eq!(with_est.value, 14);
+        assert_eq!(with_est.estimated, 6);
+        assert_eq!(with_est.source, Source::Declared);
+        assert!(!with_est.source.is_diagnostic());
+        assert_eq!(c.cpu().observed_ticks(), 8);
+        assert_eq!(c.cpu().estimated_ticks(), 6);
+        assert_eq!(c.cpu().charged_ticks(), 14);
+        assert_eq!(c.cpu().weakest_source(), Source::Declared);
+    }
+
+    for diag in [Source::LinuxProcSelf, Source::MacosDevPs] {
+        for order in [
+            [Source::LinuxCgroup2, Source::Declared, diag],
+            [diag, Source::LinuxCgroup2, Source::Declared],
+        ] {
+            let mut c = contract();
+            c.observe_cpu(CpuSample {
+                process: 0,
+                user: 4,
+                system: 1,
+                source: order[0],
+            });
+            c.observe_cpu(CpuSample {
+                process: 1,
+                user: 2,
+                system: 1,
+                source: order[1],
+            });
+            c.observe_cpu(CpuSample {
+                process: 2,
+                user: 3,
+                system: 1,
+                source: order[2],
+            });
+            c.estimate_cpu(2, Interval::new(0, 3));
+            let cpu = c.charge(Currency::CpuSeconds);
+            assert_eq!(cpu.value, 18);
+            assert_eq!(cpu.estimated, 6);
+            assert_eq!(cpu.source, diag);
+            assert!(cpu.source.is_diagnostic());
+            assert_eq!(c.cpu().observed_ticks(), 12);
+            assert_eq!(c.cpu().estimated_ticks(), 6);
+            assert_eq!(c.cpu().charged_ticks(), 18);
+            assert_eq!(c.cpu().weakest_source(), diag);
+        }
+    }
 }

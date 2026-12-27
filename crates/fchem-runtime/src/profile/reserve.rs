@@ -73,8 +73,9 @@ impl ProfileReservations {
     /// Reserves `profile`'s capacity against `lineage` (opened in `allocator`).
     ///
     /// # Errors
-    /// `OverGrant(Threads)` when the profile's workers exceed the lineage's cores; `Unknown` for an unopened
-    /// lineage. Nothing is charged on error.
+    /// `LineageExhausted(ChargedMemory)` if the two pools exceed the memory cap, `OverGrant(Threads)`
+    /// when the workers exceed the available cores, or `Unknown` for an unopened lineage.
+    /// Nothing is charged on error.
     pub fn open(
         allocator: &Allocator,
         lineage: LineageId,
@@ -82,11 +83,10 @@ impl ProfileReservations {
     ) -> Result<ProfileReservations, ResourceError> {
         let capacity = ReservedCapacity::of(profile);
         allocator.with_contract(lineage, |c| {
-            c.acquire_threads(capacity.workers, capacity.blocking, c.caps().cores)?;
+            c.acquire_profile(capacity.workers, capacity.blocking, capacity.retained_bytes)?;
             c.acquire_tasks(TaskClass::Execution, u64::from(capacity.workers));
             c.acquire_tasks(TaskClass::Blocking, u64::from(capacity.blocking));
             c.acquire_tasks(TaskClass::Control, capacity.control);
-            c.reserve_unobserved_memory(capacity.retained_bytes);
             Ok::<(), ResourceError>(())
         })??;
         Ok(ProfileReservations {
@@ -144,7 +144,10 @@ impl ProfileReservations {
         }
         self.open = false;
         let cap = self.capacity;
+        let held = self.general.retire(&self.allocator, self.lineage)
+            + self.control.retire(&self.allocator, self.lineage);
         let _ = self.allocator.with_contract(self.lineage, |c| {
+            c.release_profile_bytes(cap.retained_bytes - held);
             c.release_threads(cap.workers, cap.blocking);
             c.release_tasks(TaskClass::Execution, u64::from(cap.workers));
             c.release_tasks(TaskClass::Blocking, u64::from(cap.blocking));

@@ -180,6 +180,16 @@ impl Source {
         matches!(self, Source::LinuxProcSelf | Source::MacosDevPs)
     }
 
+    // Match CpuLedger::weakest_source: retain the first diagnostic,
+    // otherwise a declaration takes precedence over a boundary reading.
+    fn weaker(self, other: Self) -> Self {
+        match self {
+            Self::LinuxCgroup2 => other,
+            Self::Declared if other.is_diagnostic() => other,
+            _ => self,
+        }
+    }
+
     /// Stable name.
     #[must_use]
     pub const fn name(self) -> &'static str {
@@ -421,6 +431,7 @@ pub struct ResourceContract {
     task_peak: u64,
     memory_peak: Option<(u64, Source)>,
     memory_reserved: u64,
+    live_profile_bytes: u64,
     leases: Vec<(u64, u64)>,
     storage: [u64; 3],
     campaign: [u64; 3],
@@ -448,6 +459,7 @@ impl ResourceContract {
             task_peak: 0,
             memory_peak: None,
             memory_reserved: 0,
+            live_profile_bytes: 0,
             leases: Vec::new(),
             storage: [0; 3],
             campaign: [0; 3],
@@ -538,18 +550,21 @@ impl ResourceContract {
     /// Takes runnable and I/O-blocked threads under a grant of `cores`.
     ///
     /// # Errors
-    /// `OverGrant(Threads)` when `runnable` exceeds `cores` (pools size execution threads to their grant).
+    /// `OverGrant(Threads)` above the grant or the lineage's remaining runnable capacity.
     pub fn acquire_threads(
         &mut self,
         runnable: u16,
         io_blocked: u16,
         cores: u16,
     ) -> Result<(), ResourceError> {
-        if runnable > cores || runnable > RULE_1_1.cores {
+        let available = u64::from(self.caps.cores)
+            .saturating_sub(self.threads.live)
+            .min(u64::from(cores));
+        if u64::from(runnable) > available {
             return Err(ResourceError::OverGrant {
                 currency: Currency::Threads,
                 requested: u64::from(runnable),
-                available: u64::from(cores.min(RULE_1_1.cores)),
+                available,
             });
         }
         self.threads.add(u64::from(runnable));
@@ -607,7 +622,8 @@ impl ResourceContract {
     /// group observation: concurrent children are inside the group figure, never added to it.
     pub fn observe_group_memory(&mut self, bytes: u64, source: Source) {
         self.memory_peak = Some(match self.memory_peak {
-            Some((b, s)) if b >= bytes => (b, s),
+            Some((b, s)) if b > bytes => (b, s),
+            Some((b, s)) if b == bytes => (b, s.weaker(source)),
             _ => (bytes, source),
         });
     }
@@ -615,6 +631,33 @@ impl ResourceContract {
     /// Reserves `bytes` whose group peak was not observed: charged conservatively, tagged estimated (E15).
     pub fn reserve_unobserved_memory(&mut self, bytes: u64) {
         self.memory_reserved = self.memory_reserved.max(bytes);
+    }
+
+    // The pools of two live profiles can hold distinct captures at the same
+    // time. Compare their sum to the observed group peak, never add it to it.
+    pub(crate) fn acquire_profile(
+        &mut self,
+        workers: u16,
+        blocking: u16,
+        bytes: u64,
+    ) -> Result<(), ResourceError> {
+        let remaining = self.caps.mem_bytes.saturating_sub(self.live_profile_bytes);
+        if bytes > remaining {
+            return Err(ResourceError::LineageExhausted {
+                currency: Currency::ChargedMemory,
+                requested: bytes,
+                remaining,
+            });
+        }
+        // Refuse before changing any high-water mark.
+        self.acquire_threads(workers, blocking, self.caps.cores)?;
+        self.live_profile_bytes += bytes;
+        self.reserve_unobserved_memory(self.live_profile_bytes);
+        Ok(())
+    }
+
+    pub(crate) fn release_profile_bytes(&mut self, bytes: u64) {
+        self.live_profile_bytes -= bytes;
     }
 
     /// Records one lease's observation; leases are kept for deltas and never summed into the charge.
@@ -720,7 +763,13 @@ impl ResourceContract {
                 let value = observed.max(self.memory_reserved);
                 let mut c = Charge::new(currency, value, Some(self.caps.mem_bytes));
                 c.estimated = value - observed;
-                c.source = self.memory_peak.map_or(Source::Declared, |p| p.1);
+                // A boundary measured the observed portion only. As with
+                // CPU, a diagnostic stays diagnostic even in a mixed charge.
+                c.source = match self.memory_peak {
+                    Some((_, source)) if c.estimated != 0 => source.weaker(Source::Declared),
+                    Some((_, source)) => source,
+                    None => Source::Declared,
+                };
                 c.enforcement = Enforcement::NotEnforced;
                 c
             }

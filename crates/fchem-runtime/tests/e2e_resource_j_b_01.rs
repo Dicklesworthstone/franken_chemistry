@@ -87,20 +87,15 @@ fn j_b_01_resource_contract_charges_every_currency() {
                     Budget::INFINITE,
                     |cp, kb| {
                         // The runnable thread is the profile's one worker, charged when the reservations opened.
-                        let _ = alloc.with_contract(l, |c| {
-                            c.meter_bandwidth(u64::from(share.cores) * 100, 100);
-                            if let Ok(map) = map_partitions(4, share.runnable_threads) {
-                                c.record_partitions(&map);
-                            }
-                        });
+                        alloc.meter_bandwidth(l, u64::from(share.cores) * 100, 100)?;
+                        let map = map_partitions(4, share.runnable_threads)?;
+                        alloc.record_partitions(l, &map)?;
                         let lease = cp.arena().and_then(|a| a.try_alloc(all.len() as u64).ok());
                         let sum = checksum(cp, &all).map(|h| h ^ u64::from(index));
                         drop(lease);
-                        let _ = alloc.with_contract(l, |c| {
-                            c.record_storage(StorageSink::Scratch, 8);
-                            let _ = c.spend_campaign(CampaignEvent::Attempt, 1);
-                        });
-                        (sum, kb)
+                        alloc.record_storage(l, StorageSink::Scratch, 8)?;
+                        alloc.spend_campaign(l, CampaignEvent::Attempt, 1)?;
+                        Ok::<_, fchem_runtime::ResourceError>((sum, kb))
                     },
                 );
                 match r {
@@ -108,8 +103,8 @@ fn j_b_01_resource_contract_charges_every_currency() {
                     Err(e) => Outcome::Err(e.into()),
                 }
             });
-            let Outcome::Ok((Outcome::Ok((Some(sum), kb)), record)) = ran else {
-                run_case.check(false, "Ok(Ok(Some(sum)))", format!("{ran:?}"), None);
+            let Outcome::Ok((Outcome::Ok(Ok((Some(sum), kb))), record)) = ran else {
+                run_case.check(false, "Ok(Ok(Ok(Some(sum))))", format!("{ran:?}"), None);
                 unreachable!()
             };
             run_case.check(

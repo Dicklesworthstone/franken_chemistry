@@ -5,8 +5,8 @@
 //! Admission checks, all before anything changes:
 //! 1. false independence: jobs are charged by their **scientific job/root identity**, so fragments, retries and
 //!    resumes of one root share one lineage's entitlement (≤ 8 cores), whatever job id they claim;
-//! 2. the host ledger: a known, qualified, free slot, and the aggregate cores under the host ceiling, which is
-//!    ≤ 8 cores and zero unqualified slots until a recorded capacity authority exists;
+//! 2. the host ledger: a free job id, a known, qualified, free slot, and enough cores, memory and kernel tasks.
+//!    Without recorded capacity authority the ceiling is eight cores and zero unqualified slots.
 //! 3. the allocator's lineage ledger and the scheduler's slot ledger, joined under the allocator's lock
 //!    ([`Allocator::request_joined`]): if the scheduler refuses after the allocator accepted, neither changes.
 //!
@@ -15,6 +15,7 @@
 //! Using every authorized slot is a Phase M2+ TARGET; matching grants to §54.16 runner slots is BD-075's.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use crate::currency::allocator::{Allocator, Grant, Share};
 use crate::envelope::{ContentHash, LineageId, RULE_1_1};
@@ -87,8 +88,19 @@ impl HostCapacity {
         }
     }
 
-    fn slot(&self, id: SlotId) -> Option<&Slot> {
-        self.slots.iter().find(|s| s.id == id)
+    fn slot(&self, id: SlotId) -> Result<Slot, ResourceError> {
+        let mut matches = self.slots.iter().filter(|s| s.id == id);
+        let slot = matches.next().ok_or_else(|| {
+            ResourceError::HostCapacityWithheld(format!("slot {} not in the record", id.0))
+        })?;
+        // Record order must never decide which qualification or capacity applies.
+        if matches.next().is_some() {
+            return Err(ResourceError::HostCapacityWithheld(format!(
+                "slot {} occurs more than once in the record",
+                id.0
+            )));
+        }
+        Ok(*slot)
     }
 }
 
@@ -111,7 +123,8 @@ pub struct JobRequest {
 
 /// The scheduler's slot ledger (BD-601's runner slots implement it later).
 pub trait SlotLedger {
-    /// Claims `slot` for `job`.
+    /// Claims `slot` for `job`. The allocator holds its lock during this call. Implementations must
+    /// leave the slot unchanged on refusal and must not re-enter the allocator, even via a destructor.
     ///
     /// # Errors
     /// Why the scheduler refuses.
@@ -120,7 +133,7 @@ pub trait SlotLedger {
     fn release(&mut self, slot: SlotId, job: JobId);
 }
 
-/// A slot ledger backed by the record itself: a slot holds one job at a time.
+/// A slot ledger shared by host records. Each live job has one slot and each slot one job.
 #[derive(Debug, Clone, Default)]
 pub struct RecordSlots {
     held: BTreeMap<SlotId, JobId>,
@@ -130,6 +143,9 @@ impl SlotLedger for RecordSlots {
     fn claim(&mut self, slot: SlotId, job: JobId) -> Result<(), String> {
         match self.held.get(&slot) {
             Some(other) => Err(format!("slot {} held by job {}", slot.0, other.0)),
+            None if self.held.values().any(|held| *held == job) => {
+                Err(format!("job {} already holds a slot", job.0))
+            }
             None => {
                 self.held.insert(slot, job);
                 Ok(())
@@ -155,11 +171,11 @@ pub struct HostAdmission {
     pub grant: Grant,
 }
 
-/// The host ledger: the record plus the jobs admitted against it.
-#[derive(Debug, Clone)]
+/// The host ledger owns each admission's release key. A snapshot cannot retire a job.
+#[derive(Debug)]
 pub struct HostLedger {
     capacity: HostCapacity,
-    live: BTreeMap<JobId, HostAdmission>,
+    live: BTreeMap<JobId, (HostAdmission, Arc<()>)>,
 }
 
 impl HostLedger {
@@ -181,7 +197,7 @@ impl HostLedger {
     /// Admitted jobs.
     #[must_use]
     pub fn live(&self) -> Vec<HostAdmission> {
-        self.live.values().copied().collect()
+        self.live.values().map(|(a, _)| *a).collect()
     }
 
     /// Cores held by admitted jobs.
@@ -189,15 +205,47 @@ impl HostLedger {
     pub fn held_cores(&self) -> u32 {
         self.live
             .values()
-            .map(|a| u32::from(a.grant.share.cores))
+            .map(|(a, _)| u32::from(a.grant.share.cores))
             .sum()
+    }
+
+    // Check the requested reservation before the scheduler sees it. Live jobs use their actual
+    // grants. The host record budgets the runnable and I/O threads declared by Share. Only the
+    // execution boundary can enforce a limit on all OS tasks, including undeclared helpers.
+    fn check_aggregate(&self, requested: Share) -> Result<(), ResourceError> {
+        let aggregate = self.capacity.aggregate;
+        let mut memory = 0_u128;
+        let mut tasks = 0_u128;
+        for share in self
+            .live
+            .values()
+            .map(|(a, _)| a.grant.share)
+            .chain(std::iter::once(requested))
+        {
+            memory += u128::from(share.mem_bytes);
+            tasks += u128::from(share.runnable_threads) + u128::from(share.io_threads);
+        }
+        if memory > u128::from(aggregate.mem_bytes) {
+            return Err(ResourceError::HostCapacityWithheld(format!(
+                "host memory would reach {memory} bytes, limit {}",
+                aggregate.mem_bytes
+            )));
+        }
+        if tasks > u128::from(aggregate.kernel_tasks) {
+            return Err(ResourceError::HostCapacityWithheld(format!(
+                "declared threads would reach {tasks} kernel tasks, limit {}",
+                aggregate.kernel_tasks
+            )));
+        }
+        Ok(())
     }
 
     /// Admits `job` against both ledgers atomically. The root lineage must be open in `allocator`.
     ///
     /// # Errors
     /// `FalseIndependence` when a live job of the same root would push the root past one lineage's entitlement;
-    /// `HostCapacityWithheld` for an unknown, unqualified or busy slot or the host ceiling; the allocator's
+    /// `HostCapacityWithheld` for a live job id, an unknown, unqualified or busy slot or an exceeded host
+    /// core, memory or kernel task budget; the allocator's
     /// `OverGrant`/`Unknown`; `SchedulerJoinFailed` when the scheduler refuses. Nothing changes on error.
     pub fn admit(
         &mut self,
@@ -208,24 +256,28 @@ impl HostLedger {
         let root_held: u32 = self
             .live
             .values()
-            .filter(|a| a.grant.lineage == job.root)
-            .map(|a| u32::from(a.grant.share.cores))
+            .filter(|(a, _)| a.grant.lineage == job.root)
+            .map(|(a, _)| u32::from(a.grant.share.cores))
             .sum();
         if root_held > 0 && root_held + u32::from(job.share.cores) > u32::from(RULE_1_1.cores) {
             return Err(ResourceError::FalseIndependence {
                 root: job.root.0.to_hex(),
             });
         }
-        let slot = self.capacity.slot(job.slot).copied().ok_or_else(|| {
-            ResourceError::HostCapacityWithheld(format!("slot {} not in the record", job.slot.0))
-        })?;
+        if self.live.contains_key(&job.job) {
+            return Err(ResourceError::HostCapacityWithheld(format!(
+                "job {} is already admitted",
+                job.job.0
+            )));
+        }
+        let slot = self.capacity.slot(job.slot)?;
         if !slot.qualified {
             return Err(ResourceError::HostCapacityWithheld(format!(
                 "slot {} is unqualified (zero unqualified slots)",
                 slot.id.0
             )));
         }
-        if self.live.values().any(|a| a.slot == job.slot) {
+        if self.live.values().any(|(a, _)| a.slot == job.slot) {
             return Err(ResourceError::HostCapacityWithheld(format!(
                 "slot {} already holds a job",
                 slot.id.0
@@ -238,7 +290,7 @@ impl HostLedger {
             )));
         }
         let ceiling = self.capacity.ceiling_cores();
-        if self.held_cores() + u32::from(job.share.cores) > ceiling {
+        if u32::from(job.share.cores) > ceiling.saturating_sub(self.held_cores()) {
             return Err(ResourceError::HostCapacityWithheld(format!(
                 "host ceiling {ceiling} cores ({}): {} held, {} asked",
                 if self.capacity.authority.is_some() {
@@ -250,23 +302,33 @@ impl HostLedger {
                 job.share.cores
             )));
         }
-        let grant = allocator.request_joined(job.root, None, job.share, |_| {
-            scheduler.claim(job.slot, job.job)
-        })?;
+        self.check_aggregate(job.share)?;
+        let key = Arc::new(());
+        let grant = allocator.request_with_owner(
+            job.root,
+            None,
+            job.share,
+            Some(Arc::clone(&key)),
+            |_| scheduler.claim(job.slot, job.job),
+        )?;
         let admission = HostAdmission {
             job: job.job,
             slot: job.slot,
             grant,
         };
-        self.live.insert(job.job, admission);
+        self.live.insert(job.job, (admission, key));
         Ok(admission)
     }
 
-    /// Retires a job from both ledgers.
+    /// Retires a job from both ledgers. A different allocator cannot release the slot,
+    /// even if it issued an identical grant number to the same root. A busy job remains
+    /// live in both ledgers. Retry retirement once all its worker pools have joined.
     pub fn retire(&mut self, allocator: &Allocator, scheduler: &mut dyn SlotLedger, job: JobId) {
-        if let Some(a) = self.live.remove(&job) {
-            allocator.release(&a.grant);
+        if let Some((a, key)) = self.live.get(&job)
+            && allocator.release_with_owner(&a.grant, Some(key))
+        {
             scheduler.release(a.slot, a.job);
+            self.live.remove(&job);
         }
     }
 }

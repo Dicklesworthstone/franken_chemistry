@@ -33,7 +33,8 @@ use asupersync::runtime::{
     TraceStorageProfile,
 };
 
-use crate::envelope::{Envelope, RULE_1_1};
+use crate::currency::allocator::Allocator;
+use crate::envelope::{Envelope, LineageId, RULE_1_1};
 use crate::error::{Refusal, RefusalCode};
 
 /// The FD-16 asupersync revision this crate is built against (root `[patch.crates-io]`, §42.7).
@@ -569,6 +570,8 @@ pub struct ProfileAttestation {
 struct ReservationState {
     captures: usize,
     bytes: usize,
+    // Set only when a profile closes with captures still in flight.
+    retiring: Option<(Allocator, LineageId)>,
 }
 
 /// Count-and-byte reservations taken before a capture is retained and released when its job retires, cancelled
@@ -636,6 +639,17 @@ impl CaptureReservations {
         (s.captures, s.bytes)
     }
 
+    // The profile owns the only handle which can create more captures.
+    // Hand the outstanding bytes to its guards at the same instant we count
+    // them, so a racing drop is charged to exactly one side of the handoff.
+    fn retire(&self, allocator: &Allocator, lineage: LineageId) -> u64 {
+        let mut s = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        if s.bytes != 0 {
+            s.retiring = Some((allocator.clone(), lineage));
+        }
+        u64::try_from(s.bytes).unwrap_or(u64::MAX)
+    }
+
     /// The limits.
     #[must_use]
     pub fn limits(&self) -> ReservationLimits {
@@ -648,5 +662,12 @@ impl Drop for CaptureGuard {
         let mut s = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         s.captures -= 1;
         s.bytes -= self.bytes;
+        let retiring = s.retiring.clone();
+        drop(s);
+        // Never acquire the allocator lock while holding the pool lock.
+        if let Some((allocator, lineage)) = retiring {
+            let bytes = u64::try_from(self.bytes).unwrap_or(u64::MAX);
+            let _ = allocator.with_contract(lineage, |c| c.release_profile_bytes(bytes));
+        }
     }
 }

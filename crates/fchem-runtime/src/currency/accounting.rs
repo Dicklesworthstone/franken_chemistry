@@ -135,6 +135,9 @@ pub struct CpuSample {
 pub struct CpuLedger {
     samples: Vec<CpuSample>,
     estimates: Vec<(u16, Interval)>,
+    // CPU ticks still unobserved in attempts with a partial sample. This
+    // remainder need not be a whole number of wall ticks on the job's cores.
+    partial_estimate: u64,
 }
 
 impl CpuLedger {
@@ -146,6 +149,10 @@ impl CpuLedger {
     /// Appends a conservative charge for an unobserved process: `cores` × the interval's length.
     pub fn estimate(&mut self, cores: u16, interval: Interval) {
         self.estimates.push((cores, interval));
+    }
+
+    pub(super) fn estimate_remainder(&mut self, ticks: u64) {
+        self.partial_estimate = self.partial_estimate.saturating_add(ticks);
     }
 
     /// The observed samples.
@@ -165,9 +172,11 @@ impl CpuLedger {
     /// Sum of the conservative estimates.
     #[must_use]
     pub fn estimated_ticks(&self) -> u64 {
-        self.estimates.iter().fold(0u64, |a, (c, i)| {
-            a.saturating_add(u64::from(*c).saturating_mul(i.len()))
-        })
+        self.estimates
+            .iter()
+            .fold(self.partial_estimate, |a, (c, i)| {
+                a.saturating_add(u64::from(*c).saturating_mul(i.len()))
+            })
     }
 
     /// Observed plus estimated.
@@ -176,13 +185,19 @@ impl CpuLedger {
         self.observed_ticks().saturating_add(self.estimated_ticks())
     }
 
-    /// The weakest source among the samples: a diagnostic one if any, else declared or boundary.
+    /// Any diagnostic sample takes precedence. Estimates and declared
+    /// samples limit the remaining charge to declared provenance.
     #[must_use]
     pub fn weakest_source(&self) -> Source {
         self.samples
             .iter()
             .map(|s| s.source)
             .find(|s| s.is_diagnostic())
+            .or_else(|| {
+                (self.estimated_ticks() > 0
+                    || self.samples.iter().any(|s| s.source == Source::Declared))
+                .then_some(Source::Declared)
+            })
             .or_else(|| self.samples.first().map(|s| s.source))
             .unwrap_or(Source::Declared)
     }
