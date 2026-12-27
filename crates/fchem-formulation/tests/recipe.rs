@@ -635,3 +635,118 @@ fn the_compiled_pu_inputs_recompile_to_the_reported_balances() {
     );
     log.emit();
 }
+
+/// fc-bd-001-m57ln: recipe reader refusals name the written value (never Rust `Some(Str(...))`
+/// or `None` debug text), name the offending key on a type mismatch, use the right indefinite
+/// article (`an integer`, `an array`), and show the table form for `target_index`.
+#[test]
+fn recipe_reader_refusals_name_value_key_and_article() {
+    let text = fixture(COATING);
+
+    // 1. entry_basis = "grams": no Rust debug text `Some(Str(...))`.
+    let grams = compile(&mutate(
+        &text,
+        "entry_basis = \"mass_g\"",
+        "entry_basis = \"grams\"",
+    ))
+    .unwrap_err();
+    assert_eq!(grams.code.as_str(), "FCHEM-ID-MISSING-AXIS");
+    assert_eq!(grams.reason, "entry_basis: found \"grams\"");
+    assert!(!grams.reason.contains("Some("), "{grams}");
+    assert!(!grams.reason.contains("Str("), "{grams}");
+
+    // Missing or wrong-typed root keys also avoid Rust Option/Value debug syntax.
+    let missing_basis = compile(&mutate(&text, "entry_basis = \"mass_g\"\n", "")).unwrap_err();
+    assert_eq!(missing_basis.code.as_str(), "FCHEM-ID-MISSING-AXIS");
+    assert_eq!(missing_basis.reason, "entry_basis: missing");
+    assert!(!missing_basis.reason.contains("None"), "{missing_basis}");
+
+    let array_basis = compile(&mutate(
+        &text,
+        "entry_basis = \"mass_g\"",
+        "entry_basis = [1]",
+    ))
+    .unwrap_err();
+    assert_eq!(array_basis.code.as_str(), "FCHEM-ID-MISSING-AXIS");
+    assert_eq!(array_basis.reason, "entry_basis: found an array");
+    assert!(!array_basis.reason.contains("Some("), "{array_basis}");
+    assert!(!array_basis.reason.contains("a array"), "{array_basis}");
+
+    for (from, to) in [
+        ("schema = \"fchem.recipe.v1\"\n", "schema = \"other\"\n"),
+        ("values = \"illustrative\"\n", "values = \"real\"\n"),
+        (
+            "conversions = \"PU-CONV-1\"\n",
+            "conversions = \"PU-CONV-2\"\n",
+        ),
+    ] {
+        let err = compile(&mutate(&text, from, to)).unwrap_err();
+        assert_eq!(err.code.as_str(), "FCHEM-ID-MISSING-AXIS");
+        assert!(!err.reason.contains("Some("), "{from} -> {to}: {err}");
+        assert!(!err.reason.contains("None"), "{from} -> {to}: {err}");
+    }
+
+    // 2. nco_pct = ["21.5%", "22.1%"]: type mismatch names the slot and the key.
+    let bad_nco = compile(&mutate(
+        &text,
+        "nco_pct = [21.5, 22.1]",
+        "nco_pct = [\"21.5%\", \"22.1%\"]",
+    ))
+    .unwrap_err();
+    assert_eq!(bad_nco.code.as_str(), "FCHEM-ID-COMPOSITION-UNCLOSED");
+    assert_eq!(
+        bad_nco.reason,
+        "slot \"hdi_trimer\" nco_pct: expected a number, found a string"
+    );
+
+    let bad_nominal = compile(&mutate(&text, "nominal = 112", "nominal = \"112\"")).unwrap_err();
+    assert_eq!(bad_nominal.code.as_str(), "FCHEM-ID-COMPOSITION-UNCLOSED");
+    assert_eq!(
+        bad_nominal.reason,
+        "slot \"polyester_diol\" nominal: expected a number, found a string"
+    );
+
+    let bad_volatile = compile(&mutate(
+        &text,
+        "smiles = \"CCCCOC(C)=O\"",
+        "smiles = \"CCCCOC(C)=O\", volatile = 1",
+    ))
+    .unwrap_err();
+    assert_eq!(bad_volatile.code.as_str(), "FCHEM-ID-COMPOSITION-UNCLOSED");
+    assert_eq!(
+        bad_volatile.reason,
+        "slot \"solvent\" volatile: expected true or false, found an integer"
+    );
+    assert!(!bad_volatile.reason.contains("a integer"), "{bad_volatile}");
+
+    // 3. target_index = 105: uses "an integer" and shows the table form in the repair.
+    let int_index = compile(&mutate(
+        &text,
+        "target_index = { value = \"105\", count_water = true }",
+        "target_index = 105",
+    ))
+    .unwrap_err();
+    assert_eq!(int_index.code.as_str(), "FCHEM-ID-COMPOSITION-UNCLOSED");
+    assert_eq!(
+        int_index.reason,
+        "target_index: expected a table, found an integer"
+    );
+    assert!(!int_index.reason.contains("a integer"), "{int_index}");
+    assert!(
+        int_index.next_actions[0].contains("{ value = \"105\", count_water = true }"),
+        "{int_index:?}"
+    );
+
+    let arr_index = compile(&mutate(
+        &text,
+        "target_index = { value = \"105\", count_water = true }",
+        "target_index = [105]",
+    ))
+    .unwrap_err();
+    assert_eq!(arr_index.code.as_str(), "FCHEM-ID-COMPOSITION-UNCLOSED");
+    assert_eq!(
+        arr_index.reason,
+        "target_index: expected a table, found an array"
+    );
+    assert!(!arr_index.reason.contains("a array"), "{arr_index}");
+}

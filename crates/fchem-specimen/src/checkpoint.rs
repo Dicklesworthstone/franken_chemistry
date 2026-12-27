@@ -340,11 +340,38 @@ impl Canonical for StateCheckpointRef {
             return Err(undecodable("a blank age reference or schema"));
         }
         check_reservoirs(&checkpoint.reservoirs).map_err(undecodable)?;
-        let root = checkpoint.depth == 0;
-        if root != matches!(checkpoint.parent, CheckpointParent::Specimen(_)) {
-            return Err(undecodable(
-                "a root checkpoint's parent is its specimen, and only a root's is",
-            ));
+        let empty_exposure = ExposureHistory::default().id();
+        let zero = Rational::integer(0);
+        if checkpoint.depth == 0 {
+            if checkpoint.parent != CheckpointParent::Specimen(checkpoint.specimen) {
+                return Err(undecodable(
+                    "a root checkpoint's parent must be its own specimen",
+                ));
+            }
+            if checkpoint.exposure != empty_exposure {
+                return Err(undecodable(
+                    "a root checkpoint's applied history must be the empty history",
+                ));
+            }
+            if checkpoint.time_s != zero {
+                return Err(undecodable("a root checkpoint's elapsed time must be 0"));
+            }
+        } else {
+            if !matches!(checkpoint.parent, CheckpointParent::Checkpoint(_)) {
+                return Err(undecodable(
+                    "only a root checkpoint's parent may be a specimen",
+                ));
+            }
+            if checkpoint.exposure == empty_exposure {
+                return Err(undecodable(
+                    "a non-root checkpoint cannot carry the empty exposure history",
+                ));
+            }
+            if checkpoint.time_s <= zero {
+                return Err(undecodable(
+                    "a non-root checkpoint's elapsed time must be strictly positive",
+                ));
+            }
         }
         Ok(checkpoint)
     }

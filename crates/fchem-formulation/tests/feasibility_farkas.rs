@@ -386,3 +386,62 @@ fn barrier_screen_zero_false_exclusions_across_5000_candidates_and_sub_50ns_late
         "BarrierScreen median latency {median_ns} ns exceeded cap {cap_ns} ns"
     );
 }
+
+#[test]
+fn barrier_screen_never_marks_off_simplex_candidates_definitely_feasible() {
+    let slots: Vec<String> = (0..8).map(|i| format!("slot_{i}")).collect();
+    let mut cons = Vec::new();
+    for i in 0..8 {
+        let mut lo = vec![Rational::ZERO; 8];
+        lo[i] = q(-1, 1);
+        cons.push(con(&format!("min_{i}"), lo, q(-5, 100)));
+        let mut hi = vec![Rational::ZERO; 8];
+        hi[i] = q(1, 1);
+        cons.push(con(&format!("max_{i}"), hi, q(35, 100)));
+    }
+    let fam = LinearRecipeFamily::new("J-A/8-slot-off-simplex", slots, cons).unwrap();
+    let screen = fam.barrier_screen();
+
+    // Positive control: exact interior dyadic simplex vector stays DefinitelyFeasible.
+    let exact = [0.125_f64; 8];
+    assert_eq!(screen.screen(&exact), BarrierVerdict::DefinitelyFeasible);
+
+    // Off-simplex vectors inside seps = (8 + 8) * 1e-11 = 1.6e-10 and sub-ULP absorbed drifts
+    // are strictly infeasible (`sum x != 1`) and must route to exact check, never DefinitelyFeasible.
+    let mut over_seps_half = exact;
+    over_seps_half[7] += 1e-10;
+    let mut under_seps_half = exact;
+    under_seps_half[7] -= 1e-10;
+    let mut absorbed_up = exact;
+    absorbed_up[7] = absorbed_up[7].next_up();
+    let mut absorbed_down = exact;
+    absorbed_down[7] = absorbed_down[7].next_down();
+
+    for (label, probe) in [
+        ("over-within-seps", over_seps_half),
+        ("under-within-seps", under_seps_half),
+        ("absorbed-ulp-up", absorbed_up),
+        ("absorbed-ulp-down", absorbed_down),
+    ] {
+        let probe_q: Vec<Rational> = probe
+            .iter()
+            .map(|&v| Rational::from_f64_exact(v).unwrap())
+            .collect();
+        assert!(
+            !verify_primal_exact(&fam, &probe_q),
+            "{label} must be strictly infeasible in exact rationals"
+        );
+        assert_eq!(
+            screen.screen(&probe),
+            BarrierVerdict::BoundaryNeedsExact,
+            "{label} must route to exact Rational check instead of falsely certifying DefinitelyFeasible"
+        );
+    }
+
+    // Overflowing finite coordinates must be DefinitelyInfeasible(m), never NaN-corrupted.
+    let huge = [1e308, 1e308, 0.125, 0.125, 0.125, 0.125, 0.125, 0.125];
+    assert_eq!(
+        screen.screen(&huge),
+        BarrierVerdict::DefinitelyInfeasible(fam.constraints().len())
+    );
+}

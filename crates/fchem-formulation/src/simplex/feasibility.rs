@@ -839,6 +839,7 @@ impl BarrierScreen {
             return BarrierVerdict::BoundaryNeedsExact;
         }
         let mut sum = 0.0_f64;
+        let mut comp = 0.0_f64;
         let mut near_boundary = false;
         let seps = self.simplex_eps;
         for &xj in x {
@@ -851,11 +852,21 @@ impl BarrierScreen {
             if xj <= seps {
                 near_boundary = true;
             }
-            sum += xj;
+            // Knuth TwoSum catches sub-ULP off-simplex drift that naive summation absorbs into 1.0.
+            let t = sum + xj;
+            let v = t - sum;
+            comp += (sum - (t - v)) + (xj - v);
+            sum = t;
         }
-        let sum_err = (sum - 1.0).abs();
+        if !sum.is_finite() || !comp.is_finite() {
+            return BarrierVerdict::DefinitelyInfeasible(self.m);
+        }
+        let sum_err = ((sum - 1.0) + comp).abs();
         if sum_err > seps {
             return BarrierVerdict::DefinitelyInfeasible(self.m);
+        }
+        if sum_err > 0.0 {
+            near_boundary = true;
         }
         let n = self.n;
         let a = self.a_flat.as_slice();
@@ -870,7 +881,7 @@ impl BarrierScreen {
             if gap > margin {
                 return BarrierVerdict::DefinitelyInfeasible(i);
             }
-            if gap >= -margin {
+            if !gap.is_finite() || gap >= -margin {
                 near_boundary = true;
             }
         }

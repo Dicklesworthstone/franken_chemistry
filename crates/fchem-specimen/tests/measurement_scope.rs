@@ -372,3 +372,199 @@ fn bd_453_03_property_scope_coverage_and_permutation_renaming_invariance() {
     );
     assert!(line.contains("\"bead\":\"BD-453.03\""));
 }
+
+#[test]
+fn evaluate_reference_scope_refuses_unvalidated_struct_literal_brackets_and_blank_claim_fields() {
+    let incomplete_comps: Vec<UncertaintyComponent> = complete_same_lab_components()
+        .into_iter()
+        .filter(|c| c.kind != ComponentKind::Calibration)
+        .collect();
+    let incomplete_model = same_lab_model("latent_heat_fusion::ISO_11357-3", incomplete_comps);
+    let complete_model = same_lab_model("dsc_tg::ISO_11357-2", complete_same_lab_components());
+
+    let same_claim = ClaimScope::SameLab {
+        lab: LabId::new("lab-alpha").expect("lab"),
+        instrument: "ta-dsc-2500".to_owned(),
+        method: MethodId::new("latent_heat_fusion::ISO_11357-3").expect("method"),
+    };
+    let cross_claim = ClaimScope::CrossLab {
+        target_population: "amorphous thermoplastic DSC labs".to_owned(),
+        required_applicability: None,
+    };
+    let new_lab_claim = ClaimScope::NewLab {
+        target_lab: LabId::new("lab-beta").expect("lab"),
+        method: MethodId::new("dsc_tg::ISO_11357-2").expect("method"),
+        required_applicability: None,
+    };
+
+    let bad_brackets = [
+        (
+            "nan-lower",
+            DeclaredBracket {
+                lower_sd: f64::NAN,
+                upper_sd: 2.0,
+                unit: "K".to_owned(),
+                bounds_source: "src".to_owned(),
+                sensitivity_report: "rep".to_owned(),
+            },
+        ),
+        (
+            "negative-lower",
+            DeclaredBracket {
+                lower_sd: -0.5,
+                upper_sd: 2.0,
+                unit: "K".to_owned(),
+                bounds_source: "src".to_owned(),
+                sensitivity_report: "rep".to_owned(),
+            },
+        ),
+        (
+            "inverted-bounds",
+            DeclaredBracket {
+                lower_sd: 3.0,
+                upper_sd: 1.0,
+                unit: "K".to_owned(),
+                bounds_source: "src".to_owned(),
+                sensitivity_report: "rep".to_owned(),
+            },
+        ),
+        (
+            "infinite-upper",
+            DeclaredBracket {
+                lower_sd: 0.5,
+                upper_sd: f64::INFINITY,
+                unit: "K".to_owned(),
+                bounds_source: "src".to_owned(),
+                sensitivity_report: "rep".to_owned(),
+            },
+        ),
+        (
+            "blank-unit",
+            DeclaredBracket {
+                lower_sd: 0.5,
+                upper_sd: 2.0,
+                unit: "   ".to_owned(),
+                bounds_source: "src".to_owned(),
+                sensitivity_report: "rep".to_owned(),
+            },
+        ),
+        (
+            "blank-source",
+            DeclaredBracket {
+                lower_sd: 0.5,
+                upper_sd: 2.0,
+                unit: "K".to_owned(),
+                bounds_source: "".to_owned(),
+                sensitivity_report: "rep".to_owned(),
+            },
+        ),
+        (
+            "blank-sensitivity",
+            DeclaredBracket {
+                lower_sd: 0.5,
+                upper_sd: 2.0,
+                unit: "K".to_owned(),
+                bounds_source: "src".to_owned(),
+                sensitivity_report: "\t ".to_owned(),
+            },
+        ),
+    ];
+
+    for (label, bracket) in bad_brackets {
+        assert!(
+            evaluate_reference_scope(
+                &incomplete_model,
+                &same_claim,
+                EvidenceRungTarget::ErE1,
+                Some(bracket.clone()),
+            )
+            .is_err(),
+            "incomplete ER-E1 admitted invalid struct-literal bracket `{label}`"
+        );
+        assert!(
+            evaluate_reference_scope(
+                &complete_model,
+                &cross_claim,
+                EvidenceRungTarget::ErE1,
+                Some(bracket.clone()),
+            )
+            .is_err(),
+            "CrossLab ER-E1 admitted invalid struct-literal bracket `{label}`"
+        );
+        assert!(
+            evaluate_reference_scope(
+                &complete_model,
+                &new_lab_claim,
+                EvidenceRungTarget::ErE1,
+                Some(bracket),
+            )
+            .is_err(),
+            "NewLab ER-E1 admitted invalid struct-literal bracket `{label}`"
+        );
+    }
+
+    // Blank ClaimScope text fields must refuse FCHEM-ID-MISSING-AXIS even when a model has BetweenLab transfer.
+    let decomp = decompose_reproducibility(1.86, 0.99, Some(4.0)).expect("decomp");
+    let mut with_between = complete_same_lab_components();
+    with_between.push(
+        UncertaintyComponent::new(
+            ComponentKind::BetweenLab,
+            SigmaSource::DecomposedFromReproducibility {
+                sigma_r_total: 1.86,
+                sigma_repeatability: 0.99,
+                sigma_between_lab: decomp.sigma_between_lab,
+                unit: "K".to_owned(),
+                source_text: "FAA ILS".to_owned(),
+            },
+            Some(4.0),
+            UncertaintySourceId::new("src.between.blank_test").expect("src"),
+            TransferCondition::RegisteredTransfer {
+                applicability: "pop-a".to_owned(),
+                source_text: "FAA".to_owned(),
+            },
+        )
+        .expect("between"),
+    );
+    let transfer_model = same_lab_model("dma_tg::ASTM_D7028-07", with_between);
+    let blank_claims = [
+        (
+            "blank-same-lab-instrument",
+            ClaimScope::SameLab {
+                lab: LabId::new("lab-beta").expect("lab"),
+                instrument: "  ".to_owned(),
+                method: MethodId::new("dma_tg::ASTM_D7028-07").expect("method"),
+            },
+        ),
+        (
+            "blank-cross-lab-population",
+            ClaimScope::CrossLab {
+                target_population: "".to_owned(),
+                required_applicability: None,
+            },
+        ),
+        (
+            "blank-cross-lab-applicability",
+            ClaimScope::CrossLab {
+                target_population: "valid-pop".to_owned(),
+                required_applicability: Some(" ".to_owned()),
+            },
+        ),
+        (
+            "blank-new-lab-applicability",
+            ClaimScope::NewLab {
+                target_lab: LabId::new("lab-beta").expect("lab"),
+                method: MethodId::new("dma_tg::ASTM_D7028-07").expect("method"),
+                required_applicability: Some("".to_owned()),
+            },
+        ),
+    ];
+    for (label, claim) in blank_claims {
+        let err = evaluate_reference_scope(&transfer_model, &claim, EvidenceRungTarget::ErV, None)
+            .expect_err(&format!("blank claim field `{label}` must refuse"));
+        assert_eq!(
+            err.code(),
+            Some(RefusalCode::MissingAxis),
+            "`{label}` expected FCHEM-ID-MISSING-AXIS, got {err:?}"
+        );
+    }
+}

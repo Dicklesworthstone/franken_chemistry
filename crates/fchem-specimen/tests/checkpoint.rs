@@ -275,3 +275,152 @@ fn checkpoint_property_chains_diverge_exactly_at_the_first_divergent_segment() {
     }
     support::emit("bd-045-03-checkpoint-divergence.jsonl", &lines);
 }
+
+fn encode_raw_checkpoint_fields(
+    parent: CheckpointParent,
+    specimen: fchem_specimen::SpecimenId,
+    exposure: fchem_specimen::ExposureHistoryId,
+    depth: u64,
+    time_s: fchem_elements::Rational,
+) -> Vec<u8> {
+    let mut enc = codec::Encoder::new();
+    enc.str_field(&codec::domain_tag::<StateCheckpointRef>());
+    enc.field(&parent);
+    enc.field(&specimen);
+    enc.field(&exposure);
+    enc.field(&depth);
+    enc.field(&time_s);
+    enc.str_field("end-of-cure");
+    enc.field(&Reservoirs::new());
+    enc.str_field("toy-ms.v1");
+    enc.finish()
+}
+
+#[test]
+fn decode_refuses_forged_root_and_child_checkpoint_invariants() {
+    let s1 = random_virtual(&mut Rng::new(71));
+    let s2 = random_virtual(&mut Rng::new(72));
+    let empty_hist = ExposureHistory::default();
+    let nonempty_hist = ExposureHistory::new(vec![wet()]);
+    let root = StateCheckpointRef::root(&s1, "end-of-cure", "toy-ms.v1", Reservoirs::new())
+        .expect("honest root");
+    let child = root
+        .advance(&nonempty_hist, Reservoirs::new())
+        .expect("honest child");
+
+    // Positive controls: raw helper produces byte-exact canonical encodings for honest root and child.
+    let honest_root_bytes = encode_raw_checkpoint_fields(
+        CheckpointParent::Specimen(s1.id()),
+        s1.id(),
+        empty_hist.id(),
+        0,
+        rat(0, 1),
+    );
+    assert_eq!(honest_root_bytes, codec::encode(&root));
+    assert_eq!(
+        codec::decode::<StateCheckpointRef>(&honest_root_bytes).expect("honest root decodes"),
+        root
+    );
+    let honest_child_bytes = encode_raw_checkpoint_fields(
+        CheckpointParent::Checkpoint(root.id()),
+        s1.id(),
+        nonempty_hist.id(),
+        1,
+        wet().duration_s(),
+    );
+    assert_eq!(honest_child_bytes, codec::encode(&child));
+    assert_eq!(
+        codec::decode::<StateCheckpointRef>(&honest_child_bytes).expect("honest child decodes"),
+        child
+    );
+
+    let forged_cases = [
+        (
+            "root-parent-other-specimen",
+            "parent must be its own specimen",
+            encode_raw_checkpoint_fields(
+                CheckpointParent::Specimen(s2.id()),
+                s1.id(),
+                empty_hist.id(),
+                0,
+                rat(0, 1),
+            ),
+        ),
+        (
+            "root-nonempty-exposure",
+            "empty history",
+            encode_raw_checkpoint_fields(
+                CheckpointParent::Specimen(s1.id()),
+                s1.id(),
+                nonempty_hist.id(),
+                0,
+                rat(0, 1),
+            ),
+        ),
+        (
+            "root-nonzero-time",
+            "elapsed time must be 0",
+            encode_raw_checkpoint_fields(
+                CheckpointParent::Specimen(s1.id()),
+                s1.id(),
+                empty_hist.id(),
+                0,
+                rat(60, 1),
+            ),
+        ),
+        (
+            "root-negative-time",
+            "elapsed time must be 0",
+            encode_raw_checkpoint_fields(
+                CheckpointParent::Specimen(s1.id()),
+                s1.id(),
+                empty_hist.id(),
+                0,
+                rat(-60, 1),
+            ),
+        ),
+        (
+            "child-zero-time",
+            "strictly positive",
+            encode_raw_checkpoint_fields(
+                CheckpointParent::Checkpoint(root.id()),
+                s1.id(),
+                nonempty_hist.id(),
+                1,
+                rat(0, 1),
+            ),
+        ),
+        (
+            "child-negative-time",
+            "strictly positive",
+            encode_raw_checkpoint_fields(
+                CheckpointParent::Checkpoint(root.id()),
+                s1.id(),
+                nonempty_hist.id(),
+                1,
+                rat(-10, 1),
+            ),
+        ),
+        (
+            "child-empty-exposure",
+            "empty exposure history",
+            encode_raw_checkpoint_fields(
+                CheckpointParent::Checkpoint(root.id()),
+                s1.id(),
+                empty_hist.id(),
+                1,
+                rat(86_400, 1),
+            ),
+        ),
+    ];
+
+    for (label, expected_reason, bytes) in forged_cases {
+        let err = codec::decode::<StateCheckpointRef>(&bytes)
+            .expect_err(&format!("forged checkpoint `{label}` must fail decode"));
+        assert!(
+            err.reason.contains(expected_reason),
+            "forged checkpoint `{label}` failed for unexpected reason: {}",
+            err.reason
+        );
+    }
+}

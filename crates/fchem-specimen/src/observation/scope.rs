@@ -53,6 +53,55 @@ pub enum ClaimScope {
     },
 }
 
+impl ClaimScope {
+    /// Validate non-blank text fields on a [`ClaimScope`].
+    pub fn validate(&self) -> Result<()> {
+        match self {
+            Self::SameLab { instrument, .. } => {
+                if blank(instrument) {
+                    return Err(Refusal::missing(
+                        "claim instrument",
+                        "Supply a non-blank instrument for ClaimScope::SameLab.",
+                    )
+                    .into());
+                }
+            }
+            Self::CrossLab {
+                target_population,
+                required_applicability,
+            } => {
+                if blank(target_population) {
+                    return Err(Refusal::missing(
+                        "target_population",
+                        "Supply a non-blank target_population for ClaimScope::CrossLab.",
+                    )
+                    .into());
+                }
+                if required_applicability.as_deref().is_some_and(blank) {
+                    return Err(Refusal::missing(
+                        "required_applicability",
+                        "Supply a non-blank applicability or None for ClaimScope::CrossLab.",
+                    )
+                    .into());
+                }
+            }
+            Self::NewLab {
+                required_applicability,
+                ..
+            } => {
+                if required_applicability.as_deref().is_some_and(blank) {
+                    return Err(Refusal::missing(
+                        "required_applicability",
+                        "Supply a non-blank applicability or None for ClaimScope::NewLab.",
+                    )
+                    .into());
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 /// Explicit uncertainty bracket for an incomplete budget or OPEN-ID-04 DSC cross-lab use under ER-E1 (§8.7 G-ID-04).
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeclaredBracket {
@@ -71,43 +120,53 @@ impl DeclaredBracket {
         bounds_source: impl Into<String>,
         sensitivity_report: impl Into<String>,
     ) -> Result<Self> {
-        let unit = unit.into();
-        let bounds_source = bounds_source.into();
-        let sensitivity_report = sensitivity_report.into();
-        if !lower_sd.is_finite() || lower_sd < 0.0 {
+        let bracket = Self {
+            lower_sd,
+            upper_sd,
+            unit: unit.into(),
+            bounds_source: bounds_source.into(),
+            sensitivity_report: sensitivity_report.into(),
+        };
+        bracket.validate()?;
+        Ok(bracket)
+    }
+
+    /// Validate all bounds and metadata fields (including for struct-literal instances).
+    pub fn validate(&self) -> Result<()> {
+        if !self.lower_sd.is_finite() || self.lower_sd < 0.0 {
             return Err(Error::OutOfDomain {
                 field: "lower_sd",
-                value: lower_sd.to_string(),
+                value: self.lower_sd.to_string(),
             });
         }
-        if !upper_sd.is_finite() || upper_sd < lower_sd {
+        if !self.upper_sd.is_finite() || self.upper_sd < self.lower_sd {
             return Err(Error::OutOfDomain {
                 field: "upper_sd",
-                value: format!("{upper_sd} < lower_sd {lower_sd}"),
+                value: format!("{} < lower_sd {}", self.upper_sd, self.lower_sd),
             });
         }
-        if blank(&unit) {
-            return Err(Refusal::missing("bracket unit", "Supply a non-blank unit for DeclaredBracket.").into());
+        if blank(&self.unit) {
+            return Err(Refusal::missing(
+                "bracket unit",
+                "Supply a non-blank unit for DeclaredBracket.",
+            )
+            .into());
         }
-        if blank(&bounds_source) {
-            return Err(
-                Refusal::missing("bounds_source", "Cite the source of the declared bracket bounds.").into(),
-            );
+        if blank(&self.bounds_source) {
+            return Err(Refusal::missing(
+                "bounds_source",
+                "Cite the source of the declared bracket bounds.",
+            )
+            .into());
         }
-        if blank(&sensitivity_report) {
+        if blank(&self.sensitivity_report) {
             return Err(Refusal::missing(
                 "sensitivity_report",
                 "Report sensitivity of the ER-E1 metric across the declared bracket.",
             )
             .into());
         }
-        Ok(Self {
-            lower_sd,
-            upper_sd,
-            unit,
-            bounds_source,
-            sensitivity_report,
-        })
+        Ok(())
     }
 }
 
@@ -171,8 +230,9 @@ pub fn evaluate_reference_scope(
     target: EvidenceRungTarget,
     er_e1_bracket: Option<DeclaredBracket>,
 ) -> Result<ScopeDecision> {
-    // 1. Validate model integrity (including BD-452 FCHEM-CLM-SOURCE-DOUBLE-COUNT).
+    // 1. Validate model and claim scope integrity (including BD-452 FCHEM-CLM-SOURCE-DOUBLE-COUNT).
     model.validate()?;
+    claim_scope.validate()?;
 
     // 2. Check same-lab budget completeness (A6).
     let missing = missing_same_lab_components(model);
@@ -187,10 +247,13 @@ pub fn evaluate_reference_scope(
             )
             .into()),
             EvidenceRungTarget::ErE1 => match er_e1_bracket {
-                Some(bracket) => Ok(ScopeDecision::AdmittedErE1WithBracket {
-                    bracket,
-                    missing_components: missing,
-                }),
+                Some(bracket) => {
+                    bracket.validate()?;
+                    Ok(ScopeDecision::AdmittedErE1WithBracket {
+                        bracket,
+                        missing_components: missing,
+                    })
+                }
                 None => Err(Refusal::new(
                     RefusalCode::UnstatedUncertainty,
                     format!(
@@ -261,6 +324,7 @@ pub fn evaluate_reference_scope(
             } else if target == EvidenceRungTarget::ErE1
                 && let Some(bracket) = er_e1_bracket
             {
+                bracket.validate()?;
                 // OPEN-ID-04: e.g. DSC reference at ER-E1 may report a declared bracket and sensitivity
                 // when BetweenLab is unmeasured; ER-V ALWAYS refuses FCHEM-ID-REFERENCE-SCOPE.
                 Ok(ScopeDecision::AdmittedErE1WithBracket {
@@ -292,6 +356,7 @@ pub fn evaluate_reference_scope(
             } else if target == EvidenceRungTarget::ErE1
                 && let Some(bracket) = er_e1_bracket
             {
+                bracket.validate()?;
                 Ok(ScopeDecision::AdmittedErE1WithBracket {
                     bracket,
                     missing_components: vec![ComponentKind::BetweenLab],

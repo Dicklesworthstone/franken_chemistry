@@ -136,12 +136,34 @@ pub(crate) fn exact(text: &str, where_: &str) -> FormulationResult<Rational> {
     }
 }
 
+fn with_article(kind: &str) -> String {
+    let article = if matches!(
+        kind.as_bytes().first(),
+        Some(b'a' | b'e' | b'i' | b'o' | b'u')
+    ) {
+        "an"
+    } else {
+        "a"
+    };
+    format!("{article} {kind}")
+}
+
+fn describe_value(value: Option<&Value>) -> String {
+    match value {
+        None => "missing".to_owned(),
+        Some(Value::Str(s)) => format!("found {s:?}"),
+        Some(Value::Num { text, .. }) => format!("found {text}"),
+        Some(Value::Bool(b)) => format!("found {b}"),
+        Some(other) => format!("found {}", with_article(other.kind())),
+    }
+}
+
 fn number(value: &Value, where_: &str) -> FormulationResult<Rational> {
     match value {
         Value::Num { text, .. } => exact(text, where_),
         other => Err(refuse(
             where_,
-            format!("expected a number, found a {}", other.kind()),
+            format!("expected a number, found {}", with_article(other.kind())),
         )),
     }
 }
@@ -158,7 +180,10 @@ fn quoted(value: &Value, where_: &str) -> FormulationResult<Rational> {
         )),
         other => Err(refuse(
             where_,
-            format!("expected a quoted exact value, found a {}", other.kind()),
+            format!(
+                "expected a quoted exact value, found {}",
+                with_article(other.kind())
+            ),
         )),
     }
 }
@@ -168,7 +193,7 @@ fn string<'v>(value: &'v Value, where_: &str) -> FormulationResult<&'v str> {
         Value::Str(text) => Ok(text),
         other => Err(refuse(
             where_,
-            format!("expected a string, found a {}", other.kind()),
+            format!("expected a string, found {}", with_article(other.kind())),
         )),
     }
 }
@@ -178,7 +203,10 @@ fn boolean(value: &Value, where_: &str) -> FormulationResult<bool> {
         Value::Bool(b) => Ok(*b),
         other => Err(refuse(
             where_,
-            format!("expected true or false, found a {}", other.kind()),
+            format!(
+                "expected true or false, found {}",
+                with_article(other.kind())
+            ),
         )),
     }
 }
@@ -188,7 +216,7 @@ fn table<'v>(value: &'v Value, where_: &str) -> FormulationResult<&'v BTreeMap<S
         Value::Table(t) => Ok(t),
         other => Err(refuse(
             where_,
-            format!("expected a table, found a {}", other.kind()),
+            format!("expected a table, found {}", with_article(other.kind())),
         )),
     }
 }
@@ -216,8 +244,8 @@ fn range(value: &Value, where_: &str) -> FormulationResult<RationalInterval> {
         other => Err(refuse(
             where_,
             format!(
-                "expected a [low, high] datasheet range, found a {}",
-                other.kind()
+                "expected a [low, high] datasheet range, found {}",
+                with_article(other.kind())
             ),
         )),
     }
@@ -252,10 +280,17 @@ pub(crate) fn read(text: &str) -> FormulationResult<RecipeDecl> {
     let get = |key: &str| root.get(key);
     match get("schema").map(|v| string(v, "schema")).transpose()? {
         Some(RECIPE_SCHEMA) => {}
-        other => {
+        Some(other) => {
             return Err(missing(
                 "schema",
                 format!("expected {RECIPE_SCHEMA:?}, found {other:?}"),
+                "Declare schema = \"fchem.recipe.v1\".",
+            ));
+        }
+        None => {
+            return Err(missing(
+                "schema",
+                format!("missing; expected {RECIPE_SCHEMA:?}"),
                 "Declare schema = \"fchem.recipe.v1\".",
             ));
         }
@@ -263,12 +298,19 @@ pub(crate) fn read(text: &str) -> FormulationResult<RecipeDecl> {
     let origin = match get("values").map(|v| string(v, "values")).transpose()? {
         Some("illustrative") => ValueOrigin::Illustrative,
         Some("specification") => ValueOrigin::Specification,
-        other => {
+        Some(other) => {
             return Err(missing(
                 "values",
                 format!(
                     "found {other:?}; the file must say whether its datasheet values are illustrative"
                 ),
+                "Declare values = \"illustrative\" or values = \"specification\".",
+            ));
+        }
+        None => {
+            return Err(missing(
+                "values",
+                "missing; the file must say whether its datasheet values are illustrative",
                 "Declare values = \"illustrative\" or values = \"specification\".",
             ));
         }
@@ -278,9 +320,13 @@ pub(crate) fn read(text: &str) -> FormulationResult<RecipeDecl> {
         .transpose()?;
     let convention_id = CONVENTION.lines().next().unwrap_or_default();
     if conversions != Some(convention_id) {
+        let found = match conversions {
+            Some(other) => format!("found {other:?}"),
+            None => "missing".to_owned(),
+        };
         return Err(missing(
             "conversions",
-            format!("found {conversions:?}; only {convention_id} is implemented"),
+            format!("{found}; only {convention_id} is implemented"),
             "Declare conversions = \"PU-CONV-1\".",
         ));
     }
@@ -311,14 +357,23 @@ pub(crate) fn read(text: &str) -> FormulationResult<RecipeDecl> {
         other => {
             return Err(missing(
                 "entry_basis",
-                format!("found {other:?}"),
+                describe_value(other),
                 "Declare entry_basis = \"mass_g\", \"mass_fraction\" or { pphp = [polyol slots] }.",
             ));
         }
     };
     let target_index = get("target_index")
         .map(|v| -> FormulationResult<TargetIndex> {
-            let t = table(v, "target_index")?;
+            let Value::Table(t) = v else {
+                return Err(FormulationRefusal::core(
+                    RefusalCode::CompositionUnclosed,
+                    format!(
+                        "target_index: expected a table, found {}",
+                        with_article(v.kind())
+                    ),
+                    "Write target_index as a table, for example target_index = { value = \"105\", count_water = true }.",
+                ));
+            };
             check_keys(
                 t,
                 &["value", "count_water", "count_amines", "count_acids"],
@@ -327,7 +382,11 @@ pub(crate) fn read(text: &str) -> FormulationResult<RecipeDecl> {
             let value = t.get("value").ok_or_else(|| {
                 missing("target_index", "no value", "Declare value = \"<index>\".")
             })?;
-            let flag = |key: &str| t.get(key).map(|v| boolean(v, key)).transpose();
+            let flag = |key: &str| {
+                t.get(key)
+                    .map(|v| boolean(v, &format!("target_index.{key}")))
+                    .transpose()
+            };
             Ok(TargetIndex {
                 value: IsocyanateIndex::new(quoted(value, "target_index.value")?)?,
                 count_water: flag("count_water")?,
@@ -413,7 +472,7 @@ fn slot(
     let name = string(
         t.get("name")
             .ok_or_else(|| missing(where_, "no name", "Name every slot."))?,
-        where_,
+        &format!("{where_} name"),
     )?
     .to_owned();
     let where_ = format!("slot {name:?}");
@@ -421,13 +480,13 @@ fn slot(
     let role_text = string(
         t.get("role")
             .ok_or_else(|| missing(where_, "no role", "Give every slot a role."))?,
-        where_,
+        &format!("{where_} role"),
     )?;
     let role = Role::from_name(role_text)
         .ok_or_else(|| refuse(where_, format!("unknown role {role_text:?}")))?;
     let text_opt = |key: &str| {
         t.get(key)
-            .map(|v| string(v, where_).map(str::to_owned))
+            .map(|v| string(v, &format!("{where_} {key}")).map(str::to_owned))
             .transpose()
     };
     let package = text_opt("package")?;
@@ -452,7 +511,7 @@ fn slot(
             ));
         }
         ["subassembly"] => {
-            let sub_name = string(&t["subassembly"], where_)?;
+            let sub_name = string(&t["subassembly"], &format!("{where_} subassembly"))?;
             let sub = subassemblies.get(sub_name).ok_or_else(|| {
                 missing(
                     where_,
@@ -507,7 +566,10 @@ fn slot(
         .into_iter()
         .filter(|k| t.contains_key(*k))
         .collect();
-    let shared_nominal = t.get("nominal").map(|v| number(v, where_)).transpose()?;
+    let shared_nominal = t
+        .get("nominal")
+        .map(|v| number(v, &format!("{where_} nominal")))
+        .transpose()?;
     if shared_nominal.is_some() && ranges.len() != 1 {
         return Err(refuse(
             where_,
@@ -519,9 +581,10 @@ fn slot(
         ));
     }
     let nominal_for = |key: &str| -> FormulationResult<Option<Rational>> {
+        let field = format!("{key}_nominal");
         let specific = t
-            .get(&format!("{key}_nominal"))
-            .map(|v| number(v, where_))
+            .get(&field)
+            .map(|v| number(v, &format!("{where_} {field}")))
             .transpose()?;
         match (specific, shared_nominal) {
             (Some(_), Some(_)) => Err(refuse(where_, format!("{key} has two nominals"))),
@@ -531,7 +594,11 @@ fn slot(
     };
     let mut kinds = Vec::new();
     for key in &ranges {
-        let input = ctx.input(range(&t[*key], where_)?, source(key), nominal_for(key)?)?;
+        let input = ctx.input(
+            range(&t[*key], &format!("{where_} {key}"))?,
+            source(key),
+            nominal_for(key)?,
+        )?;
         kinds.push(match *key {
             "oh_number" => SemanticValue::OhNumber(OhNumber::new(input)?),
             "acid_number" => SemanticValue::AcidNumber(AcidNumber::new(input)?),
@@ -542,7 +609,7 @@ fn slot(
     // weight already states its exact value and cannot take an override.
     let ew_nominal = t
         .get("eq_weight_nominal")
-        .map(|v| number(v, where_))
+        .map(|v| number(v, &format!("{where_} eq_weight_nominal")))
         .transpose()?;
     if ew_nominal.is_some() && !matches!(t.get("eq_weight"), Some(Value::Array(_))) {
         return Err(refuse(
@@ -552,9 +619,13 @@ fn slot(
     }
     if let Some(v) = t.get("eq_weight") {
         let input = match v {
-            Value::Array(_) => ctx.input(range(v, where_)?, source("eq_weight"), ew_nominal)?,
+            Value::Array(_) => ctx.input(
+                range(v, &format!("{where_} eq_weight"))?,
+                source("eq_weight"),
+                ew_nominal,
+            )?,
             Value::Str(text) => {
-                let value = exact(text, where_)?;
+                let value = exact(text, &format!("{where_} eq_weight"))?;
                 ctx.input(
                     RationalInterval::point(value),
                     source("eq_weight"),
@@ -565,8 +636,8 @@ fn slot(
                 return Err(refuse(
                     where_,
                     format!(
-                        "eq_weight must be a string or a range, not a {}",
-                        other.kind()
+                        "eq_weight must be a string or a range, not {}",
+                        with_article(other.kind())
                     ),
                 ));
             }
@@ -578,10 +649,14 @@ fn slot(
     match (t.get("density"), t.get("density_temperature_k")) {
         (None, None) => {}
         (Some(d), Some(temperature)) => {
-            let input = ctx.input(range(d, where_)?, source("density"), None)?;
+            let input = ctx.input(
+                range(d, &format!("{where_} density"))?,
+                source("density"),
+                None,
+            )?;
             kinds.push(SemanticValue::Density(Density::new(
                 input,
-                number(temperature, where_)?,
+                number(temperature, &format!("{where_} density_temperature_k"))?,
             )?));
         }
         _ => {
@@ -605,7 +680,7 @@ fn slot(
     };
     let mut slot = Slot::new(ingredient.clone(), role, package, stage)?;
     if let Some(v) = t.get("volatile") {
-        slot = slot.with_volatile(boolean(v, where_)?);
+        slot = slot.with_volatile(boolean(v, &format!("{where_} volatile"))?);
     }
     let card = IngredientCard::new(ingredient, BTreeSet::from([role]), kinds, tier)?;
     Ok((
@@ -625,7 +700,7 @@ fn ingredient(
     where_: &str,
 ) -> FormulationResult<(IngredientRef, LicenseTier)> {
     if let Some(v) = t.get("molecule") {
-        let text = string(v, where_)?;
+        let text = string(v, &format!("{where_} molecule"))?;
         let id = MoleculeId::from_str(text).map_err(|e| {
             refuse(
                 where_,
@@ -638,20 +713,20 @@ fn ingredient(
         ));
     }
     if let Some(v) = t.get("smiles") {
-        let molecule = read_smiles(string(v, where_)?)?;
+        let molecule = read_smiles(string(v, &format!("{where_} smiles"))?)?;
         return Ok((
             IngredientRef::Molecule(molecule.id()?),
             LicenseTier::OpenRedistributable,
         ));
     }
     if let Some(v) = t.get("polymer") {
-        let id = PolymerSpecId::from_display(string(v, where_)?)?;
+        let id = PolymerSpecId::from_display(string(v, &format!("{where_} polymer"))?)?;
         return Ok((IngredientRef::Polymer(id), LicenseTier::OpenRedistributable));
     }
     let grade = string(
         t.get("grade")
             .ok_or_else(|| missing(where_, "no ingredient", "Name the ingredient."))?,
-        where_,
+        &format!("{where_} grade"),
     )?;
     let need = |key: &str, repair: &str| {
         t.get(key)
@@ -662,7 +737,7 @@ fn ingredient(
             "spec",
             "State spec = \"blake3:<64 lowercase hex>\" of the datasheet.",
         )?,
-        where_,
+        &format!("{where_} spec"),
     )?;
     let doc_hash = spec_text
         .strip_prefix("blake3:")
@@ -679,20 +754,20 @@ fn ingredient(
         })?;
     let revision = string(
         need("spec_revision", "State the datasheet revision label.")?,
-        where_,
+        &format!("{where_} spec_revision"),
     )?;
     let tier_text = string(
         need(
             "tier",
             "State the licence tier: T-OPEN, T-SHAREALIKE, T-FACTS or T-QUARANTINE.",
         )?,
-        where_,
+        &format!("{where_} tier"),
     )?;
     let tier = LicenseTier::from_display_name(tier_text)
         .ok_or_else(|| refuse(where_, format!("unknown licence tier {tier_text:?}")))?;
     let supplier = match t.get("supplier") {
         None => Supplier::NOT_NAMED_BY_SPEC,
-        Some(v) => Supplier::named(string(v, where_)?)?,
+        Some(v) => Supplier::named(string(v, &format!("{where_} supplier"))?)?,
     };
     let spec = SpecRevisionRef::new(doc_hash, revision, tier)?;
     Ok((
@@ -733,8 +808,8 @@ fn part(value: &Value, where_: &str) -> FormulationResult<IngredientRef> {
         other => Err(refuse(
             where_,
             format!(
-                "a core or shell is a MoleculeId/PolymerSpecId display string or an inline table, not a {}",
-                other.kind()
+                "a core or shell is a MoleculeId/PolymerSpecId display string or an inline table, not {}",
+                with_article(other.kind())
             ),
         )),
     }
@@ -757,10 +832,13 @@ fn subassembly(
     };
     let core = part(field("core")?, &format!("{where_} core"))?;
     let shell = part(field("shell")?, &format!("{where_} shell"))?;
-    let bounds = range(field("core_mass_fraction")?, where_)?;
+    let bounds = range(
+        field("core_mass_fraction")?,
+        &format!("{where_} core_mass_fraction"),
+    )?;
     let nominal = t
         .get("core_mass_fraction_nominal")
-        .map(|v| number(v, where_))
+        .map(|v| number(v, &format!("{where_} core_mass_fraction_nominal")))
         .transpose()?;
     let fraction = CoreMassFraction::new(ctx.input(
         bounds,
