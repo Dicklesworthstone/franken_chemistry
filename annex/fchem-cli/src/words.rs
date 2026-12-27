@@ -261,6 +261,14 @@ mod tests {
     }
 
     #[test]
+    fn a_leading_equals_sign_survives_shell_and_response_file_quoting() {
+        let args = ["--recipe", "=sh", "--source", "=recipe.toml", "slot=one"];
+        let printed = crate::robot::command_line(&args);
+        assert_eq!(printed, "--recipe '=sh' --source '=recipe.toml' slot=one");
+        assert_eq!(plain(&printed), list(&args));
+    }
+
+    #[test]
     fn a_file_is_split_as_a_shell_would_split_the_command() {
         for (text, expected) in [
             (

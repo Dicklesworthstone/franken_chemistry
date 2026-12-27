@@ -298,10 +298,18 @@ fn fill(draft: &str, known: impl Fn(&str, &str) -> Vec<String>) -> String {
 
 /// An empty directory of its own for one test.
 fn scratch(name: &str) -> PathBuf {
-    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("draft-{name}"));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    dir
+    let base = Path::new(env!("CARGO_TARGET_TMPDIR"));
+    std::fs::create_dir_all(base).unwrap();
+    // A repeat run must not clear another run's filled recipe or saved draft.
+    for attempt in 0..1000 {
+        let dir = base.join(format!("draft-{name}-{}-{attempt}", std::process::id()));
+        match std::fs::create_dir(&dir) {
+            Ok(()) => return dir,
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
+            Err(error) => panic!("create {}: {error}", dir.display()),
+        }
+    }
+    panic!("no free test directory for draft {name}");
 }
 
 fn write(dir: &Path, name: &str, bytes: impl AsRef<[u8]>) -> String {
@@ -973,13 +981,43 @@ fn a_draft_keeps_the_named_recipe_when_run_from_the_same_directory() {
         };
         let coating = (verb[0] == "migrate").then(|| Coating::soft(&dir));
         let unusual = if cfg!(windows) { "A B" } else { "?" };
-        for (index, name) in ["-", "Mia's #1.toml", unusual].into_iter().enumerate() {
+        let suffix = if coating.is_none() {
+            " --batch-g 900"
+        } else {
+            ""
+        };
+        for (index, name) in [
+            "-",
+            "Mia's #1.toml",
+            unusual,
+            "=recipe.toml",
+            "name=recipe.toml",
+        ]
+        .into_iter()
+        .enumerate()
+        {
             write(&dir, name, &recipe);
             let mut args = vec!["draft", verb[0], verb[1], name];
             if coating.is_none() {
                 args.extend(["--batch-g", "900"]);
             }
             let text = run(&args);
+            if matches!(name, "=recipe.toml" | "name=recipe.toml") {
+                let shown = if name.starts_with('=') {
+                    "'=recipe.toml'"
+                } else {
+                    name
+                };
+                let head = format!(
+                    "# This is the text of: fchem draft {} {} {shown}{suffix}\n",
+                    verb[0], verb[1]
+                );
+                assert!(text.contains(&head), "{name:?}: {text}");
+                assert!(
+                    text.contains(&format!("\n--recipe {shown}\n")),
+                    "{name:?}: {text}"
+                );
+            }
             let completed = match &coating {
                 Some(example) => example.fill(&text),
                 None => foam::fill(&text, None),
@@ -1002,6 +1040,7 @@ fn a_draft_keeps_the_named_recipe_when_run_from_the_same_directory() {
             results.push(out);
         }
     }
+    assert_eq!(results.len(), 12);
     assert_valid(&results);
 }
 
@@ -1089,5 +1128,84 @@ fn draft_refuses_reserved_and_control_slot_or_core_values_and_keeps_prefix_names
     let ran = fchem(&["--args", &write(&dir, "ok.args", foam::fill(&text, None))]);
     assert_eq!(ran.exit, 0, "{}", ran.line);
     lines.push(ran.line);
+    assert_valid(&lines);
+}
+
+#[test]
+fn malformed_batch_g_wins_before_missing_recipe() {
+    let missing_path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!(
+        "fchem-draft-never-created-{}.toml",
+        std::process::id()
+    ));
+    assert!(!missing_path.exists(), "{}", missing_path.display());
+    let missing = missing_path.to_str().unwrap();
+
+    let usage_fix = "Usage: fchem draft COMMAND RECIPE [--batch-g GRAMS], where COMMAND is migrate recipe, migrate recipe-history, meso foam or meso foam-coupled-recharge";
+    let size_fix = "Write the size of the batch in grams, without a unit, such as `--batch-g 500`.";
+    let cases: [(&[&str], &str, &str); 4] = [
+        (
+            &["draft", "migrate", "recipe", missing, "--batch-g"],
+            "a value is missing after --batch-g",
+            usage_fix,
+        ),
+        (
+            &["draft", "meso", "foam", missing, "--batch-g", "bad"],
+            "--batch-g needs a number above zero, not \"bad\"",
+            size_fix,
+        ),
+        (
+            &["draft", "meso", "foam", missing, "--batch-g", "0"],
+            "--batch-g needs a number above zero, not \"0\"",
+            size_fix,
+        ),
+        (
+            &[
+                "draft",
+                "migrate",
+                "recipe",
+                missing,
+                "--batch-g",
+                "100",
+                "--batch-g",
+                "200",
+            ],
+            "--batch-g stands twice, or fchem draft does not take it",
+            usage_fix,
+        ),
+    ];
+    let mut lines = Vec::new();
+    for (args, what, fix) in cases {
+        let ran = fchem(args);
+        assert_eq!((ran.exit, ran.code()), (1, USAGE), "{args:?}: {}", ran.line);
+        assert_eq!(ran.payload(), &Value::Null, "{args:?}: {}", ran.line);
+        assert_eq!(
+            ran.text("refusal.what"),
+            Some(what),
+            "{args:?}: {}",
+            ran.line
+        );
+        assert_eq!(ran.text("refusal.fix"), Some(fix), "{args:?}: {}", ran.line);
+        lines.push(ran.line);
+    }
+
+    // Control: a valid --batch-g reaches the missing recipe path and reports the unread file.
+    let control = fchem(&["draft", "meso", "foam", missing, "--batch-g", "900"]);
+    assert_eq!(
+        (control.exit, control.code()),
+        (1, USAGE),
+        "{}",
+        control.line
+    );
+    assert_eq!(control.payload(), &Value::Null, "{}", control.line);
+    let what = control.text("refusal.what").unwrap();
+    let unread = format!("cannot read {missing}: ");
+    assert!(what.starts_with(&unread), "{what}");
+    assert_eq!(
+        control.text("refusal.fix"),
+        Some("Check the path."),
+        "{}",
+        control.line
+    );
+    lines.push(control.line);
     assert_valid(&lines);
 }

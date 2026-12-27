@@ -23,8 +23,9 @@ table, the schemas in `schemas/` and the output of the examples. `tests/robot_do
   `--format table` choose. The answer is in `payload`.
 - **Long commands:** `fchem --args FILE` takes a command, or a part of one, from a text file with comments. The answer holds
   the full command. `annex/fchem-cli/examples/cases/` has five such files. For your own recipe file `fchem draft
-  VERB RECIPE` prints one with a `?` for each missing number. VERB is `migrate recipe`, `migrate recipe-history`, `meso foam`
-  or `meso foam-coupled-recharge`.
+  VERB RECIPE [--batch-g GRAMS]` prints one with a `?` for each missing number; `--batch-g GRAMS` is required for
+  parts (`pphp`) recipes (for example, `fchem draft meso foam crates/fchem-formulation/tests/data/recipes/illustrative-visco-pcm-b.toml --batch-g 900`).
+  VERB is `migrate recipe`, `migrate recipe-history`, `meso foam` or `meso foam-coupled-recharge`.
 - **Schema:** `fchem --schema VERB` prints the JSON Schema of that verb's results. `fchem --schema` prints the part that
   all verbs share.
 - **Exit codes:** 0 is a result, 1 a usage or file error, 2 a refusal with a reason, and 3 a run over its limits.
@@ -201,7 +202,8 @@ pub(crate) fn command_line<S: AsRef<str>>(words: &[S]) -> String {
 /// `arg` as a shell and `--args` read it. `--args` knows no backslash.
 pub(crate) fn quoted(arg: &str) -> String {
     let plain = |c: char| c.is_ascii_alphanumeric() || "-_./=:,+%".contains(c);
-    if !arg.is_empty() && arg.chars().all(plain) {
+    // With zsh's EQUALS option, a bare =name expands to a command path.
+    if !arg.is_empty() && !arg.starts_with('=') && arg.chars().all(plain) {
         arg.to_owned()
     } else {
         format!("'{}'", arg.replace('\'', "'\"'\"'"))
