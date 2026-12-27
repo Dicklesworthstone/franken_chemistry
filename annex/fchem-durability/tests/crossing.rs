@@ -172,10 +172,23 @@ fn irregular_time_grid_exhaustively_recovers_dwell_on_deterministic_paths() {
                 RationalInterval::point(if observed { q("1") } else { q("0") }),
             );
         }
+        let m = s.clone();
         s.law = FailureLaw::WeightedInspections(vec![InspectionPath {
             weight: q("1"),
-            failed: indicators,
+            failed: indicators.clone(),
         }]);
+        let hit = RationalInterval::point(if indicators[..4].contains(&true) { q("1") } else { q("0") });
+        assert_eq!(m.probability(First, Discrete, q("10")).unwrap(), hit);
+        assert_eq!(s.probability(First, Discrete, q("10")).unwrap(), hit);
+        for dwell in [1, 7, 9, 10] {
+            let ok = (0..4).any(|a| (a..4).any(|b| times[b] - times[a] >= dwell && indicators[a..=b].iter().all(|&x| x)));
+            let event = Persistent { dwell_s: Rational::integer(dwell) };
+            let point = RationalInterval::point(if ok { q("1") } else { q("0") });
+            assert_eq!(m.probability(event, Discrete, q("10")).unwrap(), point);
+            assert_eq!(s.probability(event, Discrete, q("10")).unwrap(), point);
+        }
+        assert_eq!(m.probability(Terminal, Discrete, q("10")).unwrap(), band("0", "1"));
+        assert_eq!(s.probability(Terminal, Discrete, q("10")).unwrap(), band("0", "1"));
         assert!(s.probability(First, Continuous, q("17")).is_err());
     }
 }
@@ -356,4 +369,32 @@ fn overlapping_nonabsorbing_dwell_keeps_conservative_marginal_bounds() {
             .unwrap(),
         q("2/5")
     );
+}
+
+#[test]
+fn cutoff_dwell_excludes_recovery_at_cutoff_and_strictly_larger_dwell() {
+    let grid = |mut s: FailureSchedule| {
+        s.times_s = [0, 5, 10, 15].map(seconds).to_vec();
+        s.maximum_horizon_s = q("15");
+        s
+    };
+    let (h, d10, d11) = (
+        q("10"),
+        Persistent { dwell_s: q("10") },
+        Persistent { dwell_s: q("11") },
+    );
+    for (bits, probs, at_10) in [
+        ("1101", ["1", "1", "0", "1"], "0"),
+        ("1110", ["1", "1", "1", "0"], "1"),
+    ] {
+        let path = grid(joint(&[("1", bits)]));
+        assert_eq!(path.point_probability(d10, Discrete, h).unwrap(), q(at_10));
+        assert_eq!(path.point_probability(d11, Discrete, h).unwrap(), q("0"));
+        let marg = grid(schedule(&probs, false));
+        assert_eq!(
+            marg.probability(d10, Discrete, h).unwrap(),
+            band(at_10, at_10)
+        );
+        assert_eq!(marg.probability(d11, Discrete, h).unwrap(), band("0", "0"));
+    }
 }
