@@ -5,7 +5,7 @@
 
 use std::collections::BTreeMap;
 
-use fchem_elements::Rational;
+use fchem_elements::{Rational, RefusalCode};
 use fchem_formulation::{AmountDecl, RecipeDecl, Role};
 
 use crate::commands::in_full;
@@ -66,11 +66,28 @@ pub(crate) fn check_dose(recipe: &RecipeDecl) -> Result<(), Refused> {
     Ok(())
 }
 
+// Overflow means that the entire spelling was valid, including a
+// nonzero divisor. Even 0 / (an oversized integer) is a zero batch.
+fn positive_overflow(text: &str) -> bool {
+    let Some((n, d)) = text.split_once('/') else {
+        return !text.starts_with('-');
+    };
+    n.starts_with('-') == d.starts_with('-') && n.bytes().any(|b| matches!(b, b'1'..=b'9'))
+}
+
 /// The batch size that stands after the option.
 pub(crate) fn size(grams: &str) -> Result<Rational, Refused> {
     let number = in_full(grams);
-    match number.as_deref().unwrap_or(grams).parse::<Rational>() {
+    let text = number.as_deref().unwrap_or(grams);
+    match text.parse::<Rational>() {
         Ok(size) if size > Rational::ZERO => Ok(size),
+        Err(err) if err.code == RefusalCode::Overflow && positive_overflow(text) => {
+            Err(Refused::typed(
+                "FCHEM-NUM-OVERFLOW",
+                format!("{OPTION} {grams:?} exceeds the exact 128-bit representation"),
+                FEWER_DIGITS,
+            ))
+        }
         _ => Err(Refused::usage(
             format!("{OPTION} needs a number above zero, not {grams:?}"),
             "Write the size of the batch in grams, without a unit, such as `--batch-g 500`.",

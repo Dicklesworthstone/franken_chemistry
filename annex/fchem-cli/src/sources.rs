@@ -404,11 +404,18 @@ fn recipe_tail(args: &[String], after_bound_pu: usize, need_film: bool) -> Vec<u
     let Some(binding) = normalized_recipe_binding(args, after_bound_pu, need_film) else {
         return vec![];
     };
-    if fchem_rung_network::cli::bound_pu::recipe_file::validate_options(&binding).is_ok() {
-        vec![after_bound_pu + 1]
-    } else {
-        vec![]
+    if fchem_rung_network::cli::bound_pu::recipe_file::validate_options(&binding).is_err() {
+        return vec![];
     }
+    if need_film {
+        // The normalized binding keeps the original token count. A literal
+        // "--film" in a filename, source or rationale is not the boundary.
+        let film_start = after_bound_pu + binding.len() + 1;
+        if !crate::commands::valid_recipe_film(&args[film_start..]) {
+            return vec![];
+        }
+    }
+    vec![after_bound_pu + 1]
 }
 
 fn valid_checks(tail: &[String]) -> bool {
@@ -431,31 +438,56 @@ fn weighed_tail(args: &[String], after_weighed: usize) -> Vec<usize> {
     }
 }
 
-fn walk_wrapped(mut section: Section, args: &[String]) -> Vec<usize> {
+// Stop at the binding (or the first unknown/incomplete option). Consume
+// whole fields so their values, even adjacent "--bound-pu" and "--recipe"
+// strings, cannot become option names during capture or diagnostics.
+fn wrapped_prefix(path: &[&str], args: &[String]) -> Option<(Section, usize)> {
+    let mut section = match path {
+        ["network"] => Section::Network,
+        ["migrate", "recipe"] => Section::MigrateRecipe,
+        ["migrate", "recipe-history"] => Section::MigrateHistory,
+        ["meso", "foam"] => Section::Foam,
+        ["meso", "foam-thermal"] => Section::FoamThermal,
+        ["meso", "foam-recharge"] => Section::FoamRecharge,
+        ["meso", "foam-coupled-recharge"] => Section::FoamCoupled,
+        _ => return None,
+    };
     let mut cursor = 0;
     while let Some(flag) = args.get(cursor) {
-        let after = cursor + 1;
-        match (section, flag.as_str()) {
-            (
-                Section::Network | Section::MigrateRecipe | Section::MigrateHistory | Section::Foam,
-                "--bound-pu",
-            ) => return recipe_tail(args, after, matches!(section, Section::MigrateHistory)),
-            (Section::FoamThermal | Section::FoamRecharge | Section::FoamCoupled, "--foam") => {
-                section = Section::Foam;
-                cursor = after;
-            }
-            (Section::FoamRecharge | Section::FoamCoupled, "--weighed-article") => {
-                return weighed_tail(args, after);
-            }
-            _ => {
-                let Some(next) = step_section(section, args, cursor) else {
-                    return vec![];
-                };
-                cursor = next;
-            }
+        if matches!(
+            section,
+            Section::FoamThermal | Section::FoamRecharge | Section::FoamCoupled
+        ) && flag == "--foam"
+        {
+            section = Section::Foam;
+            cursor += 1;
+        } else if let Some(next) = step_section(section, args, cursor) {
+            cursor = next;
+        } else {
+            break;
         }
     }
-    vec![]
+    Some((section, cursor))
+}
+
+pub(crate) fn parsed_prefix_len(path: &[&str], args: &[String]) -> usize {
+    wrapped_prefix(path, args).map_or(0, |(_, cursor)| cursor)
+}
+
+fn walk_wrapped(path: &[&str], args: &[String]) -> Vec<usize> {
+    let Some((section, cursor)) = wrapped_prefix(path, args) else {
+        return vec![];
+    };
+    match (section, args.get(cursor).map(String::as_str)) {
+        (
+            Section::Network | Section::MigrateRecipe | Section::MigrateHistory | Section::Foam,
+            Some("--bound-pu"),
+        ) => recipe_tail(args, cursor + 1, matches!(section, Section::MigrateHistory)),
+        (Section::FoamRecharge | Section::FoamCoupled, Some("--weighed-article")) => {
+            weighed_tail(args, cursor + 1)
+        }
+        _ => vec![],
+    }
 }
 
 /// File positions of `--replay-sample` / `--replay-point` in `formulate weighed`, resolved at
@@ -518,14 +550,7 @@ fn flagged_file_positions(path: &[&str], args: &[String]) -> Vec<usize> {
         {
             vec![1, 3]
         }
-        ["network"] => walk_wrapped(Section::Network, args),
-        ["migrate", "recipe"] => walk_wrapped(Section::MigrateRecipe, args),
-        ["migrate", "recipe-history"] => walk_wrapped(Section::MigrateHistory, args),
-        ["meso", "foam"] => walk_wrapped(Section::Foam, args),
-        ["meso", "foam-thermal"] => walk_wrapped(Section::FoamThermal, args),
-        ["meso", "foam-recharge"] => walk_wrapped(Section::FoamRecharge, args),
-        ["meso", "foam-coupled-recharge"] => walk_wrapped(Section::FoamCoupled, args),
-        _ => vec![],
+        _ => walk_wrapped(path, args),
     }
 }
 
@@ -533,9 +558,21 @@ pub(crate) fn file_positions(verb: &Verb, args: &[String]) -> Vec<usize> {
     // These verbs parse their options before consulting any trace. Keep that
     // order here too, or an invalid request can wait for stdin until timeout.
     match (verb.path, args) {
+        (["score"], _) if crate::score::input_paths(args).is_err() => return vec![],
+        (["formulate", "recipe"], _) if crate::commands::recipe_size(args).is_err() => {
+            return vec![];
+        }
+        (["formulate", "limits"], _) if crate::limits::request(args).is_err() => return vec![],
+        (["formulate", "weighed"], _) if args.len() < 2 => return vec![],
         (["polymer", "mwd"], [path, flags @ ..])
             if path.starts_with("--") || crate::polymer::mwd_options(flags).is_err() =>
         {
+            return vec![];
+        }
+        (["screen", "liquidus"], _) if crate::screen::fusion::liquidus::request(args).is_err() => {
+            return vec![];
+        }
+        (["screen", "fusion"], _) if crate::screen::fusion::request(args).is_err() => {
             return vec![];
         }
         (["polymer", "uptake"], _) if crate::polymer::uptake::request(args).is_err() => {
@@ -590,9 +627,13 @@ pub(crate) fn file_positions(verb: &Verb, args: &[String]) -> Vec<usize> {
     at
 }
 
-fn read_some(reader: &mut dyn Read) -> std::io::Result<Vec<u8>> {
+/// Probe one byte beyond whichever bound is tighter. The per-input
+/// diagnostic wins on a tie; the caller charges the aggregate budget.
+fn read_some(reader: &mut dyn Read, remaining: u64) -> std::io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
-    reader.take(MAX_INPUT_BYTES + 1).read_to_end(&mut bytes)?;
+    reader
+        .take(remaining.min(MAX_INPUT_BYTES) + 1)
+        .read_to_end(&mut bytes)?;
     if bytes.len() as u64 > MAX_INPUT_BYTES {
         return Err(Error::new(
             ErrorKind::FileTooLarge,
@@ -609,19 +650,23 @@ fn ensure_regular(meta: &std::fs::Metadata) -> std::io::Result<()> {
     Ok(())
 }
 
-fn read_opened_regular(file: &mut std::fs::File) -> std::io::Result<Vec<u8>> {
+fn read_opened_regular(file: &mut std::fs::File, remaining: u64) -> std::io::Result<Vec<u8>> {
     ensure_regular(&file.metadata()?)?;
     #[cfg(test)]
     tests::OPENED.set(tests::OPENED.get() + 1);
-    read_some(file)
+    read_some(file, remaining)
 }
 
 pub(crate) fn read_file(path: &Path) -> std::io::Result<Vec<u8>> {
+    read_file_within(path, MAX_INPUT_BYTES)
+}
+
+fn read_file_within(path: &Path, remaining: u64) -> std::io::Result<Vec<u8>> {
     // Opening a pipe can wait for ever, so this looks first; checking the opened handle
     // refuses a non-regular file (such as a device) substituted between stat and open.
     ensure_regular(&std::fs::metadata(path)?)?;
     let mut file = std::fs::File::open(path)?;
-    read_opened_regular(&mut file)
+    read_opened_regular(&mut file, remaining)
 }
 
 /// The refusal for an input that could not be read.
@@ -654,6 +699,10 @@ impl CaptureBudget {
             entries: 0,
             max_entries,
         }
+    }
+
+    const fn remaining(&self) -> u64 {
+        self.max_bytes - self.bytes
     }
 
     fn charge_bytes(&mut self, bytes: usize) -> Result<(), Refused> {
@@ -731,15 +780,14 @@ impl Sources {
             } else if let std::collections::btree_map::Entry::Vacant(slot) =
                 sources.files.entry(path.clone())
             {
-                let bytes = read_file(Path::new(path))
+                let bytes = read_file_within(Path::new(path), budget.remaining())
                     .map_err(|why| unread(path, &why, "Check the path."))?;
                 budget.charge_bytes(bytes.len())?;
                 slot.insert(bytes);
             }
         }
         if let Some(at) = pipe {
-            let bytes = piped(is_binary_stdin(verb, args, at), stdin)?;
-            budget.charge_bytes(bytes.len())?;
+            let bytes = piped(is_binary_stdin(verb, args, at), stdin, &mut budget)?;
             sources.files.insert(args[at].clone(), bytes);
         }
         if !verb.stamp.reads.is_empty() {
@@ -878,8 +926,8 @@ impl Sources {
             if ledger_dir {
                 return Err(unreadable(&"it is not a directory"));
             }
-            let bytes =
-                read_file(&place).map_err(|why| unread(&place.display().to_string(), &why, fix))?;
+            let bytes = read_file_within(&place, budget.remaining())
+                .map_err(|why| unread(&place.display().to_string(), &why, fix))?;
             budget.charge_bytes(bytes.len())?;
             self.entries.push(Entry {
                 path,
@@ -1132,9 +1180,15 @@ fn is_binary_stdin(verb: &Verb, args: &[String], at: usize) -> bool {
         )
 }
 
-fn piped(binary: bool, stdin: &mut dyn Read) -> Result<Vec<u8>, Refused> {
-    let bytes =
-        read_some(stdin).map_err(|why| unread("standard input", &why, "Pipe a file in."))?;
+fn piped(
+    binary: bool,
+    stdin: &mut dyn Read,
+    budget: &mut CaptureBudget,
+) -> Result<Vec<u8>, Refused> {
+    // One excess byte decides the refusal even if the writer leaves the pipe open.
+    let bytes = read_some(stdin, budget.remaining())
+        .map_err(|why| unread("standard input", &why, "Pipe a file in."))?;
+    budget.charge_bytes(bytes.len())?;
     if !binary && as_text(&bytes).is_err() {
         return Err(Refused::usage(
             "standard input is not valid UTF-8",

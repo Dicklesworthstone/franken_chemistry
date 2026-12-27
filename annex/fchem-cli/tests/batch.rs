@@ -407,6 +407,20 @@ fn a_batch_weighed_by_these_grams_passes_the_check() {
 }
 
 #[test]
+fn zero_padding_does_not_change_an_exponent_batch() {
+    let padding = "0".repeat(100);
+    for size in [
+        format!("5.{padding}e2"),
+        format!("{padding}5E+2"),
+        format!("{padding}0.05{padding}e4"),
+    ] {
+        let ran = fchem(&["formulate", "recipe", FOAM, "--batch-g", &size]);
+        assert_eq!(ran.exit, 0, "{}", ran.line);
+        assert_eq!(ran.text("payload.batch.programmed_total_g"), Some("500"));
+    }
+}
+
+#[test]
 fn a_size_that_is_no_size_is_refused() {
     let mut lines = Vec::new();
     for size in ["0", "-5", "500 g", "", "1e", "1e3 g", "much", "1/0"] {
@@ -433,6 +447,13 @@ fn a_size_that_is_no_size_is_refused() {
             fix.contains("`fchem formulate recipe FILE --batch-g 500`"),
             "{args:?}: {fix}"
         );
+        lines.push(ran.line);
+    }
+    for size in ["1e40", "1e-39", "99999999999999999999999999999999999999999"] {
+        let ran = fchem(&["formulate", "recipe", FOAM, "--batch-g", size]);
+        assert_eq!((ran.exit, ran.code()), (2, "FCHEM-NUM-OVERFLOW"));
+        let fix = ran.text("refusal.fix").unwrap();
+        assert!(fix.starts_with("Give the numbers fewer digits."), "{fix}");
         lines.push(ran.line);
     }
     // The exact grams must fit into 128 bits.

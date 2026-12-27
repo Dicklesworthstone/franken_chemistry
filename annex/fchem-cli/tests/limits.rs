@@ -1119,6 +1119,28 @@ max = "1"
 }
 
 #[test]
+fn a_large_numerator_does_not_hide_a_malformed_limits_document() {
+    let dir = scratch("ratio-range");
+    let huge = "9".repeat(41);
+    for (name, divisor, exit, code) in [
+        ("bad", "abc", 1, "FCHEM-IO-SCHEMA-INVALID"),
+        ("zero", "-0", 1, "FCHEM-IO-SCHEMA-INVALID"),
+        ("large", "1", 2, "FCHEM-NUM-OVERFLOW"),
+    ] {
+        let doc = format!(
+            "schema = \"fchem.formulation-limits.v1\"\n[ingredients.a]\ncost = \"{huge}/{divisor}\"\n"
+        );
+        let path = write_file(&dir, &format!("{name}.toml"), &doc);
+        let ran = fchem(&["formulate", "limits", &path]);
+        assert_eq!((ran.exit, ran.code()), (exit, code), "{}", ran.line);
+        if exit == 1 {
+            let reason = ran.text("refusal.what").unwrap();
+            assert!(reason.contains("ingredients.a.cost"), "{reason}");
+        }
+    }
+}
+
+#[test]
 fn cli_usage_malformed_toml_and_size_budget_are_refused() {
     let dir = scratch("usage");
     let bad_toml = write_file(

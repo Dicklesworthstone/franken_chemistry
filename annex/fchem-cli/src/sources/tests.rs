@@ -92,7 +92,7 @@ fn commands() -> Vec<Vec<String>> {
     ]
     .iter()
     .map(|line| words(line))
-    .chain([network, thermal, recharge, mwd, joint, retention, ramp, example(&["formulate", "limits"]), example(&["polymer", "uptake"])])
+    .chain([network, thermal, recharge, mwd, joint, retention, ramp, example(&["formulate", "limits"]), example(&["polymer", "uptake"]), example(&["screen", "fusion"]), example(&["screen", "liquidus"])])
     .chain([&["meso", "foam"], &["meso", "foam-coupled-recharge"], &["migrate", "recipe"], &["migrate", "recipe-history"], &["network", "formed"], &["network", "gel-range"], &["polymer", "solution"]].map(|path| example(path)))
     .collect()
 }
@@ -797,6 +797,15 @@ fn root_corpus_capture_bounds_zero_byte_files_empty_dirs_and_ignored_entries() {
     );
 }
 
+// A complete, inventory-independent transport declaration. Selections are
+// matched to the actual inventory only after a valid recipe can be read.
+fn film_controls() -> Vec<String> {
+    words(
+        "--thickness-m 1 --cells 8 --temperature-k 300 --state dry --geometry-source src \
+         --fixed-domain 1 1 1 0 fixed --time-s 1 --time-control 0.01 0.1 1e-10 1e-5 1e-12 1e-12 100000",
+    )
+}
+
 #[test]
 fn file_positions_captures_dashed_wrapped_paths_without_stealing_literal_sources() {
     let find_verb = |path: &[&str]| VERBS.iter().find(|verb| verb.path == path).unwrap();
@@ -877,7 +886,7 @@ fn file_positions_captures_dashed_wrapped_paths_without_stealing_literal_sources
         vec![10]
     );
 
-    let history_args = list(&[
+    let mut history_args = list(&[
         "--bound-pu",
         "--recipe",
         "--illustrative",
@@ -893,9 +902,51 @@ fn file_positions_captures_dashed_wrapped_paths_without_stealing_literal_sources
         "--area-m2",
         "5.5",
     ]);
-    assert_eq!(
-        file_positions(find_verb(&["migrate", "recipe-history"]), &history_args),
-        vec![2]
+    let history = find_verb(&["migrate", "recipe-history"]);
+    assert!(file_positions(history, &history_args).is_empty());
+    history_args.extend(film_controls());
+    assert_eq!(file_positions(history, &history_args), vec![2]);
+    // Expand only the numeric film fields. These two different bin IDs
+    // would collide if an exponent-looking identifier were rewritten.
+    let mut with_film = history_args.clone();
+    with_film.extend(list(&[
+        "--select",
+        "5e2",
+        "least",
+        "1e-6",
+        "--history",
+        "--select",
+        "500",
+        "most",
+        "1e-5",
+        "source",
+        "--history",
+        "--advance",
+        "1e-2",
+    ]));
+    assert_eq!(file_positions(history, &with_film), vec![2]);
+    with_film.push("--bad-action".to_owned());
+    assert!(file_positions(history, &with_film).is_empty());
+    assert!(
+        file_positions(
+            history,
+            &list(&[
+                "--bound-pu",
+                "--recipe",
+                "-",
+                "--residual-water-g",
+                "0",
+                "0",
+                "illustrative",
+                "x",
+                "--film",
+                "--time-s",
+                "1",
+                "--time-s",
+                "1",
+            ])
+        )
+        .is_empty()
     );
     // Without a nonempty `--film ...` tail, `migrate recipe-history` cannot open a `--`-prefixed recipe.
     assert_eq!(
@@ -1189,6 +1240,100 @@ fn file_positions_captures_dashed_wrapped_paths_without_stealing_literal_sources
 }
 
 #[test]
+fn stdin_reads_at_most_one_byte_past_the_remaining_capture_budget() {
+    let verb = VERBS
+        .iter()
+        .find(|v| v.path == ["formulate", "weighed"])
+        .unwrap();
+    let path = |name| repository().join(name).to_str().unwrap().to_owned();
+    let recipe = path(RECIPE);
+    let record = path(WEIGHED);
+    let named = std::fs::metadata(&recipe).unwrap().len();
+    let args = [recipe.clone(), "-".to_owned()];
+    let capture = |input: &mut dyn Read, free| {
+        Sources::read_with_limits(verb, &args, input, named + free, MAX_ROOT_ENTRIES)
+    };
+    for left in [0_u64, 2] {
+        // There is no reason to request any more bytes from a held pipe.
+        let mut input = std::io::Cursor::new(b"abcdef");
+        let Err(over) = capture(&mut input, left) else {
+            panic!("aggregate capture limit ignored");
+        };
+        assert_eq!(input.position(), left + 1);
+        assert_eq!((over.code.as_str(), over.exit), ("FCHEM-WK-BUDGET", 3));
+        assert!(over.what.contains("48 MiB"), "{}", over.what);
+    }
+    assert!(capture(&mut std::io::empty(), 0).is_ok());
+    assert!(capture(&mut &b"ok"[..], 2).is_ok());
+    let Err(invalid) = capture(&mut &[0xff][..], 1) else {
+        panic!("text input must be UTF-8");
+    };
+    assert!(invalid.what.contains("UTF-8"));
+
+    // A split multibyte character at the probe is not a text error.
+    let mut split = std::io::Cursor::new("a€".as_bytes());
+    let Err(over) = capture(&mut split, 2) else {
+        panic!("split character exceeded the aggregate budget");
+    };
+    assert_eq!(split.position(), 3);
+    assert_eq!(over.code, "FCHEM-WK-BUDGET");
+
+    let two_files = named + std::fs::metadata(&record).unwrap().len();
+    let replay = [recipe, record, "--replay-point".to_owned(), "-".to_owned()];
+    let mut input = std::io::Cursor::new([0xff, 0, 1, 2]);
+    let Err(over) =
+        Sources::read_with_limits(verb, &replay, &mut input, two_files + 1, MAX_ROOT_ENTRIES)
+    else {
+        panic!("binary replay exceeded the aggregate budget");
+    };
+    assert_eq!(input.position(), 2);
+    assert_eq!((over.code.as_str(), over.exit), ("FCHEM-WK-BUDGET", 3));
+    assert!(over.what.contains("48 MiB"), "{}", over.what);
+    assert!(
+        Sources::read_with_limits(
+            verb,
+            &replay,
+            &mut &[0xff][..],
+            two_files + 1,
+            MAX_ROOT_ENTRIES,
+        )
+        .is_ok()
+    );
+}
+
+#[test]
+fn malformed_score_arguments_never_open_the_named_files() {
+    let verb = VERBS.iter().find(|v| v.path == ["score"]).unwrap();
+    let file = repository().join("annex/fchem-cli/examples/inputs/score/observations.toml");
+    let path = file.to_str().unwrap();
+    let capture = |args: &[&str]| {
+        let words: Vec<_> = args.iter().map(|word| (*word).to_owned()).collect();
+        Sources::read(verb, &words, &mut std::io::empty())
+    };
+    let before = OPENED.get();
+    for args in [
+        &[path, path][..],
+        &[path, path, path, "extra"],
+        &[path, "--bad", path],
+        &[path, path, "-x"],
+        &[path, "-"],
+        &["-", path, path, "extra"],
+        &["-", "--bad", path],
+        &[path, "-x", "-"],
+    ] {
+        let sources = capture(args).unwrap();
+        assert!(sources.positions().is_empty(), "{args:?}");
+    }
+    assert!(capture(&[path, "-", path]).is_err());
+    assert_eq!(OPENED.get(), before);
+
+    // This measures capture only. Equal paths in a valid argument list are opened once.
+    let valid = capture(&[path, path, path]).unwrap();
+    assert_eq!(valid.positions(), &[0, 1, 2]);
+    assert_eq!(OPENED.get(), before + 1);
+}
+
+#[test]
 fn option_boundary_grammar_captures_only_real_file_arguments() {
     let find_verb = |path: &[&str]| VERBS.iter().find(|verb| verb.path == path).unwrap();
     let list = |items: &[&str]| {
@@ -1200,7 +1345,7 @@ fn option_boundary_grammar_captures_only_real_file_arguments() {
 
     // 1. Pre-`--bound-pu` literal values that look like `--bound-pu --recipe ... --residual-water-g ... --film`
     //    must not trigger a false ambiguity refusal or capture `--inventory-source`, even with exponent tokens.
-    let history_decoy = list(&[
+    let mut history_decoy = list(&[
         "--film-basis",
         "retained-batch",
         "x",
@@ -1237,6 +1382,7 @@ fn option_boundary_grammar_captures_only_real_file_arguments() {
         "--area-m2",
         "5.5",
     ]);
+    history_decoy.extend(film_controls());
     let coat_at = history_decoy
         .iter()
         .position(|w| w == "--coat.toml")
@@ -1588,8 +1734,18 @@ fn read_file_checks_regular_file_before_and_after_open() {
     assert_eq!(OPENED.get(), before + 1);
 
     let mut regular = std::fs::File::open(&recipe_path).unwrap();
-    assert_eq!(read_opened_regular(&mut regular).unwrap(), expected);
+    assert_eq!(
+        read_opened_regular(&mut regular, MAX_INPUT_BYTES).unwrap(),
+        expected
+    );
     assert_eq!(OPENED.get(), before + 2);
+
+    // A named file and a captured corpus entry get the same short probe as stdin.
+    let mut short = std::fs::File::open(&recipe_path).unwrap();
+    let probe = read_opened_regular(&mut short, 2).unwrap();
+    assert_eq!(probe, expected[..3]);
+    assert_eq!(std::io::Seek::stream_position(&mut short).unwrap(), 3);
+    assert_eq!(read_file_within(&recipe_path, 0).unwrap(), expected[..1]);
 
     #[cfg(unix)]
     {
@@ -1623,7 +1779,7 @@ fn read_file_checks_regular_file_before_and_after_open() {
         // (matching a device substituted between stat and open) without reading from `/dev/zero`
         // or returning empty bytes from `/dev/null`.
         let mut handle = std::fs::File::open(path).unwrap();
-        let post_err = read_opened_regular(&mut handle).unwrap_err();
+        let post_err = read_opened_regular(&mut handle, 0).unwrap_err();
         assert_eq!(
             post_err.to_string(),
             "it is not a regular file",

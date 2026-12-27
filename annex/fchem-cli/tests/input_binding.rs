@@ -319,9 +319,10 @@ fn spawn_fchem(args: &[&str], stdin: &[u8]) -> (i32, Value) {
 }
 
 fn spawn_open_stdin(args: &[&str]) -> (i32, Value) {
+    // The command may contain '--', after which these would be verb arguments.
     let mut child = Command::new(env!("CARGO_BIN_EXE_fchem"))
-        .args(args)
         .args(["--budget-wall-s", "1", "--format", "json"])
+        .args(args)
         .current_dir(repository())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -761,11 +762,100 @@ fn impossible_solution_feeds_refuse_before_source_capture() {
 }
 
 #[test]
+fn an_option_in_the_recipe_position_is_a_usage_error_after_the_separator() {
+    // The first separator belongs to the CLI. The second is an argument.
+    for (path, why) in [
+        ("--", "unknown option \"--\""),
+        ("--batch-g", "recipe takes one recipe file"),
+        ("--not-a-recipe", "unknown option \"--not-a-recipe\""),
+    ] {
+        let (exit, env) = run_reply(&["formulate", "recipe", "--", path], &mut NeverRead);
+        assert_eq!(exit, 1, "{path}: {}", env.to_json());
+        assert_refusal(&env, "FCHEM-IO-SCHEMA-INVALID", why, path);
+    }
+}
+
+#[test]
+fn oversized_batch_sizes_refuse_before_reading_a_recipe() {
+    let big = "1".to_owned() + &"0".repeat(40);
+    let ask = |size: &str| {
+        run_reply(
+            &["formulate", "recipe", "-", "--batch-g", size],
+            &mut NeverRead,
+        )
+    };
+    for size in [
+        "1e40",
+        "1e-39",
+        big.as_str(),
+        &format!("1/{big}"),
+        &format!("-{big}/-1"),
+    ] {
+        let (exit, env) = ask(size);
+        assert_eq!(exit, 2, "{}", env.to_json());
+        assert_refusal(&env, "FCHEM-NUM-OVERFLOW", "128-bit", size);
+    }
+    for size in [
+        "-1e40",
+        "1e99999",
+        &format!("{big}/abc"),
+        &format!("{big}/-0"),
+        &format!("0/{big}"),
+        &format!("1/-{big}"),
+        &format!("-{big}/1"),
+    ] {
+        let (exit, env) = ask(size);
+        assert_eq!(exit, 1, "{}", env.to_json());
+        assert_refusal(&env, "FCHEM-IO-SCHEMA-INVALID", "above zero", size);
+    }
+}
+
+#[test]
 fn malformed_trace_options_refuse_before_opening_a_file_or_pipe() {
     for (args, why) in [
         (
             &["polymer", "mwd", "-", "--below-g-mol", "--against", "-"][..],
             "cannot read this as a number",
+        ),
+        (
+            &["formulate", "recipe", "-", "--batch-g", "0"],
+            "--batch-g needs a number above zero",
+        ),
+        (
+            &["formulate", "recipe", "-", "--batch-g"],
+            "recipe takes one recipe file",
+        ),
+        (
+            &["formulate", "recipe", "-", "--", "--format", "json"],
+            "recipe takes one recipe file",
+        ),
+        (
+            &["formulate", "limits", "-", "--", "--format", "json"],
+            "unknown option --format",
+        ),
+        (
+            &["formulate", "limits", "-", "--highest"],
+            "--highest needs a target name",
+        ),
+        (
+            &[
+                "formulate",
+                "limits",
+                "-",
+                "--lowest",
+                "x",
+                "--highest",
+                "x",
+            ],
+            "pass at most one of --lowest or --highest",
+        ),
+        (
+            &["formulate", "limits", "-", "--bad"],
+            "unknown option --bad",
+        ),
+        (
+            &["formulate", "weighed", "-"],
+            "weighed takes a recipe file and a weighing record",
         ),
         (
             &["polymer", "mwd", "-", "--against", "--below-g-mol"],
@@ -1661,6 +1751,33 @@ fn option_boundary_capture_handles_decoy_flags_and_blocks_invalid_reads() {
         "0.000001",
         "made up: a foil as thick as the film",
     ];
+    // The decoy "--bound-pu --recipe" is an assumption and a source.
+    // It must not turn the actual recipe filename into an unknown flag
+    // when the binding itself is refused before file capture.
+    let batch_at = history_args
+        .iter()
+        .position(|word| *word == "--batch-g")
+        .unwrap();
+    let mut bad = history_args;
+    bad[batch_at + 1] = "0";
+    let (exit, env) = run_reply(&bad, &mut NeverRead);
+    assert_eq!(exit, 2, "{}", env.to_json());
+    assert_refusal(
+        &env,
+        "FCHEM-ID-COMPOSITION-UNCLOSED",
+        "physical batch mass must be strictly positive",
+        "decoy before invalid batch",
+    );
+    bad[batch_at] = "--batch-gg";
+    let (exit, env) = run_reply(&bad, &mut NeverRead);
+    assert_eq!(exit, 1, "{}", env.to_json());
+    assert_refusal(
+        &env,
+        "FCHEM-IO-SCHEMA-INVALID",
+        "unknown option \"--batch-gg\"",
+        "real typo after decoy",
+    );
+
     let (he1, h1) = spawn_fchem_in(&dir, &history_args);
     assert_eq!(he1, 0, "{}", h1.to_json());
     assert_eq!(
@@ -1837,7 +1954,7 @@ fn option_boundary_capture_handles_decoy_flags_and_blocks_invalid_reads() {
                 "0",
                 "0",
                 "illustrative",
-                "x",
+                "--lab-run-0",
                 "--film",
                 "y",
             ][..],
@@ -1860,7 +1977,7 @@ fn option_boundary_capture_handles_decoy_flags_and_blocks_invalid_reads() {
                 "0",
                 "0",
                 "illustrative",
-                "x",
+                "--lab-run-0",
             ][..],
             2_u8,
             "FCHEM-ID-COMPOSITION-UNCLOSED",
@@ -1946,6 +2063,27 @@ fn recipe_binding_tail_validation_blocks_bad_reads_and_keeps_exponents_and_decoy
             "source kind must be specification, measurement or illustrative",
         ),
         (
+            "zero-batch",
+            "--batch-g 0 --residual-water-g 0 0 illustrative x",
+            2_u8,
+            "FCHEM-ID-COMPOSITION-UNCLOSED",
+            "physical batch mass must be strictly positive",
+        ),
+        (
+            "negative-batch",
+            "--batch-g -1e2 --residual-water-g 0 0 illustrative x",
+            2_u8,
+            "FCHEM-ID-COMPOSITION-UNCLOSED",
+            "physical batch mass must be strictly positive",
+        ),
+        (
+            "negative-moisture",
+            "--residual-water-g -1/4 0 illustrative x",
+            2_u8,
+            "FCHEM-ID-COMPOSITION-UNCLOSED",
+            "residual water mass must be nonnegative",
+        ),
+        (
             "duplicate-batch-g",
             "--batch-g 300 --batch-g 300 --residual-water-g 0 0 illustrative x",
             2_u8,
@@ -2003,6 +2141,161 @@ fn recipe_binding_tail_validation_blocks_bad_reads_and_keeps_exponents_and_decoy
             let (exit, env) = run_reply(&args, &mut NeverRead);
             assert_eq!(exit, expected_exit, "{label} {path}: {}", env.to_json());
             assert_refusal(&env, expected_code, expected_what, label);
+        }
+    }
+
+    for (slot, reason, field) in [
+        (" ", "inert", "slot name"),
+        ("solvent", " ", "accounting exclusion rationale for solvent"),
+    ] {
+        let mut args = history_prefix.to_vec();
+        args.extend([
+            "-",
+            "--residual-water-g",
+            "0",
+            "0",
+            "illustrative",
+            "x",
+            "--exclude",
+            slot,
+            reason,
+            "--film",
+            "--area-m2",
+            "5.5",
+        ]);
+        let (exit, env) = run_reply(&args, &mut NeverRead);
+        assert_eq!(exit, 2, "{}", env.to_json());
+        assert_refusal(
+            &env,
+            "FCHEM-ID-COMPOSITION-UNCLOSED",
+            field,
+            "empty exclusion",
+        );
+    }
+
+    // The prefix alone names a recipe, but geometry is incomplete. Neither
+    // the source reader nor the solver has any reason to wait on that pipe.
+    let mut incomplete = history_prefix.to_vec();
+    incomplete.extend([
+        "-",
+        "--residual-water-g",
+        "0",
+        "0",
+        "illustrative",
+        "x",
+        "--film",
+        "--area-m2",
+        "1",
+    ]);
+    let (exit, env) = spawn_open_stdin(&incomplete);
+    assert_eq!(exit, 2, "{}", env.to_json());
+    assert_refusal(
+        &env,
+        "FCHEM-ID-MISSING-AXIS",
+        "--thickness-m",
+        "missing film geometry",
+    );
+    // The film and action readers can reject a malformed tail without
+    // opening the recipe. The first "--film" is the moisture source.
+    for (suffix, expected_exit, expected_code, what) in [
+        (
+            &["--area-m2", "1e-3", "--wrong-film"][..],
+            1_u8,
+            "FCHEM-IO-SCHEMA-INVALID",
+            "unknown option \"--wrong-film\"",
+        ),
+        (
+            &[
+                "--geometry-source",
+                "--history",
+                "--history",
+                "--wrong-film",
+            ][..],
+            1_u8,
+            "FCHEM-IO-SCHEMA-INVALID",
+            "unknown option \"--wrong-film\"",
+        ),
+        (
+            &["--geometry-source", "--lab-run-1", "--wrong-film"][..],
+            1_u8,
+            "FCHEM-IO-SCHEMA-INVALID",
+            "unknown option \"--wrong-film\"",
+        ),
+        (
+            &[
+                "--geometry-source",
+                "--lab-run-1",
+                "--history",
+                "--replace-receiver",
+                "top",
+                "0.5",
+                "--lab-run-2",
+                "--wrong-action",
+            ][..],
+            1_u8,
+            "FCHEM-IO-SCHEMA-INVALID",
+            "unknown option \"--wrong-action\"",
+        ),
+        (
+            &["--geometry-source", "--lab-run-1", "--area-m2", "1"][..],
+            2_u8,
+            "FCHEM-ID-MISSING-AXIS",
+            "--thickness-m",
+        ),
+    ] {
+        for path in ["-", "/no/such/recipe.toml"] {
+            let mut args = history_prefix.to_vec();
+            args.extend([
+                path,
+                "--residual-water-g",
+                "0",
+                "0",
+                "illustrative",
+                "--film",
+                "--film",
+            ]);
+            args.extend_from_slice(suffix);
+            let (exit, env) = run_reply(&args, &mut NeverRead);
+            assert_eq!(exit, expected_exit, "{}", env.to_json());
+            assert_refusal(&env, expected_code, what, path);
+            if path == "-" {
+                let (exit, env) = spawn_open_stdin(&args);
+                assert_eq!(exit, i32::from(expected_exit), "{}", env.to_json());
+                assert_refusal(&env, expected_code, what, "film tail on open pipe");
+            }
+        }
+    }
+
+    // A known film option misplaced before `--film` must keep the binding refusal
+    // even when a dashed source appears later in the film section.
+    for path in ["-", "/no/such/recipe.toml"] {
+        let mut args = history_prefix.to_vec();
+        args.extend([
+            path,
+            "--area-m2",
+            "1",
+            "--residual-water-g",
+            "0",
+            "0",
+            "illustrative",
+            "x",
+            "--film",
+            "--geometry-source",
+            "--lab-run-1",
+        ]);
+        let what = "unknown recipe binding option \"--area-m2\"";
+        let (exit, env) = run_reply(&args, &mut NeverRead);
+        assert_eq!(exit, 2, "{path}: {}", env.to_json());
+        assert_refusal(&env, "FCHEM-RUNG-SOURCE-UNRESOLVED", what, path);
+        if path == "-" {
+            let (exit, env) = spawn_open_stdin(&args);
+            assert_eq!(exit, 2, "{}", env.to_json());
+            assert_refusal(
+                &env,
+                "FCHEM-RUNG-SOURCE-UNRESOLVED",
+                what,
+                "wrong section before --film on open pipe",
+            );
         }
     }
 

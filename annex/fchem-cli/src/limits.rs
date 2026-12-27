@@ -1599,18 +1599,11 @@ fn rounded_answer(
     rounded::answer(doc, rows.collect(), query)
 }
 
-pub(crate) fn limits(args: &[String], sources: &Sources) -> Outcome {
+pub(crate) fn request(args: &[String]) -> Result<(&str, Option<ExtremumQuery>), Refused> {
     let usage = |why: &str| Refused::usage(why, format!("Usage: {USAGE}"));
     let Some((path, flags)) = args.split_first() else {
         return Err(usage("expected a limits file or - for standard input"));
     };
-    if path == "--help" && flags.is_empty() {
-        return Ok(format!(
-            "{{\"usage\":{},\"input\":{},\"options\":[\"FILE|- reads a TOML limits file from a path or standard input (-).\",\"--lowest NAME gives the exact recipe inside the limits with the lowest value of ingredient, amount, or ratio NAME.\",\"--highest NAME gives the exact recipe inside the limits with the highest value of ingredient, amount, or ratio NAME.\"]}}",
-            json::string(USAGE),
-            json::string(LAYOUT)
-        ));
-    }
     if path.starts_with("--") {
         if matches!(path.as_str(), "--lowest" | "--highest") {
             return Err(usage("put FILE or - before --lowest or --highest"));
@@ -1666,6 +1659,18 @@ pub(crate) fn limits(args: &[String], sources: &Sources) -> Outcome {
             }
         }
     }
+    Ok((path, query))
+}
+
+pub(crate) fn limits(args: &[String], sources: &Sources) -> Outcome {
+    if matches!(args, [only] if only == "--help") {
+        return Ok(format!(
+            "{{\"usage\":{},\"input\":{},\"options\":[\"FILE|- reads a TOML limits file from a path or standard input (-).\",\"--lowest NAME gives the exact recipe inside the limits with the lowest value of ingredient, amount, or ratio NAME.\",\"--highest NAME gives the exact recipe inside the limits with the highest value of ingredient, amount, or ratio NAME.\"]}}",
+            json::string(USAGE),
+            json::string(LAYOUT)
+        ));
+    }
+    let (path, query) = request(args)?;
 
     let text = sources.text(path).map_err(|e| unread(path, &e, LAYOUT))?;
     let doc = parse_doc(text)?;
