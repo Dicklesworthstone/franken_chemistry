@@ -9,6 +9,8 @@ use fchem_elements::{Rational, RationalInterval, Result};
 
 use crate::domain;
 
+pub mod recipes;
+
 /// Pure properties, held fixed over the composition sweep.
 #[derive(Clone, Copy, Debug)]
 pub struct Component {
@@ -384,6 +386,11 @@ impl Window {
     /// and their paired difference are affine between successive kinks.
     /// Hence at most two recipe ends and four changes of slope suffice.
     pub fn compare(self) -> Result<Answer> {
+        self.prepare()?.over(self.first_share)
+    }
+
+    // Freeze the endpoint equilibria for this range and any of its subsets.
+    fn prepare(self) -> Result<Sweep> {
         let feeds = [self.first, self.second];
         if feeds.iter().any(|p| {
             p.molar_mass_g_mol <= Rational::ZERO
@@ -409,18 +416,24 @@ impl Window {
             ));
         }
         let used = [hi > Rational::ZERO, lo < Rational::ONE];
-        let sweep = Sweep {
+        Ok(Sweep {
             heats: feeds.map(|p| rational_enclosure(p.fusion_j_g)),
             cold: Equilibrium::at(feeds, used, self.cold_k)?,
             hot: Equilibrium::at(feeds, used, self.hot_k)?,
-        };
+        })
+    }
+}
+
+impl Sweep {
+    fn over(&self, share: RationalInterval) -> Result<Answer> {
+        let (lo, hi) = (share.lo(), share.hi());
         let low = recipe(lo)?;
-        let first = sweep.evaluate(Site::Low, low, false);
+        let first = self.evaluate(Site::Low, low, false);
         let mut witnesses = vec![first];
         if lo < hi {
             let high = recipe(hi)?;
-            witnesses.push(sweep.evaluate(Site::High, high, false));
-            sweep.boundaries(low, high, &mut witnesses);
+            witnesses.push(self.evaluate(Site::High, high, false));
+            self.boundaries(low, high, &mut witnesses);
         }
         let rest = &witnesses[1..];
         let gain_j_g = Extrema::over(first, rest, |w| w.gain_j_g);
