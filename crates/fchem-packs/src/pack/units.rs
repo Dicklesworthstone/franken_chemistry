@@ -9,6 +9,9 @@
 use crate::refusal::{Refusal, Result, Rule};
 use fs_qty::Dims;
 
+const MAX_POWER: i8 = 12;
+const MAX_UNIT_BYTES: usize = 64;
+
 /// An exact positive rational scale.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Scale {
@@ -190,7 +193,7 @@ pub fn parse_unit(expr: &str) -> Result<Unit> {
             dims: Dims::NONE,
         });
     }
-    if expr.is_empty() || expr.len() > 64 {
+    if expr.is_empty() || expr.len() > MAX_UNIT_BYTES {
         return Err(grammar(expr, "empty or longer than 64 bytes"));
     }
     let mut scale = Scale::ONE;
@@ -208,6 +211,9 @@ pub fn parse_unit(expr: &str) -> Result<Unit> {
             .find(|&(_, c)| c.is_ascii_digit() || c == '^' || c == '-')
             .map_or(factor.len(), |(i, _)| i);
         let (symbol, exponent) = factor.split_at(split);
+        if exponent == "^" {
+            return Err(grammar(expr, "missing exponent after ^"));
+        }
         let exponent = exponent.strip_prefix('^').unwrap_or(exponent);
         let exp: i32 = if exponent.is_empty() {
             1
@@ -224,7 +230,7 @@ pub fn parse_unit(expr: &str) -> Result<Unit> {
         } else {
             return Err(grammar(expr, "bad exponent"));
         };
-        if exp == 0 || exp.abs() > 12 {
+        if exp == 0 || exp.abs() > i32::from(MAX_POWER) {
             return Err(grammar(
                 expr,
                 "exponent must be a nonzero integer within ±12",
@@ -250,6 +256,7 @@ pub fn parse_unit(expr: &str) -> Result<Unit> {
 }
 
 /// Parse a finite decimal number token (`[+-]digits[.digits][(e|E)[+-]digits]`), correctly rounded.
+/// Explicit negative zero and nonzero decimals that round to zero are not source measurements.
 pub fn parse_number(token: &str) -> Result<f64> {
     let body = token.strip_prefix(['+', '-']).unwrap_or(token);
     let (mantissa, exponent) = match body.find(['e', 'E']) {
@@ -287,6 +294,15 @@ pub fn parse_number(token: &str) -> Result<f64> {
             "write a value inside the f64 range",
         ));
     }
+    if value == 0.0
+        && (token.starts_with('-') || mantissa.bytes().any(|b| matches!(b, b'1'..=b'9')))
+    {
+        return Err(Refusal::new(
+            Rule::EmitGrammar,
+            format!("number {token:?} is a signed zero or underflows to zero"),
+            "write zero without a minus sign or use a representable nonzero decimal",
+        ));
+    }
     Ok(value)
 }
 
@@ -299,10 +315,10 @@ pub fn to_si(number: &str, unit: &str) -> Result<(f64, Dims)> {
     } else {
         value * unit.scale_f64()
     };
-    if !si.is_finite() {
+    if !si.is_finite() || (si == 0.0 && value != 0.0) {
         return Err(Refusal::new(
             Rule::Overflow,
-            format!("{number} {unit:?} overflows f64 in SI"),
+            format!("{number} {unit:?} is outside f64 in SI"),
             "write the value in a unit nearer its magnitude",
         ));
     }
@@ -324,34 +340,46 @@ pub fn from_si(value: f64, unit: &str) -> Result<f64> {
     } else {
         value / unit.scale_f64()
     };
-    if !out.is_finite() {
+    if !out.is_finite() || (out == 0.0 && value != 0.0) {
         return Err(Refusal::new(
             Rule::Overflow,
-            "the converted value overflows f64",
+            "the converted value is outside f64",
             "use a unit nearer its magnitude",
         ));
     }
     Ok(out)
 }
 
-/// The canonical coherent-SI spelling of `dims`, parsed back by [`parse_unit`] with scale exactly 1.
+/// Canonical coherent-SI factors in base order. A product can have a larger
+/// net power than any of its factors (e.g. W^5 contributes s^-15).
 pub fn si_unit(dims: Dims) -> String {
     const BASE: [&str; 6] = ["m", "kg", "s", "K", "A", "mol"];
-    let parts: Vec<String> = BASE
-        .iter()
-        .zip(dims.0)
-        .filter(|&(_, e)| e != 0)
-        .map(|(b, e)| {
-            if e == 1 {
-                (*b).to_owned()
+    let mut parts = Vec::new();
+    for (base, mut power) in BASE.into_iter().zip(dims.0) {
+        // Work towards zero, including when power is i8::MIN.
+        while power != 0 {
+            let part = power.clamp(-MAX_POWER, MAX_POWER);
+            parts.push(if part == 1 {
+                base.to_owned()
             } else {
-                format!("{b}^{e}")
-            }
-        })
-        .collect();
+                format!("{base}^{part}")
+            });
+            power -= part;
+        }
+    }
     if parts.is_empty() {
         "1".to_owned()
     } else {
         parts.join("*")
     }
+}
+
+/// Never emit a field that the pack's own reader cannot consume. A compact
+/// derived unit can expand past the wire limit when written in SI bases.
+pub(crate) fn tsv_unit(dims: Dims) -> Result<String> {
+    let field = si_unit(dims);
+    if field.len() > MAX_UNIT_BYTES {
+        return Err(grammar(&field, "coherent SI expansion exceeds 64 bytes"));
+    }
+    Ok(field)
 }

@@ -205,12 +205,21 @@ fn unit_grammar_and_numeric_refusals() {
         "degC",
         "k",
         "m^x",
+        "m^",
+        "m^/s",
+        "kcal/mol^",
+        "kg*m^·s",
     ] {
         assert_eq!(
             parse_unit(bad).expect_err(bad).rule,
             Rule::EmitGrammar,
             "{bad:?}"
         );
+    }
+    let metre = parse_unit("m").expect("m");
+    assert!(metre.is_coherent());
+    for spelling in ["m^1", "m1"] {
+        assert_eq!(parse_unit(spelling).expect(spelling), metre, "{spelling:?}");
     }
     for bad in ["nan", "inf", "1e", ".5", "1.", "0x10", "1e99999"] {
         assert!(units::parse_number(bad).is_err(), "{bad:?}");
@@ -223,6 +232,22 @@ fn unit_grammar_and_numeric_refusals() {
         units::parse_number("1e400").expect_err("non-finite").code(),
         Some("FCHEM-NUM-NONFINITE")
     );
+    for literal in ["-0", "-0.000e5", "1e-400", "-1.0E-400"] {
+        assert_eq!(
+            units::parse_number(literal).expect_err(literal).rule,
+            Rule::EmitGrammar
+        );
+    }
+    assert_eq!(to_si("+0.0e-400", "g").unwrap().0.to_bits(), 0);
+    let tiny = f64::from_bits(1);
+    assert_eq!(to_si("5e-324", "kg").unwrap().0.to_bits(), tiny.to_bits());
+    for input in ["5e-324", "-5e-324"] {
+        assert_eq!(to_si(input, "g").expect_err(input).rule, Rule::Overflow);
+    }
+    assert_eq!(
+        units::from_si(tiny, "kPa").expect_err("underflow").rule,
+        Rule::Overflow
+    );
     // Coherent spellings round-trip through si_unit with scale exactly 1.
     for u in [
         "kg/m3",
@@ -232,6 +257,13 @@ fn unit_grammar_and_numeric_refusals() {
         "GPa",
         "kV/mm",
         "J/mol/m^2",
+        "m^7*m^6",
+        "W^5",
+        "W^-5",
+        "s^-12*s^-12",
+        "s^12*s^12",
+        // A negative dimension of -128 must not be negated in i8.
+        "s^-12*s^-12*s^-12*s^-12*s^-12*s^-12*s^-12*s^-12*s^-12*s^-12*s^-8",
     ] {
         let parsed = parse_unit(u).expect(u);
         let canonical = units::si_unit(parsed.dims);
@@ -240,7 +272,17 @@ fn unit_grammar_and_numeric_refusals() {
             back.is_coherent() && back.dims == parsed.dims,
             "{u} -> {canonical}"
         );
+        assert_eq!(units::si_unit(back.dims), canonical);
     }
+    assert_eq!(units::si_unit(parse_unit("kg/m3").unwrap().dims), "m^-3*kg");
+    assert_eq!(
+        units::si_unit(parse_unit("W^5").unwrap().dims),
+        "m^10*kg^5*s^-12*s^-3"
+    );
+    assert_eq!(
+        units::si_unit(parse_unit("m^7*m^6").unwrap().dims),
+        "m^12*m"
+    );
 }
 
 /// FW-60.02d: the null run of G-VV-CG3-04 on the pack data path, at 1,024 seeded values instead of `CASES`. Each value

@@ -201,3 +201,279 @@ fn records_outside_the_m0_subset_refuse_with_family_limit() {
         Some("FCHEM-DATA-EMIT-GRAMMAR")
     );
 }
+
+#[test]
+fn multi_observation_scalar_sorts_and_deduplicates_observation_ids() {
+    // Distinct pack IDs vary source_hash and therefore flip ObservationId BLAKE3 order
+    // between o0 and o1 across seeds; material_tsv::read must canonicalize in ObservationId
+    // order (not TSV label order) and deduplicate identical-content aliases.
+    for idx in 0..16 {
+        let id = format!("fchem-multi-obs-{idx}");
+        let mut files = support::tsv(
+            &id,
+            &format!("multi-obs source {idx}"),
+            "CC-BY-4.0",
+            &[support::Scalar::new("contact_temperature", "305", "K").stated("1", "K")],
+        );
+        let src = String::from_utf8(files.files["properties.tsv"].clone()).expect("utf8");
+        let replaced = src
+            .replace(
+                "observation\to0\tspecimen 0\tmethod 0\tnone",
+                "observation\to0\tspecimen 0\tmethod 0\tfirst\nobservation\to1\tspecimen 0\tmethod 0\tsecond",
+            )
+            .replace("scalar\tc0\to0\t", "scalar\tc0\to0,o1\t");
+        files
+            .files
+            .insert("properties.tsv".to_owned(), replaced.into_bytes());
+        let read = material_tsv::read(&files).unwrap_or_else(|e| panic!("{id}: {e}"));
+        let claims: Vec<_> = read.pack.claims().claims_ordered().collect();
+        assert_eq!(claims.len(), 1, "{id}");
+        assert_eq!(claims[0].1.observations.len(), 2, "{id}");
+        assert!(
+            claims[0].1.observations[0] < claims[0].1.observations[1],
+            "{id}: observation ids must be strictly increasing"
+        );
+        let written = material_tsv::write(&read).expect("write");
+        let reread = material_tsv::read(&written).expect("re-read");
+        let written_again = material_tsv::write(&reread).expect("write again");
+        assert_eq!(written, written_again, "{id}: canonical TSV round-trip");
+        let reread_again = material_tsv::read(&written_again).expect("re-read again");
+        assert_eq!(
+            reread.pack.to_bytes(),
+            reread_again.pack.to_bytes(),
+            "{id}: canonical compiled round-trip bytes"
+        );
+    }
+
+    // Two distinct TSV aliases with identical (specimen, method, caveats) collapse to one ObservationId.
+    let mut alias_files = support::tsv(
+        "fchem-multi-obs-alias",
+        "alias source",
+        "CC-BY-4.0",
+        &[support::Scalar::new("contact_temperature", "305", "K").stated("1", "K")],
+    );
+    let src = String::from_utf8(alias_files.files["properties.tsv"].clone()).expect("utf8");
+    let replaced = src
+        .replace(
+            "observation\to0\tspecimen 0\tmethod 0\tnone",
+            "observation\to0\tspecimen 0\tmethod 0\tsame\nobservation\to1\tspecimen 0\tmethod 0\tsame",
+        )
+        .replace("scalar\tc0\to0\t", "scalar\tc0\to0,o1\t");
+    alias_files
+        .files
+        .insert("properties.tsv".to_owned(), replaced.into_bytes());
+    let deduped = material_tsv::read(&alias_files).expect("duplicate-content aliases deduplicate");
+    let claims: Vec<_> = deduped.pack.claims().claims_ordered().collect();
+    assert_eq!(claims[0].1.observations.len(), 1);
+}
+
+#[test]
+fn mapped_validity_axis_collision_refuses_while_distinct_and_cross_claim_aliases_parse() {
+    use std::fmt::Write as _;
+
+    let v3_with_axes =
+        |pack_id: &str, scalars: &[support::Scalar], axes: &[(&str, &str, &str)]| -> TsvFiles {
+            let mut files = support::tsv(pack_id, "axis mapping source", "CC-BY-4.0", scalars);
+            let mut manifest = String::from_utf8(files.files["manifest.tsv"].clone())
+                .expect("utf8")
+                .replace(
+                    "frankensim.matdb-manifest.v1",
+                    "frankensim.matdb-manifest.v3",
+                );
+            for (source, target, kind) in axes {
+                let _ = writeln!(manifest, "axis\t{source}\t{target}\t{kind}");
+            }
+            files
+                .files
+                .insert("manifest.tsv".to_owned(), manifest.into_bytes());
+            files
+        };
+
+    // Two distinct source axes on one scalar mapped to the same target must refuse.
+    let two_mapped = v3_with_axes(
+        "fchem-axis-two-mapped",
+        &[support::Scalar::new("density", "1000", "kg/m3")
+            .within("t_a", "280", "300", "K")
+            .within("t_b", "310", "330", "K")],
+        &[
+            ("t_a", "temperature", "absolute-temperature"),
+            ("t_b", "temperature", "absolute-temperature"),
+        ],
+    );
+    let err = material_tsv::read(&two_mapped).expect_err("two mapped aliases on one claim");
+    assert_eq!(err.rule, Rule::EmitGrammar);
+    let reason = &err.reason;
+    assert!(
+        reason.contains("duplicate validity axis"),
+        "unexpected reason: {reason}"
+    );
+
+    // One mapped source axis plus the implicit target name on one scalar must refuse.
+    let mapped_and_implicit = v3_with_axes(
+        "fchem-axis-mapped-implicit",
+        &[support::Scalar::new("density", "1000", "kg/m3")
+            .within("t_a", "280", "300", "K")
+            .within("temperature", "310", "330", "K")],
+        &[("t_a", "temperature", "absolute-temperature")],
+    );
+    let err = material_tsv::read(&mapped_and_implicit)
+        .expect_err("mapped and implicit axis on one claim");
+    assert_eq!(err.rule, Rule::EmitGrammar);
+    let reason = &err.reason;
+    assert!(
+        reason.contains("duplicate validity axis"),
+        "unexpected reason: {reason}"
+    );
+
+    // Honest distinct mapped axes on one scalar parse and retain both bounds.
+    let distinct = v3_with_axes(
+        "fchem-axis-distinct",
+        &[support::Scalar::new("density", "1000", "kg/m3")
+            .within("t_a", "280", "300", "K")
+            .within("p_a", "100", "200", "kPa")],
+        &[
+            ("t_a", "temperature", "absolute-temperature"),
+            ("p_a", "pressure", "pressure"),
+        ],
+    );
+    let parsed = material_tsv::read(&distinct).expect("distinct mapped axes parse");
+    let claims: Vec<_> = parsed.pack.claims().claims_ordered().collect();
+    assert_eq!(claims.len(), 1);
+    assert_eq!(
+        claims[0].1.validity.bound("temperature"),
+        Some((280.0, 300.0))
+    );
+    assert_eq!(
+        claims[0].1.validity.bound("pressure"),
+        Some((100_000.0, 200_000.0))
+    );
+
+    // Aliases mapping to the same target on separate claims parse without collision.
+    let separate_claims = v3_with_axes(
+        "fchem-axis-separate-claims",
+        &[
+            support::Scalar::new("density", "1000", "kg/m3").within("t_a", "280", "300", "K"),
+            support::Scalar::new("density", "990", "kg/m3").within("t_b", "310", "330", "K"),
+        ],
+        &[
+            ("t_a", "temperature", "absolute-temperature"),
+            ("t_b", "temperature", "absolute-temperature"),
+        ],
+    );
+    let parsed = material_tsv::read(&separate_claims).expect("separate-claim aliases parse");
+    let bounds: Vec<_> = parsed
+        .pack
+        .claims()
+        .claims_ordered()
+        .map(|(_, c)| c.validity.bound("temperature"))
+        .collect();
+    assert_eq!(bounds.len(), 2);
+    assert!(bounds.contains(&Some((280.0, 300.0))));
+    assert!(bounds.contains(&Some((310.0, 330.0))));
+}
+
+#[test]
+fn material_validity_underflow_and_signed_zero_refuse_while_positive_zero_exponent_parses() {
+    // The smallest scale here is 10^-24. Both source bounds fit as nonzero
+    // normal f64s, but multiplying by that scale would turn them into zeros.
+    let read = |lo, hi, unit| {
+        material_tsv::read(&support::tsv(
+            "fchem-validity-zero",
+            "zero control",
+            "CC-BY-4.0",
+            &[support::Scalar::new("density", "1000", "kg/m3").within("range", lo, hi, unit)],
+        ))
+    };
+    for (lo, hi, unit, rule) in [
+        ("1e-301", "2e-301", "pm^2", Rule::Overflow),
+        ("+1e-400", "300", "K", Rule::EmitGrammar),
+        ("-0.0", "300", "K", Rule::EmitGrammar),
+    ] {
+        assert_eq!(read(lo, hi, unit).expect_err(lo).rule, rule);
+    }
+    let parsed = read("+0.0e-400", "+0e+0", "pm^2").expect("true zero");
+    let claims: Vec<_> = parsed.pack.claims().claims_ordered().collect();
+    assert_eq!(claims.len(), 1);
+    let (lo, hi) = claims[0].1.validity.bound("range").expect("range");
+    assert_eq!((lo.to_bits(), hi.to_bits()), (0, 0));
+}
+
+#[test]
+fn composite_unit_dimensions_past_twelve_round_trip_while_single_factor_m13_refuses() {
+    for (pack_id, unit) in [
+        ("fchem-unit-roundtrip-w5", "W^5"),
+        ("fchem-unit-roundtrip-m7m6", "m^7*m^6"),
+    ] {
+        let raw = support::tsv(
+            pack_id,
+            "composite exponent round-trip",
+            "CC-BY-4.0",
+            &[support::Scalar::new("composite_metric", "2", unit)
+                .stated("0.25", unit)
+                .within("range", "1", "3", unit)],
+        );
+        let read = material_tsv::read(&raw).unwrap_or_else(|e| panic!("{unit} read: {e}"));
+        let written = material_tsv::write(&read).expect("write");
+        let reread = material_tsv::read(&written).unwrap_or_else(|e| panic!("{unit} re-read: {e}"));
+
+        let first_claims: Vec<_> = read.pack.claims().claims_ordered().collect();
+        let reread_claims: Vec<_> = reread.pack.claims().claims_ordered().collect();
+        assert_eq!(first_claims.len(), 1, "{unit}");
+        assert_eq!(reread_claims.len(), 1, "{unit}");
+        assert_eq!(reread_claims[0].1.key, first_claims[0].1.key, "{unit}: key");
+        assert_eq!(
+            reread_claims[0].1.value, first_claims[0].1.value,
+            "{unit}: value"
+        );
+        assert_eq!(
+            reread_claims[0].1.validity, first_claims[0].1.validity,
+            "{unit}: validity"
+        );
+        assert_eq!(
+            reread_claims[0].1.uncertainty, first_claims[0].1.uncertainty,
+            "{unit}: uncertainty"
+        );
+
+        let written_again = material_tsv::write(&reread).expect("write again");
+        assert_eq!(written, written_again, "{unit}: canonical TSV round-trip");
+        let reread_again = material_tsv::read(&written_again).expect("re-read again");
+        assert_eq!(
+            reread.pack.to_bytes(),
+            reread_again.pack.to_bytes(),
+            "{unit}: canonical compiled round-trip bytes"
+        );
+    }
+
+    // The compact source fits the wire format. Its power-by-power SI
+    // expansion is 67 bytes, so a writer cannot return it as valid TSV.
+    let raw = support::tsv(
+        "fchem-unit-long-expansion",
+        "large composite",
+        "CC-BY-4.0",
+        &[support::Scalar::new("composite_metric", "2", "W^12*W^12")],
+    );
+    let large = material_tsv::read(&raw).expect("two legal factors");
+    let err = material_tsv::write(&large).expect_err("overlong SI expansion");
+    assert_eq!(err.rule, Rule::EmitGrammar);
+
+    // A single factor exponent past ±12 must still refuse as input on both validity and scalar.
+    for (pack_id, scalar) in [
+        (
+            "fchem-unit-refuse-m13-validity",
+            support::Scalar::new("density", "1000", "kg/m3").within("range", "1", "3", "m^13"),
+        ),
+        (
+            "fchem-unit-refuse-m13-scalar",
+            support::Scalar::new("composite_metric", "2", "m^13").stated("0.25", "m^13"),
+        ),
+    ] {
+        let raw = support::tsv(
+            pack_id,
+            "single-factor exponent cap",
+            "CC-BY-4.0",
+            &[scalar],
+        );
+        let err = material_tsv::read(&raw).expect_err("single factor m^13 must refuse");
+        assert_eq!(err.rule, Rule::EmitGrammar, "{pack_id}");
+    }
+}

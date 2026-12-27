@@ -339,7 +339,7 @@ pub fn write(spec: &ConstitutivePackSpec) -> Result<TsvFiles> {
                 m.id,
                 p.name,
                 number(coherent(&at, p.value, &p.unit, p.dims)?),
-                units::si_unit(p.dims)
+                units::tsv_unit(p.dims)?
             ));
         }
         let mut axes: Vec<&ModelAxisSpec> = m.axes.iter().collect();
@@ -352,7 +352,7 @@ pub fn write(spec: &ConstitutivePackSpec) -> Result<TsvFiles> {
                 a.axis,
                 number(coherent(&at, a.lo, &a.unit, a.dims)?),
                 number(coherent(&at, a.hi, &a.unit, a.dims)?),
-                units::si_unit(a.dims)
+                units::tsv_unit(a.dims)?
             ));
         }
     }
@@ -374,15 +374,6 @@ struct Quantity {
 
 fn quantity(at: &str, token: &str, unit: &str) -> Result<Quantity> {
     let source = units::parse_number(token)?;
-    let mantissa = token.split(['e', 'E']).next().unwrap_or(token);
-    if source == 0.0
-        && (token.starts_with('-') || mantissa.bytes().any(|b| matches!(b, b'1'..=b'9')))
-    {
-        return Err(grammar(
-            at,
-            format!("number {token:?} is a signed zero or underflows to zero"),
-        ));
-    }
     let parsed = units::parse_unit(unit)?;
     let mut literal = Vec::new();
     frame(&mut literal, token.as_bytes());

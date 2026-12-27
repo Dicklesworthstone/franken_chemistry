@@ -370,10 +370,13 @@ pub fn read(files: &TsvFiles) -> Result<MaterialPack> {
                 want(6)?;
                 let entry = (f[3].to_owned(), f[4].to_owned(), f[5].to_owned());
                 let axis = identifier(f[2], &at)?;
+                // A claim has one interval per final axis. Resolve the name once
+                // here, before aliases can overwrite a bound in ValidityDomain.
+                let target = m.axes.get(&axis).cloned().unwrap_or(axis);
                 if validities
                     .entry(identifier(f[1], &at)?)
                     .or_default()
-                    .insert(axis, entry)
+                    .insert(target, entry)
                     .is_some()
                 {
                     return Err(grammar(&at, "duplicate validity axis"));
@@ -429,15 +432,14 @@ pub fn read(files: &TsvFiles) -> Result<MaterialPack> {
                     format!("validity {axis} lower bound exceeds upper"),
                 ));
             }
-            let target = m.axes.get(axis).unwrap_or(axis);
             validity =
-                validity.with_quantity(target.as_str(), QuantitySpec::dimensional(lo_dims), lo, hi);
+                validity.with_quantity(axis.as_str(), QuantitySpec::dimensional(lo_dims), lo, hi);
         }
         let u = uncertainties
             .get(id)
             .ok_or_else(|| grammar(&at, "no uncertainty record"))?;
         let uncertainty = read_uncertainty(u, dims, &at)?;
-        let observations = raw
+        let mut observations = raw
             .observations
             .iter()
             .map(|o| {
@@ -447,6 +449,11 @@ pub fn read(files: &TsvFiles) -> Result<MaterialPack> {
                     .ok_or_else(|| grammar(&at, format!("unknown observation {o:?}")))
             })
             .collect::<Result<Vec<_>>>()?;
+        // NormalizedPack::new requires claim.observations to be strictly increasing and deduplicated
+        // in content-addressed ObservationId order, which does not follow TSV identifier order and
+        // collapses duplicate-content aliases to one ObservationId.
+        observations.sort();
+        observations.dedup();
         let name = m.properties.get(&raw.property).unwrap_or(&raw.property);
         set.insert_claim(PropertyClaim {
             key: PropertyKey::new(name.as_str(), dims),
@@ -599,7 +606,7 @@ pub fn write(pack: &MaterialPack) -> Result<TsvFiles> {
             })
             .collect::<Result<_>>()?;
         names.sort_unstable();
-        let unit = units::si_unit(dims);
+        let unit = units::tsv_unit(dims)?;
         let uncertainty = match c.uncertainty {
             UncertaintyModel::Unstated => "unstated\t-\t-\t-\t-".to_owned(),
             UncertaintyModel::HalfWidth {
@@ -662,7 +669,7 @@ pub fn write(pack: &MaterialPack) -> Result<TsvFiles> {
                 identifier(axis, SOURCE_FILE)?,
                 number(*lo),
                 number(*hi),
-                units::si_unit(spec.dims())
+                units::tsv_unit(spec.dims())?
             ));
         }
         let key = identifier(c.key.name(), SOURCE_FILE)?;

@@ -982,6 +982,38 @@ fn bd_127_03_model_cards_are_calibrated_and_share_the_pack_licence() {
     assert_eq!(err.code(), Some("FCHEM-DATA-ROLE-DESTINATION"), "{err}");
 }
 
+#[test]
+fn bd_127_03_composite_powers_survive_parameter_and_axis_normalization() {
+    let mut spec = prony_spec("fchem-composite-units", 1, 1, 1);
+    // Only the unit grammar is under test. Use a synthetic model with no physical interpretation.
+    let model = &mut spec.models[0];
+    model.law_id = "composite-unit-fixture".to_owned();
+    model.parameters[0].unit = "W^5".to_owned();
+    model.parameters[0].dims = Dims([10, 5, -15, 0, 0, 0]);
+    model.axes[0].unit = "m^7*m^6".to_owned();
+    model.axes[0].dims = Dims([13, 0, 0, 0, 0, 0]);
+
+    let compiled =
+        constitutive::write_and_compile(&spec).expect("net powers are not factor powers");
+    let normalized = &compiled.spec.models[0];
+    assert_eq!(normalized.parameters[0].unit, "m^10*kg^5*s^-12*s^-3");
+    assert_eq!(normalized.axes[0].unit, "m^12*m");
+    assert_eq!(
+        normalized.parameters[0].dims,
+        spec.models[0].parameters[0].dims
+    );
+    assert_eq!(normalized.axes[0].dims, spec.models[0].axes[0].dims);
+    assert_eq!(
+        constitutive::read_and_compile(&compiled.tsv).unwrap(),
+        compiled
+    );
+
+    spec.models[0].axes[0].unit = "W^12*W^12".to_owned();
+    spec.models[0].axes[0].dims = Dims([48, 24, -72, 0, 0, 0]);
+    let err = constitutive::write(&spec).expect_err("SI base expansion would exceed 64 bytes");
+    assert_eq!(err.rule, Rule::EmitGrammar);
+}
+
 /// The source text of the pinned FrankenSim compiler's own test (`xtask/src/matdb_pack/constitutive.rs`, `OGDEN`).
 const OGDEN: &str = concat!(
     "frankensim.constitutive-source.v1\n",
