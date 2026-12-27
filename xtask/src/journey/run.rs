@@ -537,6 +537,27 @@ pub fn clean_receipt(receipt: &JsonValue) -> bool {
             .is_some_and(<[JsonValue]>::is_empty)
 }
 
+// A profile has one pointer across all milestones. An earlier-phase run can
+// still produce useful output, but its absent stages cannot replace the
+// evidence needed when the later milestone next runs.
+fn may_refresh_baseline(prior: Option<&str>, current: &JsonValue) -> bool {
+    let phase = |receipt: &JsonValue| {
+        at(receipt, &["phase"])
+            .and_then(JsonValue::as_str)
+            .and_then(crate::journey::schema::Phase::parse)
+    };
+    let Some(next) = phase(current) else {
+        return false;
+    };
+    clean_receipt(current)
+        && prior.is_none_or(|text| {
+            parse_json_strict(text)
+                .ok()
+                .and_then(|old| phase(&old))
+                .is_some_and(|previous| previous <= next)
+        })
+}
+
 /// The target's one ratchet line, from either stream (libtest may prefix it).
 ///
 /// # Errors
@@ -981,6 +1002,15 @@ fn candidate_contracts(
     Ok(inputs)
 }
 
+#[derive(Debug)]
+struct RunLedger {
+    events: String,
+    names: Vec<String>,
+    prior: Option<String>,
+    // An updated pointer is an output to check, never an input to the ratchet.
+    proposal: Option<String>,
+}
+
 /// The merge reads the previous clean pointer from the installed tree. Candidate
 /// events can add withdrawals, never erase or replace an existing event.
 fn merge_ledger(
@@ -989,7 +1019,7 @@ fn merge_ledger(
     rev: &str,
     id: &str,
     owners: &BTreeSet<String>,
-) -> Result<(String, Vec<String>, Option<String>), String> {
+) -> Result<RunLedger, String> {
     use crate::loc::merge::{compared_trees, verify_files};
     let root = &req.workspace_root;
     if req.journeys_dir != root.join("data/journeys")
@@ -1038,18 +1068,25 @@ fn merge_ledger(
     )?;
     let path = baseline_path(Path::new(""), id, req.profile.as_deref());
     let key = path.to_str().ok_or("invalid baseline path")?;
+    let read_pointer = |revision: &str, entry: &str| -> Result<String, String> {
+        if !entry.starts_with("100644 blob ") {
+            return Err(format!("not a regular baseline {key}"));
+        }
+        let bytes = crate::check_stack_lock::read_git_blob(root, revision, key)
+            .ok_or_else(|| format!("missing baseline blob {revision}:{key}"))?;
+        String::from_utf8(bytes).map_err(|e| e.to_string())
+    };
     let baseline = old
         .get(key)
-        .map(|entry| {
-            if !entry.starts_with("100644 blob ") {
-                return Err(format!("not a regular baseline {key}"));
-            }
-            let bytes = crate::check_stack_lock::read_git_blob(root, base, key)
-                .ok_or_else(|| format!("missing baseline blob {base}:{key}"))?;
-            let text = String::from_utf8(bytes).map_err(|e| e.to_string())?;
-            check_baseline(&text, &path, id, req.profile.as_deref())?;
-            Ok(text)
-        })
+        .map(|entry| read_pointer(base, entry))
+        .transpose()?;
+    if let Some(text) = &baseline {
+        check_baseline(text, &path, id, req.profile.as_deref())?;
+    }
+    let proposal = new
+        .get(key)
+        .filter(|entry| Some(*entry) != old.get(key))
+        .map(|entry| read_pointer(rev, entry))
         .transpose()?;
     let (extra, _) = ledger_events(&req.out_root)?;
     if !extra.is_empty() && extra != events {
@@ -1060,7 +1097,12 @@ fn merge_ledger(
     {
         return Err(format!("out-root contains a different baseline for {id}"));
     }
-    Ok((events, names, baseline))
+    Ok(RunLedger {
+        events,
+        names,
+        prior: baseline,
+        proposal,
+    })
 }
 
 pub(crate) fn event_id(s: &str) -> bool {
@@ -1209,6 +1251,70 @@ fn check_ratchet(
     Ok(())
 }
 
+// Refreshes may be recorded before the commit that carries them. Match the
+// evidence the next ratchet will consume, independently of revision, host,
+// timing, resource counters and retry count.
+fn check_baseline_proposal(
+    prior: Option<&str>,
+    proposal: &str,
+    observed: &JsonValue,
+) -> Result<(), String> {
+    let candidate =
+        parse_json_strict(proposal).map_err(|e| format!("invalid candidate baseline: {e}"))?;
+    if !may_refresh_baseline(prior, observed) || !clean_receipt(&candidate) {
+        return Err("baseline refresh requires a clean run without a phase downgrade".into());
+    }
+    if at(&candidate, &["git_rev"])
+        .and_then(JsonValue::as_str)
+        .is_none_or(|rev| rev.trim().is_empty())
+    {
+        return Err("candidate baseline lacks a revision".into());
+    }
+    for field in [
+        "schema",
+        "journey",
+        "profile",
+        "phase",
+        "spec_hash",
+        "contexts",
+        "verdict",
+        "coverage",
+        "integrity",
+        "run_outcome",
+    ] {
+        if at(&candidate, &[field]) != at(observed, &[field]) {
+            return Err(format!("candidate baseline differs from run in {field}"));
+        }
+    }
+    let proposed = at(&candidate, &["stages"]).and_then(JsonValue::as_array);
+    let ran = at(observed, &["stages"]).and_then(JsonValue::as_array);
+    let (Some(proposed), Some(ran)) = (proposed, ran) else {
+        return Err("missing baseline stages".into());
+    };
+    if proposed.len() != ran.len() {
+        return Err("candidate baseline stage count differs from run".into());
+    }
+    for (index, (a, b)) in proposed.iter().zip(ran).enumerate() {
+        for field in [
+            "name",
+            "owner_crate",
+            "outcome",
+            "verdict",
+            "claim_colour",
+            "admission_policy",
+            "produced",
+            "consumed",
+        ] {
+            if at(a, &[field]) != at(b, &[field]) {
+                return Err(format!(
+                    "candidate baseline stage {index} differs from run in {field}"
+                ));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Run the journey end to end and write its receipt and log.
 pub fn run(req: &RunRequest) -> Result<RunResult, String> {
     run_with_base(req, None)
@@ -1216,15 +1322,21 @@ pub fn run(req: &RunRequest) -> Result<RunResult, String> {
 
 fn run_with_base(req: &RunRequest, base: Option<&str>) -> Result<RunResult, String> {
     let (prep, owners) = prepare_with_owners(req)?;
-    let (events, events_sent, prior) = if let Some(base) = base {
+    let RunLedger {
+        events,
+        names: events_sent,
+        prior,
+        proposal,
+    } = if let Some(base) = base {
         merge_ledger(req, base, &prep.git_rev, &prep.id, &owners)?
     } else {
         let (events, names) = ledger_events(&req.out_root)?;
-        (
+        RunLedger {
             events,
             names,
-            read_baseline(&req.out_root, &prep.id, prep.profile.as_deref())?,
-        )
+            prior: read_baseline(&req.out_root, &prep.id, prep.profile.as_deref())?,
+            proposal: None,
+        }
     };
     let baseline = prior
         .as_ref()
@@ -1301,6 +1413,9 @@ fn run_with_base(req: &RunRequest, base: Option<&str>) -> Result<RunResult, Stri
     let receipt = verify(&prep, &lines, &rel, &receipt_text)?;
     let ratchet = ratchet_line(&stdout, &stderr)?;
     check_ratchet(&ratchet, prior.as_deref(), &events_sent, &receipt)?;
+    if let Some(candidate) = &proposal {
+        check_baseline_proposal(prior.as_deref(), candidate, &receipt)?;
+    }
     let canonical = req.out_root.join(&rel);
     if let Some(dir) = canonical.parent() {
         std::fs::create_dir_all(dir).map_err(|e| format!("create `{}`: {e}", dir.display()))?;
@@ -1311,7 +1426,7 @@ fn run_with_base(req: &RunRequest, base: Option<&str>) -> Result<RunResult, Stri
         log.push('\n');
     }
     let (receipt_path, log_path) = write_run(&canonical, &receipt_text, &log)?;
-    let baseline_updated = base.is_none() && clean_receipt(&receipt);
+    let baseline_updated = base.is_none() && may_refresh_baseline(prior.as_deref(), &receipt);
     if baseline_updated {
         let path = baseline_path(&req.out_root, &prep.id, prep.profile.as_deref());
         std::fs::write(&path, receipt_text.as_bytes())
@@ -1766,11 +1881,7 @@ mod tests {
             put(&root.join(path), path);
         }
         let pointer = baseline_path(&root, &req.id, Some("one"));
-        let clean = concat!(
-            r#"{"journey":"J-Z-01","profile":"one","verdict":{"colour":"green"},"invalidations":[],"#,
-            r#""stages":[{"outcome":{"kind":"Evaluated"},"verdict":{"colour":"green"}}],"#,
-            r#""integrity":{"status":"pass"},"run_outcome":{"status":"completed"}}"#
-        ).to_string();
+        let clean = receipt(&req.id, &"ab".repeat(32), Some("one"));
         put(&pointer, &clean);
         git(&["init", "-q", "-b", "main"]);
         let base = record();
@@ -1780,10 +1891,19 @@ mod tests {
         let head = record();
         let read =
             |base: &str, head: &str| merge_ledger(&req, base, head, &req.id, &BTreeSet::new());
-        let (bytes, names, prior) = read(&base, &head).unwrap();
-        assert_eq!(names, ["a.event", "b.event"]);
-        assert_eq!(bytes, ledger_events(&root).unwrap().0);
-        assert_eq!(prior.as_ref(), Some(&clean));
+        let ledger = read(&base, &head).unwrap();
+        assert_eq!(ledger.names, ["a.event", "b.event"]);
+        assert_eq!(ledger.events, ledger_events(&root).unwrap().0);
+        assert_eq!(ledger.prior.as_ref(), Some(&clean));
+        assert_eq!(ledger.proposal.as_deref(), Some("unapproved"));
+        assert!(
+            check_baseline_proposal(
+                ledger.prior.as_deref(),
+                ledger.proposal.as_deref().unwrap(),
+                &parse_json_strict(&clean).unwrap(),
+            )
+            .is_err()
+        );
         assert!(!req.out_root.exists());
         assert!(read(&head, &head).is_err());
         assert!(read(&base, &"0".repeat(40)).is_err());
@@ -1871,6 +1991,59 @@ mod tests {
             ledger_events(&root).is_err(),
             "a directory named *.event fails closed"
         );
+    }
+
+    #[test]
+    fn changed_baseline_must_carry_the_replayed_evidence() {
+        let prior = receipt("J-Z-01", &"ab".repeat(32), Some("one"));
+        let live = prior
+            .replace(r#""phase":"M0""#, r#""phase":"M1""#)
+            .replace(r#""stage":"one""#, r#""stage":"one","context":"digest""#)
+            .replace(
+                r#""attempts":1"#,
+                r#""attempts":1,"charged_ms":2,"produced":[{"kind":"id","value":"original"}]"#,
+            );
+        let observed = parse_json_strict(&live).unwrap();
+        let changed = live
+            .replace("0123456789abcdef", "fedcba9876543210")
+            .replace(r#""charged_ms":2"#, r#""charged_ms":7"#);
+        check_baseline_proposal(None, &changed, &observed).unwrap();
+        check_baseline_proposal(Some(&prior), &changed, &observed).unwrap();
+        let early = parse_json_strict(&prior).unwrap();
+        assert!(check_baseline_proposal(Some(&live), &prior, &early).is_err());
+        for (from, to, field) in [
+            ("digest", "different", "contexts"),
+            ("original", "other", "produced"),
+            ("fchem-vv", "fchem-runtime", "owner_crate"),
+            ("M1", "M0", "phase"),
+            (r#""profile":"one""#, r#""profile":"two""#, "profile"),
+            (
+                r#""attempts":1"#,
+                r#""attempts":1,"claim_colour":"Validated""#,
+                "claim_colour",
+            ),
+        ] {
+            let planted = changed.replace(from, to);
+            let error = check_baseline_proposal(Some(&prior), &planted, &observed).unwrap_err();
+            assert!(error.contains(field), "{field}: {error}");
+        }
+    }
+
+    #[test]
+    fn earlier_phase_runs_do_not_displace_a_later_clean_baseline() {
+        let m0 = receipt("J-Z-01", &"ab".repeat(32), None);
+        let m1 = m0.replace(r#""phase":"M0""#, r#""phase":"M1""#);
+        let invalid = m1.replace(r#""phase":"M1""#, r#""phase":"M10""#);
+        let promotes = |prior: Option<&str>, current: &str| {
+            may_refresh_baseline(prior, &parse_json_strict(current).unwrap())
+        };
+        assert!(promotes(None, &m0));
+        assert!(promotes(Some(&m0), &m1));
+        assert!(promotes(Some(&m1), &m1));
+        assert!(!promotes(Some(&m1), &m0));
+        assert!(!promotes(Some(&invalid), &m1));
+        assert!(!promotes(Some(&m1), &invalid));
+        assert!(!promotes(Some(&m0), &m1.replace("green", "red")));
     }
 
     #[test]
