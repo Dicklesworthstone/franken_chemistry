@@ -31,12 +31,16 @@ fn local_usage(refusal: Refused) -> Refused {
     }
 }
 
-fn feed<'a>(given: &'a Given<'_>, key: &str) -> Result<(&'a str, Component), Refused> {
+fn feed<'a>(
+    given: &'a Given<'_>,
+    key: &str,
+    units: &mut melt_window::PairUnits,
+) -> Result<(&'a str, Component), Refused> {
     let fields: &[&str; 4] = given
         .words(key)
         .try_into()
         .map_err(|_| wrong(format!("{key} needs four values")))?;
-    melt_window::component(fields).map_err(local_usage)
+    units.component(key, fields).map_err(local_usage)
 }
 
 fn kelvin(t: Number<'_>) -> Result<Rational, Refused> {
@@ -98,8 +102,9 @@ fn row(pair: &PairContact, time: &Number<'_>, resistance: f64) -> Result<String,
 }
 
 pub(super) fn compare(given: &Given<'_>, asked: &Question<'_>) -> Outcome {
-    let (a, first) = feed(given, FIRST)?;
-    let (b, second) = feed(given, SECOND)?;
+    let mut units = melt_window::PairUnits::default();
+    let (a, first) = feed(given, FIRST, &mut units)?;
+    let (b, second) = feed(given, SECOND, &mut units)?;
     if a.trim() == b.trim() {
         return Err(wrong(
             "identify the two components by distinct names".to_owned(),
@@ -116,6 +121,7 @@ pub(super) fn compare(given: &Given<'_>, asked: &Question<'_>) -> Outcome {
         cold_k: kelvin(given.number("--start", 0)?)?,
         hot_k: kelvin(given.number("--skin", 0)?)?,
     };
+    units.check(super::USAGE)?;
     let pair = PairContact::new(asked.layer(), window, loading, contact.resistance_m2_k_w)
         .map_err(|why| {
             let mut refused = Refused::from(why);

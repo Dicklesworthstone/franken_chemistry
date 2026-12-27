@@ -13,7 +13,14 @@ fchem meso touch --thickness-mm 1 --conductivity 0.04 --density 100 --heat-capac
 ```
 
 The pure properties after each name are molar mass in g/mol, melting point in K and fusion heat in J/g.
+Confirm any pure melting point below 200 K with a [`K` suffix](MELT_WINDOW.md#kelvin-or-celsius).
+For example, 21.85 °C corresponds to 295 K. Write `295` in the second feed above.
 The layer starts at 294 K. Its skin boundary stays at 310 K. Give both contact temperatures in °C.
+
+Give the [feed masses and heats](MELT_WINDOW.md#grams-or-kilograms) in g/mol and J/g.
+For example, enter 0.15 kg/mol as `150` and 200000 J/kg as `200`. Confirm any molar mass
+below 1 g/mol with `g/mol` and any heat above 3000 J/g with `J/g` on that number.
+
 The whole foam weighs 100 g/m². Of these, 30 g are active material (`--pcm-share`). The fraction of that
 material supplied as A (`--ideal-pair`) is 0.8. The masses are 24 g A and 6 g B per square metre in **both**
 arrangements. Use the sensible heat capacity of the entire foam. Count the shell in that mass and capacity.

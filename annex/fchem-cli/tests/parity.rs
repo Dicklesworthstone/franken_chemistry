@@ -97,7 +97,8 @@ fn original(path: &[&str], args: &[String]) -> Option<(String, u8)> {
         | ["durability", "retention"]
         | ["explain" | "replay" | "score"]
         | [_, "crossing" | "melting" | "screen"]
-        | ["meso", "melt-window" | "touch"]
+        | ["screen", "virial" | "fusion" | "liquidus"]
+        | ["meso", "melt-window" | "melt-recipes" | "touch"]
         | ["compare", _]
         | ["decide", ..] => {
             return None;

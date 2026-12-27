@@ -17,10 +17,16 @@ fn ask(line: &str) -> Ran {
 }
 
 fn number(row: &Value, key: &str) -> f64 {
-    match row.at(key) {
-        Some(Value::Number(n)) => n.parse().unwrap(),
-        other => panic!("{key}: {other:?}"),
-    }
+    let value = row.at(key).and_then(|v| match v {
+        Value::Number(n) => n.parse::<f64>().ok(),
+        _ => None,
+    });
+    assert!(
+        value.is_some_and(f64::is_finite),
+        "expected a finite number at {key}, got {:?}",
+        row.at(key)
+    );
+    value.unwrap()
 }
 
 #[test]
@@ -226,4 +232,127 @@ fn help_and_table_keep_the_two_mass_bases_distinct() {
         assert!(table.contains(label), "{label} missing in {table}");
     }
     assert_valid(&[help.line]);
+}
+
+#[test]
+fn the_feeds_take_kelvin_while_the_skin_and_start_take_celsius() {
+    let slip = ask(&PAIR
+        .replace("150 320", "150 46.85")
+        .replace("150 295", "150 21.85"));
+    assert_eq!((slip.exit, slip.code()), (1, USAGE), "{}", slip.line);
+    let fix = slip.text("refusal.fix").unwrap();
+    assert!(
+        fix.contains("46.85 °C is 320 K")
+            && fix.contains("21.85 °C is 295 K")
+            && fix.contains("meso touch"),
+        "{fix}"
+    );
+    let marked = ask(&PAIR
+        .replace("150 320", "150 320K")
+        .replace("150 295", "150 295K"));
+    let normal = ask(PAIR);
+    assert_eq!(marked.exit, 0, "{}", marked.line);
+    assert_eq!(marked.payload(), normal.payload());
+    let bad = ask(&PAIR.replace("--start 20.85", "--start 20.85K"));
+    assert_eq!(bad.code(), USAGE, "{}", bad.line);
+    let low = ask(&PAIR
+        .replace("150 320", "150 180K")
+        .replace("150 295", "150 150K"));
+    assert_eq!(low.exit, 0, "{}", low.line);
+    assert_eq!(low.text("payload.pair.second.melting_k"), Some("150"));
+    assert_valid(&[slip.line, normal.line, marked.line, bad.line, low.line]);
+}
+
+#[test]
+fn unit_slips_cannot_reverse_the_first_minute_comparison() {
+    let minute = PAIR.strip_suffix(" --seconds 1").unwrap();
+    let plain = ask(minute);
+    let marked = ask(&minute
+        .replace("150 320 200", "150g/mol 320K 200J/g")
+        .replace("150 295 200", "150g/mol 295K 200J/g"));
+    assert_eq!(plain.exit, 0, "{}", plain.line);
+    assert_eq!(marked.exit, 0, "{}", marked.line);
+    assert_eq!(plain.payload(), marked.payload());
+    let row = plain.payload().at("after.0").unwrap();
+    assert_eq!(number(row, "seconds"), 60.0);
+    assert_eq!(
+        plain.text("payload.after.0.grid_comparison"),
+        Some("pooled-higher")
+    );
+    // Independent method of lines with an enthalpy grid and 256 unequal
+    // cells. Halving the mesh count changed each heat by < 0.000004 kJ/m².
+    for (name, reference) in [("pooled", 4.326142), ("separate", 3.599863)] {
+        let arm = row.get(name).unwrap();
+        let error = (number(arm, "heat_kj_m2") - reference).abs();
+        assert!(
+            error <= number(arm, "numerical_error_kj_m2") + 0.002,
+            "{arm:?}"
+        );
+    }
+    let mut lines = vec![plain.line, marked.line];
+    for wrong in [
+        minute.replace("150 ", "0.15 "),
+        minute.replacen("150 ", "0.15 ", 1),
+        minute.replace(" 200", " 200000"),
+        minute.replacen(" 200", " 200000", 1),
+        minute.replace("320", "46.85").replace("295", "21.85"),
+    ] {
+        let refused = ask(&wrong);
+        assert_eq!(
+            (refused.exit, refused.code()),
+            (1, USAGE),
+            "{}",
+            refused.line
+        );
+        assert_eq!(refused.payload(), &Value::Null);
+        assert!(refused.line.contains("--first"));
+        lines.push(refused.line);
+    }
+    assert_valid(&lines);
+}
+
+#[test]
+fn check_both_feeds_before_solving_the_contact() {
+    let bad = ask(&PAIR
+        .replace("150 320", "0.15 320")
+        .replace("295 200", "295 200000"));
+    assert_eq!((bad.exit, bad.code()), (1, USAGE), "{}", bad.line);
+    assert_eq!(bad.payload(), &Value::Null);
+    let what = bad.text("refusal.what").unwrap();
+    assert!(
+        what.contains("--first molar") && what.contains("--second heat"),
+        "{what}"
+    );
+    let fix = bad.text("refusal.fix").unwrap();
+    for tip in [
+        "0.15 kg/mol is 150 g/mol",
+        "200000 J/kg is 200 J/g",
+        "meso touch",
+    ] {
+        assert!(fix.contains(tip), "{fix}");
+    }
+    let plain = ask(PAIR);
+    let marked = ask(&PAIR
+        .replace("150 320 200", "150g/mol 320K 200J/g")
+        .replace("150 295 200", "150g/mol 295K 200J/g"));
+    assert_eq!(marked.exit, 0, "{}", marked.line);
+    assert_eq!(plain.payload(), marked.payload());
+    assert_ne!(plain.text("inputs_blake3"), marked.text("inputs_blake3"));
+    let mixed = ask(&PAIR
+        .replace("150 320 200", "3/20g/mol 320K 200000J/g")
+        .replace("150 295", "0.15kg/mol 295"));
+    assert_eq!(mixed.code(), USAGE, "{}", mixed.line);
+    assert!(!mixed.text("refusal.what").unwrap().contains("--first"));
+    let bad_share = ask(&PAIR.replace("--pcm-share 0.3", "--pcm-share 0.3J/g"));
+    assert_eq!(bad_share.code(), USAGE);
+    let help = fchem(&["meso", "touch", "--help"]);
+    assert!(help.line.contains("0.1 kg/mol is 100 g/mol"));
+    assert_valid(&[
+        bad.line,
+        plain.line,
+        marked.line,
+        mixed.line,
+        bad_share.line,
+        help.line,
+    ]);
 }

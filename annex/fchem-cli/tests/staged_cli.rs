@@ -1713,6 +1713,7 @@ fn a_first_guess_leads_somewhere() {
             "recipe",
             &[
                 "formulate recipe",
+                "meso melt-recipes",
                 "migrate recipe",
                 "migrate recipe-history",
             ],
@@ -1728,7 +1729,16 @@ fn a_first_guess_leads_somewhere() {
         ),
         ("weigh", &["formulate weighed"]),
         ("foma", &["meso foam"]),
-        ("sreen", &["durability screen", "screen melting"]),
+        (
+            "sreen",
+            &[
+                "durability screen",
+                "screen fusion",
+                "screen liquidus",
+                "screen melting",
+                "screen virial",
+            ],
+        ),
         // From the summaries.
         ("isocyanate", &["formulate pu"]),
         ("Probe", &["tack trace"]),

@@ -5,6 +5,7 @@
 
 const ILLUSTRATIVE: &str = "--illustrative (use a built-in example instead of a recipe. illustrative_help lists the options that go with it)";
 const PRODUCT: &str = "--product (ask whether the product is good enough; refused as long as the owner has set no limit)";
+const PAIR_UNITS: &str = "For either feed, attach g/mol below 1 g/mol and J/g above 3000 J/g. Check the scale first. For example, 0.1 kg/mol is 100 g/mol and 200000 J/kg is 200 J/g.";
 const TWO_RECIPES: &str = "A.toml B.toml (required; two recipe files that state their amounts in the same way, such as both in grams)";
 const SHARED: &str = "--shared SLOT or --shared SLOT_A=SLOT_B (repeatable; this ingredient is one lot in both recipes. Without it, every ingredient counts as separate lots)";
 const FUNCTIONALITY: &str = "--functionality [A:|B:]SLOT=F (required for every ingredient that reacts, except water; groups per molecule, 1 to 64. A: or B: names one of the recipes)";
@@ -38,11 +39,12 @@ pub(crate) fn explained(path: &[&str]) -> &'static [&'static str] {
         ],
         ["polymer", "uptake"] => &[
             "FILE (required first. A water-vapour-step v1 film record with time in s and corrected mass ranges in mg. Use - for standard input)",
+            "Give temperature_k in kelvin. For 25 °C enter 298.15. Below 200 K, attach K to confirm, for example 25K.",
             "--fit (optional. Bound a constant mutual diffusivity over the whole record. State the film model and an independent equilibrium mass range in FILE)",
             "Without --fit, report the mass changes and check the rate limit in every late interval. See docs/implementation/FILM_UPTAKE.md.",
         ],
         ["polymer", "solution"] => &[
-            "FILE (required first. Use the polymer mwd trace format with the calibration on line 2. Use - for standard input)",
+            "FILE (required first. Use the polymer mwd format. Line 1 gives number or weight and an optional slice unit (g/mol by default, kDa or kg/mol). Name the calibration on line 2. Use - for standard input)",
             "--segment-g-mol MASS (required. Grams per mole of polymer sites at the reference volume used for chi)",
             "--solvent-segments N (required. Solvent molecular volume in the same reference sites)",
             "--polymer-volume PHI (required. Polymer fraction by volume, greater than zero and less than one)",
@@ -86,7 +88,21 @@ pub(crate) fn explained(path: &[&str]) -> &'static [&'static str] {
             "--first-share LOW HIGH (required, mass fraction of the first in the sum of both feeds, between 0 and 1. Repeat one value for a fixed recipe)",
             "--kelvin COLD HOT (required, increasing heating endpoints in K, away from coexistence)",
             "--source TEXT (required, where the pure properties came from. Say so if they are invented)",
+            "For any melting point or endpoint below 200 K, attach K to each number, for example 20K. Convert °C by adding 273.15.",
+            PAIR_UNITS,
             "Gain is pooled minus separate per gram of both feeds. A positive value favors mixing for this heating window alone. Cooling and recharge need separate evidence.",
+        ],
+        ["meso", "melt-recipes"] => &[
+            "--first NAME G_MOL MELT_K J_G (required, one name, molar mass in g/mol, pure melting temperature in K and heat of fusion in J/g)",
+            "--second NAME G_MOL MELT_K J_G (required, the same four values for a second pure component with a different name)",
+            "--batch-g G (required. Nominal combined mass in grams)",
+            "--step-g G (required. One scale step in grams. The batch must be exactly 1 to 1000000000 steps)",
+            "--error-g G (required. Each weighing may independently miss by this many grams in either direction. Use zero for a point scenario)",
+            "--window COLD_K HOT_K MIN_J_G (required 1 to 8 times. Each heating starts in equilibrium. Meet at least this many J/g of actual combined feeds in every window. Attach J/g to each minimum above 3000 J/g)",
+            "--source TEXT (required. Identify the pure properties, scale assumptions and targets. Say so if invented)",
+            "For any melting point or window endpoint below 200 K, attach K to each number, for example 20K. Convert °C by adding 273.15.",
+            PAIR_UNITS,
+            "Low and high are inclusive step counts for the first feed. Weigh the second at the remaining steps. Use meso melt-window to check one example. No contact or recharge prediction.",
         ],
         ["meso", "phase-stability"] => &[
             "--segments N1 N2 [N3] (required; chain segments of every component. A range is LO..HI, such as 90..110, and the verdict then holds for all of it)",
@@ -106,6 +122,8 @@ pub(crate) fn explained(path: &[&str]) -> &'static [&'static str] {
             "--ideal-pair FIRST_SHARE (compare one ideal liquid with separate pure cores at fixed first mass fraction in the core, 0 to 1. Use --pcm-share, --first and --second in place of --melting and --fusion-heat)",
             "--first NAME G_MOL MELT_K J_G (first core material, molar mass in g/mol, pure melting point in kelvin and heat per gram of this material)",
             "--second NAME G_MOL MELT_K J_G (second core material in the same units. Use different names. Keep --start and --skin in degC)",
+            "With --ideal-pair, attach K to each pure melting point below 200 K, for example 20K. Only the melting points take this suffix.",
+            PAIR_UNITS,
             "--instantaneous-scan FILE|- (use one complete heating scan from a durability retention record in place of the three melting options. The excess heat follows the programmed curve without delay. Use - for standard input)",
             "--cycle N (required with a scan. Use the index N from [scans.N]. The reference has index 0)",
             "--scan-gain G (required with a scan. Select one correction_gain in the recorded range, true power divided by indicated power)",
@@ -115,6 +133,24 @@ pub(crate) fn explained(path: &[&str]) -> &'static [&'static str] {
             "--resistance M2K_W (required; thermal resistance between skin and foam in m2 K/W, such as that of a cover, 0 to 2. 0 is perfect contact, 1 tog is 0.1)",
             "--source TEXT (required; where the values come from)",
             "--seconds SECONDS... (up to 12 lengths of the contact, each 0.1 to 604800; default 60 1800 28800)",
+        ],
+        ["screen", "liquidus"] => &[
+            "FILE|- (a liquidus JSON request or standard input. For mole portions, limits and target in K see annex/fchem-cli/examples/inputs/four-solids.json or level-mixture.json for cell spectra. For two molecules only, liquid_interaction_J_mol adds a constant W range for excess Gibbs energy W x(1-x), as in regular-liquid.json)",
+            "--origin computed|measured|calibrated|synthetic (required. Declare where the phase functions came from)",
+            "--source TEXT (required. Identify the data and any shared assumptions or calibration)",
+            "--fractions (also bound the liquid mole fraction and each ingredient's liquid and solid amounts in the chosen recipe at the target)",
+            "--heat-from START_K (compare the enthalpy rise of this charge pooled or kept separate, in J per mol of feed, up to target_K. Include the K suffix, for example --heat-from 210K)",
+            "--batch-g GRAMS (weigh the selected mole recipe using the formula of each molecule. With --heat-from, also report heat per gram of feed)",
+            "--solidus (also find the first melting temperature, composition of the first liquid, maximum fraction liquid at that temperature and span to last melt for the chosen recipe. Requires a cold endpoint below first melt)",
+        ],
+        ["screen", "fusion"] => &[
+            "FILE|- (a melting JSON request or standard input. See annex/fchem-cli/examples/inputs/two-solids.json for molar energies in J/mol or levels.json for cell energies in eV, volumes in Å³ and degeneracies. Give pressure in Pa and temperatures in K)",
+            "--origin computed|measured|calibrated|synthetic (required. How the phase functions were obtained. Synthetic means invented)",
+            "--source TEXT (required. Identify the common reference and the source of the phase data)",
+        ],
+        ["screen", "virial"] => &[
+            "SMILES (required. Neutral unlabelled N#N or [H][H] with a computed pair surface)",
+            "--kelvin T (required. Plain decimal from 20 for nitrogen or 8 for hydrogen, up to 5000. These are numerical limits only)",
         ],
         ["screen", "melting"] => &[
             "STRUCTURE (required; acid, alcohol or alkane with its number of carbons, such as acid:14, or its SMILES)",

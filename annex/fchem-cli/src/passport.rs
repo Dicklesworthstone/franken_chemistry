@@ -324,6 +324,22 @@ pub const MIGRATE_LEDGER: Stamp = Stamp {
     ..MIGRATE
 };
 
+pub const FUSION: Stamp = Stamp {
+    class: DeterminismClass::Exact,
+    blockers: &["NoCalibrationRecord{phase-functions}"],
+    promote: &[Step::Lab("PROT-DSC-02")],
+    unordered: &[("--origin", 1), ("--source", 1)],
+    ..NETWORK
+};
+
+pub const LIQUIDUS: Stamp = Stamp {
+    blockers: &[
+        "NoCalibrationRecord{phase-functions}",
+        "NoCalibrationRecord{liquid-activity-pure-crystals}",
+    ],
+    ..FUSION
+};
+
 pub const MELTING: Stamp = Stamp {
     value: Some(("tm_K", Some("K"))),
     domain: Domain::Inside,
@@ -331,6 +347,16 @@ pub const MELTING: Stamp = Stamp {
     blockers: &["NoCalibrationRecord{neighbour-melting-rule}"],
     promote: &[Step::Lab("PROT-DSC-02")],
     unordered: &[("--reference", 1), ("--exploratory", 0)],
+    ..NETWORK
+};
+
+/// A graph-bound research calculation. The queried temperature range limits the
+/// numerical calculation. There is no calibrated physical domain for this gas.
+pub const VIRIAL: Stamp = Stamp {
+    value: Some(("primary.B2_cm3_mol", Some("cm^3/mol"))),
+    blockers: &["NoCalibrationRecord{rigid-pair-virial}"],
+    promote: &[],
+    unordered: &[("--kelvin", 1)],
     ..NETWORK
 };
 
