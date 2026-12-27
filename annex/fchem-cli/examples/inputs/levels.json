@@ -1,0 +1,20 @@
+{
+  "operation": "melting",
+  "inputs": {
+    "smiles": "CCO",
+    "phase_data": {
+      "pressure_Pa": 100000,
+      "grid_K": [100, 480],
+      "molecules_per_cell": 1,
+      "liquid": [
+        {"energy_eV": 0.02, "volume_A3": 100, "degeneracy": 1},
+        {"energy_eV": 0.04, "volume_A3": 100, "degeneracy": 2}
+      ],
+      "crystals": {
+        "alpha": [
+          {"energy_eV": 0, "volume_A3": 100, "degeneracy": 1}
+        ]
+      }
+    }
+  }
+}

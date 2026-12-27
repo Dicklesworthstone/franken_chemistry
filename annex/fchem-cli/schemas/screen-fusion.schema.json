@@ -1,0 +1,354 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/screen-fusion.schema.json",
+ "title": "fchem screen fusion",
+ "type": "object",
+ "properties": {
+  "command": {
+   "const": ["screen","fusion"]
+  }
+ },
+ "if": {
+  "properties": {
+   "claim_class": {
+    "const": "Refused"
+   }
+  }
+ },
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-ID-COMPOSITION-UNCLOSED",
+       "FCHEM-ID-ISOTOPE-CONVENTION",
+       "FCHEM-ID-UNKNOWN-ELEMENT",
+       "FCHEM-IO-GRAPH-SIZE-CAP",
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-IO-SMILES-STEREO-AMBIG",
+       "FCHEM-IO-SMILES-SYNTAX",
+       "FCHEM-IO-SMILES-VALENCE",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {
+    "anyOf": [
+     {
+      "type": "null"
+     }
+    ]
+   }
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {
+       "schema": {
+        "const": "fchem.cli-verb-help.v1"
+       }
+      }
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema",
+       "target",
+       "origin",
+       "source",
+       "pressure_Pa",
+       "grid_K",
+       "tm_K",
+       "fusion_J_mol",
+       "possible_last",
+       "earlier",
+       "dominated",
+       "liquid",
+       "crystals",
+       "limits"
+      ],
+      "properties": {
+       "schema": {
+        "const": "fchem.screen-fusion.v1"
+       },
+       "target": {
+        "type": "object",
+        "required": ["smiles","molecule_id"],
+        "properties": {
+         "smiles": {"type":"string","pattern":"^\\S{1,2048}$"},
+         "molecule_id": {"type":"string","pattern":"^fchem:molecule:[a-f0-9]{64}$"}
+        },
+        "additionalProperties": false
+       },
+       "origin": {
+        "enum": ["computed","measured","calibrated","synthetic"]
+       },
+       "source": {"type":"string","pattern":"^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]{0,510}[^\\s\\u0000-\\u001f\\u007f])?$"},
+       "pressure_Pa": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+       "grid_K": {
+        "type": "array",
+        "items": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+        "minItems": 2,
+        "maxItems": 256
+       },
+       "tm_K": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+         "hi": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"}
+        },
+        "additionalProperties": false
+       },
+       "fusion_J_mol": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+         "hi": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"}
+        },
+        "additionalProperties": false
+       },
+       "possible_last": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["crystal","tm_K","fusion_J_mol"],
+         "properties": {
+          "crystal": {"type":"string","pattern":"^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]{0,254}[^\\s\\u0000-\\u001f\\u007f])?$"},
+          "tm_K": {
+           "type": "object",
+           "required": ["lo","hi"],
+           "properties": {
+            "lo": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+            "hi": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"}
+           },
+           "additionalProperties": false
+          },
+          "fusion_J_mol": {
+           "type": "object",
+           "required": ["lo","hi"],
+           "properties": {
+            "lo": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+            "hi": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"}
+           },
+           "additionalProperties": false
+          }
+         },
+         "additionalProperties": false
+        },
+        "minItems": 1,
+        "maxItems": 32
+       },
+       "earlier": {
+        "type": "array",
+        "items": {"type":"string","pattern":"^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]{0,254}[^\\s\\u0000-\\u001f\\u007f])?$"},
+        "minItems": 0,
+        "maxItems": 32
+       },
+       "dominated": {
+        "type": "array",
+        "items": {"type":"string","pattern":"^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]{0,254}[^\\s\\u0000-\\u001f\\u007f])?$"},
+        "minItems": 0,
+        "maxItems": 32
+       },
+       "liquid": {
+        "type": "object",
+        "required": ["method","g_ref_J_mol"],
+        "properties": {
+         "method": {
+          "enum": ["supplied","linear coupling"]
+         },
+         "g_ref_J_mol": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^-?(0|[1-9][0-9]{0,12})(\\.[0-9]{1,12})?$"},
+           "hi": {"type":"string","pattern":"^-?(0|[1-9][0-9]{0,12})(\\.[0-9]{1,12})?$"}
+          },
+          "additionalProperties": false
+         }
+        },
+        "additionalProperties": false
+       },
+       "crystals": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "required": ["crystal","method","g_ref_J_mol"],
+         "properties": {
+          "crystal": {"type":"string","pattern":"^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]{0,254}[^\\s\\u0000-\\u001f\\u007f])?$"},
+          "method": {
+           "enum": ["supplied","linear coupling"]
+          },
+          "g_ref_J_mol": {
+           "type": "object",
+           "required": ["lo","hi"],
+           "properties": {
+            "lo": {"type":"string","pattern":"^-?(0|[1-9][0-9]{0,12})(\\.[0-9]{1,12})?$"},
+            "hi": {"type":"string","pattern":"^-?(0|[1-9][0-9]{0,12})(\\.[0-9]{1,12})?$"}
+           },
+           "additionalProperties": false
+          }
+         },
+         "additionalProperties": false
+        },
+        "minItems": 1,
+        "maxItems": 32
+       },
+       "limits": {
+        "const": [
+         "The graph identifies one substance. All phase functions come from the declared source on a common pressure, energy and entropy reference.",
+         "Complete condensed phases, nonnegative heat capacities and positive fusion heat are assumed. A candidate is not proof of phase identity.",
+         "Heat refers to the last crystal melting. It excludes earlier solid transitions and says nothing about rate, supercooling or bulk convergence."
+        ]
+       }
+      },
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema",
+       "target",
+       "origin",
+       "source",
+       "pressure_Pa",
+       "grid_K",
+       "molecules_per_cell",
+       "tm_K",
+       "fusion_J_mol",
+       "possible_last",
+       "earlier",
+       "limits"
+      ],
+      "properties": {
+       "schema": {"const":"fchem.screen-cell-fusion.v1"},
+       "target": {
+        "type": "object",
+        "required": ["smiles","molecule_id"],
+        "properties": {
+         "smiles": {"type":"string","pattern":"^\\S{1,2048}$"},
+         "molecule_id": {"type":"string","pattern":"^fchem:molecule:[a-f0-9]{64}$"}
+        },
+        "additionalProperties": false
+       },
+       "origin": {"enum":["computed","measured","calibrated","synthetic"]},
+       "source": {
+        "type": "string",
+        "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]{0,510}[^\\s\\u0000-\\u001f\\u007f])?$"
+       },
+       "pressure_Pa": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+       "grid_K": {
+        "type": "array",
+        "items": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+        "minItems": 2,
+        "maxItems": 256
+       },
+       "molecules_per_cell": {"type":"integer","minimum":1,"maximum":1000000},
+       "tm_K": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+         "hi": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"}
+        },
+        "additionalProperties": false
+       },
+       "fusion_J_mol": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,12})?|0\\.[0-9]{0,11}[1-9])$"},
+         "hi": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,12})?|0\\.[0-9]{0,11}[1-9])$"}
+        },
+        "additionalProperties": false
+       },
+       "possible_last": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 32,
+        "items": {
+         "type": "object",
+         "required": ["crystal","tm_K","fusion_J_mol","delta_V_cm3_mol","dTm_dP_K_MPa"],
+         "properties": {
+          "crystal": {
+           "type": "string",
+           "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]{0,254}[^\\s\\u0000-\\u001f\\u007f])?$"
+          },
+          "tm_K": {
+           "type": "object",
+           "required": ["lo","hi"],
+           "properties": {
+            "lo": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+            "hi": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"}
+           },
+           "additionalProperties": false
+          },
+          "fusion_J_mol": {
+           "type": "object",
+           "required": ["lo","hi"],
+           "properties": {
+            "lo": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,12})?|0\\.[0-9]{0,11}[1-9])$"},
+            "hi": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,12})?|0\\.[0-9]{0,11}[1-9])$"}
+           },
+           "additionalProperties": false
+          },
+          "delta_V_cm3_mol": {
+           "type": "object",
+           "required": ["lo","hi"],
+           "properties": {
+            "lo": {"type":"string","pattern":"^(0|-?([1-9][0-9]{0,12}(\\.[0-9]{1,12})?|0\\.[0-9]{0,11}[1-9]))$"},
+            "hi": {"type":"string","pattern":"^(0|-?([1-9][0-9]{0,12}(\\.[0-9]{1,12})?|0\\.[0-9]{0,11}[1-9]))$"}
+           },
+           "additionalProperties": false
+          },
+          "dTm_dP_K_MPa": {
+           "type": "object",
+           "required": ["lo","hi"],
+           "properties": {
+            "lo": {"type":"string","pattern":"^(0|-?([1-9][0-9]{0,30}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9]))$"},
+            "hi": {"type":"string","pattern":"^(0|-?([1-9][0-9]{0,30}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9]))$"}
+           },
+           "additionalProperties": false
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "earlier": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]{0,254}[^\\s\\u0000-\\u001f\\u007f])?$"
+        },
+        "minItems": 0,
+        "maxItems": 32
+       },
+       "limits": {
+        "const": [
+         "The graph identifies a substance. The supplied finite cells must cover every relevant phase on one energy reference and counting measure. Their energies, volumes and counts are held fixed.",
+         "Fusion heat and volume are liquid minus solid per mole of molecules at the last transition. Earlier transitions are excluded. No phase identity or bulk convergence is established.",
+         "Each pressure slope is local to one crystal at the stated pressure. Tied crystals can have different slopes. Do not extrapolate these slopes to other pressures."
+        ]
+       }
+      },
+      "additionalProperties": false
+     }
+    ]
+   }
+  }
+ }
+}

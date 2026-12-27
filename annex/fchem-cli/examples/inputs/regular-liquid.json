@@ -1,0 +1,34 @@
+{
+  "operation": "liquidus",
+  "inputs": {
+    "total_parts": 100,
+    "target_K": 278,
+    "liquid_interaction_J_mol": [2000, 2000],
+    "components": [
+      {
+        "smiles": "CC(=O)O",
+        "parts": [0, 30],
+        "phase_data": {
+          "pressure_Pa": 101325,
+          "grid_K": [200, 350],
+          "liquid": {"g_ref_J_mol": [4000, 4000], "h_J_mol": [[12000, 12000], [12000, 12000]]},
+          "crystals": {
+            "alpha": {"g_ref_J_mol": [0, 0], "h_J_mol": [[0, 0], [0, 0]]}
+          }
+        }
+      },
+      {
+        "smiles": "CCC(=O)O",
+        "parts": [0, 100],
+        "phase_data": {
+          "pressure_Pa": 101325,
+          "grid_K": [200, 350],
+          "liquid": {"g_ref_J_mol": [4000, 4000], "h_J_mol": [[12000, 12000], [12000, 12000]]},
+          "crystals": {
+            "alpha": {"g_ref_J_mol": [0, 0], "h_J_mol": [[0, 0], [0, 0]]}
+          }
+        }
+      }
+    ]
+  }
+}

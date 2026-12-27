@@ -1,0 +1,43 @@
+{
+  "operation": "liquidus",
+  "inputs": {
+    "total_parts": 100,
+    "target_K": 199,
+    "components": [
+      {
+        "smiles": "CCO",
+        "parts": [0, 100],
+        "phase_data": {
+          "pressure_Pa": 100000,
+          "grid_K": [100, 480],
+          "molecules_per_cell": 1,
+          "liquid": [
+            {"energy_eV": 0.04, "volume_A3": 100, "degeneracy": 4}
+          ],
+          "crystals": {
+            "alpha": [
+              {"energy_eV": 0, "volume_A3": 100, "degeneracy": 1}
+            ]
+          }
+        }
+      },
+      {
+        "smiles": "CCCO",
+        "parts": [0, 100],
+        "phase_data": {
+          "pressure_Pa": 100000,
+          "grid_K": [100, 480],
+          "molecules_per_cell": 2,
+          "liquid": [
+            {"energy_eV": 0.04, "volume_A3": 100, "degeneracy": 4}
+          ],
+          "crystals": {
+            "alpha": [
+              {"energy_eV": 0, "volume_A3": 100, "degeneracy": 1}
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

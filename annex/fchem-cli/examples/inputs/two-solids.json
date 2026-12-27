@@ -1,0 +1,24 @@
+{
+  "operation": "melting",
+  "inputs": {
+    "smiles": "CCCCCC(=O)O",
+    "phase_data": {
+      "pressure_Pa": 101325,
+      "grid_K": [250, 450],
+      "liquid": {
+        "g_ref_J_mol": [2000, 2000],
+        "h_J_mol": [[12000, 12000], [12000, 12000]]
+      },
+      "crystals": {
+        "alpha": {
+          "g_ref_J_mol": [0, 0],
+          "h_J_mol": [[0, 0], [0, 0]]
+        },
+        "beta": {
+          "g_ref_J_mol": [500, 500],
+          "h_J_mol": [[4500, 4500], [4500, 4500]]
+        }
+      }
+    }
+  }
+}

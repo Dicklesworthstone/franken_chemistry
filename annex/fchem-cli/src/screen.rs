@@ -1,6 +1,7 @@
-//! `fchem screen melting`: a melting temperature from one or two measured neighbours (FW-77.01).
-//!
-//! The rule is `fchem_rung_meso::melting_neighbour`. This module reads the arguments and writes the record.
+//! Molecular screens from phase functions, neighbours or dimer calculations.
+
+pub(crate) mod fusion;
+pub(crate) mod virial;
 
 use fchem_elements::{Rational, Refusal};
 use fchem_molgraph::read_smiles;

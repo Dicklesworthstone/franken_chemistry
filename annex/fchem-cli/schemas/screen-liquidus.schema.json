@@ -1,0 +1,838 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "https://frankenchemistry.local/schemas/fchem/screen-liquidus.schema.json",
+ "title": "fchem screen liquidus",
+ "type": "object",
+ "properties": {"command":{"const":["screen","liquidus"]}},
+ "if": {"properties":{"claim_class":{"const":"Refused"}}},
+ "then": {
+  "properties": {
+   "refusal": {
+    "type": "object",
+    "properties": {
+     "code": {
+      "enum": [
+       "FCHEM-ID-COMPOSITION-UNCLOSED",
+       "FCHEM-ID-ISOTOPE-CONVENTION",
+       "FCHEM-ID-UNKNOWN-ELEMENT",
+       "FCHEM-IO-GRAPH-SIZE-CAP",
+       "FCHEM-IO-SCHEMA-INVALID",
+       "FCHEM-IO-SMILES-STEREO-AMBIG",
+       "FCHEM-IO-SMILES-SYNTAX",
+       "FCHEM-IO-SMILES-VALENCE",
+       "FCHEM-NUM-OVERFLOW",
+       "FCHEM-RUNG-OUT-OF-DOMAIN",
+       "FCHEM-SUB-INTERNAL",
+       "FCHEM-WK-BUDGET"
+      ]
+     }
+    }
+   },
+   "payload": {"anyOf":[{"type":"null"}]}
+  }
+ },
+ "else": {
+  "properties": {
+   "payload": {
+    "anyOf": [
+     {
+      "title": "help",
+      "type": "object",
+      "required": ["schema"],
+      "properties": {"schema":{"const":"fchem.cli-verb-help.v1"}}
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema",
+       "origin",
+       "source",
+       "pressure_Pa",
+       "total_parts",
+       "target_K",
+       "at_target",
+       "best_liquidus_K",
+       "recipe_liquidus_K",
+       "recipe",
+       "limits"
+      ],
+      "properties": {
+       "schema": {"const":"fchem.screen-liquidus.v1"},
+       "origin": {"enum":["computed","measured","calibrated","synthetic"]},
+       "source": {
+        "type": "string",
+        "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]{0,510}[^\\s\\u0000-\\u001f\\u007f])?$"
+       },
+       "pressure_Pa": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+       "total_parts": {"type":"integer","minimum":1,"maximum":1000000},
+       "target_K": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+       "batch": {
+        "type": "object",
+        "required": ["programmed_total_g","mean_molar_mass_g_mol","ingredients","basis"],
+        "properties": {
+         "programmed_total_g": {"type":"string","pattern":"^([1-9][0-9]{0,38}([.][0-9]{0,11}[1-9]|/[1-9][0-9]{0,38})?|0[.][0-9]{0,11}[1-9])$"},
+         "mean_molar_mass_g_mol": {
+          "type":"object", "required":["lo","hi"], "additionalProperties":false,
+          "properties":{
+           "lo":{"type":"string","pattern":"^([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9])$"},
+           "hi":{"type":"string","pattern":"^([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9])$"}
+          }
+         },
+         "ingredients": {
+          "type":"array", "minItems":1, "maxItems":16,
+          "items": {
+           "type":"object",
+           "required":["smiles","molar_mass_g_mol","grams","conditions"],
+           "properties":{
+            "smiles":{"type":"string","pattern":"^\\S{1,2048}$"},
+            "molar_mass_g_mol": {
+             "type":"object", "required":["lo","hi"], "additionalProperties":false,
+             "properties":{
+              "lo":{"type":"string","pattern":"^([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9])$"},
+              "hi":{"type":"string","pattern":"^([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9])$"}
+             }
+            },
+            "grams": {
+             "type":"object", "required":["lo","hi"], "additionalProperties":false,
+             "properties":{
+              "lo":{"type":"string","pattern":"^(0|([1-9][0-9]{0,38}([.][0-9]{0,11}[1-9]|/[1-9][0-9]{0,38})?|0[.][0-9]{0,11}[1-9]))$"},
+              "hi":{"type":"string","pattern":"^(0|([1-9][0-9]{0,38}([.][0-9]{0,11}[1-9]|/[1-9][0-9]{0,38})?|0[.][0-9]{0,11}[1-9]))$"}
+             }
+            },
+            "conditions":{"type":"string","pattern":"^under CIAAW Standard Atomic Weights 2024@[0-9a-f]{64} and its predicate NormalTerrestrial [(]ciaaw-nm-2018[)](; labelled atoms \\[[1-9][0-9]{0,2}\\][A-Z][a-z]?x[1-9][0-9]*(, \\[[1-9][0-9]{0,2}\\][A-Z][a-z]?x[1-9][0-9]*)* from AME2020 atomic mass evaluation [(]mass_1[.]mas20[)]@[0-9a-f]{64})?; declared Undeclared$"}
+           },
+           "additionalProperties":false
+          }
+         },
+         "heating": {
+          "type":"object",
+          "required":["pooled_J_g","separate_J_g","gain_J_g","mixing_change_J_g"],
+          "properties":{
+           "pooled_J_g": {
+            "type":"object", "required":["lo","hi"], "additionalProperties":false,
+            "properties":{
+             "lo":{"type":"string","pattern":"^(0|([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"},
+             "hi":{"type":"string","pattern":"^(0|([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"}
+            }
+           },
+           "separate_J_g": {
+            "type":"object", "required":["lo","hi"], "additionalProperties":false,
+            "properties":{
+             "lo":{"type":"string","pattern":"^(0|([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"},
+             "hi":{"type":"string","pattern":"^(0|([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"}
+            }
+           },
+           "gain_J_g": {
+            "type":"object", "required":["lo","hi"], "additionalProperties":false,
+            "properties":{
+             "lo":{"type":"string","pattern":"^(0|-?([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"},
+             "hi":{"type":"string","pattern":"^(0|-?([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"}
+            }
+           },
+           "mixing_change_J_g": {
+            "type":"object", "required":["lo","hi"], "additionalProperties":false,
+            "properties":{
+             "lo":{"type":"string","pattern":"^(0|-?([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"},
+             "hi":{"type":"string","pattern":"^(0|-?([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"}
+            }
+           }
+          },
+          "additionalProperties":false
+         },
+         "basis": {"const":"Only positive allocations are weighed. Each range encloses one ingredient at the stated total. The endpoints cannot be chosen independently. Standard atomic weights assume normal material for unlabelled atoms. Labels specify individual nuclides. These are pure formula masses. Check the lot composition before weighing. Heat per gram uses the original feed mass."}
+        },
+        "additionalProperties":false
+       },
+       "heating": {
+        "type": "object",
+        "required": ["start_K","initial_liquid_mole_fraction","final_liquid_mole_fraction","pooled_J_mol","separate_J_mol","gain_J_mol","mixing_change_J_mol","comparison","basis"],
+        "properties": {
+         "start_K": {"type":"string","pattern":"^([1-9][0-9]{0,5}(\\.[0-9]{0,5}[1-9])?|1000000|0\\.[0-9]{0,5}[1-9])$"},
+         "initial_liquid_mole_fraction": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"},
+           "hi": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"}
+          },
+          "additionalProperties": false
+         },
+         "final_liquid_mole_fraction": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"},
+           "hi": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"}
+          },
+          "additionalProperties": false
+         },
+         "pooled_J_mol": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"},
+           "hi": {"type":"string","pattern":"^(0|([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"}
+          },
+          "additionalProperties": false
+         },
+         "separate_J_mol": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"},
+           "hi": {"type":"string","pattern":"^(0|([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"}
+          },
+          "additionalProperties": false
+         },
+         "gain_J_mol": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|-?([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"},
+           "hi": {"type":"string","pattern":"^(0|-?([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"}
+          },
+          "additionalProperties": false
+         },
+         "mixing_change_J_mol": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|-?([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"},
+           "hi": {"type":"string","pattern":"^(0|-?([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"}
+          },
+          "additionalProperties": false
+         },
+         "comparison": {"enum":["pooled-higher","separate-higher","unresolved"]},
+         "basis": {"const":"Equilibrium enthalpy rise at fixed pressure from start_K to target_K per mole of the original charge. Gain is pooled minus separate. Pooled already includes the mixing change. Only supplied phase terms count. A common heat contribution omitted from cell spectra cancels in the gain but can change both totals. No contact time or cooling performance follows."}
+        },
+        "additionalProperties": false
+       },
+       "at_target": {"enum":["supported","excluded","unresolved"]},
+       "best_liquidus_K": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+         "hi": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"}
+        },
+        "additionalProperties": false
+       },
+       "recipe_liquidus_K": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+         "hi": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"}
+        },
+        "additionalProperties": false
+       },
+       "recipe": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 16,
+        "items": {
+         "type": "object",
+         "required": [
+          "smiles",
+          "molecule_id",
+          "min_parts",
+          "max_parts",
+          "parts",
+          "sufficient_cap",
+          "necessary_cap",
+          "possible_last"
+         ],
+         "properties": {
+          "smiles": {"type":"string","pattern":"^\\S{1,2048}$"},
+          "molecule_id": {"type":"string","pattern":"^fchem:molecule:[a-f0-9]{64}$"},
+          "min_parts": {"type":"integer","minimum":0,"maximum":1000000},
+          "max_parts": {"type":"integer","minimum":1,"maximum":1000000},
+          "parts": {"type":"integer","minimum":0,"maximum":1000000},
+          "sufficient_cap": {"type":"integer","minimum":0,"maximum":1000000},
+          "necessary_cap": {"type":"integer","minimum":0,"maximum":1000000},
+          "possible_last": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]{0,254}[^\\s\\u0000-\\u001f\\u007f])?$"
+           },
+           "minItems": 0,
+           "maxItems": 32
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "solidus": {
+        "type": "object",
+        "required": ["temperature_K","melting_span_K","first_liquid","max_liquid_mole_fraction","basis"],
+        "properties": {
+         "temperature_K": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^([1-9][0-9]{0,5}(\\.[0-9]{0,5}[1-9])?|1000000|0\\.[0-9]{0,5}[1-9])$"},
+           "hi": {"type":"string","pattern":"^([1-9][0-9]{0,5}(\\.[0-9]{0,5}[1-9])?|1000000|0\\.[0-9]{0,5}[1-9])$"}
+          },
+          "additionalProperties": false
+         },
+         "melting_span_K": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|[1-9][0-9]{0,5}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9])$"},
+           "hi": {"type":"string","pattern":"^(0|[1-9][0-9]{0,5}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9])$"}
+          },
+          "additionalProperties": false
+         },
+         "first_liquid": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": {
+           "type": "object",
+           "required": ["smiles","mole_fraction"],
+           "properties": {
+            "smiles": {"type":"string","pattern":"^\\S{1,2048}$"},
+            "mole_fraction": {
+             "type": "object",
+             "required": ["lo","hi"],
+             "properties": {
+              "lo": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"},
+              "hi": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"}
+             },
+             "additionalProperties": false
+            }
+           },
+           "additionalProperties": false
+          }
+         },
+         "max_liquid_mole_fraction": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"},
+           "hi": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"}
+          },
+          "additionalProperties": false
+         },
+         "basis": {
+          "const": "First liquid gives the mole fractions within that liquid. At the solidus, any fraction of the whole charge from zero to the reported maximum can be liquid. The span is last melt minus first melt for this recipe. Heating rates and instrument response can shift observed transitions."
+         }
+        },
+        "additionalProperties": false
+       },
+       "fractions": {
+        "type": "object",
+        "required": ["state","liquid_mole_fraction","amounts","basis"],
+        "properties": {
+         "state": {"enum":["solid","partial","liquid","unresolved"]},
+         "liquid_mole_fraction": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"},
+           "hi": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"}
+          },
+          "additionalProperties": false
+         },
+         "amounts": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": {
+           "type": "object",
+           "required": ["smiles","liquid_parts","solid_parts"],
+           "properties": {
+            "smiles": {"type":"string","pattern":"^\\S{1,2048}$"},
+            "liquid_parts": {
+             "type": "object",
+             "required": ["lo","hi"],
+             "properties": {
+              "lo": {
+               "type": "string",
+               "pattern": "^(0|1000000|([1-9][0-9]{0,5})(\\.[0-9]{1,12})?|0\\.[0-9]{0,11}[1-9])$"
+              },
+              "hi": {
+               "type": "string",
+               "pattern": "^(0|1000000|([1-9][0-9]{0,5})(\\.[0-9]{1,12})?|0\\.[0-9]{0,11}[1-9])$"
+              }
+             },
+             "additionalProperties": false
+            },
+            "solid_parts": {
+             "type": "object",
+             "required": ["lo","hi"],
+             "properties": {
+              "lo": {
+               "type": "string",
+               "pattern": "^(0|1000000|([1-9][0-9]{0,5})(\\.[0-9]{1,12})?|0\\.[0-9]{0,11}[1-9])$"
+              },
+              "hi": {
+               "type": "string",
+               "pattern": "^(0|1000000|([1-9][0-9]{0,5})(\\.[0-9]{1,12})?|0\\.[0-9]{0,11}[1-9])$"
+              }
+             },
+             "additionalProperties": false
+            }
+           },
+           "additionalProperties": false
+          }
+         },
+         "basis": {
+          "const": "The amounts split the chosen recipe at the target in equal mole portions. The liquid fraction uses the whole feed. Solid amounts include all crystal forms. Mass and heat fractions require additional information."
+         }
+        },
+        "additionalProperties": false
+       },
+       "liquid_interaction_J_mol": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^(0|-?(1000000000000|[1-9][0-9]{0,11}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"},
+         "hi": {"type":"string","pattern":"^(0|-?(1000000000000|[1-9][0-9]{0,11}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"}
+        },
+        "additionalProperties": false
+       },
+       "limits": {"type":"array"}
+      },
+      "anyOf": [
+       {"required":["heating"],"properties":{"batch":{"required":["heating"]}}},
+       {"properties":{"heating":false,"batch":{"properties":{"heating":false}}}}
+      ],
+      "if": {"required":["liquid_interaction_J_mol"]},
+      "then": {
+       "properties": {
+        "recipe": {"maxItems":2},
+        "fractions": {"properties":{"amounts":{"maxItems":2}}},
+        "batch": {"properties":{"ingredients":{"maxItems":2}}},
+        "solidus": {"properties":{"first_liquid":{"maxItems":2}}},
+        "limits": {"const":[
+         "One strictly convex binary liquid with excess Gibbs energy W x(1-x) per mole, W constant in J/mol over the full range, and separate pure crystals. Other phases, composition-dependent interactions or supercooling can change the result.",
+         "Use equal mole portions. Intersect each target cap with that ingredient's allowed range and keep the exact total. Sufficient caps work for all supplied bounds. Passing only the necessary caps leaves the target unresolved.",
+         "The recipe attains the upper bound on the lowest liquidus. Its possible last crystals refer only to that recipe. A temperature exactly on a boundary does not imply a liquid fraction.",
+         "Conditional on supplied phase functions and complete phase lists. No latent heat, rate, lot performance or bulk convergence is inferred."
+        ]}
+       }
+      },
+      "else": {
+       "properties": {
+        "limits": {"const":[
+         "Ideal homogeneous liquid and separate pure crystals at one pressure. Other solid phases, compounds, nonideal mixing and supercooling can change the result.",
+         "Use equal mole portions. Intersect each target cap with that ingredient's allowed range and keep the exact total. Sufficient caps work for all supplied bounds. Passing only the necessary caps leaves the target unresolved.",
+         "The recipe attains the upper bound on the lowest liquidus. Its possible last crystals refer only to that recipe. A temperature exactly on a boundary does not imply a liquid fraction.",
+         "Conditional on supplied phase functions and complete phase lists. No latent heat, rate, lot performance or bulk convergence is inferred."
+        ]}
+       }
+      },
+      "additionalProperties": false
+     },
+     {
+      "type": "object",
+      "required": [
+       "schema",
+       "origin",
+       "source",
+       "pressure_Pa",
+       "total_parts",
+       "target_K",
+       "at_target",
+       "best_liquidus_K",
+       "recipe_liquidus_K",
+       "recipe",
+       "limits",
+       "cells"
+      ],
+      "properties": {
+       "schema": {"const":"fchem.screen-cell-liquidus.v1"},
+       "origin": {"enum":["computed","measured","calibrated","synthetic"]},
+       "source": {
+        "type": "string",
+        "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]{0,510}[^\\s\\u0000-\\u001f\\u007f])?$"
+       },
+       "pressure_Pa": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+       "total_parts": {"type":"integer","minimum":1,"maximum":1000000},
+       "target_K": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+       "batch": {
+        "type": "object",
+        "required": ["programmed_total_g","mean_molar_mass_g_mol","ingredients","basis"],
+        "properties": {
+         "programmed_total_g": {"type":"string","pattern":"^([1-9][0-9]{0,38}([.][0-9]{0,11}[1-9]|/[1-9][0-9]{0,38})?|0[.][0-9]{0,11}[1-9])$"},
+         "mean_molar_mass_g_mol": {
+          "type":"object", "required":["lo","hi"], "additionalProperties":false,
+          "properties":{
+           "lo":{"type":"string","pattern":"^([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9])$"},
+           "hi":{"type":"string","pattern":"^([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9])$"}
+          }
+         },
+         "ingredients": {
+          "type":"array", "minItems":1, "maxItems":16,
+          "items": {
+           "type":"object",
+           "required":["smiles","molar_mass_g_mol","grams","conditions"],
+           "properties":{
+            "smiles":{"type":"string","pattern":"^\\S{1,2048}$"},
+            "molar_mass_g_mol": {
+             "type":"object", "required":["lo","hi"], "additionalProperties":false,
+             "properties":{
+              "lo":{"type":"string","pattern":"^([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9])$"},
+              "hi":{"type":"string","pattern":"^([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9])$"}
+             }
+            },
+            "grams": {
+             "type":"object", "required":["lo","hi"], "additionalProperties":false,
+             "properties":{
+              "lo":{"type":"string","pattern":"^(0|([1-9][0-9]{0,38}([.][0-9]{0,11}[1-9]|/[1-9][0-9]{0,38})?|0[.][0-9]{0,11}[1-9]))$"},
+              "hi":{"type":"string","pattern":"^(0|([1-9][0-9]{0,38}([.][0-9]{0,11}[1-9]|/[1-9][0-9]{0,38})?|0[.][0-9]{0,11}[1-9]))$"}
+             }
+            },
+            "conditions":{"type":"string","pattern":"^under CIAAW Standard Atomic Weights 2024@[0-9a-f]{64} and its predicate NormalTerrestrial [(]ciaaw-nm-2018[)](; labelled atoms \\[[1-9][0-9]{0,2}\\][A-Z][a-z]?x[1-9][0-9]*(, \\[[1-9][0-9]{0,2}\\][A-Z][a-z]?x[1-9][0-9]*)* from AME2020 atomic mass evaluation [(]mass_1[.]mas20[)]@[0-9a-f]{64})?; declared Undeclared$"}
+           },
+           "additionalProperties":false
+          }
+         },
+         "heating": {
+          "type":"object",
+          "required":["pooled_J_g","separate_J_g","gain_J_g","mixing_change_J_g"],
+          "properties":{
+           "pooled_J_g": {
+            "type":"object", "required":["lo","hi"], "additionalProperties":false,
+            "properties":{
+             "lo":{"type":"string","pattern":"^(0|([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"},
+             "hi":{"type":"string","pattern":"^(0|([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"}
+            }
+           },
+           "separate_J_g": {
+            "type":"object", "required":["lo","hi"], "additionalProperties":false,
+            "properties":{
+             "lo":{"type":"string","pattern":"^(0|([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"},
+             "hi":{"type":"string","pattern":"^(0|([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"}
+            }
+           },
+           "gain_J_g": {
+            "type":"object", "required":["lo","hi"], "additionalProperties":false,
+            "properties":{
+             "lo":{"type":"string","pattern":"^(0|-?([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"},
+             "hi":{"type":"string","pattern":"^(0|-?([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"}
+            }
+           },
+           "mixing_change_J_g": {
+            "type":"object", "required":["lo","hi"], "additionalProperties":false,
+            "properties":{
+             "lo":{"type":"string","pattern":"^(0|-?([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"},
+             "hi":{"type":"string","pattern":"^(0|-?([1-9][0-9]{0,38}([.][0-9]{0,8}[1-9])?|0[.][0-9]{0,8}[1-9]))$"}
+            }
+           }
+          },
+          "additionalProperties":false
+         },
+         "basis": {"const":"Only positive allocations are weighed. Each range encloses one ingredient at the stated total. The endpoints cannot be chosen independently. Standard atomic weights assume normal material for unlabelled atoms. Labels specify individual nuclides. These are pure formula masses. Check the lot composition before weighing. Heat per gram uses the original feed mass."}
+        },
+        "additionalProperties":false
+       },
+       "heating": {
+        "type": "object",
+        "required": ["start_K","initial_liquid_mole_fraction","final_liquid_mole_fraction","pooled_J_mol","separate_J_mol","gain_J_mol","mixing_change_J_mol","comparison","basis"],
+        "properties": {
+         "start_K": {"type":"string","pattern":"^([1-9][0-9]{0,5}(\\.[0-9]{0,5}[1-9])?|1000000|0\\.[0-9]{0,5}[1-9])$"},
+         "initial_liquid_mole_fraction": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"},
+           "hi": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"}
+          },
+          "additionalProperties": false
+         },
+         "final_liquid_mole_fraction": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"},
+           "hi": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"}
+          },
+          "additionalProperties": false
+         },
+         "pooled_J_mol": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"},
+           "hi": {"type":"string","pattern":"^(0|([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"}
+          },
+          "additionalProperties": false
+         },
+         "separate_J_mol": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"},
+           "hi": {"type":"string","pattern":"^(0|([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"}
+          },
+          "additionalProperties": false
+         },
+         "gain_J_mol": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|-?([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"},
+           "hi": {"type":"string","pattern":"^(0|-?([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"}
+          },
+          "additionalProperties": false
+         },
+         "mixing_change_J_mol": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|-?([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"},
+           "hi": {"type":"string","pattern":"^(0|-?([1-9][0-9]{0,12}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"}
+          },
+          "additionalProperties": false
+         },
+         "comparison": {"enum":["pooled-higher","separate-higher","unresolved"]},
+         "basis": {"const":"Equilibrium enthalpy rise at fixed pressure from start_K to target_K per mole of the original charge. Gain is pooled minus separate. Pooled already includes the mixing change. Only supplied phase terms count. A common heat contribution omitted from cell spectra cancels in the gain but can change both totals. No contact time or cooling performance follows."}
+        },
+        "additionalProperties": false
+       },
+       "at_target": {"enum":["supported","excluded","unresolved"]},
+       "best_liquidus_K": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+         "hi": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"}
+        },
+        "additionalProperties": false
+       },
+       "recipe_liquidus_K": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"},
+         "hi": {"type":"string","pattern":"^([1-9][0-9]{0,12}(\\.[0-9]{1,6})?|0\\.[0-9]{0,5}[1-9])$"}
+        },
+        "additionalProperties": false
+       },
+       "recipe": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 16,
+        "items": {
+         "type": "object",
+         "required": [
+          "smiles",
+          "molecule_id",
+          "min_parts",
+          "max_parts",
+          "parts",
+          "sufficient_cap",
+          "necessary_cap",
+          "possible_last"
+         ],
+         "properties": {
+          "smiles": {"type":"string","pattern":"^\\S{1,2048}$"},
+          "molecule_id": {"type":"string","pattern":"^fchem:molecule:[a-f0-9]{64}$"},
+          "min_parts": {"type":"integer","minimum":0,"maximum":1000000},
+          "max_parts": {"type":"integer","minimum":1,"maximum":1000000},
+          "parts": {"type":"integer","minimum":0,"maximum":1000000},
+          "sufficient_cap": {"type":"integer","minimum":0,"maximum":1000000},
+          "necessary_cap": {"type":"integer","minimum":0,"maximum":1000000},
+          "possible_last": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "pattern": "^[^\\s\\u0000-\\u001f\\u007f](?:[^\\u0000-\\u001f\\u007f]{0,254}[^\\s\\u0000-\\u001f\\u007f])?$"
+           },
+           "minItems": 0,
+           "maxItems": 32
+          }
+         },
+         "additionalProperties": false
+        }
+       },
+       "solidus": {
+        "type": "object",
+        "required": ["temperature_K","melting_span_K","first_liquid","max_liquid_mole_fraction","basis"],
+        "properties": {
+         "temperature_K": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^([1-9][0-9]{0,5}(\\.[0-9]{0,5}[1-9])?|1000000|0\\.[0-9]{0,5}[1-9])$"},
+           "hi": {"type":"string","pattern":"^([1-9][0-9]{0,5}(\\.[0-9]{0,5}[1-9])?|1000000|0\\.[0-9]{0,5}[1-9])$"}
+          },
+          "additionalProperties": false
+         },
+         "melting_span_K": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|[1-9][0-9]{0,5}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9])$"},
+           "hi": {"type":"string","pattern":"^(0|[1-9][0-9]{0,5}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9])$"}
+          },
+          "additionalProperties": false
+         },
+         "first_liquid": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": {
+           "type": "object",
+           "required": ["smiles","mole_fraction"],
+           "properties": {
+            "smiles": {"type":"string","pattern":"^\\S{1,2048}$"},
+            "mole_fraction": {
+             "type": "object",
+             "required": ["lo","hi"],
+             "properties": {
+              "lo": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"},
+              "hi": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"}
+             },
+             "additionalProperties": false
+            }
+           },
+           "additionalProperties": false
+          }
+         },
+         "max_liquid_mole_fraction": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"},
+           "hi": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"}
+          },
+          "additionalProperties": false
+         },
+         "basis": {
+          "const": "First liquid gives the mole fractions within that liquid. At the solidus, any fraction of the whole charge from zero to the reported maximum can be liquid. The span is last melt minus first melt for this recipe. Heating rates and instrument response can shift observed transitions."
+         }
+        },
+        "additionalProperties": false
+       },
+       "fractions": {
+        "type": "object",
+        "required": ["state","liquid_mole_fraction","amounts","basis"],
+        "properties": {
+         "state": {"enum":["solid","partial","liquid","unresolved"]},
+         "liquid_mole_fraction": {
+          "type": "object",
+          "required": ["lo","hi"],
+          "properties": {
+           "lo": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"},
+           "hi": {"type":"string","pattern":"^(0|1|0\\.[0-9]{0,11}[1-9])$"}
+          },
+          "additionalProperties": false
+         },
+         "amounts": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 16,
+          "items": {
+           "type": "object",
+           "required": ["smiles","liquid_parts","solid_parts"],
+           "properties": {
+            "smiles": {"type":"string","pattern":"^\\S{1,2048}$"},
+            "liquid_parts": {
+             "type": "object",
+             "required": ["lo","hi"],
+             "properties": {
+              "lo": {
+               "type": "string",
+               "pattern": "^(0|1000000|([1-9][0-9]{0,5})(\\.[0-9]{1,12})?|0\\.[0-9]{0,11}[1-9])$"
+              },
+              "hi": {
+               "type": "string",
+               "pattern": "^(0|1000000|([1-9][0-9]{0,5})(\\.[0-9]{1,12})?|0\\.[0-9]{0,11}[1-9])$"
+              }
+             },
+             "additionalProperties": false
+            },
+            "solid_parts": {
+             "type": "object",
+             "required": ["lo","hi"],
+             "properties": {
+              "lo": {
+               "type": "string",
+               "pattern": "^(0|1000000|([1-9][0-9]{0,5})(\\.[0-9]{1,12})?|0\\.[0-9]{0,11}[1-9])$"
+              },
+              "hi": {
+               "type": "string",
+               "pattern": "^(0|1000000|([1-9][0-9]{0,5})(\\.[0-9]{1,12})?|0\\.[0-9]{0,11}[1-9])$"
+              }
+             },
+             "additionalProperties": false
+            }
+           },
+           "additionalProperties": false
+          }
+         },
+         "basis": {
+          "const": "The amounts split the chosen recipe at the target in equal mole portions. The liquid fraction uses the whole feed. Solid amounts include all crystal forms. Mass and heat fractions require additional information."
+         }
+        },
+        "additionalProperties": false
+       },
+       "liquid_interaction_J_mol": {
+        "type": "object",
+        "required": ["lo","hi"],
+        "properties": {
+         "lo": {"type":"string","pattern":"^(0|-?(1000000000000|[1-9][0-9]{0,11}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"},
+         "hi": {"type":"string","pattern":"^(0|-?(1000000000000|[1-9][0-9]{0,11}(\\.[0-9]{0,5}[1-9])?|0\\.[0-9]{0,5}[1-9]))$"}
+        },
+        "additionalProperties": false
+       },
+       "limits": {"type":"array"},
+       "cells": {
+        "type": "array",
+        "minItems": 1,
+        "maxItems": 16,
+        "items": {
+         "type": "object",
+         "required": ["smiles","molecules_per_cell"],
+         "properties": {
+          "smiles": {"type":"string","pattern":"^\\S{1,2048}$"},
+          "molecules_per_cell": {"type":"integer","minimum":1,"maximum":1000000}
+         },
+         "additionalProperties": false
+        }
+       }
+      },
+      "anyOf": [
+       {"required":["heating"],"properties":{"batch":{"required":["heating"]}}},
+       {"properties":{"heating":false,"batch":{"properties":{"heating":false}}}}
+      ],
+      "if": {"required":["liquid_interaction_J_mol"]},
+      "then": {
+       "properties": {
+        "recipe": {"maxItems":2},
+        "fractions": {"properties":{"amounts":{"maxItems":2}}},
+        "batch": {"properties":{"ingredients":{"maxItems":2}}},
+        "solidus": {"properties":{"first_liquid":{"maxItems":2}}},
+        "cells": {"maxItems":2},
+        "limits": {"const":[
+         "One strictly convex binary liquid with excess Gibbs energy W x(1-x) per mole, W constant in J/mol over the full range, and separate pure crystals. Other phases, composition-dependent interactions or supercooling can change the result.",
+         "Use equal mole portions. Intersect each target cap with that ingredient's allowed range and keep the exact total. Sufficient caps work for all supplied bounds. Passing only the necessary caps leaves the target unresolved.",
+         "The recipe attains the upper bound on the lowest liquidus. Its possible last crystals refer only to that recipe. A temperature exactly on a boundary does not imply a liquid fraction.",
+         "Conditional on supplied phase functions and complete phase lists. No latent heat, rate, lot performance or bulk convergence is inferred.",
+         "The cells list gives molecules per cell for each finite spectrum. Use complete state inventories on one reference within a substance. Other components use molar functions. The amounts count molecules, never cells."
+        ]}
+       }
+      },
+      "else": {
+       "properties": {
+        "limits": {"const":[
+         "Ideal homogeneous liquid and separate pure crystals at one pressure. Other solid phases, compounds, nonideal mixing and supercooling can change the result.",
+         "Use equal mole portions. Intersect each target cap with that ingredient's allowed range and keep the exact total. Sufficient caps work for all supplied bounds. Passing only the necessary caps leaves the target unresolved.",
+         "The recipe attains the upper bound on the lowest liquidus. Its possible last crystals refer only to that recipe. A temperature exactly on a boundary does not imply a liquid fraction.",
+         "Conditional on supplied phase functions and complete phase lists. No latent heat, rate, lot performance or bulk convergence is inferred.",
+         "The cells list gives molecules per cell for each finite spectrum. Use complete state inventories on one reference within a substance. Other components use molar functions. The amounts count molecules, never cells."
+        ]}
+       }
+      },
+      "additionalProperties": false
+     }
+    ]
+   }
+  }
+ }
+}
