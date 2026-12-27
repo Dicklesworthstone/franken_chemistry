@@ -469,19 +469,30 @@ fn nl03_nl08_and_chemdb_guards_reject_parent_dir_traversal_bypasses() {
     let ws = scratch("nl03-nl08-parent-traversal");
     let pack = computed_pack("fchem-computed-traversal", 11);
 
-    // A computed transient path with `..` cannot bypass is_ledger_computed / is_chemdb to land in data/chemdb or ledger/.
+    // A computed transient path with `..`, or nested inside data/chemdb or FrankenSim's tree, cannot bypass
+    // is_ledger_computed / is_chemdb to land in data/chemdb, data/matdb, frankensim, or ledger/.
     for target in [
         "ledger/computed/..",
         "ledger/computed/../..",
         "data/x/../chemdb/ledger/computed/../..",
         "data/chemdb/ledger/computed",
+        "data/inferred/ledger/computed",
+        "data/matdb/ledger/computed",
+        "frankensim/ledger/computed",
         "foo/../ledger/computed",
     ] {
         let path = ws.join(target);
+        assert!(
+            !fchem_packs::pack::computed::is_ledger_computed(&path),
+            "is_ledger_computed accepted unsafe target `{target}`"
+        );
         let refusal = check_place_computed(&pack, &path)
             .expect_err(&format!("parent-traversal target `{target}` must refuse"));
         assert_eq!(refusal.rule, Rule::ComputedUse, "{target}: {refusal}");
     }
+    assert!(fchem_packs::pack::computed::is_ledger_computed(
+        &ws.join("ledger/computed")
+    ));
 
     // Lexical `..` collapsing into data/chemdb must be caught by both is_chemdb and check_not_chemdb.
     for target in [
@@ -494,16 +505,18 @@ fn nl03_nl08_and_chemdb_guards_reject_parent_dir_traversal_bypasses() {
             fchem_packs::lint::is_chemdb(&path),
             "is_chemdb missed traversal path `{target}`"
         );
-        let err = fchem_packs::lint::check_not_chemdb(&path)
-            .expect_err(&format!("check_not_chemdb missed traversal path `{target}`"));
+        let err = fchem_packs::lint::check_not_chemdb(&path).expect_err(&format!(
+            "check_not_chemdb missed traversal path `{target}`"
+        ));
         assert_eq!(err.rule, Rule::ChemdbCopy, "{target}: {err}");
     }
 
     // Lexical `..` collapsing into data/matdb or frankensim must be caught by check_not_frankensim (NL-03).
     for target in ["data/x/../matdb", "cache/../frankensim/packs"] {
         let path = ws.join(target);
-        let err = fchem_packs::lint::check_not_frankensim(&path)
-            .expect_err(&format!("check_not_frankensim missed traversal path `{target}`"));
+        let err = fchem_packs::lint::check_not_frankensim(&path).expect_err(&format!(
+            "check_not_frankensim missed traversal path `{target}`"
+        ));
         assert_eq!(err.rule, Rule::FrankensimTree, "{target}: {err}");
     }
 
@@ -551,8 +564,10 @@ fn nl08_unit_computed_transient_outside_ledger_computed_is_refused() {
         "ws/data/chemdb/models",
         "ws/data/inferred",
         "ws/data/chemdb/ledger/computed",
+        "ws/data/inferred/ledger/computed",
     ] {
         let report = lint_all(&Subject::from_files(&files, Some(id)).with_target(target.into()));
+        assert_eq!(report.for_rule(RuleId::Nl01).count(), 0, "{target}");
         let nl08: Vec<Defect> = report.for_rule(RuleId::Nl08).map(|f| f.defect).collect();
         assert_eq!(
             nl08,

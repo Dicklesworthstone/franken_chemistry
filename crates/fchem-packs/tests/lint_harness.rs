@@ -534,6 +534,7 @@ fn lint_property_check_order_does_not_change_the_finding_set() {
 fn lint_unit_defect_names_are_distinct() {
     let all = [
         Defect::ComputedAsObservation,
+        Defect::InferencePlacement,
         Defect::OriginUndeclared,
         Defect::ComputedWithObservations,
         Defect::ComputedWithoutRun,
@@ -549,6 +550,7 @@ fn lint_unit_defect_names_are_distinct() {
         Defect::ShadowRooted,
         Defect::ForwardPredictionStep,
         Defect::LatentStateStep,
+        Defect::MissingInference,
         Defect::SidecarMissing,
         Defect::SidecarMalformed,
         Defect::SidecarDisagrees,

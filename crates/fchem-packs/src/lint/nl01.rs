@@ -17,6 +17,7 @@
 //! root bar the destination); the run-provenance arm is uncatalogued (`Rule::RunProvenance`).
 
 use super::{Check, Defect, Finding, Form, RuleId, Subject, check_role_class};
+use crate::pack::PackRole;
 use crate::refusal::{Refusal, Rule};
 use fchem_claim::origin::OriginClass;
 
@@ -32,6 +33,17 @@ impl Check for Nl01 {
     fn check(&self, s: &Subject) -> Vec<Finding> {
         let mut out = Vec::new();
         let finding = |defect, refusal| Finding::new(RuleId::Nl01, s, defect, refusal);
+        // Enforce the same boundary as check_pack_in even for direct
+        // placement and root lint, which do not require a sealed corpus.
+        // Transients have no corpus role. NL-08 checks their ledger path.
+        if s.form != Form::ComputedTransient
+            && let Some(target) = s.target.as_deref()
+        {
+            let inferred = s.role == Some(PackRole::LatentState);
+            if let Err(refusal) = super::check_inference_target(target, inferred, &s.pack_id) {
+                out.push(finding(Defect::InferencePlacement, refusal));
+            }
+        }
         let Some(origin) = s.origin else {
             if s.form == Form::CorpusPack {
                 out.push(finding(

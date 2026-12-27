@@ -148,8 +148,15 @@ impl ComputedPack {
     }
 }
 
-/// `true` when `dir` has no `..` parent-directory traversal and its last two components are `ledger/computed`.
+/// `true` when `dir` has no `..` parent-directory traversal, lies outside both the chemdb and inferred partitions
+/// and FrankenSim's tree, and its last two components are `ledger/computed`.
 pub fn is_ledger_computed(dir: &Path) -> bool {
+    if lint::is_chemdb(dir)
+        || lint::in_data_tree(dir, "inferred")
+        || lint::check_not_frankensim(dir).is_err()
+    {
+        return false;
+    }
     let mut parts = Vec::new();
     for component in dir.components() {
         match component {
@@ -172,7 +179,8 @@ pub fn place_computed(pack: &ComputedPack, ledger_dir: &Path) -> Result<PathBuf>
 /// Everything [`place_computed`] checks, without writing: `ledger_dir` is a `ledger/computed` directory, and the
 /// no-laundering lint (every registered check; NL-02, NL-03 and NL-08 apply) finds nothing on the pack's own files.
 pub fn check_place_computed(pack: &ComputedPack, ledger_dir: &Path) -> Result<()> {
-    if !is_ledger_computed(ledger_dir) {
+    let target = lint::placement_target(ledger_dir)?;
+    if !is_ledger_computed(&target) {
         return Err(Refusal::new(
             Rule::ComputedUse,
             format!(
@@ -182,7 +190,7 @@ pub fn check_place_computed(pack: &ComputedPack, ledger_dir: &Path) -> Result<()
             "place computed transient packs under ledger/computed/ only (§32.7 item 4); never in a corpus partition",
         ));
     }
-    let subject = lint::Subject::from_files(&pack.files(), Some(pack.pack_id.as_str()))
-        .with_target(ledger_dir.to_path_buf());
+    let subject =
+        lint::Subject::from_files(&pack.files(), Some(pack.pack_id.as_str())).with_target(target);
     lint::Registry::standard().run(&subject).into_result()
 }

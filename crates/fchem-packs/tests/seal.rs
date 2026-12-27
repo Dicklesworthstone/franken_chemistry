@@ -6,10 +6,13 @@
 mod support;
 
 use fchem_packs::Rule;
+use fchem_packs::emit::material_tsv::{self, TsvFiles};
 use fchem_packs::emit::{EmittedPack, Extension, emit, place};
 use fchem_packs::licence::LicenseTier;
-use fchem_packs::pack::{COMPOSITE_FILE, CompositeManifest, PackId, RightsExt, check_lineage};
-use fchem_packs::seal::{Partition, SealedCorpus, seal_digest};
+use fchem_packs::pack::{
+    COMPOSITE_FILE, CompositeManifest, PackId, Part, RightsExt, check_lineage,
+};
+use fchem_packs::seal::{Partition, SealedCorpus, open_pack, seal_digest};
 use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
@@ -410,4 +413,206 @@ fn fchem_pack_seal_writes_checks_and_resolves() {
         )
         .render();
     emit_log("bd052_04_bin.jsonl", &[line]);
+}
+
+#[test]
+fn tampered_properties_tsv_with_recomputed_composite_refuses_scan() {
+    let pack = support::simple_pack(
+        "fchem-seal-source-check",
+        "1000",
+        LicenseTier::OpenRedistributable,
+    );
+    let clean = std::str::from_utf8(&pack.files["properties.tsv"]).expect("utf8");
+    let obs_line = clean
+        .lines()
+        .find(|l| l.starts_with("observation\tobs-1\t"))
+        .expect("emitted observation line");
+    let scalar_line = clean
+        .lines()
+        .find(|l| l.starts_with("scalar\tclaim-1\t"))
+        .expect("emitted scalar line");
+    assert!(obs_line.contains("\tspecimen 0\t"), "{obs_line}");
+    assert!(scalar_line.contains("\t1000.0\t"), "{scalar_line}");
+
+    // Clean control scans and seals cleanly.
+    let control_chemdb = scratch("seal-source-clean").join("data/chemdb");
+    place(&pack, &control_chemdb).expect("place clean control");
+    let control =
+        SealedCorpus::scan(&control_chemdb, Partition::Root).expect("clean control scans");
+    control.write_seal_file().expect("clean control seals");
+    control
+        .check_seal_file()
+        .expect("clean control seal checks");
+
+    // 1. Duplicate observation ID (two different specimens under obs-1).
+    let dup_obs = clean.replacen(
+        obs_line,
+        &format!(
+            "{obs_line}\n{}",
+            obs_line.replace("\tspecimen 0\t", "\tspecimen 1\t")
+        ),
+        1,
+    );
+    // 2. Duplicate scalar ID (two claims under claim-1).
+    let dup_scalar = clean.replacen(
+        scalar_line,
+        &format!(
+            "{scalar_line}\n{}",
+            scalar_line.replace("\t1000.0\t", "\t1001.0\t")
+        ),
+        1,
+    );
+    // 3. Syntactically valid material-tsv-v1 specimen substitution with unchanged pack.bin.
+    let valid_sub = clean.replace("\tspecimen 0\t", "\tspecimen 1\t");
+    let mut sub_files = TsvFiles::default();
+    sub_files.files.insert(
+        "manifest.tsv".to_owned(),
+        pack.files["manifest.tsv"].clone(),
+    );
+    sub_files
+        .files
+        .insert("properties.tsv".to_owned(), valid_sub.as_bytes().to_vec());
+    material_tsv::read(&sub_files).expect("specimen substitution is valid material-tsv-v1");
+
+    for (label, tampered) in [
+        ("duplicate-observation-id", dup_obs),
+        ("duplicate-scalar-id", dup_scalar),
+        ("valid-specimen-substitution", valid_sub),
+    ] {
+        assert_ne!(tampered, clean, "{label}: properties.tsv unchanged");
+        let chemdb = scratch("seal-source-tampered").join("data/chemdb");
+        place(&pack, &chemdb).expect("place");
+        let dir = chemdb.join(pack.pack_id.as_str());
+        rewrite_part(&dir, "source", tampered.as_bytes());
+        assert_eq!(
+            std::fs::read(dir.join("pack.bin")).expect("read pack.bin"),
+            pack.files["pack.bin"],
+            "{label}: pack.bin must remain unchanged"
+        );
+        let refusal = SealedCorpus::scan(&chemdb, Partition::Root).expect_err(label);
+        assert_eq!(refusal.rule, Rule::CorpusLayout, "{label}: {refusal}");
+    }
+}
+
+#[test]
+fn composite_source_role_aliased_to_other_file_refuses_open_and_scan() {
+    let pack = support::simple_pack(
+        "fchem-seal-source-alias",
+        "1000",
+        LicenseTier::OpenRedistributable,
+    );
+
+    let control_chemdb = scratch("seal-source-alias-clean").join("data/chemdb");
+    place(&pack, &control_chemdb).expect("place clean control");
+    open_pack(&control_chemdb.join(pack.pack_id.as_str())).expect("clean pack opens");
+    SealedCorpus::scan(&control_chemdb, Partition::Root).expect("clean corpus scans");
+
+    let chemdb = scratch("seal-source-alias-bad").join("data/chemdb");
+    place(&pack, &chemdb).expect("place");
+    let dir = chemdb.join(pack.pack_id.as_str());
+    // Write identical valid source bytes under another filename so only the role-filename binding differs.
+    let decoy = &pack.files["properties.tsv"];
+    std::fs::write(dir.join("decoy.tsv"), decoy).expect("write decoy");
+
+    let text = std::fs::read_to_string(dir.join(COMPOSITE_FILE)).expect("COMPOSITE");
+    let mut composite = CompositeManifest::parse(&text).expect("parse COMPOSITE");
+    let props_digest = composite.part("source").expect("source part").digest;
+    let source = composite
+        .parts
+        .iter_mut()
+        .find(|p| p.name == "source")
+        .expect("source part");
+    source.file = "decoy.tsv".to_owned();
+    source.digest = props_digest;
+    composite.parts.push(Part {
+        name: "extra".to_owned(),
+        file: "properties.tsv".to_owned(),
+        schema: "material-tsv-v1".to_owned(),
+        mandatory: false,
+        digest: props_digest,
+    });
+    composite.parts.sort_by(|a, b| a.name.cmp(&b.name));
+    std::fs::write(dir.join(COMPOSITE_FILE), composite.encode()).expect("write COMPOSITE");
+
+    for err in [
+        open_pack(&dir).expect_err("source role alias must refuse open_pack"),
+        SealedCorpus::scan(&chemdb, Partition::Root).expect_err("source role alias must refuse"),
+    ] {
+        assert_eq!(err.rule, Rule::CorpusLayout, "{err}");
+        assert!(
+            err.reason.contains("invalid material source")
+                && err.reason.contains("declared source file missing"),
+            "{err}"
+        );
+    }
+}
+
+#[test]
+fn composite_extension_role_sharing_compiled_filename_refuses_open_and_scan() {
+    let pack = support::simple_pack(
+        "fchem-seal-ext-alias",
+        "1000",
+        LicenseTier::OpenRedistributable,
+    );
+    let pack_bin_digest = *fs_blake3::hash_bytes(&pack.files["pack.bin"]).as_bytes();
+
+    let control_chemdb = scratch("seal-ext-alias-clean").join("data/chemdb");
+    place(&pack, &control_chemdb).expect("place clean control");
+    open_pack(&control_chemdb.join(pack.pack_id.as_str())).expect("clean pack opens");
+    SealedCorpus::scan(&control_chemdb, Partition::Root).expect("clean corpus scans");
+
+    // 1. Existing provenance_ext role repointed to pack.bin (original file moved out, never deleted).
+    let ws_prov = scratch("seal-ext-alias-prov");
+    let chemdb_prov = ws_prov.join("data/chemdb");
+    place(&pack, &chemdb_prov).expect("place");
+    let dir_prov = chemdb_prov.join(pack.pack_id.as_str());
+    std::fs::rename(
+        dir_prov.join("provenance_ext.bin"),
+        ws_prov.join("provenance_ext.bin"),
+    )
+    .expect("move provenance_ext out");
+    let text = std::fs::read_to_string(dir_prov.join(COMPOSITE_FILE)).expect("COMPOSITE");
+    let mut composite = CompositeManifest::parse(&text).expect("parse COMPOSITE");
+    let prov = composite
+        .parts
+        .iter_mut()
+        .find(|p| p.name == "provenance_ext")
+        .expect("provenance_ext part");
+    prov.file = "pack.bin".to_owned();
+    prov.digest = pack_bin_digest;
+    std::fs::write(dir_prov.join(COMPOSITE_FILE), composite.encode()).expect("write COMPOSITE");
+
+    for err in [
+        open_pack(&dir_prov).expect_err("provenance_ext on pack.bin must refuse open"),
+        SealedCorpus::scan(&chemdb_prov, Partition::Root)
+            .expect_err("provenance_ext on pack.bin must refuse scan"),
+    ] {
+        assert_eq!(err.rule, Rule::CorpusLayout, "{err}");
+        assert!(err.reason.contains("multiple roles for pack.bin"), "{err}");
+    }
+
+    // 2. Additional uncertainty_ext role sharing pack.bin with compiled.
+    let chemdb_unc = scratch("seal-ext-alias-unc").join("data/chemdb");
+    place(&pack, &chemdb_unc).expect("place");
+    let dir_unc = chemdb_unc.join(pack.pack_id.as_str());
+    let text = std::fs::read_to_string(dir_unc.join(COMPOSITE_FILE)).expect("COMPOSITE");
+    let mut composite = CompositeManifest::parse(&text).expect("parse COMPOSITE");
+    composite.parts.push(Part {
+        name: "uncertainty_ext".to_owned(),
+        file: "pack.bin".to_owned(),
+        schema: "fchem.uncertainty-ext.v1".to_owned(),
+        mandatory: true,
+        digest: pack_bin_digest,
+    });
+    composite.parts.sort_by(|a, b| a.name.cmp(&b.name));
+    std::fs::write(dir_unc.join(COMPOSITE_FILE), composite.encode()).expect("write COMPOSITE");
+
+    for err in [
+        open_pack(&dir_unc).expect_err("uncertainty_ext on pack.bin must refuse open"),
+        SealedCorpus::scan(&chemdb_unc, Partition::Root)
+            .expect_err("uncertainty_ext on pack.bin must refuse scan"),
+    ] {
+        assert_eq!(err.rule, Rule::CorpusLayout, "{err}");
+        assert!(err.reason.contains("multiple roles for pack.bin"), "{err}");
+    }
 }

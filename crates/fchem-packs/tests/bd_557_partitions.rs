@@ -10,10 +10,13 @@ mod support;
 use fchem_packs::Rule;
 use fchem_packs::emit::{emit, place};
 use fchem_packs::licence::LicenseTier;
+use fchem_packs::lint::nl05::{ClaimSelector, ProvenanceChain, RootKind, StepKind};
 use fchem_packs::pack::PackRole;
 use fchem_packs::seal::{Partition, SealedCorpus};
 use std::path::Path;
-use support::{Rng, Scalar, calibrated, material, measured, request, scratch, workspace};
+use support::{
+    Rng, Scalar, calibrated, chain, material, measured, provenance_ext, request, scratch, workspace,
+};
 
 const SEED_PERM: u64 = 0xBD55_7004_2026_1220;
 const PERM_CASES: usize = 256;
@@ -39,7 +42,109 @@ fn emit_inferred_pack(id: &str, value: &str) -> fchem_packs::emit::EmittedPack {
     );
     let mut req = request(id, m, measured(9), LicenseTier::OpenRedistributable);
     req.role = PackRole::LatentState;
+    req.extensions = vec![provenance_ext(vec![chain(
+        Some(RootKind::LabAcquisition),
+        0x1a,
+        &[StepKind::LatentStateInference],
+    )])];
     emit(&req).expect("role-bound latent-state pack emits")
+}
+
+#[test]
+fn inferred_claims_each_need_a_typed_inference_on_a_covering_chain() {
+    let id = "fchem-inferred-coverage";
+    let m = material(
+        id,
+        "synthetic latent-state comparison",
+        "CC-BY-4.0",
+        &[
+            Scalar::new("density", "1010", "kg/m3"),
+            Scalar::new("glass_transition_temperature", "320", "K"),
+        ],
+    );
+    let selectors: Vec<_> = m
+        .pack
+        .claims()
+        .claims_ordered()
+        .map(|(id, _)| {
+            let fs_blake3::ContentHash(digest) = id.0;
+            ClaimSelector::Claim(digest)
+        })
+        .collect();
+    assert_eq!(selectors.len(), 2);
+    let mut req = request(id, m, measured(9), LicenseTier::OpenRedistributable);
+    emit(&req).expect("the original acquisitions can enter the observation partition");
+    req.role = PackRole::LatentState;
+    let mut acquisition = chain(Some(RootKind::LabAcquisition), 1, &[StepKind::Acquisition]);
+    acquisition.steps[0].label = "latent-state-inference".into();
+    let inference = |claims| ProvenanceChain {
+        claims,
+        ..chain(
+            Some(RootKind::LabAcquisition),
+            2,
+            &[StepKind::LatentStateInference],
+        )
+    };
+    for chains in [
+        vec![chain(Some(RootKind::LabAcquisition), 1, &[])],
+        vec![acquisition.clone()],
+        vec![
+            acquisition.clone(),
+            inference(ClaimSelector::Claim([0xee; 32])),
+        ],
+        vec![acquisition.clone(), inference(selectors[0])],
+    ] {
+        req.extensions = vec![provenance_ext(chains)];
+        let refused = emit(&req).expect_err("an observation cannot stand in for an inference");
+        assert_eq!(refused.rule, Rule::RoleDestination);
+        assert!(
+            refused.reason.contains("latent-state-inference"),
+            "{}",
+            refused.reason
+        );
+    }
+    // Supporting acquisition chains may be present in either order.
+    req.extensions = vec![provenance_ext(vec![
+        inference(selectors[0]),
+        acquisition,
+        inference(selectors[1]),
+    ])];
+    let pack = emit(&req).expect("each claim is covered by a typed inference");
+
+    // A coherent COMPOSITE with a new extension digest can arrive from
+    // outside the emitter. Check the same claim binding when scanning.
+    let good_root = scratch("bd55704-typed");
+    let good = good_root.join(Partition::Inferred.relative_dir());
+    place(&pack, &good).unwrap();
+    SealedCorpus::scan(&good, Partition::Inferred).unwrap();
+    let bad_root = scratch("bd55704-root-only");
+    let bad = bad_root.join(Partition::Inferred.relative_dir());
+    let files = support::with_part(
+        &pack.files,
+        "provenance_ext",
+        &support::lab_provenance().bytes,
+    );
+    support::plant_dir(&bad.join(id), &files);
+    let refused = SealedCorpus::scan(&bad, Partition::Inferred)
+        .expect_err("an authenticated file list cannot replace an inference");
+    assert_eq!(refused.rule, Rule::RoleDestination);
+    assert!(refused.reason.contains("latent-state-inference"));
+
+    // Root lint must visit this partition. It reports every finding and
+    // honours --rules independently of the stricter scan above.
+    let lint = |root: &Path, rules: &str| {
+        support::fchem_pack(&["lint", "--root", root.to_str().unwrap(), "--rules", rules])
+    };
+    for (root, rules) in [(&good_root, "NL-05"), (&bad_root, "NL-01")] {
+        let (code, out, err) = lint(root, rules);
+        assert_eq!(code, Some(0), "{out}{err}");
+        assert!(out.contains("lint\tpacks=1\tfindings=0"), "{out}");
+    }
+    let (code, out, err) = lint(&bad_root, "NL-05");
+    assert_eq!(code, Some(1), "{out}{err}");
+    let finding = format!("finding\tNL-05\t{id}\tmissing-inference\t");
+    assert_eq!(out.matches(&finding).count(), 2, "{out}");
+    assert!(out.contains("lint\tpacks=1\tfindings=2"), "{out}");
 }
 
 #[test]
@@ -162,4 +267,135 @@ fn bd_557_04_property_partition_seals_order_independent_256_permutations() {
             "seed={SEED_PERM:#x} case={case} partition=inferred seal depended on order={order:?}"
         );
     }
+}
+
+#[test]
+fn relative_placement_keeps_the_working_directory() {
+    // Isolate each working directory from the rest of the test process.
+    const CASE: &str = "FCHEM_BD557_RELATIVE_TARGET";
+    if let Some(case) = std::env::var_os(CASE) {
+        let here = Path::new(".");
+        let obs = support::simple_pack(
+            "fchem-relative-obs",
+            "1000",
+            LicenseTier::OpenRedistributable,
+        );
+        let latent = emit_inferred_pack("fchem-relative-latent", "1020");
+        let check = fchem_packs::emit::check_place;
+        let refuse_seal = |partition, rule| {
+            let empty = SealedCorpus::scan(here, partition).unwrap();
+            assert!(empty.packs.is_empty());
+            assert_eq!(empty.write_seal_file().unwrap_err().rule, rule);
+            assert!(std::fs::read_dir(here).unwrap().next().is_none());
+        };
+        match case.to_str().unwrap() {
+            "data/inferred" => {
+                check(&latent, here).unwrap();
+                assert_eq!(check(&obs, here).unwrap_err().rule, Rule::RoleDestination);
+                assert_eq!(
+                    check(&latent, Path::new("../chemdb")).unwrap_err().rule,
+                    Rule::RoleDestination
+                );
+                for partition in [Partition::Root, Partition::Models] {
+                    refuse_seal(partition, Rule::RoleDestination);
+                }
+            }
+            "data/chemdb" => {
+                check(&obs, here).unwrap();
+                assert_eq!(
+                    check(&latent, here).unwrap_err().rule,
+                    Rule::RoleDestination
+                );
+                assert_eq!(
+                    check(&obs, Path::new("../inferred")).unwrap_err().rule,
+                    Rule::RoleDestination
+                );
+                refuse_seal(Partition::Inferred, Rule::RoleDestination);
+            }
+            "frankensim/data/matdb" => {
+                assert_eq!(check(&obs, here).unwrap_err().rule, Rule::FrankensimTree);
+                refuse_seal(Partition::Root, Rule::FrankensimTree);
+            }
+            _ => panic!("unexpected placement case"),
+        }
+        println!("relative placement checked");
+        return;
+    }
+    let root = scratch("bd557-relative-paths");
+    for case in ["data/inferred", "data/chemdb", "frankensim/data/matdb"] {
+        std::fs::create_dir_all(root.join(case)).unwrap();
+        let result = std::process::Command::new(std::env::current_exe().unwrap())
+            .current_dir(root.join(case))
+            .env(CASE, case)
+            .args([
+                "--exact",
+                "relative_placement_keeps_the_working_directory",
+                "--nocapture",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success()
+                && String::from_utf8_lossy(&result.stdout).contains("relative placement checked"),
+            "{case}: {result:?}"
+        );
+    }
+}
+
+#[test]
+fn physical_data_inferred_and_chemdb_role_placement_checks() {
+    let obs_id = "fchem-material-inferred-obs";
+    let obs = support::simple_pack(obs_id, "1000", LicenseTier::OpenRedistributable);
+    let latent_id = "fchem-inferred-role-ctrl";
+    let latent = emit_inferred_pack(latent_id, "1020");
+
+    // 1. Direct placement of an observation under ROOT/data/inferred refuses and writes nothing.
+    let obs_root = scratch("bd55704-phys-obs-inferred");
+    let obs_inferred = obs_root.join(Partition::Inferred.relative_dir());
+    let err =
+        place(&obs, &obs_inferred).expect_err("observation placed under data/inferred must refuse");
+    assert_eq!(err.rule, Rule::RoleDestination);
+    assert_eq!(err.code(), Some("FCHEM-DATA-ROLE-DESTINATION"));
+    assert!(
+        !obs_inferred.join(obs_id).exists(),
+        "refused placement must not write the pack directory"
+    );
+
+    // 2. Root lint --rules NL-01 reports inference-placement on the directly planted observation.
+    support::plant_dir(&obs_inferred.join(obs_id), &obs.files);
+    let (code, out, err) = support::fchem_pack(&[
+        "lint",
+        "--root",
+        obs_root.to_str().unwrap(),
+        "--rules",
+        "NL-01",
+    ]);
+    assert_eq!(code, Some(1), "{out}{err}");
+    assert!(
+        out.contains(&format!(
+            "finding\tNL-01\t{obs_id}\tinference-placement\tFCHEM-DATA-ROLE-DESTINATION\t"
+        )),
+        "{out}"
+    );
+    assert!(out.contains("lint\tpacks=1\tfindings=1"), "{out}");
+
+    // 3. Valid latent-state control places and passes root lint under ROOT/data/inferred,
+    //    but direct placement under ROOT/data/chemdb refuses without writing.
+    let ctrl_root = scratch("bd55704-phys-latent-ctrl");
+    let ctrl_inferred = ctrl_root.join(Partition::Inferred.relative_dir());
+    let ctrl_chemdb = ctrl_root.join(Partition::Root.relative_dir());
+    place(&latent, &ctrl_inferred).expect("valid latent pack places under data/inferred");
+    let (code, out, err) = support::fchem_pack(&["lint", "--root", ctrl_root.to_str().unwrap()]);
+    assert_eq!(code, Some(0), "{out}{err}");
+    assert!(out.contains(&format!("pass\t{latent_id}\n")), "{out}");
+    assert!(out.contains("lint\tpacks=1\tfindings=0"), "{out}");
+
+    let err =
+        place(&latent, &ctrl_chemdb).expect_err("latent pack placed under data/chemdb must refuse");
+    assert_eq!(err.rule, Rule::RoleDestination);
+    assert_eq!(err.code(), Some("FCHEM-DATA-ROLE-DESTINATION"));
+    assert!(
+        !ctrl_chemdb.join(latent_id).exists(),
+        "refused placement must not write the pack directory"
+    );
 }

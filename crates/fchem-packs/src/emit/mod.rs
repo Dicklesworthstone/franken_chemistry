@@ -225,7 +225,8 @@ pub fn place(pack: &EmittedPack, partition_dir: &Path) -> Result<PathBuf> {
 /// Everything [`place`] checks before it writes, without writing: NL-03 first, then T-QUARANTINE, then the
 /// no-laundering lint over the pack's files at that target (BD-053.01: every registered NL check).
 pub fn check_place(pack: &EmittedPack, partition_dir: &Path) -> Result<()> {
-    lint::check_not_frankensim(partition_dir)?;
+    let target = lint::placement_target(partition_dir)?;
+    lint::check_not_frankensim(&target)?;
     if pack.tier == LicenseTier::QuarantinedNoRedistribute {
         return Err(Refusal::new(
             Rule::QuarantinePlacement,
@@ -236,8 +237,8 @@ pub fn check_place(pack: &EmittedPack, partition_dir: &Path) -> Result<()> {
             "admit it through the quarantine store (quarantine/, outside git), which keeps a receipt",
         ));
     }
-    let subject = lint::Subject::from_files(&pack.files, Some(pack.pack_id.as_str()))
-        .with_target(partition_dir.to_path_buf());
+    let subject =
+        lint::Subject::from_files(&pack.files, Some(pack.pack_id.as_str())).with_target(target);
     lint::Registry::standard().run(&subject).into_result()
 }
 

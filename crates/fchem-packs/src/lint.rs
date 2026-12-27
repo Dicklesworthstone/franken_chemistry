@@ -100,6 +100,14 @@ pub fn check_consumer(consumer: &str) -> Result<()> {
     Ok(())
 }
 
+/// Keep the working directory in physical placement checks, including when
+/// the caller passed just `.` or a sibling such as `../chemdb`. As for the
+/// CLI lint, the target need not exist yet and symlinks are not resolved.
+/// Logical targets supplied directly to the lint registry remain lexical.
+pub(crate) fn placement_target(path: &Path) -> Result<PathBuf> {
+    std::path::absolute(path).map_err(|e| Refusal::io("resolve pack destination", &e))
+}
+
 fn components(path: &Path) -> Vec<String> {
     path.components()
         .filter_map(|c| match c {
@@ -176,10 +184,26 @@ pub fn check_not_chemdb(target: &Path) -> Result<()> {
 /// `true` when `path` has a `data/chemdb` pair of components (any chemdb partition), either directly or after
 /// lexically normalizing `..` parent-directory components.
 pub fn is_chemdb(path: &Path) -> bool {
+    in_data_tree(path, "chemdb")
+}
+
+/// NL-01 applies to the partition seal even before the first pack is placed.
+pub(crate) fn check_inference_target(target: &Path, inferred: bool, id: &str) -> Result<()> {
+    if (inferred && is_chemdb(target)) || (!inferred && in_data_tree(target, "inferred")) {
+        return Err(Refusal::new(
+            Rule::RoleDestination,
+            format!("{id}: role conflicts with {}", target.display()),
+            "place only latent-state records in data/inferred and keep them out of data/chemdb",
+        ));
+    }
+    Ok(())
+}
+
+pub(crate) fn in_data_tree(path: &Path, tree: &str) -> bool {
     components(path)
         .windows(2)
-        .any(|w| w[0] == "data" && w[1] == "chemdb")
-        || has_pair(&normalized_components(path), "data", "chemdb")
+        .any(|w| w[0] == "data" && w[1] == tree)
+        || has_pair(&normalized_components(path), "data", tree)
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -250,6 +274,8 @@ impl RuleId {
 pub enum Defect {
     /// NL-01: a non-`Measured` origin under an observation or reference role (or a non-`Calibrated` calibrated card).
     ComputedAsObservation,
+    /// NL-01: a partition reserved for inferred claims received a different role, or vice versa.
+    InferencePlacement,
     /// NL-01: a pack whose origin is undeclared or unreadable (fail closed).
     OriginUndeclared,
     /// NL-01: a computed claim that references an `ObservationDataset` (a rung output written as an observation row).
@@ -281,6 +307,8 @@ pub enum Defect {
     ForwardPredictionStep,
     /// NL-05: a chain carrying a latent-state inference step.
     LatentStateStep,
+    /// NL-05 / INV-DATA-161: an inferred claim lacks a typed inference on its own chain.
+    MissingInference,
     /// NL-08: a pack without its `fchem.sidecar.v1`.
     SidecarMissing,
     /// NL-08: a sidecar that does not parse, or a computed pack's sidecar without a run in its input selection.
@@ -305,6 +333,7 @@ impl Defect {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ComputedAsObservation => "computed-as-observation",
+            Self::InferencePlacement => "inference-placement",
             Self::OriginUndeclared => "origin-undeclared",
             Self::ComputedWithObservations => "computed-with-observations",
             Self::ComputedWithoutRun => "computed-without-run",
@@ -320,6 +349,7 @@ impl Defect {
             Self::ShadowRooted => "shadow-rooted",
             Self::ForwardPredictionStep => "forward-prediction-step",
             Self::LatentStateStep => "latent-state-step",
+            Self::MissingInference => "missing-inference",
             Self::SidecarMissing => "sidecar-missing",
             Self::SidecarMalformed => "sidecar-malformed",
             Self::SidecarDisagrees => "sidecar-disagrees",
@@ -399,6 +429,29 @@ pub struct ClaimLine {
     /// The fs-matdb claim id (hex) for a corpus pack; `claim-<n>` for a computed transient.
     pub id: String,
     pub observations: usize,
+}
+
+impl ClaimLine {
+    pub(crate) fn from_compiled(pack: &CompiledPack) -> Vec<Self> {
+        match pack {
+            CompiledPack::Claims(p) => p
+                .claims()
+                .claims_ordered()
+                .map(|(id, c)| Self {
+                    id: id.0.to_hex(),
+                    observations: c.observations.len(),
+                })
+                .collect(),
+            // A model card cites no observation dataset. Its content hash is its claim id.
+            CompiledPack::Models(cards) => cards
+                .iter()
+                .map(|card| Self {
+                    id: card.content_hash().to_hex(),
+                    observations: 0,
+                })
+                .collect(),
+        }
+    }
 }
 
 /// A part read from a pack: absent, present but malformed (with why), or parsed.
@@ -524,27 +577,7 @@ impl Subject {
             Form::CorpusPack => match files.get(COMPILED_FILE) {
                 None => (Vec::new(), Some(format!("no {COMPILED_FILE}"))),
                 Some(bytes) => match CompiledPack::from_bytes(kind, bytes) {
-                    Ok(CompiledPack::Claims(p)) => (
-                        p.claims()
-                            .claims_ordered()
-                            .map(|(id, c)| ClaimLine {
-                                id: id.0.to_hex(),
-                                observations: c.observations.len(),
-                            })
-                            .collect(),
-                        None,
-                    ),
-                    // A model card cites no observation dataset; its content hash is its claim id.
-                    Ok(CompiledPack::Models(cards)) => (
-                        cards
-                            .iter()
-                            .map(|card| ClaimLine {
-                                id: card.content_hash().to_hex(),
-                                observations: 0,
-                            })
-                            .collect(),
-                        None,
-                    ),
+                    Ok(pack) => (ClaimLine::from_compiled(&pack), None),
                     Err(e) => (
                         Vec::new(),
                         Some(format!("{COMPILED_FILE} does not parse: {e}")),

@@ -10,9 +10,9 @@
 //!   latent-state step; a claim with no chain to a typed root (`SecondaryCompilation`, INV-DATA-160).
 //! - Refused as `claims-unreadable` (`Rule::CorpusLayout`, uncatalogued): claims that cannot be read (a corrupt or
 //!   absent `pack.bin`), since coverage cannot be shown over an empty list.
-//! - A latent-state pack bound for `data/inferred/` ([`Subject::inferred_bound`]) may carry latent-state steps: that
-//!   partition holds "role-bound `LatentStateInference` records whose chains reach an authenticated root" (§32.7
-//!   item 4). Its root and forward-prediction steps are judged as above, and at a `data/chemdb` target so is the rest.
+//! - Each claim bound for `data/inferred/` ([`Subject::inferred_bound`]) needs a covering chain with a typed
+//!   `LatentStateInference` step (§32.7 item 4). Supporting acquisition chains need no such step. All roots and
+//!   forward-prediction steps are judged as above, and a `data/chemdb` target also bars any latent-state step.
 //! - Admitted: a lab-acquisition root whose chain holds acquisition, correction or extraction steps and any run or fit
 //!   receipt: "a run, fit or extraction receipt on the chain is not itself a refusal" (§32.8; INV-DATA-94).
 //!
@@ -376,40 +376,80 @@ impl Check for Nl05 {
                 return out;
             }
         };
-        let walk = if s.inferred_bound() {
-            walk_inferred
-        } else {
-            walk
-        };
-        for chain in &ext.chains {
-            if let Err((defect, mut refusal)) = walk(chain) {
-                refusal.reason = format!("{}: {}", s.pack_id, refusal.reason);
-                out.push(finding(defect, refusal));
-            }
-        }
-        let every = ext.chains.iter().any(|c| c.claims == ClaimSelector::Every);
-        for claim in &s.claims {
-            let covered = every
-                || ext
-                    .chains
-                    .iter()
-                    .any(|c| matches!(c.claims, ClaimSelector::Claim(id) if hex(&id) == claim.id));
-            if !covered {
-                out.push(finding(
-                    Defect::Rootless,
-                    role_destination(format!(
-                        "{}: claim {} has no chain (INV-DATA-160)",
-                        s.pack_id, claim.id
-                    )),
-                ));
-            }
-        }
-        if ext.chains.is_empty() && s.claims.is_empty() {
-            out.push(finding(
-                Defect::Rootless,
-                role_destination(format!("{}: provenance_ext holds no chain", s.pack_id)),
-            ));
-        }
+        let claims = s.claims_unread.is_none().then_some(s.claims.as_slice());
+        out.extend(
+            chain_findings(&s.pack_id, &ext.chains, claims, s.inferred_bound())
+                .into_iter()
+                .map(|(defect, refusal)| finding(defect, refusal)),
+        );
         out
     }
+}
+
+/// Recheck the same provenance on the already verified bytes during a corpus
+/// scan. The on-disk role must not confer inference status by itself.
+pub(crate) fn chain_findings(
+    pack_id: &str,
+    chains: &[ProvenanceChain],
+    claims: Option<&[super::ClaimLine]>,
+    inferred: bool,
+) -> Vec<(Defect, Refusal)> {
+    let mut out = Vec::new();
+    let walk = if inferred { walk_inferred } else { walk };
+    // Presence means a chain covers this selector. Its flag records
+    // whether at least one such chain contains an inference.
+    let mut every = None;
+    let mut individual = std::collections::BTreeMap::new();
+    for chain in chains {
+        let flag = match chain.claims {
+            ClaimSelector::Every => every.get_or_insert(false),
+            ClaimSelector::Claim(id) => individual.entry(hex(&id)).or_insert(false),
+        };
+        *flag |= inferred
+            && chain
+                .steps
+                .iter()
+                .any(|s| s.kind == StepKind::LatentStateInference);
+        if let Err((defect, mut refusal)) = walk(chain) {
+            refusal.reason = format!("{pack_id}: {}", refusal.reason);
+            out.push((defect, refusal));
+        }
+    }
+    let Some(claims) = claims else {
+        return out;
+    };
+    for claim in claims {
+        let own = individual.get(&claim.id);
+        if every.is_none() && own.is_none() {
+            out.push((
+                Defect::Rootless,
+                role_destination(format!(
+                    "{}: claim {} has no chain (INV-DATA-160)",
+                    pack_id, claim.id
+                )),
+            ));
+        } else if inferred && every != Some(true) && own != Some(&true) {
+            out.push((
+                Defect::MissingInference,
+                role_destination(format!(
+                    "{}: claim {} has no latent-state-inference step on a covering chain (INV-DATA-161)",
+                    pack_id, claim.id
+                )),
+            ));
+        }
+    }
+    if chains.is_empty() && claims.is_empty() {
+        out.push((
+            Defect::Rootless,
+            role_destination(format!("{pack_id}: provenance_ext holds no chain")),
+        ));
+    } else if inferred && claims.is_empty() && every != Some(true) {
+        out.push((
+            Defect::MissingInference,
+            role_destination(format!(
+                "{pack_id}: no latent-state-inference step covering the inferred pack (INV-DATA-161)"
+            )),
+        ));
+    }
+    out
 }

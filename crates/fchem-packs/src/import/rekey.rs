@@ -489,8 +489,9 @@ impl RekeyView {
     /// partition, so it is never an observation row. The BD-053 `lint::Registry` harness reads pack files (rights,
     /// provenance chains, sidecar), which a view does not have, so it is not run here.
     pub fn check_offer(&self, role: PackRole, origin: &ClaimOrigin, target: &Path) -> Result<()> {
-        lint::check_not_frankensim(target)?;
-        lint::check_not_chemdb(target)?;
+        let destination = lint::placement_target(target)?;
+        lint::check_not_frankensim(&destination)?;
+        lint::check_not_chemdb(&destination)?;
         lint::check_role(role, origin)?;
         let ids: BTreeSet<&str> = self
             .claims

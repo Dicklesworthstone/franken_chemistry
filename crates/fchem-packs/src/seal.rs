@@ -15,15 +15,17 @@ pub mod receipt;
 pub mod record;
 
 use crate::emit::COMPILED_FILE;
+use crate::emit::material_tsv::{self, MANIFEST_FILE, TsvFiles};
 use crate::licence::{FactsCap, LicenseTier, check_co_pack};
-use crate::lint::nl05::{ProvenanceChain, ProvenanceExt};
-use crate::lint::{LintReport, Registry, Subject, check_family_role};
+use crate::lint::nl05::{ProvenanceChain, ProvenanceExt, chain_findings};
+use crate::lint::{ClaimLine, LintReport, Registry, Subject, check_family_role};
 use crate::pack::compiled::{CompiledPack, cited_document};
 use crate::pack::{
-    COMPOSITE_FILE, CompositeManifest, EXTENSIONS, PackId, PackRole, RightsExt, b3, frame, hex,
+    COMPOSITE_FILE, CompositeManifest, EXTENSIONS, PackId, PackKind, PackRole, RightsExt, b3,
+    frame, hex,
 };
 use crate::refusal::{Refusal, Result, Rule};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 pub const SEAL_FILE: &str = "SEAL";
@@ -104,6 +106,35 @@ pub struct SealedClaim {
 }
 
 impl SealedPack {
+    /// Return the source and the property mapping whose bytes agreed with the
+    /// compiled claims at scan time. Do not follow a filename from a reread manifest.
+    pub(crate) fn material_source(&self) -> Result<(material_tsv::Manifest, String)> {
+        let read_part = |role: &str| {
+            let part = self
+                .composite
+                .parts
+                .iter()
+                .find(|p| p.name == role)
+                .ok_or_else(|| layout(format!("{}: missing {role}", self.entry.pack_id)))?;
+            let bytes = std::fs::read(self.dir.join(&part.file))
+                .map_err(|e| Refusal::io("read sealed material", &e))?;
+            if b3(&bytes) != part.digest {
+                return Err(layout(format!(
+                    "{}: {} changed after the corpus scan",
+                    self.entry.pack_id, part.file
+                )));
+            }
+            Ok(bytes)
+        };
+        let manifest = material_tsv::parse_manifest(
+            &read_part("manifest")?,
+            PackKind::MaterialTsvV1.as_str(),
+        )?;
+        let source = String::from_utf8(read_part("source")?)
+            .map_err(|_| layout(format!("{}: invalid source text", self.entry.pack_id)))?;
+        Ok((manifest, source))
+    }
+
     /// The BLAKE3 of every document that all the pack's provenance chains pass through, as root or step. A document
     /// that only some chains name is left out: the other chains' values come from somewhere else.
     pub fn documents(&self) -> Vec<[u8; 32]> {
@@ -158,8 +189,22 @@ pub fn open_pack(dir: &Path) -> Result<SealedPack> {
             composite.pack_id
         )));
     }
-    let mut listed: Vec<&str> = composite.parts.iter().map(|p| p.file.as_str()).collect();
-    listed.push(COMPOSITE_FILE);
+    let mut listed = BTreeSet::from([COMPOSITE_FILE]);
+    for part in &composite.parts {
+        if !listed.insert(part.file.as_str()) {
+            return Err(layout(format!("{name}: multiple roles for {}", part.file)));
+        }
+        if (part.name == "compiled" && part.file != COMPILED_FILE)
+            || (composite.kind == PackKind::MaterialTsvV1
+                && part.name == "manifest"
+                && part.file != MANIFEST_FILE)
+        {
+            return Err(layout(format!(
+                "{name}: unexpected file {} for {}",
+                part.file, part.name
+            )));
+        }
+    }
     let entries = std::fs::read_dir(dir).map_err(|e| Refusal::io("list pack directory", &e))?;
     for entry in entries {
         let entry = entry.map_err(|e| Refusal::io("list pack directory", &e))?;
@@ -170,6 +215,7 @@ pub fn open_pack(dir: &Path) -> Result<SealedPack> {
     }
     let mut digests = Vec::new();
     let mut compiled = None;
+    let mut material = TsvFiles::default();
     let mut rights = None;
     let mut provenance = Vec::new();
     for part in &composite.parts {
@@ -204,8 +250,12 @@ pub fn open_pack(dir: &Path) -> Result<SealedPack> {
             )));
         }
         digests.push(digest);
-        if part.file == COMPILED_FILE {
+        if part.name == "compiled" {
             compiled = Some(bytes);
+        } else if composite.kind == PackKind::MaterialTsvV1
+            && matches!(part.name.as_str(), "manifest" | "source")
+        {
+            material.files.insert(part.file.clone(), bytes);
         } else if part.name == "rights_ext" {
             let text =
                 String::from_utf8(bytes).map_err(|_| layout("rights_ext is not UTF-8".into()))?;
@@ -226,6 +276,28 @@ pub fn open_pack(dir: &Path) -> Result<SealedPack> {
         &compiled,
     )
     .map_err(|e| layout(format!("{name}: compiled pack does not verify: {e}")))?;
+    if composite.kind == PackKind::MaterialTsvV1 {
+        // The tripwire uses specimen and method labels from the source, while the
+        // corpus census uses compiled claims. Independently valid files must agree.
+        let from_source = material_tsv::read(&material)
+            .map_err(|e| layout(format!("{name}: invalid material source: {e}")))?;
+        if from_source.header.pack_id != name || from_source.pack.to_bytes() != compiled {
+            return Err(layout(format!(
+                "{name}: material source does not reproduce the declared pack and {COMPILED_FILE}"
+            )));
+        }
+    }
+    // A pack can arrive without passing our emitter. Check the provenance
+    // read under these digests, without reopening any path between checks.
+    if composite.role == PackRole::LatentState {
+        let claims = ClaimLine::from_compiled(&pack);
+        if let Some((_, refusal)) = chain_findings(&name, &provenance, Some(&claims), true)
+            .into_iter()
+            .next()
+        {
+            return Err(refusal);
+        }
+    }
     let mut claims_per_source = BTreeMap::new();
     let mut claims = Vec::new();
     match &pack {
@@ -461,16 +533,25 @@ impl SealedCorpus {
 
     /// The no-laundering lint over every pack in the partition, read from disk at its partition (BD-053.01).
     pub fn lint(&self, registry: &Registry) -> Result<Vec<LintReport>> {
+        let target = crate::lint::placement_target(&self.root)?;
         self.packs
             .values()
             .map(|p| {
-                Subject::from_dir(&p.dir).map(|s| registry.run(&s.with_target(self.root.clone())))
+                Subject::from_dir(&p.dir).map(|s| registry.run(&s.with_target(target.clone())))
             })
             .collect()
     }
 
     /// Write the SEAL file, after the no-laundering lint passes on every pack (a finding blocks the seal).
     pub fn write_seal_file(&self) -> Result<PathBuf> {
+        // An empty partition has no pack on which NL-01 or NL-03 can run.
+        let target = crate::lint::placement_target(&self.root)?;
+        crate::lint::check_not_frankensim(&target)?;
+        crate::lint::check_inference_target(
+            &target,
+            self.partition == Partition::Inferred,
+            self.partition.relative_dir(),
+        )?;
         for report in self.lint(&Registry::standard())? {
             report.into_result()?;
         }

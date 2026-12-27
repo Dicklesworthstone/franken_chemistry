@@ -7,7 +7,7 @@
 //!                                                     a PASS check-corpus-licenses receipt bound to these inputs
 //! fchem-pack lint [--root <workspace>] [--rules NL-01,…] [<pack-dir>…]
 //!                                                     the no-laundering lint over the named pack directories, or
-//!                                                     over every pack under data/chemdb (all partitions) and
+//!                                                     over every pack under data/chemdb, data/inferred and
 //!                                                     ledger/computed; NL-04 also compares tiers with
 //!                                                     data/chemreg/licence-map.toml when the root has one
 //! fchem-pack resolve [--root <workspace>] <pack_id>   resolve a card's pack id under the data/chemdb seal
@@ -232,6 +232,7 @@ fn pack_dirs(root: &Path) -> Result<Vec<PathBuf>> {
         ("data/chemdb", &["models", "sharealike"][..]),
         ("data/chemdb/models", &[][..]),
         ("data/chemdb/sharealike", &[][..]),
+        (Partition::Inferred.relative_dir(), &[][..]),
         ("ledger/computed", &[][..]),
     ] {
         let dir = root.join(dir);

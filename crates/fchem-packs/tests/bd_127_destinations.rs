@@ -915,9 +915,62 @@ fn bd_127_06_unit_upstream_staging_rules_nl03_and_open_data_91() {
         Some("FCHEM-DATA-ROLE-DESTINATION")
     );
 
+    // The caller offers an acquisition chain, but the bytes name an inference.
+    // Keep every part digest and the COMPOSITE in agreement to isolate NL-05.
+    let mut mislabeled = emit_obs_pack(
+        "fchem-pcm-st-mislabeled",
+        302.0,
+        LicenseTier::OpenRedistributable,
+        true,
+        &rights_redist,
+    );
+    mislabeled.parity = Parity::Pinned;
+    let ext = lab_provenance(StepKind::LatentStateInference);
+    let part = mislabeled
+        .manifest
+        .parts
+        .iter_mut()
+        .find(|part| part.name == ext.name)
+        .unwrap();
+    part.digest = hash_bytes(&ext.bytes).0;
+    mislabeled.files.insert(part.file.clone(), ext.bytes);
+    mislabeled.files.insert(
+        fchem_packs::pack::COMPOSITE_FILE.to_owned(),
+        mislabeled.manifest.encode().into_bytes(),
+    );
+    mislabeled
+        .bound()
+        .expect("the manifest and its parts agree");
+    for dest in [&StorageDestination::Chemdb, &staging] {
+        let refusal = check_destination_placement(&mislabeled, &ctx_ok, &ws, dest).unwrap_err();
+        assert_eq!(refusal.rule, Rule::RoleDestination, "{refusal}");
+        let refused = place_to_destination(&mislabeled, &ctx_ok, &ws, dest).unwrap_err();
+        assert_eq!(refused.rule, Rule::RoleDestination, "{refused}");
+        assert!(
+            !ws.join(dest.relative_partition_dir().unwrap())
+                .join(mislabeled.pack_id.as_str())
+                .exists()
+        );
+    }
+
     // 5. Parity-passed measured T-OPEN and ChemdbModels card staged strictly under staging/upstream/.
     let mut ok_obs = emit_obs_pack("fchem-pcm-st-ok", 302.0, LicenseTier::OpenRedistributable, true, &rights_redist);
     ok_obs.parity = Parity::Pinned;
+    let ledger = StorageDestination::LedgerComputed {
+        run: "review".to_owned(),
+    };
+    for root in ["data/chemdb", "data/inferred", "data/chemdb/models"] {
+        let nested = ws.join(root);
+        for dest in [&staging, &ledger, &StorageDestination::Chemdb] {
+            let err = place_to_destination(&ok_obs, &ctx_ok, &nested, dest).unwrap_err();
+            assert_eq!(err.rule, Rule::RoleDestination, "{root} {}", dest.as_str());
+            assert!(!nested.join(dest.relative_partition_dir().unwrap()).exists());
+        }
+    }
+    // A raw matdb tree remains forbidden even for a parity-passed pack.
+    let err = check_destination_placement(&ok_obs, &ctx_ok, &ws.join("data/matdb"), &staging)
+        .unwrap_err();
+    assert_eq!(err.rule, Rule::FrankensimTree);
     let rec = place_to_destination(&ok_obs, &ctx_ok, &ws, &staging).expect("stage T-OPEN obs");
     assert!(rec.written_dir.starts_with(ws.join("staging/upstream")));
     assert!(rec.written_dir.to_string_lossy().contains("data/matdb/fchem-v1/fchem-pcm-st-ok"));

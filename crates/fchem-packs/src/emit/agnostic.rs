@@ -642,7 +642,18 @@ pub fn check_destination_placement(
     dest: &StorageDestination,
 ) -> Result<PathBuf> {
     // NL-03: never place into any FrankenSim tree.
-    lint::check_not_frankensim(workspace_root)?;
+    let root = lint::placement_target(workspace_root)?;
+    lint::check_not_frankensim(&root)?;
+    if lint::is_chemdb(&root) || lint::in_data_tree(&root, "inferred") {
+        return Err(Refusal::new(
+            Rule::RoleDestination,
+            format!(
+                "workspace root {} lies inside a corpus partition",
+                root.display()
+            ),
+            "choose the workspace above data/chemdb and data/inferred",
+        ));
+    }
 
     // §33: quarantined/restricted bytes never land in any committed path.
     if pack.tier == LicenseTier::QuarantinedNoRedistribute
@@ -702,17 +713,20 @@ pub fn check_destination_placement(
             "emit the pack at the tier its rights record and inputs allow (§33.2, NL-10)",
         ))
     };
-    // A local destination: its eligibility rule, the tier its rights allow, the rules of the partition the seal will
-    // read the pack back from, and the no-laundering lint at that target.
+    // Validate the bytes at every destination. The caller's chain cannot
+    // establish that the files being staged have the same provenance.
+    let lint_at = |dir: &Path| -> Result<()> {
+        let subject = lint::Subject::from_files(&pack.files, Some(pack.pack_id.as_str()))
+            .with_target(lint::placement_target(dir)?);
+        lint::Registry::standard().run(&subject).into_result()
+    };
     let local = |rule: LocalDestination, partition: Option<Partition>| -> Result<PathBuf> {
         check_tier(check_place_eligibility(&cand, rule)?.effective_tier)?;
         if let Some(partition) = partition {
             check_pack_in(partition, &composite, tier)?;
         }
         let dir = workspace_root.join(dest.relative_partition_dir()?);
-        let subject = lint::Subject::from_files(&pack.files, Some(pack.pack_id.as_str()))
-            .with_target(dir.clone());
-        lint::Registry::standard().run(&subject).into_result()?;
+        lint_at(&dir)?;
         Ok(dir)
     };
     match dest {
@@ -824,6 +838,10 @@ pub fn check_destination_placement(
                     "write UpstreamStaging packs only under franken_chemistry/staging/upstream/",
                 ));
             }
+            // The local review tree mirrors the upstream data/matdb layout.
+            // Check all pack bytes at its staging root. The remaining path is
+            // a validated 40-hex revision plus the fixed §32.7 export suffix.
+            lint_at(&staging_root)?;
             Ok(dir)
         }
     }
@@ -988,8 +1006,9 @@ pub fn evaluate_family_parity(
         });
     };
     import::verify_binary(lock, binary)?;
-    lint::check_not_chemdb(out_path)?;
-    lint::check_not_frankensim(out_path)?;
+    let target = lint::placement_target(out_path)?;
+    lint::check_not_chemdb(&target)?;
+    lint::check_not_frankensim(&target)?;
     let status = std::process::Command::new(binary)
         .arg("matdb-pack")
         .arg("--manifest")
