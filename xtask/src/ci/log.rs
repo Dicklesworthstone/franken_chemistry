@@ -201,6 +201,20 @@ pub fn judge_arms(
     j
 }
 
+pub(super) fn arm_stages(check: &str, arm: Arm) -> impl Iterator<Item = String> + '_ {
+    [
+        ("planted", arm.dirs.planted()),
+        ("honest", arm.dirs.honest()),
+    ]
+    .into_iter()
+    .filter(|(_, applies)| *applies)
+    .map(move |(dir, _)| format!("ci/{check}/{}::{}/{dir}", arm.target, arm.test))
+}
+
+pub(super) fn arm_digest(arm: Arm) -> String {
+    digest(format!("{}/{}/{}", arm.package, arm.target, arm.test).as_bytes())
+}
+
 /// The §56.0 lines for a check's arms: one per arm and direction, stage `ci/<check>/<target>::<test>/<dir>`.
 ///
 /// # Errors
@@ -213,13 +227,7 @@ pub fn arm_lines(
 ) -> Result<Vec<String>, String> {
     let mut lines = Vec::new();
     for v in &judgement.verdicts {
-        for (dir, applies) in [
-            ("planted", v.arm.dirs.planted()),
-            ("honest", v.arm.dirs.honest()),
-        ] {
-            if !applies {
-                continue;
-            }
+        for stage in arm_stages(check, v.arm) {
             let outcome = if v.ok {
                 "PASS"
             } else if judgement.unavailable.is_some() {
@@ -228,20 +236,13 @@ pub fn arm_lines(
                 "FAIL"
             };
             lines.push(
-                RunLine::check(
-                    "BD-027.05",
-                    format!("ci/{check}/{}::{}/{dir}", v.arm.target, v.arm.test),
-                    started,
-                )
-                .input("arm_run_output", digest(run_output.as_bytes()))
-                .input(
-                    "arm",
-                    digest(format!("{}/{}/{}", v.arm.package, v.arm.target, v.arm.test).as_bytes()),
-                )
-                .outcome(outcome)
-                .extra("package", jstr(v.arm.package))
-                .extra("libtest", jstr(&v.observed))
-                .render()?,
+                RunLine::check("BD-027.05", stage, started)
+                    .input("arm_run_output", digest(run_output.as_bytes()))
+                    .input("arm", arm_digest(v.arm))
+                    .outcome(outcome)
+                    .extra("package", jstr(v.arm.package))
+                    .extra("libtest", jstr(&v.observed))
+                    .render()?,
             );
         }
     }

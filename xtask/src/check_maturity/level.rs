@@ -69,6 +69,22 @@ pub fn parse_level(s: &str) -> Result<&'static str, LevelError> {
     }
 }
 
+/// Check the root README's public maturity vocabulary (BD-074.05).
+pub(super) fn check_readme(file: &str, text: &str) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for (index, line) in text.lines().enumerate() {
+        for word in RANK_STRINGS {
+            if line.contains(word)
+                && let Some(mut finding) = level_finding(file, "README", word)
+            {
+                finding.line = index + 1;
+                findings.push(finding);
+            }
+        }
+    }
+    findings
+}
+
 fn level_finding(file: &str, subject: &str, s: &str) -> Option<Finding> {
     match parse_level(s) {
         Ok(_) => None,

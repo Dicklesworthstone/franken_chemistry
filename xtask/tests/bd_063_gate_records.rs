@@ -541,6 +541,98 @@ fn bd_063_property_256_seeded_evidence_and_bundle_rules() {
     }
 }
 
+/// FW-75.10. Emit the actual ordered answers for the independent Python
+/// receipt replay. No evidence, record or claim is written by this test.
+#[test]
+fn fw75_10_exhaustive_rung_and_missing_leaves() {
+    use GateDisposition::{CriterionMet as Met, CriterionNotMet as Miss, NotApplicable, Pending};
+    use xtask::journey::b3::digest;
+
+    const IDS: [&str; 5] = [
+        "G-VV-CG0-01",
+        "G-VV-CG0-04",
+        "G-VV-CG0-12",
+        "G-VV-CG3-01",
+        "G-VV-CG3-02",
+    ];
+    assert_eq!(IDS, G_RUNG_01_COMPONENTS);
+    let alphabet = [
+        Some(Met),
+        Some(Pending),
+        Some(Miss),
+        Some(NotApplicable),
+        None,
+    ];
+    let run = |states: [Option<GateDisposition>; 6]| {
+        let mut map = BTreeMap::from([("G-VV-CG5-01".to_owned(), Miss)]);
+        for (id, state) in IDS.into_iter().zip(states) {
+            if let Some(value) = state {
+                map.insert(id.to_owned(), value);
+            }
+        }
+        evaluate_g_rung_01(&map, states[5].unwrap_or(Pending))
+    };
+
+    let mut table = String::with_capacity(4096);
+    for radix in [4_usize, 5] {
+        let mut counts = [0_usize; 3];
+        for i in 0..radix.pow(6) {
+            // Lexicographic order, round trip varying fastest. The oracle
+            // partitions by the number of complete and disqualifying inputs.
+            let mut digits = i;
+            let mut states = [None; 6];
+            let (mut met, mut failed) = (0, 0);
+            for value in states.iter_mut().rev() {
+                let digit = digits % radix;
+                *value = alphabet[digit];
+                digits /= radix;
+                met += usize::from(digit == 0);
+                failed += usize::from(matches!(digit, 2 | 3));
+            }
+            let expected = match (met, failed) {
+                (6, 0) => Met,
+                (_, 0) => Pending,
+                _ => Miss,
+            };
+            let actual = run(states);
+            assert_eq!(actual, expected, "{states:?}");
+            let slot = match actual {
+                Met => 0,
+                Pending => 1,
+                Miss => 2,
+                NotApplicable => panic!("composite inapplicable for {states:?}"),
+            };
+            counts[slot] += 1;
+            if radix == 4 {
+                table.push(['M', 'P', 'F'][slot]);
+            }
+
+            // A cycle and an adjacent swap generate all permutations. Test
+            // both at every word, including mixtures of omissions and misses.
+            let mut permuted = states;
+            permuted.rotate_left(1);
+            assert_eq!(run(permuted), actual, "rotation of {states:?}");
+            permuted = states;
+            permuted.swap(0, 1);
+            assert_eq!(run(permuted), actual, "swap of {states:?}");
+        }
+        let expected = if radix == 4 {
+            [1, 63, 4032]
+        } else {
+            [1, 728, 14896]
+        };
+        assert_eq!(counts, expected);
+    }
+    // Bind the table to the exact production evaluator and test the worker
+    // compiled. A stale or partial transcript must not count as a replay.
+    println!(
+        "FW-75.10 dispositions {} {} {} {table}",
+        digest(include_bytes!("../src/check_gates/mod.rs")),
+        digest(include_bytes!("bd_063_gate_records.rs")),
+        digest(table.as_bytes())
+    );
+}
+
 /// BD-063.08: Frozen `docs/delivery/wedge-1-manifest.json` (KILL-VV-01 / KILL-WEDGE-06)
 /// selection, deterministic digest repeat, exact-integer 50% boundary, planted refusals
 /// (empty set, absent key, duplicate key, tampered `keys_blake3`, tampered denominator,

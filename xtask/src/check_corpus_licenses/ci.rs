@@ -125,22 +125,43 @@ pub fn verify_receipt(text: &str, corpus_digest: &[u8; 32]) -> Result<(), String
     if lines.next() != Some(RECEIPT_SCHEMA) {
         return Err(format!("not a `{RECEIPT_SCHEMA}` receipt"));
     }
-    let (mut verdict, mut bound) = (None, None);
+    let mut fields = std::collections::BTreeMap::new();
     for line in lines {
-        match line.split_once('\t') {
-            Some(("verdict", v)) => verdict = Some(v.to_owned()),
-            Some(("corpus", d)) => bound = parse_b3(d),
-            _ => {}
+        let (key, value) = line
+            .split_once('\t')
+            .ok_or_else(|| "malformed receipt line".to_owned())?;
+        if !matches!(key, "verdict" | "corpus" | "findings" | "not_live") {
+            return Err(format!("unknown receipt field {key:?}"));
+        }
+        if value.trim().is_empty() || value.contains('\t') {
+            return Err(format!("malformed receipt field {key:?}"));
+        }
+        if fields.insert(key, value).is_some() {
+            return Err(format!("receipt field {key:?} repeated"));
         }
     }
-    match (verdict.as_deref(), bound) {
-        (Some("PASS"), Some(d)) if d == *corpus_digest => Ok(()),
-        (Some("PASS"), Some(d)) => Err(format!(
-            "the receipt is bound to b3:{}, the corpus is now b3:{}: re-run the check",
-            b3::hex(&d),
-            b3::hex(corpus_digest)
-        )),
-        (Some(v), _) => Err(format!("the receipt's verdict is {v}, not PASS")),
-        _ => Err("the receipt names no verdict or corpus digest".to_owned()),
+    let get = |key: &str| {
+        fields
+            .get(key)
+            .copied()
+            .ok_or_else(|| format!("the receipt names no {key}"))
+    };
+    let verdict = get("verdict")?;
+    if verdict != "PASS" {
+        return Err(format!("the receipt's verdict is {verdict}, not PASS"));
     }
+    if get("findings")? != "0" {
+        return Err("a PASS receipt must report zero findings".to_owned());
+    }
+    get("not_live")?;
+    let bound =
+        parse_b3(get("corpus")?).ok_or_else(|| "invalid receipt corpus digest".to_owned())?;
+    if bound != *corpus_digest {
+        return Err(format!(
+            "the receipt is bound to b3:{}, the corpus is now b3:{}: re-run the check",
+            b3::hex(&bound),
+            b3::hex(corpus_digest)
+        ));
+    }
+    Ok(())
 }

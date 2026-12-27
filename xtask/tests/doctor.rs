@@ -436,6 +436,23 @@ fn unreadable_inputs_fail_and_superseded_receipts_pass() {
     write_receipt(&old, "older", "2026-11-01");
     assert!(run(old).is_ok(), "the newest receipt of each crate decides");
 
+    let future = build_coherent_fixture("doctor-future");
+    write_receipt(&future, "known-answer", "2026-12-20");
+    for other in [None, Some("2026-12-05")] {
+        if let Some(day) = other {
+            write_receipt(&future, "older", day);
+        }
+        let rep = run(future.clone());
+        assert_eq!(rep.exit_code(), 1);
+        assert!(
+            rep.top_unblock_actions()
+                .iter()
+                .any(|a| a.check_id() == "check-journey-coverage")
+        );
+    }
+    write_receipt(&future, "known-answer", "2026-12-19");
+    assert!(run(future).is_ok(), "same-day receipts count");
+
     for (name, file, text, check) in [
         ("doctor-bad-receipt", "ledger/journeys/J-A-01/known-answer.json", "not json", "check-journey-coverage"),
         ("doctor-bad-manifest", "web/src/wasm-manifest.json", "{\"schema\":\"fchem.wasm-manifest.v1\"}", "wasm-manifest-sync"),

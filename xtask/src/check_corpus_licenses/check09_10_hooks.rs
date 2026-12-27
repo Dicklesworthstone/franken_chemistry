@@ -252,16 +252,17 @@ impl ParsedRightsRecord {
                 .map(str::to_owned)
                 .ok_or_else(|| format!("missing string `{k}`"))
         };
-        let opt_arr = |m: &BTreeMap<String, TomlValue>, k: &str| -> Vec<String> {
+        let strings = |m: &BTreeMap<String, TomlValue>, k: &str| -> Result<Vec<String>, String> {
             m.get(k)
                 .and_then(TomlValue::as_array)
-                .map(|arr| {
-                    arr.iter()
-                        .filter_map(TomlValue::as_str)
+                .ok_or_else(|| format!("missing or invalid array `{k}`"))?
+                .iter()
+                .map(|item| {
+                    item.as_str()
                         .map(str::to_owned)
-                        .collect()
+                        .ok_or_else(|| format!("non-string in `{k}`"))
                 })
-                .unwrap_or_default()
+                .collect()
         };
         if req_str(&doc, "schema")? != "fchem.rights-record.v1" {
             return Err("unexpected RightsRecord schema".to_owned());
@@ -274,11 +275,17 @@ impl ParsedRightsRecord {
         if subject_id.trim().is_empty() {
             return Err("RightsRecord subject_id is blank".to_owned());
         }
-        let expiry = req_str(&doc, "expiry").unwrap_or_default();
+        let expiry = req_str(&doc, "expiry")?;
         if !expiry.is_empty() && !is_valid_iso_date(&expiry) {
             return Err(format!("invalid RightsRecord expiry date `{expiry}`"));
         }
-        let signed_by = opt_arr(&doc, "signed_by");
+        let signed_by = strings(&doc, "signed_by")?;
+        let inherits_from = strings(&doc, "inherits_from")?;
+        for parent in &inherits_from {
+            if super::corpus::parse_b3(parent).is_none() {
+                return Err(format!("invalid inherits_from RightsRecord id `{parent}`"));
+            }
+        }
         let distinct_curators: BTreeSet<&str> = signed_by
             .iter()
             .map(|s| s.trim())
@@ -297,7 +304,8 @@ impl ParsedRightsRecord {
         }
         let mut grants = Vec::new();
         let mut seen_purposes = BTreeSet::new();
-        if let Some(arr) = doc.get("grant").and_then(TomlValue::as_array) {
+        if let Some(rows) = doc.get("grant") {
+            let arr = rows.as_array().ok_or("expected [[grant]] tables")?;
             for item in arr {
                 let tbl = item.as_table().ok_or("[[grant]] must be a table")?;
                 let purpose = req_str(tbl, "purpose")?;
@@ -317,16 +325,16 @@ impl ParsedRightsRecord {
                             .to_owned(),
                     );
                 }
-                let conditions = opt_arr(tbl, "conditions");
+                let conditions = strings(tbl, "conditions")?;
                 for c in &conditions {
-                    if let Some(d) = c.strip_prefix("expiry:")
-                        && !is_valid_iso_date(d)
+                    if !matches!(c.as_str(), "attribution" | "no-derivatives" | "share-alike")
+                        && !c.strip_prefix("expiry:").is_some_and(is_valid_iso_date)
                     {
-                        return Err(format!("invalid [[grant]] expiry condition `{c}`"));
+                        return Err(format!("invalid [[grant]] condition `{c}`"));
                     }
                 }
                 let scope = req_str(tbl, "scope")?;
-                let conjoined_scopes = opt_arr(tbl, "conjoined_scopes");
+                let conjoined_scopes = strings(tbl, "conjoined_scopes")?;
                 if !is_valid_scope(&scope) || !conjoined_scopes.iter().all(|s| is_valid_scope(s)) {
                     return Err(format!("invalid [[grant]] scope token `{scope}`"));
                 }
@@ -340,14 +348,15 @@ impl ParsedRightsRecord {
             }
         }
         let mut provisional = Vec::new();
-        if let Some(arr) = doc.get("provisional").and_then(TomlValue::as_array) {
+        if let Some(rows) = doc.get("provisional") {
+            let arr = rows.as_array().ok_or("expected [[provisional]] tables")?;
             for item in arr {
                 let tbl = item.as_table().ok_or("[[provisional]] must be a table")?;
                 let purpose = req_str(tbl, "purpose")?;
                 if !is_valid_purpose(&purpose) {
                     return Err(format!("unknown [[provisional]] purpose `{purpose}`"));
                 }
-                let ev = opt_arr(tbl, "evidence");
+                let ev = strings(tbl, "evidence")?;
                 if ev.is_empty() || !ev.iter().all(|h| super::corpus::parse_b3(h).is_some()) {
                     return Err("[[provisional]] requires >= 1 valid b3:<64hex> evidence digest".to_owned());
                 }
@@ -355,7 +364,7 @@ impl ParsedRightsRecord {
                 if !is_valid_iso_date(&p_expiry) {
                     return Err(format!("invalid [[provisional]] expiry `{p_expiry}`"));
                 }
-                let reviewers = opt_arr(tbl, "reviewers");
+                let reviewers = strings(tbl, "reviewers")?;
                 let distinct_revs: BTreeSet<&str> = reviewers
                     .iter()
                     .map(|s| s.trim())
@@ -364,11 +373,7 @@ impl ParsedRightsRecord {
                 if reviewers.len() != 2 || distinct_revs.len() != 2 {
                     return Err("[[provisional]] requires two distinct non-blank reviewers".to_owned());
                 }
-                let superseded_by = tbl
-                    .get("superseded_by")
-                    .and_then(TomlValue::as_str)
-                    .unwrap_or("")
-                    .to_owned();
+                let superseded_by = req_str(tbl, "superseded_by")?;
                 if !superseded_by.is_empty() && super::corpus::parse_b3(&superseded_by).is_none() {
                     return Err(format!("invalid [[provisional]] superseded_by `{superseded_by}`"));
                 }
@@ -392,13 +397,34 @@ impl ParsedRightsRecord {
             expiry,
             rationale,
             signed_by,
-            inherits_from: opt_arr(&doc, "inherits_from"),
+            inherits_from,
             grants,
             provisional,
         })
     }
 
-    fn allows_use(&self, u: &DeclaredUse) -> Result<(), String> {
+    // A stored pack is a Retain use even if no journey has been declared. With
+    // no consumer or date we can establish only a continuing, unscoped grant.
+    fn allows_retention(&self) -> Result<(), String> {
+        if self.basis_kind != "unknown"
+            && self.expiry.is_empty()
+            && self.grants.iter().any(|g| {
+                g.purpose == "Retain"
+                    && g.allowed
+                    && g.scope == "AnyUse"
+                    && g.conjoined_scopes.iter().all(|s| s == "AnyUse")
+                    && !g.conditions.iter().any(|c| c.starts_with("expiry:"))
+            })
+        {
+            return Ok(());
+        }
+        Err(format!(
+            "FCHEM-DATA-RIGHTS-PURPOSE: record {} ({}) lacks a continuing Retain grant. Supply a dated Retain declaration for a scoped or time-limited grant.",
+            self.id, self.subject_id
+        ))
+    }
+
+    fn allows_use(&self, u: &DeclaredUse, direct: bool) -> Result<(), String> {
         if !is_valid_iso_date(&u.as_of) {
             return Err(format!("invalid DeclaredUse as_of date `{}`", u.as_of));
         }
@@ -431,7 +457,9 @@ impl ParsedRightsRecord {
                 }
             }
         }
-        for pg in &self.provisional {
+        // As in fchem-packs::rights::meet_grants, provisional authority is
+        // release-specific. Only ordinary grants participate in a join.
+        for pg in self.provisional.iter().filter(|_| direct) {
             let revs: BTreeSet<&str> = pg
                 .reviewers
                 .iter()
@@ -526,7 +554,14 @@ impl LiveRightsContext {
                         ));
                         continue;
                     }
-                    if let Some(arr) = doc.get("freeze").and_then(TomlValue::as_array) {
+                    if let Some(rows) = doc.get("freeze") {
+                        let Some(arr) = rows.as_array() else {
+                            ctx.record_errors.push((
+                                "data/chemreg/rights/freeze-latch.toml".to_owned(),
+                                "expected [[freeze]] tables".to_owned(),
+                            ));
+                            continue;
+                        };
                         for item in arr {
                             match item
                                 .as_table()
@@ -667,6 +702,7 @@ impl LiveRightsContext {
 /// CI/journey/export use is within an active, unfrozen grant (breach -> KILL-DATA-90).
 pub struct LiveRightsHook<'a> {
     ctx: &'a LiveRightsContext,
+    held_packs: BTreeSet<String>,
     findings: Vec<Finding>,
 }
 
@@ -675,6 +711,7 @@ impl<'a> LiveRightsHook<'a> {
     pub const fn new(ctx: &'a LiveRightsContext) -> Self {
         Self {
             ctx,
+            held_packs: BTreeSet::new(),
             findings: Vec::new(),
         }
     }
@@ -690,7 +727,16 @@ impl RightsHook for LiveRightsHook<'_> {
             && matches!(*kind, "source" | "pack")
         {
             let short = id.rsplit('/').next().unwrap_or(id);
-            if !self.ctx.records.contains_key(id) && !self.ctx.records.contains_key(short) {
+            if let Some((key, _)) = self
+                .ctx
+                .records
+                .get_key_value(id)
+                .or_else(|| self.ctx.records.get_key_value(short))
+            {
+                if *kind == "pack" {
+                    self.held_packs.insert(key.clone());
+                }
+            } else {
                 self.findings.push(
                     Finding::new(
                         CheckId::Rights,
@@ -718,12 +764,21 @@ impl RightsHook for LiveRightsHook<'_> {
                 .with_input(b3::hash(path.as_bytes())),
             );
         }
-        let by_id: BTreeMap<&str, &ParsedRightsRecord> = self
-            .ctx
-            .records
-            .values()
-            .map(|r| (r.id.as_str(), r))
-            .collect();
+        let mut by_id = BTreeMap::new();
+        for record in self.ctx.records.values() {
+            if let Some(prior) = by_id.insert(record.id.as_str(), record) {
+                self.findings.push(
+                    Finding::new(
+                        CheckId::Rights,
+                        "invalid-rights-record",
+                        record.subject_id.clone(),
+                        "one subject per RightsRecord id",
+                        format!("id {} also used by {}", record.id, prior.subject_id),
+                    )
+                    .with_input(b3::hash(record.id.as_bytes())),
+                );
+            }
+        }
         fn is_transitively_frozen(
             rec: &ParsedRightsRecord,
             by_id: &BTreeMap<&str, &ParsedRightsRecord>,
@@ -745,18 +800,28 @@ impl RightsHook for LiveRightsHook<'_> {
         }
         fn allows_lineage(
             rec: &ParsedRightsRecord,
-            u: &DeclaredUse,
+            u: Option<&DeclaredUse>,
             by_id: &BTreeMap<&str, &ParsedRightsRecord>,
             seen: &mut BTreeSet<String>,
         ) -> Result<(), String> {
             if !seen.insert(rec.id.clone()) {
-                return Err(format!("FCHEM-DATA-RIGHTS-PURPOSE: cycle in inherits_from at {}", rec.id));
+                return Err(format!(
+                    "FCHEM-DATA-RIGHTS-PURPOSE: cycle in inherits_from at {}",
+                    rec.id
+                ));
             }
-            rec.allows_use(u)?;
-            if !rec.inherits_from.is_empty() && !matches!(rec.basis_kind.as_str(), "facts_only" | "statute") {
+            match u {
+                Some(declared) => rec.allows_use(declared, seen.len() == 1)?,
+                None => rec.allows_retention()?,
+            }
+            if !rec.inherits_from.is_empty()
+                && !matches!(rec.basis_kind.as_str(), "facts_only" | "statute")
+            {
                 for pid in &rec.inherits_from {
                     let Some(parent) = by_id.get(pid.as_str()) else {
-                        return Err(format!("FCHEM-DATA-RIGHTS-PURPOSE: missing parent RightsRecord `{pid}`"));
+                        return Err(format!(
+                            "FCHEM-DATA-RIGHTS-PURPOSE: missing parent RightsRecord `{pid}`"
+                        ));
                     };
                     allows_lineage(parent, u, by_id, seen)?;
                 }
@@ -764,25 +829,39 @@ impl RightsHook for LiveRightsHook<'_> {
             seen.remove(&rec.id);
             Ok(())
         }
+        let mut uses = Vec::new();
         for u in &self.ctx.declared_uses {
-            let rec = self
+            let record = self
                 .ctx
                 .records
-                .get(&u.artefact_id)
-                .or_else(|| self.ctx.records.values().find(|r| r.id == u.artefact_id));
-            let Some(rec) = rec else {
+                .get_key_value(&u.artefact_id)
+                .or_else(|| self.ctx.records.iter().find(|(_, r)| r.id == u.artefact_id));
+            let Some((key, rec)) = record else {
                 self.findings.push(
                     Finding::new(
                         CheckId::Rights,
                         "no-rights-record",
                         u.artefact_id.clone(),
                         "declared use must cite an artefact with a RightsRecord (§33.7)",
-                        format!("no RightsRecord for `{}` (purpose {})", u.artefact_id, u.purpose),
+                        format!(
+                            "no RightsRecord for `{}` (purpose {})",
+                            u.artefact_id, u.purpose
+                        ),
                     )
                     .with_input(b3::hash(u.artefact_id.as_bytes())),
                 );
                 continue;
             };
+            if u.purpose == "Retain" {
+                self.held_packs.remove(key);
+            }
+            uses.push((rec, Some(u)));
+        }
+        for key in std::mem::take(&mut self.held_packs) {
+            uses.push((&self.ctx.records[&key], None));
+        }
+        for (rec, u) in uses {
+            let purpose = u.map_or("Retain", |declared| declared.purpose.as_str());
             if is_transitively_frozen(rec, &by_id, &self.ctx.frozen_sources, &mut BTreeSet::new()) {
                 self.findings.push(
                     Finding::new(
@@ -790,7 +869,7 @@ impl RightsHook for LiveRightsHook<'_> {
                         "frozen-source",
                         rec.subject_id.clone(),
                         "unfrozen source cleared by counsel re-sign (§51.1)",
-                        format!("source frozen under KILL-DATA-90 (purpose {})", u.purpose),
+                        format!("source frozen under KILL-DATA-90 (purpose {purpose})"),
                     )
                     .with_input(b3::hash(rec.id.as_bytes())),
                 );
@@ -802,7 +881,7 @@ impl RightsHook for LiveRightsHook<'_> {
                         CheckId::Rights,
                         "ungranted-purpose",
                         rec.subject_id.clone(),
-                        format!("active grant or unexpired ProvisionalGrant covering {}", u.purpose),
+                        format!("active grant or unexpired ProvisionalGrant covering {purpose}"),
                         why,
                     )
                     .with_input(b3::hash(rec.id.as_bytes())),

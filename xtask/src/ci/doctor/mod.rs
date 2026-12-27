@@ -552,7 +552,7 @@ fn check_journeys_freshness(
     let mut receipts = Vec::new();
     let loaded = check_journey_coverage::find_receipts(&dir, root, &mut receipts);
     let mut latest: BTreeMap<&str, (UtcDate, &str)> = BTreeMap::new();
-    for r in &receipts {
+    for r in receipts.iter().filter(|r| r.recorded_on <= eval_date) {
         for krate in &r.genuinely_exercised {
             let seen = latest.entry(krate).or_insert((r.recorded_on, &r.path));
             if r.recorded_on > seen.0 {

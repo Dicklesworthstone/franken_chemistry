@@ -178,7 +178,8 @@ than the base row's (`inv-sub-06/ceiling-change`), and a base row is never dropp
 `registries/capability-maturity.json` (`fchem.capability-maturity/1`; entries id, level, evidence, owner_crate,
 optional level_name) and its schema document `registries/capability-maturity.schema.json` against FrankenSim's L1-L5
 names verbatim (`docs/MATURITY_LEVELS.md` at the pinned rev): "L3-RANK" and "L4-COUPON" fail as
-`maturity/rank-level`, any other level as `maturity/level`. The notation rule reads only the declared time fields
+`maturity/rank-level`, any other level as `maturity/level`. The level rule also reports either rank string in the
+root `README.md` with its line number (BD-074.05). The notation rule reads only the declared time fields
 (keys or columns named date, due, deadline, month, week) of `registries/*.toml`, `capability-maturity.json`,
 `data/journeys/**` and `docs/delivery/*.md`: an `M<n>` token that states no month or week fails
 (`notation/m-phase-as-time`), as does one beside a month outside its ADR-017 range (`notation/phase-month-mismatch`);
@@ -423,8 +424,8 @@ prove what a binary links at run time (G-SUB-106's dynamic arms, BD-081, BD-168)
 
 A green `check-ratchet` run judges each closed enum's size, never whether a variant is right; its three ceilings
 cite plan sections, not an Appendix J ADR (none states them), and the ceiling-change rule needs git (not run on rch
-workers). A green `check-maturity` run never judges a level earned and never reads prose outside the declared time
-fields.
+workers). A green `check-maturity` run does not judge whether a level was earned. Outside the registry and schema,
+it checks the two forbidden rank terms in the root README and the declared time fields for phase notation.
 
 `cargo xtask ci` running a check proves only that the check ran on this candidate and passed, with its registered
 arms caught and passed in the same run; it says nothing about what the check cannot see, and a local run is not the

@@ -33,6 +33,7 @@ use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use crate::check_chem_claims::model::Registry as ClaimsRegistry;
+use crate::check_chem_claims::receipts::{GATE_INPUTS_PATH, GateInputs};
 use crate::check_chem_claims::wedge_manifest::{WEDGE_1_MANIFEST_PATH, tally_manifest};
 use crate::check_corpus_licenses::corpus::parse_b3;
 use crate::journey::b3;
@@ -191,8 +192,106 @@ pub struct EvidenceRecord {
     pub declared_outcome: String,
 }
 
+/// One M0 input, including the nested BD-036 round trip. A receipt may be
+/// fresh even when the gate it supports fails a separate evidence rule.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GateLeaf {
+    pub disposition: GateDisposition,
+    pub receipt: &'static str,
+    pub reason: String,
+}
+
+const ROUND_TRIP: &str = "G-RUNG-01/round-trip";
+
+struct LeafVerifier<'a> {
+    root: &'a Path,
+    opts: &'a GateCheckOptions,
+    reuse: &'a exec_inputs::ExecInputReusePolicy,
+    declarations: Option<&'a BTreeMap<String, GateInputs>>,
+    single_isa_record: bool,
+}
+
+impl LeafVerifier<'_> {
+    fn verify(
+        &self,
+        key: &str,
+        rec: Option<&EvidenceRecord>,
+        last_run: Option<&str>,
+        findings: &mut Vec<GateFinding>,
+    ) -> GateLeaf {
+        use exec_inputs::GateReceiptVerdict::{Fresh, Stale};
+        let (area, gate) = if key == ROUND_TRIP {
+            ("bundle", "G-RUNG-01")
+        } else {
+            ("evidence", key)
+        };
+        let mut target = self.opts.target_rev.as_deref();
+        let mut invalid = false;
+        let (receipt, mut reason) = match (target, rec, last_run) {
+            (_, None, _) => ("missing", "no gate record".to_owned()),
+            (None, _, _) => ("historical", "no target revision".to_owned()),
+            (Some(want), Some(r), Some(reference)) => {
+                match exec_inputs::verify_gate_receipt(
+                    self.root,
+                    gate,
+                    reference,
+                    &r.commit,
+                    &r.artefact_digest,
+                    want,
+                    self.declarations,
+                    self.reuse,
+                ) {
+                    Ok(Fresh) => {
+                        target = None;
+                        (if want == r.commit { "exact" } else { "carried" }, String::new())
+                    }
+                    Ok(Stale(why)) => ("stale", why),
+                    Err(msg) => {
+                        invalid = true;
+                        findings.push(GateFinding::new(area, "invalid-gate-receipt", gate, &msg));
+                        ("invalid", msg)
+                    }
+                }
+            }
+            // Pre-receipt staging fixtures without a declaration classify the
+            // historical record. The exit report never accepts this basis.
+            (_, _, None) if !self.declarations.is_some_and(|d| d.contains_key(gate)) => {
+                ("record-only", "no execution-input declaration or receipt".to_owned())
+            }
+            (_, _, None) => ("missing", "missing last_run receipt".to_owned()),
+        };
+        let (mut disposition, mut errors) = classify_gate_evidence(
+            key, rec, target, self.opts.branch, self.single_isa_record,
+        );
+        if invalid {
+            disposition = GateDisposition::CriterionNotMet;
+        } else if receipt == "missing" && disposition == GateDisposition::CriterionMet {
+            disposition = GateDisposition::Pending;
+        }
+        if disposition == GateDisposition::CriterionNotMet || reason.is_empty() {
+            if let Some(error) = errors.first() {
+                reason = error.detail.clone();
+            } else if let Some(r) = rec
+                && !invalid
+                && disposition != GateDisposition::CriterionMet
+            {
+                reason = format!(
+                    "{} (planted={}, honest={})",
+                    r.declared_outcome, r.planted_outcome, r.honest_outcome
+                );
+            }
+        }
+        findings.append(&mut errors);
+        GateLeaf { disposition, receipt, reason }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GatesCheckReport {
+    pub target_rev: Option<String>,
+    pub require_exact_commit: bool,
+    pub receipt_store: Option<PathBuf>,
+    pub leaves: BTreeMap<String, GateLeaf>,
     pub total_rows: usize,
     pub phase_counts: BTreeMap<String, usize>,
     pub m0_dispositions: BTreeMap<String, GateDisposition>,
@@ -336,16 +435,41 @@ impl GatesCheckReport {
             Some((g, d)) => (g.to_string(), d.to_string()),
             None => ("null".to_owned(), "null".to_owned()),
         };
+        let leaves = self.leaves.iter().map(|(id, leaf)| {
+            format!(
+                "{}:{{\"disposition\":{},\"receipt\":{},\"reason\":{}}}",
+                jq(id), jq(leaf.disposition.as_str()), jq(leaf.receipt), jq(&leaf.reason)
+            )
+        }).collect::<Vec<_>>().join(",");
+        let inputs = self.input_digests.iter().map(|(name, value)| {
+            format!("{}:{}", jq(name), jq(value))
+        }).collect::<Vec<_>>().join(",");
+        let rev = self.target_rev.as_deref().map_or_else(|| "null".into(), jq);
+        let store = self.receipt_store.as_ref()
+            .map_or_else(|| "null".into(), |path| jq(&path.to_string_lossy()));
         format!(
-            "{{\"bead\":\"BD-063\",\"verdict\":{},\"total_rows\":{},\"m0_met\":{},\"m0_pending\":{},\"m0_not_met\":{},\"g_rung_01\":{},\"wedge_1_green\":{wg},\"wedge_1_denominator\":{wd},\"branch\":{},\"strict_m0\":{},\"findings\":[{}]}}",
+            concat!(
+                "{{\"bead\":\"BD-063\",\"verdict\":{},\"total_rows\":{},\"m0_met\":{},",
+                "\"m0_pending\":{},\"m0_not_met\":{},\"g_rung_01\":{},\"wedge_1_green\":{},",
+                "\"wedge_1_denominator\":{},\"branch\":{},\"strict_m0\":{},\"target_rev\":{},",
+                "\"require_exact_commit\":{},\"receipt_store\":{},\"input_digests\":{{{}}},",
+                "\"leaves\":{{{}}},\"findings\":[{}]}}"
+            ),
             jq(if self.is_ok() { "PASS" } else { "FAIL" }),
             self.total_rows,
             self.m0_met,
             self.m0_pending,
             self.m0_not_met,
             jq(self.g_rung_01.as_str()),
+            wg,
+            wd,
             jq(self.branch.as_str()),
             self.strict_m0,
+            rev,
+            self.require_exact_commit,
+            store,
+            inputs,
+            leaves,
             items.join(",")
         )
     }
@@ -554,6 +678,10 @@ pub fn classify_gate_evidence(
         }
         return (GateDisposition::Pending, findings);
     }
+    // A failed control or explicit miss cannot be hidden by a stale commit or a pending arm.
+    if matches!(r.declared_outcome.as_str(), "FAIL" | "CriterionNotMet") || r.honest_outcome == "FAIL" {
+        return (GateDisposition::CriterionNotMet, findings);
+    }
     // Stale commit check (§49.3 rule 2; §50.0): another revision leaves the gate Pending.
     if let Some(want) = target_rev
         && r.commit != want
@@ -723,6 +851,16 @@ pub fn evaluate_workspace_with_reuse(
     }
     let mut findings = Vec::new();
     let mut input_digests = BTreeMap::new();
+    for (name, path) in [
+        ("gate_inputs", GATE_INPUTS_PATH),
+        ("cargo_lock", "Cargo.lock"),
+        ("single_isa", SINGLE_ISA_RECORD),
+    ] {
+        let file = root.join(path);
+        if file.try_exists().map_err(|e| format!("stat {path}: {e}"))? {
+            input_digests.insert(name.to_owned(), b3::digest(read_regular_file(&file)?.as_bytes()));
+        }
+    }
 
     // 1. Read g_vv_staging.toml (reject symlink).
     let staging_raw = read_regular_file(&root.join(STAGING_PATH))?;
@@ -936,6 +1074,13 @@ pub fn evaluate_workspace_with_reuse(
                                 ));
                             }
                         }
+                        if jstr(rec_obj, "planted_outcome") == Some("PASS")
+                            || jstr(rec_obj, "honest_outcome") == Some("FAIL")
+                        {
+                            findings.push(GateFinding::new(
+                                "bundle", "g-rung-01-failed-arm", gid, "G-RUNG-01 reports a failed control",
+                            ));
+                        }
                         match rec_obj.get("round_trip") {
                             None | Some(JsonValue::Null) => {}
                             Some(JsonValue::Object(rt_obj)) => {
@@ -1021,49 +1166,24 @@ pub fn evaluate_workspace_with_reuse(
             findings.append(&mut ef);
         }
     }
+    let verifier = LeafVerifier {
+        root, opts, reuse, declarations: gate_decls.as_ref(), single_isa_record: has_single_isa,
+    };
+    let mut leaves = BTreeMap::new();
     let mut m0_dispositions = BTreeMap::new();
     let (mut m0_met, mut m0_pending, mut m0_not_met) = (0usize, 0usize, 0usize);
     for row in &rows {
         if row.live_phase != "M0" {
             continue;
         }
-        let rec = evidence_map.get(&row.id);
-        let mut eff_target = opts.target_rev.as_deref();
-        let mut receipt_invalid = false;
-        if let (Some(want), Some(r), Some(lr)) = (
-            opts.target_rev.as_deref(),
-            rec,
-            last_runs.get(&row.id),
-        ) {
-            match exec_inputs::verify_gate_receipt(
-                root,
-                &row.id,
-                lr,
-                &r.commit,
-                &r.artefact_digest,
-                want,
-                gate_decls.as_ref(),
-                reuse,
-            ) {
-                Ok(exec_inputs::GateReceiptVerdict::Fresh) => eff_target = None,
-                Ok(exec_inputs::GateReceiptVerdict::Stale) => {}
-                Err(msg) => {
-                    receipt_invalid = true;
-                    findings.push(GateFinding::new("evidence", "invalid-gate-receipt", &row.id, msg));
-                }
-            }
-        }
-        let (mut disp, mut ef) = classify_gate_evidence(
+        let leaf = verifier.verify(
             &row.id,
-            rec,
-            eff_target,
-            opts.branch,
-            has_single_isa,
+            evidence_map.get(&row.id),
+            last_runs.get(&row.id).map(String::as_str),
+            &mut findings,
         );
-        if receipt_invalid {
-            disp = GateDisposition::CriterionNotMet;
-        }
-        findings.append(&mut ef);
+        let disp = leaf.disposition;
+        leaves.insert(row.id.clone(), leaf);
         match disp {
             GateDisposition::CriterionMet => m0_met += 1,
             GateDisposition::Pending => {
@@ -1092,60 +1212,28 @@ pub fn evaluate_workspace_with_reuse(
         m0_dispositions.insert(row.id.clone(), disp);
     }
 
-    let mut rt_target = opts.target_rev.as_deref();
-    let mut rt_receipt_invalid = false;
-    if let (Some(want), Some(r), Some(lr)) = (
-        opts.target_rev.as_deref(),
-        round_trip_rec.as_ref(),
-        round_trip_last_run.as_deref(),
-    ) {
-        match exec_inputs::verify_gate_receipt(
-            root,
-            "G-RUNG-01",
-            lr,
-            &r.commit,
-            &r.artefact_digest,
-            want,
-            gate_decls.as_ref(),
-            reuse,
-        ) {
-            Ok(exec_inputs::GateReceiptVerdict::Fresh) => rt_target = None,
-            Ok(exec_inputs::GateReceiptVerdict::Stale) => {}
-            Err(msg) => {
-                rt_receipt_invalid = true;
-                findings.push(GateFinding::new("bundle", "invalid-gate-receipt", "G-RUNG-01", msg));
-            }
-        }
-    }
-    let (mut rt_disp, mut rt_f) = classify_gate_evidence(
-        "G-RUNG-01/round-trip",
-        round_trip_rec.as_ref(),
-        rt_target,
-        opts.branch,
-        has_single_isa,
+    let round_trip = verifier.verify(
+        ROUND_TRIP, round_trip_rec.as_ref(), round_trip_last_run.as_deref(), &mut findings,
     );
-    if rt_receipt_invalid {
-        rt_disp = GateDisposition::CriterionNotMet;
-    }
-    findings.append(&mut rt_f);
-    let derived_g_rung_01 = evaluate_g_rung_01(&m0_dispositions, rt_disp);
-    // Never silently promote an explicitly declared failing G-RUNG-01 bundle to CriterionMet.
-    let g_rung_01 = if matches!(
-        g_rung_01_declared.as_deref(),
-        Some("FAIL" | "CriterionNotMet")
-    ) {
+    let derived_g_rung_01 = evaluate_g_rung_01(&m0_dispositions, round_trip.disposition);
+    leaves.insert(ROUND_TRIP.to_owned(), round_trip);
+    // A malformed component list, malformed outer record, or explicit failure
+    // prevents a pass even when all six individually verified receipts match.
+    let g_rung_01 = if matches!(g_rung_01_declared.as_deref(), Some("FAIL" | "CriterionNotMet"))
+        || findings.iter().any(|f| f.area == "bundle")
+    {
         GateDisposition::CriterionNotMet
     } else {
         derived_g_rung_01
     };
     if matches!(g_rung_01_declared.as_deref(), Some("PASS" | "CriterionMet"))
-        && derived_g_rung_01 != GateDisposition::CriterionMet
+        && g_rung_01 != GateDisposition::CriterionMet
     {
         findings.push(GateFinding::new(
             "bundle",
             "g-rung-01-false-pass",
             "G-RUNG-01",
-            format!("G-RUNG-01 claims PASS while derived bundle disposition is {} (§13.5)", derived_g_rung_01.as_str()),
+            format!("G-RUNG-01 claims PASS while derived bundle disposition is {} (§13.5)", g_rung_01.as_str()),
         ));
     }
     if opts.strict_m0 && g_rung_01 != GateDisposition::CriterionMet {
@@ -1201,6 +1289,10 @@ pub fn evaluate_workspace_with_reuse(
     }
 
     Ok(GatesCheckReport {
+        target_rev: opts.target_rev.clone(),
+        require_exact_commit: reuse.require_exact_commit,
+        receipt_store: reuse.receipt_store.clone(),
+        leaves,
         total_rows: rows.len(),
         phase_counts,
         m0_dispositions,

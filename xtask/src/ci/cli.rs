@@ -36,6 +36,7 @@ Options:
   --phase M0..M6         the phase journeys run at (default M0)
   --only NAME[,NAME]     run only these checks: a partial run, never a CI verdict
   --list                 print the lane's registered checks and exit (a dry run)
+  --json                 with --list, include every test direction, package, digest and registry identity
   --xtask PATH           the xtask binary checks run as (default: this binary)
   --cargo PATH           the cargo that runs batteries and arm suites (default: cargo, the rch shim)
   --sbh PATH             the sbh of the heavy-lane disk preflight (default: sbh)
@@ -45,6 +46,45 @@ Options:
   --cache-dir PATH       explicit cache directory for stratified metadata and rustdoc caches
   -h, --help             show this message
 ";
+
+/// A dry run for independent coverage checks. Use the same identifiers as
+/// the log writer. Registry identity is separate from candidate identity.
+fn listing_json(lane: Lane) -> String {
+    use super::log::{arm_digest, arm_stages};
+    use super::run::{invocation_label, kind_label};
+    use crate::json::format_json_string as jstr;
+
+    let mut checks = Vec::new();
+    for entry in registry::lane_entries(registry::REGISTRY, lane) {
+        let mut arms = Vec::new();
+        for &arm in entry.arms {
+            let id = arm_digest(arm);
+            for stage in arm_stages(entry.name, arm) {
+                arms.push(format!(
+                    r#"{{"stage":{},"package":{},"arm":{}}}"#,
+                    jstr(&stage),
+                    jstr(arm.package),
+                    jstr(&id)
+                ));
+            }
+        }
+        checks.push(format!(
+            r#"{{"name":{},"owner":{},"ids":{},"kind":{},"invocation":{},"arms":[{}]}}"#,
+            jstr(entry.name),
+            jstr(entry.bead),
+            jstr(entry.ids),
+            jstr(kind_label(&entry.kind)),
+            jstr(&invocation_label(entry.kind, Path::new("<out-root>"))),
+            arms.join(",")
+        ));
+    }
+    format!(
+        r#"{{"schema":"fchem.ci-inventory.v1","lane":{},"registry_b3":{},"checks":[{}]}}"#,
+        jstr(lane.as_str()),
+        jstr(&b3::digest(include_bytes!("registry.rs"))),
+        checks.join(",")
+    )
+}
 
 fn listing(lane: Lane) -> String {
     let mut out = format!("lane {lane}: registered checks (a dry run; nothing is executed)\n");
@@ -191,6 +231,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         (PathBuf::from("cargo"), PathBuf::from("sbh"), None, false);
     let mut phase = "M0".to_owned();
     let mut emit_log = false;
+    let mut json = false;
     let mut strict_infra = false;
     let mut cache_policy = LaneCachePolicy::from_env();
     let mut i = 0usize;
@@ -199,6 +240,10 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             "-h" | "--help" => {
                 let _ = write!(out, "{USE}");
                 return Ok(0);
+            }
+            "--json" => {
+                json = true;
+                i += 1;
             }
             "--list" => {
                 list = true;
@@ -273,6 +318,15 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             "--sbh" => sbh = PathBuf::from(next_arg(args, &mut i, "--sbh")?),
             f => return Err(format!("unknown option `{f}` for `ci`\n\n{USE}")),
         }
+    }
+    if json {
+        if !list || only.is_some() || emit_log {
+            return Err(
+                "ci --json requires --list and cannot select --only or --emit-log".to_owned(),
+            );
+        }
+        writeln!(out, "{}", listing_json(lane)).map_err(|e| e.to_string())?;
+        return Ok(0);
     }
     if list {
         let _ = write!(out, "{}", listing(lane));

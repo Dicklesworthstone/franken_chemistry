@@ -17,6 +17,68 @@ use xtask::ci::registry::{
 };
 
 #[test]
+fn json_listing_names_each_registered_arm_and_direction_without_running_ci() {
+    use std::collections::BTreeMap;
+    use xtask::ci::cli::run_cli;
+    use xtask::journey::b3::digest;
+    use xtask::json::parse_json_strict;
+
+    for lane in [Lane::Merge, Lane::Nightly, Lane::Weekly] {
+        let args = ["--list", "--json", "--lane", lane.as_str()].map(str::to_owned);
+        let mut out = Vec::new();
+        assert_eq!(run_cli(&args, &mut out, &mut Vec::new()).unwrap(), 0);
+        let text = String::from_utf8(out).unwrap();
+        let doc = parse_json_strict(&text).unwrap();
+        let map = doc.as_object().unwrap();
+        assert_eq!(map["schema"].as_str(), Some("fchem.ci-inventory.v1"));
+        assert_eq!(map["lane"].as_str(), Some(lane.as_str()));
+        let hash = digest(include_bytes!("../src/ci/registry.rs"));
+        assert_eq!(map["registry_b3"].as_str(), Some(hash.as_str()));
+        let entries = registry::lane_entries(REGISTRY, lane);
+        let checks = map["checks"].as_array().unwrap();
+        assert_eq!(checks.len(), entries.len());
+        for (row, entry) in checks.iter().zip(entries) {
+            let row = row.as_object().unwrap();
+            assert_eq!(row["name"].as_str(), Some(entry.name));
+            assert_eq!(row["owner"].as_str(), Some(entry.bead));
+            assert_eq!(row["ids"].as_str(), Some(entry.ids));
+            assert!(!row["invocation"].as_str().unwrap().is_empty());
+            let mut wanted = BTreeMap::new();
+            for arm in entry.arms {
+                let id = format!("{}/{}/{}", arm.package, arm.target, arm.test);
+                for dir in match arm.dirs {
+                    Dirs::Planted => &["planted"][..],
+                    Dirs::Honest => &["honest"][..],
+                    Dirs::Both => &["planted", "honest"][..],
+                } {
+                    let stage = format!("ci/{}/{}::{}/{dir}", entry.name, arm.target, arm.test);
+                    assert!(
+                        wanted
+                            .insert(stage, (arm.package, digest(id.as_bytes())))
+                            .is_none()
+                    );
+                }
+            }
+            for arm in row["arms"].as_array().unwrap() {
+                let arm = arm.as_object().unwrap();
+                let (pkg, id) = wanted.remove(arm["stage"].as_str().unwrap()).unwrap();
+                assert_eq!(arm["package"].as_str(), Some(pkg));
+                assert_eq!(arm["arm"].as_str(), Some(id.as_str()));
+            }
+            assert!(wanted.is_empty());
+        }
+    }
+    for args in [
+        vec!["--json"],
+        vec!["--list", "--json", "--only", "check-gates"],
+        vec!["--json", "--list", "--emit-log"],
+    ] {
+        let words = args.into_iter().map(str::to_owned).collect::<Vec<_>>();
+        assert!(run_cli(&words, &mut Vec::new(), &mut Vec::new()).is_err());
+    }
+}
+
+#[test]
 fn the_registry_passes_its_self_check_and_every_arm_is_a_live_test() {
     assert_eq!(self_check(REGISTRY, EXPECTED), Vec::<String>::new());
     assert_eq!(

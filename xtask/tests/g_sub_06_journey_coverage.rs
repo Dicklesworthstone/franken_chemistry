@@ -121,6 +121,63 @@ fn g_sub_06_honest_exercised_and_13d_and_exempt_pass() {
 }
 
 #[test]
+fn coverage_does_not_borrow_exercise_from_tomorrow() {
+    let older = parse_receipt(
+        "older.json",
+        r#"{
+            "crates_exercised": ["foam"],
+            "stages": [{
+                "produced": [{"key":"mass"}],
+                "consumed": [{"crate":"foam","into":"quantity","operation":"weigh","target":"mass"}]
+            }]
+        }"#,
+        d("2026-12-01"),
+    )
+    .unwrap();
+    let mut tomorrow = older.clone();
+    tomorrow.recorded_on = d("2026-12-16");
+    tomorrow.crates_linked.insert("later-link".into());
+    let mut input = JourneyCoverageInput {
+        eval_date: d("2026-12-14"),
+        crates: vec![CrateCoverageInput {
+            name: "foam".into(),
+            exempt_14d_freeze: false,
+            created_on: d("2026-11-01"),
+            base_pub_items: BTreeSet::new(),
+            candidate_pub_items: BTreeSet::from(["fn new_item".into()]),
+            positive_loc_non_test_change: true,
+            has_recorded_debt_fix: false,
+        }],
+        receipts: vec![tomorrow, older],
+    };
+    let before = evaluate(&input);
+    assert!(before.is_ok());
+    assert_eq!(before.approaching_freeze[0].days_remaining, 1);
+
+    input.eval_date = d("2026-12-15");
+    let stale = evaluate(&input);
+    assert!(!stale.is_ok());
+    assert_eq!(stale.records[0].absent_days, 14);
+    assert!(stale.frozen_crates.contains("foam"));
+    assert!(stale.linked_only_crates.is_empty());
+
+    input.receipts.truncate(1);
+    let future_only = evaluate(&input);
+    assert!(future_only.exercised_crates.is_empty());
+    assert!(future_only.frozen_crates.contains("foam"));
+
+    input.eval_date = d("2026-12-16");
+    let fresh = evaluate(&input);
+    assert!(fresh.is_ok());
+    assert_eq!(fresh.records[0].absent_days, 0);
+    assert!(fresh.exercised_crates.contains("foam"));
+    assert!(fresh.linked_only_crates.contains("later-link"));
+
+    input.eval_date = d("2026-10-31");
+    assert_eq!(evaluate(&input).records[0].absent_days, 0);
+}
+
+#[test]
 fn g_sub_06_planted_14d_linked_only_and_noop_freeze_fail_with_rule7() {
     let base_api =
         extract_pub_items_from_sources(&[("lib.rs".into(), "pub fn old_fn() {}\n".into())]);
@@ -729,7 +786,7 @@ fn bd_027_36_fresh_ledger_receipts_unfreeze_all_exercised_m0_crates() {
         }
     }
     assert!(
-        receipts.iter().any(|r| r.recorded_on >= d("2026-12-19")),
+        receipts.iter().any(|r| r.recorded_on == d("2026-12-19")),
         "expected fresh 2026-12-19 receipts in ledger/journeys/"
     );
 
@@ -769,6 +826,7 @@ fn bd_027_36_fresh_ledger_receipts_unfreeze_all_exercised_m0_crates() {
         "expected 0 frozen crates with fresh 2026-12-19 receipts, got {:?}",
         v.frozen_crates
     );
+    assert!(v.records.iter().all(|r| r.absent_days == 0));
     for unfrozen in [
         "fchem-elements",
         "fchem-formulation",

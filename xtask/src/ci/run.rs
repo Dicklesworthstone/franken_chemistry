@@ -321,7 +321,26 @@ fn spec_of(
     }
 }
 
-fn kind_label(kind: &Kind) -> &'static str {
+pub(super) fn invocation_label(kind: Kind, out_root: &std::path::Path) -> String {
+    match kind {
+        Kind::Xtask(args) => format!("xtask {}", args.join(" ")),
+        Kind::Battery { package, tests } => {
+            format!("cargo test -p {package} --test {}", tests.join(" --test "))
+        }
+        Kind::Bridge {
+            manifest, module, ..
+        } => format!("cargo test --manifest-path {manifest} --lib {module}::"),
+        Kind::Missing { owner } => format!("missing (owner {owner})"),
+        Kind::NoGithubActions => "in-process".to_owned(),
+        Kind::WebGates => format!(
+            "python3 -IB planning/tools/check_web_gates.py --emit-log --site {}",
+            out_root.join("web/out").display()
+        ),
+        Kind::Journeys => "xtask journey run (every EveryMerge journey)".to_owned(),
+    }
+}
+
+pub(super) fn kind_label(kind: &Kind) -> &'static str {
     match kind {
         Kind::Xtask(_) => "xtask",
         Kind::Battery { .. } => "battery",
@@ -915,22 +934,7 @@ fn render_lines(report: &mut LaneReport, cfg: &LaneConfig, child_lines: Vec<Stri
     }
     for j in &report.judged {
         let e = &j.entry;
-        let invocation = match e.kind {
-            Kind::Xtask(args) => format!("xtask {}", args.join(" ")),
-            Kind::Battery { package, tests } => {
-                format!("cargo test -p {package} --test {}", tests.join(" --test "))
-            }
-            Kind::Bridge {
-                manifest, module, ..
-            } => format!("cargo test --manifest-path {manifest} --lib {module}::"),
-            Kind::Missing { owner } => format!("missing (owner {owner})"),
-            Kind::NoGithubActions => "in-process".to_owned(),
-            Kind::WebGates => format!(
-                "python3 -IB planning/tools/check_web_gates.py --emit-log --site {}",
-                cfg.out_root.join("web/out").display()
-            ),
-            Kind::Journeys => "xtask journey run (every EveryMerge journey)".to_owned(),
-        };
+        let invocation = invocation_label(e.kind, &cfg.out_root);
         push(
             &mut lines,
             &mut errors,

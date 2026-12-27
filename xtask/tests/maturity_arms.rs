@@ -111,7 +111,75 @@ fn level_arm_rank_strings_fail_l1_to_l5_pass() {
             None => assert_eq!(code, 0, "L1–L5 verbatim must pass\n{text}"),
         }
     }
+    readme_maturity_words();
     keep("bd024_04_level_arm.jsonl", &lines);
+}
+
+fn readme_maturity_words() {
+    use xtask::check_maturity::level::{REGISTRY_PATH, SCHEMA_DOC_PATH};
+
+    let repo = repo_root();
+    let registry = repo.join(REGISTRY_PATH);
+    let schema = repo.join(SCHEMA_DOC_PATH);
+    let readme = std::fs::read_to_string(repo.join("README.md")).expect("read the real README");
+    let mut lines = Vec::new();
+    for (tag, word) in [
+        ("readme-l3", "L3-RANK"),
+        ("readme-l4", "L4-COUPON"),
+        ("readme", ""),
+    ] {
+        let started = Instant::now();
+        let root = lint_support::scratch(tag);
+        let copy = if word.is_empty() {
+            readme.clone()
+        } else {
+            format!("{readme}\nThe film reached {word}.\n")
+        };
+        std::fs::write(root.join("README.md"), &copy).expect("scratch README");
+        let (code, findings, log, text) = run(
+            &[
+                "--root",
+                root.to_str().expect("utf-8"),
+                "--rules",
+                "level",
+                "--registry",
+                registry.to_str().expect("utf-8"),
+                "--schema-doc",
+                schema.to_str().expect("utf-8"),
+            ],
+            tag,
+        );
+        let hash = digest(copy.as_bytes());
+        let result = log
+            .iter()
+            .find(|s| s.contains("\"stage\":\"delivery/readme\""))
+            .expect("README result");
+        assert!(
+            result.contains(&hash) && result.contains("\"crate\":null"),
+            "{result}"
+        );
+        let (case, want) = if word.is_empty() {
+            ("honest", 0)
+        } else {
+            ("planted", 1)
+        };
+        let stage = format!("delivery/readme/maturity-word/{case}");
+        assert_eq!(code, want, "{stage} README.md {hash}\n{text}");
+        if want == 1 {
+            assert_eq!(findings.len(), 1, "{findings:?}");
+            assert!(findings[0].starts_with("[maturity/rank-level] README.md:"));
+            assert!(findings[0].contains(word));
+        }
+        lines.push(result.clone());
+        lines.push(
+            RunLine::delivery("BD-074.05", stage, started)
+                .input("README.md", hash)
+                .extra("exit_code", code.to_string())
+                .render()
+                .expect("valid §56.0 line"),
+        );
+    }
+    keep("bd074_05_readme.jsonl", &lines);
 }
 
 #[test]

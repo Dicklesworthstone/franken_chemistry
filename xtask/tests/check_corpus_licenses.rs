@@ -1586,6 +1586,19 @@ fn a_seal_receipt_is_accepted_only_green_and_bound_to_the_same_corpus() {
     let receipt = ci::receipt_text(&r);
     assert!(receipt.contains("not_live\t9,10,ci-record"), "{receipt}");
     assert_eq!(ci::verify_receipt(&receipt, &c.digest), Ok(()));
+    for bad in [
+        receipt.replace("findings\t0", "findings\t9"),
+        receipt.replace("findings\t0", "findings\tfalse"),
+        receipt.replace("findings\t0\n", ""),
+        receipt.replace("verdict\tPASS", "verdict\tFAIL\nverdict\tPASS"),
+        receipt.replace("corpus\t", "corpus\tinvalid\ncorpus\t"),
+        receipt.replace("not_live\t9,10,ci-record\n", ""),
+        receipt.replace("not_live\t9,10,ci-record", "not_live\t"),
+        format!("{receipt}unknown\tvalue\n"),
+        format!("{receipt}garbage\n"),
+    ] {
+        assert!(ci::verify_receipt(&bad, &c.digest).is_err(), "{bad:?}");
+    }
     let mut w = honest_world();
     w.add_pack(&spec("fchem-tg-new", "T-OPEN", CC_BY, POLYMETRIX_CITATION));
     let moved = corpus_of(&w);

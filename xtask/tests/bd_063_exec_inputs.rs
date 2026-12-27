@@ -251,36 +251,31 @@ fn an_export_refuses_a_receipt_from_outside_its_history() {
 
     let ws = unique_tmp_dir("export");
     let history = unique_tmp_dir("export_history").join("git");
-    let git = |args: &[&str]| {
-        let out = Command::new("git")
-            .args(["-c", "user.name=t", "-c", "user.email=t@example.invalid"])
-            .args([
-                "-c",
-                "init.defaultBranch=main",
-                "-c",
-                "core.hooksPath=/dev/null",
-            ])
-            .args(args)
-            .current_dir(&ws)
-            .env("GIT_DIR", &history)
-            .env("GIT_WORK_TREE", &ws)
-            .output()
-            .expect("run git");
-        assert!(
-            out.status.success(),
-            "{args:?}: {}",
-            String::from_utf8_lossy(&out.stderr)
+    // Only revision objects are needed. No checkout, index, author config,
+    // hooks, or commits to a branch (including in the test harness).
+    fs::create_dir_all(history.join("objects")).unwrap();
+    fs::create_dir_all(history.join("refs")).unwrap();
+    write_f(&history, "HEAD", "ref: refs/heads/export\n");
+    let revision = |name: &str, parent: &str| {
+        let who = "export <t@example.invalid> 1000000000 +0000";
+        let text = format!(
+            "tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904\n{parent}author {who}\ncommitter {who}\n\n{name}\n"
         );
-        String::from_utf8(out.stdout)
-            .expect("UTF-8")
-            .trim()
-            .to_owned()
+        write_f(&history, name, &text);
+        let out = Command::new("git")
+            .args(["hash-object", "-w", "-t", "commit", name])
+            .current_dir(&history)
+            .env("GIT_DIR", &history)
+            .env_remove("GIT_WORK_TREE")
+            .env_remove("GIT_OBJECT_DIRECTORY")
+            .output()
+            .expect("hash history fixture");
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        String::from_utf8(out.stdout).unwrap().trim().to_owned()
     };
-    git(&["init", "-q"]);
-    git(&["commit", "-q", "--allow-empty", "-m", "recorded here"]);
-    let ancestor = git(&["rev-parse", "HEAD"]);
-    git(&["commit", "-q", "--allow-empty", "-m", "the candidate"]);
-    let unrelated = git(&["commit-tree", "HEAD^{tree}", "-m", "another line of work"]);
+    let ancestor = revision("ancestor", "");
+    let candidate = revision("candidate", &format!("parent {ancestor}\n"));
+    let unrelated = revision("unrelated", "");
 
     let (_, receipt) = workspace_with_receipt(&ws, &ancestor);
     for (name, revision) in [("ancestor", &ancestor), ("unrelated", &unrelated)] {
@@ -295,7 +290,7 @@ fn an_export_refuses_a_receipt_from_outside_its_history() {
     let child = Command::new(std::env::current_exe().expect("test binary"))
         .args(["--exact", TEST, "--format", "pretty"])
         .env(WS, &ws)
-        .env(TARGET, git(&["rev-parse", "HEAD"]))
+        .env(TARGET, &candidate)
         .env("GIT_DIR", &history)
         .env("GIT_WORK_TREE", &ws)
         .output()
@@ -761,4 +756,72 @@ fn fw75_11_exact_commit_gate_receipt_checks_body_digests_artefact_hash_and_row_s
     let rep_reuse_old = evaluate_workspace_with_reuse(&ws, &opts, &reuse_pol).expect("reuse old");
     assert!(rep_reuse_old.is_ok(), "{}", rep_reuse_old.render_text());
     assert_eq!(rep_reuse_old.m0_met, 29);
+
+    // FW-75.09: the exit report needs receipt status separately from the final disposition.
+    let cg = "G-VV-CG0-04";
+    let trip = "G-RUNG-01/round-trip";
+    let pending = &rep_exact_old.leaves[cg];
+    assert_eq!(pending.disposition, GateDisposition::Pending);
+    assert_eq!(pending.receipt, "stale");
+    assert!(pending.reason.contains("exact commit"));
+    assert_eq!(rep_exact_old.g_rung_01, GateDisposition::Pending);
+    assert_eq!(rep_reuse_old.leaves[cg].receipt, "carried");
+    assert_eq!(rep_reuse_old.leaves[trip].receipt, "exact");
+    assert_eq!(rep_reuse_old.leaves.len(), 30);
+    let rendered = rep_reuse_old.render_json();
+    let doc = xtask::json::parse_json_strict(&rendered).unwrap();
+    let obj = doc.as_object().unwrap();
+    assert_eq!(obj["target_rev"].as_str(), Some(rev.as_str()));
+    assert_eq!(obj["receipt_store"].as_str(), store.to_str());
+    let leaves = obj["leaves"].as_object().unwrap();
+    assert_eq!(leaves[cg].as_object().unwrap()["receipt"].as_str(), Some("carried"));
+    assert_eq!(leaves[trip].as_object().unwrap()["disposition"].as_str(), Some("CriterionMet"));
+    assert_eq!(rep3.leaves[cg].receipt, "invalid");
+    assert_eq!(rep4.leaves[trip].receipt, "invalid");
+
+    // Change this leaf alone. The nested round trip's bytes and date stay fixed.
+    let mut wrong = make_rc(cg, cg, &old_rev);
+    wrong.digests.insert("dependency".into(), format!("b3:{}", "e".repeat(64)));
+    let (wrong_dig, wrong_lr) = put_store(&wrong);
+    write_claims(&old_rev, &wrong_dig, &wrong_lr, &ok_rt_dig, &ok_rt_lr);
+    let stale = evaluate_workspace_with_reuse(&ws, &opts, &reuse_pol).unwrap();
+    assert_eq!(stale.leaves[cg].receipt, "stale");
+    assert!(stale.leaves[cg].reason.contains("dependency"));
+    assert_eq!(stale.leaves[trip], rep_reuse_old.leaves[trip]);
+    assert_eq!(stale.g_rung_01, GateDisposition::Pending);
+    for (planted, honest) in [("PASS", "PASS"), ("FAIL", "FAIL")] {
+        let mut failed = make_rc(cg, cg, &old_rev);
+        failed.planted = planted.into();
+        failed.honest = honest.into();
+        let (dig, lr) = put_store(&failed);
+        write_claims(&old_rev, &dig, &lr, &ok_rt_dig, &ok_rt_lr);
+        let report = evaluate_workspace_with_reuse(&ws, &opts, &reuse_pol).unwrap();
+        assert_eq!(report.leaves[cg].receipt, "invalid");
+        assert_eq!(report.g_rung_01, GateDisposition::CriterionNotMet);
+    }
+
+    write_claims(&rev, &ok_cg04_dig, &ok_cg04_lr, &ok_rt_dig, &ok_rt_lr);
+    let complete = fs::read_to_string(ws.join(CLAIMS_PATH)).unwrap();
+    for key in [cg, trip] {
+        let lr = if key == cg { &ok_cg04_lr } else { &ok_rt_lr };
+        let missing = complete.replace(&format!(",\"last_run\":\"{lr}\""), "");
+        assert_ne!(complete, missing);
+        write_f(&ws, CLAIMS_PATH, &missing);
+        let result = evaluate_workspace_with_reuse(&ws, &opts, &exact_pol).unwrap();
+        assert_eq!(result.leaves[key].receipt, "missing");
+        assert_eq!(result.g_rung_01, GateDisposition::Pending);
+    }
+    for (from, to) in [
+        ("\"components\":[", "\"components\":[\"G-VV-CG0-04\","),
+        ("\"components\":[", "\"components\":[\"G-VV-CG3-04\","),
+        ("\"round_trip\":", "\"honest_outcome\":\"FAIL\",\"round_trip\":"),
+        ("\"outcome\":\"PASS\",\"components\"", "\"outcome\":\"FAIL\",\"components\""),
+    ] {
+        let malformed = complete.replace(from, to);
+        assert_ne!(complete, malformed);
+        write_f(&ws, CLAIMS_PATH, &malformed);
+        let result = evaluate_workspace_with_reuse(&ws, &opts, &reuse_pol).unwrap();
+        assert_eq!(result.leaves[trip].receipt, "exact");
+        assert_eq!(result.g_rung_01, GateDisposition::CriterionNotMet);
+    }
 }

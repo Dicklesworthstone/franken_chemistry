@@ -7,7 +7,8 @@ use std::collections::BTreeMap;
 use std::time::Instant;
 
 use xtask::check_corpus_licenses::check09_10_hooks::{
-    DeclaredUse, EvidenceSample, LiveRightsContext, ParsedRightsRecord, PublishedArtefact,
+    DeclaredUse, EvidenceSample, LiveRightsContext, ParsedProvisional, ParsedRightsRecord,
+    PublishedArtefact,
 };
 use xtask::check_corpus_licenses::corpus::{Corpus, TrackedSource, load};
 use xtask::check_corpus_licenses::{CheckId, Config, Kill, SlotStatus, evaluate_live};
@@ -321,4 +322,160 @@ fn pass1_hardening_duplicate_subject_transitive_freeze_and_lineage() {
     let rep2 = evaluate_live(&base_corpus, &Config::standard(), &ctx);
     assert!(!rep2.passed(CheckId::Rights));
     assert!(rep2.of(CheckId::Rights).any(|f| f.rule == "frozen-source" && f.subject == "gc" && f.kill() == Some(Kill::Data90)));
+}
+
+#[test]
+fn malformed_limits_cannot_become_a_continuing_grant() {
+    let valid = minimal_record_toml(
+        "pack",
+        "licence",
+        "[[grant]]\npurpose = \"Retain\"\nallowed = true\nscope = \"AnyUse\"\n\
+         conjoined_scopes = []\nconditions = [\"attribution\"]\n",
+    );
+    assert!(ParsedRightsRecord::parse_toml(&valid).is_ok());
+    for (key, wrong) in [
+        ("expiry = \"\"", "expiry = 20260501"),
+        ("inherits_from = []", "inherits_from = \"parent\""),
+        ("inherits_from = []", "inherits_from = [\"invalid\"]"),
+        (
+            "conjoined_scopes = []",
+            "conjoined_scopes = \"InternalOnly\"",
+        ),
+        ("conditions = [\"attribution\"]", "conditions = [false]"),
+        (
+            "conditions = [\"attribution\"]",
+            "conditions = [\"expires:2025-04-01\"]",
+        ),
+    ] {
+        let changed = valid.replace(key, wrong);
+        assert!(ParsedRightsRecord::parse_toml(&changed).is_err(), "{wrong}");
+    }
+}
+
+#[test]
+fn frozen_populated_pack_blocks_without_declared_use_while_locator_only_source_passes() {
+    let ws = root();
+    let corpus = load(&ws, &TrackedSource::Listing(String::new()), false).unwrap();
+    let mut rights = LiveRightsContext::from_workspace(&ws).unwrap();
+    let pack = "fchem-pcm-ma11101896";
+    assert!(rights.declared_uses.is_empty());
+    assert!(corpus.packs.iter().any(|p| p.dir_name() == pack));
+    assert!(corpus.packs.iter().all(|p| p.dir_name() != "freesolv"));
+    assert!(
+        corpus
+            .register
+            .value()
+            .unwrap()
+            .sources
+            .iter()
+            .any(|s| s.id == "freesolv")
+    );
+    let check = |ctx: &LiveRightsContext| evaluate_live(&corpus, &Config::standard(), ctx);
+    assert!(check(&rights).passed(CheckId::Rights));
+
+    // A locator alone is not a retained pack. Joining its frozen record is different.
+    rights.frozen_sources.insert("freesolv".to_owned());
+    assert!(check(&rights).passed(CheckId::Rights));
+    let source = rights.records["freesolv"].id.clone();
+    let blocked = |ctx: &LiveRightsContext| {
+        check(ctx).of(CheckId::Rights).any(|f| {
+            f.rule == "frozen-source" && f.subject == pack && f.kill() == Some(Kill::Data90)
+        })
+    };
+    rights
+        .records
+        .get_mut(pack)
+        .unwrap()
+        .inherits_from
+        .push(source);
+    assert!(blocked(&rights));
+    rights.records.get_mut(pack).unwrap().inherits_from.clear();
+    rights.frozen_sources.insert(pack.to_owned());
+    assert!(blocked(&rights));
+}
+
+#[test]
+fn provisional_retain_is_limited_to_the_named_record() {
+    let ws = root();
+    let corpus = load(&ws, &TrackedSource::Listing(String::new()), false).unwrap();
+    let mut ctx = LiveRightsContext::from_workspace(&ws).unwrap();
+    let check = |ctx: &LiveRightsContext| evaluate_live(&corpus, &Config::standard(), ctx);
+    let pack = "fchem-pcm-ma11101896";
+    let parent = ctx.records.get_mut("freesolv").unwrap();
+    let source = parent.id.clone();
+    parent.grants.retain(|g| g.purpose != "Retain");
+    parent.provisional.push(ParsedProvisional {
+        purpose: "Retain".into(),
+        scope: "InternalOnly".into(),
+        expiry: "2026-12-06".into(),
+        reviewers: vec!["a".into(), "b".into()],
+        superseded_by: String::new(),
+    });
+    ctx.declared_uses.push(DeclaredUse {
+        artefact_id: source.clone(),
+        purpose: "Retain".into(),
+        commercial: false,
+        internal: true,
+        named_scope: None,
+        as_of: "2026-12-05".into(),
+    });
+    assert!(check(&ctx).passed(CheckId::Rights));
+
+    // The same consumer on the same day cannot transfer this grant to a pack.
+    ctx.records
+        .get_mut(pack)
+        .unwrap()
+        .inherits_from
+        .push(source);
+    ctx.declared_uses[0].artefact_id = pack.into();
+    assert!(check(&ctx).of(CheckId::Rights).any(|f| {
+        f.subject == pack && f.rule == "ungranted-purpose" && f.kill() == Some(Kill::Data90)
+    }));
+
+    // An independent basis can support the pack, but cannot clear a freeze.
+    ctx.records.get_mut(pack).unwrap().basis_kind = "facts_only".into();
+    assert!(check(&ctx).passed(CheckId::Rights));
+    ctx.frozen_sources.insert("freesolv".into());
+    assert!(check(&ctx).of(CheckId::Rights).any(|f| {
+        f.subject == pack && f.rule == "frozen-source" && f.kill() == Some(Kill::Data90)
+    }));
+}
+
+#[test]
+fn held_pack_retention_requires_continuing_or_dated_retain_grant() {
+    let ws = root();
+    let corpus = load(&ws, &TrackedSource::Listing(String::new()), false).unwrap();
+    let mut rights = LiveRightsContext::from_workspace(&ws).unwrap();
+    let pack = "fchem-pcm-ma11101896";
+    let denied = |ctx: &LiveRightsContext| {
+        evaluate_live(&corpus, &Config::standard(), ctx)
+            .of(CheckId::Rights)
+            .any(|f| {
+                f.rule == "ungranted-purpose" && f.subject == pack && f.kill() == Some(Kill::Data90)
+            })
+    };
+    let mut missing = rights.clone();
+    missing
+        .records
+        .get_mut(pack)
+        .unwrap()
+        .grants
+        .retain(|g| g.purpose != "Retain");
+    assert!(denied(&missing));
+
+    let record = rights.records.get_mut(pack).unwrap();
+    record.expiry = "2026-12-06".to_owned();
+    let artefact_id = record.id.clone();
+    assert!(denied(&rights));
+    rights.declared_uses.push(DeclaredUse {
+        artefact_id,
+        purpose: "Retain".to_owned(),
+        commercial: false,
+        internal: true,
+        named_scope: None,
+        as_of: "2026-12-05".to_owned(),
+    });
+    assert!(evaluate_live(&corpus, &Config::standard(), &rights).passed(CheckId::Rights));
+    rights.declared_uses[0].as_of = "2026-12-06".to_owned();
+    assert!(denied(&rights));
 }

@@ -63,7 +63,7 @@ pub struct RunLine {
     bead: String,
     journey: Option<String>,
     stage: String,
-    krate: String,
+    krate: Option<String>,
     inputs: Vec<(String, String)>,
     outcome: String,
     refusal: Option<String>,
@@ -80,7 +80,7 @@ impl RunLine {
             bead: bead.to_owned(),
             journey: None,
             stage: stage.into(),
-            krate: "xtask".to_owned(),
+            krate: Some("xtask".to_owned()),
             inputs: Vec::new(),
             outcome: "PASS".to_owned(),
             refusal: None,
@@ -90,11 +90,20 @@ impl RunLine {
         }
     }
 
+    /// Repository-level delivery evidence has no owning crate (§56.0).
+    #[must_use]
+    pub fn delivery(bead: &str, stage: impl Into<String>, started: Instant) -> RunLine {
+        Self {
+            krate: None,
+            ..Self::check(bead, stage, started)
+        }
+    }
+
     /// Make this a journey line for `journey`, attributed to `krate`.
     #[must_use]
     pub fn journey(mut self, journey: &str, krate: &str) -> RunLine {
         self.journey = Some(journey.to_owned());
-        self.krate = krate.to_owned();
+        self.krate = Some(krate.to_owned());
         self
     }
 
@@ -161,7 +170,9 @@ impl RunLine {
                 .as_deref()
                 .map_or_else(|| "null".to_owned(), jstr),
             jstr(&self.stage),
-            jstr(&self.krate),
+            self.krate
+                .as_deref()
+                .map_or_else(|| "null".to_owned(), jstr),
             jstr(&rev),
             inputs.join(","),
             jstr(&self.outcome),

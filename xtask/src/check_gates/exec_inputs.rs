@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::check_chem_claims::receipts::{
-    DIGEST_VERSION, GATE_INPUTS_PATH, GROUPS, GateInputs, ReceiptEnv, compute_digests,
+    DIGEST_VERSION, GATE_INPUTS_PATH, GROUPS, GateInputs, Receipt, ReceiptEnv, compute_digests,
     files_under, parse_gate_inputs, parse_receipt, resolve_ref,
 };
 use crate::check_oracles::DepGraph;
@@ -195,49 +195,72 @@ pub fn verify_reusable_receipt(
             rc.gate
         ));
     }
+    Ok(matches!(
+        check_inputs(root, &rc, decl, target_rev, policy)?,
+        GateReceiptVerdict::Fresh
+    ))
+}
+
+/// The same read set, environment, build closure and five digests decide both
+/// carry and exact verification. Keep the first failing group for the report.
+fn check_inputs(
+    root: &Path,
+    rc: &Receipt,
+    decl: &GateInputs,
+    target_rev: &str,
+    policy: &ExecInputReusePolicy,
+) -> Result<GateReceiptVerdict, String> {
+    use GateReceiptVerdict::{Fresh, Stale};
+    let Some(rev) = rc.revision.as_deref() else {
+        return Ok(Stale("no receipt revision".into()));
+    };
     if rc.honest != "PASS" || !matches!(rc.planted.as_str(), "FAIL" | "CAUGHT") {
-        return Ok(false);
+        return Ok(Stale(format!("planted={}, honest={}", rc.planted, rc.honest)));
+    }
+    if rev != target_rev && policy.require_exact_commit {
+        return Ok(Stale("exact commit required".into()));
     }
     for (k, want) in &decl.env {
-        if rc.env.get(k).map(String::as_str) != Some(want.as_str()) {
-            return Ok(false);
+        if rc.env.get(k) != Some(want) {
+            return Ok(Stale(format!("env.{k} differs from declared `{want}`")));
         }
     }
     if rc.observed_reads.is_empty() {
-        return Ok(false);
+        return Ok(Stale("empty observed_reads".into()));
     }
-    for read_path in &rc.observed_reads {
-        if !decl.covers(read_path) {
-            return Ok(false);
-        }
+    if let Some(read) = rc.observed_reads.iter().find(|p| !decl.covers(p)) {
+        return Ok(Stale(format!("read `{read}` outside {GATE_INPUTS_PATH}")));
     }
-    if policy.verify_git_ancestor
-        && let Some(old_rev) = &rc.revision
-        && old_rev != target_rev
-        && !is_git_ancestor(root, old_rev, target_rev)?
-    {
-        return Ok(false);
+    if rev != target_rev && policy.verify_git_ancestor && !is_git_ancestor(root, rev, target_rev)? {
+        return Ok(Stale("receipt revision is not an ancestor".into()));
     }
     let missing = undeclared_build_inputs(root, decl)?;
     if !missing.is_empty() {
         return Err(format!(
-            "{gate_id}: {GATE_INPUTS_PATH} omits what the gate compiles, so its digests cannot show freshness: {}",
-            missing.into_iter().collect::<Vec<_>>().join(", ")
+            "{}: {GATE_INPUTS_PATH} omits what the gate compiles, so its digests cannot show freshness: {}",
+            rc.gate, missing.into_iter().collect::<Vec<_>>().join(", ")
         ));
     }
-    let live_digests = compute_digests(root, decl)?;
-    Ok(GROUPS
-        .iter()
-        .all(|&g| rc.digests.get(g) == live_digests.get(g)))
+    let live = compute_digests(root, decl)?;
+    for group in GROUPS {
+        if rc.digests.get(group) != live.get(group) {
+            return Ok(Stale(format!(
+                "mismatched `{group}` digest (body `{}` vs live `{}`)",
+                rc.digests.get(group).map_or("unset", String::as_str),
+                live.get(group).map_or("unset", String::as_str)
+            )));
+        }
+    }
+    Ok(Fresh)
 }
 
 /// Outcome of verifying a standalone gate receipt (`gate_evidence[gate_id].last_run`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GateReceiptVerdict {
     /// Receipt is valid and bound to `target_rev` (exact commit or valid digest reuse).
     Fresh,
     /// Receipt is structurally valid for this gate, but stale or ineligible for reuse.
-    Stale,
+    Stale(String),
 }
 
 /// Verify a standalone `gate_evidence` receipt (`last_run`) for `gate_id` against `root`,
@@ -292,77 +315,16 @@ pub fn verify_gate_receipt(
             rc.revision
         ));
     }
-    let exact = record_commit == target_rev;
-    if !exact && policy.require_exact_commit {
-        return Ok(GateReceiptVerdict::Stale);
-    }
-    if rc.honest != "PASS" || !matches!(rc.planted.as_str(), "FAIL" | "CAUGHT") {
-        if exact {
-            return Err(format!(
-                "{gate_id}: exact-commit receipt `{receipt_ref}` has planted=`{}` honest=`{}` (expected FAIL/CAUGHT and PASS)",
-                rc.planted, rc.honest
-            ));
-        }
-        return Ok(GateReceiptVerdict::Stale);
-    }
     let Some(decl) = decls.and_then(|d| d.get(gate_id)) else {
-        return Ok(if exact {
-            GateReceiptVerdict::Fresh
-        } else {
-            GateReceiptVerdict::Stale
-        });
+        return Err(format!("{gate_id}: no declaration in {GATE_INPUTS_PATH}"));
     };
-    for (k, want) in &decl.env {
-        if rc.env.get(k).map(String::as_str) != Some(want.as_str()) {
-            if exact {
-                return Err(format!(
-                    "{gate_id}: exact-commit receipt `{receipt_ref}` env.{k}=`{}` differs from declared `{want}`",
-                    rc.env.get(k).map_or("unset", String::as_str)
-                ));
-            }
-            return Ok(GateReceiptVerdict::Stale);
-        }
+    let verdict = check_inputs(root, &rc, decl, target_rev, policy)?;
+    if let GateReceiptVerdict::Stale(why) = &verdict
+        && (record_commit == target_rev || rc.honest != "PASS" || !matches!(rc.planted.as_str(), "FAIL" | "CAUGHT"))
+    {
+        return Err(format!("{gate_id}: invalid receipt `{receipt_ref}`: {why}"));
     }
-    if rc.observed_reads.is_empty() {
-        if exact {
-            return Err(format!(
-                "{gate_id}: exact-commit receipt `{receipt_ref}` has empty observed_reads"
-            ));
-        }
-        return Ok(GateReceiptVerdict::Stale);
-    }
-    if let Some(bad_read) = rc.observed_reads.iter().find(|p| !decl.covers(p)) {
-        if exact {
-            return Err(format!(
-                "{gate_id}: exact-commit receipt `{receipt_ref}` read `{bad_read}` outside {GATE_INPUTS_PATH}"
-            ));
-        }
-        return Ok(GateReceiptVerdict::Stale);
-    }
-    if !exact && policy.verify_git_ancestor && !is_git_ancestor(root, record_commit, target_rev)? {
-        return Ok(GateReceiptVerdict::Stale);
-    }
-    let missing = undeclared_build_inputs(root, decl)?;
-    if !missing.is_empty() {
-        return Err(format!(
-            "{gate_id}: {GATE_INPUTS_PATH} omits what the gate compiles, so its digests cannot show freshness: {}",
-            missing.into_iter().collect::<Vec<_>>().join(", ")
-        ));
-    }
-    let live_digests = compute_digests(root, decl)?;
-    for g in GROUPS {
-        if rc.digests.get(g) != live_digests.get(g) {
-            if exact {
-                return Err(format!(
-                    "{gate_id}: exact-commit receipt `{receipt_ref}` has mismatched `{g}` digest (body `{}` vs live `{}`)",
-                    rc.digests.get(g).map_or("unset", String::as_str),
-                    live_digests.get(g).map_or("unset", String::as_str),
-                ));
-            }
-            return Ok(GateReceiptVerdict::Stale);
-        }
-    }
-    Ok(GateReceiptVerdict::Fresh)
+    Ok(verdict)
 }
 
 /// Compute and render canonical `fchem-exec-input-v1` five-digest JSON for every gate declared in

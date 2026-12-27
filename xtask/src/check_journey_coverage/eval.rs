@@ -113,7 +113,13 @@ pub fn evaluate(input: &JourneyCoverageInput) -> Verdict {
     let mut latest_exercised: BTreeMap<String, UtcDate> = BTreeMap::new();
     let mut all_linked = BTreeSet::new();
 
-    for r in &input.receipts {
+    // Historical evaluations can see newer runs in the same ledger. They cannot
+    // contribute linkage, exercise or a later freeze anchor until their run date.
+    for r in input
+        .receipts
+        .iter()
+        .filter(|r| r.recorded_on <= input.eval_date)
+    {
         all_linked.extend(r.crates_linked.iter().cloned());
         for c in &r.genuinely_exercised {
             v.exercised_crates.insert(c.clone());
@@ -145,7 +151,8 @@ pub fn evaluate(input: &JourneyCoverageInput) -> Verdict {
             .get(&c.name)
             .copied()
             .map_or(c.created_on, |d| d.max(c.created_on));
-        let absent_days = anchor.days_until(input.eval_date);
+        // The current manifest may also postdate an evaluation of an older ledger.
+        let absent_days = anchor.days_until(input.eval_date).max(0);
         let reentry =
             "re-enter a journey receipt's crates_exercised or obtain operator row ruling (BET-03)"
                 .to_owned();

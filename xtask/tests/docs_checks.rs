@@ -181,9 +181,14 @@ fn verify_docs(live_cmds: &[String], markdown: &str) -> Result<Vec<(String, bool
     let entries = parse_checks_md(markdown)?;
     let mut findings = Vec::new();
     let mut per_cmd = Vec::with_capacity(live_cmds.len());
-    let live_set: BTreeSet<&str> = live_cmds.iter().map(String::as_str).collect();
+    let mut live_set: BTreeSet<&str> = BTreeSet::new();
 
     for cmd in live_cmds {
+        if !live_set.insert(cmd.as_str()) {
+            findings.push(format!("duplicate live subcommand `{cmd}`"));
+            per_cmd.push((cmd.clone(), false));
+            continue;
+        }
         let Some(entry) = entries.get(cmd) else {
             findings.push(format!("subcommand `{cmd}` has no entry in CHECKS.md"));
             per_cmd.push((cmd.clone(), false));
@@ -192,6 +197,18 @@ fn verify_docs(live_cmds: &[String], markdown: &str) -> Result<Vec<(String, bool
         let mut ok = true;
         for field in REQUIRED_FIELDS {
             match entry.fields.get(field) {
+                Some(val) if field == "Command & enforces:" && !val.is_empty() => {
+                    let documented = val
+                        .split('`')
+                        .find_map(|part| part.strip_prefix("cargo xtask "))
+                        .and_then(|args| args.split_whitespace().next());
+                    if documented != Some(cmd.as_str()) {
+                        findings.push(format!(
+                            "entry `{cmd}` names the wrong command in CHECKS.md"
+                        ));
+                        ok = false;
+                    }
+                }
                 Some(val) if !val.trim().is_empty() => {}
                 _ => {
                     findings.push(format!(
@@ -219,9 +236,16 @@ fn verify_docs(live_cmds: &[String], markdown: &str) -> Result<Vec<(String, bool
     }
 }
 
-fn emit_56_0_log_line(cmd: &str, checks_digest: &str, ok: bool, started: Instant) -> String {
+fn emit_56_0_log_line(
+    cmd: &str,
+    checks_digest: &str,
+    dispatch_digest: &str,
+    ok: bool,
+    started: Instant,
+) -> String {
     RunLine::check("BD-074.03", format!("delivery/docs-test/{cmd}"), started)
         .input("checks_md", checks_digest.to_owned())
+        .input("xtask_lib", dispatch_digest.to_owned())
         .outcome(if ok { "PASS" } else { "FAIL" })
         .render()
         .unwrap_or_else(|e| panic!("invalid §56.0 log line for `{cmd}`: {e}"))
@@ -243,6 +267,7 @@ fn honest_all_live_xtask_subcommands_documented_with_five_fields_and_valid_56_0_
     let raw = std::fs::read_to_string(&checks_path)
         .unwrap_or_else(|e| panic!("unreadable {}: {e}", checks_path.display()));
     let checks_digest = b3::digest(raw.as_bytes());
+    let dispatch_digest = b3::digest(lib_rs.as_bytes());
 
     let per_cmd = verify_docs(&live_cmds, &raw)
         .unwrap_or_else(|errs| panic!("CHECKS.md failed BD-074.03:\n{}", errs.join("\n")));
@@ -250,7 +275,8 @@ fn honest_all_live_xtask_subcommands_documented_with_five_fields_and_valid_56_0_
 
     for (cmd, ok) in &per_cmd {
         assert!(*ok, "subcommand `{cmd}` did not pass");
-        let json_line = emit_56_0_log_line(cmd, &checks_digest, *ok, start);
+        let json_line = emit_56_0_log_line(cmd, &checks_digest, &dispatch_digest, *ok, start);
+        println!("{json_line}");
         assert!(json_line.contains("\"bead\":\"BD-074.03\""));
         assert!(json_line.contains("\"journey\":null"));
         assert!(json_line.contains("\"crate\":\"xtask\""));
@@ -397,4 +423,41 @@ fn entry_missing_other_required_fields_and_stale_entry_fail() {
             .any(|e| e.contains("malformed subcommand heading")),
         "expected malformed heading error, got: {hdr_errs:?}"
     );
+}
+
+#[test]
+fn duplicate_live_cmd_duplicate_heading_and_whitespace_field_fail() {
+    let live = enumerate_live_subcommands();
+    let raw = std::fs::read_to_string(repo_root().join("docs/delivery/CHECKS.md")).unwrap();
+    let mut duplicate = live.clone();
+    duplicate.push("check-schedule".to_owned());
+    let errors = verify_docs(&duplicate, &raw).unwrap_err();
+    assert!(
+        errors
+            .iter()
+            .any(|e| e.contains("duplicate live subcommand `check-schedule`"))
+    );
+
+    let ids = raw.lines().find(|l| l.starts_with("- **IDs:**")).unwrap();
+    for (old, plant, reason) in [
+        (
+            "### `check-schedule`",
+            "### `check-schedule`\n### `check-schedule`",
+            "duplicate entry",
+        ),
+        (ids, "- **IDs:**   \t ", "lacks required field `IDs:`"),
+        (
+            "`cargo xtask check-schedule`",
+            "`cargo xtask check-scope`",
+            "wrong command",
+        ),
+    ] {
+        let errors = verify_docs(&live, &raw.replacen(old, plant, 1)).unwrap_err();
+        assert!(
+            errors
+                .iter()
+                .any(|e| e.contains("check-schedule") && e.contains(reason)),
+            "{plant:?}: {errors:?}"
+        );
+    }
 }

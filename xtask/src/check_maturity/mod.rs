@@ -5,6 +5,7 @@
 //!   (`registries/capability-maturity.schema.json`, itself checked to name the fields and FrankenSim's five level
 //!   names verbatim). A level string outside L1–L5 fails; "L3-RANK" and "L4-COUPON" fail under their own rule
 //!   (rank skill is a claim attribute, §37.5). Malformed JSON fails with its parse position; nothing passes by default.
+//!   The same rank terms fail in the root README (BD-074.05).
 //! - **Notation** ([`notation`], BD-024.03): in the declared time fields of `registries/*.toml`,
 //!   `registries/capability-maturity.json`, `data/journeys/**` and `docs/delivery/*.md`, an `M<n>` token standing for
 //!   a time fails: M0–M6 are phases, never months. Prose outside time fields is never read.
@@ -34,7 +35,7 @@ pub const BEAD_NOTATION: &str = "BD-024.03";
 
 /// What green does not prove, printed with every run.
 pub const NOT_CHECKED: &str = "NOT checked: whether a capability's level is earned (evidence refs are recorded, not \
-resolved: receipts need the ledger); maturity words in prose outside capability-maturity.json; time fields outside \
+resolved: receipts need the ledger); maturity words in prose except the two rank terms in README.md; time fields outside \
 the four scoped trees, prose outside time fields, or `.req` task files; that a time field without an M<n> token is \
 written as \"month n\" or \"week n\".";
 
@@ -125,7 +126,7 @@ impl fmt::Display for Finding {
 /// Which lints run and where the registry lives.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Options {
-    /// The level lint (registry and schema document).
+    /// The level lint (registry, schema document and the root README).
     pub level: bool,
     /// The notation lint.
     pub notation: bool,
@@ -283,6 +284,42 @@ fn run_level(root: &Path, opts: &Options, r: &mut Report) -> Result<(), String> 
     Ok(())
 }
 
+fn run_readme(root: &Path, r: &mut Report) -> Result<(), String> {
+    const FILE: &str = "README.md";
+    let started = Instant::now();
+    let (findings, hash) = match std::fs::read_to_string(root.join(FILE)) {
+        Ok(text) => (level::check_readme(FILE, &text), digest(text.as_bytes())),
+        Err(error) => (
+            vec![Finding {
+                rule: Rule::Malformed,
+                file: FILE.to_owned(),
+                line: 0,
+                subject: "README".to_owned(),
+                detail: format!("cannot read maturity vocabulary ({error})"),
+            }],
+            digest(b""),
+        ),
+    };
+    let status = outcome(findings.is_empty());
+    r.lines.push(
+        RunLine::delivery("BD-074.05", "delivery/readme", started)
+            .input(FILE, hash)
+            .outcome(status)
+            .extra(
+                "findings",
+                json_list(findings.iter().map(ToString::to_string)),
+            )
+            .render()?,
+    );
+    let _ = writeln!(
+        r.text,
+        "{status} level {FILE}: {} finding(s)",
+        findings.len()
+    );
+    r.findings.extend(findings);
+    Ok(())
+}
+
 fn run_notation(root: &Path, r: &mut Report) -> Result<(), String> {
     let started = Instant::now();
     let (files, skipped) = notation::scope(root)?;
@@ -375,6 +412,7 @@ pub fn run(root: &Path, opts: &Options) -> Result<Report, String> {
     let mut r = Report::default();
     if opts.level {
         run_level(root, opts, &mut r)?;
+        run_readme(root, &mut r)?;
     }
     if opts.notation {
         run_notation(root, &mut r)?;
