@@ -59,7 +59,12 @@ fn from_psmiles_refuses_a_multiple_bond_to_a_site_with_a_typed_code() {
         // After: the PSMILES path refuses with the code the BigSMILES path gives the same unit.
         let after = RepeatUnit::from_psmiles(molecule).unwrap_err();
         assert_eq!(after.code, Code::BigsmilesDesc, "{text}: {after}");
-        assert!(!after.next_actions.is_empty());
+        let repair = after.next_actions.join(" ");
+        assert!(
+            repair.contains("Preserve the original bond order"),
+            "{text}: {repair}"
+        );
+        assert!(!repair.contains("RepeatUnit::new"), "{text}: {repair}");
     }
     assert_eq!(
         parse_bigsmiles("{[][$]=CC=[$][]}").unwrap_err().code,
@@ -69,9 +74,37 @@ fn from_psmiles_refuses_a_multiple_bond_to_a_site_with_a_typed_code() {
 
 #[test]
 fn from_psmiles_refuses_a_site_count_other_than_two() {
-    for (text, sites) in [("[*]CC", 1), ("[*]CC([*])[*]", 3), ("CC", 0)] {
-        let refusal = RepeatUnit::from_psmiles(read_smiles(text).unwrap()).unwrap_err();
+    for (text, sites) in [
+        ("[*]CC", 1),
+        ("[*]CC([*])[*]", 3),
+        ("CC", 0),
+        ("*=CC(*)*", 3),
+    ] {
+        let molecule = read_smiles(text).unwrap();
+        let refusal = RepeatUnit::from_psmiles(molecule.clone()).unwrap_err();
         assert_eq!(refusal.code, Code::BigsmilesDesc, "{text}");
+        let repair = refusal.next_actions.join(" ");
+        if text == "[*]CC([*])[*]" {
+            assert!(repair.contains("RepeatUnit::new"), "{repair}");
+            let typed = molecule
+                .graph()
+                .attachment_sites()
+                .into_iter()
+                .map(|v| (v, SiteType::Dollar));
+            let unit =
+                RepeatUnit::new(molecule, typed).expect("the proposed construction must work");
+            assert_eq!(unit.sites().len(), 3);
+        } else {
+            assert!(!repair.contains("RepeatUnit::new"), "{text}: {repair}");
+            if sites < 2 {
+                assert!(repair.contains("boundaries"), "{text}: {repair}");
+            } else {
+                assert!(
+                    repair.contains("Preserve the original bond order"),
+                    "{text}: {repair}"
+                );
+            }
+        }
         assert!(
             refusal.reason.contains(&sites.to_string()),
             "{text}: {refusal}"

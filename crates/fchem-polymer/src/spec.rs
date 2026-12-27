@@ -80,6 +80,14 @@ struct TypedGraph {
     keys: [[u8; 32]; 2],
 }
 
+fn terminal_site(molecule: &Molecule, vertex: usize) -> bool {
+    let graph = molecule.graph();
+    let neighbors = graph.neighbors(vertex);
+    neighbors.len() == 1
+        && graph.vertex(neighbors[0].0).is_some_and(|v| !v.is_site())
+        && graph.bonds()[neighbors[0].1].order == BondOrder::Single
+}
+
 impl TypedGraph {
     fn new(
         molecule: Molecule,
@@ -106,11 +114,7 @@ impl TypedGraph {
                     "site {vertex} of the {role} has no descriptor type"
                 )));
             }
-            let neighbors = graph.neighbors(vertex);
-            let terminal = neighbors.len() == 1
-                && graph.vertex(neighbors[0].0).is_some_and(|v| !v.is_site())
-                && graph.bonds()[neighbors[0].1].order == BondOrder::Single;
-            if !terminal {
+            if !terminal_site(&molecule, vertex) {
                 return Err(SpecError::SiteBond { vertex });
             }
         }
@@ -203,17 +207,32 @@ impl RepeatUnit {
     /// `FCHEM-IO-BIGSMILES-DESC`; a typed key above molgraph's size cap passes `FCHEM-IO-GRAPH-SIZE-CAP` through.
     /// Nothing is repaired.
     pub fn from_psmiles(molecule: Molecule) -> Result<Self, Refusal> {
+        const CONNECTION: &str = "Check each * against the source structure. M0 requires one single bond to one atom \
+                                  per site. Preserve the original bond order. If the connection is genuine, this \
+                                  subset cannot represent the unit.";
         let sites = molecule.graph().attachment_sites();
         let &[head, tail] = sites.as_slice() else {
-            return Err(Refusal::psmiles(format!(
-                "a PSMILES repeat unit has exactly two * sites; this one has {}",
-                sites.len()
-            )));
+            let repair = if sites.len() < 2 {
+                "Check the repeat boundaries in the source structure. PSMILES needs two * attachment sites. \
+                 Supply both sites only if the source identifies them."
+            } else if sites.iter().all(|&v| terminal_site(&molecule, v)) {
+                "PSMILES describes two sites here. For a unit with more sites, keep all of them and use \
+                 RepeatUnit::new with an explicit site type at each attachment."
+            } else {
+                CONNECTION
+            };
+            return Err(Refusal::psmiles(
+                format!(
+                    "a PSMILES repeat unit has exactly two * sites; this one has {}",
+                    sites.len()
+                ),
+                repair,
+            ));
         };
         Self::new(molecule, [(head, SiteType::Lt), (tail, SiteType::Gt)]).map_err(|error| {
             match error {
                 SpecError::Refused(refusal) => refusal,
-                other => Refusal::psmiles(other.to_string()),
+                other => Refusal::psmiles(other.to_string(), CONNECTION),
             }
         })
     }
