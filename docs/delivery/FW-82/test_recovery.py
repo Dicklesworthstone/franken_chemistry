@@ -5,6 +5,7 @@ import hashlib
 from itertools import combinations, product
 import json
 import math
+import os
 from pathlib import Path
 from random import Random
 import runpy
@@ -45,6 +46,9 @@ class FirstReach(unittest.TestCase):
         sampled = result["sampled_recovery"]
         self.assertEqual([p["recovery_s"] for p in sampled["possible_first_samples"]], ["5"])
         active = result["crossing"]
+        registry = reader["REGISTRY"].read_bytes()
+        meta, initial, _, samples, _, _ = reader["series"](self.raw, reader["methods"](registry))
+        self.assertEqual(reader["crossing"](registry, meta, initial, samples, F(19, 20), self.window), active)
         self.assertEqual(active["property"], "recovery_time_to_fraction")
         self.assertEqual(active["decision"], "inside")
         self.assertFalse(active["can_miss_during_record"])
@@ -499,6 +503,35 @@ class Humidity(unittest.TestCase):
                 reader["paired"](RAW, WET, rh_percent=rh, hold=hold)
         with self.assertRaises(Refused):
             reader["paired"](file(ONE), b"\n".join(WET.splitlines()[:2]), **CONDITIONS)
+
+    def test_invalid_options_or_companion_do_not_consume_stdin(self):
+        pair = ("--compare-humid", str(HUMID))
+        hold = ("--hold", "86400", "306.15")
+        for args in (
+            ("--height-fraction", "1.1"),
+            ("--max-set-percent", "-1"),
+            ("--linear-solid", "1", "1", "0"),
+            ("--crossing-window", "1", "2", "1"),
+            ("--height-fraction", "0.95", "--crossing-window", "2", "1", "1"),
+            pair,
+            (*pair, "--rh-percent", "80", "20", *hold),
+            ("--compare-humid", str(HERE), "--rh-percent", "20", "80", *hold),
+            ("--compare-humid", str(PROGRAM), "--rh-percent", "20", "80", *hold),
+        ):
+            # Keep the read end so we can inspect exactly what the child consumed.
+            # Closing the writer makes a regression fail without a process timeout.
+            read, write = os.pipe()
+            with self.subTest(args=args), os.fdopen(read, "rb") as stream:
+                with os.fdopen(write, "wb") as writer:
+                    writer.write(b"pending measurement")
+                run = subprocess.run([sys.executable, "-IB", str(PROGRAM), "-", *args, "--json"],
+                                     stdin=stream, capture_output=True, timeout=30)
+                self.assertEqual((run.returncode, run.stderr), (2, b""))
+                self.assertEqual(stream.read(), b"pending measurement")
+                refusal = json.loads(run.stdout)
+                self.assertIsNone(refusal["input_sha256"])
+                self.assertEqual(refusal["claim_class"], "Refused")
+                self.assertTrue(refusal["next_actions"])
 
     def test_cli_file_reverse_pipe_and_typed_refusals(self):
         def call(dry, humid, *flags, data=b"", code=0):

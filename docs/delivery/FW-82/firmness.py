@@ -184,7 +184,10 @@ def compare(ranges, density, samples, windows, stress, cap):
 
 
 def analyze(raw, *, force_n=None, stress_kpa=None, max_density_kg_m3=None):
-    record, ranges = read(raw)
+    return analyze_coupon(raw, *limits(force_n, stress_kpa, max_density_kg_m3))
+
+
+def limits(force_n, stress_kpa, max_density_kg_m3):
     require(force_n is None or stress_kpa is None, "Use one type of window, force or stress.")
     bands = force_n if force_n is not None else stress_kpa
     windows = []
@@ -193,6 +196,11 @@ def analyze(raw, *, force_n=None, stress_kpa=None, max_density_kg_m3=None):
         windows = [interval(bands[:2], "25% window"), interval(bands[2:], "40% window")]
     cap = None if max_density_kg_m3 is None else number(max_density_kg_m3, "density limit")
     require(cap is None or cap > 0, "Give a positive maximum density in kg/m³.")
+    return windows, stress_kpa is not None, cap
+
+
+def analyze_coupon(raw, windows, stress, cap):
+    record, ranges = read(raw)
     density, samples = readings(ranges)
     report = dict(schema="fchem.foam-firmness-result.v1", claim_class="Estimated", admitted=False, grants=[],
                   product_verdict="Indeterminate", source_documents_verified=False, inputs=record,
@@ -200,7 +208,7 @@ def analyze(raw, *, force_n=None, stress_kpa=None, max_density_kg_m3=None):
                   scope="One coupon and the supplied uncertainty ranges. No interpolation, standards claim "
                         "or qualification of a foam.")
     if windows or cap is not None:
-        report["comparison"] = compare(ranges, density, samples, windows, stress_kpa is not None, cap)
+        report["comparison"] = compare(ranges, density, samples, windows, stress, cap)
     return report
 
 
@@ -255,6 +263,7 @@ def main():
     raw = None
     try:
         args = cli.parse_args()
+        options = limits(args.force_n, args.stress_kpa, args.max_density_kg_m3)
         if args.file == "-":
             raw = sys.stdin.buffer.read(LIMIT + 1)
         else:
@@ -262,7 +271,7 @@ def main():
             require(path.is_file(), "Supply a regular record file or - for stdin.")
             with path.open("rb") as stream:
                 raw = stream.read(LIMIT + 1)
-        report = analyze(raw, force_n=args.force_n, stress_kpa=args.stress_kpa, max_density_kg_m3=args.max_density_kg_m3)
+        report = analyze_coupon(raw, *options)
     except (OSError, Refused) as exc:
         if isinstance(exc, OSError):
             exc = Refused(f"Could not read the coupon record ({exc.strerror}).")

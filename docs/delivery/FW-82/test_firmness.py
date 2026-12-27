@@ -191,6 +191,20 @@ class Firmness(unittest.TestCase):
     def command(self, *args, data=RAW):
         return subprocess.run([sys.executable, "-IB", str(PROGRAM), *args], input=data, capture_output=True, timeout=20)
 
+    def test_invalid_limits_leave_the_coupon_unread(self):
+        for options, reason in (
+            (("--max-density-kg-m3", "0"), "positive maximum density"),
+            (("--force-n", "21", "20", "35", "40"), "Reversed bounds"),
+            (("--stress-kpa", "2", "2.1", "NaN", "3.2"), "40% window"),
+        ):
+            with self.subTest(options=options):
+                run = self.command("-", *options, "--json", data=b"pending measurement")
+                self.assertEqual((run.returncode, run.stderr), (2, b""))
+                failure = json.loads(run.stdout)
+                self.assertIn(reason, failure["reason"])
+                self.assertIsNone(failure["input_sha256"])
+                self.assertEqual(failure["claim_class"], "Refused")
+
     def test_pipe_matches_file_and_keeps_the_digest_and_exact_values(self):
         args = ("--stress-kpa", *BANDS, "--max-density-kg-m3", "20")
         pipe = self.command("-", *args, "--json")

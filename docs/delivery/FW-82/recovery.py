@@ -44,7 +44,7 @@ def require(ok, *why):
 
 
 def number(value, name, *, zero=False):
-    require(re.fullmatch(r"[0-9]{1,13}(?:\.[0-9]{1,12})?", value),
+    require(isinstance(value, str) and re.fullmatch(r"[0-9]{1,13}(?:\.[0-9]{1,12})?", value),
             f"Supply {name} as an unsigned decimal with at most 13 integer and 12 fractional digits.")
     x = F(value)
     require(zero or x > 0, f"{name} must be positive")
@@ -159,9 +159,22 @@ def crossing_model():
     return runpy.run_path(str(Path(__file__).with_name("recovery_window.py")))
 
 
-def crossing(registry, meta, initial, readings, fraction, options):
-    require(fraction is not None and len(options) == 3,
+def window_bounds(fraction, options):
+    require(fraction is not None and isinstance(options, (tuple, list)) and len(options) == 3,
             "Supply a height fraction and --crossing-window EARLY_S LATE_S MAX_MM_S")
+    start = number(options[0], "window start (s)", zero=True)
+    end = number(options[1], "window end (s)")
+    speed = number(options[2], "maximum absolute speed (mm/s)")
+    require(start < end, "The crossing interval must start before it ends",
+            "FCHEM-PROT-OUT-OF-BAND", "Check the window order.")
+    return start, end, speed
+
+
+def crossing(registry, meta, initial, readings, fraction, options):
+    return assess_window(registry, meta, initial, readings, fraction, window_bounds(fraction, options))
+
+
+def assess_window(registry, meta, initial, readings, fraction, options):
     axes = {"strain", "dwell_duration", "temperature", "height_fraction", "indentor_geometry"}
     try:
         keys = tomllib.loads(registry.decode("utf-8"))["key"]
@@ -175,10 +188,8 @@ def crossing(registry, meta, initial, readings, fraction, options):
     require(meta["basis"] in BASES and meta["dwell_K"] == meta["recovery_K"],
             "Supply a known reporting basis and one temperature during compression and release", MISSING,
             "Record the reporting denominator and measure isothermal recovery on this specimen.")
-    start = number(options[0], "window start (s)", zero=True)
-    end = number(options[1], "window end (s)")
-    speed = number(options[2], "maximum absolute speed (mm/s)")
-    require(start < end <= readings[-1][0], "The ordered time window must end within the measurements",
+    start, end, speed = options
+    require(end <= readings[-1][0], "The ordered time window must end within the measurements",
             "FCHEM-PROT-OUT-OF-BAND", "Measure through the upper time limit and check the window order.")
     try:
         return crossing_model()["assess"](initial, readings, fraction, (start, end), speed)
@@ -187,7 +198,24 @@ def crossing(registry, meta, initial, readings, fraction, options):
                       "Check elapsed times, height calibration, uncertainties and the independent speed bound.") from exc
 
 
+def series_options(height_fraction, max_set_percent, solid, crossing_window):
+    limit = None if max_set_percent is None else number(max_set_percent, "maximum set percent", zero=True)
+    fraction = None if height_fraction is None else number(height_fraction, "height fraction")
+    require(fraction is None or fraction <= 1, "Use a height fraction in (0, 1]")
+    params = None
+    if solid is not None:
+        require(isinstance(solid, (list, tuple)) and len(solid) == 3, "Supply equilibrium Pa, transient Pa and relaxation time in seconds")
+        params = (number(solid[0], "equilibrium Pa"), number(solid[1], "transient Pa", zero=True),
+                  number(solid[2], "relaxation seconds"))
+    window = None if crossing_window is None else window_bounds(fraction, crossing_window)
+    return fraction, limit, params, window
+
+
 def analyze(raw, *, height_fraction=None, max_set_percent=None, solid=None, crossing_window=None):
+    return analyze_series(raw, *series_options(height_fraction, max_set_percent, solid, crossing_window))
+
+
+def analyze_series(raw, fraction, limit, params, crossing_window):
     try:
         registry = REGISTRY.read_bytes()
     except OSError as exc:
@@ -195,11 +223,8 @@ def analyze(raw, *, height_fraction=None, max_set_percent=None, solid=None, cros
                       "Run this tool from a checkout with registries/property_keys.toml.") from exc
     meta, initial, stop, readings, sources, count = series(raw, methods(registry))
     selected = meta["basis"]
-    limit = None if max_set_percent is None else number(max_set_percent, "maximum set percent", zero=True)
     require(limit is None or selected in BASES, "Cannot compare a set limit on an unknown basis", MISSING,
             "Recover the reported denominator or omit the set limit to inspect both views.")
-    fraction = None if height_fraction is None else number(height_fraction, "height fraction")
-    require(fraction is None or fraction <= 1, "Use a height fraction in (0, 1]")
     strain = interval([(h-s)/h for h, s in product(initial, stop)])
     rows = []
     for time, height in readings:
@@ -230,8 +255,8 @@ def analyze(raw, *, height_fraction=None, max_set_percent=None, solid=None, cros
     if fraction is not None:
         report["sampled_recovery"] = first_sample(initial, readings, fraction)
     if crossing_window is not None:
-        report["crossing"] = crossing(registry, meta, initial, readings, fraction, crossing_window)
-    if solid is not None:
+        report["crossing"] = assess_window(registry, meta, initial, readings, fraction, crossing_window)
+    if params is not None:
         require(selected in BASES, "State the reporting basis before comparing a recovery model", MISSING,
                 "Recover the original-thickness or deflection basis from the method record.")
         require(meta["dwell_K"] == meta["recovery_K"], "The linear solid needs one isothermal history",
@@ -242,9 +267,6 @@ def analyze(raw, *, height_fraction=None, max_set_percent=None, solid=None, cros
                 "The possible compression exceeds the 0.001 linear verification limit",
                 "FCHEM-PROT-STRAIN-DOMAIN",
                 "Read the heights without --linear-solid or use a provider admitted at this compression.")
-        require(len(solid) == 3, "Supply equilibrium Pa, transient Pa and relaxation time in seconds")
-        params = (number(solid[0], "equilibrium Pa"), number(solid[1], "transient Pa", zero=True),
-                  number(solid[2], "relaxation seconds"))
         try:
             report["linear_solid"] = model["calculated"](initial, stop, readings, meta["dwell_s"],
                                                           strain_limits, params, fraction)
@@ -315,15 +337,23 @@ def display(report):
         print(model["next_actions"][0])
 
 
-def paired(dry_raw, humid_raw, *, rh_percent, hold):
-    require(rh_percent is not None and hold is not None and len(rh_percent) == len(hold) == 2,
+def conditioning(rh_percent, hold):
+    require(all(isinstance(pair, (tuple, list)) and len(pair) == 2 for pair in (rh_percent, hold)),
             "Supply --rh-percent DRY HUMID and --hold SECONDS K for the conditioning.", MISSING)
     low, high = (number(x, "RH percent", zero=True) for x in rh_percent)
     require(low < high <= 100, "Use dry RH < humid RH, both within 0 to 100 percent.")
     seconds, kelvin = number(hold[0], "hold duration"), number(hold[1], "hold temperature")
     require(kelvin >= 100, "Check hold temperature in K. This reader starts at 100 K.")
+    return low, high, seconds, kelvin
 
-    dry, humid = analyze(dry_raw), analyze(humid_raw)
+
+def paired(dry_raw, humid_raw, *, rh_percent, hold):
+    conditions = conditioning(rh_percent, hold)
+    return compare_series(analyze(dry_raw), analyze(humid_raw), conditions)
+
+
+def compare_series(dry, humid, conditions):
+    low, high, seconds, kelvin = conditions
     require(dry["property_keys_sha256"] == humid["property_keys_sha256"], "Property registry changed. Retry.")
     left, right = dry["protocol"], humid["protocol"]
     require(left["basis"] in BASES and right["basis"] in BASES,
@@ -414,14 +444,24 @@ def main():
             require(args.height_fraction is None and args.max_set_percent is None,
                     "Use --height-fraction and --max-set-percent on individual series.")
             require(args.csv != "-" or args.compare_humid != "-", "Only one series can come from stdin.")
-            raw = read_file(args.csv)
-            humid = read_file(args.compare_humid)
-            report = paired(raw, humid, rh_percent=args.rh_percent, hold=args.hold)
+            conditions = conditioning(args.rh_percent, args.hold)
+            # Validate the named companion before waiting for the live series.
+            if args.csv == "-":
+                humid = read_file(args.compare_humid)
+                wet = analyze(humid)
+                raw = read_file(args.csv)
+                dry = analyze(raw)
+            else:
+                raw = read_file(args.csv)
+                dry = analyze(raw)
+                humid = read_file(args.compare_humid)
+                wet = analyze(humid)
+            report = compare_series(dry, wet, conditions)
         else:
             require(args.rh_percent is None and args.hold is None, "Use conditioning options with --compare-humid.")
+            options = series_options(args.height_fraction, args.max_set_percent, args.linear_solid, args.crossing_window)
             raw = read_file(args.csv)
-            report = analyze(raw, height_fraction=args.height_fraction, max_set_percent=args.max_set_percent,
-                             solid=args.linear_solid, crossing_window=args.crossing_window)
+            report = analyze_series(raw, *options)
     except (Refused, OSError) as exc:
         if isinstance(exc, OSError):
             exc = Refused(f"Could not read the recovery file ({exc.strerror})")
