@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tomllib
 import unittest
+from fractions import Fraction as F
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -177,6 +178,132 @@ class History(unittest.TestCase):
         for phrase in ("Estimated", "30 min", "repeat unresolved", "No admission", "48.0%", "39.9%", "supercooling"):
             self.assertIn(phrase, text)
 
+    def test_first_contact_cannot_resolve_the_listed_shifts_but_a_rest_pair_can(self):
+        meter = m["rest_meter"]()["assess"]
+        limits = tuple(map(F, ("0.995", "1.005", "-1", "1", "100")))
+        first = (60340, 59880)
+        for prior in (None, first):
+            joint = meter(self.result, limits, prior)
+            self.assertEqual(joint["minimal_rest_readings"], [["rival", "reference"]])
+            gaps = joint["minimum_gap_J_m2"]
+            self.assertEqual((gaps["rival"], gaps["reference"]), (0, 0))
+            self.assertGreater(gaps["paired"], 6900)
+            for pair, expected in (((-60340, -59880), "rival"), ((-45800, -59880), "reference")):
+                report = meter(self.result, limits, prior, pair)
+                self.assertEqual((report["status"], report["repeat_leader"]), ("same_leader", expected))
+                fits = [c for c in report["cases"] if c["compatible"]]
+                self.assertEqual(len(fits), 1)
+                w = fits[0]["witness"]
+                self.assertTrue(limits[0] <= w["gain"] <= limits[1] and limits[2] <= w["zero_W_m2"] <= limits[3])
+                for stage, seconds, data in (("first_1800s", 1800, prior), ("after_rest", 28800, pair)):
+                    if data is None:
+                        continue
+                    for role, total in zip(("rival", "reference"), data, strict=True):
+                        channel = w["channels"][stage][role]
+                        q, error = channel["heat_J_m2"], channel["indication_error_J_m2"]
+                        a, b = fits[0]["front_stress_J_m2"][stage][role]
+                        self.assertTrue(a <= q <= b and abs(error) <= 100)
+                        self.assertEqual(q/w["gain"] + seconds*w["zero_W_m2"] + error, total)
+        self.assertEqual(meter(self.result, (*limits[:4], F(10000)))["status"], "overlap")
+        narrow = (*limits[:2], F("-0.1"), F("0.1"), F(100))
+        self.assertEqual(meter(self.result, narrow, first)["minimal_rest_readings"], [["rival"]])
+
+    def test_marginally_plausible_indications_can_rule_out_both_histories(self):
+        meter = m["rest_meter"]()["assess"]
+        limits = tuple(map(F, ("0.995", "1.005", "-1", "1", "100")))
+        first = (60340, 59880)
+        for rest, missing in (((-52800, None), "reference"), ((None, -60000), "rival")):
+            partial = meter(self.result, limits, first, rest)
+            self.assertEqual(partial["minimal_rest_readings"], [[missing]])
+            self.assertTrue(all(c["compatible"] for c in partial["cases"]))
+        bad = meter(self.result, limits, first, (-52800, -60000))
+        self.assertEqual((bad["status"], bad["repeat_leader"]), ("inconsistent", None))
+        self.assertTrue(all(c["conflict_by_stage"] == "after_rest" for c in bad["cases"]))
+        wrong = meter(self.result, limits, (-60340, 59880))
+        self.assertTrue(all(c["conflict_by_stage"] == "first_1800s" for c in wrong["cases"]))
+        self.assertEqual(self.result["leader_across_cases"]["repeat_1800s"], "unresolved")
+
+    def test_cli_uses_signed_totals_and_keeps_the_unconditioned_result(self):
+        flags = "--meter 0.995 1.005 -1 1 100 --first-j-m2 60340 59880 --rest-j-m2 -45800 -59880"
+        args = [sys.executable, "-IB", "-Werror", str(COMMAND), *EXAMPLE.split(), *flags.split()]
+        run = subprocess.run([*args, "--json"], cwd=HERE.parent, check=True, capture_output=True, timeout=180)
+        result = json.loads(run.stdout)
+        trial = result.pop("rest_meter")
+        self.assertEqual(result, self.result)
+        self.assertEqual(trial["repeat_leader"], "reference")
+        self.assertEqual(trial["indicated_J_m2"]["after_rest"]["rival"], "-45800")
+        text = subprocess.run(args, cwd=HERE.parent, check=True, capture_output=True, timeout=180).stdout
+        self.assertIn(b"repeat unresolved", text)
+        self.assertIn(b"repeat \xc2\xb7 reference", text)
+        self.assertIn(b"No admission", text)
+
+
+class MeterGeometry(unittest.TestCase):
+    # Exact toy heats. The same zero can move both indications along a
+    # diagonal but cannot change their difference.
+    @staticmethod
+    def pair():
+        def case(shift, leader, a, b):
+            row = {r: {"first_1800s": {"front_J_m2": 10}, "after_rest": {"front_J_m2": q}}
+                   for r, q in (("rival", a), ("reference", b))}
+            return dict(leader={"repeat_1800s": leader}, grids=[row, row], rival_shift_K=shift,
+                        reference_shift_K=0)
+        return dict(protocol={"contact_s": 1, "rest_s": 1}, balance_tolerance_J_m2=0,
+                    cases=[case(1, "rival", 0, 0), case(2, "reference", 2, -2)])
+
+    def test_minimum_separation_closed_boundary_and_constant_meter(self):
+        assess = m["rest_meter"]()["assess"]
+        raw = self.pair()
+        fixed = tuple(map(F, (1, 1, -5, 5)))
+        result = assess(raw, (*fixed, F(0)))
+        self.assertEqual(result["minimum_gap_J_m2"], dict(rival=0, reference=0, paired=2))
+        self.assertEqual(result["minimal_rest_readings"], [["rival", "reference"]])
+        # At error one the record (+1, -1) is possible on both histories.
+        self.assertEqual(assess(raw, (*fixed, F(1)), rest=(1, -1))["status"], "overlap")
+        less = assess(raw, (*fixed, F("0.999999999")))
+        self.assertEqual(less["minimum_gap_J_m2"]["paired"], F(2, 10**9))
+        self.assertEqual(less["status"], "separable")
+        exact = (*fixed, F(0))
+        before = assess(raw, exact, first=(10, None))
+        self.assertEqual(before["minimal_rest_readings"], [["rival"], ["reference"]])
+        self.assertEqual(assess(raw, exact, first=(10, 10), rest=(1, 1))["status"], "inconsistent")
+        self.assertEqual(assess(raw, exact, rest=(1, 1))["repeat_leader"], "rival")
+        raw["cases"][0]["leader"]["repeat_1800s"] = "unresolved"
+        self.assertEqual(assess(raw, exact)["status"], "unresolved_on_grids")
+        self.assertEqual(assess(raw, exact, rest=(2, -2))["repeat_leader"], "reference")
+
+    def test_extra_error_is_for_new_indications_only(self):
+        meter = m["rest_meter"]()
+        raw = self.pair()
+        limits = tuple(map(F, (1, 1, -5, 5, 0)))
+        pair = meter["assess"](raw, limits)
+        self.assertEqual(pair["new_reading_error_exclusive_J_m2"], {"paired": 1})
+        # Rival already measured exactly at zero. The reference would read
+        # 0 or -4, so an error of 2 permits -2 under both alternatives.
+        late = meter["assess"](raw, limits, rest=(0, None))
+        self.assertEqual(late["new_reading_error_exclusive_J_m2"]["reference"], 2)
+        self.assertNotIn("rival", late["new_reading_error_exclusive_J_m2"])
+        for case, expected in zip(late["cases"], (0, -4), strict=True):
+            self.assertEqual(case["rest_indicated_J_m2"]["reference"], (expected, expected))
+        # Applying 2 to the previous reading as well would already erase the gap.
+        wide = meter["assess"](raw, (*limits[:-1], F(2)), rest=(0, None))
+        self.assertEqual(wide["status"], "overlap")
+        self.assertEqual(wide["new_reading_error_exclusive_J_m2"], {})
+        endpoint = meter["endpoint"]
+        for value in (F(-1, 3), F(-1, 99999), F(2, 99999), F(4, 3)):
+            self.assertLessEqual(F(endpoint(value)), value)
+            self.assertGreaterEqual(F(endpoint(value, True)), value)
+
+    def test_sensitivity_covers_both_orders_and_one_change_each_way(self):
+        trial = m["rest_meter"]()
+        c = self.pair()["cases"][0]
+        self.assertEqual(trial["stress"](c, "after_rest", "reference", F(".001")),
+                         (F("-.001"), F(".001")))
+        c["grids"][0] = {"reference": {"after_rest": {"front_J_m2": -6}}}
+        for _ in range(2):
+            self.assertEqual(trial["stress"](c, "after_rest", "reference", F(".001")), (-12, 6))
+            c["grids"].reverse()
+
 
 class Limits(unittest.TestCase):
     def test_ties_crossings_and_tiny_margins_stay_unresolved(self):
@@ -202,6 +329,17 @@ class Limits(unittest.TestCase):
                 self.assertFalse(result["grants"])
                 self.assertTrue(result["next_step"])
                 self.assertNotIn("cases", result)
+
+    def test_malformed_or_duplicate_observations_never_start_a_simulation(self):
+        meter = "--meter 0.8 1.2 -1 1 100"
+        for flags in ("--meter 0 1 0 0 0", "--meter 2 1 0 0 0", "--meter 1 1 1 0 0", "--meter 1 1 0 0 -1",
+                      "--first-j-m2 1 2", "--rest-j-m2 1 -", meter + " " + meter, meter + " --rest-j-m2 - -",
+                      meter + " --first-j-m2 0 0 --first-j-m2 0 0", meter + " --rest-j-m2 NaN 1",
+                      meter + " --rest-j-m2 -1 1 --rest-j-m2 - 3"):
+            with self.subTest(flags=flags), self.assertRaises(ValueError):
+                m["parse"]((EXAMPLE + " " + flags).split())
+        option = m["parse"]((EXAMPLE + " " + meter + " --rest-j-m2 -0.25 -").split())
+        self.assertEqual(option.rest_j_m2, [F("-0.25"), None])
 
     def test_dependency_failure_is_a_refusal_not_a_traceback(self):
         p = subprocess.run([sys.executable, "-IBS", str(COMMAND), *EXAMPLE.split(), "--json"],

@@ -1,0 +1,14 @@
+{
+  "schema": "fchem.second-contact.v1",
+  "origin": "synthetic",
+  "source": "Invented repeat-stage means for the same two synthetic coupons.",
+  "first_rest_sha256": "39466d45884dec3051887219b0ca6826b5fb7ddd1249ef76acb6a0e8dbcada28",
+  "coupons": {"rival": "A-14", "reference": "B-20"},
+  "contact_s": "1800",
+  "direction": "into-foam",
+  "flux_columns": ["start_s", "end_s", "rival_W_m2", "reference_W_m2"],
+  "repeat": [
+    ["0", "200", "70", "75"],
+    ["200", "1800", "24.9125", "28.05"]
+  ]
+}

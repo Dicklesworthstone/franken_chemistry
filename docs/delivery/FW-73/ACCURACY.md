@@ -131,6 +131,124 @@ python3 -IB docs/delivery/FW-73/repeat.py 26.19 113.4 --shifts 2 2 --shifts 4 2
 Here each `--shifts` gives the rival and reference freezing shifts in K. Both commands return model
 estimates. The numerical checks cannot say whether a manufactured foam will behave this way.
 
+### Can we tell who leads on reuse before the next contact?
+
+In the two-contact example above the rival takes up about 60.34 kJ/m² on first use under **either**
+freezing assumption. During the eight-hour rest it gives back about 60.34 kJ/m² at a 2 K shift but only
+45.80 kJ/m² at 4 K. The reference gives back about 59.88 kJ/m². These are simulated total heats at the
+front of the layer. A short rest can remove heat while some of the PCM inside continues melting.
+
+A fixed zero error of 1 W/m² contributes 28,800 J/m² over eight hours. That can hide the difference
+between the two rival totals. Compare the foams with the **same** meter. When the duration is equal,
+subtracting the signals cancels that zero. Try the following synthetic readings.
+
+```sh
+D=docs/delivery/FW-73
+python3 -IB "$D/repeat.py" 26.19 113.4 --shifts 2 2 --shifts 4 2 \
+  --meter 0.995 1.005 -1 1 100 --first-j-m2 60340 59880
+python3 -IB "$D/repeat.py" 26.19 113.4 --shifts 2 2 --shifts 4 2 \
+  --meter 0.995 1.005 -1 1 100 --first-j-m2 60340 59880 --rest-j-m2 -52800 -
+```
+
+The first command asks what to measure. The second supplies the rival reading and leaves the reference
+open. Enter **signed indicated totals in J/m²**, positive into the foam, rival then reference. Each
+total covers its whole stage and starts at zero on entry to that stage. Use the same specimens and
+meter through both stages. Match the loading, face and temperature boundaries specified for each stage.
+A dash leaves a reading unknown. The rest lasts eight hours at 22 °C unless changed with `--rest-minutes`.
+
+| Rest readings to try after the same first use (J/m²) | Compatible shifts in K (rival, reference) | Predicted leader at 30 minutes on reuse |
+|---|---|---|
+| `-52800 -` | (2, 2) and (4, 2) | unresolved |
+| `-60340 -59880` | (2, 2) | rival |
+| `-45800 -59880` | (4, 2) | reference |
+| `-52800 -60000` | neither | no fit |
+
+With −52,800 J/m² on the rival, the reference must read roughly −52.63 to −52.12 kJ/m² for one case
+or −67.21 to −66.65 kJ/m² for the other. Although −60,000 J/m² fits either case on its own, the two
+readings in the last row cannot share one calibration. Check the signs, meter and boundary conditions.
+Changing `--meter` to `0.995 1.005 -0.1 0.1 100` before taking rest readings makes the rival alone
+sufficient to distinguish the two cases. A real experiment must justify its calibration independently.
+
+The five `--meter` values are the lower and upper gain, lower and upper unloaded zero in W/m², and
+the maximum absolute indication error in J/m² for each foam and stage. For computed front heat `Q`,
+gain `g`, zero `z` and duration `t`, the indication is `Q/g + t z + e`. Each `e` can vary independently.
+Intersect the meter bounds for every supplied value in coordinates `(1/g, z)`. At each remaining vertex,
+the unread rest indications form a rectangle. Their convex hull gives the possible pairs. The
+[shared polygon calculation](../FW-82/contact_gains.py) checks whether the sets for opposing rankings
+overlap. Touching counts as overlap.
+
+With `--json`, `leader_across_cases` keeps the original comparison. Under `rest_meter`, each compatible
+case has a meter witness, heat ranges and vertices in rival, reference order. `minimal_rest_readings`
+lists the shortest sufficient choices for distinguishing the remaining rankings. For a pair the gap
+is the smallest possible **larger** of the two absolute discrepancies. Each new indication can absorb
+half that gap in extra error before the sets touch. Thus `new_reading_error_exclusive_J_m2` gives the
+strict limit on **total** error per new reading for a separating choice. Keep all earlier bounds fixed.
+Without prior readings the paired limit here is about 3,571.88 J/m². Use the exact fraction at a boundary.
+
+For this sensitivity check, pad the span of the 100- and 200-cell front heats in each channel by the
+larger of their absolute change and 0.001 J/m² on each side. The channels can vary independently inside
+these ranges. This allows more possibilities than just the two grid runs. It gives no bound on solution
+or model error. A listed case with an unresolved repeat ranking can remain unresolved even if it is
+the only one left. No shift between cases is tested. Verify the second contact on the same lots.
+
+### Does the second trace agree with the prediction?
+
+Use the paired [first contact and rest](first-rest.json) to make a prediction **before** inspecting
+[the second contact](second-contact.json). These records are invented. The bins reproduce rounded
+simulation totals and have no measured time profile. The following commands use a new scratch folder.
+Run them from the repository root with NumPy and SciPy.
+
+```sh
+D=docs/delivery/FW-73
+out=$(mktemp -d "${BUILD_SSD:?}/scratch/fw73-repeat.XXXXXXXX") || exit 1
+python3 -IB "$D/repeat.py" 26.19 113.4 --shifts 2 2 --shifts 4 2 \
+  --trace "$D/first-rest.json" --json | tee -a "$out/prediction.json" | wc -c
+python3 -IB "$D/repeat.py" 26.19 113.4 --shifts 2 2 --shifts 4 2 \
+  --trace "$D/first-rest.json" --check-repeat "$out/prediction.json" "$D/second-contact.json"
+```
+
+Both numerical grids retain only the 4 K rival case. It predicts the reference will take up more heat
+on reuse. The second trace indicates 53,860 J/m² for the rival and 59,880 J/m² for the reference.
+Across the full meter calibration, the rival minus reference difference ranges from −6,251.1 to
+−5,790.9 J/m². The sign agrees. Each grid also has a single calibration that fits all six totals.
+
+Check those conclusions separately. Here are two changes to try **only on synthetic copies** of
+the second trace. Keep the first 200 seconds unchanged and vary the last 1,600 seconds.
+
+| Final bin, rival and reference (W/m²) | Indicated totals (J/m²) | Ranking check | Joint fit |
+|---|---|---|---|
+| 24.9125 and 28.05 | 53,860 and 59,880 | agrees | both grids |
+| 25.5375 and 28.675 | 54,860 and 60,880 | agrees | neither grid, even with the sensitivity ranges |
+| 24.975 and 27.9875 | 53,960 and 59,780 | agrees | only the wider sensitivity ranges |
+
+In the last row each heat fits separately on both grids. One calibration cannot reproduce both.
+The 200-cell result misses by at least 1.09 J/m² even after allowing the full indication errors.
+`repeat_check.cases` records the individual fits and `minimum_worst_gap_J_m2` for each surviving
+history. This is the smallest possible larger discrepancy between the observed and forecast
+indications. Zero includes contact at an edge. Each successful check supplies one compatible meter,
+six heats and six indication errors. Never combine one grid's first use with another grid's rest.
+The `sensitivity` result permits independent variation inside the numerical ranges described above.
+
+**Recording a pair.** Keep the same coupons, lots, face, loading and stable meter through the two uses
+and rest. Supply both flux columns in **rival then reference** order. In each stage give 1–4,096
+contiguous bins starting at zero and ending at the full duration in seconds. Supply signed interval
+means in W/m², positive into the foam. Negative returns contribute to the integral. Point samples,
+partial bins, unmeasured edge losses or a drifting zero require a different analysis.
+
+Use the examples' exact keys and quoted decimal values. Identify the source and use `reported`
+for an actual record. Check the initial state, layer construction, imposed temperatures, contact
+resistances and insulation independently. The program checks the supplied declarations only.
+The first file supplies the meter, duties and both earlier records. In the second file set
+`first_rest_sha256` to `trace.input_sha256` from the prediction, which covers all original bytes.
+Keep the same specimen IDs and origin. Each record may be up to 512 KiB. One path may be `-` for stdin.
+
+Save the original JSON unchanged, including the simulation arguments in your notes. The command
+recomputes it and checks the saved bytes before reading the second trace. Changed code, inputs,
+numerical outputs or prediction edits can require a fresh prediction. Keep the original for the
+record. A byte match cannot establish when anyone saw the outcome. A valid disagreement is a completed
+comparison. A malformed record, stale prediction or lack of any compatible earlier case to test
+returns a refusal. A successful comparison cannot establish a freezing mechanism or qualify a product.
+
 ### Can paired readings settle both tests?
 
 Suppose one lot has a melting midpoint somewhere from 26.18 to 26.20 °C. At 113.4 J/g, a 2 K freezing
@@ -298,6 +416,7 @@ python3 -IB docs/delivery/FW-73/test_accuracy.py      # physics and grid refinem
 python3 -IB docs/delivery/FW-73/test_decision.py      # margins, reversals and refusals
 python3 -IB docs/delivery/FW-73/test_both.py          # shared melting intervals and endpoints
 python3 -IB docs/delivery/FW-73/test_repeat.py        # two contacts with a cooling step
+python3 -IB docs/delivery/FW-73/test_repeat_trace.py  # signed bins and saved repeat prediction
 python3 -IB docs/delivery/FW-77/touch_grid.py         # recompute the refined table and sampled discrepancies
 ```
 

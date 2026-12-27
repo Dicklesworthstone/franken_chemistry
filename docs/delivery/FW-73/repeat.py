@@ -11,6 +11,7 @@ import json
 import runpy
 import sys
 import tomllib
+from fractions import Fraction as F
 from functools import cache
 from math import isfinite
 from pathlib import Path
@@ -35,8 +36,18 @@ def parse(argv):
     p.add_argument("--shifts", type=number, nargs=2, metavar=("RIVAL_K", "REFERENCE_K"), action="append",
                    required=True, help="one pair of 0–8 K shifts per case, up to eight separate cases")
     p.add_argument("--rest-minutes", type=number, help="whole minutes at 22 °C, 1–1440 (default 480)")
+    p.add_argument("--meter", type=number, nargs=5, metavar=("G_LOW", "G_HIGH", "Z_LOW", "Z_HIGH", "ERROR"),
+                   help="plan a repeat comparison with one gain, one unloaded zero in W/m² and "
+                        "absolute indication error per stage and foam in J/m²")
+    for stage in ("first", "rest"):
+        p.add_argument(f"--{stage}-j-m2", nargs=2, metavar=("RIVAL", "REFERENCE"),
+                       type=lambda value: None if value == "-" else number(value),
+                       help="with --meter, signed indicated totals into foam for the whole stage, - for missing")
+    p.add_argument("--trace", metavar="FILE", help="paired interval means over first contact and rest, or -")
+    p.add_argument("--check-repeat", nargs=2, metavar=("SAVED", "SECOND"),
+                   help="with --trace, replay its saved JSON before testing the second-contact record")
     p.add_argument("--json", action="store_true", help="include stage balances and both numerical grids")
-    for flag in ("--rest-minutes", "--json"):
+    for flag in ("--rest-minutes", "--json", "--meter", "--first-j-m2", "--rest-j-m2", "--trace", "--check-repeat"):
         if sum(a.partition("=")[0] == flag for a in argv) > 1:
             raise ValueError(f"provide {flag} only once")
     args = p.parse_args(argv)
@@ -50,6 +61,20 @@ def parse(argv):
         raise ValueError("provide each pair of shifts only once")
     if args.rest_minutes is not None and not (1 <= args.rest_minutes <= 1440 and args.rest_minutes.denominator == 1):
         raise ValueError("give a whole number of rest minutes from 1 to 1440")
+    if args.meter is not None:
+        low, high, z0, z1, error = args.meter
+        if not (0 < low <= high and z0 <= z1 and error >= 0):
+            raise ValueError("give ordered positive gains, ordered zero bounds and a nonnegative heat error")
+    for pair in (args.first_j_m2, args.rest_j_m2):
+        if pair is not None and (args.meter is None or pair == [None, None]):
+            raise ValueError("supply --meter and at least one signed total in each requested pair")
+    if args.trace is not None and any(v is not None for v in (args.meter, args.first_j_m2, args.rest_j_m2)):
+        raise ValueError("--trace supplies its own calibration and both signed records")
+    if args.check_repeat is not None:
+        if args.trace is None:
+            raise ValueError("--check-repeat requires --trace and the original simulation settings")
+        if [args.trace, *args.check_repeat].count("-") > 1:
+            raise ValueError("only one input may use standard input")
     return args
 
 
@@ -105,11 +130,29 @@ def leader(deltas):
     return "rival" if lo > margin else "reference" if hi < -margin else "unresolved"
 
 
+@cache
+def rest_meter():
+    return runpy.run_path(str(HERE / "rest_meter.py"))
+
+
+@cache
+def trace_reader():
+    return runpy.run_path(str(HERE / "repeat_trace.py"))
+
+
 def compare(args):
     raw = tomllib.loads(chart["checked"](HERE / "scenario.toml", chart["SCENARIO"]))
     model = runpy.run_path(str(HERE / "accuracy.py"))
     s = model["flatten"](raw)
     rest_s = 60 * int(args.rest_minutes) if args.rest_minutes is not None else s["recharge.duration_s"]
+    prepared = None
+    if args.trace is not None:
+        trace = trace_reader()
+        saved = None
+        if args.check_repeat is not None and args.check_repeat[0] != "-":
+            saved = trace["saved_answer"](args.check_repeat[0])
+        trace_raw = trace["read"](args.trace, trace["plate"]["LIMIT"])
+        prepared = trace["early"](trace_raw, args, s, rest_s)
     rival = (float(args.melting_C), float(args.fusion_J_g))
     reference = (s["reference_candidate.melting_point_C"], s["reference_candidate.fusion_heat_J_g"])
 
@@ -135,7 +178,7 @@ def compare(args):
         choices = {case["leader"][key] for case in cases}
         return choices.pop() if len(choices) == 1 else "unresolved"
 
-    return {
+    result = {
         "colour": "Estimated", "admitted": False, "grants": [],
         "scope": ("FW-73 fixed layer, published inputs and assumed properties. Hypothetical paired shifts only. "
                   "Both grids must agree beyond their observed difference and the heat balance tolerance. "
@@ -156,6 +199,17 @@ def compare(args):
         "product_verdict": "Indeterminate", "product_threshold": "ThresholdUnset (OPEN-OWN-11)",
         "next_measurement": NEXT, "cases": cases,
     }
+    if prepared is not None:
+        result["rest_meter"] = rest_meter()["assess"](result, *prepared[1:])
+        result["trace"] = trace["predict"](result, prepared, rest_meter())
+        if args.check_repeat is not None:
+            if saved is None:
+                saved = trace["saved_answer"]("-")
+            result["repeat_check"] = trace["against"](result, prepared, rest_meter(), saved, args.check_repeat[1],
+                                                     encode(result).encode("utf-8"))
+    elif args.meter is not None:
+        result["rest_meter"] = rest_meter()["assess"](result, args.meter, args.first_j_m2, args.rest_j_m2)
+    return result
 
 
 def summary(report):
@@ -190,20 +244,36 @@ def summary(report):
     lines += ["", f"Across the listed cases at 30 min  ·  first {wins['first_1800s']}, repeat {wins['repeat_1800s']}.",
               "A lead must clear both the grid change and the heat balance tolerance on both grids.",
               "Assumed FW-73 layer and rate-independent freezing. Product threshold unset. No admission or grants.", NEXT]
+    if "rest_meter" in report:
+        lines.extend(rest_meter()["display"](report["rest_meter"]))
+    if "trace" in report:
+        lines.extend(trace_reader()["display"](report))
     return "\n".join(lines)
+
+
+def exact(value):
+    if isinstance(value, F):
+        return str(value)
+    raise TypeError(f"unexpected output type {type(value).__name__}")
+
+
+def encode(result):
+    return json.dumps(result, allow_nan=False, ensure_ascii=False, indent=2, default=exact)
 
 
 def main(argv):
     try:
         args = parse(argv)
         result = compare(args)
-        text = json.dumps(result, allow_nan=False, ensure_ascii=False, indent=2)
-        print(text if args.json else summary(result))
+        print(encode(result) if args.json else summary(result))
     except (ArithmeticError, ImportError, OSError, RuntimeError, ValueError) as error:
         budget = isinstance(error, BudgetError)
         step = (f"Limit the comparison to {MAX_PAIRS} paired cases." if budget else
                 "Check --help, NumPy, SciPy and the pinned scenario. " + NEXT)
-        print(json.dumps({"refusal": "FCHEM-RUNG-BUDGET" if budget else "FCHEM-RUNG-OUT-OF-DOMAIN",
+        code = "FCHEM-RUNG-BUDGET" if budget else "FCHEM-RUNG-OUT-OF-DOMAIN"
+        if hasattr(error, "code"):
+            code, step = error.code, trace_reader()["GUIDE"]
+        print(json.dumps({"refusal": code,
                           "reason": str(error), "admitted": False, "grants": [], "next_step": step}, ensure_ascii=False))
         return 2
     return 0

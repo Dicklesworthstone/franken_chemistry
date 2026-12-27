@@ -1,0 +1,37 @@
+{
+  "schema": "fchem.first-rest.v1",
+  "origin": "synthetic",
+  "source": "Invented two-bin signals with the rounded totals from the four-kelvin rival case.",
+  "articles": {
+    "rival": {"coupon": "A-14", "lot": "A", "melting_C": "26.19", "fusion_J_g": "113.4"},
+    "reference": {"coupon": "B-20", "lot": "B", "melting_C": "25.69", "fusion_J_g": "103.4"}
+  },
+  "duty": {
+    "initial_branch": "warming",
+    "initial_foam_K": "295.15",
+    "contact_s": "1800",
+    "contact_K": "307.15",
+    "contact_resistance_m2K_W": "0.03",
+    "rest_s": "28800",
+    "rest_K": "295.15",
+    "rest_resistance_m2K_W": "0.10",
+    "loaded_thickness_m": "0.025",
+    "rear": "insulated"
+  },
+  "meter": {
+    "source": "Planted common gain and unloaded zero on both foams through all three stages",
+    "direction": "into-foam",
+    "gain": ["0.995", "1.005"],
+    "zero_W_m2": ["-1", "1"]
+  },
+  "error_J_m2": "100",
+  "flux_columns": ["start_s", "end_s", "rival_W_m2", "reference_W_m2"],
+  "first": [
+    ["0", "200", "80", "75"],
+    ["200", "1800", "27.7125", "28.05"]
+  ],
+  "rest": [
+    ["0", "2000", "-9.50", "-16.54"],
+    ["2000", "28800", "-1", "-1"]
+  ]
+}
