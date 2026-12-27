@@ -28,6 +28,38 @@ pub struct RecipePuContext {
     pub inactive: BTreeMap<String, String>,
 }
 
+fn check_batch_mass(mass: Rational) -> FormulationResult<()> {
+    if mass <= Rational::ZERO {
+        return Err(unclosed(
+            "the bound recipe's physical batch mass must be strictly positive",
+            "Supply a positive batch_mass_g in grams.",
+        ));
+    }
+    Ok(())
+}
+
+impl RecipePuContext {
+    /// Check the supplemental declarations before opening a recipe, including a live input stream.
+    /// Only binding the recipe can check its basis, slot membership and chemical compatibility.
+    ///
+    /// # Errors
+    /// Refuses a nonpositive explicit mass, negative residual water, or an invalid exclusion label.
+    pub fn validate_without_recipe(&self) -> FormulationResult<()> {
+        if let Some(mass) = self.batch_mass_g {
+            check_batch_mass(mass)?;
+        }
+        crate::units::nonnegative(self.residual_water_g.bounds().lo(), "residual water mass")?;
+        for (name, rationale) in &self.inactive {
+            crate::units::label(name, "slot name")?;
+            crate::units::label(
+                rationale,
+                &format!("accounting exclusion rationale for {name}"),
+            )?;
+        }
+        Ok(())
+    }
+}
+
 /// The original compiled document and its separately scaled, recipe-bound PU
 /// accounting. Neither commands nor the candidate route are rewritten.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -128,12 +160,7 @@ impl RecipeDecl {
                 ));
             }
         };
-        if batch_mass_g <= Rational::ZERO {
-            return Err(unclosed(
-                "the bound recipe's physical batch mass must be strictly positive",
-                "Supply a positive batch_mass_g in grams.",
-            ));
-        }
+        check_batch_mass(batch_mass_g)?;
         if matches!(compiled.spec.entry_basis(), BasisDecl::MassGrams)
             && batch_mass_g != entry_total
         {
