@@ -1,8 +1,8 @@
 {
   "bead": "BD-020",
-  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
+  "commit": "30adb7000d441d10922b702347518be064d109d1",
   "crate": "xtask",
-  "date": "2026-12-10",
+  "date": "2026-12-27",
   "gates": [
     {
       "gate_id": "G-SUB-03",
@@ -10,9 +10,8 @@
       "planted_defect": "rev mismatch, sibling drift, confined_to, dev-kind, unpinned lock rewrite",
       "planted_outcome": "FAIL",
       "test": "xtask/tests/g_sub_03_stack_lock.rs",
-      "test_file_blake3": "b3:554459592776a6e0c060a0d79def0101713ac1287d0b6466a1a3da36d6ddfbfd"
+      "test_file_blake3": "b3:95b8e9e17142dece9f401e72acde9a79483af3da4bdc1348fa77ee55e44b20ac"
     }
   ],
-  "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

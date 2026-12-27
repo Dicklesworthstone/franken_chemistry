@@ -1,8 +1,8 @@
 {
   "bead": "BD-023",
-  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
+  "commit": "30adb7000d441d10922b702347518be064d109d1",
   "crate": "xtask",
-  "date": "2026-12-10",
+  "date": "2026-12-27",
   "gates": [
     {
       "gate_id": "G-VV-CGR-03",
@@ -10,7 +10,7 @@
       "planted_defect": "PD-54 forged Color::Validated outside fchem-admit",
       "planted_outcome": "FAIL",
       "test": "xtask/tests/cgr_03.rs",
-      "test_file_blake3": "b3:6e052f708789c4ae36485a39b176b80b2830277e062c21466e5857d2724bbdb9"
+      "test_file_blake3": "b3:f12721d10f0ef2561a22eb86e7b4bc3e72212b736a32411801b19add7ac49126"
     },
     {
       "gate_id": "G-VV-CGR-04",
@@ -18,9 +18,8 @@
       "planted_defect": "PD-55 promotion without admission handle",
       "planted_outcome": "FAIL",
       "test": "xtask/tests/cgr_04.rs",
-      "test_file_blake3": "b3:86735158451e2b6c0107ceeacee20435310737606c757ef4062be105bce9a8ec"
+      "test_file_blake3": "b3:03113f24fff910229f6a7205f5e88acc70aa079ba9180504e5065f3bdd35bdbb"
     }
   ],
-  "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

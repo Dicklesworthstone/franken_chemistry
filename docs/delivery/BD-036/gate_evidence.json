@@ -7,16 +7,16 @@
     "target_met": true,
     "target_ms": 1.0
   },
-  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
+  "commit": "30adb7000d441d10922b702347518be064d109d1",
   "crate": "fchem-molgraph",
-  "date": "2026-12-10",
+  "date": "2026-12-27",
   "gates": [
     {
       "gate_id": "G-RUNG-01-round-trip",
       "honest_outcome": "PASS",
       "planted_outcome": "FAIL",
       "test": "crates/fchem-molgraph/tests/g_rung_01_round_trip.rs",
-      "test_file_blake3": "b3:81b3677f4cf1a2cf4e9e6d1d0c6b5c84fb8e0a56ff6a81a27a8620c08d94a1d1"
+      "test_file_blake3": "b3:df8a2a22f3f1a36cab9b3e76f9a04ac394a99b5e76b81e7333c80a63ff586eff"
     },
     {
       "gate_id": "G-VV-CG3-01",
@@ -30,23 +30,22 @@
       "honest_outcome": "PASS",
       "planted_outcome": "FAIL",
       "test": "crates/fchem-molgraph/tests/cg3_02_completeness.rs",
-      "test_file_blake3": "b3:4e79b521605c2fa06dfb316d5acfee774db87c6166410ba0639119e00eed61ec"
+      "test_file_blake3": "b3:eef3a61ca89d47ff097f52f9505f82e88239e9e42f8b7a2ab33e77f0bdd6530d"
     },
     {
       "gate_id": "G-VV-CG3-11",
       "honest_outcome": "PASS",
       "planted_outcome": "FAIL",
       "test": "crates/fchem-molgraph/tests/cg3_11_paths.rs",
-      "test_file_blake3": "b3:63ca4d1638aee85973736eadfa7447ac815ed0e98d232b64f24db1aa35ced1ec"
+      "test_file_blake3": "b3:2dcebadf294f7441be808aef6637c50e140350acad16389993d4163218d2240f"
     },
     {
       "gate_id": "G-VV-CGX-04",
       "honest_outcome": "PASS",
       "planted_outcome": "FAIL",
       "test": "crates/fchem-molgraph/tests/cgx_04_full_width.rs",
-      "test_file_blake3": "b3:183755929170f4ac296b228af10fae0c00bd5231b92b84e26d1c41e34be54699"
+      "test_file_blake3": "b3:5c6075f1c22d50160ea39de9ae49fd0a67990a3ac4209cb8eda86a154a7f1ec1"
     }
   ],
-  "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

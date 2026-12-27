@@ -1,8 +1,8 @@
 {
   "bead": "BD-062",
-  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
+  "commit": "30adb7000d441d10922b702347518be064d109d1",
   "crate": "fchem-vv",
-  "date": "2026-12-10",
+  "date": "2026-12-27",
   "gates": [
     {
       "gate_id": "G-VV-CG5-01",
@@ -10,7 +10,7 @@
       "planted_defect": "PD-39 cross-isa over fs-thermochem",
       "planted_outcome": "FAIL",
       "test": "crates/fchem-vv/tests/cg5_01.rs",
-      "test_file_blake3": "b3:5babcd3257e3da692094458b3ca666dac0257217abf48d747f34037b75675229"
+      "test_file_blake3": "b3:b9df53d105572bc0e107e63de6fc35ebb47a5ac9787aff87fa40c9c0f00c13ed"
     },
     {
       "cross_isa_arm": "NotApplicable",
@@ -19,7 +19,7 @@
       "planted_defect": "PD-40 refrozen golden without coupling bump",
       "planted_outcome": "FAIL",
       "test": "crates/fchem-vv/tests/cg5_02.rs",
-      "test_file_blake3": "b3:54ba96ce2d1d9cbd6e24880d3d27c2368a20c9ae750fff5e1ac25395fc652e88"
+      "test_file_blake3": "b3:3c12247e33987f6199e33c5e3270285fb50974f1933cbb95c2ad8a89917463f4"
     },
     {
       "gate_id": "G-VV-CG5-03",
@@ -27,9 +27,8 @@
       "planted_defect": "PD-41 powi / platform libm in cross-isa path",
       "planted_outcome": "FAIL",
       "test": "xtask/tests/cg5_03.rs",
-      "test_file_blake3": "b3:bdc4ab168742d3b859e80e93555c258c45e4dd59d7d3f924f1360dbc45cceea9"
+      "test_file_blake3": "b3:d914e126c914a84405a4cda415210aa11aef04f7ad126cdacbbf88bf8c7ca6c6"
     }
   ],
-  "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }

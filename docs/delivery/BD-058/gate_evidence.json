@@ -1,8 +1,8 @@
 {
   "bead": "BD-058",
-  "commit": "6d029021c4901d9a26ac8a67d93860405972db92",
+  "commit": "30adb7000d441d10922b702347518be064d109d1",
   "crate": "fchem-vv",
-  "date": "2026-12-10",
+  "date": "2026-12-27",
   "gates": [
     {
       "gate_id": "G-VV-CG1-02",
@@ -10,7 +10,7 @@
       "planted_defect": "PD-04 T-ladder global fit 1.81 rejected",
       "planted_outcome": "FAIL",
       "test": "crates/fchem-vv/tests/cg1_02.rs",
-      "test_file_blake3": "b3:ef28a3810b3e0d138f9eca8107d62509f6a397cae2decb611febc8a22eefa60f"
+      "test_file_blake3": "b3:f1d1386846f8cfeaca5fd19f0c4a1aa4a6199158bb6c99a901be1fc40257f633"
     },
     {
       "gate_id": "G-VV-CGR-06",
@@ -18,9 +18,8 @@
       "planted_defect": "PD-57 ignored or dead planted arm",
       "planted_outcome": "FAIL",
       "test": "crates/fchem-vv/tests/cgr_06.rs",
-      "test_file_blake3": "b3:29b3028f4584e55cd58af12ce7a840ae72140fb23ccb4e6d4e32f54a9928a707"
+      "test_file_blake3": "b3:609f9df591e11b543dec77bd8bd1e205d5241c480cb8258d97b9b1034ef3b484"
     }
   ],
-  "rch_job": "j-30145446194185324-vmi1227854",
   "schema": "fchem.gate-arm-record.v1"
 }
