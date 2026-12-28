@@ -10,9 +10,9 @@
 //! outcome is neither: `Unavailable`, when the rch build path refused the run (§46.1). The bead is then blocked, never
 //! failed, and the run is still not green ([`exit_code`] 3).
 //!
-//! A child runs in its own process group. At its deadline the whole group is killed with `kill -KILL -<pgid>` (the std
-//! route §46.6 names) and the check is recorded as timed out, naming the limit that fired (the check's own or its
-//! lane's). An in-process check that outlives its deadline is recorded the same way; its thread is left to finish on
+//! A child runs in its own process group. At its deadline the whole group is killed with `kill -KILL -- -<pgid>`
+//! (the std route §46.6 names) and the check is recorded as timed out, naming the limit that fired (the check's own or
+//! its lane's). An in-process check that outlives its deadline is recorded the same way; its thread is left to finish on
 //! its own, because std cannot stop a thread.
 //!
 //! What green does NOT prove: that a check saw what it cannot see (each check prints its own NOT-checked list), that a
@@ -275,11 +275,18 @@ fn drain(rx: &mpsc::Receiver<Vec<u8>>, until: Instant, out: &mut Vec<u8>) {
     }
 }
 
+/// The arguments that kill group `pgid`. The `--` is needed: without it procps 4.0.1 to 4.0.4 take the negative number for
+/// an option and signal `-<first digit>`, which for a number that starts with 1 is every process of the user, and procps
+/// 3.3.17 signals the caller's own group (fc-bd-001-cdpla).
+fn group_kill_args(pgid: u32) -> [String; 3] {
+    ["-KILL".to_owned(), "--".to_owned(), format!("-{pgid}")]
+}
+
 fn kill_group(child: &mut Child) {
     #[cfg(unix)]
     {
         let _ = Command::new("kill")
-            .args(["-KILL", &format!("-{}", child.id())])
+            .args(group_kill_args(child.id()))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::null())
@@ -594,6 +601,11 @@ pub fn failed(results: &[CheckResult]) -> BTreeSet<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_group_kill_ends_option_parsing_before_the_group_number() {
+        assert_eq!(group_kill_args(12_345), ["-KILL", "--", "-12345"]);
+    }
 
     #[test]
     fn rch_refusals_and_panics_are_read_from_child_output() {

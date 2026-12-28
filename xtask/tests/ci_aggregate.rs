@@ -162,6 +162,26 @@ fn a_check_past_its_timeout_is_stopped_with_its_children() {
     assert_eq!(r[0].outcome, Outcome::TimedOut("check timeout 1 s".into()));
 }
 
+/// The leader's end alone would also give `TimedOut`. A child that lived on shows itself by the file it writes.
+#[test]
+fn no_child_of_a_timed_out_check_lives_on() {
+    let dir = scratch("agg-timeout-children");
+    let (started, late) = (dir.join("started"), dir.join("late"));
+    let body = format!(
+        "(touch '{}'; sleep 6; touch '{}') & sleep 60",
+        started.display(),
+        late.display()
+    );
+    let r = run_checks(&[sh("leaves a child", &body, 3)], &env(&dir), 1, None);
+    assert_eq!(r[0].outcome, Outcome::TimedOut("check timeout 3 s".into()));
+    assert!(
+        started.exists(),
+        "the child never ran, so this shows nothing"
+    );
+    std::thread::sleep(Duration::from_secs(6));
+    assert!(!late.exists(), "a child of the check outlived its group");
+}
+
 #[test]
 fn an_rch_refusal_is_unavailable_and_blocks_without_failing() {
     let dir = scratch("agg-rch");
