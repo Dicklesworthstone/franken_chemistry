@@ -519,6 +519,35 @@ fn further(verb: &Verb) -> Vec<Ran> {
     };
     let example = || std::fs::read_to_string(root().join(verb.example[0])).unwrap();
     match verb.path {
+        ["screen", "fusion" | "liquidus"] => {
+            // Only the cell spectrum has volumes. Exercise the optional
+            // mixture reports and the binary interaction on their own inputs.
+            let run = |file: &str, options: &[&str]| {
+                let path = format!("annex/fchem-cli/examples/inputs/{file}.json");
+                let args = [verb.path, &[path.as_str()], &verb.example[1..], options].concat();
+                let ran = fchem(&args);
+                assert_eq!(ran.exit, 0, "{}", ran.context());
+                ran
+            };
+            if verb.path == ["screen", "fusion"] {
+                return vec![run("levels", &[])];
+            }
+            vec![
+                run("level-mixture", &[]),
+                run("regular-liquid", &[]),
+                run(
+                    "partial-melt",
+                    &[
+                        "--solidus",
+                        "--fractions",
+                        "--batch-g",
+                        "100",
+                        "--heat-from",
+                        "210K",
+                    ],
+                ),
+            ]
+        }
         ["polymer", "solution"] => {
             // The stable example has no trial. Change only the chain distribution to
             // exercise the split witness at the same Mn, Mw and solvent conditions.

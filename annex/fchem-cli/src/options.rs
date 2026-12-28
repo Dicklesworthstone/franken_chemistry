@@ -135,7 +135,7 @@ pub(crate) fn explained(path: &[&str]) -> &'static [&'static str] {
             "--seconds SECONDS... (up to 12 lengths of the contact, each 0.1 to 604800; default 60 1800 28800)",
         ],
         ["screen", "liquidus"] => &[
-            "FILE|- (a liquidus JSON request or standard input. For mole portions, limits and target in K see annex/fchem-cli/examples/inputs/four-solids.json or level-mixture.json for cell spectra. For two molecules only, liquid_interaction_J_mol adds a constant W range for excess Gibbs energy W x(1-x), as in regular-liquid.json)",
+            "FILE (a liquidus JSON request. Use - for standard input. For mole portions, limits and target in K see annex/fchem-cli/examples/inputs/four-solids.json or level-mixture.json for cell spectra. For two molecules only, liquid_interaction_J_mol adds a constant W range for excess Gibbs energy W x(1-x), as in regular-liquid.json)",
             "--origin computed|measured|calibrated|synthetic (required. Declare where the phase functions came from)",
             "--source TEXT (required. Identify the data and any shared assumptions or calibration)",
             "--fractions (also bound the liquid mole fraction and each ingredient's liquid and solid amounts in the chosen recipe at the target)",
@@ -144,7 +144,7 @@ pub(crate) fn explained(path: &[&str]) -> &'static [&'static str] {
             "--solidus (also find the first melting temperature, composition of the first liquid, maximum fraction liquid at that temperature and span to last melt for the chosen recipe. Requires a cold endpoint below first melt)",
         ],
         ["screen", "fusion"] => &[
-            "FILE|- (a melting JSON request or standard input. See annex/fchem-cli/examples/inputs/two-solids.json for molar energies in J/mol or levels.json for cell energies in eV, volumes in Å³ and degeneracies. Give pressure in Pa and temperatures in K)",
+            "FILE (a melting JSON request. Use - for standard input. See annex/fchem-cli/examples/inputs/two-solids.json for molar energies in J/mol or levels.json for cell energies in eV, volumes in Å³ and degeneracies. Give pressure in Pa and temperatures in K)",
             "--origin computed|measured|calibrated|synthetic (required. How the phase functions were obtained. Synthetic means invented)",
             "--source TEXT (required. Identify the common reference and the source of the phase data)",
         ],

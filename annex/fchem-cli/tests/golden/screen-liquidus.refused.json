@@ -1,0 +1,2 @@
+{"args":["screen","liquidus","--no-such-flag"],"claim_class":"Refused","blake3":"b23387406ac253c3115c548d6d040b737acd74bd2209e1e45dceec915bf0858b"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem screen liquidus FILE|- --origin computed|measured|calibrated|synthetic --source TEXT [--fractions] [--solidus] [--heat-from START_K] [--batch-g GRAMS]","proposed":true,"what":"give one phase file, its origin and its source"}}

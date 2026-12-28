@@ -33,6 +33,13 @@ fn root() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
+/// Use the same repository-relative example paths for table and JSON requests.
+pub fn fchem_command() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_fchem"));
+    command.current_dir(root());
+    command
+}
+
 /// Run `fchem ARGS --format json` at the repository root.
 pub fn fchem(args: &[&str]) -> Ran {
     fchem_input(args, None)
@@ -49,8 +56,8 @@ pub fn fchem_input(args: &[&str], input: Option<&str>) -> Ran {
 /// Run literal arguments, including verb arguments after a global `--`.
 pub fn fchem_exact(args: &[&str], input: Option<&str>) -> Ran {
     let start = Instant::now();
-    let mut command = Command::new(env!("CARGO_BIN_EXE_fchem"));
-    command.args(args).current_dir(root());
+    let mut command = fchem_command();
+    command.args(args);
     let out = if let Some(text) = input {
         let mut child = command
             .stdin(Stdio::piped())

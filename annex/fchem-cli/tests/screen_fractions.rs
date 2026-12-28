@@ -90,10 +90,14 @@ fn the_same_recipe_can_leave_crystals_in_only_three_ingredients() {
         );
         assert_eq!(r.text("payload.at_target"), Some("excluded"));
         assert_eq!(r.text("payload.fractions.state"), Some("partial"));
-        assert_eq!(
-            r.text("passport.provenance"),
-            file.text("passport.provenance")
-        );
+    }
+    let provenance = file.text("passport.provenance").unwrap();
+    for r in [&stdin, &first, &middle] {
+        assert_eq!(r.text("passport.provenance"), Some(provenance));
+    }
+    // Identical decoded amounts still have distinct source bytes or report options.
+    for r in [&spaced, &plain] {
+        assert_ne!(r.text("passport.provenance").unwrap(), provenance);
     }
     if let Value::Object(fields) = plain.payload() {
         for (key, value) in fields {
@@ -144,6 +148,46 @@ fn the_same_recipe_can_leave_crystals_in_only_three_ingredients() {
         middle.line,
         plain.line,
     ]);
+}
+
+#[test]
+fn report_order_preserves_the_passport_but_not_the_exact_invocation() {
+    let mut words = args(FILE).to_vec();
+    words.extend(["--heat-from", "210K", "--batch-g", "100", "--solidus"]);
+    let file = fchem(&words);
+    assert_eq!(file.exit, 0, "{}", file.line);
+    let other = pipe_reports("100", "210K");
+    assert_eq!(other.exit, 0, "{}", other.line);
+    assert_eq!(file.payload(), other.payload());
+    assert_ne!(file.text("inputs_blake3"), other.text("inputs_blake3"));
+    let provenance = file.text("passport.provenance").unwrap();
+    assert_eq!(other.text("passport.provenance"), Some(provenance));
+    for changed in [pipe_reports("99", "210K"), pipe_reports("100", "211K")] {
+        assert_eq!(changed.exit, 0, "{}", changed.line);
+        assert_ne!(changed.text("passport.provenance").unwrap(), provenance);
+    }
+    assert_valid(&[file.line, other.line]);
+}
+
+fn pipe_reports(grams: &str, initial: &str) -> Ran {
+    fchem_input(
+        &[
+            "screen",
+            "liquidus",
+            "-",
+            "--solidus",
+            "--batch-g",
+            grams,
+            "--heat-from",
+            initial,
+            "--fractions",
+            "--source",
+            "invented mixture",
+            "--origin",
+            "synthetic",
+        ],
+        Some(SAMPLE),
+    )
 }
 
 #[test]

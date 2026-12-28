@@ -7,7 +7,6 @@ use fchem_cli::json::Value;
 use fchem_elements::Rational as Q;
 use run::{Ran, assert_valid, fchem, fchem_input, validate};
 use std::io::Write;
-use std::process::Command;
 
 const FILE: &str = "annex/fchem-cli/examples/inputs/partial-melt.json";
 const SAMPLE: &str = include_str!("../examples/inputs/partial-melt.json");
@@ -294,7 +293,7 @@ fn the_batch_is_bound_to_its_receipt_and_the_schema_knows_its_units() {
         assert_ne!(mutated, r.line);
         assert!(validate(&[mutated]).is_err(), "accepted {before}");
     }
-    let printed = Command::new(env!("CARGO_BIN_EXE_fchem"))
+    let printed = run::fchem_command()
         .args(args)
         .args(["--format", "table"])
         .output()

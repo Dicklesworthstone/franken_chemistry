@@ -7,7 +7,6 @@ use fchem_cli::json::Value;
 use fchem_elements::Rational as Q;
 use run::{Ran, assert_valid, fchem, fchem_input, validate};
 use std::io::Write;
-use std::process::Command;
 
 const FILE: &str = "annex/fchem-cli/examples/inputs/partial-melt.json";
 const SAMPLE: &str = include_str!("../examples/inputs/partial-melt.json");
@@ -261,7 +260,7 @@ fn changing_the_heat_breaks_replay_and_the_public_schema_checks_units_and_bounds
     }
     let help = fchem(&["screen", "liquidus", "--help"]);
     assert!(help.line.contains("--heat-from 210K"));
-    let printed = Command::new(env!("CARGO_BIN_EXE_fchem"))
+    let printed = run::fchem_command()
         .args(args)
         .args(["--format", "table"])
         .output()

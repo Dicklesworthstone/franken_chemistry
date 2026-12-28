@@ -1,0 +1,2 @@
+{"args":["screen","fusion","--no-such-flag"],"claim_class":"Refused","blake3":"58d89a9e1e80c534ad2b12976fdccda058e36faae14052d2cfcdbf2b55cccc29"}
+{"payload":null,"refusal":{"code":"FCHEM-IO-SCHEMA-INVALID","deciding_experiment":null,"fix":"Usage: fchem screen fusion FILE|- --origin computed|measured|calibrated|synthetic --source TEXT","proposed":true,"what":"give one phase file, its origin and its source"}}

@@ -333,6 +333,14 @@ pub const FUSION: Stamp = Stamp {
 };
 
 pub const LIQUIDUS: Stamp = Stamp {
+    unordered: &[
+        ("--origin", 1),
+        ("--source", 1),
+        ("--fractions", 0),
+        ("--solidus", 0),
+        ("--heat-from", 1),
+        (crate::batch::OPTION, 1),
+    ],
     blockers: &[
         "NoCalibrationRecord{phase-functions}",
         "NoCalibrationRecord{liquid-activity-pure-crystals}",
