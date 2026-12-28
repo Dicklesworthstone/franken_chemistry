@@ -176,7 +176,10 @@ fn normalized_norm(values: &[f64], divisor: f64) -> f64 {
     if scale == 0.0 {
         return 0.0;
     }
-    let (sum, error) = corrected_sum(values, &|x| (x / scale).powi(2));
+    let (sum, error) = corrected_sum(values, &|x| {
+        let ratio = x / scale;
+        ratio * ratio
+    });
     scale * ((sum + error).sqrt() / divisor)
 }
 
