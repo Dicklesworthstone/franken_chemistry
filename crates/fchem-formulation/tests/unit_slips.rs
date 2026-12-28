@@ -158,12 +158,13 @@ fn no_core_stores_more_than_three_kilojoules_per_gram() {
     read(&reported(r#"["180", "3000"]"#)).unwrap();
     // 20 mg written in grams passes the least sample mass. The heat per gram shows it.
     let grams = record(&[(MASS, r#"sample_mass_mg = "0.02""#)]);
-    let reason = "the core enthalpy from the DSC trace is above 3000 J/g-core";
-    refused(&grams, reason, repair);
+    let reason =
+        |scan: &str| format!("the core enthalpy from the {scan} DSC trace is above 3000 J/g-core");
+    refused(&grams, &reason("first"), repair);
     // Heat flow in microwatts is a thousand times too high. The first scan is as written, so the second one is found.
     let microwatts =
         r#"samples = [["0","1000","1000"], ["10","9000","2000"], ["20","5000","3000"]]"#;
-    refused(&record(&[(SECOND, microwatts)]), reason, repair);
+    refused(&record(&[(SECOND, microwatts)]), &reason("repeat"), repair);
 }
 
 #[test]
@@ -235,4 +236,44 @@ fn a_recipe_file_with_celsius_in_its_route_has_no_route_id() {
     let refusal = RecipeDecl::from_toml(&celsius).expect_err("a flash-off at 23 K");
     assert!(refusal.to_string().contains("23 K"), "{refusal}");
     RecipeDecl::from_toml(COATING).unwrap();
+}
+
+#[test]
+fn a_unit_slip_names_its_slot_or_step_and_the_number_as_typed() {
+    let trimer = "nco_pct = [21.5, 22.1], nominal = 21.8";
+    let polyol = "oh_number = [108, 116], nominal = 112";
+    let with_density =
+        |rest: &str| COATING.replace(polyol, &format!("{polyol}, density = [1.08, {rest}"));
+    for (text, place, value) in [
+        (
+            COATING.replace(trimer, "nco_pct = [0.215, 0.221], nominal = 0.218"),
+            r#"slot "hdi_trimer" nco_pct: an NCO content from "#,
+            "0.215 mass percent",
+        ),
+        (
+            COATING.replace("cure 30 min 353 K", "cure 30 min 80.5 K"),
+            r#"route step 4, "cure 30 min 80.5 K": a temperature setpoint of "#,
+            "80.5 K",
+        ),
+        (
+            with_density("1120.5], density_temperature_k = 298.15"),
+            r#"slot "polyester_diol": a density up to "#,
+            "1120.5 g/cm³",
+        ),
+        (
+            with_density("1.12], density_temperature_k = 25.5"),
+            r#"slot "polyester_diol": a density temperature of "#,
+            "25.5 K",
+        ),
+    ] {
+        assert_ne!(text, COATING, "{place} was not planted");
+        let reason = RecipeDecl::from_toml(&text).expect_err(place).reason;
+        assert!(reason.starts_with(&format!("{place}{value}")), "{reason}");
+    }
+    // A ratio that has no finite decimal stays exact.
+    let third = Rational::new(1, 3).unwrap();
+    let index = fchem_formulation::IsocyanateIndex::new(third).unwrap_err();
+    assert!(index.reason.contains("index of 1/3 is below"), "{index:?}");
+    let ratio = fchem_formulation::IsocyanateIndex::new(q("1.05")).unwrap_err();
+    assert!(ratio.reason.contains("index of 1.05 is below"), "{ratio:?}");
 }

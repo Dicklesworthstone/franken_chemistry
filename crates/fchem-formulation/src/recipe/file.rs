@@ -599,11 +599,14 @@ fn slot(
             source(key),
             nominal_for(key)?,
         )?;
-        kinds.push(match *key {
-            "oh_number" => SemanticValue::OhNumber(OhNumber::new(input)?),
-            "acid_number" => SemanticValue::AcidNumber(AcidNumber::new(input)?),
-            _ => SemanticValue::NcoContent(NcoContent::new(input)?),
-        });
+        let kind = match *key {
+            "oh_number" => OhNumber::new(input).map(SemanticValue::OhNumber),
+            "acid_number" => AcidNumber::new(input).map(SemanticValue::AcidNumber),
+            _ => NcoContent::new(input).map(SemanticValue::NcoContent),
+        };
+        kinds.push(
+            kind.map_err(|e| FormulationRefusal::from(e).within(&format!("{where_} {key}")))?,
+        );
     }
     // Keep the original meaning of the shared nominal. A quoted equivalent
     // weight already states its exact value and cannot take an override.
@@ -654,10 +657,13 @@ fn slot(
                 source("density"),
                 None,
             )?;
-            kinds.push(SemanticValue::Density(Density::new(
+            let density = Density::new(
                 input,
                 number(temperature, &format!("{where_} density_temperature_k"))?,
-            )?));
+            );
+            kinds.push(SemanticValue::Density(
+                density.map_err(|e| FormulationRefusal::from(e).within(where_))?,
+            ));
         }
         _ => {
             return Err(missing(

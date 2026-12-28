@@ -19,13 +19,17 @@ use crate::route::LOWEST_SETPOINT_K;
 /// sample mass or the heat flow.
 const HIGHEST_CORE_J_PER_G: i128 = 3000;
 
-fn require_core_heat(heat: RationalInterval, reported: Option<&Value>) -> FormulationResult<()> {
+fn require_core_heat(
+    heat: RationalInterval,
+    reported: Option<&Value>,
+    scan: &str,
+) -> FormulationResult<()> {
     if heat.hi() <= Rational::integer(HIGHEST_CORE_J_PER_G) {
         return Ok(());
     }
     let what = match reported {
         Some(value) => format!("the core enthalpy {} J/g-core", typed(Some(value))),
-        None => "the core enthalpy from the DSC trace".to_owned(),
+        None => format!("the core enthalpy from the {scan} DSC trace"),
     };
     Err(slip(
         format!("{what} is above {HIGHEST_CORE_J_PER_G} J/g-core"),
@@ -76,7 +80,7 @@ pub(super) fn parse_calorimetry(value: Value, spec: &FormulationSpec)
     let IngredientRef::PcmSubassembly { core, .. } = slot.ingredient() else {
         return Err(invalid("selected ingredient is not a core/shell capsule"));
     };
-    let card = read_card(dsc, core)?;
+    let card = read_card(dsc, core, "first")?;
     let repeat = repeat
         .map(|value| -> FormulationResult<_> {
             let Value::Table(mut pair) = value else {
@@ -92,7 +96,7 @@ pub(super) fn parse_calorimetry(value: Value, spec: &FormulationSpec)
                 return Err(invalid("article.latent.repeat.dsc requires the later core acquisition"));
             };
             no_extra(&pair, "article.latent.repeat")?;
-            let later = read_card(dsc, core)?;
+            let later = read_card(dsc, core, "repeat")?;
             let recovery = paired_melt_recovery(&card, &later, &protocol)?;
             Ok(RestedScan { card: later, protocol, recovery })
         })
@@ -100,7 +104,11 @@ pub(super) fn parse_calorimetry(value: Value, spec: &FormulationSpec)
     Ok(ArticleCalorimetry { transfer, card, repeat })
 }
 
-fn read_card(mut dsc: BTreeMap<String, Value>, core: &IngredientRef) -> FormulationResult<CoreDscCard> {
+fn read_card(
+    mut dsc: BTreeMap<String, Value>,
+    core: &IngredientRef,
+    scan_name: &str,
+) -> FormulationResult<CoreDscCard> {
     let core_id = take_string(&mut dsc, "core_ingredient_id")?;
     if core.id().display() != core_id {
         return Err(invalid("core_ingredient_id on the DSC record differs from the retained capsule core"));
@@ -136,12 +144,12 @@ fn read_card(mut dsc: BTreeMap<String, Value>, core: &IngredientRef) -> Formulat
     let card = match (reported, acquisition) {
         (Some(value), None) => {
             let heat = bounds(Some(&value), "article.latent.dsc.enthalpy")?;
-            require_core_heat(heat, Some(&value))?;
+            require_core_heat(heat, Some(&value), scan_name)?;
             CoreDscCard::new(core, record, QuantityInput::measured(heat, &source)?, basis, scan)?
         }
         (None, Some(value)) => {
             let card = CoreDscCard::from_trace(core, record, &source, basis, scan, trace::parse(value)?)?;
-            require_core_heat(card.enthalpy_j_per_g_core().bounds(), None)?;
+            require_core_heat(card.enthalpy_j_per_g_core().bounds(), None, scan_name)?;
             card
         }
         _ => return Err(invalid("supply exactly one DSC source: a reported enthalpy or a trace acquisition")),

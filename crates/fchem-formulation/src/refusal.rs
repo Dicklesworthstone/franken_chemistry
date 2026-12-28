@@ -88,6 +88,12 @@ impl FormulationRefusal {
         Self::new(FormulationCode::Core(code), reason, next_action)
     }
 
+    /// Put the place in the file before the reason, so that a reader finds the value without a search.
+    pub(crate) fn within(mut self, place: &str) -> Self {
+        self.reason = format!("{place}: {}", self.reason);
+        self
+    }
+
     pub(crate) fn needing(mut self, needed: Vec<String>) -> Self {
         self.needed = needed;
         self

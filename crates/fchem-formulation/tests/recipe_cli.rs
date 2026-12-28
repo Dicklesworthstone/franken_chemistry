@@ -576,4 +576,78 @@ conditioning_source = "full first melt then 30 min at specimen temperature befor
         assert_eq!(out.exit_code, 2, "{}", out.output);
         assert!(!out.output.contains("\"latent_capacity\":"));
     }
+
+    // fc-bd-001-5i6xu: percentage scale/gain, g-in-mg mass, °C rest temp, and >3000 J/g-core slips refuse.
+    for (case, bad, needle) in [
+        (
+            "percent-balance-scale",
+            doc.replace(r#"scale = ["1", "2"]"#, r#"scale = "100""#),
+            "scale",
+        ),
+        (
+            "low-balance-scale",
+            doc.replace(r#"scale = ["1", "2"]"#, r#"scale = "0.49""#),
+            "scale",
+        ),
+        (
+            "percent-dsc-gain",
+            trace_doc.replace(
+                r#"correction_gain = "1""#,
+                r#"correction_gain = ["99", "101"]"#,
+            ),
+            "correction_gain",
+        ),
+        (
+            "low-dsc-gain",
+            trace_doc.replace(r#"correction_gain = "1""#, r#"correction_gain = "0.49""#),
+            "correction_gain",
+        ),
+        (
+            "grams-in-mg-sample-mass",
+            trace_doc.replace(
+                r#"sample_mass_mg = "1""#,
+                r#"sample_mass_mg = ["0.001", "0.00101"]"#,
+            ),
+            "sample_mass_mg",
+        ),
+        (
+            "celsius-repeat-temperature",
+            pair.replace(r#"temperature_k = ["289","291"]"#, r#"temperature_k = ["16","18"]"#),
+            "temperature_k",
+        ),
+        (
+            "j-per-kg-direct-enthalpy",
+            doc.replace(r#"enthalpy = ["180", "200"]"#, r#"enthalpy = "200000""#),
+            "3000 J/g-core",
+        ),
+        (
+            "20mg-in-grams-trace-mass",
+            trace_doc.replace(r#"sample_mass_mg = "1""#, r#"sample_mass_mg = "0.02""#),
+            "3000 J/g-core",
+        ),
+        (
+            "uw-as-mw-trace-power",
+            trace_doc.replace(
+                r#"samples = [["0","1","1"], ["10","16","2"], ["20","7","3"]]"#,
+                r#"samples = [["0","1000","1000"], ["10","16000","2000"], ["20","7000","3000"]]"#,
+            ),
+            "3000 J/g-core",
+        ),
+    ] {
+        let out = run(&bad);
+        assert_eq!(out.exit_code, 2, "{case}: {}", out.output);
+        assert!(out.output.contains("\"ok\":false"), "{case}: {}", out.output);
+        assert!(out.output.contains(needle), "{case}: {}", out.output);
+        assert!(!out.output.contains("\"latent_capacity\":"), "{case}: {}", out.output);
+    }
+
+    // Valid inclusive boundaries remain accepted.
+    let boundary_direct = doc
+        .replace(r#"scale = ["1", "2"]"#, r#"scale = ["0.5", "2"]"#)
+        .replace(r#"enthalpy = ["180", "200"]"#, r#"enthalpy = "3000""#);
+    assert_eq!(run(&boundary_direct).exit_code, 0);
+    let boundary_pair = pair
+        .replace(r#"correction_gain = ["1","2"]"#, r#"correction_gain = ["0.5","2"]"#)
+        .replace(r#"temperature_k = ["289","291"]"#, r#"temperature_k = ["100","291"]"#);
+    assert_eq!(run(&boundary_pair).exit_code, 0);
 }

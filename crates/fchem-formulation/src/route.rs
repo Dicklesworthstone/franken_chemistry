@@ -72,7 +72,8 @@ fn check_setpoint(temperature_k: Rational) -> FormulationResult<()> {
     Err(FormulationRefusal::core(
         RefusalCode::CompositionUnclosed,
         format!(
-            "a temperature setpoint of {temperature_k} K is below the {LOWEST_SETPOINT_K} K limit for a route"
+            "a temperature setpoint of {} K is below the {LOWEST_SETPOINT_K} K limit for a route",
+            crate::units::decimal(temperature_k)
         ),
         "Give route temperatures in kelvin: 23 °C is 296.15 K and 80 °C is 353.15 K.",
     ))
@@ -511,7 +512,12 @@ impl ProcessRoute {
         Self::new(
             steps
                 .iter()
-                .map(|s| Operation::parse(s.as_ref()))
+                .zip(1..)
+                .map(|(s, n)| {
+                    let text = s.as_ref();
+                    Operation::parse(text)
+                        .map_err(|e| e.within(&format!("route step {n}, {text:?}")))
+                })
                 .collect::<FormulationResult<Vec<_>>>()?,
         )
     }

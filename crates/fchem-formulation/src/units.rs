@@ -166,6 +166,26 @@ impl OhNumber {
         &self.0
     }
 }
+/// A number for a refusal: a finite decimal as a decimal, anything else as its exact ratio.
+pub(crate) fn decimal(value: Rational) -> String {
+    let (numerator, denominator) = (
+        value.numerator().unsigned_abs(),
+        value.denominator().unsigned_abs(),
+    );
+    let mut power = 1_u128;
+    for places in 1..=30 {
+        power *= 10;
+        if power.is_multiple_of(denominator) {
+            let Some(digits) = numerator.checked_mul(power / denominator) else {
+                break;
+            };
+            let sign = if value.is_negative() { "-" } else { "" };
+            let text = format!("{sign}{}.{:0places$}", digits / power, digits % power);
+            return text.trim_end_matches('0').trim_end_matches('.').to_owned();
+        }
+    }
+    value.to_string()
+}
 /// Acid number in mg KOH/g, counted only under an explicit convention.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AcidNumber(QuantityInput);
@@ -194,6 +214,7 @@ impl NcoContent {
         }
         let lo = input.bounds().lo();
         if lo < Rational::ONE {
+            let lo = decimal(lo);
             return Err(invalid(
                 format!(
                     "an NCO content from {lo} mass percent is below 1 %, the least accepted here: it is almost surely a mass fraction"
@@ -232,6 +253,7 @@ impl IsocyanateIndex {
     pub fn new(value: Rational) -> Result<Self> {
         nonnegative(value, "target isocyanate index")?;
         if value < Rational::integer(MIN_INDEX) {
+            let value = decimal(value);
             return Err(invalid(
                 format!(
                     "a target isocyanate index of {value} is below {MIN_INDEX}, so it doses less than a tenth of the isocyanate the active hydrogens take up"
@@ -266,6 +288,7 @@ impl Density {
         }
         let hi = value.bounds().hi();
         if hi > Rational::integer(25) {
+            let hi = decimal(hi);
             return Err(invalid(
                 format!(
                     "a density up to {hi} g/cm³ is above that of any substance: osmium has 22.59"
@@ -274,6 +297,7 @@ impl Density {
             ));
         }
         if temperature_k < Rational::integer(100) {
+            let temperature_k = decimal(temperature_k);
             return Err(invalid(
                 format!(
                     "a density temperature of {temperature_k} K is colder than any recipe is weighed at"

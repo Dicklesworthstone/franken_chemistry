@@ -299,9 +299,8 @@ fn the_card_is_valid_json_for_any_label() {
     assert!(card.contains(r#""active_constraints":["no \"a\" \\ left"]"#), "{card}");
 }
 
-#[test]
-fn barrier_screen_zero_false_exclusions_across_5000_candidates_and_sub_50ns_latency() {
-    // 8-ingredient, 16-constraint J-A/J-B polytope (slot min/max bounds)
+/// 8-ingredient, 16-constraint J-A/J-B polytope (slot min/max bounds).
+fn eight_slot_polytope() -> LinearRecipeFamily {
     let slots: Vec<String> = (0..8).map(|i| format!("slot_{i}")).collect();
     let mut cons = Vec::new();
     for i in 0..8 {
@@ -312,7 +311,12 @@ fn barrier_screen_zero_false_exclusions_across_5000_candidates_and_sub_50ns_late
         hi[i] = q(1, 1);
         cons.push(con(&format!("max_{i}"), hi, q(35, 100)));
     }
-    let fam = LinearRecipeFamily::new("J-A/8-slot-16-con", slots, cons).unwrap();
+    LinearRecipeFamily::new("J-A/8-slot-16-con", slots, cons).unwrap()
+}
+
+#[test]
+fn barrier_screen_zero_false_exclusions_across_5000_candidates() {
+    let fam = eight_slot_polytope();
     let screen = fam.barrier_screen();
     let mut rng = SplitMix64(0x7108_FAAA_CAFE_BEEF);
 
@@ -359,32 +363,47 @@ fn barrier_screen_zero_false_exclusions_across_5000_candidates_and_sub_50ns_late
             );
         }
     }
+}
 
-    // 2. Micro-benchmark median latency on 8-ingredient, 16-constraint polytope.
-    let probe = [0.125_f64; 8];
-    let mut batch_ns = Vec::with_capacity(21);
-    let iters = 20_000_u64;
+/// Median time of one call in nanoseconds, for two checks timed in turn so that a busy machine slows both.
+fn median_ns_in_turn(calls: u64, mut a: impl FnMut() -> bool, mut b: impl FnMut() -> bool) -> [f64; 2] {
+    let mut times = [Vec::new(), Vec::new()];
     for _ in 0..21 {
-        let t0 = Instant::now();
-        let mut sink = 0_usize;
-        for _ in 0..iters {
-            if screen.screen(&probe) == BarrierVerdict::DefinitelyFeasible {
-                sink += 1;
-            }
+        let checks: [&mut dyn FnMut() -> bool; 2] = [&mut a, &mut b];
+        for (check, times) in checks.into_iter().zip(&mut times) {
+            let t0 = Instant::now();
+            let accepted = (0..calls).filter(|_| std::hint::black_box(check())).count();
+            times.push(t0.elapsed().as_nanos() as f64 / calls as f64);
+            assert_eq!(accepted as u64, calls);
         }
-        let dt = t0.elapsed().as_nanos() as u64;
-        assert_eq!(sink, iters as usize);
-        batch_ns.push(dt / iters);
     }
-    batch_ns.sort_unstable();
-    let median_ns = batch_ns[10];
-    // Note: in unoptimized debug builds (`cargo test`), per-call timing is slower than release;
-    // enforce strict < 50 ns in release/opt builds and < 2_500 ns in unoptimized debug builds.
-    let cap_ns = if cfg!(debug_assertions) { 2_500 } else { 50 };
-    assert!(
-        median_ns < cap_ns,
-        "BarrierScreen median latency {median_ns} ns exceeded cap {cap_ns} ns"
+    times.map(|mut t| {
+        t.sort_unstable_by(f64::total_cmp);
+        t[10]
+    })
+}
+
+/// FW-71.07 asks for less than 50 ns in an optimised build. A debug build has no such limit: there the screen must beat
+/// the exact check that it saves, on the same candidate.
+#[test]
+fn barrier_screen_is_worth_its_time() {
+    let fam = eight_slot_polytope();
+    let screen = fam.barrier_screen();
+    let (point, exact) = ([0.125_f64; 8], vec![q(1, 8); 8]);
+    let [screen_ns, exact_ns] = median_ns_in_turn(
+        2_000,
+        || screen.screen(std::hint::black_box(&point)) == BarrierVerdict::DefinitelyFeasible,
+        || verify_primal_exact(&fam, std::hint::black_box(&exact)),
     );
+    eprintln!("screen {screen_ns:.0} ns, exact check {exact_ns:.0} ns");
+    if cfg!(debug_assertions) {
+        assert!(
+            3.0 * screen_ns < exact_ns,
+            "the screen takes {screen_ns:.0} ns and the exact check {exact_ns:.0} ns"
+        );
+    } else {
+        assert!(screen_ns < 50.0, "the screen takes {screen_ns:.0} ns");
+    }
 }
 
 #[test]
