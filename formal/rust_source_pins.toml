@@ -8,7 +8,7 @@ schema = "fchem.formal-pins.v1"
 
 [[pin]]
 rust_path = "crates/fchem-elements/src/exact.rs"
-blake3 = "b3:f9cabf85b675b6133c4bf2bc75153e922de7571678cd5b521ae29f9f0f43b83b"
+blake3 = "b3:0e62670eff33ccb9bf05ae838dac6536b096fb7aa537aa288d96b40379d53e61"
 lean_module = "formal/FChem/Interval.lean"
 review_doc = "docs/rigor/STATEMENTS.md"
 comparison_command = "python3 -IB formal/match_vs_rust.py"
