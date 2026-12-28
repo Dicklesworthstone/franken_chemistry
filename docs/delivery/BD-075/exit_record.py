@@ -5,7 +5,7 @@ BD-075.01 to .09; plan §37.5, §50.0, §53.0 rule 4, §54.0 rules 2 to 5 and 7,
     exit_record.py draft REV [--evidence-rev COMMIT] [--require-exact-commit]  print the record for candidate REV
     exit_record.py check [--require-exact-commit]      compare the committed record with the evidence, at the commit that adds it
     exit_record.py tests REV LOG...       print tests.json: the outcomes of the named tests in `cargo test` logs of REV
-    exit_record.py log                    one log line per OPEN item: is it in the committed record, word for word?
+    exit_record.py log                    one log line per blocker, row, kill criterion, gate, deferral and OPEN item
     exit_record.py --test                 the same rules on planted mistakes
 
 At the candidate, file the merge lane's log as docs/delivery/BD-075/merge.jsonl and the output of `tests` beside it as
@@ -156,6 +156,9 @@ ROW_CLAIMS = {
     8: ("KILL-PORT-02", "M1 crates may be created", "no M1 crate is created"),
     9: ("G-DATA-17", TOOLING, "the no-data branch's inputs are missing"),
 }
+ROW_BEADS = {1: "BD-075.02", 2: "BD-075.02", 3: "BD-075.02", 4: "BD-075.03", 5: "BD-075.03", 6: "BD-075.04", 7: "BD-075.04", 8: "BD-075.04", 9: "BD-075.04"}
+KILL_GATES = {"KILL-SUB-01": ["G-SUB-01"], "KILL-CLM-01": ["G-CLM-04", *(f"G-VV-CGR-0{n}" for n in range(1, 9))],
+              "KILL-WEDGE-05": ["G-CLM-02", "G-VV-CGR-03"]}
 CEILING = ("L1–L2 capabilities. Claims are `Verified` exact arithmetic, `Estimated` Prior, or typed refusal. Evidence rungs "
            "ER-N and ER-E0 only, DUR0 only, no `Validated`.")
 
@@ -578,31 +581,31 @@ def kill_line(f: dict, kill: str) -> Line:
     if kill == "KILL-SUB-01":
         value = "G-SUB-01 passed in week 1; the FrankenSim pin has not moved since"
         moved = f["pins"]["week1"] != f["pins"]["now"]
-        return line(Line(kill, "", PENDING, "the pin moved, so G-SUB-01 is due again") if moved else gates("G-SUB-01"), value)
+        return line(Line(kill, "", PENDING, "the pin moved, so G-SUB-01 is due again") if moved else gates(*KILL_GATES[kill]), value)
     if kill == "KILL-ID-01":
         return line(by_tests(f, kill, "", list(REKEY.values())), "both arms caught: " + "; ".join(REKEY))
     if kill == "KILL-CLM-01":
-        return line(gates("G-CLM-04", *(f"G-VV-CGR-0{n}" for n in range(1, 9))), "G-CLM-04 and G-VV-CGR-01 to -08")
+        return line(gates(*KILL_GATES[kill]), "G-CLM-04 and G-VV-CGR-01 to -08")
     if kill == "KILL-WEDGE-05":
-        src = worst(gates("G-CLM-02", "G-VV-CGR-03"), by_lane(f, kill, "", "check-chem-claims"))
+        src = worst(gates(*KILL_GATES[kill]), by_lane(f, kill, "", "check-chem-claims"))
         return line(src, f"G-CLM-02, CGR-03 and rule 14; the G-DUR-80 (e) arm is {NA} at M0, live at M2")
     return line(by_lane(f, kill, "", "check-corpus-licenses"), "G-DATA-06 in the merge lane")
 
 
+def blocker_faults(f: dict, b: str) -> list[str]:
+    """What is wrong with one blocker: open, closed without evidence, or closed on a file that does not exist (§56.0 rule 1)."""
+    got = f["blockers"].get(b)
+    reason = (got or {}).get("reason") or ""
+    cited = [p.rstrip(".,;:)") for p in re.findall(r"docs/delivery/[\w./-]+", reason)]
+    if not got or got["status"] != "closed":
+        return [f"BD-{b} is open"]
+    if not (cited or re.search(r"\bb3:[0-9a-f]{8}|\bADR-\d{3}\b|\b[0-9a-f]{7,64}\b|\w+\.rs\b", reason)):
+        return [f"BD-{b} was closed without naming its evidence"]
+    return [f"BD-{b} was closed on {p}, which does not exist" for p in cited if p not in f["files"]]
+
+
 def blockers(f: dict) -> list[str]:
-    """Blockers that are open, closed without evidence, or closed on a file that does not exist (§56.0 rule 1)."""
-    bad = []
-    for b in BLOCKERS:
-        got = f["blockers"].get(b)
-        reason = (got or {}).get("reason") or ""
-        cited = [p.rstrip(".,;:)") for p in re.findall(r"docs/delivery/[\w./-]+", reason)]
-        if not got or got["status"] != "closed":
-            bad.append(f"BD-{b} is open")
-        elif not (cited or re.search(r"\bb3:[0-9a-f]{8}|\bADR-\d{3}\b|\b[0-9a-f]{7,64}\b|\w+\.rs\b", reason)):
-            bad.append(f"BD-{b} was closed without naming its evidence")
-        else:
-            bad += [f"BD-{b} was closed on {p}, which does not exist" for p in cited if p not in f["files"]]
-    return bad
+    return [why for b in BLOCKERS for why in blocker_faults(f, b)]
 
 
 def claims_over(f: dict) -> list[str]:
@@ -621,10 +624,14 @@ def claims_over(f: dict) -> list[str]:
     return bad
 
 
+def deferral_faults(f: dict, d: dict) -> list[str]:
+    bad = [f"deferral {d.get('arm')}: no {k}" for k in ("arm", "owner", "date", "acquisition") if not d.get(k)]
+    return bad + [f"deferral {d.get('arm')}: its owner {b} is closed"
+                  for b in re.findall(r"BD-\d{3}", d.get("owner") or "") if f["owners"].get(b) == "closed"]
+
+
 def deferred_wrong(f: dict) -> list[str]:
-    bad = [f"deferral {d.get('arm')}: no {k}" for d in f["deferrals"] for k in ("arm", "owner", "date", "acquisition") if not d.get(k)]
-    return bad + [f"deferral {d['arm']}: its owner {b} is closed" for d in f["deferrals"] if d.get("owner")
-                  for b in re.findall(r"BD-\d{3}", d["owner"]) if f["owners"].get(b) == "closed"]
+    return [why for d in f["deferrals"] for why in deferral_faults(f, d)]
 
 
 def dead_arms(f: dict) -> list[str]:
@@ -1595,9 +1602,27 @@ def self_test() -> int:
     same("a default in other words", verdict(f, text.replace("the default of OPEN-DATA-05", "another default")), 1)
     for start in ("- **Gates.**", "- **Kills fired.**", "- **Owner items", "- **Crates on", "- **Root causes", "- **No-data branch", "| a | 1 |"):
         same(f"without {start}", verdict(f, "\n".join(x for x in text.split("\n") if not x.startswith(start))), 1)
-    logged = lambda t: [x["stage"] for x in open_log(f, t) if x["outcome"] != "PASS"]
-    same("the log of a whole record", (len(list(open_log(f, text))), logged(text)), (6, []))
-    same("the log names a missing item", logged(text.replace(row_of("OPEN-DATA-05"), "")), ["phase-review/OPEN-DATA-05"])
+    logged = lambda t: {x["stage"]: x["outcome"] for x in exit_log(f, t) if x["outcome"] != "PASS"}
+    lines = list(exit_log(f, text))
+    every = [*BLOCKERS, *rows(f), *KILLS, *ACCEPTANCE, *OUTSIDE, *CG, *f["deferrals"], "plan-check", *f["open"]]
+    same("the log has one line for each", (len(lines), len({x["stage"] for x in lines})), (len(every), len(every)))
+    same("each judged line cites a file besides the record", [x["stage"] for x in lines if len(x["inputs"]) < 2], [])
+    deferred = {"g-wedge-00/gate/G-SUB-100": "Unavailable"}
+    same("the log of a whole record", logged(text), deferred)
+    same("the log names a missing item", logged(text.replace(row_of("OPEN-DATA-05"), "")), deferred | {"phase-review/OPEN-DATA-05": "FAIL"})
+    whole, f = f, honest()
+    put("blockers/192/status", "open")(f)
+    lane_fails("check-schedule")(f)
+    f["gates"].pop("G-ID-90")
+    f["deferrals"][0].pop("date")
+    miss({"FCHEM-IO-X": 1})(f)
+    stopped = {"g-wedge-00/BD-192": "FAIL", "g-wedge-00/row-4": "FAIL", "g-wedge-00/row-8": "FAIL", "g-wedge-00/kill/KILL-PORT-02": "FAIL",
+               "g-wedge-00/gate/G-SUB-05": "FAIL", "g-wedge-00/gate/G-ID-90": "PENDING", "g-wedge-00/deferral/a": "FAIL"}
+    same("the log of a stopped exit", logged(render(f)), deferred | stopped)
+    said = {x["stage"].removeprefix("g-wedge-00/"): x for x in exit_log(f, render(f))}
+    same("a row on its fallback says so", "target miss recorded" in said["row-4"]["fallback"], True)
+    same("a fired kill says its form", said["kill/KILL-PORT-02"]["form"], "MEASURED-MISS")
+    f = whole
     put("build/value_ms", 91_000)(f)
     text = render(f)
     fallback = "KILL-WEDGE-01, MEASURED-MISS, fallback: the fallback text"
@@ -1720,17 +1745,70 @@ def self_test() -> int:
     return 1 if failures else 0
 
 
-def open_log(f: dict, text: str):
-    """One §56.0 log line per OPEN item: PASS when the record holds its register row word for word."""
+def _row_files(f: dict, n: int) -> list[dict | None]:
+    """The files that `rows` reads row `n` from."""
+    names = {1: ("week1", "merge"), 3: ("tests",), 4: ("parse", "tests"), 5: ("build", "week2"), 6: ("tests", "merge"), 9: ("search_record",)}
+    out = [f.get(x) for x in names.get(n, ("merge",))]
+    if n == 6:
+        out.append(f["gates"].get("G-VV-CGR-03"))
+    if n == 7:
+        out += [f["journeys"].get(j) for j in ("J-B-01", "J-B-02")]
+    if n == 9:
+        out.append({"path": "docs/delivery/OWNER_RULING_PACKET.md", "digest": "b3:" + f["packet"]["digest"]})
+    return out
+
+
+def _kill_files(f: dict, kill: str) -> list[dict | None]:
+    """The files that `kill_line` reads this kill criterion from."""
+    if kill in ("KILL-PORT-02", "KILL-WEDGE-01"):
+        return _row_files(f, 8 if kill == "KILL-PORT-02" else 5)
+    if kill == "KILL-ID-01":
+        return [f.get("tests")]
+    lane_too = [] if kill in ("KILL-SUB-01", "KILL-CLM-01") else [f.get("merge")]
+    return [_gate_record(f, g) for g in KILL_GATES.get(kill, [])] + lane_too
+
+
+def exit_log(f: dict, text: str):
+    """One §56.0 log line per blocker, row, kill criterion, gate, deferral and OPEN item (BD-075.01 to .06, .08 and .09).
+
+    The Rust tests of the live checks (BD-075.07) print their own lines. LOG_SCHEMA.md section 3 has no word for a row on its
+    fallback or for a form of a kill, so such a line is FAIL or Unavailable and `fallback` and `form` say which. A deferral's
+    PASS says that its owner, date and acquisition are recorded, and never that the arm is live.
+    """
     started, now = time.monotonic(), datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
     held, b3 = set(text.splitlines()), index().b3_bytes
-    for x, row in zip(f["open"], open_rows(f)):
-        ok = table(OPEN_HEAD, [row])[2] in held
-        yield {"ts": now, "run": "phase-review", "bead": "BD-075.09", "journey": None, "stage": f"phase-review/{x['id']}", "crate": None,
-               "git_rev": f["candidate"], "inputs": {"record": b3(text.encode()), "item": b3(json.dumps(x, sort_keys=True).encode())},
-               "outcome": "PASS" if ok else "FAIL", "refusal": None, "colour": None, "grants": [], "policy": None,
-               "budget": {"wall_s": 60, "rss_mib": 512, "cores": 1}, "elapsed_ms": round(1000 * (time.monotonic() - started)),
-               **({} if ok else {"default": x["fail_closed_default"]})}
+    record = b3(text.encode())
+
+    def line(bead: str, stage: str, outcome: str, inputs: dict, **more) -> dict:
+        return {"ts": now, "run": "m0-exit-record", "bead": bead, "journey": None, "stage": stage, "crate": None,
+                "git_rev": f["candidate"], "inputs": {"record": record} | inputs, "outcome": outcome, "refusal": None, "colour": None,
+                "grants": [], "policy": None, "budget": {"wall_s": 60, "rss_mib": 512, "cores": 1},
+                "elapsed_ms": round(1000 * (time.monotonic() - started)), **{k: v for k, v in more.items() if v}}
+
+    def judged(bead: str, stage: str, x: Line, files: list, **more) -> dict:
+        word = {MET: "PASS", MISS: "FAIL", PENDING: "PENDING"}.get(x.disposition, "Unavailable")
+        return line(bead, stage, word, {e["path"]: e["digest"] for e in files if e}, value=x.value, why=x.why, fallback=x.fallback, form=x.form,
+                    test_disposition=x.disposition, scientific_conclusion="Inconclusive", portfolio_action=x.action, **more)
+
+    def checked(bead: str, stage: str, wrong: list[str], inputs: dict, **more) -> dict:
+        return line(bead, stage, "FAIL" if wrong else "PASS", inputs, why="; ".join(wrong), **more)
+
+    item = lambda x: {"item": b3(json.dumps(x, sort_keys=True).encode())}
+    for b in BLOCKERS:
+        yield checked("BD-075.01", f"g-wedge-00/BD-{b}", blocker_faults(f, b), item(f["blockers"].get(b)))
+    for x, criterion in zip(rows(f), f["criteria"], strict=True):
+        yield judged(ROW_BEADS[x.key], f"g-wedge-00/row-{x.key}", x, _row_files(f, x.key), criterion=criterion)
+    for k in KILLS:
+        yield judged("BD-075.05", f"g-wedge-00/kill/{k}", kill_line(f, k), _kill_files(f, k))
+    for g in [*ACCEPTANCE, *OUTSIDE, *(f"G-VV-{c}" for c in CG)]:
+        yield judged("BD-075.06", f"g-wedge-00/gate/{g}", gate_line(f, g), [_gate_record(f, g)])
+    for d in f["deferrals"]:
+        name = re.sub(r"[^\w-]+", "-", d.get("arm") or "unnamed")
+        yield checked("BD-075.08", f"g-wedge-00/deferral/{name}", deferral_faults(f, d), item(d), arm_state="not live")
+    yield judged("BD-075.08", "g-wedge-00/plan-check", by_lane(f, "plan-check", "", "plan-check"), [f.get("merge")])
+    for x, row in zip(f["open"], open_rows(f), strict=True):
+        wrong = [] if table(OPEN_HEAD, [row])[2] in held else ["the record does not hold its register row word for word"]
+        yield checked("BD-075.09", f"phase-review/{x['id']}", wrong, item(x), default=x["fail_closed_default"] if wrong else "")
 
 
 def verdict(f: dict, text: str) -> int:
@@ -1768,9 +1846,8 @@ def _review_command(action, rest):
         print(json.dumps(draft_json(f), sort_keys=True) if args.json else render(f))
         return 3 if reasons(f) else 0
     if action == "log":
-        lines = list(open_log(f, text))
-        print("\n".join(json.dumps(x, ensure_ascii=False) for x in lines))
-        return 0 if all(x["outcome"] == "PASS" for x in lines) else 1
+        print("\n".join(json.dumps(x, ensure_ascii=False) for x in exit_log(f, text)))
+        return verdict(f, text.removesuffix("\n"))
     got = verdict(f, text.removesuffix("\n"))
     print({0: "the exit holds", 1: f"{RECORD} is not what the evidence gives", 3: "the exit is blocked:"}[got])
     if got == 3:

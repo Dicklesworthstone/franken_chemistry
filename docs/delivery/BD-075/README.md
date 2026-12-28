@@ -14,6 +14,11 @@ All three examples exit **3** because M0 is blocked. A conclusive exit returns 0
 `check` returns 1 for a record that disagrees with the evidence. Regenerate a draft for review before filing it.
 Keep the original dated records intact.
 
+`exit_record.py log` prints one §56.0 line for each blocker, row, kill criterion, gate, deferral and OPEN item of the
+committed record, and exits like `check`. Every line names the files it was judged from by their digests. A row on its
+fallback, like a kill that fired, is `FAIL`: the log vocabulary has no other word, and `fallback` and `form` say which it is.
+A deferral's `PASS` means that its owner, date and acquisition are recorded; the arm is still not live.
+
 ## What changed between these reviews?
 
 | Candidate | How receipts are counted | M0 verification gates met | BD-036 round trip | G-RUNG-01 | Green gates across the entire draft |
