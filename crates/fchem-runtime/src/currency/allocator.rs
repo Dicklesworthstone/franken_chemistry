@@ -116,8 +116,16 @@ impl std::fmt::Debug for Grant {
 fn next_issuance() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(1);
-    NEXT.fetch_update(Ordering::Relaxed, Ordering::Relaxed, |n| n.checked_add(1))
-        .expect("grant identity space exhausted")
+    // A compare-and-swap loop rather than `fetch_update`, which this toolchain deprecates: the
+    // counter never wraps, so an exhausted space panics instead of reusing an identity.
+    let mut current = NEXT.load(Ordering::Relaxed);
+    loop {
+        let next = current.checked_add(1).expect("grant identity space exhausted");
+        match NEXT.compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed) {
+            Ok(_) => return current,
+            Err(seen) => current = seen,
+        }
+    }
 }
 
 /// What an attempt is in its lineage.
