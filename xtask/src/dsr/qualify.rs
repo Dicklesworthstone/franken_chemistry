@@ -24,7 +24,7 @@ use super::{
 
 static QUALIFY_SEQ: AtomicU64 = AtomicU64::new(0);
 
-const DSR_QUALIFY_USE: &str = "Usage: cargo xtask dsr-qualify <CANDIDATE_SHA1> [--repo PATH] [--base SHA1] [--site DIR] [--on-worker] [--policy PATH] [--out-dir PATH] [--authority-id ID] [--check-only] [--json] [-h|--help]\n";
+const DSR_QUALIFY_USE: &str = "Usage: cargo xtask dsr-qualify <CANDIDATE_SHA1> [--repo PATH] [--base SHA1] [--site DIR] [--on-worker] [--policy PATH]... [--out-dir PATH] [--authority-id ID] [--check-only] [--json] [-h|--help]\n";
 
 /// The system calls that name a file to read, inspect or execute, or a host to talk to. `?` lets strace skip one its
 /// kernel lacks.
@@ -1672,7 +1672,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
     let mut base_arg: Option<String> = None;
     let mut site: Option<PathBuf> = None;
     let mut on_worker = false;
-    let mut policy_arg: Option<PathBuf> = None;
+    let mut policies: Vec<PathBuf> = Vec::new();
     let mut out_dir_arg: Option<PathBuf> = None;
     let mut authority_arg: Option<String> = None;
     let mut check_only = false;
@@ -1700,7 +1700,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             "--repo" => repo_arg = next_path(args, &mut i, "--repo")?,
             "--base" => base_arg = Some(next_arg(args, &mut i, "--base")?.to_owned()),
             "--site" => site = next_path(args, &mut i, "--site")?,
-            "--policy" => policy_arg = next_path(args, &mut i, "--policy")?,
+            "--policy" => policies.extend(next_path(args, &mut i, "--policy")?),
             "--out-dir" => out_dir_arg = next_path(args, &mut i, "--out-dir")?,
             "--authority-id" => {
                 authority_arg = Some(next_arg(args, &mut i, "--authority-id")?.to_owned());
@@ -1722,12 +1722,12 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
     })?;
     let repo_root =
         repo_arg.unwrap_or_else(|| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-    let policy = match policy_arg {
-        Some(ref p) => QualificationPolicy::load_outside_tree(p, Some(&repo_root))
-            .map_err(|e| e.to_string())?,
-        None => QualificationPolicy::default_cooperative(
+    let policy = if policies.is_empty() {
+        QualificationPolicy::default_cooperative(
             authority_arg.unwrap_or_else(|| "fchem-installed-authority-v1".to_owned()),
-        ),
+        )
+    } else {
+        QualificationPolicy::load_installed(&policies, &repo_root).map_err(|e| e.to_string())?
     };
     if on_worker && policy.commands != [MERGE_LANE] {
         return Err(format!(

@@ -1781,6 +1781,11 @@ impl Direct {
     }
 }
 
+/// The digest under which an installed policy names this test program, which holds the verifier here.
+fn running_verifier() -> String {
+    b3::digest(&std::fs::read(std::env::current_exe().unwrap()).unwrap())
+}
+
 /// The §56.0 line of one arm.
 fn print_line(bead: &str, stage: &str, started: Instant, direct: &Direct) {
     let line = RunLine::check(bead, stage, started)
@@ -2405,6 +2410,7 @@ fn bd_603_06_a_worker_lane_decides_the_receipt_and_earns_no_containment_credit()
 
     let mut policy = QualificationPolicy::default_cooperative("installed-authority-v1");
     policy.commands.push("cargo test --locked".to_owned());
+    policy.verifier_digest = Some(running_verifier());
     let file = scratch.path().join("policy.toml");
     std::fs::write(&file, policy.to_canonical_toml()).unwrap();
     let (code, dir, said) = qualify("two_commands", &["--policy", file.to_str().unwrap()]);
@@ -2737,10 +2743,13 @@ fn bd_603_01_only_the_installed_policy_or_its_approved_successor_counts() {
         policy
     };
     type Edit = fn(&mut QualificationPolicy);
-    let unsound: [(&str, Edit); 5] = [
+    let unsound: [(&str, Edit); 6] = [
         ("dsr/invalid-authority", |p| p.authority_id = " ".to_owned()),
         ("dsr/invalid-policy-version", |p| p.policy_version = 0),
         ("dsr/incomplete-policy", |p| p.commands.clear()),
+        ("dsr/invalid-verifier-digest", |p| {
+            p.verifier_digest = Some("b3:0".to_owned());
+        }),
         ("dsr/unsafe-receipt-prefix", |p| {
             p.receipt_only_prefixes.push("crates/".to_owned());
         }),
@@ -2795,6 +2804,108 @@ fn bd_603_01_only_the_installed_policy_or_its_approved_successor_counts() {
         .render()
         .expect("valid §56.0 log");
     assert!(line.contains("\"policy\":null"), "{line}");
+    println!("{line}");
+}
+
+/// BD-603.01, the migration of the verifier: an installed policy counts only in the hands of the binary it names. The
+/// next binary's policy counts only behind the one that approved it. Both commands are asked by their command line.
+#[test]
+fn bd_603_01_the_next_verifier_counts_only_with_the_old_roots_approval() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let started = Instant::now();
+    let direct = Direct::new("verifier", |_| {}, |_| {});
+    let installed = direct.scratch.path().join("authority");
+    std::fs::create_dir(&installed).unwrap();
+    let install = |name: &str, policy: &QualificationPolicy| {
+        let path = installed.join(name);
+        std::fs::write(&path, policy.to_canonical_toml()).unwrap();
+        path.to_str().unwrap().to_owned()
+    };
+    let nameless = direct.config.policy.clone();
+    let mut old = nameless.clone();
+    old.verifier_digest = Some(b3::digest(b"the binary installed before this one"));
+    let mut new = old.clone();
+    new.policy_version = 2;
+    new.previous_policy_digest = Some(old.canonical_digest());
+    new.approved_by_previous_root = true;
+    new.verifier_digest = Some(running_verifier());
+    let mut rushed = new.clone();
+    rushed.approved_by_previous_root = false;
+    let [nameless, v1, v2, rushed] = [
+        ("nameless.toml", &nameless),
+        ("v1.toml", &old),
+        ("v2.toml", &new),
+        ("rushed.toml", &rushed),
+    ]
+    .map(|(name, policy)| install(name, policy));
+
+    let (_, receipt) =
+        qualify_candidate_with(&direct.qualification("run_v2", new.clone()), ok_runner).unwrap();
+    let producer = direct.scratch.path().join("producer");
+    let commands = [
+        vec![
+            "dsr-qualify",
+            &direct.candidate,
+            "--repo",
+            producer.to_str().unwrap(),
+            "--base",
+            &direct.base,
+            "--check-only",
+        ],
+        vec![
+            "integrate",
+            &direct.candidate,
+            "--repo",
+            direct.target.to_str().unwrap(),
+            "--expected-base",
+            &direct.base,
+            "--receipt",
+            receipt.to_str().unwrap(),
+            "--check",
+        ],
+    ];
+    for (policies, refusal) in [
+        (vec![&v1, &v2], None),
+        (vec![&nameless], Some("dsr/verifier-not-installed")),
+        (vec![&v1], Some("dsr/verifier-not-installed")),
+        (vec![&v2], Some("dsr/upgrade-missing-previous-root")),
+        (vec![&v2, &v1], Some("dsr/upgrade-missing-previous-root")),
+        (vec![&v1, &rushed], Some("dsr/upgrade-unapproved")),
+    ] {
+        for command in &commands {
+            let mut args = command.clone();
+            for policy in &policies {
+                args.extend(["--policy", policy.as_str()]);
+            }
+            let before = direct.state();
+            let (mut out, mut err) = (Vec::new(), Vec::new());
+            let code = xtask::run_cli(args, &mut out, &mut err);
+            let said = String::from_utf8_lossy(&[out, err].concat()).into_owned();
+            assert_eq!(
+                direct.state(),
+                before,
+                "{} changed the checkout",
+                command[0]
+            );
+            match refusal {
+                None => assert_eq!(code, 0, "{} {policies:?}: {said}", command[0]),
+                Some(rule) => assert!(
+                    code == 2 && said.contains(&format!("[{rule}]")),
+                    "{} {policies:?}: {code}, {said}",
+                    command[0]
+                ),
+            }
+        }
+    }
+
+    let line = RunLine::check("BD-603.01", "g-sub-103/verifier-migration", started)
+        .input("installed_policy", new.canonical_digest())
+        .input("previous_policy", old.canonical_digest())
+        .input("verifier", running_verifier())
+        .render()
+        .expect("valid §56.0 log");
     println!("{line}");
 }
 

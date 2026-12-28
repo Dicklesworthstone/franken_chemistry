@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::journey::b3;
 use crate::registry_toml::{TomlValue, format_toml_string, parse_toml};
@@ -101,6 +101,9 @@ pub struct QualificationPolicy {
     pub toolchain: String,
     pub features: Vec<String>,
     pub commands: Vec<String>,
+    /// BLAKE3 of the installed `xtask` binary that judges under this policy (`b3:<hex64>`). [`Self::load_installed`]
+    /// refuses a policy without it.
+    pub verifier_digest: Option<String>,
 }
 
 impl QualificationPolicy {
@@ -123,6 +126,7 @@ impl QualificationPolicy {
             toolchain: "nightly-2026-08-31".to_owned(),
             features: vec!["fchem-vv/gauntlet".to_owned()],
             commands: vec!["cargo xtask ci --lane merge".to_owned()],
+            verifier_digest: None,
         }
     }
 
@@ -211,6 +215,16 @@ impl QualificationPolicy {
                 ));
             }
         }
+        if let Some(digest) = &self.verifier_digest
+            && !digest.strip_prefix("b3:").is_some_and(|hex| {
+                hex.len() == 64 && hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+            })
+        {
+            return Err(DsrError::new(
+                "dsr/invalid-verifier-digest",
+                format!("policy verifier_digest `{digest}` is not b3:<hex64>"),
+            ));
+        }
         if self.toolchain.trim().is_empty() || self.commands.is_empty() {
             return Err(DsrError::new(
                 "dsr/incomplete-policy",
@@ -260,6 +274,9 @@ impl QualificationPolicy {
         let _ = writeln!(out, "toolchain = {}", format_toml_string(&self.toolchain));
         let _ = writeln!(out, "features = {}", fmt_arr(&self.features));
         let _ = writeln!(out, "commands = {}", fmt_arr(&self.commands));
+        if let Some(digest) = &self.verifier_digest {
+            let _ = writeln!(out, "verifier_digest = {}", format_toml_string(digest));
+        }
         out
     }
 
@@ -267,6 +284,51 @@ impl QualificationPolicy {
     #[must_use]
     pub fn canonical_digest(&self) -> String {
         b3::digest(self.to_canonical_toml().as_bytes())
+    }
+
+    /// The policy that `--policy PATH` installs, or the last of several, oldest first (§47.6 rule 6).
+    ///
+    /// The first is the initial trust root. Each later one needs the approval of the one before it, and the last must
+    /// name the running binary as its verifier.
+    pub fn load_installed(paths: &[PathBuf], candidate_root: &Path) -> Result<Self, DsrError> {
+        let mut installed: Option<Self> = None;
+        for path in paths {
+            let next = Self::load_outside_tree(path, Some(candidate_root))?;
+            match &installed {
+                Some(old) => verify_policy_upgrade(old, &next, None)?,
+                None if next.policy_version != 1 || next.previous_policy_digest.is_some() => {
+                    return Err(DsrError::new(
+                        "dsr/upgrade-missing-previous-root",
+                        format!(
+                            "policy `{}` is version {} and succeeds {:?}; name its predecessors first, from version 1 on",
+                            path.display(),
+                            next.policy_version,
+                            next.previous_policy_digest
+                        ),
+                    ));
+                }
+                None => next.validate(None)?,
+            }
+            installed = Some(next);
+        }
+        let policy = installed
+            .ok_or_else(|| DsrError::new("dsr/policy-io", "no installed policy was named"))?;
+        let running = std::env::current_exe()
+            .and_then(std::fs::read)
+            .map_err(|e| {
+                DsrError::new("dsr/verifier-io", format!("read the running verifier: {e}"))
+            })?;
+        let running = b3::digest(&running);
+        if policy.verifier_digest.as_deref() != Some(running.as_str()) {
+            return Err(DsrError::new(
+                "dsr/verifier-not-installed",
+                format!(
+                    "the installed policy names the verifier {:?}, and this binary is {running}",
+                    policy.verifier_digest
+                ),
+            ));
+        }
+        Ok(policy)
     }
 
     /// Parse a policy TOML document from disk (refusing if located inside `candidate_root`).
@@ -346,6 +408,10 @@ impl QualificationPolicy {
         })?;
         let prev = req_str("previous_policy_digest")?;
         let previous_policy_digest = (!prev.trim().is_empty()).then_some(prev);
+        let verifier_digest = match doc.get("verifier_digest") {
+            Some(_) => Some(req_str("verifier_digest")?),
+            None => None,
+        };
 
         Ok(Self {
             schema: req_str("schema")?,
@@ -360,6 +426,7 @@ impl QualificationPolicy {
             toolchain: req_str("toolchain")?,
             features: req_arr("features")?,
             commands: req_arr("commands")?,
+            verifier_digest,
         })
     }
 

@@ -29,7 +29,7 @@ use super::receipt::{
 };
 use super::{DsrError, check_no_github_workflows, git_bytes, git_cmd, git_stdout, validate_sha1};
 
-const INTEGRATE_USE: &str = "Usage: cargo xtask integrate <CANDIDATE_SHA1> (--bare-repo PATH | --repo PATH) --receipt PATH [--mode protected-bare|direct-main-mirror] [--dsr-receipt PATH] [--policy PATH] [--expected-base SHA1] [--branch main] [--authority-id ID] [--check] [--require-strong-principal] [--json] [-h|--help]\n  --repo PATH       a clean checkout of main; also advances master (direct-main-mirror, ADR-124)\n  --bare-repo PATH  a protected bare repository (protected-bare, plan 47.6)\n";
+const INTEGRATE_USE: &str = "Usage: cargo xtask integrate <CANDIDATE_SHA1> (--bare-repo PATH | --repo PATH) --receipt PATH [--mode protected-bare|direct-main-mirror] [--dsr-receipt PATH] [--policy PATH]... [--expected-base SHA1] [--branch main] [--authority-id ID] [--check] [--require-strong-principal] [--json] [-h|--help]\n  --repo PATH       a clean checkout of main; also advances master (direct-main-mirror, ADR-124)\n  --bare-repo PATH  a protected bare repository (protected-bare, plan 47.6)\n";
 
 /// Target repository integration mode (§47.6 protected bare authority vs ADR-124 direct main+master mirror CAS).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -691,7 +691,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
     let mut flag_mode = IntegrationTargetMode::DirectMainMirrorCas;
     let mut receipt_path: Option<PathBuf> = None;
     let mut dsr_receipt_path: Option<PathBuf> = None;
-    let mut policy_path: Option<PathBuf> = None;
+    let mut policies: Vec<PathBuf> = Vec::new();
     let mut expected_base: Option<String> = None;
     let mut branch = "main".to_owned();
     let mut authority_id: Option<String> = None;
@@ -732,7 +732,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
             }
             "--receipt" => receipt_path = next_path(args, &mut i, "--receipt")?,
             "--dsr-receipt" => dsr_receipt_path = next_path(args, &mut i, "--dsr-receipt")?,
-            "--policy" => policy_path = next_path(args, &mut i, "--policy")?,
+            "--policy" => policies.extend(next_path(args, &mut i, "--policy")?),
             "--expected-base" => {
                 expected_base = Some(next_arg(args, &mut i, "--expected-base")?.to_owned());
             }
@@ -762,12 +762,12 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         format!("missing required `--receipt PATH`\n\n{INTEGRATE_USE}")
     })?;
 
-    let policy = match policy_path {
-        Some(ref p) => QualificationPolicy::load_outside_tree(p, Some(&bare_repo))
-            .map_err(|e| e.to_string())?,
-        None => QualificationPolicy::default_cooperative(
+    let policy = if policies.is_empty() {
+        QualificationPolicy::default_cooperative(
             authority_id.unwrap_or_else(|| "fchem-installed-authority-v1".to_owned()),
-        ),
+        )
+    } else {
+        QualificationPolicy::load_installed(&policies, &bare_repo).map_err(|e| e.to_string())?
     };
 
     let expected_base = match expected_base {
