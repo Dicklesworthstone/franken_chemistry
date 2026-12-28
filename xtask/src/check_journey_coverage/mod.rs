@@ -6,7 +6,8 @@
 //!   recorded typed refusal) NEVER counts as being exercised (ADR-118; AR23).
 //! - Any crate absent from genuine `crates_exercised` for 14 consecutive days is frozen and rejects
 //!   new public items (`pub` items, `pub use` re-exports, or widened visibility), emitting the three
-//!   distinct §54.0 rule 7 fields (`test_disposition`, `scientific_conclusion`, `portfolio_action`).
+//!   distinct §54.0 rule 7 fields (`test_disposition`, `scientific_conclusion`, `portfolio_action`). New means new
+//!   against `--base`: the lane gives the merge base, a run by hand compares with `HEAD`. `surface.rs` says what is read.
 //! - A frozen crate nobody touched is reported and passes (§44.4: the freeze blocks new public items, not every merge).
 //!   `--fail-on-frozen` fails on it (`kill-wedge-10/crate-frozen`), for a milestone exit, where G-SUB-06 asks for every
 //!   product crate in a receipt within 14 days.
@@ -15,6 +16,9 @@
 //!   time. A tree without full history cannot be dated and is refused.
 
 pub mod eval;
+mod surface;
+
+pub use surface::{added_items, extract_pub_items_from_sources};
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -22,7 +26,6 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::{Instant, UNIX_EPOCH};
 
-use crate::check_licenses::eval::strip_comments;
 use crate::check_runtime_identity::KNOWN_WORKSPACES;
 use crate::journey::b3::digest;
 use crate::journey::run_log::RunLine;
@@ -257,76 +260,6 @@ fn receipt_coverage(
     })
 }
 
-/// Extract deterministic public item signatures (`pub` items, `pub use` re-exports, & `#[macro_export]`).
-#[must_use]
-pub fn extract_pub_items_from_sources(files: &[(String, String)]) -> PubApiSurface {
-    let mut items = BTreeSet::new();
-    for (rel, raw_text) in files {
-        let mod_stem = rel
-            .strip_suffix(".rs")
-            .unwrap_or(rel.as_str())
-            .replace('/', "::");
-        let cleaned = strip_comments(raw_text);
-        let mut macro_export_pending = false;
-        for line in cleaned.lines() {
-            let trimmed = line.trim();
-            if trimmed.is_empty() {
-                continue;
-            }
-            if trimmed.contains("#[macro_export]") {
-                macro_export_pending = true;
-                continue;
-            }
-            if macro_export_pending {
-                if let Some(rest) = trimmed.strip_prefix("macro_rules!") {
-                    let name = rest
-                        .trim_start()
-                        .split(['{', '(', ' ', '\t'])
-                        .next()
-                        .unwrap_or("")
-                        .trim();
-                    if !name.is_empty() {
-                        items.insert(format!("macro_export::{name}"));
-                    }
-                    macro_export_pending = false;
-                    continue;
-                }
-                if !trimmed.starts_with('#') {
-                    macro_export_pending = false;
-                }
-            }
-            let is_plain_pub =
-                trimmed == "pub" || (trimmed.starts_with("pub ") && !trimmed.starts_with("pub("));
-            if !is_plain_pub {
-                continue;
-            }
-            for kw in [
-                "pub use ",
-                "pub async fn ",
-                "pub const fn ",
-                "pub unsafe fn ",
-                "pub fn ",
-                "pub struct ",
-                "pub enum ",
-                "pub trait ",
-                "pub type ",
-                "pub const ",
-                "pub static ",
-                "pub mod ",
-            ] {
-                if let Some(rest) = trimmed.strip_prefix(kw) {
-                    let sig = rest.split(['{', ';', '(', '<']).next().unwrap_or("").trim();
-                    if !sig.is_empty() {
-                        items.insert(format!("{mod_stem}::{}{sig}", kw.trim_start()));
-                    }
-                    break;
-                }
-            }
-        }
-    }
-    items
-}
-
 fn non_test_loc_sum(files: &[(String, String)]) -> u64 {
     files
         .iter()
@@ -398,48 +331,50 @@ fn git_first_date(root: &Path, rel: &str) -> Result<Option<UtcDate>, String> {
         .transpose()
 }
 
-fn git_crate_pub_items(
+/// The public items and the non-test lines of a crate at `commit`; both empty when the commit does not have the crate.
+fn crate_at(
     root: &Path,
-    base_rev: &str,
+    commit: &str,
     crate_dir_rel: &str,
-) -> Option<(PubApiSurface, u64)> {
-    let ls = Command::new("git")
-        .args([
-            "ls-tree",
-            "-r",
-            "--name-only",
-            base_rev,
-            &format!("{crate_dir_rel}/src"),
-        ])
+) -> Result<(PubApiSurface, u64), String> {
+    let src = format!("{crate_dir_rel}/src");
+    let listing = git_text(root, &["ls-tree", "-r", "--name-only", commit, "--", &src])?;
+    let mut files = Vec::new();
+    for path in listing.lines().filter(|p| p.ends_with(".rs")) {
+        let text = git_text(root, &["show", &format!("{commit}:{path}")])?;
+        let rel = path.strip_prefix(&format!("{src}/")).unwrap_or(path);
+        files.push((rel.to_owned(), text));
+    }
+    Ok((
+        extract_pub_items_from_sources(&files),
+        non_test_loc_sum(&files),
+    ))
+}
+
+fn git_text(root: &Path, args: &[&str]) -> Result<String, String> {
+    let out = Command::new("git")
+        .args(args)
         .current_dir(root)
         .output()
-        .ok()?;
-    if !ls.status.success() {
-        return None;
+        .map_err(|e| format!("run git: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "git {}: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&out.stderr).trim()
+        ));
     }
-    let mut files = Vec::new();
-    for path in String::from_utf8_lossy(&ls.stdout).lines() {
-        if !path.ends_with(".rs") {
-            continue;
-        }
-        let show = Command::new("git")
-            .args(["show", &format!("{base_rev}:{path}")])
-            .current_dir(root)
-            .output()
-            .ok()?;
-        if show.status.success()
-            && let Ok(text) = String::from_utf8(show.stdout)
-        {
-            let rel = path
-                .strip_prefix(&format!("{crate_dir_rel}/src/"))
-                .unwrap_or(path)
-                .to_owned();
-            files.push((rel, text));
-        }
-    }
-    let pub_items = extract_pub_items_from_sources(&files);
-    let loc = non_test_loc_sum(&files);
-    Some((pub_items, loc))
+    Ok(String::from_utf8_lossy(&out.stdout).into_owned())
+}
+
+/// The commit that `--base` names. Without it nothing can be called new, so a name that does not resolve is an error.
+fn base_commit(root: &Path, rev: &str) -> Result<String, String> {
+    git_text(
+        root,
+        &["rev-parse", "--verify", &format!("{rev}^{{commit}}")],
+    )
+    .map(|id| id.trim().to_owned())
+    .map_err(|e| format!("--base `{rev}` does not resolve to a commit ({e})"))
 }
 
 /// Return false only for an absent ledger. An inaccessible entry must not disappear from a freshness check.
@@ -708,6 +643,12 @@ pub fn load_live(opts: &Opts) -> Result<JourneyCoverageInput, String> {
         return Err(format!("missing journey directory: `{}`", r_dir.display()));
     }
 
+    let base = opts
+        .base_rev
+        .as_deref()
+        .map(|rev| base_commit(root, rev))
+        .transpose()?;
+
     let mut present_dirs: BTreeMap<String, PathBuf> = BTreeMap::new();
     for (_, ws_rel) in KNOWN_WORKSPACES {
         let ws = if ws_rel == "." {
@@ -743,11 +684,10 @@ pub fn load_live(opts: &Opts) -> Result<JourneyCoverageInput, String> {
         collect_crate_rs(&cdir.join("src"), &cdir.join("src"), &mut src_files);
         let cand_api = extract_pub_items_from_sources(&src_files);
         let cand_loc = non_test_loc_sum(&src_files);
-        let (base_api, base_loc) = opts
-            .base_rev
-            .as_deref()
-            .and_then(|rev| git_crate_pub_items(root, rev, &rel))
-            .unwrap_or_else(|| (cand_api.clone(), cand_loc));
+        let (base_api, base_loc) = match &base {
+            Some(commit) => crate_at(root, commit, &rel)?,
+            None => (cand_api.clone(), cand_loc),
+        };
         let has_recorded_debt_fix = budget.debts.iter().any(|d| {
             d.crate_name == row.name && d.status == DebtStatus::Open && !d.is_overdue(eval_date)
         });

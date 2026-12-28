@@ -15,6 +15,11 @@ No week-1 CI script exists in this tree (BD-003 wrote none), so nothing is repla
 `cargo xtask ci --list` (with `--lane`) prints what a lane runs without running it. `--only a,b` runs a subset and is
 reported as PARTIAL, never as a CI verdict.
 
+Six more checks hold a rule about the past and read it from the merge base: `check-contracts` (as
+`--contract-base`), `check-chem-claims`, `check-journey-coverage`, `check-non-deletion`, `check-ratchet` and
+`check-tolerances` (as `--base`). Run alone, each compares with `HEAD`. In a lane `HEAD` is the candidate, so the
+lane passes `FCHEM_MERGE_BASE` to all six, and an absent or unknown base fails them.
+
 For `check-non-deletion`, an exported snapshot also needs Git objects. The revision string alone cannot
 resolve protected paths. Supply a read-only Git directory containing the candidate commit, comparison
 base, trees and blobs. Verify the exported files against the candidate tree and verify object connectivity.
@@ -313,6 +318,8 @@ Under **`ADR-124`** (accepted 2026-12-09T04:17:14Z under explicit `AGENTS.md` Ru
 - **`xtask integrate` (`BD-603.11`; plan §47.6 rule 3):** the target is a clean checkout of `main` whose `master` matches it. No clone or worktree may stand in for the shared checkout (`AGENTS.md`, owner ruling of 2026-12-22), and it normally holds other agents' uncommitted files. So this runs during a freeze, when `git status --porcelain=v1 --untracked-files=all` prints nothing:
   1. Qualify the tip `<old>` where it is, on `main`: `TMPDIR=<a directory under the projects folder> cargo xtask dsr-qualify <old> --repo . --base <last merged commit> --site <web/out built from it> --out-dir <run>`. It runs the merge lane in an export with a read-only Git directory, copies of the clones `upstream.lock` pins, that site and the packages `web/bun.lock` pins. It writes `qualification.json` with the lane's output and `ledger/` beside it. rch refuses a project outside the projects folder, which is why `TMPDIR` matters.
 
+     A pinned clone that is absent from `.deps/` refuses (`dsr/pinned-clone-missing`), and so does a candidate whose `rust-toolchain.toml` asks for another toolchain than the policy (`dsr/toolchain-mismatch`). The lane gets the caller's `PATH`, home, scratch, `RCH_*` and job-count variables and no others, because the receipt would not show them. In a traced run a connection to another machine counts as an undeclared read. A datagram sent without connecting first is not seen.
+
      For the run that DSR hosts (`BD-603.06`), put this entry in a file of its own, outside the repository. DSR keeps a copy of its whole config beside the receipt, so do not use a `repos.yaml` that lists other projects.
 
      ```yaml
@@ -333,7 +340,7 @@ Under **`ADR-124`** (accepted 2026-12-09T04:17:14Z under explicit `AGENTS.md` Ru
 
      With those three variables and `TMPDIR` set, `DSR_REPOS_FILE=<that file> DSR_QUALITY_LOG_DIR=<outside the repository> dsr quality --tool franken_chemistry --work-dir . --check-timeout 50400` (by default DSR stops a check after an hour) leaves `receipt.json` beside `qualification.json`. Step 3 then also takes `--dsr-receipt <run>/receipt.json`.
   2. File both receipts, but not the logs or DSR's config copy, in a commit `<new>` on top of it that touches only `docs/delivery/dsr/`, built with a separate index (`GIT_INDEX_FILE`, `git write-tree`, `git commit-tree`) so that `main` does not move yet. A commit that changes anything else has another input digest and is refused as `dsr/stale-receipt`.
-  3. `cargo xtask integrate <new> --repo . --receipt <run>/qualification.json --expected-base <old> --check` reports any refusal and writes no ref. The same command without `--check` advances `main`, `master` and `refs/fchem/qualified/main` together and updates the files.
+  3. `cargo xtask integrate <new> --repo . --receipt <run>/qualification.json --expected-base <old> --check` reports any refusal and writes no ref. The same command without `--check` advances `main`, `master` and `refs/fchem/qualified/main` together and updates the files. It reads the receipt from `<run>` and refuses one inside the repository, because that one could have come with the candidate. It also refuses a receipt whose commit, tree or lockfile digests are not the candidate's, or whose kept output `qualification-<n>.log` is missing or altered.
   4. Push without force to `origin main` and `origin master`. A rejected push means the base moved: record it, then qualify again on the new base.
   - `reads_observed: false` in its output means the qualification saw no read trace, so it is not hermetic (§47.6 rule 2).
   - `dsr/checkout-left-behind` is the one failure after the refs have moved. Run the `git read-tree` command it prints before committing anything.

@@ -29,6 +29,8 @@ use crate::{next_arg, next_path};
 
 pub const GATE_ID: &str = "G-WEDGE-00-row5";
 pub const KILL_ID: &str = "KILL-WEDGE-01";
+/// The bead whose measurement the log lines belong to. A dry run belongs to the command itself (BD-069.02).
+pub const MEASURE_BEAD: &str = "BD-069.03";
 pub const TARGET_MET_MS: u64 = 60_000;
 pub const KILL_THRESHOLD_MS: u64 = 90_000;
 pub const DEFAULT_RUNS_PER_EDIT: usize = 5;
@@ -59,7 +61,7 @@ Options:
   --at-deadline          Treat `rch` unavailability as E036 `UNMEASURED-KILLED`
   --dry-run              Verify edit-apply + byte-exact revert and emit a `Pending` desk record
   --out-record PATH      Write the G-WEDGE-00 row 5 JSON record to PATH
-  --out-log PATH         Write §56.0 JSON-lines log (`bead = \"BD-069.02\"`) to PATH
+  --out-log PATH         Write §56.0 JSON-lines log (bead BD-069.03, for `--dry-run` BD-069.02) to PATH
   --json                 Print the JSON record to stdout
   -h, --help             Show this help and exit 0
 ";
@@ -1014,7 +1016,7 @@ where
                         at_deadline: opts.at_deadline,
                     });
                     let line = RunLine::check(
-                        "BD-069.02",
+                        MEASURE_BEAD,
                         format!("measure/{rel}/run-{run_idx}"),
                         started,
                     )
@@ -1059,7 +1061,7 @@ where
                             at_deadline: opts.at_deadline,
                         });
                         let line = RunLine::check(
-                            "BD-069.02",
+                            MEASURE_BEAD,
                             format!("measure/{rel}/run-{run_idx}"),
                             started,
                         )
@@ -1093,7 +1095,7 @@ where
                     }
                     samples.push(out.wall_ms);
                     let line = RunLine::check(
-                        "BD-069.02",
+                        MEASURE_BEAD,
                         format!("measure/{rel}/run-{run_idx}"),
                         started,
                     )

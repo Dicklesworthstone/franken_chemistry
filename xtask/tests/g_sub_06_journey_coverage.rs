@@ -4,7 +4,8 @@ use std::collections::BTreeSet;
 
 use xtask::check_journey_coverage::eval::{Rule, evaluate};
 use xtask::check_journey_coverage::{
-    CrateCoverageInput, JourneyCoverageInput, extract_pub_items_from_sources, parse_receipt,
+    CrateCoverageInput, JourneyCoverageInput, ReceiptCoverage, added_items,
+    extract_pub_items_from_sources, parse_receipt,
 };
 use xtask::loc::records::UtcDate;
 
@@ -298,264 +299,549 @@ fn only_targets_recorded_by_the_consuming_stage_count() {
     assert!(exercised(r#"{"crates_exercised":["mass"],"stages":true}"#).is_empty());
 }
 
-/// BD-068.03: Explicit G-SUB-06 / KILL-WEDGE-10 planted & honest arms:
-/// (1) absent 14 days freezes, (2) linked-never-called freezes, (3) span-only no-op freezes,
-/// (4) genuinely consumed crate passes; emits valid §56.0 non-journey JSON line.
-#[test]
-fn bd_068_03_planted_three_cases_freeze_and_honest_consumed_passes() {
+/// One receipt, four days old. It links three crates and calls one for a span alone and for a quantity that its stage did
+/// not produce. A stage took a quantity from the third.
+const USED: &str = r#"{
+    "recorded_on": "2026-12-10",
+    "crates_linked": ["crate-linked-only", "crate-span-noop", "crate-consumed"],
+    "crates_exercised": ["crate-span-noop", "crate-consumed"],
+    "stages": [
+        {
+            "id": "s1",
+            "produced": [{"key": "w_pcm"}],
+            "consumed": [
+                {"crate": "crate-span-noop", "operation": "weigh", "into": "span", "target": "w_pcm"},
+                {"crate": "crate-consumed", "operation": "weigh", "into": "quantity", "target": "w_pcm"}
+            ]
+        },
+        {
+            "id": "s2-empty-noop",
+            "produced": [],
+            "consumed": [
+                {"crate": "crate-span-noop", "operation": "weigh", "into": "quantity", "target": "w_pcm"}
+            ]
+        }
+    ]
+}"#;
+
+/// Judges `name`, a crate as old as the freeze allows and ten days more, by [`USED`], and compares the record.
+fn coverage_arm(name: &str, planted: bool) {
     let started = std::time::Instant::now();
-    let receipt_raw = r#"{
-        "recorded_on": "2026-12-10",
-        "crates_linked": ["crate-linked-only", "crate-span-noop", "crate-consumed"],
-        "crates_exercised": ["crate-span-noop", "crate-consumed"],
-        "stages": [
-            {
-                "id": "s1",
-                "produced": [{"key":"w_pcm"}],
-                "consumed": [
-                    {"crate": "crate-span-noop", "into": "span"},
-                    {"crate":"crate-consumed","into":"quantity","operation":"weigh","target":"w_pcm"}
-                ]
-            },
-            {
-                "id": "s2-empty-noop",
-                "produced": [],
-                "consumed": [{"crate": "crate-span-noop", "into": "quantity"}]
-            }
-        ]
-    }"#;
-    let receipt = parse_receipt(
-        "ledger/journeys/J-A-01/bd068_03.json",
-        receipt_raw,
-        d("2026-12-10"),
-    )
-    .unwrap();
-    let base_api = extract_pub_items_from_sources(&[("lib.rs".into(), "pub fn a() {}\n".into())]);
-    let mk = |name: &str| CrateCoverageInput {
-        name: name.to_owned(),
-        exempt_14d_freeze: false,
-        created_on: d("2026-11-20"),
-        base_pub_items: base_api.clone(),
-        candidate_pub_items: base_api.clone(),
-        positive_loc_non_test_change: false,
-        has_recorded_debt_fix: false,
-    };
+    let receipt = parse_receipt("ledger/journeys/J-A-01/r.json", USED, d("2026-12-10")).unwrap();
+    let api = extract_pub_items_from_sources(&[("lib.rs".into(), "pub fn a() {}\n".into())]);
     let verdict = evaluate(&JourneyCoverageInput {
         eval_date: d("2026-12-14"),
         receipts: vec![receipt],
-        crates: vec![
-            mk("crate-absent-14d"),
-            mk("crate-linked-only"),
-            mk("crate-span-noop"),
-            mk("crate-consumed"),
-        ],
+        crates: vec![CrateCoverageInput {
+            name: name.to_owned(),
+            exempt_14d_freeze: false,
+            created_on: d("2026-11-20"),
+            base_pub_items: api.clone(),
+            candidate_pub_items: api,
+            positive_loc_non_test_change: false,
+            has_recorded_debt_fix: false,
+        }],
     });
-    let frozen: BTreeSet<&str> = verdict
-        .records
-        .iter()
-        .filter(|r| r.frozen)
-        .map(|r| r.crate_name.as_str())
-        .collect();
-    assert!(
-        frozen.contains("crate-absent-14d"),
-        "absent 14d must freeze"
+    let [record] = verdict.records.as_slice() else {
+        panic!("one crate, one record: {:?}", verdict.records);
+    };
+    let seen = (
+        record.frozen,
+        record.test_disposition.as_str(),
+        record.portfolio_action.as_str(),
+        verdict.exercised_crates.contains(name),
     );
-    assert!(
-        frozen.contains("crate-linked-only"),
-        "linked-only must freeze"
-    );
-    assert!(
-        frozen.contains("crate-span-noop"),
-        "span-only no-op must freeze"
-    );
-    assert!(
-        !frozen.contains("crate-consumed"),
-        "genuinely consumed crate must pass"
-    );
-
-    let line = xtask::journey::run_log::RunLine::check("BD-068.03", "g-sub-06/arms", started)
-        .input(
-            "receipt",
-            xtask::journey::b3::digest(receipt_raw.as_bytes()),
-        )
-        .outcome("PASS")
-        .render()
-        .expect("valid §56.0 log line");
-    assert!(line.contains("\"bead\":\"BD-068.03\""));
+    let expected = if planted {
+        (true, "CriterionNotMet", "Shelve", false)
+    } else {
+        (false, "CriterionMet", "Continue", true)
+    };
+    let direction = if planted { "planted" } else { "honest" };
+    let line = xtask::journey::run_log::RunLine::check(
+        "BD-068.03",
+        format!("arm/coverage/{direction}"),
+        started,
+    )
+    .input("receipt", xtask::journey::b3::digest(USED.as_bytes()))
+    .outcome(if seen == expected { "PASS" } else { "FAIL" })
+    .extra("case", format!("\"{name}\""))
+    .render()
+    .expect("a valid log line");
+    println!("{line}");
+    keep_log(&format!("bd_068_03_{name}.jsonl"), &[line]);
+    assert_eq!(seen, expected, "arm/coverage/{direction} of {name}");
 }
 
-/// BD-068.04: 1,000-case seeded receipt-history property over `evaluate`:
-/// 1. Adding spans or `crates_linked` entries to any receipt NEVER changes the frozen set.
-/// 2. Removing a genuine consumption from any receipt can ONLY grow the frozen set.
-/// 3. Advancing `eval_date` forward can ONLY grow the frozen set.
+/// Planted (BD-068.03): no receipt names the crate, which is 24 days old.
 #[test]
-fn bd_068_04_property_1000_seeded_receipt_histories() {
-    const CASES: usize = 1_000;
-    const SEED: u64 = 0x0068_0004_1000;
+fn bd_068_03_planted_a_crate_no_journey_names_freezes() {
+    coverage_arm("crate-absent-14d", true);
+}
+
+/// Planted (BD-068.03): the journeys link the crate and never call it.
+#[test]
+fn bd_068_03_planted_a_crate_that_is_only_linked_freezes() {
+    coverage_arm("crate-linked-only", true);
+}
+
+/// Planted (BD-068.03): the crate's only calls emit a span and feed no quantity and no recorded refusal, although the
+/// receipt lists it as exercised.
+#[test]
+fn bd_068_03_planted_a_crate_whose_only_call_is_a_no_op_freezes() {
+    coverage_arm("crate-span-noop", true);
+}
+
+/// Honest (BD-068.03): a stage consumed what the crate's public operation returned.
+#[test]
+fn bd_068_03_honest_a_crate_whose_output_a_stage_consumed_passes() {
+    coverage_arm("crate-consumed", false);
+}
+
+/// A crate for the surface cases: its root, a private module and a module of test helpers.
+const LIB: &str = r#"//! A crate.
+pub use inner::{Leaf, tree::{self, Node as Twig}};
+mod inner;
+#[cfg(test)]
+mod helpers;
+pub struct Foam;
+pub struct Skin { pub width: f64, depth: f64 }
+impl Foam {
+    pub fn new() -> Self { Foam }
+    pub(crate) fn cells(&self) -> usize { 3 }
+}
+#[cfg(feature = "lab")]
+pub fn lab_only() {}
+pub trait Law { fn rate(&self) -> f64; }
+macro_rules! ids { ($($name:ident),*) => { $(pub struct $name(String);)* } }
+ids!(Lot, Batch);
+fn private() -> char { '{' }
+"#;
+
+/// What is changed, the text it replaces in `LIB` (the end of the file for an empty one), the new text, and the start of
+/// the one new public item.
+const GROWN: &[(&str, &str, &str, &str)] = &[
+    ("a new item", "", "pub fn added() {}\n", "lib::fn added"),
+    (
+        "a name in a re-export group",
+        "Leaf, ",
+        "Leaf, Bud, ",
+        "lib::use inner::Bud",
+    ),
+    (
+        "a name in a nested group",
+        "Node as Twig",
+        "Node as Twig, Root",
+        "lib::use inner::tree::Root",
+    ),
+    (
+        "a private function made public",
+        "fn private",
+        "pub fn private",
+        "lib::fn private",
+    ),
+    (
+        "a crate-visible method made public",
+        "pub(crate) fn",
+        "pub fn",
+        "lib::Foam::fn cells",
+    ),
+    (
+        "a method that another type already has",
+        "",
+        "impl Skin { pub fn new() {} }\n",
+        "lib::Skin::fn new",
+    ),
+    (
+        "a condition lifted",
+        "#[cfg(feature = \"lab\")]\n",
+        "",
+        "lib::fn lab_only",
+    ),
+    (
+        "an item of a public trait",
+        "f64; }",
+        "f64; fn order(&self) -> u8 { 1 } }",
+        "lib::Law::fn order",
+    ),
+    (
+        "a generated item",
+        "(Lot, Batch)",
+        "(Lot, Batch, Roll)",
+        "lib::ids! (b3:",
+    ),
+    (
+        "a generator that makes more",
+        "(String);",
+        "(pub String);",
+        "lib::macro_rules ids (b3:",
+    ),
+    (
+        "a generated file",
+        "",
+        "include!(concat!(env!(\"OUT_DIR\"), \"/made.rs\"));\n",
+        "lib::include! (b3:",
+    ),
+    (
+        "a private module made public",
+        "\nmod inner;",
+        "\npub mod inner;",
+        "lib::mod inner",
+    ),
+    (
+        "a test module made part of the crate",
+        "#[cfg(test)]\n",
+        "",
+        "helpers::fn sample",
+    ),
+];
+
+/// Changes that add nothing public: what is changed, the text it replaces, the new text.
+const KEPT: &[(&str, &str, &str)] = &[
+    ("nothing", "", ""),
+    (
+        "items in comments",
+        "",
+        "// pub fn noted() {}\n/* pub fn noted() {} */\n",
+    ),
+    (
+        "an item in a string",
+        "",
+        "const TEXT: &str = \"pub fn noted() {}\";\n",
+    ),
+    (
+        "private items",
+        "",
+        "fn one() {}\npub(crate) fn two() {}\npub(super) struct Three;\n",
+    ),
+    (
+        "a re-export group split up",
+        "pub use inner::{Leaf, tree::{self, Node as Twig}};",
+        "pub use inner::tree;\npub use inner::{\n    Leaf,\n    tree::Node as Twig,\n};",
+    ),
+    (
+        "a condition added",
+        "pub struct Foam;",
+        "#[cfg(feature = \"lab\")]\npub struct Foam;",
+    ),
+    ("an item made private", "pub fn lab_only", "fn lab_only"),
+    ("another body", "'{'", "'}'"),
+    (
+        "a generator call laid out anew",
+        "ids!(Lot, Batch);",
+        "ids!(\n    Lot, Batch\n);",
+    ),
+];
+
+fn surface(lib: &str, helpers: &str) -> BTreeSet<String> {
+    let inner = "pub struct Leaf;\npub mod tree {\n    pub struct Node;\n}\n";
+    extract_pub_items_from_sources(&[
+        ("helpers.rs".into(), helpers.into()),
+        ("inner/mod.rs".into(), inner.into()),
+        ("lib.rs".into(), lib.into()),
+    ])
+}
+
+/// The findings on a crate without a journey for 20 days whose public surface went from `base` to `now`.
+fn frozen_findings(base: &BTreeSet<String>, now: BTreeSet<String>) -> Vec<String> {
+    let verdict = evaluate(&JourneyCoverageInput {
+        eval_date: d("2026-12-21"),
+        receipts: vec![],
+        crates: vec![CrateCoverageInput {
+            name: "fchem-polymer".into(),
+            exempt_14d_freeze: false,
+            created_on: d("2026-12-01"),
+            base_pub_items: base.clone(),
+            candidate_pub_items: now,
+            positive_loc_non_test_change: false,
+            has_recorded_debt_fix: true,
+        }],
+    });
+    verdict.findings.iter().map(ToString::to_string).collect()
+}
+
+/// BD-068.02: each way in which the public surface of a frozen crate grows is one finding, and a change that adds
+/// nothing public is none.
+#[test]
+fn bd_068_02_every_growth_of_the_public_surface_is_a_finding() {
     let started = std::time::Instant::now();
+    let edited = |from: &str, to: &str| {
+        if from.is_empty() {
+            return format!("{LIB}{to}");
+        }
+        assert_eq!(LIB.matches(from).count(), 1, "{from:?} in the crate");
+        LIB.replace(from, to)
+    };
+    let helpers = "pub fn sample() {}\n";
+    let base = surface(LIB, helpers);
+    let mut wrong = Vec::new();
+    for &(what, from, to, item) in GROWN {
+        let now = surface(&edited(from, to), helpers);
+        let added = added_items(&base, &now);
+        let found = frozen_findings(&base, now);
+        if !matches!(&added[..], [one] if one.starts_with(item)) || found.len() != 1 {
+            wrong.push(format!("{what}: new items {added:?}, findings {found:?}"));
+        }
+    }
+    for &(what, from, to) in KEPT {
+        let found = frozen_findings(&base, surface(&edited(from, to), helpers));
+        if !found.is_empty() {
+            wrong.push(format!("{what}: {found:?}"));
+        }
+    }
+    let more = format!("{helpers}pub fn more() {{}}\n");
+    let found = frozen_findings(&base, surface(LIB, &more));
+    if !found.is_empty() {
+        wrong.push(format!("a test helper: {found:?}"));
+    }
+    let line = xtask::journey::run_log::RunLine::check("BD-068.02", "g-sub-06/surface", started)
+        .input("crate", xtask::journey::b3::digest(LIB.as_bytes()))
+        .extra("grown", GROWN.len().to_string())
+        .extra("kept", (KEPT.len() + 1).to_string())
+        .outcome(if wrong.is_empty() { "PASS" } else { "FAIL" })
+        .render()
+        .expect("valid §56.0 log line");
+    keep_log("bd_068_02_surface.jsonl", &[line]);
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Leaves the lines of a test where a run can collect them.
+fn keep_log(name: &str, lines: &[String]) {
+    let path = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join(name);
+    xtask::check_substrate::write_lines(&path, lines).expect("write the log");
+}
+
+/// A receipt history. Days count from the first one, and a receipt has one draw for each crate, which says how its run
+/// used it.
+#[derive(Clone, Debug)]
+struct History {
+    judged_on: i64,
+    judged_later: i64,
+    /// The day a crate was created on, and whether the freeze exempts it.
+    crates: Vec<(i64, bool)>,
+    receipts: Vec<(i64, Vec<u64>)>,
+}
+
+/// How a history's receipts are told: as they are, with a link and a span for each unused crate, or without some of the
+/// genuine uses.
+#[derive(Clone, Copy)]
+enum Told {
+    AsIs,
+    Noisy,
+    Thinned,
+}
+
+/// A draw that neither uses nor links the crate.
+const UNUSED: u64 = 1;
+
+impl History {
+    fn draw(next: &mut impl FnMut() -> u64) -> History {
+        const CRATES: usize = 6;
+        let judged_on = 15 + (next() % 30) as i64;
+        let crates = (0..CRATES)
+            .map(|_| ((next() % 25) as i64, next().is_multiple_of(11)))
+            .collect();
+        let count = 1 + next() % 6;
+        let receipts = (0..count)
+            .map(|_| {
+                let day = (next() % (judged_on as u64 + 1)) as i64;
+                (day, (0..CRATES).map(|_| next() & 31).collect())
+            })
+            .collect();
+        History {
+            judged_on,
+            judged_later: judged_on + 1 + (next() % 20) as i64,
+            crates,
+            receipts,
+        }
+    }
+
+    fn input(&self, told: Told, day: i64) -> JourneyCoverageInput {
+        let first = d("2026-11-01").days_since_epoch();
+        let date = |day: i64| UtcDate::from_days_since_epoch(first + day);
+        let api = BTreeSet::from(["fn a".to_owned()]);
+        let crates = self.crates.iter().enumerate();
+        let receipts = self.receipts.iter();
+        JourneyCoverageInput {
+            eval_date: date(day),
+            crates: crates
+                .map(|(i, &(created, exempt))| CrateCoverageInput {
+                    name: format!("c{i}"),
+                    exempt_14d_freeze: exempt,
+                    created_on: date(created),
+                    base_pub_items: api.clone(),
+                    candidate_pub_items: api.clone(),
+                    positive_loc_non_test_change: false,
+                    has_recorded_debt_fix: false,
+                })
+                .collect(),
+            receipts: receipts
+                .map(|(day, uses)| receipt_of(date(*day), uses, told))
+                .collect(),
+        }
+    }
+
+    /// The first rule that `frozen` breaks on this history.
+    fn broken_rule(&self, frozen: Judge) -> Option<&'static str> {
+        let judged = frozen(&self.input(Told::AsIs, self.judged_on));
+        if judged != frozen(&self.input(Told::Noisy, self.judged_on)) {
+            Some("links or span-only calls changed the frozen set")
+        } else if !judged.is_subset(&frozen(&self.input(Told::Thinned, self.judged_on))) {
+            Some("a genuine use less took a crate out of the frozen set")
+        } else if !judged.is_subset(&frozen(&self.input(Told::AsIs, self.judged_later))) {
+            Some("a later day took a crate out of the frozen set")
+        } else {
+            None
+        }
+    }
+
+    /// Every history that is one step smaller.
+    fn smaller(&self) -> Vec<History> {
+        let mut out = Vec::new();
+        for r in 0..self.receipts.len() {
+            let mut h = self.clone();
+            h.receipts.remove(r);
+            out.push(h);
+        }
+        for c in 0..self.crates.len() {
+            let mut h = self.clone();
+            h.crates.remove(c);
+            for (_, uses) in &mut h.receipts {
+                uses.remove(c);
+            }
+            out.push(h);
+        }
+        for (r, (_, uses)) in self.receipts.iter().enumerate() {
+            for c in (0..uses.len()).filter(|&c| uses[c] != UNUSED) {
+                let mut h = self.clone();
+                h.receipts[r].1[c] = UNUSED;
+                out.push(h);
+            }
+        }
+        out
+    }
+
+    /// The history left when no smaller one breaks a rule any more.
+    fn shrunk(mut self, frozen: Judge) -> History {
+        let fails = |h: &History| h.broken_rule(frozen).is_some();
+        while let Some(less) = self.smaller().into_iter().find(fails) {
+            self = less;
+        }
+        self
+    }
+}
+
+fn receipt_of(day: UtcDate, uses: &[u64], told: Told) -> ReceiptCoverage {
+    let noisy = matches!(told, Told::Noisy);
+    let thinned = matches!(told, Told::Thinned);
+    let (mut linked, mut exercised, mut consumed) = (Vec::new(), Vec::new(), Vec::new());
+    for (i, bits) in uses.iter().enumerate() {
+        let genuine = bits & 3 == 0;
+        if noisy || bits & 4 != 0 {
+            linked.push(format!("\"c{i}\""));
+        }
+        if noisy || genuine {
+            exercised.push(format!("\"c{i}\""));
+        }
+        let (into, target) = match (genuine, bits & 8) {
+            (true, 0) => ("quantity", "x"),
+            (true, _) => ("refusal", "FCHEM-DATA-RIGHTS-PURPOSE"),
+            (false, _) => ("span", "x"),
+        };
+        let told_of = if genuine {
+            !thinned || bits & 16 == 0
+        } else {
+            noisy
+        };
+        if told_of {
+            consumed.push(format!(
+                r#"{{"crate":"c{i}","operation":"read","into":"{into}","target":"{target}"}}"#
+            ));
+        }
+    }
+    let text = format!(
+        r#"{{"recorded_on":"{day}","crates_linked":[{}],"crates_exercised":[{}],"stages":[{{
+            "id":"s","produced":[{{"key":"x"}}],"consumed":[{}],
+            "outcome":{{"kind":"Refused","code":"FCHEM-DATA-RIGHTS-PURPOSE"}}}}]}}"#,
+        linked.join(","),
+        exercised.join(","),
+        consumed.join(",")
+    );
+    parse_receipt("history.json", &text, day).expect("a well-formed receipt")
+}
+
+/// Reads the frozen crates off an input.
+type Judge = fn(&JourneyCoverageInput) -> BTreeSet<String>;
+
+fn frozen_crates(input: &JourneyCoverageInput) -> BTreeSet<String> {
+    let records = evaluate(input).records;
+    let frozen = records.into_iter().filter(|r| r.frozen);
+    frozen.map(|r| r.crate_name).collect()
+}
+
+const CASES: usize = 1_000;
+const SEED: u64 = 0x0068_0004_1000;
+
+/// `CASES` drawn histories against `frozen`. A failure names the seed, the case, the broken rule and the shrunk history.
+fn property(frozen: Judge) -> Result<(), (String, History)> {
     let mut state = SEED;
-    let mut next_u64 = || -> u64 {
+    let mut next = || -> u64 {
         state = state.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = state;
         z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
         z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
         z ^ (z >> 31)
     };
-    let crate_names = [
-        "c-alpha",
-        "c-beta",
-        "c-gamma",
-        "c-delta",
-        "c-epsilon",
-        "c-zeta",
-    ];
-    let base_day = d("2026-11-01").days_since_epoch();
-    let base_api = BTreeSet::from(["fn a".to_owned()]);
-
-    let frozen_set = |eval_date: UtcDate,
-                      receipts: Vec<xtask::check_journey_coverage::ReceiptCoverage>,
-                      crates: &[CrateCoverageInput]|
-     -> BTreeSet<String> {
-        evaluate(&JourneyCoverageInput {
-            eval_date,
-            crates: crates.to_vec(),
-            receipts,
-        })
-        .records
-        .into_iter()
-        .filter(|r| r.frozen)
-        .map(|r| r.crate_name)
-        .collect()
-    };
-
     for case in 0..CASES {
-        let eval_offset = 15 + (next_u64() % 30) as i64;
-        let eval_date = UtcDate::from_days_since_epoch(base_day + eval_offset);
-        let crates: Vec<CrateCoverageInput> = crate_names
-            .iter()
-            .map(|&name| {
-                let created_off = (next_u64() % 25) as i64;
-                CrateCoverageInput {
-                    name: name.to_owned(),
-                    exempt_14d_freeze: (next_u64() % 11) == 0,
-                    created_on: UtcDate::from_days_since_epoch(base_day + created_off),
-                    base_pub_items: base_api.clone(),
-                    candidate_pub_items: base_api.clone(),
-                    positive_loc_non_test_change: false,
-                    has_recorded_debt_fix: false,
-                }
-            })
-            .collect();
-
-        let n_rec = 1 + (next_u64() as usize % 6);
-        let mut base_receipts = Vec::with_capacity(n_rec);
-        let mut noisy_receipts = Vec::with_capacity(n_rec);
-        let mut thinned_receipts = Vec::with_capacity(n_rec);
-
-        for ri in 0..n_rec {
-            let rec_day = UtcDate::from_days_since_epoch(
-                base_day + (next_u64() % (eval_offset as u64 + 1)) as i64,
-            );
-            let mut linked = Vec::new();
-            let mut exercised = Vec::new();
-            let mut consumed = Vec::new();
-            let mut noisy_linked = Vec::new();
-            let mut noisy_exercised = Vec::new();
-            let mut noisy_consumed = Vec::new();
-            let mut thin_consumed = Vec::new();
-
-            for &cn in &crate_names {
-                let bits = next_u64();
-                let is_genuine = (bits & 3) == 0;
-                let is_link = (bits & 4) != 0;
-                if is_link {
-                    linked.push(format!("\"{cn}\""));
-                }
-                noisy_linked.push(format!("\"{cn}\""));
-                if is_genuine {
-                    exercised.push(format!("\"{cn}\""));
-                    noisy_exercised.push(format!("\"{cn}\""));
-                    let (kind, target) = if (bits & 8) == 0 {
-                        ("quantity", "q")
-                    } else {
-                        ("refusal", "FCHEM-DATA-RIGHTS-PURPOSE")
-                    };
-                    let row = format!(
-                        r#"{{"crate":"{cn}","into":"{kind}","operation":"read","target":"{target}"}}"#
-                    );
-                    consumed.push(row.clone());
-                    noisy_consumed.push(row.clone());
-                    if (bits & 16) == 0 {
-                        thin_consumed.push(row);
-                    }
-                } else {
-                    // Add span-only no-op for non-genuine crates in noisy receipt!
-                    noisy_exercised.push(format!("\"{cn}\""));
-                    noisy_consumed.push(format!("{{\"crate\":\"{cn}\",\"into\":\"span\"}}"));
-                }
-            }
-            let mk_json = |l: &[String], e: &[String], c: &[String]| {
-                format!(
-                    r#"{{"recorded_on":"{rec_day}","crates_linked":[{}],"crates_exercised":[{}],
-                        "stages":[{{"id":"s","produced":[{{"key":"q"}}],
-                            "outcome":{{"kind":"Refused","code":"FCHEM-DATA-RIGHTS-PURPOSE"}},
-                            "consumed":[{}]}}]}}"#,
-                    l.join(","),
-                    e.join(","),
-                    c.join(",")
-                )
-            };
-            let lbl = format!("r_{case}_{ri}.json");
-            base_receipts.push(
-                parse_receipt(&lbl, &mk_json(&linked, &exercised, &consumed), rec_day).unwrap(),
-            );
-            noisy_receipts.push(
-                parse_receipt(
-                    &lbl,
-                    &mk_json(&noisy_linked, &noisy_exercised, &noisy_consumed),
-                    rec_day,
-                )
-                .unwrap(),
-            );
-            thinned_receipts.push(
-                parse_receipt(&lbl, &mk_json(&linked, &exercised, &thin_consumed), rec_day)
-                    .unwrap(),
-            );
+        let history = History::draw(&mut next);
+        if history.broken_rule(frozen).is_some() {
+            let small = history.shrunk(frozen);
+            let rule = small.broken_rule(frozen).unwrap_or("no rule");
+            let report = format!("seed={SEED:#x} case={case}: {rule}; shrunk to {small:?}");
+            return Err((report, small));
         }
-
-        let f_base = frozen_set(eval_date, base_receipts.clone(), &crates);
-        let f_noisy = frozen_set(eval_date, noisy_receipts, &crates);
-        assert_eq!(
-            f_base, f_noisy,
-            "seed={SEED:#x} case={case}: adding links or span-only no-ops changed frozen set!"
-        );
-
-        let f_thin = frozen_set(eval_date, thinned_receipts, &crates);
-        assert!(
-            f_base.is_subset(&f_thin),
-            "seed={SEED:#x} case={case}: removing a genuine consumption SHRANK frozen set! base={f_base:?} thin={f_thin:?}"
-        );
-
-        let later = UtcDate::from_days_since_epoch(
-            eval_date.days_since_epoch() + 1 + (next_u64() % 20) as i64,
-        );
-        let f_later = frozen_set(later, base_receipts, &crates);
-        assert!(
-            f_base.is_subset(&f_later),
-            "seed={SEED:#x} case={case}: advancing eval_date SHRANK frozen set!"
-        );
     }
+    Ok(())
+}
 
-    let seed_digest = xtask::journey::b3::digest(&SEED.to_le_bytes());
-    let line =
-        xtask::journey::run_log::RunLine::check("BD-068.04", "g-sub-06/property-1000", started)
-            .input("seed_0x6800041000", seed_digest)
-            .extra("cases", CASES.to_string())
-            .extra("seed", format!("\"{SEED:#x}\""))
-            .outcome("PASS")
-            .render()
-            .expect("valid §56.0 log line");
-    assert!(line.contains("\"bead\":\"BD-068.04\"") && line.contains("\"cases\":1000"));
+/// BD-068.04: over 1,000 seeded receipt histories a link or a span-only call never changes the frozen set, and neither a
+/// genuine use less nor a later day takes a crate out of it.
+#[test]
+fn bd_068_04_property_1000_seeded_receipt_histories() {
+    let started = std::time::Instant::now();
+    let result = property(frozen_crates);
+    let seed = xtask::journey::b3::digest(&SEED.to_le_bytes());
+    let line = xtask::journey::run_log::RunLine::check("BD-068.04", "g-sub-06/property", started)
+        .input("seed_0x6800041000", seed)
+        .extra("cases", CASES.to_string())
+        .extra("seed", format!("\"{SEED:#x}\""))
+        .outcome(if result.is_ok() { "PASS" } else { "FAIL" })
+        .render()
+        .expect("valid §56.0 log line");
+    keep_log("bd_068_04_property.jsonl", &[line]);
+    if let Err((report, _)) = result {
+        panic!("{report}");
+    }
+}
+
+/// BD-068.04: a judge that takes a linked crate for a used one fails the property, and the report names the seed and a
+/// history of one crate and one receipt.
+#[test]
+fn bd_068_04_a_failure_names_its_seed_and_a_shrunk_history() {
+    let links_count = |input: &JourneyCoverageInput| {
+        let mut input = input.clone();
+        for receipt in &mut input.receipts {
+            let linked = receipt.crates_linked.iter().cloned();
+            receipt.genuinely_exercised.extend(linked);
+        }
+        frozen_crates(&input)
+    };
+    let (report, small) = property(links_count).expect_err("the planted judge must fail");
+    let left = (small.crates.len(), small.receipts.len());
+    assert_eq!(left, (1, 1), "{report}");
+    assert!(
+        report.starts_with("seed=0x6800041000 case=") && report.contains("shrunk to History {"),
+        "{report}"
+    );
 }
 
 fn exercised_receipt(crates: &[&str], day: Option<&str>) -> String {

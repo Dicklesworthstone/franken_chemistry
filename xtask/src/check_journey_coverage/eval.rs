@@ -186,11 +186,7 @@ pub fn evaluate(input: &JourneyCoverageInput) -> Verdict {
             reentry_criterion: Some(reentry.clone()),
         });
 
-        let added: Vec<String> = c
-            .candidate_pub_items
-            .difference(&c.base_pub_items)
-            .cloned()
-            .collect();
+        let added = super::added_items(&c.base_pub_items, &c.candidate_pub_items);
         // §44.4 / ADR-118: neither `DEBT-nnn` nor anything else permits adding a public item to a frozen crate.
         if !added.is_empty() {
             v.findings.push(Finding {

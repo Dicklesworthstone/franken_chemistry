@@ -437,7 +437,7 @@ fn run_check_contracts(
     out: &mut dyn Write,
     err: &mut dyn Write,
 ) -> Result<i32, String> {
-    let (mut mp, mut ws, mut base, mut jm, mut i) = (None, None, "HEAD".to_string(), false, 0);
+    let (mut mp, mut ws, mut base, mut jm, mut i) = (None, None, None, false, 0);
     while i < args.len() {
         match args[i].as_str() {
             "-h" | "--help" => {
@@ -450,7 +450,9 @@ fn run_check_contracts(
             }
             "--metadata" => mp = next_path(args, &mut i, "--metadata")?,
             "--workspace-root" => ws = next_path(args, &mut i, "--workspace-root")?,
-            "--contract-base" => base = next_arg(args, &mut i, "--contract-base")?.to_string(),
+            "--contract-base" => {
+                base = Some(next_arg(args, &mut i, "--contract-base")?.to_string());
+            }
             f => {
                 return Err(format!(
                     "unknown option `{f}` for `check-contracts`\n\n{CONTRACTS_USE}"
@@ -466,7 +468,10 @@ fn run_check_contracts(
             PathBuf::from(&meta.workspace_root)
         }
     });
-    let ld = load_workspace_contracts(&root, &meta, &base)?;
+    let ld = load_workspace_contracts(&root, &meta, base.as_deref().unwrap_or("HEAD"))?;
+    if base.is_some() && ld.base_label.is_none() {
+        return Err(format!("--contract-base: {}", ld.notes.join("; ")));
+    }
     let v = evaluate_contracts(&ld.snapshots, ld.base_label.as_deref(), ld.notes);
     Ok(emit(
         v.is_ok(),

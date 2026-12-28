@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Instant;
 
+use xtask::check_gates::exit_rows;
 use xtask::ci::build_time::{
     AMENDED_FALLBACK, Band, BuildRunOutput, BuildTimeRecord, EditGuard, GATE_ID, MeasureOpts,
     MeasurementState, aggregate_edit_timings, classify, classify_seconds, median_ms,
@@ -664,4 +665,318 @@ fn bd_069_06_threshold_boundaries_xtask_drag_and_sha_freshness() {
             .contains("stale build_time_record.json"),
         "stale commit SHA must fail freshness validation"
     );
+}
+
+/// The row 5 entry of `fchem-claims.json` (BD-069.03): `gate_evidence."G-WEDGE-00"`.
+fn exit_entry() -> std::collections::BTreeMap<String, JsonValue> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let text = std::fs::read_to_string(root.join("fchem-claims.json")).unwrap();
+    let registry = parse_json(&text).unwrap();
+    registry
+        .as_object()
+        .and_then(|r| r.get("gate_evidence"))
+        .and_then(JsonValue::as_object)
+        .and_then(|g| g.get(exit_rows::GATE))
+        .and_then(JsonValue::as_object)
+        .expect("the registry records the exit")
+        .clone()
+}
+
+/// Honest (BD-069.03): the registry's row 5 is the committed record, with the digest of the log it was read from. It
+/// leaves out `value_s`: a journey reads the registry as canonical JSON, which has no fractions.
+#[test]
+fn bd_069_03_the_registry_records_row_5_as_it_was_measured() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let entry = exit_entry();
+    assert_eq!(exit_rows::check(root, &entry), Vec::new());
+    let Some(JsonValue::Object(rows)) = entry.get("rows") else {
+        panic!("{entry:?}");
+    };
+    let Some(JsonValue::Object(mut row)) = rows.get("5").cloned() else {
+        panic!("{rows:?}");
+    };
+    for key in ["journey", "policy"] {
+        assert_eq!(row.remove(key), Some(JsonValue::Null), "{key}");
+    }
+    assert!(row.remove("artefact_digest").is_some());
+    let record = root.join("docs/delivery/BD-069/build_time_record.json");
+    let record = parse_json(&std::fs::read_to_string(record).unwrap()).unwrap();
+    let mut record = record.as_object().unwrap().clone();
+    assert!(record.remove("value_s").is_some());
+    assert_eq!(row, record);
+}
+
+/// Planted (BD-069.03): each fault of a recorded row is a finding under its own rule.
+#[test]
+fn bd_069_03_a_faulty_exit_row_is_a_finding() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let entry = exit_entry();
+    let text = |v: &str| JsonValue::String(v.to_owned());
+    let changed = "b3:0000000000000000000000000000000000000000000000000000000000000000";
+    // The key to change in the row (or in its status fields), and what it becomes.
+    let cases = [
+        ("commit", text("30adb700"), "bad-commit"),
+        ("date", text("25 Dec 2026"), "bad-date"),
+        (
+            "artefact",
+            text("docs/delivery/BD-069/none.jsonl"),
+            "bad-artefact",
+        ),
+        (
+            "artefact",
+            text("docs/delivery/../../README.md"),
+            "bad-artefact",
+        ),
+        ("artefact", text("README.md"), "bad-artefact"),
+        ("artefact_digest", text(changed), "artefact-changed"),
+        (
+            "value_ms",
+            JsonValue::Number("90001".to_owned()),
+            "bad-measurement",
+        ),
+        ("value_ms", JsonValue::Null, "bad-measurement"),
+        ("status", text("PASS"), "bad-measurement"),
+        ("test_disposition", JsonValue::Null, "bad-measurement"),
+        ("scientific_conclusion", JsonValue::Null, "bad-measurement"),
+        ("portfolio_action", text("Stop"), "bad-measurement"),
+    ];
+    for (key, value, rule) in cases {
+        let mut bad = entry.clone();
+        let Some(JsonValue::Object(rows)) = bad.get_mut("rows") else {
+            panic!("{entry:?}");
+        };
+        let Some(JsonValue::Object(row)) = rows.get_mut("5") else {
+            panic!("{entry:?}");
+        };
+        let place = if row.contains_key(key) || key == "status" {
+            row
+        } else {
+            match row.get_mut("kill_wedge_01") {
+                Some(JsonValue::Object(status)) => status,
+                other => panic!("{other:?}"),
+            }
+        };
+        place.insert(key.to_owned(), value.clone());
+        let found = exit_rows::check(root, &bad);
+        let rules: Vec<&str> = found.iter().map(|f| f.rule.as_str()).collect();
+        assert_eq!(rules, [rule], "{key} = {value:?}: {found:?}");
+        assert_eq!(found[0].gate_id, "G-WEDGE-00 row 5");
+    }
+    let mut unknown = entry.clone();
+    let Some(JsonValue::Object(rows)) = unknown.get_mut("rows") else {
+        panic!("{entry:?}");
+    };
+    let row = rows.remove("5").unwrap();
+    rows.insert("10".to_owned(), row);
+    assert_eq!(exit_rows::check(root, &unknown)[0].rule, "bad-row");
+    let empty = std::collections::BTreeMap::new();
+    assert_eq!(exit_rows::check(root, &empty)[0].rule, "no-rows");
+}
+
+/// Honest (BD-068.11): the registry records §37.5 rows 7 and 8 and the three continuous kill criteria, and each evidence
+/// file shows what it is cited for. One §56.0 line per record.
+#[test]
+fn bd_068_11_the_registry_records_the_journey_rows_and_the_kill_criteria() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let entry = exit_entry();
+    assert_eq!(exit_rows::check(root, &entry), Vec::new());
+    for (group, id) in [
+        ("rows", "7"),
+        ("rows", "8"),
+        ("kills", "KILL-PORT-02"),
+        ("kills", "KILL-WEDGE-10"),
+        ("kills", "KILL-WEDGE-14"),
+    ] {
+        let started = Instant::now();
+        let record = entry
+            .get(group)
+            .and_then(JsonValue::as_object)
+            .and_then(|records| records.get(id))
+            .and_then(JsonValue::as_object)
+            .unwrap_or_else(|| panic!("{group} {id} is not recorded"));
+        let text = |key: &str| record.get(key).and_then(JsonValue::as_str).unwrap();
+        assert!(!text("value").is_empty(), "{id}");
+        let mut line = RunLine::check("BD-068.11", format!("exit-record/{id}"), started)
+            .extra("commit", format!("\"{}\"", text("commit")));
+        for (path, file) in record.get("evidence").unwrap().as_object().unwrap() {
+            let digest = file.as_object().and_then(|f| f.get("artefact_digest"));
+            line = line.input(path, digest.unwrap().as_str().unwrap().to_owned());
+        }
+        for key in [
+            "test_disposition",
+            "scientific_conclusion",
+            "portfolio_action",
+        ] {
+            line = line.extra(key, format!("\"{}\"", text(key)));
+        }
+        println!("{}", line.render().unwrap());
+    }
+}
+
+/// The value at `path` inside `value`.
+fn at<'a>(value: &'a mut JsonValue, path: &[&str]) -> &'a mut JsonValue {
+    path.iter().fold(value, |value, key| match value {
+        JsonValue::Object(map) => map.entry((*key).to_owned()).or_insert(JsonValue::Null),
+        other => panic!("{key}: {other:?}"),
+    })
+}
+
+/// Planted (BD-068.11): each fault of a recorded row or kill criterion is a finding under its own rule, and a kill that
+/// fired with its fallback is a proper record.
+#[test]
+fn bd_068_11_a_faulty_exit_record_is_a_finding() {
+    let scratch = ScratchDir::new("exit_records");
+    let sha = "0123456789abcdef0123456789abcdef01234567";
+    let stage = |name: &str, outcome: &str, rev: &str| {
+        format!("{{\"stage\":\"{name}\",\"outcome\":\"{outcome}\",\"git_rev\":\"{rev}\"}}\n")
+    };
+    let lane = [
+        stage("ci/a", "PASS", sha),
+        stage("ci/a/planted", "PASS", sha),
+        stage("ci/red", "PASS", sha),
+        stage("ci/red", "FAIL", sha),
+        stage("ci/elsewhere", "PASS", &sha.replace('0', "f")),
+    ]
+    .concat();
+    let tests = "running 2 tests\ntest one::green ... ok\ntest one::red ... FAILED\n\
+                 test result: FAILED. 1 passed; 1 failed\n";
+    let delivery = scratch.join("docs/delivery");
+    std::fs::create_dir_all(&delivery).unwrap();
+    std::fs::write(delivery.join("lane.jsonl"), &lane).unwrap();
+    std::fs::write(delivery.join("tests.txt"), tests).unwrap();
+    std::fs::write(scratch.join("lane.jsonl"), &lane).unwrap();
+    let digest = b3::digest(lane.as_bytes());
+    let file = |digest: &str, shows: &str| {
+        format!("{{\"artefact_digest\":\"{digest}\",\"shows\":[{shows}]}}")
+    };
+    let evidence = format!(
+        "{{\"docs/delivery/lane.jsonl\":{},\"docs/delivery/tests.txt\":{}}}",
+        file(&digest, "\"ci/a\",\"ci/a/planted\""),
+        file(&b3::digest(tests.as_bytes()), "\"one::green\""),
+    );
+    let row = format!(
+        "{{\"commit\":\"{sha}\",\"date\":\"2026-12-26\",\"evidence\":{evidence},\"test_disposition\":\"CriterionMet\",\
+         \"scientific_conclusion\":\"Inconclusive\",\"portfolio_action\":\"Continue\""
+    );
+    let honest = parse_json(&format!(
+        "{{\"rows\":{{\"7\":{row}}}}},\"kills\":{{\"KILL-WEDGE-10\":{row},\"fired\":false,\"fallback\":null}}}}}}"
+    ))
+    .unwrap();
+    let rules = |record: &JsonValue| -> Vec<(String, String)> {
+        exit_rows::check(&scratch, record.as_object().unwrap())
+            .into_iter()
+            .map(|f| (f.gate_id, f.rule))
+            .collect()
+    };
+    assert!(rules(&honest).is_empty(), "{:?}", rules(&honest));
+    let mut fired = honest.clone();
+    for (key, value) in [
+        ("fired", JsonValue::Bool(true)),
+        ("fallback", JsonValue::String("freeze the crate".to_owned())),
+        (
+            "test_disposition",
+            JsonValue::String("CriterionNotMet".to_owned()),
+        ),
+        ("portfolio_action", JsonValue::String("Stop".to_owned())),
+    ] {
+        assert_ne!(rules(&fired).is_empty(), key != "fired", "before {key}");
+        *at(&mut fired, &["kills", "KILL-WEDGE-10", key]) = value;
+    }
+    assert!(rules(&fired).is_empty(), "{:?}", rules(&fired));
+
+    // Another commit is not the one the lane's stages passed at.
+    for (commit, want) in [
+        (
+            "0123456".to_owned(),
+            &["bad-commit", "not-shown", "not-shown"][..],
+        ),
+        (sha.replace('0', "f"), &["not-shown", "not-shown"][..]),
+    ] {
+        let mut bad = honest.clone();
+        *at(&mut bad, &["rows", "7", "commit"]) = JsonValue::String(commit);
+        let found: Vec<String> = rules(&bad).into_iter().map(|(_, rule)| rule).collect();
+        assert_eq!(found, want);
+    }
+
+    // Faults that a row and a kill criterion share: the key to change, its new value as JSON, and the rule.
+    let lane_file =
+        |shows: &str| format!("{{\"docs/delivery/lane.jsonl\":{}}}", file(&digest, shows));
+    let outside = |path: &str| format!("{{\"{path}\":{}}}", file(&digest, "\"ci/a\""));
+    let shared = [
+        ("date", "\"26 Dec 2026\"".to_owned(), "bad-date"),
+        ("evidence", "null".to_owned(), "no-evidence"),
+        ("evidence", "{}".to_owned(), "no-evidence"),
+        ("evidence", lane_file(""), "no-evidence"),
+        ("evidence", lane_file("\"ci/absent\""), "not-shown"),
+        ("evidence", lane_file("\"ci/red\""), "not-shown"),
+        ("evidence", lane_file("\"ci/elsewhere\""), "not-shown"),
+        ("evidence", lane_file("null"), "not-shown"),
+        (
+            "evidence",
+            format!(
+                "{{\"docs/delivery/tests.txt\":{}}}",
+                file(&b3::digest(tests.as_bytes()), "\"one::red\"")
+            ),
+            "not-shown",
+        ),
+        (
+            "evidence",
+            format!(
+                "{{\"docs/delivery/tests.txt\":{}}}",
+                file(&digest, "\"one::green\"")
+            ),
+            "artefact-changed",
+        ),
+        ("evidence", outside("lane.jsonl"), "bad-artefact"),
+        (
+            "evidence",
+            outside("docs/delivery/../../lane.jsonl"),
+            "bad-artefact",
+        ),
+        (
+            "evidence",
+            outside("docs/delivery/absent.jsonl"),
+            "bad-artefact",
+        ),
+        ("status", "\"PASS\"".to_owned(), "bad-status"),
+        ("test_disposition", "\"PASS\"".to_owned(), "bad-status"),
+        ("scientific_conclusion", "null".to_owned(), "bad-status"),
+        ("portfolio_action", "\"\"".to_owned(), "bad-status"),
+    ];
+    let of_kill = [
+        ("fired", "true".to_owned(), "bad-kill"),
+        ("fired", "null".to_owned(), "bad-kill"),
+        ("fallback", "\"none\"".to_owned(), "bad-kill"),
+        (
+            "test_disposition",
+            "\"CriterionNotMet\"".to_owned(),
+            "bad-kill",
+        ),
+        ("portfolio_action", "\"Stop\"".to_owned(), "bad-kill"),
+    ];
+    for (group, id, label, cases) in [
+        ("rows", "7", "G-WEDGE-00 row 7", shared.to_vec()),
+        (
+            "kills",
+            "KILL-WEDGE-10",
+            "KILL-WEDGE-10",
+            [&shared[..], &of_kill[..]].concat(),
+        ),
+    ] {
+        for (key, value, rule) in cases {
+            let mut bad = honest.clone();
+            *at(&mut bad, &[group, id, key]) = parse_json(&value).unwrap();
+            let want = [(label.to_owned(), rule.to_owned())];
+            assert_eq!(rules(&bad), want, "{id} {key} = {value}");
+        }
+    }
+    for (kills, id) in [
+        ("[]", "G-WEDGE-00"),
+        ("{\"G-SUB-06\":{}}", "G-SUB-06"),
+        ("{\"KILL-WEDGE-10\":[]}", "KILL-WEDGE-10"),
+    ] {
+        let mut bad = honest.clone();
+        *at(&mut bad, &["kills"]) = parse_json(kills).unwrap();
+        assert_eq!(rules(&bad), [(id.to_owned(), "bad-kill".to_owned())]);
+    }
 }

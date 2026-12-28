@@ -115,13 +115,10 @@ fn every_check_that_exists_today_is_registered_with_its_invocation() {
         "check-journey-coverage",
         "check-maturity",
         "check-closures",
+        "check-tolerances",
     ] {
         assert_eq!(args(name), [name], "`{name}` runs as `xtask {name}`");
     }
-    assert_eq!(
-        args("check-tolerances"),
-        ["check-tolerances", "--base", "HEAD"]
-    );
     assert_eq!(
         args("journey-schema-lint"),
         ["journey", "--check-schema", "--lint"]

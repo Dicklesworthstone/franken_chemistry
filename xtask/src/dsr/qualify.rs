@@ -3,18 +3,19 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::journey::b3;
+use crate::registry_toml::{TomlValue, parse_toml};
 use crate::{emit, next_arg, next_path};
 
 use super::digest::{collect_commit_execution_inputs, compute_execution_input_digest};
 use super::policy::{QualificationPolicy, StrongPrincipalAttestation};
-use super::receipt::{CommandRecord, ContainmentEvidence, QualificationReceipt};
+use super::receipt::{CommandRecord, ContainmentEvidence, QualificationReceipt, command_log};
 use super::sha256::sha256_hex;
 use super::{
     DsrError, check_no_github_workflows, git_bytes, git_cmd, git_stdout, isolated_git_cmd,
@@ -25,8 +26,9 @@ static QUALIFY_SEQ: AtomicU64 = AtomicU64::new(0);
 
 const DSR_QUALIFY_USE: &str = "Usage: cargo xtask dsr-qualify <CANDIDATE_SHA1> [--repo PATH] [--base SHA1] [--site DIR] [--on-worker] [--policy PATH] [--out-dir PATH] [--authority-id ID] [--check-only] [--json] [-h|--help]\n";
 
-/// The system calls that name a file to read, inspect or execute. `?` lets strace skip one its kernel lacks.
-const TRACED_CALLS: &str = "trace=openat,openat2,open,stat,lstat,newfstatat,readlinkat,readlink,chdir,fchdir,execve,?execveat,?statx";
+/// The system calls that name a file to read, inspect or execute, or a host to talk to. `?` lets strace skip one its
+/// kernel lacks.
+const TRACED_CALLS: &str = "trace=openat,openat2,open,stat,lstat,newfstatat,readlinkat,readlink,chdir,fchdir,execve,?execveat,?statx,connect";
 
 /// Standard read-only system roots permitted for Linux `strace` build/test containment.
 const LINUX_SYSTEM_READ_ROOTS: [&str; 12] = [
@@ -442,7 +444,44 @@ fn traced_paths(trace_text: &str, default_cwd: &Path) -> Vec<(PathBuf, bool)> {
     paths
 }
 
-/// Classify parsed `strace -f -y` reads against `allowlist` into `ContainmentEvidence::OsTracedLinux`.
+/// The other machines the traced processes connected to, as `network:<address>:<port>`. A connection to this machine is
+/// left out. One still in progress when the call returns counts, and one that failed reached nobody. An address that
+/// cannot be read is reported as strace wrote it. A datagram sent without connecting first is not seen.
+fn traced_connections(trace_text: &str) -> BTreeSet<String> {
+    let mut reached = BTreeSet::new();
+    for (_, call) in joined_calls(trace_text) {
+        let Some(rest) = call.strip_prefix("connect(") else {
+            continue;
+        };
+        let (args, result) = rest.rsplit_once(" = ").unwrap_or((rest, ""));
+        let failed = result
+            .trim()
+            .strip_prefix("-1 ")
+            .is_some_and(|error| !error.starts_with("EINPROGRESS") && !error.starts_with("EINTR"));
+        if failed || !args.contains("sa_family=AF_INET") {
+            continue;
+        }
+        let between = |open: &str, close: char| Some(args.split_once(open)?.1.split_once(close)?.0);
+        let address = between("inet_addr(\"", '"')
+            .or_else(|| between("inet_pton(AF_INET6, \"", '"'))
+            .and_then(|text| text.parse::<std::net::IpAddr>().ok())
+            .map(|address| address.to_canonical());
+        let port = between("htons(", ')').unwrap_or("?");
+        match address {
+            Some(address) if address.is_loopback() => {}
+            Some(address) => {
+                reached.insert(format!("network:{address}:{port}"));
+            }
+            None => {
+                reached.insert(format!("network:{args}"));
+            }
+        }
+    }
+    reached
+}
+
+/// Classify parsed `strace -f -y` reads against `allowlist` into `ContainmentEvidence::OsTracedLinux`. What another
+/// machine sends is never among the declared inputs, so a connection to one is an undeclared read.
 ///
 /// Resolving an allowed path looks up every directory above it, so such a lookup is not an undeclared read. Opening or
 /// listing one of those directories is.
@@ -454,7 +493,7 @@ pub fn analyze_strace_reads(
     tool: &str,
 ) -> ContainmentEvidence {
     let mut observed: BTreeSet<String> = BTreeSet::new();
-    let mut undeclared: BTreeSet<String> = BTreeSet::new();
+    let mut undeclared = traced_connections(trace_text);
     for (resolved, lookup) in traced_paths(trace_text, default_cwd) {
         let text = resolved.to_string_lossy().into_owned();
         if allowlist.allows(&resolved) || (lookup && allowlist.leads_to_a_root(&resolved)) {
@@ -737,7 +776,7 @@ fn set_tree_readonly(dir: &Path, readonly: bool) -> Result<(), DsrError> {
     Ok(())
 }
 
-fn ensure_path_outside_repo(path: &Path, canon_repo: &Path) -> Result<(), DsrError> {
+pub(super) fn ensure_path_outside_repo(path: &Path, canon_repo: &Path) -> Result<(), DsrError> {
     // Walk up to nearest existing ancestor BEFORE creating any directory inside repo_root.
     let mut probe = if path.is_absolute() {
         path.to_path_buf()
@@ -846,8 +885,8 @@ fn tree_b3(dir: &Path) -> Result<String, DsrError> {
     Ok(b3::digest(listing.as_bytes()))
 }
 
-/// The `.deps/` clones the candidate's `upstream.lock` pins, by name and revision, as far as the checkout has them. One
-/// that stands at another revision refuses. One that is absent is left for `check-stack-lock` to report.
+/// The `.deps/` clones the candidate's `upstream.lock` pins, by name and revision. One that is absent or stands at
+/// another revision refuses. The lane's `check-stack-lock` compares their contents with the locked digests.
 fn pinned_clones(repo_root: &Path, candidate: &str) -> Result<BTreeMap<String, String>, DsrError> {
     let Ok(lock) = git_stdout(repo_root, &["show", &format!("{candidate}:upstream.lock")]) else {
         return Ok(BTreeMap::new());
@@ -862,7 +901,10 @@ fn pinned_clones(repo_root: &Path, candidate: &str) -> Result<BTreeMap<String, S
         validate_sha1("pinned clone", rev)?;
         let dir = repo_root.join(".deps").join(name);
         if !dir.join(".git").exists() {
-            continue;
+            return Err(DsrError::new(
+                "dsr/pinned-clone-missing",
+                format!("`.deps/{name}` is absent, and the candidate's upstream.lock pins `{rev}`"),
+            ));
         }
         let head = isolated_git_cmd(&dir)
             .args(["rev-parse", "HEAD"])
@@ -1074,6 +1116,7 @@ where
 
     // 2. Refuse any candidate tracking `.github/workflows/` (§47.6 rule 1, AR04).
     check_no_github_workflows(&cfg.repo_root, &cfg.candidate_commit)?;
+    ensure_policy_toolchain(&cfg.repo_root, &cfg.candidate_commit, &cfg.policy.toolchain)?;
 
     // 3. Ensure `out_dir` sits outside `repo_root` BEFORE creating it so a refused path leaves
     //    zero footprint inside the repository (§47.6 rule 2/6).
@@ -1181,9 +1224,10 @@ where
             let mut combined = outcome.stdout.clone();
             combined.extend_from_slice(&outcome.stderr);
             // The receipt records this file's SHA-256. Without the file, a failure could not be diagnosed.
-            let log = canon_out.join(format!("qualification-{}.log", cmd_records.len() + 1));
-            std::fs::write(&log, &combined)
-                .map_err(|e| DsrError::new("dsr/out-dir-io", format!("write `{}`: {e}", log.display())))?;
+            let log = canon_out.join(command_log(cmd_records.len()));
+            std::fs::write(&log, &combined).map_err(|e| {
+                DsrError::new("dsr/out-dir-io", format!("write `{}`: {e}", log.display()))
+            })?;
             cmd_records.push(CommandRecord {
                 command: cmd_str.clone(),
                 exit_code: outcome.exit_code,
@@ -1275,6 +1319,70 @@ fn probe_linux_strace() -> Option<String> {
     })
 }
 
+/// The variables a qualified command takes over from the caller, besides rch's own `RCH_*`: where its tools, home and
+/// scratch are, and how much it may use at once. Any other could change what the lane checks (`RUSTFLAGS`,
+/// `RUSTUP_TOOLCHAIN`, `FCHEM_EVAL_DATE`) or send a read outside the export (`LD_LIBRARY_PATH`, `PWD`), and the receipt
+/// would not show it.
+const KEPT_VARIABLES: [&str; 19] = [
+    "PATH",
+    "HOME",
+    "USER",
+    "LOGNAME",
+    "SHELL",
+    "TERM",
+    "TZ",
+    "LANG",
+    "LC_ALL",
+    "LC_CTYPE",
+    "TMPDIR",
+    "BUILD_SSD",
+    "SSH_AUTH_SOCK",
+    "CARGO_HOME",
+    "RUSTUP_HOME",
+    "CARGO_BUILD_JOBS",
+    "RUST_TEST_THREADS",
+    "RAYON_NUM_THREADS",
+    "FCHEM_LANE_JOBS",
+];
+
+fn kept_environment() -> Vec<(OsString, OsString)> {
+    std::env::vars_os()
+        .filter(|(name, _)| {
+            name.to_str()
+                .is_some_and(|name| name.starts_with("RCH_") || KEPT_VARIABLES.contains(&name))
+        })
+        .collect()
+}
+
+/// The receipt names the policy's toolchain, so the candidate's own `rust-toolchain.toml` must ask for that one.
+fn ensure_policy_toolchain(
+    repo_root: &Path,
+    candidate: &str,
+    toolchain: &str,
+) -> Result<(), DsrError> {
+    let Ok(text) = git_stdout(
+        repo_root,
+        &["show", &format!("{candidate}:rust-toolchain.toml")],
+    ) else {
+        return Ok(());
+    };
+    let doc = parse_toml(&text).unwrap_or_default();
+    let channel = doc
+        .get("toolchain")
+        .and_then(TomlValue::as_table)
+        .and_then(|table| table.get("channel"))
+        .and_then(TomlValue::as_str);
+    if channel == Some(toolchain) {
+        return Ok(());
+    }
+    Err(DsrError::new(
+        "dsr/toolchain-mismatch",
+        format!(
+            "the policy qualifies with `{toolchain}`, and the candidate's rust-toolchain.toml asks for {channel:?}"
+        ),
+    ))
+}
+
 /// Start `program` so that a read-only file refuses a write. File modes alone protect the export and the Git directory,
 /// and root ignores them. Some workers run their jobs as root, so there the program, and all that it starts, loses that
 /// one privilege. If `setpriv` cannot take it away, the program does not start.
@@ -1298,8 +1406,7 @@ fn command_bound_by_file_modes(program: &str) -> Command {
 /// - On macOS or hosts lacking `strace`, or when the trace is unreadable or cut short: honestly records
 ///   `ContainmentEvidence::CleanExportUnobserved` (never claiming OS-traced containment).
 ///
-/// `LD_LIBRARY_PATH` and `LD_PRELOAD` are removed. Cargo puts its own target and toolchain directories in the first for
-/// everything it starts, so the command's loader would search outside the export.
+/// Of the caller's environment only [`KEPT_VARIABLES`] and rch's own reach the program.
 pub fn run_command_with_containment(
     export_dir: &Path,
     fresh_out_dir: &Path,
@@ -1373,19 +1480,15 @@ fn run_contained(
             .arg(program)
             .args(args)
             .current_dir(export_dir)
+            .env_clear()
+            .envs(kept_environment())
             .env("OUT_DIR", fresh_out_dir)
-            .env_remove("LD_LIBRARY_PATH")
-            .env_remove("LD_PRELOAD")
             .env("CARGO_TARGET_DIR", fresh_out_dir.join("target"))
             // A build directory set outside would be shared, or lie in the read-only export.
             .env("CARGO_BUILD_BUILD_DIR", fresh_out_dir.join("target"))
             .env("GIT_CONFIG_NOSYSTEM", "1")
             .env("GIT_CONFIG_GLOBAL", "/dev/null")
             .env("HOME", &home)
-            .env_remove("XDG_CONFIG_HOME")
-            // A shell or Git looks up the directory `PWD` names, and that is still the one this process was started in.
-            .env_remove("PWD")
-            .env_remove("OLDPWD")
             .envs(tool_homes)
             .envs(env.iter().copied())
             .output()
@@ -1407,15 +1510,13 @@ fn run_contained(
     let out = command_bound_by_file_modes(program)
         .args(args)
         .current_dir(export_dir)
+        .env_clear()
+        .envs(kept_environment())
         .env("OUT_DIR", fresh_out_dir)
-        .env_remove("LD_LIBRARY_PATH")
-        .env_remove("LD_PRELOAD")
         .env("CARGO_TARGET_DIR", fresh_out_dir.join("target"))
         .env("CARGO_BUILD_BUILD_DIR", fresh_out_dir.join("target"))
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env_remove("PWD")
-        .env_remove("OLDPWD")
         .envs(env.iter().copied())
         .output()
         .map_err(|e| DsrError::new("dsr/runner-spawn", format!("spawn {program}: {e}")))?;
@@ -1444,6 +1545,8 @@ struct LaneInputs {
     repo_root: PathBuf,
     candidate: String,
     base: String,
+    /// The policy's toolchain.
+    toolchain: String,
     /// The candidate's built website, which `web-gates` checks.
     site: Option<PathBuf>,
     /// Send the lane to an rch worker instead of starting it here.
@@ -1462,7 +1565,9 @@ fn run_lane_on_worker(
     fresh_out_dir: &Path,
 ) -> Result<RunnerOutcome, DsrError> {
     let mut job = Command::new("python3");
-    job.arg("-I")
+    job.env_clear()
+        .envs(kept_environment())
+        .arg("-I")
         .arg(export_dir.join("docs/delivery/records/lane_job.py"))
         .args(["remote", &lane.candidate, "--base", &lane.base, "--repo"])
         .arg(&lane.repo_root)
@@ -1545,6 +1650,7 @@ fn run_default_cargo_ci(
         &tokens[1..],
         &extra_roots,
         &[
+            ("RUSTUP_TOOLCHAIN", OsStr::new(&lane.toolchain)),
             ("GIT_DIR", git_dir.as_os_str()),
             // Absolute, so that a fixture directory inside the lane is not taken for the candidate's work tree.
             ("GIT_WORK_TREE", export_dir.as_os_str()),
@@ -1701,6 +1807,7 @@ pub fn run_cli(args: &[String], out: &mut dyn Write, err: &mut dyn Write) -> Res
         repo_root: repo_root.clone(),
         candidate: candidate_commit.clone(),
         base: base_commit.clone(),
+        toolchain: policy.toolchain.clone(),
         site: site.clone(),
         on_worker,
     };

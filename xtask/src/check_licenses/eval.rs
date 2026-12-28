@@ -414,7 +414,7 @@ fn is_ident_byte(b: u8) -> bool {
 }
 
 /// If `src` at byte `i` starts a Rust raw string (`r"..."`, `br#"..."#`, `cr#"..."#`), returns `(next_i, content_range)`.
-fn match_raw_string(src: &str, i: usize) -> Option<(usize, std::ops::Range<usize>)> {
+pub(crate) fn match_raw_string(src: &str, i: usize) -> Option<(usize, std::ops::Range<usize>)> {
     let b = src.as_bytes();
     if b.get(i) != Some(&b'r') {
         return None;
@@ -447,7 +447,7 @@ fn match_raw_string(src: &str, i: usize) -> Option<(usize, std::ops::Range<usize
 }
 
 /// If `src` at byte `i` starts a regular `"..."` string (note: caller already checks `'...'` / `r#""#`), returns `(next_i, content_range)`.
-fn match_quoted_string(src: &str, i: usize) -> Option<(usize, std::ops::Range<usize>)> {
+pub(crate) fn match_quoted_string(src: &str, i: usize) -> Option<(usize, std::ops::Range<usize>)> {
     let b = src.as_bytes();
     if b.get(i) != Some(&b'"') {
         return None;
@@ -468,7 +468,7 @@ fn match_quoted_string(src: &str, i: usize) -> Option<(usize, std::ops::Range<us
 }
 
 /// If `src` at byte `i` starts a character literal (`'x'`, `'\"'`, `'\''`, `'\u{..}'`), returns `next_i`.
-fn match_char_literal(src: &str, i: usize) -> Option<usize> {
+pub(crate) fn match_char_literal(src: &str, i: usize) -> Option<usize> {
     let rest = src.get(i..)?;
     let inner = rest.strip_prefix('\'')?;
     if let Some(after_slash) = inner.strip_prefix('\\') {

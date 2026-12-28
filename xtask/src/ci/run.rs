@@ -220,6 +220,22 @@ pub fn bridge_test_args(manifest: &str, module: &str) -> Vec<String> {
     .to_vec()
 }
 
+/// The option by which a check takes the commit it compares the candidate with. Each of these checks falls back to `HEAD`,
+/// which in a lane is the candidate itself, so the lane always names the merge base. An empty one is refused.
+#[must_use]
+pub fn base_option(check: &str) -> Option<&'static str> {
+    match check {
+        "check-contracts" => Some("--contract-base"),
+        "check-chem-claims"
+        | "check-journey-coverage"
+        | "check-non-deletion"
+        | "check-ratchet"
+        | "check-stack-lock"
+        | "check-tolerances" => Some("--base"),
+        _ => None,
+    }
+}
+
 fn spec_of(
     entry: &Entry,
     cfg: &LaneConfig,
@@ -237,13 +253,12 @@ fn spec_of(
                     argv.extend(["--merge-deltas".into(), path]);
                 }
             }
+            if let Some(option) = base_option(entry.name) {
+                argv.push(option.into());
+                argv.push(std::env::var("FCHEM_MERGE_BASE").unwrap_or_default());
+            }
             if entry.name == "check-stack-lock" {
-                argv.extend([
-                    "--base".into(),
-                    std::env::var("FCHEM_MERGE_BASE").unwrap_or_default(),
-                    "--git-rev".into(),
-                    cfg.git_rev.clone().unwrap_or_default(),
-                ]);
+                argv.extend(["--git-rev".into(), cfg.git_rev.clone().unwrap_or_default()]);
             }
             if matches!(args.first(), Some(&"check-gates" | &"check-closures" | &"check-beads-hygiene")) {
                 // The child runs in cfg.root. Never use its compiled-in workspace or let

@@ -752,6 +752,34 @@ pub fn verify_qualification_receipt(
     Ok(())
 }
 
+/// The file beside `qualification.json` that holds the output of the receipt's command `index`.
+pub(super) fn command_log(index: usize) -> String {
+    format!("qualification-{}.log", index + 1)
+}
+
+/// The output kept beside the receipt is the output each command's record names (BD-603.04).
+pub fn verify_command_logs(
+    receipt: &QualificationReceipt,
+    receipt_path: &Path,
+) -> Result<(), DsrError> {
+    for (index, command) in receipt.commands.iter().enumerate() {
+        let log = receipt_path.with_file_name(command_log(index));
+        let found = std::fs::read(&log).map(|bytes| sha256_hex(&bytes));
+        if found.as_ref().ok() != Some(&command.log_sha256) {
+            return Err(DsrError::new(
+                "dsr/command-log-mismatch",
+                format!(
+                    "the receipt records SHA-256 `{}` for the output of `{}`; `{}` gives {found:?}",
+                    command.log_sha256,
+                    command.command,
+                    log.display()
+                ),
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Full §47.6 rule 2 DSR aggregate receipt join verification (`BD-603.06`, R3X AR04, R6 review).
 pub fn verify_dsr_join(
     git_dir: &Path,

@@ -22,9 +22,10 @@ use crate::{emit, next_arg, next_path};
 
 use super::digest::{collect_commit_execution_inputs, compute_execution_input_digest};
 use super::policy::{QualificationPolicy, StrongPrincipalAttestation};
-use super::qualify::ensure_clean_checkout;
+use super::qualify::{ensure_clean_checkout, ensure_path_outside_repo};
 use super::receipt::{
-    DsrAggregateReceipt, QualificationReceipt, verify_dsr_join, verify_qualification_receipt,
+    DsrAggregateReceipt, QualificationReceipt, verify_command_logs, verify_dsr_join,
+    verify_qualification_receipt,
 };
 use super::{DsrError, check_no_github_workflows, git_bytes, git_cmd, git_stdout, validate_sha1};
 
@@ -347,6 +348,40 @@ fn ensure_checkout_can_follow(repo_root: &Path, base: &str, candidate: &str) -> 
     })
 }
 
+/// The commit a receipt names has the tree it names, and `candidate` is that commit or descends from it.
+fn ensure_qualified_commit(
+    repo: &Path,
+    qual: &QualificationReceipt,
+    candidate: &str,
+) -> Result<(), DsrError> {
+    let commit = &qual.candidate_commit;
+    let tree = git_stdout(
+        repo,
+        &["rev-parse", "--verify", &format!("{commit}^{{tree}}")],
+    )
+    .ok();
+    let descends = git_cmd(repo)
+        .args(["merge-base", "--is-ancestor", commit, candidate])
+        .output()
+        .is_ok_and(|out| out.status.success());
+    if tree.as_ref() == Some(&qual.candidate_tree) && descends {
+        return Ok(());
+    }
+    Err(DsrError::new(
+        "dsr/qualified-commit-mismatch",
+        format!(
+            "the receipt qualifies commit `{commit}` with tree `{}`; here that commit has tree {tree:?}, \
+             and candidate `{candidate}` {} it",
+            qual.candidate_tree,
+            if descends {
+                "descends from"
+            } else {
+                "does not descend from"
+            }
+        ),
+    ))
+}
+
 /// Verify and (unless `cfg.check_only`) atomically advance `refs/heads/<branch>` and
 /// `refs/fchem/qualified/<branch>` (plus `refs/heads/master` in `DirectMainMirrorCas` mode)
 /// in a single `git update-ref --stdin` CAS transaction.
@@ -395,7 +430,11 @@ pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, Ds
     }
     check_no_github_workflows(&cfg.bare_repo, &cfg.candidate_commit)?;
 
-    // 3. Load and verify qualification.json strictly under the installed policy.
+    // 3. Load and verify qualification.json strictly under the installed policy. One that lies in the repository it
+    //    judges could have come with the candidate (§47.6 rule 6).
+    let canon_repo = std::fs::canonicalize(&cfg.bare_repo)
+        .map_err(|e| DsrError::new("dsr/repo-io", format!("canonicalize repository: {e}")))?;
+    ensure_path_outside_repo(&cfg.receipt_path, &canon_repo)?;
     let raw_qual = std::fs::read_to_string(&cfg.receipt_path).map_err(|e| {
         DsrError::new(
             "dsr/missing-receipt",
@@ -409,6 +448,7 @@ pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, Ds
         cfg.require_strong_principal,
         cfg.strong_attestation.as_ref(),
     )?;
+    verify_command_logs(&qual, &cfg.receipt_path)?;
 
     // 4. Optional DSR aggregate receipt.json join verification (§47.6 rule 2).
     if let Some(ref dsr_path) = cfg.dsr_receipt_path {
@@ -446,6 +486,17 @@ pub fn integrate_candidate(cfg: &IntegrateConfig) -> Result<IntegrateOutcome, Ds
             ),
         ));
     }
+    //    The digest covers the candidate's contents. What the receipt itself says about them must agree with it.
+    if qual.locks != actual_inputs.locks {
+        return Err(DsrError::new(
+            "dsr/locks-mismatch",
+            format!(
+                "the receipt's lockfile digests are not those of candidate `{}`",
+                cfg.candidate_commit
+            ),
+        ));
+    }
+    ensure_qualified_commit(&cfg.bare_repo, &qual, &cfg.candidate_commit)?;
 
     // 6. Verify current base ref matches `expected_base` and candidate descends from it (FF only).
     let branch_ref = format!("refs/heads/{}", cfg.branch);

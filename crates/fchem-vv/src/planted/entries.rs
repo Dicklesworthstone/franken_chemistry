@@ -1791,6 +1791,57 @@ pub fn registered_pairs() -> Vec<LivenessPair> {
             ),
         ),
         pair(
+            G::G_SUB_06,
+            "absent-14-days",
+            described(
+                "a non-exempt crate that no journey receipt has named for 14 days",
+                t(
+                    XT,
+                    "tests/g_sub_06_journey_coverage.rs",
+                    "bd_068_03_planted_a_crate_no_journey_names_freezes",
+                ),
+            ),
+            t(
+                XT,
+                "tests/g_sub_06_journey_coverage.rs",
+                "bd_068_03_honest_a_crate_whose_output_a_stage_consumed_passes",
+            ),
+        ),
+        pair(
+            G::G_SUB_06,
+            "linked-never-called",
+            described(
+                "a crate that the journeys link and never call",
+                t(
+                    XT,
+                    "tests/g_sub_06_journey_coverage.rs",
+                    "bd_068_03_planted_a_crate_that_is_only_linked_freezes",
+                ),
+            ),
+            t(
+                XT,
+                "tests/g_sub_06_journey_coverage.rs",
+                "bd_068_03_honest_a_crate_whose_output_a_stage_consumed_passes",
+            ),
+        ),
+        pair(
+            G::G_SUB_06,
+            "span-only-no-op",
+            described(
+                "a crate whose only calls emit a span and feed no quantity and no recorded refusal",
+                t(
+                    XT,
+                    "tests/g_sub_06_journey_coverage.rs",
+                    "bd_068_03_planted_a_crate_whose_only_call_is_a_no_op_freezes",
+                ),
+            ),
+            t(
+                XT,
+                "tests/g_sub_06_journey_coverage.rs",
+                "bd_068_03_honest_a_crate_whose_output_a_stage_consumed_passes",
+            ),
+        ),
+        pair(
             G::G_SUB_02,
             "caret-0-6",
             described(

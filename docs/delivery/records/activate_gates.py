@@ -337,7 +337,8 @@ def run(out: pathlib.Path, only: list[str]) -> int:
     print(f"compile jobs: {JOBS}", flush=True)
     claims = json.loads((ROOT / CLAIMS).read_text(encoding="utf-8"))
     batteries = [r["gate_battery"] for r in claims["rows"] if r["implementation_status"] == "implemented"]
-    wanted = set(only) or set(claims["gate_evidence"]).union(*batteries)
+    # G-WEDGE-00 is the exit: its entry holds measured rows and no arms.
+    wanted = set(only) or (set(claims["gate_evidence"]) - {"G-WEDGE-00"}).union(*batteries)
     arms = registry(liveness([]))
     if wanted - set(arms):
         sys.exit(f"no registered arms for {sorted(wanted - set(arms))}")

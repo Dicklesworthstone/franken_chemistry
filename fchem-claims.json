@@ -876,6 +876,120 @@
       "method": "measured",
       "outcome": "PASS",
       "planted_outcome": "FAIL"
+    },
+    "G-WEDGE-00": {
+      "kills": {
+        "KILL-PORT-02": {
+          "commit": "30adb7000d441d10922b702347518be064d109d1",
+          "date": "2026-12-26",
+          "evidence": {
+            "docs/delivery/BD-075/merge.jsonl": {
+              "artefact_digest": "b3:80034522740a14598b5091654bb4752269810d02a037797029f9248fc44973a9",
+              "shows": ["ci/check-journey-coverage", "ci/check-journey-coverage/g_sub_06_journey_coverage::bd_068_03_planted_three_cases_freeze_and_honest_consumed_passes/honest", "ci/check-journey-coverage/g_sub_06_journey_coverage::bd_068_03_planted_three_cases_freeze_and_honest_consumed_passes/planted", "ci/check-journey-coverage/g_sub_06_journey_coverage::bd_068_04_property_1000_seeded_receipt_histories/honest", "ci/check-journey-coverage/g_sub_06_journey_coverage::g_sub_06_honest_exercised_and_13d_and_exempt_pass/honest", "ci/check-journey-coverage/g_sub_06_journey_coverage::g_sub_06_planted_14d_linked_only_and_noop_freeze_fail_with_rule7/planted", "ci/check-schedule", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm1_off_row_crate_planted_fails_and_honest_skeleton_passes/honest", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm1_off_row_crate_planted_fails_and_honest_skeleton_passes/planted", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm2_unopened_edge_planted_fails_and_downward_open_edge_passes/honest", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm2_unopened_edge_planted_fails_and_downward_open_edge_passes/planted", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm3_probe_and_harness_deps_fail_and_clean_passes/honest", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm3_probe_and_harness_deps_fail_and_clean_passes/planted", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm4_third_live_probe_fails_and_two_live_probes_pass/honest", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm4_third_live_probe_fails_and_two_live_probes_pass/planted", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm5_alias_names_adr_001_002_fail_and_canonical_names_pass/honest", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm5_alias_names_adr_001_002_fail_and_canonical_names_pass/planted"]
+            }
+          },
+          "fallback": null,
+          "fired": false,
+          "portfolio_action": "Continue",
+          "scientific_conclusion": "Inconclusive",
+          "test_disposition": "CriterionMet",
+          "value": "13 crates and xtask, as scheduled and dependency-closed"
+        },
+        "KILL-WEDGE-10": {
+          "commit": "30adb7000d441d10922b702347518be064d109d1",
+          "date": "2026-12-26",
+          "evidence": {
+            "docs/delivery/BD-075/merge.jsonl": {
+              "artefact_digest": "b3:80034522740a14598b5091654bb4752269810d02a037797029f9248fc44973a9",
+              "shows": ["ci/check-journey-coverage", "ci/check-journey-coverage/g_sub_06_journey_coverage::bd_068_03_planted_three_cases_freeze_and_honest_consumed_passes/honest", "ci/check-journey-coverage/g_sub_06_journey_coverage::bd_068_03_planted_three_cases_freeze_and_honest_consumed_passes/planted", "ci/check-journey-coverage/g_sub_06_journey_coverage::bd_068_04_property_1000_seeded_receipt_histories/honest", "ci/check-journey-coverage/g_sub_06_journey_coverage::g_sub_06_honest_exercised_and_13d_and_exempt_pass/honest", "ci/check-journey-coverage/g_sub_06_journey_coverage::g_sub_06_planted_14d_linked_only_and_noop_freeze_fail_with_rule7/planted"]
+            }
+          },
+          "fallback": null,
+          "fired": false,
+          "portfolio_action": "Continue",
+          "scientific_conclusion": "Inconclusive",
+          "test_disposition": "CriterionMet",
+          "value": "no product crate is 14 days without a journey"
+        },
+        "KILL-WEDGE-14": {
+          "commit": "30adb7000d441d10922b702347518be064d109d1",
+          "date": "2026-12-26",
+          "evidence": {
+            "docs/delivery/BD-075/logs/claim.txt": {
+              "artefact_digest": "b3:3bbda78b3701c25e3595b3dfeb7aaac65d387bf89d564067d7b6c304a20649bb",
+              "shows": ["refusal::proxy_transfer::tests::gate_as_evidence_planted_mixed_output_refuses_without_kill", "refusal::proxy_transfer::tests::gate_citation_properties_over_seeded_claims", "refusal::proxy_transfer::tests::kill_status_records_three_fields_and_rejects_a_merged_status", "refusal::proxy_transfer::tests::kill_wedge_14_honest_measured_pair_only_claim_passes", "refusal::proxy_transfer::tests::kill_wedge_14_non_flagship_proxy_only_control_refuses_without_kill", "refusal::proxy_transfer::tests::kill_wedge_14_planted_flagship_proxy_only_claims_refuse_and_fire"]
+            }
+          },
+          "fallback": null,
+          "fired": false,
+          "portfolio_action": "Continue",
+          "scientific_conclusion": "Inconclusive",
+          "test_disposition": "CriterionMet",
+          "value": "a claim that cites only proxies is refused; one on a measured pair passes"
+        }
+      },
+      "rows": {
+        "5": {
+          "artefact": "docs/delivery/BD-069/build_time.jsonl",
+          "artefact_digest": "b3:2d84a0af069c9737a4cd2452dd67bb73af73234c8116ebace7d088f47e20456d",
+          "commit": "30adb7000d441d10922b702347518be064d109d1",
+          "date": "2026-12-25T01:21:44Z",
+          "edit_set": ["crates/fchem-elements/src/lib.rs", "crates/fchem-specimen/src/lib.rs"],
+          "gate_id": "G-WEDGE-00-row5",
+          "host_class": "rch-x86_64-linux",
+          "host_isa": "x86_64",
+          "journey": null,
+          "kill_wedge_01": {
+            "band": "TARGET-MET",
+            "detail": "incremental test build 29393 ms <= 60000 ms (TARGET met)",
+            "fallback": null,
+            "fired": false,
+            "kill_id": "KILL-WEDGE-01",
+            "portfolio_action": "Continue",
+            "scientific_conclusion": "Inconclusive",
+            "test_disposition": "CriterionMet"
+          },
+          "outcome_log": "PASS",
+          "policy": null,
+          "rch_compile_ms": null,
+          "rch_sync_ms": null,
+          "run_count": 5,
+          "toolchain": "nightly-2026-08-31",
+          "value_ms": 29393
+        },
+        "7": {
+          "commit": "30adb7000d441d10922b702347518be064d109d1",
+          "date": "2026-12-26",
+          "evidence": {
+            "docs/delivery/BD-075/logs/vv.txt": {
+              "artefact_digest": "b3:a8e14041a91b21a45e49cfc6bf2ab2414799a7fdc44a0c2e50eb6f190dd901cc",
+              "shows": ["pd_453_arms_are_listed_in_the_contract_and_registered", "pd_453_honest_registered_revocation_passes", "pd_453_planted_free_text_evidence_changed_label_leaves_the_ratchet_in_force", "pd_453_planted_runner_emitting_the_former_verified_grant_fails_integrity", "pd_453_planted_runner_refusing_with_an_unchanged_context_fails_as_a_regression", "revoking_the_w_pcm_kver_receipt_withdraws_exactly_two_stages_and_integrity_passes"]
+            },
+            "docs/delivery/BD-075/merge.jsonl": {
+              "artefact_digest": "b3:80034522740a14598b5091654bb4752269810d02a037797029f9248fc44973a9",
+              "shows": ["ci-journeys/J-A-01/known-answer", "ci-journeys/J-A-01/real-anchor", "ci-journeys/J-B-01", "ci-journeys/J-B-02", "ci/journeys", "ci/journeys/ci_journeys::a_derived_refusal_with_its_event_and_integrity_pass_is_not_red/honest", "ci/journeys/ci_journeys::a_refusal_without_its_event_and_with_integrity_fail_is_red/planted", "ci/journeys/ci_journeys::absent_and_allowed_refusals_are_not_red/honest", "ci/journeys/ci_journeys::journeys_whose_receipts_are_not_red_pass_the_step/honest", "ci/journeys/ci_journeys::one_coating_receipt_cannot_stand_in_for_all_four_profiles/planted", "ci/journeys/ci_journeys::red_receipts_are_red/planted", "ci/journeys/ci_registry::a_battery_cannot_claim_unscheduled_arms/planted", "ci/journeys/ci_registry::merge_runs_the_user_workflow_integration_targets/honest", "ci/journeys/journey_e2e::coating_partial_and_revoked_receipts_do_not_publish_the_affected_quantities/honest", "ci/journeys/journey_e2e::coating_partial_and_revoked_receipts_do_not_publish_the_affected_quantities/planted", "ci/journeys/journey_e2e::illustrative_quantities_and_withholding_survive_the_json_boundary/honest", "ci/journeys/journey_e2e::illustrative_quantities_and_withholding_survive_the_json_boundary/planted"]
+            }
+          },
+          "portfolio_action": "Continue",
+          "scientific_conclusion": "Inconclusive",
+          "test_disposition": "CriterionMet",
+          "value": "J-B-01 green; J-B-02 green; both in the merge lane"
+        },
+        "8": {
+          "commit": "30adb7000d441d10922b702347518be064d109d1",
+          "date": "2026-12-26",
+          "evidence": {
+            "docs/delivery/BD-075/merge.jsonl": {
+              "artefact_digest": "b3:80034522740a14598b5091654bb4752269810d02a037797029f9248fc44973a9",
+              "shows": ["ci/check-journey-coverage", "ci/check-journey-coverage/g_sub_06_journey_coverage::bd_068_03_planted_three_cases_freeze_and_honest_consumed_passes/honest", "ci/check-journey-coverage/g_sub_06_journey_coverage::bd_068_03_planted_three_cases_freeze_and_honest_consumed_passes/planted", "ci/check-journey-coverage/g_sub_06_journey_coverage::bd_068_04_property_1000_seeded_receipt_histories/honest", "ci/check-journey-coverage/g_sub_06_journey_coverage::g_sub_06_honest_exercised_and_13d_and_exempt_pass/honest", "ci/check-journey-coverage/g_sub_06_journey_coverage::g_sub_06_planted_14d_linked_only_and_noop_freeze_fail_with_rule7/planted", "ci/check-schedule", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm1_off_row_crate_planted_fails_and_honest_skeleton_passes/honest", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm1_off_row_crate_planted_fails_and_honest_skeleton_passes/planted", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm2_unopened_edge_planted_fails_and_downward_open_edge_passes/honest", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm2_unopened_edge_planted_fails_and_downward_open_edge_passes/planted", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm3_probe_and_harness_deps_fail_and_clean_passes/honest", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm3_probe_and_harness_deps_fail_and_clean_passes/planted", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm4_third_live_probe_fails_and_two_live_probes_pass/honest", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm4_third_live_probe_fails_and_two_live_probes_pass/planted", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm5_alias_names_adr_001_002_fail_and_canonical_names_pass/honest", "ci/check-schedule/g_sub_05_schedule::g_sub_05_arm5_alias_names_adr_001_002_fail_and_canonical_names_pass/planted"]
+            }
+          },
+          "portfolio_action": "Continue",
+          "scientific_conclusion": "Inconclusive",
+          "test_disposition": "CriterionMet",
+          "value": "13 crates and xtask, as scheduled and dependency-closed"
+        }
+      }
     }
   }
 }

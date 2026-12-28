@@ -364,6 +364,14 @@ history = [
   { change = "initial", phase = "M0", bead = "BD-019.06", evidence = "xtask/tests/g_sub_liveness.rs" },
 ]
 
+[gate."G-SUB-06"]                       # journey coverage: a crate that no journey exercises for 14 days freezes (§44.4)
+semantics = "exact"
+quantity  = "unexercised_crates_past_the_14_days_accepted"
+bound     = 0
+history = [
+  { change = "initial", phase = "M0", bead = "BD-068.03", evidence = "xtask/tests/g_sub_06_journey_coverage.rs" },
+]
+
 [gate."G-DATA-15"]                      # exact recipe compilation, §31.5 and §31.6 (§50.1; BD-041.09)
 semantics = "exact"
 quantity  = "planted_recipes_compiled_or_worked_example_values_not_reproduced_exactly"

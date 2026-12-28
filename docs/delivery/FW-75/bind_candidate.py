@@ -216,7 +216,8 @@ def derive_requirements(tree: pathlib.Path) -> dict[str, Any]:
     ge_map = claims_doc.get("gate_evidence")
     if not isinstance(ge_map, dict):
         raise ValueError(f"{CLAIMS_REL}: missing top-level gate_evidence object")
-    m0_table_entries = sorted(ge_map.keys())
+    # G-WEDGE-00 is the exit: its entry holds measured rows and no gate receipt.
+    m0_table_entries = sorted(ge_map.keys() - {"G-WEDGE-00"})
     m0_table_set = set(m0_table_entries)
 
     impl_rows = []

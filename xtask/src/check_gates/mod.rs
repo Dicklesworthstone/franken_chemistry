@@ -42,6 +42,7 @@ use crate::json::{JsonValue, parse_json_strict};
 use crate::registry_toml::{TomlValue, parse_toml};
 
 pub mod exec_inputs;
+pub mod exit_rows;
 
 #[cfg(test)]
 mod measurement_events;
@@ -1123,6 +1124,8 @@ pub fn evaluate_workspace_with_reuse(
                         } else {
                             findings.push(GateFinding::new("bundle", "g-rung-01-missing-components", "G-RUNG-01", "G-RUNG-01 record must list its 5 component gate IDs"));
                         }
+                    } else if gid == exit_rows::GATE {
+                        findings.extend(exit_rows::check(root, rec_obj));
                     } else {
                         if let Some(lr) = rec_obj.get("last_run").and_then(JsonValue::as_str) {
                             last_runs.insert(gid.clone(), lr.to_owned());

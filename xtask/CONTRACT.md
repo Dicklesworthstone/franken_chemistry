@@ -89,7 +89,12 @@ finding (tests/chem_claims_rule8_grants.rs). Rule 8's composed-row NL-07 clause 
 
 In BD-553, `xtask` adds the `bundle` family (`bundle::{locator, check}`) and `cargo xtask bundle-check` (G-DATA-94, §0.6, ADR-098): std-only git object resolution strictly by recorded 40-hex `(commit, tree, blob, path)` IDs (or a BLAKE3-verified authorized `git bundle`), never `HEAD` or working tree, with `resolved_blake3` and `raw_output_blake3` digest verification, rights/disposition checks, and explicit `Unavailable` reporting.
 
-In BD-603, `xtask` adds the `dsr` family (`dsr::{sha256, policy, digest, receipt, qualify, integrate}`) and the `cargo xtask dsr-qualify` and `cargo xtask integrate` subcommands (G-SUB-103, §47.6, ADR-103, AR04): installed out-of-tree policy authority with gated strong promotion, clean candidate export with fresh `OUT_DIR` and mutable-source/undeclared-read controls, canonical BLAKE3 `execution_input_digest` excluding receipt-only prefixes, FIPS 180-4 SHA-256 DSR aggregate receipt join (`<head>|<dirt_sha>|<lock_sha>`), and single-transaction `git update-ref --stdin` compare-and-swap integration running zero candidate code, hooks included, at integration privilege. Its target is a clean checkout of `main` with its `master` mirror (`--repo`, ADR-124) or a bare repository (`--bare-repo`). A checkout that could not follow the new `main` is refused before any ref moves (BD-603.11).
+In BD-069.03 and BD-068.11, `check-gates` also reads `gate_evidence."G-WEDGE-00"` (`check_gates::exit_rows`): recorded
+§37.5 rows and kill criteria with commit, date, three status fields and evidence files. Each file must still have its
+recorded digest and show every cited lane stage or test as passed. Row 5 is the record `build-time` writes, and its
+status must follow from its measured value. Green does not prove that every row is recorded or that the exit holds.
+
+In BD-603, `xtask` adds the `dsr` family (`dsr::{sha256, policy, digest, receipt, qualify, integrate}`) and the `cargo xtask dsr-qualify` and `cargo xtask integrate` subcommands (G-SUB-103, §47.6, ADR-103, AR04): installed out-of-tree policy authority with gated strong promotion, clean candidate export with fresh `OUT_DIR` and mutable-source/undeclared-read controls, canonical BLAKE3 `execution_input_digest` excluding receipt-only prefixes, FIPS 180-4 SHA-256 DSR aggregate receipt join (`<head>|<dirt_sha>|<lock_sha>`), and single-transaction `git update-ref --stdin` compare-and-swap integration running zero candidate code, hooks included, at integration privilege. Its target is a clean checkout of `main` with its `master` mirror (`--repo`, ADR-124) or a bare repository (`--bare-repo`). A checkout that could not follow the new `main` is refused before any ref moves (BD-603.11). A qualified command takes over only a named list of the caller's variables, and the policy's toolchain must be the one the candidate pins (BD-603.02). Integration reads the receipt from outside the repository and compares its commit, tree, lockfile digests and kept output with what they describe (BD-603.04). A traced run counts connections to other machines as undeclared reads; a datagram sent without connecting is not seen (BD-603.03).
 
 ## Public types and semantics
 
@@ -194,7 +199,8 @@ limit), `CannotStart`, `Missing` or `Unavailable` (an rch refusal: blocked, neve
 owning bead, ids, timeout and planted/honest arms; checks that do not exist yet are `Kind::Missing` with their owner
 (the nightly batteries BD-183/BD-606/BD-084); `self_check`
 and `check_arm_sources` fail a missing registration, a duplicate, a check without a planted or honest arm, and an arm
-that is not a live `#[test]`.
+that is not a live `#[test]`. `ci::run::base_option` names the option by which a check takes the commit it compares the
+candidate with; the lane fills it from `FCHEM_MERGE_BASE`, and an empty one fails the check.
 `check-stack-lock` (BD-020, BD-605.01-.02; §41.4-§41.6; G-SUB-03, G-SUB-10, G-SUB-105) aligns `franken-stack.lock`, active
 workspace `Cargo.lock`s, `upstream.lock`, optional `.deps/` heads and clean-tree/input hashes (`--integrity`, §41.5
 canonical TOML and length-delimited BLAKE3 streams), per-row workspace-scoped shared-rev rules (including admission
@@ -206,7 +212,11 @@ numerical, licence, performance; fail-closed on unmatched diffs), and opens qual
 `registries/licences.toml` (SPDX boolean expressions, `LicenseRef-*`, `license_file` BLAKE3, FD-19 rider override)
 and scans sources outside `tests/oracles/` against `registries/trusted-boundary.toml`.
 `check-journey-coverage` (BD-068.02; §37.3, §44.4; G-SUB-06, KILL-WEDGE-10) enforces the 14-day `crates_exercised`
-freeze on non-exempt crates (ignoring `crates_linked`-only and no-op span stages) with §54.0 rule 7 verdicts.
+freeze on non-exempt crates (ignoring `crates_linked`-only and no-op span stages) with §54.0 rule 7 verdicts. A frozen
+crate's public items are compared with the base token by token (`extract_pub_items_from_sources`, `added_items`): items
+of inline and file modules, methods by their type, `pub use` lists name by name, `#[cfg]` conditions, and the text of
+macros that make items public. Not seen: a new field or variant of a type that is already public, and an item that
+became reachable only because its module became public. A `--base` that names no commit is an error.
 `ci::lanes` (`Lane`, `lane_timeout` 1..=3600, `child_env`, `check_config_text`, `preflight` = `sbh check --need 20G`),
 `ci::log` (`libtest_results`, `judge_arms`, `arm_lines`), `ci::journeys` (`every_merge`, `classify`, `run_one`, `step`),
 `ci::workflows::check` (no entry under `.github/workflows/`), `ci::run::run_lane` and `ci::cli::run_cli`. `journey run`
@@ -379,7 +389,10 @@ None. Gate rules and fail-closed parser checks cannot be disabled by Cargo featu
   an rch refusal is `Unavailable`, exit 3; 1000-case order and jobs independence), `ci_registry.rs` (self-check, every
   arm live, MISSING owners), `ci_lanes.rs` (lane selection, 3600 s cap, lane deadline named, config caps, sbh preflight
   both ways), `ci_gate.rs` (a failing check named and exit 1, cannot-start fails, a missed plant or an ignored arm
-  fails, a `.github/workflows/` file fails, honest lanes pass, every log line passes `check-log`). A partial
+  fails, a `.github/workflows/` file fails, honest lanes pass, every log line passes `check-log`), `ci_history.rs` (the
+  real lane over a small workspace with its own history: one commit that breaks all six history rules fails each check,
+  a commit that only adds passes, a missing or unknown merge base fails, and every merge check that offers a base option
+  is given one). A partial
   report from an interrupted suite earns no arm credit. An RCH disk admission stop blocks the lane. A separate
   failure in a completed suite fails the lane even if its registered arms passed (FW-68.01). The merge lane
   checks the rendered candidate under `<out-root>/web/out`. The clean site and four intended rejections

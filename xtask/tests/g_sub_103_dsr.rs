@@ -1948,7 +1948,7 @@ fn bd_603_11_mode_policy_and_evidence_table() {
         ("dsr/mutable-source-detected", |r| r.source_mutated_during_build = true),
         ("dsr/toolchain-mismatch", |r| r.toolchain = "stable".to_owned()),
     ];
-    let path = direct.scratch.path().join("edited.json");
+    let path = direct.config.receipt_path.with_file_name("edited.json");
     let edited = IntegrateConfig { receipt_path: path.clone(), ..direct.config.clone() };
     for (rule, edit) in edits {
         let mut receipt = direct.receipt.clone();
@@ -2062,6 +2062,9 @@ fn git(args: &[&str]) -> Option<String> {
 fn main() {
     let var = |name: &str| env::var(name).unwrap_or_else(|_| panic!("{name} is not set"));
     let (rev, base, out) = (var("FCHEM_GIT_REV"), var("FCHEM_MERGE_BASE"), var("FCHEM_CI_OUT_ROOT"));
+    assert!(!cfg!(from_the_caller), "the caller's compiler flags reached the lane");
+    assert!(env::var_os("FCHEM_STRAY").is_none(), "the caller's variables reached the lane");
+    assert_eq!(var("RUSTUP_TOOLCHAIN"), "nightly-2026-08-31");
     assert_eq!(git(&["rev-parse", "HEAD"]), Some(rev.clone()), "HEAD is not the candidate");
     assert!(git(&["merge-base", "--is-ancestor", &base, &rev]).is_some(), "no history back to the base");
     assert!(git(&["diff", "--quiet", "HEAD"]).is_some(), "the files are not the candidate's");
@@ -2109,10 +2112,12 @@ fn bd_603_04_the_command_gives_the_lane_its_inputs_and_the_receipt_commit_is_pro
     }
     // Worker jobs name Cargo's build directory relative to the workspace. The qualified command must not inherit that,
     // because its workspace is the read-only export.
-    let (key, relative) = ("CARGO_BUILD_BUILD_DIR", "{workspace-root}/target");
-    if std::env::var(key).as_deref() != Ok(relative) {
+    // Nor may it take over what else the caller's environment holds.
+    if std::env::var_os("FCHEM_STRAY").is_none() {
         scratch_git::rerun(|cmd| {
-            cmd.env(key, relative);
+            cmd.env("CARGO_BUILD_BUILD_DIR", "{workspace-root}/target")
+                .env("RUSTFLAGS", "--cfg from_the_caller")
+                .env("FCHEM_STRAY", "1");
         });
         return;
     }
@@ -2288,9 +2293,8 @@ fn bd_603_04_the_command_gives_the_lane_its_inputs_and_the_receipt_commit_is_pro
         }
     }
 
-    // A clone that is not at its pin stops the run before anything is built.
+    // A clone that is not at its pin, or not there, stops the run before anything is built.
     git_in(&clone, &["commit", "-q", "--allow-empty", "-m", "moved"]);
-    let (mut out, mut err) = (Vec::new(), Vec::new());
     let dir = scratch.path().join("moved");
     let args = [
         "dsr-qualify",
@@ -2302,12 +2306,15 @@ fn bd_603_04_the_command_gives_the_lane_its_inputs_and_the_receipt_commit_is_pro
         "--out-dir",
         dir.to_str().unwrap(),
     ];
-    assert_ne!(xtask::run_cli(args, &mut out, &mut err), 0);
-    let said = String::from_utf8_lossy(&[out, err].concat()).into_owned();
-    assert!(
-        said.contains("dsr/pinned-clone-moved") && !dir.exists(),
-        "{said}"
-    );
+    for rule in ["dsr/pinned-clone-moved", "dsr/pinned-clone-missing"] {
+        let (mut out, mut err) = (Vec::new(), Vec::new());
+        assert_ne!(xtask::run_cli(args, &mut out, &mut err), 0);
+        let said = String::from_utf8_lossy(&[out, err].concat()).into_owned();
+        assert!(said.contains(rule) && !dir.exists(), "{said}");
+        if rule == "dsr/pinned-clone-moved" {
+            std::fs::rename(&clone, scratch.path().join("taken_away")).unwrap();
+        }
+    }
     println!(
         "BD-603.04 real runner: {:.1} s",
         started.elapsed().as_secs_f64()
@@ -2695,6 +2702,452 @@ impl<T: std::fmt::Debug, E> UnwrapErrMsg<E> for Result<T, E> {
         match self {
             Ok(v) => panic!("expected Err for `{ctx}`, got Ok({v:?})"),
             Err(e) => e,
+        }
+    }
+}
+
+/// BD-603.01: what counts is the policy installed outside the candidate's tree, and its successor only once the old one
+/// has approved it. A receipt issued under the old policy does not serve the new one.
+#[test]
+fn bd_603_01_only_the_installed_policy_or_its_approved_successor_counts() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let started = Instant::now();
+    let direct = Direct::new("authority", |_| {}, |_| {});
+    let installed = direct.scratch.path().join("authority");
+    std::fs::create_dir(&installed).unwrap();
+    let install = |name: &str, text: &str| {
+        let path = installed.join(name);
+        std::fs::write(&path, text).unwrap();
+        QualificationPolicy::load_outside_tree(&path, Some(&direct.target))
+    };
+    let old = install("v1.toml", &direct.config.policy.to_canonical_toml()).unwrap();
+    assert_eq!(old, direct.config.policy);
+    assert!(!old.strong_promotion_enabled);
+    let rule =
+        |refused: Result<QualificationPolicy, xtask::dsr::DsrError>| refused.unwrap_err().rule;
+    assert_eq!(rule(install("cut.toml", "schema = ")), "dsr/policy-parse");
+    let absent = QualificationPolicy::load_outside_tree(&installed.join("none.toml"), None);
+    assert_eq!(rule(absent), "dsr/policy-io");
+
+    let changed = |policy: &QualificationPolicy, edit: fn(&mut QualificationPolicy)| {
+        let mut policy = policy.clone();
+        edit(&mut policy);
+        policy
+    };
+    type Edit = fn(&mut QualificationPolicy);
+    let unsound: [(&str, Edit); 5] = [
+        ("dsr/invalid-authority", |p| p.authority_id = " ".to_owned()),
+        ("dsr/invalid-policy-version", |p| p.policy_version = 0),
+        ("dsr/incomplete-policy", |p| p.commands.clear()),
+        ("dsr/unsafe-receipt-prefix", |p| {
+            p.receipt_only_prefixes.push("crates/".to_owned());
+        }),
+        ("dsr/mandatory-control-missing", |p| {
+            p.required_controls.clear();
+        }),
+    ];
+    for (rule, edit) in unsound {
+        assert_eq!(changed(&old, edit).validate(None).unwrap_err().rule, rule);
+    }
+
+    let mut new = old.clone();
+    new.policy_version = 2;
+    new.previous_policy_digest = Some(old.canonical_digest());
+    new.approved_by_previous_root = true;
+    new.receipt_only_prefixes
+        .push("docs/delivery/dsr2/".to_owned());
+    let new = install("v2.toml", &new.to_canonical_toml()).unwrap();
+    verify_policy_upgrade(&old, &new, None).expect("the approved successor");
+    let refused: [(&str, Edit); 3] = [
+        ("dsr/upgrade-unapproved", |p| {
+            p.approved_by_previous_root = false;
+        }),
+        ("dsr/upgrade-missing-previous-root", |p| {
+            p.previous_policy_digest = None;
+        }),
+        ("dsr/upgrade-version-invalid", |p| p.policy_version = 3),
+    ];
+    for (rule, edit) in refused {
+        let upgrade = verify_policy_upgrade(&old, &changed(&new, edit), None);
+        assert_eq!(upgrade.unwrap_err().rule, rule);
+    }
+
+    // The migration: the old receipt is refused under the new policy, and a run under the new one is accepted.
+    let after = IntegrateConfig {
+        policy: new.clone(),
+        check_only: true,
+        ..direct.config.clone()
+    };
+    assert_eq!(direct.refusal(&after).rule, "dsr/policy-digest-mismatch");
+    let (_, receipt_path) =
+        qualify_candidate_with(&direct.qualification("run_v2", new.clone()), ok_runner).unwrap();
+    let accepted = IntegrateConfig {
+        receipt_path,
+        ..after
+    };
+    integrate_candidate(&accepted).expect("qualified again under the new policy");
+
+    let line = RunLine::check("BD-603.01", "g-sub-103/authority", started)
+        .input("installed_policy", new.canonical_digest())
+        .input("previous_policy", old.canonical_digest())
+        .render()
+        .expect("valid §56.0 log");
+    assert!(line.contains("\"policy\":null"), "{line}");
+    println!("{line}");
+}
+
+/// BD-603.02: the lane sees the commit's own files and no others, whatever lies in the checkout, and a file changed or
+/// added on either side of the export withholds the qualification.
+#[test]
+fn bd_603_02_the_export_is_the_commit_and_nothing_else() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let started = Instant::now();
+    let direct = Direct::new(
+        "export",
+        |target| std::fs::write(target.join(".gitignore"), "/ignored.txt\n").unwrap(),
+        |_| {},
+    );
+    let policy = &direct.config.policy;
+    let first = direct.qualification("export_honest", policy.clone());
+    let checkout = first.repo_root.clone();
+    std::fs::write(checkout.join("ignored.txt"), "not in the commit\n").unwrap();
+
+    let listed = git_in(
+        &checkout,
+        &["ls-tree", "-r", "--name-only", &direct.candidate],
+    );
+    let (receipt, _) = qualify_candidate_with(&first, |export, out, command| {
+        for name in listed.lines() {
+            let committed = git_in(
+                &checkout,
+                &["show", &format!("{}:{name}", direct.candidate)],
+            );
+            let exported = std::fs::read_to_string(export.join(name)).unwrap();
+            assert_eq!(exported.trim(), committed, "{name}");
+        }
+        let mut found = 0;
+        let mut dirs = vec![export.to_path_buf()];
+        while let Some(dir) = dirs.pop() {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_dir() {
+                    dirs.push(path);
+                } else {
+                    found += 1;
+                }
+            }
+        }
+        assert_eq!(
+            found,
+            listed.lines().count(),
+            "the export holds other files"
+        );
+        ok_runner(export, out, command)
+    })
+    .unwrap();
+    assert!(receipt.qualified);
+
+    let (receipt, _) = qualify_candidate_with(
+        &direct.qualification("export_grown", policy.clone()),
+        |export, out, command| {
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt as _;
+                let writable = std::fs::Permissions::from_mode(0o700);
+                std::fs::set_permissions(export, writable).unwrap();
+            }
+            std::fs::write(export.join("extra.rs"), "// from the lane\n").unwrap();
+            ok_runner(export, out, command)
+        },
+    )
+    .unwrap();
+    assert!(receipt.source_mutated_during_build && !receipt.qualified);
+
+    // The commit is the same one, and the checkout it is taken from is not.
+    for (name, text) in [("src/lib.rs", "// changed\n"), ("untracked.rs", "// new\n")] {
+        let kept = std::fs::read(checkout.join(name)).ok();
+        std::fs::write(checkout.join(name), text).unwrap();
+        let config = direct.qualification("export_dirty", policy.clone());
+        let refused = qualify_candidate_with(&config, ok_runner).unwrap_err();
+        assert_eq!(refused.rule, "dsr/dirty-checkout", "{name}");
+        assert!(!config.out_dir.exists(), "{name}");
+        match kept {
+            Some(bytes) => std::fs::write(checkout.join(name), bytes).unwrap(),
+            None => std::fs::rename(checkout.join(name), direct.scratch.path().join(name)).unwrap(),
+        }
+    }
+
+    // The receipt names the policy's toolchain, so a candidate that asks for another one gets none.
+    let pin = checkout.join("rust-toolchain.toml");
+    for (channel, rule) in [
+        ("nightly-1999-01-01", Some("dsr/toolchain-mismatch")),
+        (policy.toolchain.as_str(), None),
+    ] {
+        std::fs::write(&pin, format!("[toolchain]\nchannel = \"{channel}\"\n")).unwrap();
+        git_in(&checkout, &["add", "."]);
+        git_in(&checkout, &["commit", "-q", "-m", channel]);
+        let config = QualifyConfig {
+            candidate_commit: git_in(&checkout, &["rev-parse", "HEAD"]),
+            ..direct.qualification(channel, policy.clone())
+        };
+        let refused = qualify_candidate_with(&config, ok_runner).err();
+        assert_eq!(refused.as_ref().map(|e| e.rule), rule, "{refused:?}");
+    }
+    print_line("BD-603.02", "g-sub-103/export", started, &direct);
+}
+
+/// BD-603.03: nothing declares what another machine sends, so a run that connected to one is not hermetic. Before, the
+/// read trace did not record connections, and such a run earned the credit.
+#[test]
+fn bd_603_03_a_connection_to_another_machine_is_an_undeclared_read() {
+    let started = Instant::now();
+    let scratch = Scratch::new("network");
+    let allowlist = TraceAllowlist::for_clean_export(scratch.path(), scratch.path(), &[]);
+    let v4 = |address: &str, result: &str| {
+        format!(
+            "10 connect(3<socket:[9]>, {{sa_family=AF_INET, sin_port=htons(443), \
+             sin_addr=inet_addr(\"{address}\")}}, 16) = {result}\n"
+        )
+    };
+    let v6 = |address: &str| {
+        format!(
+            "10 connect(3<socket:[9]>, {{sa_family=AF_INET6, sin6_port=htons(443), sin6_flowinfo=htonl(0), \
+             inet_pton(AF_INET6, \"{address}\", &sin6_addr), sin6_scope_id=0}}, 28) = 0\n"
+        )
+    };
+    let unix =
+        "10 connect(3<socket:[9]>, {sa_family=AF_UNIX, sun_path=\"/run/nscd/socket\"}, 110) = 0\n";
+    let split = "10 connect(3<socket:[9]>, {sa_family=AF_INET, sin_port=htons(443), \
+                 sin_addr=inet_addr(\"192.0.2.1\")}, 16 <unfinished ...>\n\
+                 10 <... connect resumed>) = 0\n";
+    let unreachable = "-1 ENETUNREACH (Network is unreachable)";
+    let cases = [
+        (
+            "reached",
+            v4("192.0.2.1", "0"),
+            Some("network:192.0.2.1:443"),
+        ),
+        (
+            "still in progress",
+            v4("192.0.2.1", "-1 EINPROGRESS (Operation now in progress)"),
+            Some("network:192.0.2.1:443"),
+        ),
+        (
+            "split call",
+            split.to_owned(),
+            Some("network:192.0.2.1:443"),
+        ),
+        (
+            "version 6",
+            v6("2001:db8::1"),
+            Some("network:2001:db8::1:443"),
+        ),
+        (
+            "mapped",
+            v6("::ffff:192.0.2.1"),
+            Some("network:192.0.2.1:443"),
+        ),
+        ("unreachable", v4("192.0.2.1", unreachable), None),
+        ("this machine", v4("127.0.0.53", "0"), None),
+        ("this machine, version 6", v6("::1"), None),
+        ("this machine, mapped", v6("::ffff:127.0.0.1"), None),
+        ("local socket", unix.to_owned(), None),
+    ];
+    for (name, call, expected) in &cases {
+        let trace = format!("{call}10 +++ exited with 0 +++\n");
+        let evidence = evidence_from_trace(Ok(trace), scratch.path(), &allowlist, "strace 6.8");
+        let found: Vec<&str> = evidence
+            .undeclared_paths()
+            .iter()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(
+            found,
+            expected.iter().copied().collect::<Vec<_>>(),
+            "{name}"
+        );
+        assert_eq!(evidence.is_os_verified(), expected.is_none(), "{name}");
+    }
+    let unread = v4("not an address", "0") + "10 +++ exited with 0 +++\n";
+    let evidence = evidence_from_trace(Ok(unread), scratch.path(), &allowlist, "strace 6.8");
+    assert!(evidence.undeclared_reads_detected(), "{evidence:?}");
+
+    // The same through a real trace. Connecting a datagram socket sends nothing.
+    let (export, out) = (scratch.path().join("export"), scratch.path().join("out"));
+    std::fs::create_dir(&export).unwrap();
+    std::fs::create_dir(&out).unwrap();
+    for (host, expected) in [
+        ("192.0.2.1", vec!["network:192.0.2.1:9"]),
+        ("127.0.0.1", vec![]),
+    ] {
+        let script = format!("exec 3<>/dev/udp/{host}/9");
+        let run = run_command_with_containment(&export, &out, "/bin/bash", &["-c", &script], &[])
+            .unwrap();
+        if let ContainmentEvidence::OsTracedLinux {
+            undeclared_paths, ..
+        } = &run.containment_evidence
+        {
+            assert_eq!(run.exit_code, 0, "{}", String::from_utf8_lossy(&run.stderr));
+            assert_eq!(undeclared_paths, &expected, "{host}");
+        } else {
+            println!(
+                "{host}: no trace on this host: {:?}",
+                run.containment_evidence
+            );
+        }
+    }
+
+    let traces: String = cases.iter().map(|(_, call, _)| call.as_str()).collect();
+    let line = RunLine::check("BD-603.03", "g-sub-103/network", started)
+        .input("traces", b3::digest(traces.as_bytes()))
+        .render()
+        .expect("valid §56.0 log");
+    println!("{line}");
+}
+
+/// BD-603.04: a receipt is believed only while each thing it binds is what this repository and the kept output show.
+#[test]
+fn bd_603_04_a_receipt_with_one_altered_field_is_refused() {
+    if scratch_git::ran_in_child() {
+        return;
+    }
+    let started = Instant::now();
+    let ignored = |target: &Path| {
+        std::fs::write(target.join(".gitignore"), "/out/\n").unwrap();
+    };
+    let direct = Direct::new("altered", ignored, |_| {});
+    let run = direct.config.receipt_path.parent().unwrap();
+    let path = run.join("edited.json");
+    let edited = IntegrateConfig {
+        receipt_path: path.clone(),
+        check_only: true,
+        ..direct.config.clone()
+    };
+    let other = b3::digest(b"something else");
+    type Edit<'a> = &'a dyn Fn(&mut QualificationReceipt);
+    let edits: [(&str, &str, Edit); 17] = [
+        ("schema", "dsr/invalid-receipt-schema", &|r| {
+            r.schema.push('2')
+        }),
+        ("commit", "dsr/qualified-commit-mismatch", &|r| {
+            r.candidate_commit = r.base_commit.clone()
+        }),
+        ("unknown commit", "dsr/qualified-commit-mismatch", &|r| {
+            r.candidate_commit = "1".repeat(40)
+        }),
+        ("no commit", "dsr/invalid-object-id", &|r| {
+            r.candidate_commit = "main".to_owned()
+        }),
+        ("tree", "dsr/qualified-commit-mismatch", &|r| {
+            r.candidate_tree = "1".repeat(40)
+        }),
+        ("lock", "dsr/locks-mismatch", &|r| {
+            assert!(
+                r.locks
+                    .insert("Cargo.lock".to_owned(), other.clone())
+                    .is_some()
+            );
+        }),
+        ("no locks", "dsr/locks-mismatch", &|r| r.locks.clear()),
+        ("clone", "dsr/stale-receipt", &|r| {
+            r.deps_closure
+                .insert("frankensim".to_owned(), "1".repeat(40));
+        }),
+        ("inputs", "dsr/stale-receipt", &|r| {
+            r.execution_input_digest = other.clone()
+        }),
+        ("inputs' form", "dsr/invalid-input-digest", &|r| {
+            r.execution_input_digest = "b3:1".to_owned()
+        }),
+        ("toolchain", "dsr/toolchain-mismatch", &|r| {
+            r.toolchain = "stable".to_owned()
+        }),
+        ("features", "dsr/features-mismatch", &|r| r.features.clear()),
+        ("policy", "dsr/policy-digest-mismatch", &|r| {
+            r.policy_digest = other.clone()
+        }),
+        ("exit status", "dsr/qualification-failed", &|r| {
+            r.commands[0].exit_code = 1
+        }),
+        ("output", "dsr/command-log-mismatch", &|r| {
+            r.commands[0].log_sha256 = "0".repeat(64)
+        }),
+        ("trace", "dsr/invalid-containment-evidence", &|r| {
+            r.containment_evidence = ContainmentEvidence::OsTracedLinux {
+                tool: "strace".to_owned(),
+                allowlist_b3: "none".to_owned(),
+                observed_reads: Vec::new(),
+                undeclared_paths: Vec::new(),
+            };
+        }),
+        (
+            "undeclared read",
+            "dsr/containment-evidence-mismatch",
+            &|r| r.undeclared_reads_detected = true,
+        ),
+    ];
+    for (name, rule, edit) in &edits {
+        let mut receipt = direct.receipt.clone();
+        edit(&mut receipt);
+        assert_ne!(receipt, direct.receipt, "{name}");
+        std::fs::write(&path, receipt.to_json()).unwrap();
+        assert_eq!(direct.refusal(&edited).rule, *rule, "{name}");
+    }
+
+    std::fs::write(&path, direct.receipt.to_json()).unwrap();
+    integrate_candidate(&edited).expect("the receipt as it was issued");
+    let fixtures = BTreeMap::from([("pads".to_owned(), other.clone())]);
+    let with_fixture = IntegrateConfig {
+        fixtures,
+        ..edited.clone()
+    };
+    assert_eq!(direct.refusal(&with_fixture).rule, "dsr/stale-receipt");
+    let nowhere = |name: &str| IntegrateConfig {
+        receipt_path: run.join(name),
+        ..edited.clone()
+    };
+    assert_eq!(
+        direct.refusal(&nowhere("none.json")).rule,
+        "dsr/missing-receipt"
+    );
+
+    // The same receipt and output inside the repository. Git ignores the folder, so the checkout stays clean.
+    let inside = direct.target.join("out");
+    std::fs::create_dir(&inside).unwrap();
+    for name in ["edited.json", "qualification-1.log"] {
+        std::fs::copy(run.join(name), inside.join(name)).unwrap();
+    }
+    let within = IntegrateConfig {
+        receipt_path: inside.join("edited.json"),
+        ..edited.clone()
+    };
+    assert_eq!(direct.refusal(&within).rule, "dsr/out-dir-inside-repo");
+
+    let log = run.join("qualification-1.log");
+    std::fs::write(&log, "PASS ci, said later\n").unwrap();
+    assert_eq!(direct.refusal(&edited).rule, "dsr/command-log-mismatch");
+    std::fs::rename(&log, run.join("moved.log")).unwrap();
+    assert_eq!(direct.refusal(&edited).rule, "dsr/command-log-mismatch");
+    print_line("BD-603.04", "g-sub-103/altered-receipt", started, &direct);
+}
+
+impl Direct {
+    /// The candidate's qualification under `policy`, taken from the checkout that made it.
+    fn qualification(&self, run: &str, policy: QualificationPolicy) -> QualifyConfig {
+        QualifyConfig {
+            repo_root: self.scratch.path().join("producer"),
+            candidate_commit: self.candidate.clone(),
+            base_commit: self.base.clone(),
+            out_dir: self.scratch.path().join(run),
+            policy,
+            deps_closure: BTreeMap::new(),
+            fixtures: BTreeMap::new(),
+            work_out_dir_override: None,
+            strong_attestation: None,
         }
     }
 }

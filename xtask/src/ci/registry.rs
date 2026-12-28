@@ -469,11 +469,27 @@ pub const REGISTRY: &[Entry] = &[
                 "cgr_07_honest_superseded_row_and_corrected_gate_pass",
                 Honest,
             ),
+            // The lane itself, over the six checks that read the past from the merge base.
+            x(
+                "ci_history",
+                "a_committed_break_of_each_history_rule_fails_the_lane",
+                Planted,
+            ),
+            x(
+                "ci_history",
+                "a_lane_without_a_real_merge_base_fails_every_history_check",
+                Planted,
+            ),
+            x(
+                "ci_history",
+                "a_commit_that_only_adds_passes_the_lane",
+                Honest,
+            ),
         ],
     ),
     xtask(
         "check-tolerances",
-        &["check-tolerances", "--base", "HEAD"],
+        &["check-tolerances"],
         "BD-060",
         "CGR-05",
         300,
@@ -1017,8 +1033,28 @@ pub const REGISTRY: &[Entry] = &[
             ),
             x(
                 "g_sub_06_journey_coverage",
-                "bd_068_03_planted_three_cases_freeze_and_honest_consumed_passes",
+                "bd_068_02_every_growth_of_the_public_surface_is_a_finding",
                 Both,
+            ),
+            x(
+                "g_sub_06_journey_coverage",
+                "bd_068_03_planted_a_crate_no_journey_names_freezes",
+                Planted,
+            ),
+            x(
+                "g_sub_06_journey_coverage",
+                "bd_068_03_planted_a_crate_that_is_only_linked_freezes",
+                Planted,
+            ),
+            x(
+                "g_sub_06_journey_coverage",
+                "bd_068_03_planted_a_crate_whose_only_call_is_a_no_op_freezes",
+                Planted,
+            ),
+            x(
+                "g_sub_06_journey_coverage",
+                "bd_068_03_honest_a_crate_whose_output_a_stage_consumed_passes",
+                Honest,
             ),
             x(
                 "g_sub_06_journey_coverage",
