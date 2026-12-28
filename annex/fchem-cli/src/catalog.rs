@@ -304,8 +304,11 @@ pub(crate) fn query(args: &[String], sources: &Sources) -> Outcome {
         found.extend(rows);
     }
     if let Some(text) = property {
-        let text = text.to_ascii_lowercase();
-        found.retain(|row| row.property.to_ascii_lowercase().contains(&text));
+        // The sealed names join their words with `_`: `thermal conductivity` and `thermal-conductivity` find
+        // `thermal_conductivity` (fc-bd-001-0f1r7). Both sides are read alike, so any name finds itself.
+        let words = |name: &str| name.to_ascii_lowercase().replace([' ', '-'], "_");
+        let text = words(text);
+        found.retain(|row| words(&row.property).contains(&text));
     }
     if found.is_empty() {
         return Err(Refused::usage(

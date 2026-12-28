@@ -1106,7 +1106,7 @@ fchem network cure-tg --uncured-tg-k ... --fully-cured-tg-k ... --lambda ... --v
 ```
 
 - **Claim class:** `Estimated`
-- **Regime:** equal reactivity, random A-B bonds, no loops
+- **Regime:** DiBenedetto's relation between the declared uncured and fully cured glass transitions, with the declared lambda, inside the declared conversion domain
 - **Uncertainty:** declared input ranges only; the error of the model is not estimated
 - **Reads:** its arguments only
 - **Payload:** `schema`, `ok`, `authority`, `model_status`, `grants`, `model`, `parameters`, `validity`, `conversion`, `normalized_shift`, `predicted_tg`, `numerics`, `uncertainty`, `cure_time`, `vitrification_event`, `plateau_premise`
@@ -1121,7 +1121,7 @@ Passport: declared Estimated | form Absolute | domain inside-declared | replay s
 Not admitted because: NoAdmissionPath{annex:fchem}, NoCalibrationRecord{dibenedetto}
 What would help: lab.sheet PROT-DSC-01
 
-Regime: equal reactivity, random A-B bonds, no loops
+Regime: DiBenedetto's relation between the declared uncured and fully cured glass transitions, with the declared lambda, inside the declared conversion domain
 Uncertainty: declared input ranges only; the error of the model is not estimated
 
 model_status                           Estimated
@@ -1254,7 +1254,7 @@ fchem meso thermal conductivity|properties|contact|cellular [options]
 ```
 
 - **Claim class:** `Estimated`
-- **Regime:** the applicability ranges the inputs declare; the command refuses outside them
+- **Regime:** contact holds only where the declared temperature domains of both bodies cover both initial temperatures, and cellular up to the declared maximum relative density; properties records its declared domain, and the conductivity bounds take none
 - **Uncertainty:** declared input ranges only; the error of the model is not estimated
 - **Reads:** its arguments only
 - **Payload:** conductivity: `schema`, `ok`, `operation`, `authority`, `model_status`, `grants`, `scope`, `model`, `inputs`, `conductivity`; cellular: `schema`, `ok`, `operation`, `authority`, `model_status`, `grants`, `admitted`, `permitted_use`, `scope`, `model`, `inputs`, `relative_modulus_factor`, `scaled_young`; contact: `schema`, `ok`, `operation`, `authority`, `model_status`, `grants`, `scope`, `admitted`, `model`, `inputs`, `properties`, `contact`; properties: `schema`, `ok`, `operation`, `authority`, `model_status`, `grants`, `scope`, `admitted`, `model`, `inputs`, `properties`
@@ -1269,7 +1269,7 @@ Passport: declared Estimated | form Absolute | domain not-checked | replay same-
 Not admitted because: NoAdmissionPath{annex:fchem}, NoCalibrationRecord{composite-conductivity}
 What would help: lab.sheet PROT-TOUCH-01
 
-Regime: the applicability ranges the inputs declare; the command refuses outside them
+Regime: contact holds only where the declared temperature domains of both bodies cover both initial temperatures, and cellular up to the declared maximum relative density; properties records its declared domain, and the conductivity bounds take none
 Uncertainty: declared input ranges only; the error of the model is not estimated
 
 operation                                conductivity
@@ -1798,7 +1798,7 @@ fchem meso phase-stability --segments N1 N2 [N3] --chi CHI12 [CHI13 CHI23] --fee
 ```
 
 - **Claim class:** `Estimated`
-- **Regime:** the applicability ranges the inputs declare; the command refuses outside them
+- **Regime:** the Flory-Huggins model with the declared segment numbers and a chi that does not depend on composition; nothing checks that a real blend follows it
 - **Uncertainty:** declared input ranges only; the error of the model is not estimated
 - **Reads:** its arguments only
 - **Payload:** `schema`, `model`, `parameter_source`, `colour`, `admitted`, `verdict`, `phases` (sometimes), `note` (sometimes), `trial_composition` (sometimes), `tangent_plane_distance` (sometimes), `local_curvature`, `transient_refusal`, `boxes_checked`
@@ -1813,7 +1813,7 @@ Passport: declared Estimated | form Absolute | domain not-checked | replay same-
 Not admitted because: NoAdmissionPath{annex:fchem}, NoCalibrationRecord{flory-huggins}
 What would help: no step is known (NoKnownIdentifyingAction)
 
-Regime: the applicability ranges the inputs declare; the command refuses outside them
+Regime: the Flory-Huggins model with the declared segment numbers and a chi that does not depend on composition; nothing checks that a real blend follows it
 Uncertainty: declared input ranges only; the error of the model is not estimated
 
 model                   flory-huggins

@@ -15,6 +15,7 @@ use fchem_formulation::{BasisDecl, LicenseTier, RecipeDecl, Role};
 use crate::batch;
 use crate::envelope::{FEWER_DIGITS, Outcome, Refused};
 use crate::json::{self, Value};
+use crate::robot::quoted;
 use crate::sources::Sources;
 use crate::verbs::{FileArg, Run, Verb};
 
@@ -232,9 +233,23 @@ fn with(first: &str, rest: &[String]) -> Vec<String> {
         .collect()
 }
 
+/// The example program's flags for its two modes and its library's function, in the words of fchem's command line.
+fn in_fchem_words(refused: Refused) -> Refused {
+    let words = |text: &str| {
+        text.replace("verify_reaction", "`fchem formula reaction`")
+            .replace("--reaction", "`fchem formula reaction`")
+            .replace("--balance", "`fchem formula balance`")
+    };
+    Refused {
+        what: words(&refused.what),
+        fix: words(&refused.fix),
+        ..refused
+    }
+}
+
 pub(crate) fn formula_parse(args: &[String], _sources: &Sources) -> Outcome {
     match args {
-        [text] if !text.starts_with("--") => run!(formula::execute(args)),
+        [text] if !text.starts_with("--") => run!(formula::execute(args)).map_err(in_fchem_words),
         _ => Err(Refused::usage(
             "parse takes one formula",
             "Quote it as one argument: fchem formula parse 'CuSO4·5H2O'",
@@ -243,11 +258,11 @@ pub(crate) fn formula_parse(args: &[String], _sources: &Sources) -> Outcome {
 }
 
 pub(crate) fn formula_reaction(args: &[String], _sources: &Sources) -> Outcome {
-    run!(formula::execute(&with("--reaction", args)))
+    run!(formula::execute(&with("--reaction", args))).map_err(in_fchem_words)
 }
 
 pub(crate) fn formula_balance(args: &[String], _sources: &Sources) -> Outcome {
-    run!(formula::execute(&with("--balance", args)))
+    run!(formula::execute(&with("--balance", args))).map_err(in_fchem_words)
 }
 
 pub(crate) fn formulate_pu(args: &[String], _sources: &Sources) -> Outcome {
@@ -597,7 +612,15 @@ pub(crate) fn meso_foam_recharge(args: &[String], sources: &Sources) -> Outcome 
 
 pub(crate) fn meso_phase_stability(args: &[String], _sources: &Sources) -> Outcome {
     let (output, exit_code) = phase_stability::execute(args);
-    read_record(&output, exit_code)
+    // A missing or repeated option is told the usage of the library's own program, `phase_stability --segments ...`.
+    read_record(&output, exit_code).map_err(|mut refused| {
+        if let Some(options) = refused.fix.strip_prefix("phase_stability --") {
+            refused.fix = format!(
+                "`fchem meso phase-stability --help` lists every option. Usage: fchem meso phase-stability --{options}"
+            );
+        }
+        refused
+    })
 }
 
 pub(crate) fn migrate_recipe(args: &[String], sources: &Sources) -> Outcome {
@@ -673,7 +696,14 @@ pub(crate) fn answer(verb: &Verb, typed: &[String], sources: &Sources) -> Outcom
     }
     let mut args = typed.to_vec();
     let refused = loop {
-        let refused = match (verb.run)(&args, sources) {
+        let outcome = (verb.run)(&args, sources);
+        // An equation written as on paper, as in `H2 + O2 -> H2O`. An arrow such as `-->` is refused as an option, with exit 1.
+        if outcome.is_err()
+            && let Some((what, fix)) = paper_equation(verb, &args)
+        {
+            break Refused::typed("FCHEM-ID-FORMULA-SYNTAX", what, fix);
+        }
+        let refused = match outcome {
             Err(refused) if refused.exit == 2 => refused,
             Err(refused) => break refused,
             done => return done,
@@ -731,6 +761,22 @@ fn explained(
         );
         return Refused::usage(what, fix);
     }
+    if let Some((what, fix)) = wrong_side(verb, args, &refused.what) {
+        // The way to a draft, which `or_draft` put last in the refusal, stays.
+        let draft = refused
+            .fix
+            .rfind("`fchem draft ")
+            .map_or(String::new(), |at| format!(" {}", &refused.fix[at..]));
+        return Refused::usage(what, format!("{fix}{draft} Usage: {}", verb.usage));
+    }
+    if let Some((option, word)) = short_option(verb, args, sources, &refused.what) {
+        let shape = option_shape(verb, args, option)
+            .map_or(String::new(), |shape| format!("Write it as {shape}. "));
+        return Refused::usage(
+            format!("{option} has too few values: {word:?} stands where it reads a number"),
+            format!("{shape}Usage: {}", verb.usage),
+        );
+    }
     if refused.what == SWAPPED {
         let (what, fix) = swapped(verb, args, typed, sources);
         return Refused::usage(what, format!("{fix} Usage: {}", verb.usage));
@@ -742,10 +788,40 @@ fn explained(
         let reads = |word: &str| Formula::parse(word).is_ok();
         if let Some((_, word)) = stumbles(verb, args, sources, marker, reads) {
             refused.what = format!("{word:?}: {}", refused.what);
+            // A half-reaction. An electron is not a formula, and fchem has no species for it.
+            if matches!(word, "e-" | "e") && verb.path != ["formula", "parse"] {
+                refused.what =
+                    format!("{word} is an electron, which fchem does not balance as a species");
+                refused.fix = "Write the whole redox reaction, with the two half-reactions added so that the electrons cancel, as in `fchem formula balance Cr2O7-2 Fe+2 H+ --to Cr+3 Fe+3 H2O`.".to_owned();
+            }
             if verb.path == ["formula", "balance"] && word.starts_with(|c: char| c.is_ascii_digit())
             {
                 refused.fix =
                     "Leave the coefficients out: `fchem formula balance` finds them. An isotope is written in brackets, as in [13]CH4.".to_owned();
+            }
+            let at = refused
+                .what
+                .split(": ")
+                .nth(1)
+                .unwrap_or_default()
+                .to_owned();
+            if let Some((why, fix)) = decimal_count(word) {
+                // A count written with a decimal point, as in Cu1.8S, which a full stop typed for a dot looks like.
+                refused.what = format!("{word:?}: {at}: {why}");
+                refused.fix = fix;
+            } else if let Some((formula, why)) = meant(word) {
+                // A state label, as in H2O(l), or the dot of a hydrate typed as . or *, as in CuSO4.5H2O.
+                refused.what = format!("{word:?}: {at}: {why}");
+                let words: Vec<String> = args
+                    .iter()
+                    .map(|arg| meant(arg).map_or_else(|| arg.clone(), |(formula, _)| formula))
+                    .collect();
+                refused.fix = if (verb.run)(&words, sources).is_ok() {
+                    let shown: Vec<String> = words.iter().map(|word| quoted(word)).collect();
+                    format!("Write `fchem {} {}`.", verb.path.join(" "), shown.join(" "))
+                } else {
+                    format!("Write {formula} for {word}.")
+                };
             }
         }
     }
@@ -788,6 +864,316 @@ pub(crate) fn of_a_recipe(mut refused: Refused) -> Refused {
         }
     }
     refused
+}
+
+/// What to say when `fchem formula balance` or `fchem formula reaction` is given an equation written as on paper.
+fn paper_equation(verb: &Verb, args: &[String]) -> Option<(String, String)> {
+    let balance = match verb.path {
+        ["formula", "balance"] => true,
+        ["formula", "reaction"] => false,
+        _ => return None,
+    };
+    let Some((said, reactants, products, changed)) = as_equation(args) else {
+        return doubtful_equation(args);
+    };
+    // What was written otherwise than fchem reads it, as a state label: the command shown leaves it out.
+    let changed = changed.map_or_else(String::new, |why| format!(" {why}."));
+    let formulas = |side: &Side| {
+        side.iter()
+            .map(|(_, formula)| quoted(formula))
+            .collect::<Vec<_>>()
+    };
+    let to_find = format!(
+        "fchem formula balance {} --to {}",
+        formulas(&reactants).join(" "),
+        formulas(&products).join(" ")
+    );
+    let given = reactants
+        .iter()
+        .chain(&products)
+        .any(|(coefficient, _)| coefficient.is_some());
+    let mut pairs = Vec::new();
+    for (sign, side) in [("-", &reactants), ("", &products)] {
+        for (coefficient, formula) in side {
+            pairs.push(format!(
+                "{sign}{} {}",
+                coefficient.as_deref().unwrap_or("1"),
+                quoted(formula)
+            ));
+        }
+    }
+    let to_check = format!("fchem formula reaction {}", pairs.join(" "));
+    if balance {
+        let what = format!(
+            "{said:?} is not read: `fchem formula balance` takes the reactants, then --to, then the products, each formula as one word"
+        );
+        let check = if given {
+            format!(" It finds the coefficients itself. To check your own, write `{to_check}`.")
+        } else {
+            String::new()
+        };
+        return Some((what, format!("Write `{to_find}`.{changed}{check}")));
+    }
+    let what = format!(
+        "{said:?} is not read: `fchem formula reaction` takes a signed coefficient before each formula, negative for what is used up"
+    );
+    let fix = if given {
+        format!("Write `{to_check}`.{changed}")
+    } else {
+        format!("To have the coefficients found, write `{to_find}`.{changed}")
+    };
+    Some((what, fix))
+}
+
+/// An equation written as on paper that would be read but for a count with a decimal point, as in
+/// `Cu1.8S + O2 = Cu2O + SO2`. fchem cannot tell which reading is meant (see `decimal_count`), so the word is named as
+/// `decimal_count` names it, and no command is shown.
+fn doubtful_equation(args: &[String]) -> Option<(String, String)> {
+    let doubtful = |word: &str| decimal_count(word).is_some();
+    let word = args
+        .iter()
+        .flat_map(|arg| arg.split_whitespace())
+        .find(|&word| doubtful(word))?;
+    // The same words with a formula that can be read in place of each doubtful one.
+    let marked: Vec<String> = args
+        .iter()
+        .map(|arg| {
+            arg.split_whitespace()
+                .map(|part| if doubtful(part) { "H2" } else { part })
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect();
+    as_equation(&marked)?;
+    let (why, fix) = decimal_count(word)?;
+    Some((format!("{word:?}: {why}"), fix))
+}
+
+/// One side of an equation written as on paper: each formula, with the coefficient written before it if there is one.
+type Side = Vec<(Option<String>, String)>;
+
+/// An equation written as on paper, `H2 + O2 -> H2O`, `2H2 + O2 = 2 H2O`, `H2 + 1/2 O2 -> H2O(l)` or the one word
+/// `H2+O2=H2O`: the first sign that fchem does not read, the two sides, and why a formula was written otherwise than
+/// fchem reads it, as with a state label. None unless there is one arrow, a formula on each side of it, every formula
+/// can be read and every coefficient stands before one. A `+` that ends a formula that can be read, as in `H+` or
+/// `Fe+2`, is its charge, not a sign between formulas.
+fn as_equation(args: &[String]) -> Option<(String, Side, Side, Option<String>)> {
+    const ARROWS: [&str; 9] = ["<=>", "<->", "-->", "=>", "->", "→", "⇌", "⟶", "="];
+    let mut said = None;
+    let mut sides: [Side; 2] = Default::default();
+    let mut side = 0;
+    let mut coefficient: Option<String> = None;
+    let mut changed = None;
+    for arg in args {
+        // `OH-->H2O` may be `OH-` then `->`, or `OH` then `-->`: the reader's own refusal stands.
+        let squeezed = |(at, _): (usize, &str)| at > 0 && !arg[..at].ends_with(char::is_whitespace);
+        if arg.match_indices("-->").any(squeezed) {
+            return None;
+        }
+        let mut spaced = arg.clone();
+        for arrow in ARROWS {
+            if spaced.contains(arrow) {
+                said.get_or_insert_with(|| arrow.to_owned());
+                spaced = spaced.replace(arrow, " --to ");
+            }
+        }
+        for word in spaced.split_whitespace() {
+            if word == "+" {
+                said.get_or_insert_with(|| "+".to_owned());
+            } else if word == "to" || word == "--to" {
+                if word == "to" {
+                    said.get_or_insert_with(|| "to".to_owned());
+                }
+                if side == 1 || coefficient.is_some() {
+                    return None;
+                }
+                side = 1;
+            } else if number(word) {
+                // A coefficient as a word of its own, as in `2 H2O` or `1/2 O2`.
+                if coefficient.replace(word.to_owned()).is_some() {
+                    return None;
+                }
+            } else {
+                // `H2+O2`: a plus sign between formulas, inside one word. A `+` before another `+` or at the end
+                // of the word is a charge, as in `NH3+H+`.
+                let mut parts: Vec<String> = Vec::new();
+                for piece in word.split('+') {
+                    match parts.len().checked_sub(1) {
+                        Some(last) if piece.is_empty() => parts[last].push('+'),
+                        _ => parts.push(piece.to_owned()),
+                    }
+                }
+                let between = Formula::parse(word).is_err()
+                    && parts.len() > 1
+                    && parts.iter().all(|part| formula_after(part).is_some());
+                if between {
+                    said.get_or_insert_with(|| "+".to_owned());
+                } else {
+                    parts = vec![word.to_owned()];
+                }
+                for part in &parts {
+                    let (formula, written, why) = formula_after(part)?;
+                    let written = written.map(str::to_owned);
+                    if coefficient.is_some() && written.is_some() {
+                        return None;
+                    }
+                    if let Some(why) = why {
+                        changed.get_or_insert(why);
+                    }
+                    sides[side].push((coefficient.take().or(written), formula));
+                }
+            }
+        }
+    }
+    let [reactants, products] = sides;
+    if side == 0 || coefficient.is_some() || reactants.is_empty() || products.is_empty() {
+        return None;
+    }
+    Some((said?, reactants, products, changed))
+}
+
+/// A formula that can be read, the coefficient written before it, as in `2H2O`, `1/2O2` or `0.5O2`, and why the formula
+/// was written otherwise, as in `H2O(l)` (see `meant`). Isotopes are written `[13]C`, so leading digits are a
+/// coefficient, but a word that can be read whole is taken whole.
+fn formula_after(word: &str) -> Option<(String, Option<&str>, Option<String>)> {
+    let read = |formula: &str| {
+        if Formula::parse(formula).is_ok() {
+            Some((formula.to_owned(), None))
+        } else {
+            meant(formula).map(|(bare, why)| (bare, Some(why)))
+        }
+    };
+    if let Some((formula, why)) = read(word) {
+        return Some((formula, None, why));
+    }
+    let formula = word.trim_start_matches(|c: char| c.is_ascii_digit() || "./".contains(c));
+    let coefficient = &word[..word.len() - formula.len()];
+    if !number(coefficient) {
+        return None;
+    }
+    let (formula, why) = read(formula)?;
+    Some((formula, Some(coefficient), why))
+}
+
+/// A coefficient as written on paper: a whole number, a fraction or a decimal greater than zero, as in `2`, `1/2` or
+/// `0.5`. `fchem formula reaction` reads each of them.
+fn number(word: &str) -> bool {
+    word.starts_with(|c: char| c.is_ascii_digit())
+        && word
+            .parse::<Rational>()
+            .is_ok_and(|n| !n.is_zero() && !n.is_negative())
+}
+
+/// The formula that a word means which the formula reader cannot read, and why it cannot: a state label, as in `H2O(l)`, or
+/// the dot of a hydrate or adduct typed as a full stop or an asterisk, as in `CuSO4.5H2O`. The reader takes only `·`.
+fn meant(word: &str) -> Option<(String, String)> {
+    if Formula::parse(word).is_ok() {
+        return None;
+    }
+    for state in ["(aq)", "(s)", "(l)", "(g)"] {
+        if let Some(bare) = word.strip_suffix(state)
+            && Formula::parse(bare).is_ok()
+        {
+            let why = format!("{state} is a state label, which fchem does not read");
+            return Some((bare.to_owned(), why));
+        }
+    }
+    // A full stop between two digits may be a decimal point instead (see `decimal_count`).
+    if doubtful_point(word).is_some() {
+        return None;
+    }
+    let typed = if word.contains('*') { "*" } else { "." };
+    let dotted = word.replace(['.', '*'], "·");
+    (dotted != word && Formula::parse(&dotted).is_ok()).then(|| {
+        let why =
+            format!("fchem writes the dot of a hydrate or adduct as · (U+00B7), not as {typed:?}");
+        (dotted, why)
+    })
+}
+
+/// The number around the first full stop in `word` that stands between the count of an element or group and another
+/// digit, as `1.8` in `Cu1.8S` or `2.2` in `CaCl2.2NH3`. It may be a decimal point or the dot of an adduct. Only a
+/// number of waters after it, as in `CuSO4.5H2O`, makes it the dot of a hydrate, and then there is no doubt.
+fn doubtful_point(word: &str) -> Option<&str> {
+    let digit = |c: char| c.is_ascii_digit();
+    word.match_indices('.').find_map(|(at, _)| {
+        let (before, after) = (&word[..at], &word[at + 1..]);
+        let head = before.trim_end_matches(digit);
+        let tail = after.trim_start_matches(digit);
+        let counted = head.len() < before.len()
+            && head.ends_with(|c: char| c.is_ascii_alphabetic() || c == ')');
+        let waters = tail.split(['.', '*', '·']).next() == Some("H2O");
+        (counted && tail.len() < after.len() && !waters)
+            .then(|| &word[head.len()..word.len() - tail.len()])
+    })
+}
+
+/// What fchem says to a word whose full stop may be a decimal point, as in `Cu1.8S`: it reads neither a count that is
+/// not whole nor a full stop as the dot of an adduct. The advice gives each reading that fchem can read, the formula
+/// multiplied up to whole counts (`Cu9S5`) and the adduct (`Cu1·8S`), and guesses neither.
+fn decimal_count(word: &str) -> Option<(String, String)> {
+    let number = doubtful_point(word)?;
+    let why = format!(
+        "{number} is not read: counts are whole numbers, and fchem writes the dot of an adduct as · (U+00B7)"
+    );
+    let whole = whole_counts(word);
+    let dotted = word.replace('.', "·");
+    let adduct = Formula::parse(&dotted).is_ok().then_some(dotted);
+    let fix = match (whole, adduct) {
+        (Some(whole), Some(adduct)) => format!(
+            "If {number} is a count, multiply the whole formula up: write {whole}. If the full stop is the dot of an adduct, write {adduct}."
+        ),
+        (Some(whole), None) => {
+            format!("Multiply the whole formula up until every count is whole: write {whole}.")
+        }
+        (None, Some(adduct)) => format!(
+            "If {number} is a count, multiply the whole formula up until every count is whole. If the full stop is the dot of an adduct, write {adduct}."
+        ),
+        (None, None) => "Multiply the whole formula up until every count is whole.".to_owned(),
+    };
+    Some((why, fix))
+}
+
+/// `word` with its counts multiplied up to the smallest whole numbers, `Cu9S5` for `Cu1.8S`, if it is only element
+/// symbols and counts. A group, a charge or an adduct is left to the user.
+fn whole_counts(word: &str) -> Option<String> {
+    let mut atoms: Vec<(&str, Rational)> = Vec::new();
+    let mut rest = word;
+    while !rest.is_empty() {
+        if !rest.starts_with(|c: char| c.is_ascii_uppercase()) {
+            return None;
+        }
+        let symbol = rest[1..]
+            .find(|c: char| !c.is_ascii_lowercase())
+            .map_or(rest.len(), |at| at + 1);
+        let (symbol, after) = rest.split_at(symbol);
+        let count = after
+            .find(|c: char| !(c.is_ascii_digit() || c == '.'))
+            .unwrap_or(after.len());
+        let (count, after) = after.split_at(count);
+        let count = if count.is_empty() {
+            Rational::ONE
+        } else {
+            count.parse().ok()?
+        };
+        atoms.push((symbol, count));
+        rest = after;
+    }
+    // The least common multiple of the denominators, one at a time.
+    let mut scale = Rational::ONE;
+    for (_, count) in &atoms {
+        let denominator = count.checked_mul(scale).ok()?.denominator();
+        scale = scale.checked_mul(Rational::integer(denominator)).ok()?;
+    }
+    let mut whole = String::new();
+    for (symbol, count) in atoms {
+        let count = count.checked_mul(scale).ok()?.numerator();
+        whole.push_str(symbol);
+        if count != 1 {
+            whole.push_str(&count.to_string());
+        }
+    }
+    Formula::parse(&whole).is_ok().then_some(whole)
 }
 
 /// An ion that people write one way and the formula reader reads another way. It takes the sign first: `Ca+2`. So `Ca2+` is
@@ -1053,10 +1439,172 @@ fn unread_number(verb: &Verb, args: &[String], sources: &Sources, why: &str) -> 
         ("1/0", ZERO_BELOW)
     };
     let reads = |word: &str| word.parse::<Rational>().is_ok();
-    let (at, word) = stumbles(verb, args, sources, marker, reads)?;
+    let Some((at, word)) = stumbles(verb, args, sources, marker, reads) else {
+        return unread_part(verb, args, sources, why);
+    };
     let option = args[..at].iter().rfind(|word| word.starts_with("--"));
     let place = option.map_or(String::new(), |option| format!(" after {option}"));
     Some(format!("cannot read this as a number: {word:?}{place}"))
+}
+
+/// `fchem network [options] --bound-pu ...`, the foam commands and `fchem migrate recipe` read their own options before
+/// `--bound-pu` and the recipe binding after it. An option of theirs after it is reported missing, and a binding option
+/// before it unknown.
+fn wrong_side(verb: &Verb, args: &[String], why: &str) -> Option<(String, String)> {
+    const SPLIT: &str = "--bound-pu";
+    let split = args.iter().position(|word| word == SPLIT);
+    if let Some(option) = why
+        .strip_prefix("required input ")
+        .and_then(|rest| rest.strip_suffix(" is missing"))
+        && let Some(at) = args.iter().rposition(|word| word == option)
+        && split.is_some_and(|split| split < at)
+    {
+        return Some((
+            format!("{option} is given after {SPLIT}, where only the recipe binding is read"),
+            format!("Put {option} and its values before {SPLIT}."),
+        ));
+    }
+    let option = why
+        .strip_prefix("unknown ")?
+        .split_once(" option ")?
+        .1
+        .strip_prefix('"')?
+        .strip_suffix('"')?;
+    let at = args.iter().position(|word| word == option)?;
+    let binding = |text: &str| text == option || text.starts_with(&format!("{option} "));
+    let texts = help_texts(verb);
+    // A help list that begins with `--bound-pu`, as `recipe_flags` of `fchem migrate recipe`, names what is read after it.
+    let after_split = |path: &str| {
+        texts
+            .iter()
+            .find(|(at, _)| at == path)
+            .is_some_and(|(_, first)| first.starts_with(&format!("{SPLIT} ")))
+    };
+    let named = texts.iter().any(|(path, text)| {
+        (path.contains("bound_pu") || after_split(path))
+            && (binding(text) || text.strip_prefix(&format!("{SPLIT} ")).is_some_and(binding))
+    });
+    (named && split.is_none_or(|split| at < split)).then(|| {
+        (
+            format!("{option} is an option of the recipe binding, which is read after {SPLIT}"),
+            format!("Write {SPLIT} before {option}."),
+        )
+    })
+}
+
+/// An option given fewer values than it takes reads the next option as a number, as in `--conversion 0.9 --bound-pu`.
+/// The test of `stumbles`, on the option words that it leaves out: the word is blamed only if a marker in its place
+/// changes the refusal to the one the marker gets.
+fn short_option<'a>(
+    verb: &Verb,
+    args: &'a [String],
+    sources: &Sources,
+    why: &str,
+) -> Option<(&'a str, &'a str)> {
+    if !UNREAD.contains(&why) {
+        return None;
+    }
+    let (marker, says) = if why == ZERO_BELOW {
+        ("x", UNREAD[0])
+    } else {
+        ("1/0", ZERO_BELOW)
+    };
+    // From the end, as in `stumbles`: an option word after the short one leaves the refusal as it was, while one
+    // before it can be read as a value of a variadic option and blamed wrongly.
+    (1..args.len())
+        .rev()
+        .filter(|at| args[*at].starts_with("--"))
+        .find_map(|at| {
+            let mut tried = args.to_vec();
+            marker.clone_into(&mut tried[at]);
+            let refused = (verb.run)(&tried, sources).err()?;
+            let option = args[..at].iter().rfind(|word| word.starts_with("--"))?;
+            refused
+                .what
+                .starts_with(says)
+                .then_some((&option[..], &args[at][..]))
+        })
+}
+
+/// Every text of a verb's help with the keys above it, as in `command_help.bound_pu.binding_flags`.
+fn help_texts(verb: &Verb) -> Vec<(String, String)> {
+    fn walk(value: &Value, path: &str, found: &mut Vec<(String, String)>) {
+        match value {
+            Value::Text(text) => found.push((path.to_owned(), text.clone())),
+            Value::Array(items) => items.iter().for_each(|item| walk(item, path, found)),
+            Value::Object(fields) => {
+                for (key, item) in fields {
+                    walk(item, &format!("{path}.{key}"), found);
+                }
+            }
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    if let Some(help) = help(verb.run).and_then(|text| Value::parse(&text).ok()) {
+        walk(&help, "", &mut found);
+    }
+    found
+}
+
+/// How a verb's help writes an option with its values, as in `--conversion LOW HIGH KIND SOURCE`. A verb with an
+/// `--illustrative` form may list the option for both forms; the one on the command line is taken.
+fn option_shape(verb: &Verb, args: &[String], option: &str) -> Option<String> {
+    let example = args.iter().any(|word| word == ILLUSTRATIVE);
+    let prefix = format!("{option} ");
+    let shapes: Vec<(bool, String)> = help_texts(verb)
+        .into_iter()
+        .filter(|(_, text)| text.starts_with(&prefix))
+        .map(|(path, text)| (path.contains("illustrative"), text))
+        .collect();
+    let (_, text) = shapes
+        .iter()
+        .find(|(form, _)| *form == example)
+        .or_else(|| shapes.first())?;
+    Some(
+        text.split(" (")
+            .next()
+            .unwrap_or(text)
+            .trim_end()
+            .to_owned(),
+    )
+}
+
+/// The parts of a `[A:|B:]NAME=LO,HI` or `LO..HI` word that do not read as numbers. `stumbles` replaces whole words, and
+/// such a word with a marker in it is refused as a malformed range, not as a number. A word is named only if putting
+/// numbers in place of its unread parts stops the refusal `why`, so a name such as `2,4-diol` is not blamed.
+fn unread_part(verb: &Verb, args: &[String], sources: &Sources, why: &str) -> Option<String> {
+    let files = sources.positions();
+    let asked = |at: &usize| !args[*at].starts_with("--") && !files.contains(at);
+    (0..args.len()).filter(asked).find_map(|at| {
+        let word = &args[at];
+        let start = word.rfind(['=', ':']).map_or(0, |at| at + 1);
+        let (name, range) = word.split_at(start);
+        let sep = ["..", ","].into_iter().find(|sep| range.contains(sep))?;
+        let parts: Vec<&str> = range.split(sep).collect();
+        let reads = |part: &str| part.parse::<Rational>().is_ok();
+        let unread: Vec<&str> = parts.iter().copied().filter(|part| !reads(part)).collect();
+        if unread.is_empty() {
+            return None;
+        }
+        let read: Vec<&str> = parts
+            .iter()
+            .map(|part| if reads(part) { *part } else { "1" })
+            .collect();
+        let mut tried = args.to_vec();
+        tried[at] = format!("{name}{}", read.join(sep));
+        let refused = (verb.run)(&tried, sources).err();
+        if refused.is_some_and(|refused| refused.what == why) {
+            return None;
+        }
+        let option = args[..at].iter().rfind(|word| word.starts_with("--"));
+        let place = option.map_or(String::new(), |option| format!(" after {option}"));
+        let parts: Vec<String> = unread.iter().map(|part| format!("{part:?}")).collect();
+        Some(format!(
+            "cannot read this as a number: {} in {word:?}{place}",
+            parts.join(" and ")
+        ))
+    })
 }
 
 /// What a range says when its ends are swapped. It names neither the option nor the numbers.

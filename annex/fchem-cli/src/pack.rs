@@ -255,7 +255,13 @@ pub(crate) fn profile(
     date: Option<&str>,
     unrecorded: impl FnOnce(&fchem_packs::Refusal, &[&str]) -> Refused,
 ) -> Result<RightsProfile, Refused> {
-    let as_of = Date::parse(date.unwrap_or("9999-12-31")).map_err(|e| refused(&e))?;
+    // Somebody typed the date, so one that does not parse is a usage error, not a right that is missing.
+    let as_of = Date::parse(date.unwrap_or("9999-12-31")).map_err(|e| {
+        Refused::usage(
+            format!("--date: {}", e.reason),
+            "Write the date as YYYY-MM-DD, such as 2026-12-25.",
+        )
+    })?;
     let records = load_records_dir(&root.join(RIGHTS_DIR)).map_err(|e| refused(&e))?;
     let latch_path = root.join(FREEZE_LATCH_FILE);
     let latch = match std::fs::read_to_string(&latch_path) {

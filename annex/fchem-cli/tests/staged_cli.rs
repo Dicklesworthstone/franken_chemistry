@@ -3482,3 +3482,737 @@ fn a_refused_ideal_contact_is_shown_in_the_table() {
         answered.context()
     );
 }
+
+/// fc-bd-001-3oxn9: a heat that could not be read inside SLOT=LO,HI was refused without its part, its word or its option.
+#[test]
+fn a_number_that_cannot_be_read_inside_a_slot_range_is_named() {
+    let known = "data/journeys/j-a-01-touch/recipes/known-answer.toml";
+    let latent = |core: &str, capsule: &str| {
+        let heats = ["--core-heat", core, "--capsule-heat", capsule];
+        fchem(&[&["compare", "latent", FOAM_RECIPE, known][..], &heats[..]].concat())
+    };
+    for (core, capsule, said) in [
+        (
+            "mpcm=215,245",
+            "pcm=190,21O",
+            "cannot read this as a number: \"21O\" in \"pcm=190,21O\" after --capsule-heat",
+        ),
+        (
+            "B:mpcm=215J/g,245",
+            "pcm=190,210",
+            "cannot read this as a number: \"215J/g\" in \"B:mpcm=215J/g,245\" after --core-heat",
+        ),
+        (
+            "mpcm=215J/g,245J/g",
+            "pcm=190,210",
+            "cannot read this as a number: \"215J/g\" and \"245J/g\" in \"mpcm=215J/g,245J/g\" after --core-heat",
+        ),
+    ] {
+        let ran = latent(core, capsule);
+        let envelope = ran.envelope();
+        let text = |key: &str| envelope.at(key).and_then(Value::as_str).unwrap_or_default();
+        assert_eq!(ran.exit, 1, "{}", ran.context());
+        assert_eq!(
+            text("refusal.code"),
+            "FCHEM-IO-SCHEMA-INVALID",
+            "{}",
+            ran.context()
+        );
+        assert_eq!(text("refusal.what"), said, "{}", ran.context());
+    }
+    let read = latent("mpcm=215,245", "pcm=190,210");
+    assert_eq!(read.exit, 0, "{}", read.context());
+}
+
+/// fc-bd-001-o01jp: the fixes of `formula balance` named --balance, --reaction and verify_reaction, which fchem lacks.
+#[test]
+fn formula_refusals_name_the_commands_of_fchem() {
+    let cases: [(&[&str], &str); 2] = [
+        (
+            &["formula", "balance", "C", "O2", "--to", "CO", "CO2"],
+            "FCHEM-ID-COMPOSITION-UNCLOSED",
+        ),
+        (
+            &["formula", "balance", "C3H8", "O2", "CO2", "H2O"],
+            "FCHEM-ID-FORMULA-SYNTAX",
+        ),
+    ];
+    for (args, code) in cases {
+        let ran = fchem(args);
+        let envelope = ran.envelope();
+        let text = |key: &str| envelope.at(key).and_then(Value::as_str).unwrap_or_default();
+        assert_eq!(
+            (ran.exit, text("refusal.code")),
+            (2, code),
+            "{}",
+            ran.context()
+        );
+        let said = format!("{} {}", text("refusal.what"), text("refusal.fix"));
+        for absent in ["--balance", "--reaction", "verify_reaction"] {
+            assert!(!said.contains(absent), "{absent}: {said}");
+        }
+        assert!(said.contains("`fchem formula reaction`"), "{said}");
+    }
+}
+
+/// fc-bd-001-04plo: `fchem network` reads its own options before --bound-pu and the recipe binding after it. An option of
+/// its own after it was "missing", --recipe before it an "unknown network option", and a --conversion with one value read
+/// --bound-pu as a number.
+#[test]
+fn a_network_option_on_the_wrong_side_of_bound_pu_is_named() {
+    let recipe = format!("{SLABSTOCK}/recipe.toml");
+    let conversion = [
+        "--conversion",
+        "0.8",
+        "0.95",
+        "illustrative",
+        "test support",
+    ];
+    let network = [
+        "--functionality",
+        "polyol",
+        "3",
+        "illustrative triol",
+        "--functionality",
+        "diethanolamine",
+        "3",
+        "illustrative",
+        "--functionality",
+        "tdi",
+        "2",
+        "illustrative",
+        "--select-nominals",
+        "--water-network",
+        "bifunctional-linker",
+    ];
+    let binding = [
+        "--recipe",
+        &recipe,
+        "--residual-water-g",
+        "0",
+        "0",
+        "illustrative",
+        "dry",
+    ];
+    let run = |parts: &[&[&str]]| fchem(&[&["network"][..], &parts.concat()].concat());
+    let read = run(&[&conversion, &network, &["--bound-pu"], &binding]);
+    assert_eq!(read.exit, 0, "{}", read.context());
+    let cases: [(&[&[&str]], &str, &str); 3] = [
+        (
+            &[&network, &["--bound-pu"], &binding, &conversion],
+            "--conversion is given after --bound-pu, where only the recipe binding is read",
+            "Put --conversion and its values before --bound-pu.",
+        ),
+        (
+            &[&conversion, &network, &binding],
+            "--recipe is an option of the recipe binding, which is read after --bound-pu",
+            "Write --bound-pu before --recipe.",
+        ),
+        (
+            &[
+                &["--conversion", "0.9"],
+                &network,
+                &["--bound-pu"],
+                &binding,
+            ],
+            "--conversion has too few values: \"--functionality\" stands where it reads a number",
+            "Write it as --conversion LOW HIGH KIND SOURCE.",
+        ),
+    ];
+    for (parts, what, fix) in cases {
+        let ran = run(parts);
+        let envelope = ran.envelope();
+        let text = |key: &str| envelope.at(key).and_then(Value::as_str).unwrap_or_default();
+        assert_eq!(
+            (ran.exit, text("refusal.code")),
+            (1, "FCHEM-IO-SCHEMA-INVALID"),
+            "{}",
+            ran.context()
+        );
+        assert_eq!(text("refusal.what"), what, "{}", ran.context());
+        assert!(text("refusal.fix").starts_with(fix), "{}", ran.context());
+        assert!(
+            text("refusal.fix").contains("--bound-pu --recipe FILE"),
+            "{}",
+            ran.context()
+        );
+    }
+}
+
+/// fc-bd-001-04plo: `fchem migrate recipe` answered a binding option before `--bound-pu` as an unknown option.
+#[test]
+fn a_binding_option_before_bound_pu_is_named_in_migrate_recipe() {
+    let verb = VERBS
+        .iter()
+        .find(|v| v.path == ["migrate", "recipe"])
+        .unwrap();
+    let split = verb
+        .example
+        .iter()
+        .position(|w| *w == "--bound-pu")
+        .unwrap();
+    let (own, binding) = verb.example.split_at(split);
+    let batch = binding.iter().position(|w| *w == "--batch-g").unwrap();
+    let cases: [(Vec<&str>, &str); 2] = [
+        (
+            [
+                own,
+                &binding[batch..batch + 2],
+                &binding[..batch],
+                &binding[batch + 2..],
+            ]
+            .concat(),
+            "--batch-g",
+        ),
+        (
+            [own, &["--exclude", "polyol", "test support"], binding].concat(),
+            "--exclude",
+        ),
+    ];
+    for (args, option) in cases {
+        let ran = fchem(&[verb.path, &args[..]].concat());
+        let envelope = ran.envelope();
+        let text = |key: &str| envelope.at(key).and_then(Value::as_str).unwrap_or_default();
+        assert_eq!(
+            (ran.exit, text("refusal.code")),
+            (1, "FCHEM-IO-SCHEMA-INVALID"),
+            "{}",
+            ran.context()
+        );
+        assert_eq!(
+            text("refusal.what"),
+            format!("{option} is an option of the recipe binding, which is read after --bound-pu"),
+            "{}",
+            ran.context()
+        );
+        let fix = text("refusal.fix");
+        assert!(
+            fix.starts_with(&format!("Write --bound-pu before {option}.")),
+            "{}",
+            ran.context()
+        );
+        assert!(
+            fix.contains("--bound-pu --recipe FILE"),
+            "{}",
+            ran.context()
+        );
+    }
+}
+
+/// fc-bd-001-43cug: an equation written as on paper was refused without naming the arrow or plus sign that is not read,
+/// by `fchem formula balance` as a broken formula and by `fchem formula reaction` as a number it cannot read. The refusal
+/// names the sign, and every command it shows is answered. A `+` that is a charge stays in its formula.
+#[test]
+fn an_equation_written_as_on_paper_is_named_and_the_command_shown() {
+    let balance = "is not read: `fchem formula balance` takes the reactants, then --to, then the products, each formula as one word";
+    let reaction = "is not read: `fchem formula reaction` takes a signed coefficient before each formula, negative for what is used up";
+    let water = "fchem formula balance H2 O2 --to H2O";
+    let checked = "fchem formula reaction -2 H2 -1 O2 2 H2O";
+    let own = format!(
+        "Write `{water}`. It finds the coefficients itself. To check your own, write `{checked}`."
+    );
+    let cases: [(&[&str], &str, String); 13] = [
+        (
+            &["balance", "H2", "+", "O2", "--to", "H2O"],
+            "+",
+            format!("Write `{water}`."),
+        ),
+        (
+            &["balance", "H2", "O2", "->", "H2O"],
+            "->",
+            format!("Write `{water}`."),
+        ),
+        (&["balance", "H2+O2=H2O"], "=", format!("Write `{water}`.")),
+        (
+            &["balance", "H2 + O2 → H2O"],
+            "→",
+            format!("Write `{water}`."),
+        ),
+        (
+            &["balance", "H2", "O2", "to", "H2O"],
+            "to",
+            format!("Write `{water}`."),
+        ),
+        // Of signs in separate words the first is named; a coefficient may stand alone or before its formula.
+        (&["balance", "2H2", "+", "O2", "->", "2", "H2O"], "+", own),
+        (
+            &["balance", "H+", "+", "OH-", "-->", "H2O"],
+            "+",
+            "Write `fchem formula balance H+ OH- --to H2O`.".to_owned(),
+        ),
+        (
+            &["balance", "MnO4-", "Fe+2", "H+", "=", "Mn+2", "Fe+3", "H2O"],
+            "=",
+            "Write `fchem formula balance MnO4- Fe+2 H+ --to Mn+2 Fe+3 H2O`.".to_owned(),
+        ),
+        // A `+` before another `+` or at the end of a word is a charge, and a bracket is quoted for the shell.
+        (
+            &["balance", "NH3+H+=NH4+"],
+            "=",
+            "Write `fchem formula balance NH3 H+ --to NH4+`.".to_owned(),
+        ),
+        (
+            &["balance", "Ca(OH)2 + 2HCl -> CaCl2 + 2H2O"],
+            "->",
+            "Write `fchem formula balance 'Ca(OH)2' HCl --to CaCl2 H2O`. It finds the coefficients itself. To check \
+             your own, write `fchem formula reaction -1 'Ca(OH)2' -2 HCl 1 CaCl2 2 H2O`."
+                .to_owned(),
+        ),
+        (
+            &["reaction", "2H2", "+", "O2", "->", "2H2O"],
+            "+",
+            format!("Write `{checked}`."),
+        ),
+        (
+            &["reaction", "2 H2 O2 = 2 H2O"],
+            "=",
+            format!("Write `{checked}`."),
+        ),
+        (
+            &["reaction", "H2", "+", "O2", "->", "H2O"],
+            "+",
+            format!("To have the coefficients found, write `{water}`."),
+        ),
+    ];
+    for (args, said, fix) in cases {
+        let ran = fchem(&[&["formula"][..], args].concat());
+        let envelope = ran.envelope();
+        let text = |key: &str| envelope.at(key).and_then(Value::as_str).unwrap_or_default();
+        assert_eq!(
+            (ran.exit, text("refusal.code")),
+            (2, "FCHEM-ID-FORMULA-SYNTAX"),
+            "{}",
+            ran.context()
+        );
+        let reads = if args[0] == "balance" {
+            balance
+        } else {
+            reaction
+        };
+        assert_eq!(
+            text("refusal.what"),
+            format!("{said:?} {reads}"),
+            "{}",
+            ran.context()
+        );
+        assert_eq!(text("refusal.fix"), fix, "{}", ran.context());
+        for shown in fix.split('`').skip(1).step_by(2) {
+            // As a shell reads it: without the quotes.
+            let words: Vec<&str> = shown
+                .split(' ')
+                .skip(1)
+                .map(|word| word.trim_matches('\''))
+                .collect();
+            let read = fchem(&words);
+            assert_eq!(read.exit, 0, "{shown}: {}", read.context());
+        }
+    }
+    // Two arrows, a word that cannot be read, a coefficient with no formula after it, or an arrow that may take the
+    // charge of the formula before it keep the reader's own refusal.
+    for args in [
+        &["balance", "H2", "->", "H2O", "->", "O2"][..],
+        &["balance", "H+", "+", "OH-->H2O"],
+        &["balance", "H2", "+", "o2", "->", "H2O"],
+        &["reaction", "2", "H2", "+", "O2", "->", "H2O", "2"],
+    ] {
+        let ran = fchem(&[&["formula"][..], args].concat());
+        let envelope = ran.envelope();
+        let what = envelope.at("refusal.what").and_then(Value::as_str);
+        assert!(
+            what.is_some_and(|what| !what.contains("is not read")),
+            "{}",
+            ran.context()
+        );
+    }
+}
+
+/// fc-bd-001-7m36z: a state label was refused as a broken group, and the dot of a hydrate typed as `.` or `*` as a missing
+/// dot, with advice that said neither. The refusal keeps the reader's position, and the command it shows is read.
+#[test]
+fn a_state_label_or_a_typed_hydrate_dot_is_named_and_the_command_shown() {
+    let dot = "fchem writes the dot of a hydrate or adduct as · (U+00B7), not as";
+    for (args, what, shown) in [
+        (
+            &["formula", "balance", "H2(g)", "O2(g)", "--to", "H2O(l)"][..],
+            "\"H2(g)\": formula byte 3: (g) is a state label, which fchem does not read".to_owned(),
+            "fchem formula balance H2 O2 --to H2O",
+        ),
+        (
+            &[
+                "formula",
+                "balance",
+                "NaCl(aq)",
+                "AgNO3(aq)",
+                "--to",
+                "AgCl(s)",
+                "NaNO3(aq)",
+            ],
+            "\"NaCl(aq)\": formula byte 5: (aq) is a state label, which fchem does not read"
+                .to_owned(),
+            "fchem formula balance NaCl AgNO3 --to AgCl NaNO3",
+        ),
+        (
+            &["formula", "parse", "H2O(l)"],
+            "\"H2O(l)\": formula byte 4: (l) is a state label, which fchem does not read"
+                .to_owned(),
+            "fchem formula parse H2O",
+        ),
+        (
+            &["formula", "parse", "CuSO4.5H2O"],
+            format!("\"CuSO4.5H2O\": formula byte 5: {dot} \".\""),
+            "fchem formula parse 'CuSO4·5H2O'",
+        ),
+        (
+            &["formula", "parse", "CuSO4*5H2O"],
+            format!("\"CuSO4*5H2O\": formula byte 5: {dot} \"*\""),
+            "fchem formula parse 'CuSO4·5H2O'",
+        ),
+    ] {
+        let ran = fchem(args);
+        let envelope = ran.envelope();
+        let text = |key: &str| envelope.at(key).and_then(Value::as_str).unwrap_or_default();
+        assert_eq!(
+            (ran.exit, text("refusal.code")),
+            (2, "FCHEM-ID-FORMULA-SYNTAX"),
+            "{}",
+            ran.context()
+        );
+        assert_eq!(text("refusal.what"), what, "{}", ran.context());
+        assert_eq!(
+            text("refusal.fix"),
+            format!("Write `{shown}`."),
+            "{}",
+            ran.context()
+        );
+        // As a shell reads it: without the quotes.
+        let words: Vec<&str> = shown
+            .split(' ')
+            .skip(1)
+            .map(|word| word.trim_matches('\''))
+            .collect();
+        let read = fchem(&words);
+        assert_eq!(read.exit, 0, "{}", read.context());
+    }
+    // A word with a state label and something else wrong gets only its own formula.
+    let ran = fchem(&["formula", "balance", "H2(g)", "O2", "--to", "h2o"]);
+    let envelope = ran.envelope();
+    let fix = envelope.at("refusal.fix").and_then(Value::as_str);
+    assert_eq!(fix, Some("Write H2 for H2(g)."), "{}", ran.context());
+}
+
+/// fc-bd-001-7m36z, as found in a review on 26 Dec: a full stop between two digits was always taken for the dot of a
+/// hydrate, so `Cu1.8S` was answered with `fchem formula parse Cu1·8S`, which is one Cu and eight S. Such a full stop may
+/// be a decimal point. Only a number of waters after it makes it the dot of a hydrate. Otherwise the refusal says that
+/// counts are whole numbers, shows the formula multiplied up, and shows the adduct only as the other reading. Every
+/// formula it shows is read.
+#[test]
+fn a_count_with_a_decimal_point_is_not_taken_for_the_dot_of_an_adduct() {
+    let either = |number: &str, whole: &str, adduct: &str| {
+        format!(
+            "If {number} is a count, multiply the whole formula up: write {whole}. If the full stop is the dot of an adduct, write {adduct}."
+        )
+    };
+    let cases = [
+        ("Cu1.8S", "1.8", either("1.8", "Cu9S5", "Cu1·8S")),
+        ("Fe1.1Se", "1.1", either("1.1", "Fe11Se10", "Fe1·1Se")),
+        (
+            "Y1.5Ba2Cu3O7",
+            "1.5",
+            either("1.5", "Y3Ba4Cu6O14", "Y1·5Ba2Cu3O7"),
+        ),
+        (
+            "CaCl2.2NH3",
+            "2.2",
+            either("2.2", "Ca5Cl11N5H15", "CaCl2·2NH3"),
+        ),
+        // A count of 0 cannot be read, so only one reading is left.
+        (
+            "La1.85Sr0.15CuO4",
+            "1.85",
+            "Multiply the whole formula up until every count is whole: write La37Sr3Cu20O80."
+                .to_owned(),
+        ),
+    ];
+    for (word, number, fix) in cases {
+        let ran = fchem(&["formula", "parse", word]);
+        let envelope = ran.envelope();
+        let text = |key: &str| envelope.at(key).and_then(Value::as_str).unwrap_or_default();
+        assert_eq!(
+            (ran.exit, text("refusal.code")),
+            (2, "FCHEM-ID-FORMULA-SYNTAX"),
+            "{}",
+            ran.context()
+        );
+        let at = word.find('.').unwrap_or_default();
+        assert_eq!(
+            text("refusal.what"),
+            format!(
+                "{word:?}: formula byte {at}: {number} is not read: counts are whole numbers, and fchem writes the dot of an adduct as · (U+00B7)"
+            ),
+            "{}",
+            ran.context()
+        );
+        assert_eq!(text("refusal.fix"), fix, "{}", ran.context());
+        for shown in fix.split("write ").skip(1) {
+            let formula = shown.split(['.', ' ']).next().unwrap_or_default();
+            let read = fchem(&["formula", "parse", formula]);
+            assert_eq!(read.exit, 0, "{formula}: {}", read.context());
+        }
+    }
+    // The same word in fchem formula balance gets the same answer, and no command.
+    let ran = fchem(&["formula", "balance", "Cu1.8S", "O2", "--to", "Cu2O", "SO2"]);
+    let envelope = ran.envelope();
+    let text = |key: &str| envelope.at(key).and_then(Value::as_str).unwrap_or_default();
+    assert!(
+        text("refusal.what").starts_with("\"Cu1.8S\": formula byte 3: 1.8 is not read"),
+        "{}",
+        ran.context()
+    );
+    assert_eq!(
+        text("refusal.fix"),
+        either("1.8", "Cu9S5", "Cu1·8S"),
+        "{}",
+        ran.context()
+    );
+    // A number of waters after the full stop, or a letter, leaves no doubt: that is the dot of a hydrate.
+    for (word, dotted) in [("Na2CO3.10H2O", "Na2CO3·10H2O"), ("CaCl2.H2O", "CaCl2·H2O")] {
+        let ran = fchem(&["formula", "parse", word]);
+        let envelope = ran.envelope();
+        let fix = envelope.at("refusal.fix").and_then(Value::as_str);
+        let shown = format!("Write `fchem formula parse '{dotted}'`.");
+        assert_eq!(fix, Some(shown.as_str()), "{}", ran.context());
+        assert_eq!(fchem(&["formula", "parse", dotted]).exit, 0, "{dotted}");
+    }
+}
+
+/// fc-bd-001-43cug, as found in a review on 26 Dec: an equation with a fraction or a decimal as coefficient, or with
+/// state labels, was not read as an equation, so the user got the old refusal about --to, and with state labels two
+/// refusals in a row. Each command shown is answered. A count with a decimal point is not taken for a coefficient.
+#[test]
+fn an_equation_with_fractions_or_state_labels_is_read_as_on_paper() {
+    let balance = "is not read: `fchem formula balance` takes the reactants, then --to, then the products, each formula as one word";
+    let reaction = "is not read: `fchem formula reaction` takes a signed coefficient before each formula, negative for what is used up";
+    let water = "fchem formula balance H2 O2 --to H2O";
+    let half = "fchem formula reaction -1 H2 -1/2 O2 1 H2O";
+    let state = "(g) is a state label, which fchem does not read.";
+    let cases: [(&[&str], &str, String); 7] = [
+        (
+            &["balance", "H2 + 1/2 O2 -> H2O"],
+            "->",
+            format!(
+                "Write `{water}`. It finds the coefficients itself. To check your own, write `{half}`."
+            ),
+        ),
+        (
+            &["reaction", "H2", "+", "0.5", "O2", "=", "H2O"],
+            "+",
+            "Write `fchem formula reaction -1 H2 -0.5 O2 1 H2O`.".to_owned(),
+        ),
+        (
+            &["reaction", "H2 + 1/2O2 -> H2O"],
+            "->",
+            format!("Write `{half}`."),
+        ),
+        (
+            &["balance", "H2(g)", "+", "O2(g)", "=", "H2O(l)"],
+            "+",
+            format!("Write `{water}`. {state}"),
+        ),
+        (
+            &["balance", "H2(g)+O2(g)=H2O(l)"],
+            "=",
+            format!("Write `{water}`. {state}"),
+        ),
+        (
+            &["reaction", "2H2(g) + O2(g) = 2H2O(l)"],
+            "=",
+            format!("Write `fchem formula reaction -2 H2 -1 O2 2 H2O`. {state}"),
+        ),
+        (
+            &["balance", "CuSO4.5H2O -> CuSO4 + 5 H2O"],
+            "->",
+            "Write `fchem formula balance 'CuSO4·5H2O' --to CuSO4 H2O`. fchem writes the dot of a hydrate or adduct \
+             as · (U+00B7), not as \".\". It finds the coefficients itself. To check your own, write `fchem formula \
+             reaction -1 'CuSO4·5H2O' 1 CuSO4 5 H2O`."
+                .to_owned(),
+        ),
+    ];
+    for (args, said, fix) in cases {
+        let ran = fchem(&[&["formula"][..], args].concat());
+        let envelope = ran.envelope();
+        let text = |key: &str| envelope.at(key).and_then(Value::as_str).unwrap_or_default();
+        assert_eq!(
+            (ran.exit, text("refusal.code")),
+            (2, "FCHEM-ID-FORMULA-SYNTAX"),
+            "{}",
+            ran.context()
+        );
+        let reads = if args[0] == "balance" {
+            balance
+        } else {
+            reaction
+        };
+        assert_eq!(
+            text("refusal.what"),
+            format!("{said:?} {reads}"),
+            "{}",
+            ran.context()
+        );
+        assert_eq!(text("refusal.fix"), fix, "{}", ran.context());
+        for shown in fix.split('`').skip(1).step_by(2) {
+            // As a shell reads it: without the quotes.
+            let words: Vec<&str> = shown
+                .split(' ')
+                .skip(1)
+                .map(|word| word.trim_matches('\''))
+                .collect();
+            let read = fchem(&words);
+            assert_eq!(read.exit, 0, "{shown}: {}", read.context());
+        }
+    }
+    // A count with a decimal point is neither a coefficient nor the dot of a hydrate, and no command is shown for it.
+    let ran = fchem(&[
+        "formula", "balance", "Cu1.8S", "+", "O2", "=", "Cu2O", "+", "SO2",
+    ]);
+    let envelope = ran.envelope();
+    let text = |key: &str| envelope.at(key).and_then(Value::as_str).unwrap_or_default();
+    assert!(
+        text("refusal.what").contains("1.8 is not read: counts are whole numbers"),
+        "{}",
+        ran.context()
+    );
+    assert!(
+        !text("refusal.fix").contains("Write `"),
+        "{}",
+        ran.context()
+    );
+}
+
+/// fc-bd-001-wy9xw: a half-reaction was refused at formula byte 0, without saying that an electron is not a species.
+#[test]
+fn a_half_reaction_says_that_electrons_are_not_balanced() {
+    let half = fchem(&[
+        "formula", "balance", "Cr2O7-2", "H+", "e-", "--to", "Cr+3", "H2O",
+    ]);
+    let envelope = half.envelope();
+    let text = |key: &str| envelope.at(key).and_then(Value::as_str).unwrap_or_default();
+    assert_eq!(
+        (half.exit, text("refusal.code")),
+        (2, "FCHEM-ID-FORMULA-SYNTAX"),
+        "{}",
+        half.context()
+    );
+    assert_eq!(
+        text("refusal.what"),
+        "e- is an electron, which fchem does not balance as a species",
+        "{}",
+        half.context()
+    );
+    let whole = ["Cr2O7-2", "Fe+2", "H+", "--to", "Cr+3", "Fe+3", "H2O"];
+    let example = format!("`fchem formula balance {}`", whole.join(" "));
+    assert!(text("refusal.fix").contains(&example), "{}", half.context());
+    let balanced = fchem(&[&["formula", "balance"][..], &whole[..]].concat());
+    assert_eq!(balanced.exit, 0, "{}", balanced.context());
+    let envelope = balanced.envelope();
+    let coefficients: Vec<&str> = ["payload.reactants", "payload.products"]
+        .iter()
+        .flat_map(|side| match envelope.at(side) {
+            Some(Value::Array(items)) => items.iter().collect(),
+            _ => Vec::new(),
+        })
+        .filter_map(|item| item.get("coefficient").and_then(Value::as_str))
+        .collect();
+    assert_eq!(
+        coefficients,
+        ["1", "6", "14", "2", "6", "7"],
+        "{}",
+        balanced.context()
+    );
+    // A word that only begins with e keeps the reader's own refusal.
+    let other = fchem(&["formula", "balance", "e2", "O2", "--to", "H2O"]);
+    let envelope = other.envelope();
+    let text = |key: &str| envelope.at(key).and_then(Value::as_str).unwrap_or_default();
+    assert_eq!(other.exit, 2, "{}", other.context());
+    assert!(
+        text("refusal.what").starts_with("\"e2\": formula byte 0:"),
+        "{}",
+        other.context()
+    );
+}
+
+/// A word such as `phase_stability` before an option: the usage of a library's own program, which fchem does not have.
+fn library_program(text: &str) -> Option<&str> {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    words.windows(2).find_map(|pair| {
+        let name = pair[0].trim_start_matches('`');
+        let program =
+            name.contains('_') && name.chars().all(|c| c.is_ascii_lowercase() || c == '_');
+        (program && pair[1].starts_with("--")).then_some(pair[0])
+    })
+}
+
+/// fc-bd-001-9j8cw: a missing or repeated option of `fchem meso phase-stability` was told to run
+/// `phase_stability --segments N1 N2 ...`.
+#[test]
+fn a_refusal_shows_the_usage_of_fchem_and_not_of_a_library() {
+    let blend = [
+        "meso",
+        "phase-stability",
+        "--segments",
+        "100",
+        "100",
+        "--chi",
+        "0.05",
+        "--feed",
+        "1/2",
+        "1/2",
+    ];
+    let usage = "`fchem meso phase-stability --help` lists every option. Usage: fchem meso phase-stability --segments N1 N2 [N3] --chi CHI12 [CHI13 CHI23] --feed PHI1 PHI2 [PHI3] --source TEXT [--max-boxes COUNT]";
+    for (more, what) in [
+        (&[][..], "--source is missing"),
+        (
+            &["--source", "a", "--source", "b"][..],
+            "--source is given twice",
+        ),
+    ] {
+        let ran = fchem(&[&blend[..], more].concat());
+        let envelope = ran.envelope();
+        let text = |key: &str| {
+            envelope
+                .at(key)
+                .and_then(Value::as_str)
+                .unwrap_or_default()
+                .to_owned()
+        };
+        assert_eq!(
+            (
+                ran.exit,
+                text("refusal.code"),
+                text("refusal.what"),
+                text("refusal.fix")
+            ),
+            (
+                2,
+                "FCHEM-RUNG-OUT-OF-DOMAIN".to_owned(),
+                what.to_owned(),
+                usage.to_owned()
+            ),
+            "{}",
+            ran.context()
+        );
+    }
+    // Every verb with nothing after it.
+    for verb in VERBS {
+        let ran = fchem(verb.path);
+        let envelope = ran.envelope();
+        for key in ["refusal.what", "refusal.fix"] {
+            let text = envelope.at(key).and_then(Value::as_str).unwrap_or_default();
+            assert_eq!(
+                library_program(text),
+                None,
+                "{key}: {text}\n{}",
+                ran.context()
+            );
+        }
+    }
+}

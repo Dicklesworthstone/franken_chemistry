@@ -79,6 +79,32 @@ fn chemical(refusal: &Refusal, given: &str) -> Refused {
     )
 }
 
+/// A name or an abbreviation, as in `ethanol` or `HDI`, is refused by the SMILES grammar. Say first that fchem reads
+/// SMILES and not names (fc-bd-001-x1zf1). A name has a run of three lowercase letters with one that is no aromatic atom.
+fn named(mut refused: Refused, given: &str) -> Refused {
+    let name = given
+        .split(|c: char| !c.is_ascii_lowercase())
+        .any(|run| run.len() >= 3 && run.chars().any(|c| !"bcnops".contains(c)));
+    let abbreviation =
+        (2..=6).contains(&given.len()) && given.chars().all(|c| c.is_ascii_uppercase());
+    // `CCO ethanol` is SMILES with a title after it, not a name.
+    let titled = given
+        .split_whitespace()
+        .next()
+        .is_some_and(|first| first != given && read_smiles(first).is_ok());
+    if refused.code == "FCHEM-IO-SMILES-SYNTAX"
+        && !given.contains('[')
+        && !titled
+        && (name || abbreviation)
+    {
+        refused.fix = format!(
+            "fchem reads a structure written in SMILES, not a name or an abbreviation: ethanol, for example, is CCO. {}",
+            refused.fix
+        );
+    }
+    refused
+}
+
 /// Whether every, or any, of these holds. `None` is unknown.
 fn every(items: impl Iterator<Item = Option<bool>>) -> Option<bool> {
     let mut all = Some(true);
@@ -434,7 +460,7 @@ pub(crate) fn inspect(args: &[String], _sources: &Sources) -> Outcome {
         }
     }
     let given = given.ok_or_else(|| wrong("no structure".to_owned()))?;
-    let molecule = read_smiles(given).map_err(|e| chemical(&e, given))?;
+    let molecule = read_smiles(given).map_err(|e| named(chemical(&e, given), given))?;
     // The identity comes first: it refuses a structure with more heavy atoms than the rest can take.
     let id = molecule.id().map_err(|e| chemical(&e, given))?;
     let stereo = molecule

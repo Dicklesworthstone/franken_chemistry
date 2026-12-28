@@ -113,6 +113,15 @@ const NETWORK: Explicits = Explicits {
     stopping_policy: ONCE,
 };
 
+/// DiBenedetto's relation is fitted to the two end points; it rests on no network model.
+const CURE_TG: Explicits = Explicits {
+    population: "one declared single-phase thermoset during cure",
+    protocol: "a declared conversion, not a measured one",
+    regime: "DiBenedetto's relation between the declared uncured and fully cured glass transitions, with the declared lambda, inside the declared conversion domain",
+    uncertainty: "declared input ranges only; the error of the model is not estimated",
+    stopping_policy: ONCE,
+};
+
 const GEL_RANGE: Explicits = Explicits {
     population: "every mixture of the declared kinds of molecule that has the declared averages",
     protocol: "averages from a datasheet or an assay, as the document states them",
@@ -161,6 +170,24 @@ const MELT_WINDOW: Explicits = Explicits {
     protocol: "equilibrium heating between two temperatures in K using supplied pure properties",
     regime: "fixed pressure, two pure crystals, one ideal liquid and constant heats of fusion",
     uncertainty: "recipe tolerance and numerical bounds only, with pure properties fixed",
+    stopping_policy: ONCE,
+};
+
+/// Only contact and cellular check a declared range; the conductivity bounds take none (passport.rs THERMAL).
+const THERMAL: Explicits = Explicits {
+    population: "the one specimen or capsule population the inputs describe",
+    protocol: "declared properties and histories, with their sources in the payload",
+    regime: "contact holds only where the declared temperature domains of both bodies cover both initial temperatures, and cellular up to the declared maximum relative density; properties records its declared domain, and the conductivity bounds take none",
+    uncertainty: "declared input ranges only; the error of the model is not estimated",
+    stopping_policy: ONCE,
+};
+
+/// A verdict in the declared model; nothing checks that a blend follows it (passport.rs PHASE).
+const PHASE: Explicits = Explicits {
+    population: "one blend of two or three components, described by their segment numbers",
+    protocol: "declared segment numbers, interaction parameters and feed, not measured ones",
+    regime: "the Flory-Huggins model with the declared segment numbers and a chi that does not depend on composition; nothing checks that a real blend follows it",
+    uncertainty: "declared input ranges only; the error of the model is not estimated",
     stopping_policy: ONCE,
 };
 
@@ -769,7 +796,7 @@ pub const VERBS: &[Verb] = &[
             "--conversion", "1/2", "1/2", "illustrative", "declared conversion",
         ],
         class: ClaimClass::Estimated,
-        explicits: NETWORK,
+        explicits: CURE_TG,
         stamp: p::CURE_TG,
         schema: include_str!("../schemas/network-cure-tg.schema.json"),
         files: &[],
@@ -850,7 +877,7 @@ pub const VERBS: &[Verb] = &[
             "--phase2-volume-fraction", "0.3", "0.3", "illustrative", "synthetic volume fraction",
         ],
         class: ClaimClass::Estimated,
-        explicits: MESO,
+        explicits: THERMAL,
         stamp: p::THERMAL,
         schema: include_str!("../schemas/meso-thermal.schema.json"),
         files: &[],
@@ -1282,7 +1309,7 @@ pub const VERBS: &[Verb] = &[
             "--source", "synthetic symmetric blend",
         ],
         class: ClaimClass::Estimated,
-        explicits: MESO,
+        explicits: PHASE,
         stamp: p::PHASE,
         schema: include_str!("../schemas/meso-phase-stability.schema.json"),
         files: &[],

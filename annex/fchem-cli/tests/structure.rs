@@ -549,6 +549,46 @@ fn what_it_cannot_read_or_finish_is_refused() {
     assert_valid(&lines);
 }
 
+/// fc-bd-001-x1zf1: a name or an abbreviation was answered as broken SMILES grammar, without saying names are not read.
+#[test]
+fn a_name_or_an_abbreviation_is_told_that_fchem_reads_smiles() {
+    const SAYS: &str = "fchem reads a structure written in SMILES, not a name or an abbreviation: ethanol, for example, is CCO. ";
+    for (given, read) in [
+        ("ethanol", "unexpected 'e'"),
+        ("acetic acid", "text after whitespace"),
+        ("1-butanol", "a ring bond number must follow an atom"),
+        ("HDI", "unexpected 'H'"),
+    ] {
+        let ran = inspect(&[given]);
+        assert_eq!(
+            (ran.exit, ran.code()),
+            (2, "FCHEM-IO-SMILES-SYNTAX"),
+            "{}",
+            ran.line
+        );
+        let what = ran.text("refusal.what").unwrap_or_default();
+        assert!(
+            what.starts_with(&format!("{given:?}: {read}")),
+            "{}",
+            ran.line
+        );
+        let fix = ran.text("refusal.fix").unwrap_or_default();
+        assert!(fix.starts_with(SAYS), "{}", ran.line);
+        assert!(
+            fix.len() > SAYS.len(),
+            "the grammar advice stays: {}",
+            ran.line
+        );
+    }
+    // Broken SMILES, or SMILES with a title after it, is not taken for a name.
+    for given in ["CC(", "CCO ethanol"] {
+        let ran = inspect(&[given]);
+        assert_eq!(ran.code(), "FCHEM-IO-SMILES-SYNTAX", "{}", ran.line);
+        let fix = ran.text("refusal.fix").unwrap_or_default();
+        assert!(!fix.contains("not a name"), "{}", ran.line);
+    }
+}
+
 /// Naming fourteen equal, symmetric parts used to take longer than anyone waits (fc-bd-001-ypejj).
 #[test]
 fn fourteen_equal_parts_have_an_answer() {

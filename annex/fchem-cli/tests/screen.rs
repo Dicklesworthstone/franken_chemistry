@@ -328,6 +328,48 @@ fn more_than_two_references_leave_the_choice_to_the_rule() {
     assert!(own.line.contains("its own reference"), "{}", own.line);
 }
 
+/// fc-bd-001-8am6u: a reference temperature typed with its unit got only the usage line. It is now told what to write,
+/// and that command is read.
+#[test]
+fn a_temperature_typed_with_its_unit_is_told_what_to_write() {
+    let kelvin = "Leave the unit out: the temperature is in kelvin.";
+    let celsius = "The temperature is in kelvin: 44 °C is 317.15 K.";
+    let mut lines = Vec::new();
+    for (typed, said, meant) in [
+        ("317K", kelvin, "317"),
+        ("317 K", kelvin, "317"),
+        ("44C", celsius, "317.15"),
+        ("44 °C", celsius, "317.15"),
+    ] {
+        let with = |value: &str| {
+            let reference = format!("acid:12={value}");
+            melting(&[
+                "acid:14",
+                "--reference",
+                reference.as_str(),
+                "--reference",
+                "acid:16=336",
+            ])
+        };
+        let ran = with(typed);
+        assert_eq!(
+            (ran.exit, ran.code()),
+            (1, "FCHEM-IO-SCHEMA-INVALID"),
+            "{}",
+            ran.line
+        );
+        let what = format!("--reference acid:12={typed}: {typed:?} is not a plain decimal number");
+        assert_eq!(ran.text("refusal.what"), Some(&what[..]), "{}", ran.line);
+        let write = format!("{said} Write --reference acid:12={meant}. Usage: ");
+        let fix = ran.text("refusal.fix").unwrap_or_default();
+        assert!(fix.starts_with(&write), "{}", ran.line);
+        let read = with(meant);
+        assert_eq!(read.exit, 0, "{}", read.line);
+        lines.push(ran.line);
+    }
+    assert_valid(&lines);
+}
+
 #[test]
 fn bad_questions_are_refused_by_kind() {
     let reference = ["--reference", "acid:12=317"];

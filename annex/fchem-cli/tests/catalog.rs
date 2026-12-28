@@ -362,6 +362,20 @@ fn a_pack_that_may_not_be_published_shows_nothing() {
     assert_eq!(query(&other).exit, 0);
 }
 
+/// fc-bd-001-0f1r7: `--property "thermal conductivity"` was refused, because the names join their words with `_`.
+#[test]
+fn words_of_a_property_name_may_be_joined_by_a_space_or_a_hyphen() {
+    let joined = query(&["--property", "thermal_conductivity"]);
+    assert_eq!(joined.exit, 0, "{}", joined.line);
+    let expected = printed(measurements(&joined));
+    assert!(!expected.is_empty(), "{}", joined.line);
+    for typed in ["thermal conductivity", "Thermal-Conductivity"] {
+        let ran = query(&["--property", typed]);
+        assert_eq!(ran.exit, 0, "{typed}: {}", ran.line);
+        assert_eq!(printed(measurements(&ran)), expected, "{typed}");
+    }
+}
+
 #[test]
 fn scoped_publication_cannot_supply_an_unrestricted_catalogue() {
     let root = new_root("scoped");
@@ -701,4 +715,27 @@ fn detached_sealed_identity_is_not_classified_by_name() {
     assert_eq!(arr(&ran, "limitations").len(), 3);
     assert!(!table(&args).contains("Eq. 4 DSC enthalpy ratio"));
     assert_valid(&[ran.line]);
+}
+
+/// fc-bd-001-kgnfu: a date in another format was refused as a missing right, with exit 2.
+#[test]
+fn a_date_that_does_not_parse_is_a_usage_error() {
+    for date in ["25/12/2026", "2026-12-5", "2026-02-30"] {
+        let ran = fchem(&["pack", "rights", PCM, "--date", date]);
+        assert_eq!(ran.exit, 1, "{}", ran.line);
+        assert_eq!(ran.code(), "FCHEM-IO-SCHEMA-INVALID", "{}", ran.line);
+        let what = ran.text("refusal.what").unwrap();
+        assert!(
+            what.starts_with("--date: ") && what.contains(date),
+            "{what}"
+        );
+        assert_eq!(
+            ran.text("refusal.fix"),
+            Some("Write the date as YYYY-MM-DD, such as 2026-12-25.")
+        );
+        assert_valid(&[ran.line]);
+    }
+    let dated = fchem(&["pack", "rights", PCM, "--date", "2026-12-25"]);
+    assert_eq!(dated.exit, 0, "{}", dated.line);
+    assert_eq!(dated.text("payload.as_of"), Some("2026-12-25"));
 }

@@ -936,6 +936,7 @@ pub(crate) fn panel(args: &[String], sources: &Sources) -> Outcome {
     let mut filed = Files::new();
     for (file, text) in traces.iter().zip(texts) {
         let read = schedule::trace(file, text)?;
+        // Before the library and the bounds: a humidity in percent would be refused there without the reason.
         if let Some(refused) = percent_humidity(file, &read.trace) {
             return Err(refused);
         }

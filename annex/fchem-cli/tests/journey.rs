@@ -379,6 +379,20 @@ fn a_wrong_question_names_the_right_ones() {
         journey(&root, "J-B-01", Some("x")),
         &["Leave out --profile"],
     );
+    // The refusal says in words what is wrong. It printed `J-B-01 has the profiles []`, a list as Rust writes it.
+    let what = |ran: Ran| ran.text("refusal.what").unwrap_or_default().to_owned();
+    assert_eq!(
+        what(journey(&root, "J-A-01", Some("other"))),
+        "J-A-01 has no profile other: its profiles are known-answer and real-anchor"
+    );
+    assert_eq!(
+        what(journey(&root, "J-B-01", Some("x"))),
+        "J-B-01 has no profiles, so --profile x does not fit it"
+    );
+    assert_eq!(
+        what(journey(&root, "J-A-01", None)),
+        "J-A-01 runs with one of its profiles: known-answer and real-anchor"
+    );
     expect(
         journey(&root.join("nowhere"), "J-B-01", None),
         &["--root DIR"],

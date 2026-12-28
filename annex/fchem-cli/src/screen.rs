@@ -22,6 +22,31 @@ fn hundredths(value: Rational) -> Result<String, Refusal> {
     Ok(format!("{}.{:02}", whole / 100, whole % 100))
 }
 
+/// A temperature typed with its unit, as `317K`, `44C` or `44 °C`: the number in kelvin to write instead, and why.
+fn with_unit(text: &str) -> Option<(String, String)> {
+    let (number, celsius) = match text.strip_suffix('K') {
+        Some(number) => (number.trim_end(), false),
+        None => (
+            text.strip_suffix("°C")
+                .or_else(|| text.strip_suffix('C'))?
+                .trim_end(),
+            true,
+        ),
+    };
+    let value: Rational = number.parse().ok()?;
+    if !celsius {
+        let said = "Leave the unit out: the temperature is in kelvin.".to_owned();
+        return Some((number.to_owned(), said));
+    }
+    let kelvin = value.checked_add(Rational::new(27_315, 100).ok()?).ok()?;
+    if kelvin <= Rational::ZERO {
+        return None;
+    }
+    let kelvin = hundredths(kelvin).ok()?;
+    let said = format!("The temperature is in kelvin: {number} °C is {kelvin} K.");
+    Some((kelvin, said))
+}
+
 fn exact(value: Rational) -> String {
     json::string(&value.to_string())
 }
@@ -162,9 +187,15 @@ pub(crate) fn melting(args: &[String], _sources: &Sources) -> Outcome {
                     .rsplit_once('=')
                     .ok_or_else(|| wrong(format!("--reference {text} is not STRUCTURE=KELVIN")))?;
                 let kelvin = kelvin.parse().map_err(|_| {
-                    wrong(format!(
-                        "--reference {text}: {kelvin:?} is not a plain decimal number"
-                    ))
+                    let what =
+                        format!("--reference {text}: {kelvin:?} is not a plain decimal number");
+                    match with_unit(kelvin) {
+                        Some((meant, said)) => Refused::usage(
+                            what,
+                            format!("{said} Write --reference {name}={meant}. Usage: {USAGE}"),
+                        ),
+                        None => wrong(what),
+                    }
                 })?;
                 given.push((structure(name)?, kelvin));
             }

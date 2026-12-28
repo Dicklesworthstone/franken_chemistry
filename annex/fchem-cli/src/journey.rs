@@ -352,7 +352,21 @@ pub(crate) fn run(args: &[String], sources: &Sources) -> Outcome {
         } else {
             format!("Add --profile {}.", spec.profiles.join(" or --profile "))
         };
-        let what = format!("{} has the profiles {:?}", spec.id, spec.profiles);
+        // In words: `{:?}` printed `has the profiles []` for a journey without profiles, and never named the wrong one.
+        let names = spec.profiles.join(" and ");
+        let what = match asked.profile {
+            Some(profile) if spec.profiles.is_empty() => {
+                format!(
+                    "{} has no profiles, so --profile {profile} does not fit it",
+                    spec.id
+                )
+            }
+            Some(profile) => format!(
+                "{} has no profile {profile}: its profiles are {names}",
+                spec.id
+            ),
+            None => format!("{} runs with one of its profiles: {names}", spec.id),
+        };
         return Err(Refused::usage(what, fix));
     }
 

@@ -26,6 +26,13 @@ fn wrong(verb: &Verb, ran: &Ran) -> Option<String> {
     if ran.text("claim_class") == Some("Refused") {
         return (*passport != Value::Null).then(|| "a refusal has a passport".to_owned());
     }
+    // A verb whose range is not checked must not say that it refuses outside one (fc-bd-001-qomnv).
+    let regime = ran.text("five_explicits.regime").unwrap_or_default();
+    if ran.text("passport.domain") == Some("not-checked") && regime.contains("refuse") {
+        return Some(format!(
+            "its passport does not check the range, but its regime says {regime:?}"
+        ));
+    }
     if passport.at("authority.admitted") != Some(&Value::Null) {
         return Some("it shows admitted authority".to_owned());
     }
