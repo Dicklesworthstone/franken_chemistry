@@ -111,26 +111,6 @@ impl Span {
             hi: self.hi.max(other.hi),
         }
     }
-
-    fn heat_against(&self, name: &str, solid: &Self) -> Result<Vec<Span>> {
-        // A nonnegative Cp bounds each phase by its own endpoint enthalpies.
-        let heat = self
-            .h
-            .windows(2)
-            .zip(solid.h.windows(2))
-            .map(|(l, s)| Span {
-                lo: l[0].lo - s[1].hi,
-                hi: l[1].hi - s[0].lo,
-            })
-            .collect::<Vec<_>>();
-        if heat.iter().any(|v| v.lo <= 0) {
-            return Err(domain(
-                format!("positive fusion enthalpy is unresolved for crystal {name}"),
-                REFINE,
-            ));
-        }
-        Ok(heat)
-    }
 }
 
 /// Tighten simultaneous ranges using *all* earlier and later constraints.
@@ -235,6 +215,26 @@ impl Branch {
                 .skip(1)
                 .zip(&other.h)
                 .all(|(s, r)| s.hi <= r.lo)
+    }
+
+    fn heat_against(&self, name: &str, solid: &Self) -> Result<Vec<Span>> {
+        // A nonnegative Cp bounds each phase by its own endpoint enthalpies.
+        let heat = self
+            .h
+            .windows(2)
+            .zip(solid.h.windows(2))
+            .map(|(l, s)| Span {
+                lo: l[0].lo - s[1].hi,
+                hi: l[1].hi - s[0].lo,
+            })
+            .collect::<Vec<_>>();
+        if heat.iter().any(|v| v.lo <= 0) {
+            return Err(domain(
+                format!("positive fusion enthalpy is unresolved for crystal {name}"),
+                REFINE,
+            ));
+        }
+        Ok(heat)
     }
 }
 
