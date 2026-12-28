@@ -26,7 +26,16 @@ fn digest(bytes: &[u8]) -> String {
 
 #[test]
 fn site_formulas_have_two_passes_in_either_unit() {
-    for formula in ["C9H6N2O2", "H2O", "C6H12O6", "C2H6O2", "CuSO4·5H2O"] {
+    for formula in [
+        "C9H6N2O2",
+        "H2O",
+        "C6H12O6",
+        "C2H6O2",
+        "CuSO4·5H2O",
+        "K4[Fe(CN)6]",
+        "[Pt(NH3)2Cl2]",
+        "Na[BH4]",
+    ] {
         for unit in [GramPerMole, KilogramPerMole] {
             let row = receipt(Definition::MolarMass {
                 formula: formula.into(),

@@ -31,7 +31,8 @@ second formula calculation would invalidate the independence claim.
 
 `XcheckError` distinguishes syntax, charge, isotope labels, unknown elements, unavailable weights, invalid data,
 invalid scale intervals and arithmetic failures. Formula positions are byte offsets. A failed comparison carries
-the error's `code()` on the admission record and contributes zero additional passes.
+the error's `code()` on the admission record and contributes zero additional passes. A square bracket opens a
+group, as in `K4[Fe(CN)6]`. With a digit right behind it, it is an isotope label, which this crate refuses.
 
 ## Determinism class
 

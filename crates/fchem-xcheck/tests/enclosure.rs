@@ -283,6 +283,45 @@ fn malformed_parentheses_refuse() {
     assert_eq!(paren("()"), 0);
     assert_eq!(paren("H(())"), 2);
     assert_eq!(paren("(CuSO4·5H2O)"), 6);
+    assert_eq!(paren("[]"), 0);
+    assert_eq!(paren("Fe]"), 2);
+    assert_eq!(paren("[Fe(CN)6"), 0);
+    assert_eq!(paren("[Fe(CN)6)"), 8);
+    assert_eq!(paren("(H]"), 2);
+    assert_eq!(paren("[Cu·H2O]"), 3);
+}
+
+// Counts worked out by hand. The enclosure must be that of the same composition written without brackets.
+#[test]
+fn square_brackets_group_like_parentheses() {
+    let cases: [(&str, &[(&str, u64)]); 7] = [
+        ("K4[Fe(CN)6]", &[("K", 4), ("Fe", 1), ("C", 6), ("N", 6)]),
+        ("Fe4[Fe(CN)6]3", &[("Fe", 7), ("C", 18), ("N", 18)]),
+        ("[Pt(NH3)2Cl2]", &[("Pt", 1), ("N", 2), ("H", 6), ("Cl", 2)]),
+        (
+            "[Co(NH3)6]Cl3",
+            &[("Co", 1), ("N", 6), ("H", 18), ("Cl", 3)],
+        ),
+        ("Na[BH4]", &[("Na", 1), ("B", 1), ("H", 4)]),
+        ("([Fe]2O)3", &[("Fe", 6), ("O", 3)]),
+        (
+            "K4[Fe(CN)6]·3H2O",
+            &[("K", 4), ("Fe", 1), ("C", 6), ("N", 6), ("H", 6), ("O", 3)],
+        ),
+    ];
+    for (formula, counts) in cases {
+        let read = parse_formula(formula).unwrap_or_else(|e| panic!("{formula}: {e}"));
+        assert_eq!(
+            read,
+            Counts::new(counts.iter().copied()).unwrap(),
+            "{formula}"
+        );
+        assert_eq!(
+            enclosure(formula).unwrap(),
+            enclosure(&read.to_formula()).unwrap(),
+            "{formula}"
+        );
+    }
 }
 
 #[test]
@@ -314,6 +353,9 @@ fn isotope_labels_refuse() {
     };
     assert_eq!(iso("[13C]O2"), (0, "[13C]".to_owned()));
     assert_eq!(iso("C[2H]3"), (1, "[2H]".to_owned()));
+    assert_eq!(iso("[2]H2O"), (0, "[2]".to_owned()));
+    assert_eq!(iso("K4[Fe([13C]N)6]"), (6, "[13C]".to_owned()));
+    assert_eq!(iso("[13"), (0, "[13".to_owned()));
     assert_eq!(iso("13CO2"), (0, "13C".to_owned()));
     assert_eq!(iso("C(13C)H4"), (2, "13C".to_owned()));
     assert_eq!(iso("D2O"), (0, "D".to_owned()));

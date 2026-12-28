@@ -5,15 +5,15 @@
 //! ```text
 //! formula := part (dot multiplier? part)*        dot := '·' (U+00B7) | '.'
 //! part    := item+
-//! item    := symbol count? | '(' item+ ')' count?
+//! item    := symbol count? | '(' item+ ')' count? | '[' item+ ']' count?
 //! symbol  := [A-Z][a-z]?                          count, multiplier := [1-9][0-9]*  (at most 2^53)
 //! ```
 //!
 //! Only the parts after a dot take a leading multiplier (`CuSO4·5H2O`). A number in front of the first part, or
-//! right after `(`, is a mass number and refuses as an isotope label (`13C`, `(13C)`), as do brackets and the
+//! right after `(` or `[`, is a mass number and refuses as an isotope label (`13C`, `(13C)`, `[2]H`), as do the
 //! symbols `D` and `T`. Charges, unknown symbols, elements without a standard weight, zero counts, leading-zero
-//! counts, counts above 2^53, malformed parentheses, empty parts and any other character all refuse, each as
-//! its own [`XcheckError`] variant. Parentheses may nest; a dot may not appear inside them.
+//! counts, counts above 2^53, malformed groups, empty parts and any other character all refuse, each as
+//! its own [`XcheckError`] variant. Groups may nest; a dot may not appear inside them.
 
 use std::collections::BTreeMap;
 
@@ -257,7 +257,8 @@ impl Reader<'_> {
     /// One hydrate part, up to a top-level dot or the end. Groups use an explicit stack, so nesting depth
     /// cannot exhaust the call stack.
     fn part(&mut self) -> Result<BTreeMap<usize, u64>, XcheckError> {
-        let mut stack: Vec<(BTreeMap<usize, u64>, usize)> = Vec::new();
+        // The counts outside each open group, where it opened, and the bracket that closes it.
+        let mut stack: Vec<(BTreeMap<usize, u64>, usize, char)> = Vec::new();
         let mut cur: BTreeMap<usize, u64> = BTreeMap::new();
         while let Some((pos, ch)) = self.peek() {
             match ch {
@@ -265,7 +266,7 @@ impl Reader<'_> {
                     if !stack.is_empty() {
                         return Err(XcheckError::MalformedParentheses {
                             pos,
-                            reason: "hydrate dot inside parentheses",
+                            reason: "hydrate dot inside a group",
                         });
                     }
                     break;
@@ -275,37 +276,44 @@ impl Reader<'_> {
                     let n = self.optional_count()?;
                     add(self.table, &mut cur, idx, n)?;
                 }
-                '(' => {
+                '(' | '[' => {
                     self.i += 1;
-                    stack.push((std::mem::take(&mut cur), pos));
+                    let close = if ch == '(' { ')' } else { ']' };
+                    stack.push((std::mem::take(&mut cur), pos, close));
                 }
-                ')' => {
+                ')' | ']' => {
                     self.i += 1;
-                    let Some((parent, open)) = stack.pop() else {
+                    let Some((parent, open, close)) = stack.pop() else {
                         return Err(XcheckError::MalformedParentheses {
                             pos,
-                            reason: "`)` without a matching `(`",
+                            reason: "a closing bracket without an open group",
                         });
                     };
+                    if ch != close {
+                        return Err(XcheckError::MalformedParentheses {
+                            pos,
+                            reason: "a closing bracket of the other kind",
+                        });
+                    }
                     if cur.is_empty() {
                         return Err(XcheckError::MalformedParentheses {
                             pos: open,
-                            reason: "empty group `()`",
+                            reason: "empty group",
                         });
                     }
                     let n = self.optional_count()?;
                     let group = std::mem::replace(&mut cur, parent);
                     merge_scaled(self.table, &mut cur, group, n)?;
                 }
-                // A count is read right after its symbol or `)`, so a digit here starts an item.
+                // A count is read right after its symbol or group, so a digit here starts an item.
                 '0'..='9' => return Err(self.mass_number_label(pos)),
                 _ => return Err(XcheckError::UnexpectedChar { pos, ch }),
             }
         }
-        if let Some(&(_, open)) = stack.last() {
+        if let Some(&(_, open, _)) = stack.last() {
             return Err(XcheckError::MalformedParentheses {
                 pos: open,
-                reason: "`(` is never closed",
+                reason: "a group is never closed",
             });
         }
         Ok(cur)
@@ -350,14 +358,18 @@ pub fn parse_formula(formula: &str) -> Result<Counts, XcheckError> {
     if formula.is_empty() {
         return Err(XcheckError::Empty);
     }
-    // Charges and brackets are diagnosed first, wherever they stand, so `SO4-2` is a charge and `[13C]O2` an
-    // isotope label rather than some later syntax error.
+    // Charges and isotope labels are diagnosed first, wherever they stand, so `SO4-2` is a charge and `[13C]O2` an
+    // isotope label rather than some later syntax error. A `[` without a digit behind it opens a group (plan §13.2).
     for (pos, ch) in formula.char_indices() {
         if is_charge(ch) {
             return Err(XcheckError::Charge { pos, ch });
         }
     }
-    if let Some(pos) = formula.find(['[', ']']) {
+    let labelled = formula
+        .match_indices('[')
+        .map(|(pos, _)| pos)
+        .find(|pos| formula[pos + 1..].starts_with(|c: char| c.is_ascii_digit()));
+    if let Some(pos) = labelled {
         let rest = &formula[pos..];
         let end = rest.find(']').map_or(rest.len(), |e| e + 1);
         return Err(XcheckError::IsotopeLabel {

@@ -11,7 +11,7 @@ pub enum XcheckError {
     Empty,
     /// A charge sign (`+`, `-`, `^`, `⁺`, `⁻` or `−`). Charged species are out of scope.
     Charge { pos: usize, ch: char },
-    /// An isotope label: a bracket (`[13C]`), a mass number before a symbol (`13C`), or `D` or `T`.
+    /// An isotope label: a bracket with a mass number (`[2]H`, `[13C]`), a bare mass number (`13C`), or `D` or `T`.
     IsotopeLabel { pos: usize, label: String },
     /// A symbol that names no element (`Xx`).
     UnknownElement { pos: usize, symbol: String },

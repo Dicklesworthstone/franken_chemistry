@@ -42,6 +42,7 @@ enum Node {
     },
     Group {
         body: Vec<Node>,
+        square: bool,
         n: u64,
         explicit_one: bool,
     },
@@ -56,6 +57,7 @@ fn gen_seq(rng: &mut Lcg, symbols: &[String], depth: u32) -> Vec<Node> {
             if depth < 3 && rng.below(4) == 0 {
                 Node::Group {
                     body: gen_seq(rng, symbols, depth + 1),
+                    square: rng.coin(),
                     n,
                     explicit_one,
                 }
@@ -89,12 +91,13 @@ fn render(nodes: &[Node], out: &mut String) {
             }
             Node::Group {
                 body,
+                square,
                 n,
                 explicit_one,
             } => {
-                out.push('(');
+                out.push(if *square { '[' } else { '(' });
                 render(body, out);
-                out.push(')');
+                out.push(if *square { ']' } else { ')' });
                 push_count(out, *n, *explicit_one);
             }
         }
