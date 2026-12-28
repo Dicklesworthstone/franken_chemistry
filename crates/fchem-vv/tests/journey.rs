@@ -239,19 +239,27 @@ fn bd064_01_each_outcome_maps_to_green_red_or_neither() {
             t,
         ));
     }
-    // A registered invalidation event derives an outcome the file does not list (INV-WEDGE-03).
+    // A registered invalidation event derives a refusal the file does not list (INV-WEDGE-03).
     let t = Instant::now();
     let inv = Invalidation {
         stage: "s".into(),
         event: "INV-EVT-1".into(),
-        derives: AllowedOutcome::Indeterminate,
+        derives: AllowedOutcome::Refused(C2.into()),
         downgrade: None,
     };
-    let derived = outcomes()[3].clone();
+    let derived = outcomes()[2].clone();
     assert_eq!(
         judge_stage(&st, Phase::M0, &derived, std::slice::from_ref(&inv)),
         StageVerdict::Green
     );
+    let unsupported = Invalidation {
+        derives: AllowedOutcome::Indeterminate,
+        ..inv.clone()
+    };
+    assert!(matches!(
+        judge_stage(&st, Phase::M0, &outcomes()[3], &[unsupported]),
+        StageVerdict::Red(_)
+    ));
     let other = Invalidation {
         stage: "other".into(),
         ..inv

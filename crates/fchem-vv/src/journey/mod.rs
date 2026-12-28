@@ -266,8 +266,8 @@ impl StageOutcome {
     }
 }
 
-/// A registered invalidation event that derives an outcome for a stage (INV-WEDGE-03): the outcome is then green
-/// although the journey file does not list it.
+/// A registered invalidation event that derives an outcome for a stage (INV-WEDGE-03): a derived refusal is then
+/// green although the journey file does not list it. No other unlisted outcome is.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Invalidation {
     /// The stage it applies to.
