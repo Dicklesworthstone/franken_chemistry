@@ -152,6 +152,14 @@ fn revocation_and_scope_refuse_with_their_cause() {
                 .render(),
         );
     }
+    // A consumer may spell the same compound differently; its query is in scope (fc-bd-001-j5j7l).
+    let respelled = query
+        .clone()
+        .with("definition", &definition("ClNa").id().display());
+    assert!(
+        admitter.resolve(handle, &claim, &respelled).is_ok(),
+        "ClNa names the admitted NaCl"
+    );
     assert!(admitter.revoke(handle.receipt()), "first revocation");
     assert!(
         !admitter.revoke(handle.receipt()),

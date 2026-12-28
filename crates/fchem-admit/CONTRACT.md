@@ -53,7 +53,8 @@ Module families: [admit, enclosure, grant, policy, refusal, verifier].
   balance, G-VV-CG0-01) and `MassUnitConversion` (IW-05).
   - `recompute()` gives the exact `RationalInterval`, the `f64` interval of the family's runtime path (fs-ivl outward
     rounding for molar mass and mass conversion), the §45.5 semantics, and the conditional `Proposition`: family,
-    definition id, table version (`None` when no table is used), predicate and input claims.
+    definition id, table version (`None` when no table is used), predicate and input claims. The definition id frames
+    a formula as its composition, so `H2O` and `OH2` share one id (domain tag v2; v1 framed the text as written).
   - `Recomputed::bound` is the §45.5 rule-5 claim a mint makes (`Semantics::bound_claim`): one bound step, `Proof`
     for exact rational arithmetic or `VerifiedInterval` for fs-ivl, over the definition's own input domain. K-VER's
     minting step checks it with `fchem-elements`' `require_sound_bound` before it records a receipt or builds an

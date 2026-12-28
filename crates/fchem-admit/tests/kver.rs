@@ -16,6 +16,8 @@ use fchem_claim::claim::{MaturityLevel, QuantityKind};
 use fchem_claim::origin::{FitterVersion, ModelSource};
 use fchem_claim::refs::{CalibrationSplitRef, StudyId};
 use fchem_claim::{ChemClaim, ClaimForm, ClaimParts};
+use fchem_elements::Element;
+use fchem_elements::isotope::IsotopicDeclaration;
 use fchem_elements::molar_mass::MolarMassUnit;
 use fchem_elements::{Rational, RationalInterval};
 use fchem_formulation::{
@@ -36,6 +38,72 @@ fn mm(formula: &str, unit: MolarMassUnit) -> Definition {
     Definition::MolarMass {
         formula: formula.into(),
         unit,
+    }
+}
+
+/// Unit: a definition id names the composition in each kind that holds a formula, and still tells apart everything
+/// that changes the quantity. A text that is no formula keeps an id of its own.
+#[test]
+fn a_definition_id_names_the_composition_and_not_its_spelling() {
+    let g = MolarMassUnit::GramPerMole;
+    let material = |formula: &str, element: &str| Definition::MaterialMolarMass {
+        formula: formula.into(),
+        unit: g,
+        declared: IsotopicDeclaration::modified([Element::parse(element).unwrap()]),
+    };
+    let reaction = |water: &str, coefficient: &str| Definition::ReactionBalance {
+        terms: vec![
+            ("H2".into(), r("-2")),
+            ("O2".into(), r("-1")),
+            (water.into(), r(coefficient)),
+        ],
+    };
+    for (text, same) in [
+        ("H2O", "OH2"),
+        ("H2O", "HOH"),
+        ("C2H6O", "CH3CH2OH"),
+        ("CuSO4\u{b7}5H2O", "CuSO9H10"),
+        ("[2]H2O", "O[2]H2"),
+        ("NH4+", "H4N+"),
+    ] {
+        assert_eq!(mm(text, g).id(), mm(same, g).id(), "{text} and {same}");
+        assert_eq!(
+            material(text, "H").id(),
+            material(same, "H").id(),
+            "{text} and {same}"
+        );
+        assert_eq!(
+            reaction(text, "2").id(),
+            reaction(same, "2").id(),
+            "{text} and {same}"
+        );
+    }
+    let water = mm("H2O", g).id();
+    let others = [
+        mm("H2O2", g),
+        mm("[2]H2O", g),
+        mm("H2O+", g),
+        mm("H2O", MolarMassUnit::KilogramPerMole),
+        material("H2O", "H"),
+        material("H2O", "O"),
+        reaction("H2O", "2"),
+        reaction("H2O", "1"),
+        mm("H2O ", g),
+        mm("H2Q", g),
+        mm("h2o", g),
+        mm("", g),
+    ];
+    for (i, other) in others.iter().enumerate() {
+        assert_ne!(other.id(), water, "{other:?}");
+        for later in &others[i + 1..] {
+            assert_ne!(other.id(), later.id(), "{other:?} and {later:?}");
+        }
+    }
+    for text in ["H2O ", "H2Q", "h2o", ""] {
+        assert!(
+            mm(text, g).recompute().is_err(),
+            "{text:?} is not a formula"
+        );
     }
 }
 

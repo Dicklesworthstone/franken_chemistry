@@ -12,12 +12,12 @@ use fs_evidence::{NumericalKind, StatisticalCertificate};
 use std::collections::BTreeMap;
 use std::marker::PhantomData;
 
-/// Bytes hashed under kind `K`'s domain tag: the shared codec's identity function over an opaque payload.
-struct Raw<K>(Vec<u8>, PhantomData<fn() -> K>);
+/// Bytes hashed under version `V` of kind `K`'s domain tag: the shared codec's identity function over an opaque payload.
+struct Raw<K, const V: u32>(Vec<u8>, PhantomData<fn() -> K>);
 
-impl<K: IdKind> Canonical for Raw<K> {
+impl<K: IdKind, const V: u32> Canonical for Raw<K, V> {
     type Kind = K;
-    const VERSION: u32 = 1;
+    const VERSION: u32 = V;
     fn encode_fields(&self, encoder: &mut Encoder) {
         encoder.raw(&self.0);
     }
@@ -28,7 +28,12 @@ impl<K: IdKind> Canonical for Raw<K> {
 
 /// `Id::of` over `bytes` under `org.franken-chemistry.<K::KIND>.v1`.
 pub(crate) fn hash_as<K: IdKind>(bytes: Vec<u8>) -> Id<K> {
-    Id::of(&Raw::<K>(bytes, PhantomData))
+    hash_as_version::<K, 1>(bytes)
+}
+
+/// `Id::of` over `bytes` under `org.franken-chemistry.<K::KIND>.v<V>`: `V` rises when a kind frames its fields anew.
+pub(crate) fn hash_as_version<K: IdKind, const V: u32>(bytes: Vec<u8>) -> Id<K> {
+    Id::of(&Raw::<K, V>(bytes, PhantomData))
 }
 
 /// A covered field of the claim digest.

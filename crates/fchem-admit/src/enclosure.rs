@@ -3,7 +3,7 @@
 //! interval the family's runtime path produces (fs-ivl outward rounding for molar mass and mass-unit conversion; the
 //! tightest outward `f64` pair otherwise), and the conditional proposition the receipt records (§7.1; D12).
 
-use crate::admit::digest::hash_as;
+use crate::admit::digest::hash_as_version;
 use crate::refusal::{Refusal, Result};
 use fchem_elements::codec::bound::{BoundClaim, BoundStep, DomainId};
 use fchem_elements::codec::properties::{BoundProvenance, NumericalSemantics};
@@ -162,6 +162,12 @@ impl IdKind for DefinitionKind {
 /// `fchem:kver-definition:<hex64>`: the identity hash a K-VER recomputation starts from.
 pub type DefinitionId = Id<DefinitionKind>;
 
+/// A formula as its composition, so that equivalent spellings (`H2O`, `OH2`) frame the same text. A text that does not
+/// parse is framed as written. The two cannot collide, because a canonical text always parses.
+fn composition(formula: &str) -> String {
+    Formula::parse(formula).map_or_else(|_| formula.to_owned(), |parsed| parsed.canonical())
+}
+
 const fn unit_tag(unit: MolarMassUnit) -> u8 {
     match unit {
         MolarMassUnit::GramPerMole => 0,
@@ -226,13 +232,14 @@ impl Definition {
         }
     }
 
-    /// The identity hash of the definition: every field, canonically framed.
+    /// The identity hash of the definition: every field, canonically framed. A formula counts as its composition, not
+    /// as its spelling (domain tag v2; v1 framed the text as written, fc-bd-001-j5j7l).
     pub fn id(&self) -> DefinitionId {
         let mut e = Encoder::new();
         match self {
             Self::MolarMass { formula, unit } => {
                 e.field(&0u8);
-                e.str_field(formula);
+                e.str_field(&composition(formula));
                 e.field(&unit_tag(*unit));
             }
             Self::MaterialMolarMass {
@@ -241,7 +248,7 @@ impl Definition {
                 declared,
             } => {
                 e.field(&5u8);
-                e.str_field(formula);
+                e.str_field(&composition(formula));
                 e.field(&unit_tag(*unit));
                 e.str_field(&declared.label());
             }
@@ -254,7 +261,7 @@ impl Definition {
                 e.field(&2u8);
                 e.field(&(terms.len() as u64));
                 for (formula, coefficient) in terms {
-                    e.str_field(formula);
+                    e.str_field(&composition(formula));
                     e.field(coefficient);
                 }
             }
@@ -279,7 +286,7 @@ impl Definition {
                 }
             }
         }
-        hash_as(e.finish())
+        hash_as_version::<_, 2>(e.finish())
     }
 
     /// Recompute the definition from its identity and the pinned input.

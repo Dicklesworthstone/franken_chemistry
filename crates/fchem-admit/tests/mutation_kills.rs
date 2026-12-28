@@ -215,7 +215,7 @@ fn enclosure_strings_unit_tag_recipe_encoding_semantics_and_outward_pair_are_pin
     e.str_field("nco-spec");
     e.field(&q(105, 1));
     e.field(&0u8); // ActiveHEquivalents
-    let expected = fs_blake3::hash_domain("org.franken-chemistry.kver-definition.v1", &e.finish());
+    let expected = fs_blake3::hash_domain("org.franken-chemistry.kver-definition.v2", &e.finish());
     assert_eq!(def_a.id().content_hash(), expected);
 }
 

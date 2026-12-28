@@ -14,8 +14,8 @@
 //!
 //! A false alarm is a refused honest request, a changed value or a changed verdict. The planted check keys the
 //! admission by the formula text as written, so it misses on every respelled variant. The run also counts the
-//! spellings that change `Definition::id`, which frames the formula text as written. That count is reported and is not
-//! a gate verdict.
+//! spellings that change `Definition::id`. Since version 2 of its domain tag the id frames the composition, so the
+//! count must be 0 (1,372 of 1,536 under version 1; fc-bd-001-j5j7l).
 //!
 //! Green does NOT prove: G-ID-92's no-batch-value arm under variants (its fixture is a rendered index with no formula
 //! text), or anything about requests other than molar mass.
@@ -254,5 +254,9 @@ fn fw60_02e_admit_gates_raise_no_false_alarm_on_formula_spellings() {
     );
     assert_eq!(false_alarms, 0, "seed {seed}: {first:#?}");
     assert_eq!(minted_refused, kver, "a minted Validated crossed K-VER");
+    assert_eq!(
+        ids_changed, 0,
+        "seed {seed}: a spelling moved the definition id"
+    );
     assert!(planted > 0, "no spelling differed from its base");
 }
