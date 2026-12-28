@@ -593,3 +593,81 @@ fn mn_dispersity_preserves_stated_dispersity_and_tabulated_record_checks_stated_
     .expect("enclosing stated dispersity on tabulated record passes");
     assert_eq!(ok_enclosing.dispersity(), RationalInterval::point(q("5/4")));
 }
+
+/// fc-bd-001-m2dtu: a Đ stated next to a GPC trace was dropped unchecked, and a stated Đ with an interval Mn was
+/// widened by dividing Mw = Mn·Đ by Mn again (exact Đ 2 became [1, 4] for Mn [1000, 2000]).
+#[test]
+fn a_stated_dispersity_is_checked_against_a_trace_and_kept_as_stated() {
+    // Number-basis trace n = 1, 1 at 1000, 3000 g/mol: Mn = 2000, Mw = 2500, Đ = 5/4.
+    let record = |dispersity: Dispersity| MwdRecord {
+        basis: Some(MwdBasis::Number),
+        trace: Some(vec![(q("1000"), q("1")), (q("3000"), q("1"))]),
+        calibration: Some(CalibrationBasis::Absolute("MALS".to_owned())),
+        dispersity: Some(dispersity),
+        ..MwdRecord::default()
+    };
+    let refused = [
+        (
+            "contradicts-the-trace",
+            Dispersity::exact(q("2")),
+            "stated Đ 2 does not enclose the trace's Đ 5/4",
+        ),
+        (
+            "interval-misses-the-trace",
+            Dispersity::interval(between("13/10", "2")),
+            "does not enclose the trace's Đ 5/4",
+        ),
+        (
+            "below-one",
+            Dispersity::exact(q("1/2")),
+            "below 1 (Đ < 1, PD-21)",
+        ),
+        (
+            "interval-below-one",
+            Dispersity::interval(between("1/2", "9/10")),
+            "below 1 (Đ < 1, PD-21)",
+        ),
+    ];
+    for (name, stated, reason) in refused {
+        let refusal = record(stated).into_mwd().unwrap_err();
+        assert_eq!(refusal.code, Code::MwdInvalid, "{name}: {refusal:?}");
+        assert!(
+            refusal.reason.contains(reason),
+            "{name}: expected {reason:?}, observed {:?}",
+            refusal.reason
+        );
+    }
+    // Positive controls: a stated Đ that encloses the trace's 5/4 is accepted, and Đ is the trace's.
+    for stated in [
+        Dispersity::exact(q("5/4")),
+        Dispersity::interval(between("6/5", "13/10")),
+    ] {
+        let mwd = record(stated).into_mwd().unwrap();
+        assert_eq!(mwd.dispersity(), RationalInterval::point(q("5/4")));
+    }
+
+    let schulz_zimm = |mn: MolarMass, dispersity: Dispersity| {
+        parametric(
+            MwdBasis::Number,
+            ParametricFamily::SchulzZimm,
+            Moments::MnDispersity { mn, dispersity },
+        )
+        .unwrap()
+    };
+    let wide_mn = MolarMass::interval(between("1000", "2000"));
+    // Đ is the stated one and Mw = Mn·Đ.
+    let exact_d = schulz_zimm(wide_mn, Dispersity::exact(q("2")));
+    assert_eq!(exact_d.dispersity(), RationalInterval::point(q("2")));
+    assert_eq!(exact_d.mw(), between("2000", "4000"));
+    let interval_d = schulz_zimm(wide_mn, Dispersity::interval(between("3/2", "9/5")));
+    assert_eq!(interval_d.dispersity(), between("3/2", "9/5"));
+    assert_eq!(interval_d.mw(), between("1500", "3600"));
+    // A stated enclosure reaching below 1 is still cut at 1 (PD-21).
+    let cut = schulz_zimm(wide_mn, Dispersity::interval(between("9/10", "6/5")));
+    assert_eq!(cut.dispersity(), between("1", "6/5"));
+    assert_eq!(cut.mw(), between("1000", "2400"));
+    // With an exact Mn nothing changes.
+    let exact_mn = schulz_zimm(exact("1500"), Dispersity::interval(between("3/2", "9/5")));
+    assert_eq!(exact_mn.dispersity(), between("3/2", "9/5"));
+    assert_eq!(exact_mn.mw(), between("2250", "2700"));
+}
