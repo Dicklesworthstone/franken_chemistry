@@ -33,9 +33,13 @@ use std::str::FromStr;
 
 impl From<fchem_molgraph::Refusal> for FormulationRefusal {
     fn from(refusal: fchem_molgraph::Refusal) -> Self {
+        // The code has a field of its own, so the reason does not repeat it.
+        let code = refusal.code.as_str();
+        let said = refusal.to_string();
+        let reason = said.strip_prefix(&format!("{code}: ")).unwrap_or(&said);
         Self::new(
-            crate::refusal::FormulationCode::Io(refusal.code.as_str()),
-            refusal.to_string(),
+            crate::refusal::FormulationCode::Io(code),
+            reason,
             "Correct the SMILES of the named ingredient, or name it by its MoleculeId display form.",
         )
     }
@@ -413,7 +417,7 @@ pub(crate) fn read(text: &str) -> FormulationResult<RecipeDecl> {
     for (index, row) in rows.iter().enumerate() {
         let where_ = format!("slot[{index}]");
         let t = table(row, &where_)?;
-        let (decl, core) = slot(t, &ctx, &subassemblies, &where_)?;
+        let (decl, core) = slot(t, &ctx, &subassemblies, &where_).map_err(|e| in_slot(e, t))?;
         if let Some((name, core)) = core {
             used_subassemblies.insert(name);
             core_fractions.insert(decl.name.clone(), core);
@@ -461,6 +465,17 @@ pub(crate) fn read(text: &str) -> FormulationResult<RecipeDecl> {
 }
 
 type SlotRead = (SlotDecl, Option<(String, CoreMassFraction)>);
+
+/// The types that hold a value do not know whose value it is, so their refusals get the name of the slot here.
+fn in_slot(refusal: FormulationRefusal, t: &BTreeMap<String, Value>) -> FormulationRefusal {
+    let placed = ["slot", "subassembly "]
+        .iter()
+        .any(|place| refusal.reason.starts_with(place));
+    match t.get("name") {
+        Some(Value::Str(name)) if !placed => refusal.within(&format!("slot {name:?}")),
+        _ => refusal,
+    }
+}
 
 fn slot(
     t: &BTreeMap<String, Value>,
@@ -719,14 +734,25 @@ fn ingredient(
         ));
     }
     if let Some(v) = t.get("smiles") {
-        let molecule = read_smiles(string(v, &format!("{where_} smiles"))?)?;
+        let place = format!("{where_} smiles");
+        let text = string(v, &place)?;
+        let id = read_smiles(text)
+            .and_then(|molecule| molecule.id())
+            .map_err(|e| {
+                let mut refusal = FormulationRefusal::from(e).within(&place);
+                let start: String = text.chars().take(60).collect();
+                let more = if start == text { "" } else { " and so on" };
+                refusal.reason = format!("{} in the text {start:?}{more}", refusal.reason);
+                refusal
+            })?;
         return Ok((
-            IngredientRef::Molecule(molecule.id()?),
+            IngredientRef::Molecule(id),
             LicenseTier::OpenRedistributable,
         ));
     }
     if let Some(v) = t.get("polymer") {
-        let id = PolymerSpecId::from_display(string(v, &format!("{where_} polymer"))?)?;
+        let place = format!("{where_} polymer");
+        let id = polymer_id(string(v, &place)?, &place)?;
         return Ok((IngredientRef::Polymer(id), LicenseTier::OpenRedistributable));
     }
     let grade = string(
@@ -782,13 +808,25 @@ fn ingredient(
     ))
 }
 
+fn polymer_id(text: &str, where_: &str) -> FormulationResult<PolymerSpecId> {
+    PolymerSpecId::from_display(text).map_err(|e| {
+        FormulationRefusal::core(
+            e.code,
+            format!(
+                "{where_}: {text:?} is not the id of a polymer: expected fchem:polymer: and 64 lowercase hex digits"
+            ),
+            "Copy the whole id, or name a product by its grade, with spec, spec_revision and tier.",
+        )
+    })
+}
+
 fn part(value: &Value, where_: &str) -> FormulationResult<IngredientRef> {
     match value {
         Value::Str(text) if text.starts_with("fchem:molecule:") => Ok(IngredientRef::Molecule(
             MoleculeId::from_str(text).map_err(|e| refuse(where_, format!("{text:?}: {e:?}")))?,
         )),
         Value::Str(text) if text.starts_with("fchem:polymer:") => {
-            Ok(IngredientRef::Polymer(PolymerSpecId::from_display(text)?))
+            Ok(IngredientRef::Polymer(polymer_id(text, where_)?))
         }
         Value::Table(t) => {
             // A molecule or polymer ID cannot absorb a grade's provenance.

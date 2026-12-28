@@ -119,6 +119,9 @@ never enters the measured corpus (NL-01, NL-05).
 | `FCHEM-ID-ISOTOPE-CONVENTION` | `isotope::check_predicate` and `molar_mass_claim` (BD-551.03; §13.1; §29.6 lists `fchem-elements` with `fchem-admit`): a material declared isotopically modified with an unlabelled atom of a modified element, or naming no modified element (no isotope data); a material declared normal terrestrial over an isotope-labelled formula | label every atom of each modified element with its nuclide, or declare the material normal if it is; never drop a label |
 | `FCHEM-ID-UNKNOWN-ELEMENT` (nuclide table) | `NuclideMassTable::mass` and `molar_mass_claim`: an isotope label without a row in the pinned nuclide-mass table (BD-551.02; OPEN-DATA-13 extended); the nuclide table refused whole (missing provenance or check row, a check row differing from its value, a unit other than micro-u, digest mismatch) | use a rowed nuclide, or extend the table from AME2020 with provenance and check rows and re-pin |
 
+`RefusalCode::Raised` holds the code of another crate. This crate never raises it: a refusal that crosses crates keeps
+its code with it.
+
 Every refusal carries a repair; input is never repaired. The plan's catalogue has no code for a malformed pinned
 pack or for malformed canonical bytes; the codes above are this crate's choices until it does.
 

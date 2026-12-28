@@ -114,11 +114,11 @@ pub fn formulation_error(error: FormulationRefusal) -> Refusal {
         FormulationCode::Core(code) => code,
         FormulationCode::CompositionEnclosure => RefusalCode::CompositionEnclosure,
         FormulationCode::DscTailUnbounded => RefusalCode::DscTailUnbounded,
-        _ => RefusalCode::CompositionUnclosed,
+        other => RefusalCode::Raised(other.as_str()),
     };
     Refusal {
         code,
-        reason: format!("{}: {}", error.code.as_str(), error.reason),
+        reason: error.reason,
         next_actions: error.next_actions,
     }
 }

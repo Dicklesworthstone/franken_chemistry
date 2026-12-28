@@ -230,14 +230,14 @@ impl Operation {
                 }
             }
             Self::Cure {
+                label,
                 temperature,
                 humidity,
-                ..
             }
             | Self::PostCure {
+                label,
                 temperature,
                 humidity,
-                ..
             } => {
                 for s in temperature.segments() {
                     if s.start <= Rational::ZERO || s.end <= Rational::ZERO {
@@ -245,8 +245,13 @@ impl Operation {
                             "a temperature setpoint must be a positive kelvin value",
                         ));
                     }
-                    check_setpoint(s.start)?;
-                    check_setpoint(s.end)?;
+                    // The reader of recipe files names a step that holds one temperature.
+                    let checked = check_setpoint(s.start).and_then(|()| check_setpoint(s.end));
+                    if s.start == s.end {
+                        checked?;
+                    } else {
+                        checked.map_err(|e| e.within(&format!("the ramp of {label:?}")))?;
+                    }
                 }
                 if let Some(rh) = humidity {
                     for s in rh.segments() {

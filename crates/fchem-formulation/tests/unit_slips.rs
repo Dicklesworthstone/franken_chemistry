@@ -199,7 +199,7 @@ fn celsius_is_not_the_kelvin_of_a_route_step() {
 fn both_ends_of_a_ramp_and_every_knot_are_in_kelvin() {
     let ramp = |start: &str, end: &str| {
         Operation::Cure {
-            label: "ramp".into(),
+            label: "warm-up".into(),
             temperature: Trajectory::new(vec![Segment {
                 duration_s: q("60"),
                 start: q(start),
@@ -211,8 +211,15 @@ fn both_ends_of_a_ramp_and_every_knot_are_in_kelvin() {
         .validated()
     };
     ramp("296", "353").unwrap();
-    assert!(ramp("23", "353").is_err());
-    assert!(ramp("296", "80").is_err());
+    for (start, end, cold) in [("23", "353", "23"), ("296", "80", "80")] {
+        let refusal = ramp(start, end).unwrap_err();
+        assert_eq!(
+            refusal.reason,
+            format!(
+                "the ramp of \"warm-up\": a temperature setpoint of {cold} K is below the 100 K limit for a route"
+            )
+        );
+    }
 
     let profile = |first: &str, last: &str| {
         let knot = |time_s: &str, temperature_k: &str| EnvironmentKnot {
@@ -226,11 +233,22 @@ fn both_ends_of_a_ramp_and_every_knot_are_in_kelvin() {
         )
     };
     profile("100", "353").unwrap();
-    for (first, last) in [("23", "353"), ("296", "80")] {
+    for (first, last, cold) in [
+        (
+            "23",
+            "353",
+            "the profile at 0 s: a temperature setpoint of 23 K",
+        ),
+        (
+            "296",
+            "80",
+            "the profile at 60 s: a temperature setpoint of 80 K",
+        ),
+    ] {
         let refusal = profile(first, last).unwrap_err();
-        assert!(
-            refusal.reason.contains("below the 100 K limit"),
-            "{refusal:?}"
+        assert_eq!(
+            refusal.reason,
+            format!("{cold} is below the 100 K limit for a route")
         );
     }
 }

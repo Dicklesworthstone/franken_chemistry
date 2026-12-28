@@ -37,7 +37,7 @@ fn formulation_error(error: FormulationRefusal) -> Refusal {
     Refusal {
         code: match error.code {
             FormulationCode::Core(code) => code,
-            _ => RefusalCode::CompositionUnclosed,
+            other => RefusalCode::Raised(other.as_str()),
         },
         reason: error.reason,
         next_actions: error.next_actions,

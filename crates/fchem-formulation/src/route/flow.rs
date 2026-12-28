@@ -133,7 +133,10 @@ impl EnvironmentProfile {
             ));
         }
         for knot in &knots {
-            super::check_setpoint(knot.temperature_k)?;
+            super::check_setpoint(knot.temperature_k).map_err(|e| {
+                let time = crate::units::decimal(knot.time_s);
+                e.within(&format!("the profile at {time} s"))
+            })?;
         }
         Ok(Self {
             interpolation,

@@ -163,7 +163,9 @@ declared point, not proof of exact physical knowledge.
 
 ## Error model
 
-Every refusal is a typed error carrying one canonical code; nothing is repaired silently.
+Every refusal is a typed error carrying one canonical code; nothing is repaired silently. When a recipe file is refused,
+the reason does not repeat the code. A refusal of a value begins with the name of its slot, or with its place in the list
+if the slot has no name. A temperature limit names the step of a ramp and the time of a profile.
 
 | Code | Cause and repair |
 |---|---|

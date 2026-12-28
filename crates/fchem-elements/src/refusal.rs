@@ -50,6 +50,9 @@ pub enum RefusalCode {
     /// §13.1 (BD-551.03): a molar mass requested for a material declared outside the pinned table's applicability
     /// predicate without isotope data. §29.6 lists `fchem-elements` with `fchem-admit` as the raisers.
     IsotopeConvention,
+    /// The §29.6 code that another crate raised, passed on unchanged. A refusal that crosses crates keeps its code, so
+    /// that a program can branch on it.
+    Raised(&'static str),
 }
 
 impl RefusalCode {
@@ -82,6 +85,7 @@ impl RefusalCode {
             Self::NoAdmission => "FCHEM-CLM-NO-ADMISSION",
             Self::BoundUnproven => "FCHEM-CLM-BOUND-UNPROVEN",
             Self::IsotopeConvention => "FCHEM-ID-ISOTOPE-CONVENTION",
+            Self::Raised(code) => code,
         }
     }
 }
