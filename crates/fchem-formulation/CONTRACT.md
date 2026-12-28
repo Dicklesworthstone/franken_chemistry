@@ -417,6 +417,8 @@ authorship. At most one of the recipe, weighing and replay inputs may use standa
 Either document may come from standard input via `-`. The weighing document uses the existing bounded TOML reader.
 Header components, arrays and inline tables share a nesting limit of 16. Inline tables are closed at their
 closing brace. A later header cannot extend them. Decimal numbers require an integer part without leading zeros.
+A refusal gives the line and names the character that stopped the reader, such as a curly quote or a no-break space from
+a pasted document. A byte-order mark at the start of a document is skipped.
 The following two-slot example shows its shape. Replace the ID with the full ID printed by the recipe command
 and provide the batch's programmed total and every slot's indication or indicated range.
 

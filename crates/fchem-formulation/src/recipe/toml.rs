@@ -4,7 +4,9 @@
 //!
 //! Numbers are kept as their source text, never converted through `f64`: a datasheet value written `21.5` is read as
 //! the exact decimal 43/2, and whether a number was written as a float is kept so a commanded amount can refuse it.
-//! Duplicate keys, unterminated values, `[[array]]` tables, literal strings, dates and exponents are refused.
+//! Duplicate keys, unterminated values, `[[array]]` tables, literal strings, dates and exponents are refused. A
+//! refusal names the character it stopped at, because a curly quote or a no-break space pasted from a document is hard
+//! to see. A byte-order mark at the start, which some editors add, is skipped.
 
 use crate::refusal::{FormulationRefusal, FormulationResult};
 use fchem_elements::RefusalCode;
@@ -67,7 +69,7 @@ pub fn parse(text: &str) -> FormulationResult<Table> {
         ));
     }
     let mut p = Parser {
-        rest: text,
+        rest: text.strip_prefix('\u{feff}').unwrap_or(text),
         line: 1,
     };
     let mut root = Table::new();
@@ -77,6 +79,12 @@ pub fn parse(text: &str) -> FormulationResult<Table> {
     p.whitespace();
     while !p.rest.is_empty() {
         if p.take("[") {
+            if p.rest.starts_with('[') {
+                return Err(syntax(
+                    p.line,
+                    "[[array]] tables are not read here: write slot = [ { ... }, { ... } ]",
+                ));
+            }
             table = &mut root;
             let mut path = Vec::new();
             loop {
@@ -112,7 +120,7 @@ pub fn parse(text: &str) -> FormulationResult<Table> {
         }
         p.spaces();
         if !p.newline() && !p.rest.is_empty() {
-            return Err(syntax(p.line, "expected the end of the line"));
+            return Err(p.expected("the end of the line"));
         }
         p.whitespace();
     }
@@ -120,6 +128,22 @@ pub fn parse(text: &str) -> FormulationResult<Table> {
 }
 
 impl Parser<'_> {
+    /// A refusal that says what was expected and what stands there instead.
+    fn expected(&self, wanted: &str) -> FormulationRefusal {
+        let found = match self.rest.chars().next() {
+            None => "the end of the file".to_owned(),
+            Some('\r' | '\n' | '#') => "the end of the line".to_owned(),
+            Some(c @ ('\u{2018}'..='\u{201f}' | '\u{ab}' | '\u{bb}')) => {
+                format!("the curly quote {c}: type straight quotes (\")")
+            }
+            Some('\'') => "a single quote: type double quotes (\")".to_owned(),
+            Some('\u{a0}' | '\u{202f}') => "a no-break space: type an ordinary space".to_owned(),
+            Some(c) if c.is_alphanumeric() || c.is_ascii_punctuation() => format!("'{c}'"),
+            Some(c) => format!("the character U+{:04X}", u32::from(c)),
+        };
+        syntax(self.line, format!("expected {wanted}, found {found}"))
+    }
+
     fn take(&mut self, prefix: &str) -> bool {
         if let Some(rest) = self.rest.strip_prefix(prefix) {
             self.rest = rest;
@@ -158,7 +182,7 @@ impl Parser<'_> {
             .next()
             .unwrap_or_default();
         if key.is_empty() {
-            return Err(syntax(self.line, "expected a key"));
+            return Err(self.expected("a key"));
         }
         self.rest = &self.rest[key.len()..];
         Ok(key.to_owned())
@@ -175,13 +199,17 @@ impl Parser<'_> {
                 '\\' if self.take("n") => out.push('\n'),
                 '\\' if self.take("t") => out.push('\t'),
                 '\\' => return Err(syntax(self.line, "unsupported string escape")),
-                '\0'..='\x08' | '\x0a'..='\x1f' | '\x7f' => {
+                '\n' | '\r' => break,
+                '\0'..='\x08' | '\x0b'..='\x1f' | '\x7f' => {
                     return Err(syntax(self.line, "control character in string"));
                 }
                 _ => out.push(c),
             }
         }
-        Err(syntax(self.line, "unterminated string"))
+        Err(syntax(
+            self.line,
+            "a text is not closed: its last straight quote (\") is missing",
+        ))
     }
 
     fn field(&mut self, table: &mut Table, depth: usize, inline: bool) -> FormulationResult<()> {
@@ -213,6 +241,7 @@ impl Parser<'_> {
         if self.take("false") {
             return Ok(Value::Bool(false));
         }
+        let opened = self.line;
         let array = self.take("[");
         if !array && !self.take("{") {
             return self.number();
@@ -221,11 +250,20 @@ impl Parser<'_> {
             return Err(syntax(self.line, "values nest too deeply"));
         }
         let end = if array { "]" } else { "}" };
+        let open = || {
+            syntax(
+                opened,
+                format!("the bracket opened here has no closing '{end}'"),
+            )
+        };
         let mut items = Vec::new();
         let mut fields = Table::new();
         self.whitespace();
         if !self.take(end) {
             loop {
+                if self.rest.is_empty() {
+                    return Err(open());
+                }
                 if array {
                     items.push(self.value(depth + 1)?);
                 } else {
@@ -235,8 +273,11 @@ impl Parser<'_> {
                 if self.take(end) {
                     break;
                 }
+                if self.rest.is_empty() {
+                    return Err(open());
+                }
                 if !self.take(",") {
-                    return Err(syntax(self.line, format!("expected ',' or '{end}'")));
+                    return Err(self.expected(&format!("',' or '{end}'")));
                 }
                 self.whitespace();
                 if array && self.take(end) {
@@ -254,13 +295,19 @@ impl Parser<'_> {
     fn number(&mut self) -> FormulationResult<Value> {
         let start = self.rest;
         let digits = |c: char| c.is_ascii_digit();
+        if start.starts_with(char::is_alphabetic) {
+            return Err(self.expected("a value with its text in quotes"));
+        }
         let whole = start.strip_prefix(['+', '-']).unwrap_or(start);
+        if !whole.starts_with(|c: char| c.is_ascii_digit() || c == '.') {
+            return Err(self.expected("a value"));
+        }
         self.rest = whole.trim_start_matches(digits);
         let n = whole.len() - self.rest.len();
         if n == 0 || (n > 1 && whole.starts_with('0')) {
             return Err(syntax(
                 self.line,
-                "expected a decimal number without leading zeros",
+                "expected a decimal number with one digit or more before the point and no leading zeros",
             ));
         }
         let float = self.take(".");

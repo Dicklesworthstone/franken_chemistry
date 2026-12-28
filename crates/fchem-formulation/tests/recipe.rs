@@ -582,6 +582,87 @@ fn the_toml_subset_reader_is_strict() {
     );
 }
 
+/// A pasted recipe often holds a character that cannot be seen or looks right. The refusal names it and the line.
+#[test]
+fn the_toml_subset_reader_names_what_it_found() {
+    for (bad, line, found) in [
+        (
+            "a = 1\nb = \u{201c}polyol\u{201d}\n",
+            2,
+            "the curly quote \u{201c}: type straight quotes",
+        ),
+        (
+            "\u{2018}a\u{2019} = 1\n",
+            1,
+            "expected a key, found the curly quote \u{2018}",
+        ),
+        ("a = [\u{a0}1]\n", 1, "found a no-break space"),
+        (
+            "a = 'polyol'\n",
+            1,
+            "expected a value, found a single quote: type double quotes",
+        ),
+        (
+            "a = polyol\n",
+            1,
+            "expected a value with its text in quotes, found 'p'",
+        ),
+        ("a = \n", 1, "expected a value, found the end of the line"),
+        ("a =", 1, "expected a value, found the end of the file"),
+        ("a = .5\n", 1, "one digit or more before the point"),
+        ("a = 007\n", 1, "no leading zeros"),
+        (
+            "a = \"open\nb = 1\n",
+            1,
+            "its last straight quote (\") is missing",
+        ),
+        ("a = \"open", 1, "its last straight quote (\") is missing"),
+        (
+            "a = 1\nb = [\n  { c = 1 },\n",
+            2,
+            "the bracket opened here has no closing ']'",
+        ),
+        (
+            "b = [\n  { c = 1\n",
+            2,
+            "the bracket opened here has no closing '}'",
+        ),
+        (
+            "b = [\n  { c = 1 }\n",
+            1,
+            "the bracket opened here has no closing ']'",
+        ),
+        ("b = { c = 1 d = 2 }\n", 1, "expected ',' or '}', found 'd'"),
+        ("a = 1e3\n", 1, "expected the end of the line, found 'e'"),
+        (
+            "[[slot]]\nname = 1\n",
+            1,
+            "write slot = [ { ... }, { ... } ]",
+        ),
+        (
+            "a = 1\n\u{200b}b = 2\n",
+            2,
+            "expected a key, found the character U+200B",
+        ),
+    ] {
+        let refused = toml::parse(bad).unwrap_err();
+        assert!(
+            refused
+                .reason
+                .starts_with(&format!("recipe file line {line}: "))
+                && refused.reason.contains(found),
+            "{bad:?}: {}",
+            refused.reason
+        );
+    }
+
+    // A byte-order mark is no part of the recipe. Anywhere else it is refused.
+    let text = fixture(COATING);
+    let marked = compile(&format!("\u{feff}{text}")).unwrap();
+    assert_eq!(marked.spec.id(), compile(&text).unwrap().spec.id());
+    assert!(toml::parse("a = 1\n\u{feff}b = 2\n").is_err());
+}
+
 /// BD-065.03: the exact PU inputs a compiled recipe carries recompile to its reported balances (nominal and range), so
 /// a K-VER `PuStoichiometry` definition built from them recomputes the same quantities; a recipe with no target index
 /// carries none. Green does NOT prove the balances are right (the PU-CONV-1 tests do), only that inputs and results
