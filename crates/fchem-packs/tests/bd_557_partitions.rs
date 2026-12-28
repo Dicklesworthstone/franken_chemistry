@@ -8,7 +8,7 @@
 mod support;
 
 use fchem_packs::Rule;
-use fchem_packs::emit::{emit, place};
+use fchem_packs::emit::{emit, material_tsv, place};
 use fchem_packs::licence::LicenseTier;
 use fchem_packs::lint::nl05::{ClaimSelector, ProvenanceChain, RootKind, StepKind};
 use fchem_packs::pack::PackRole;
@@ -62,7 +62,10 @@ fn inferred_claims_each_need_a_typed_inference_on_a_covering_chain() {
             Scalar::new("glass_transition_temperature", "320", "K"),
         ],
     );
-    let selectors: Vec<_> = m
+    // A claim's id holds the digest of the table it was read from, and `emit` writes that table
+    // anew. So the ids come from the table as emitted, not from the one handed in.
+    let emitted = material_tsv::read(&material_tsv::write(&m).unwrap()).unwrap();
+    let selectors: Vec<_> = emitted
         .pack
         .claims()
         .claims_ordered()
