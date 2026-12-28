@@ -155,11 +155,28 @@ impl QuantityInput {
 }
 
 /// Hydroxyl number in mg KOH/g; its range is never replaced by a midpoint.
+///
+/// A range that ends above 1870 is refused. It is almost surely a molar mass, which datasheets print beside the OH
+/// number, and it would dose many times the isocyanate. With at most one OH on each carbon the lightest unit per OH is
+/// CHOH, 30.03 g/mol, which gives 1868; glycerol has 1828. There is no such limit at the low end: hydroxyl-terminated
+/// polyurethanes have OH numbers near 2.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OhNumber(QuantityInput);
+/// The highest OH number that [`OhNumber::new`] takes.
+const MAX_OH_NUMBER: i128 = 1870;
 impl OhNumber {
     pub fn new(input: QuantityInput) -> Result<Self> {
         nonnegative(input.bounds().lo(), "OH number")?;
+        let hi = input.bounds().hi();
+        if hi > Rational::integer(MAX_OH_NUMBER) {
+            let hi = decimal(hi);
+            return Err(invalid(
+                format!(
+                    "an OH number up to {hi} mg KOH/g is above {MAX_OH_NUMBER}, more than a polyol with one OH on every carbon has: it is almost surely a molar mass"
+                ),
+                "Give the OH number in mg KOH/g: a triol of 3000 g/mol has 56.1. Water and amines are not polyols: give water as water, and an amine by its equivalent weight in g/eq.",
+            ));
+        }
         Ok(Self(input))
     }
     pub fn input(&self) -> &QuantityInput {

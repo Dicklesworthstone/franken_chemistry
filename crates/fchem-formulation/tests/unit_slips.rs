@@ -6,7 +6,13 @@ use fchem_formulation::recipe::weighed::WeighedLatentInput;
 use fchem_formulation::route::{
     EnvironmentKnot, EnvironmentProfile, Interpolation, Operation, Segment, Trajectory,
 };
-use fchem_formulation::{FormulationRefusal, Rational, RecipeDecl};
+use fchem_formulation::{
+    FormulationRefusal, OhNumber, QuantityInput, Rational, RationalInterval, RecipeDecl,
+};
+
+#[allow(dead_code)]
+#[path = "../examples/pu.rs"]
+mod pu;
 
 const FOAM: &str = include_str!("data/recipes/illustrative-visco-pcm-b.toml");
 const COATING: &str = include_str!("data/recipes/illustrative-2k-pu-a.toml");
@@ -276,4 +282,51 @@ fn a_unit_slip_names_its_slot_or_step_and_the_number_as_typed() {
     assert!(index.reason.contains("index of 1/3 is below"), "{index:?}");
     let ratio = fchem_formulation::IsocyanateIndex::new(q("1.05")).unwrap_err();
     assert!(ratio.reason.contains("index of 1.05 is below"), "{ratio:?}");
+}
+
+/// fc-bd-001-zlqlf: 3000 g/mol typed for an OH number of 56 dosed about twenty times the isocyanate.
+#[test]
+fn a_molar_mass_is_not_an_oh_number() {
+    let oh = |lo: &str, hi: &str| {
+        let range = RationalInterval::new(q(lo), q(hi)).unwrap();
+        OhNumber::new(QuantityInput::specified(range, "datasheet").unwrap())
+    };
+    let above = |hi: &str| format!("an OH number up to {hi} mg KOH/g is above 1870");
+    for (lo, hi) in [("3000", "3000"), ("5400", "5800"), ("54", "1870.5")] {
+        let refusal = oh(lo, hi).expect_err(hi);
+        assert!(refusal.reason.starts_with(&above(hi)), "{refusal:?}");
+        assert!(
+            refusal.next_actions[0].contains("a triol of 3000 g/mol has 56.1"),
+            "{refusal:?}"
+        );
+    }
+    // A hydroxyl-terminated polyurethane, a triol of 3000 g/mol, glycerol, sorbitol and the limit itself.
+    for value in ["2", "56.105", "1828", "1848", "1870"] {
+        oh(value, value).unwrap();
+    }
+
+    // The same from the command line and from a recipe file.
+    let run = |hi: &str| {
+        let words = format!("--polyol triol 100 54 {hi} --water 3.5 --nco 48 48.6 --index 105");
+        pu::execute(&words.split(' ').map(str::to_owned).collect::<Vec<_>>())
+    };
+    let typed = run("5800");
+    assert_eq!(typed.exit_code, 2, "{}", typed.output);
+    assert!(typed.output.contains(&above("5800")), "{}", typed.output);
+    assert_eq!(run("1828").exit_code, 0);
+
+    let recipe = |range: &str| {
+        let polyol = "oh_number = [108, 116], nominal = 112";
+        assert!(COATING.contains(polyol));
+        RecipeDecl::from_toml(&COATING.replace(polyol, &format!("oh_number = {range}")))
+    };
+    let refusal = recipe("[1900, 2100], nominal = 2000").expect_err("a molar mass of 2000");
+    let place = r#"slot "polyester_diol" oh_number: "#;
+    assert!(
+        refusal
+            .reason
+            .starts_with(&format!("{place}{}", above("2100"))),
+        "{refusal:?}"
+    );
+    recipe("[1820, 1836], nominal = 1828").unwrap();
 }
