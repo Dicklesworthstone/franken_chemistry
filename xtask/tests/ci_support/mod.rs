@@ -4,6 +4,8 @@
 //! with `check-log`'s reader. Tests never call git.
 #![allow(dead_code)]
 
+mod program;
+
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -39,12 +41,7 @@ pub fn scratch(name: &str) -> PathBuf {
 /// Write an executable `/bin/sh` script `dir/name` with `body`.
 pub fn script(dir: &Path, name: &str, body: &str) -> PathBuf {
     let path = dir.join(name);
-    std::fs::write(&path, format!("#!/bin/sh\n{body}\n")).expect("script");
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
-    }
+    program::write(&path, &format!("#!/bin/sh\n{body}\n"));
     path
 }
 

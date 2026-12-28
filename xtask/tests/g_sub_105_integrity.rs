@@ -2,7 +2,6 @@
 //! and read-only `xtask upstream-audit` planted and honest arms.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -147,20 +146,16 @@ forbidden_packages = ["tokio"]
 
 fn write_fake_br(dir: &Path, should_fail: bool) -> (PathBuf, PathBuf) {
     let log_file = dir.join("br_calls.log");
-    let script = dir.join(if should_fail { "br-fail" } else { "br-ok" });
+    let name = if should_fail { "br-fail" } else { "br-ok" };
     let body = if should_fail {
-        "#!/bin/sh\necho 'simulated tracker write refused' >&2\nexit 1\n".to_owned()
+        "echo 'simulated tracker write refused' >&2\nexit 1\n".to_owned()
     } else {
         format!(
-            "#!/bin/sh\nprintf 'RUST_LOG=%s ARGS=%s\\n' \"$RUST_LOG\" \"$*\" >> \"{}\"\necho '{{\"id\":\"fc-qual-001\"}}'\n",
+            "printf 'RUST_LOG=%s ARGS=%s\\n' \"$RUST_LOG\" \"$*\" >> \"{}\"\necho '{{\"id\":\"fc-qual-001\"}}'\n",
             log_file.display()
         )
     };
-    std::fs::write(&script, body).unwrap();
-    let mut perms = std::fs::metadata(&script).unwrap().permissions();
-    perms.set_mode(0o755);
-    std::fs::set_permissions(&script, perms).unwrap();
-    (script, log_file)
+    (ci_support::script(dir, name, &body), log_file)
 }
 
 /// G-SUB-105(a) honest & planted: untouched `.deps/` clone passes; one-byte local edit or

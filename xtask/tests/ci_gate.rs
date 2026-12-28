@@ -15,6 +15,8 @@
 mod ci_support;
 
 use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use ci_support::{assert_report_lines, fake_cargo, lane, repo_root, scratch, script};
 use xtask::ci::aggregate::Outcome;
@@ -102,6 +104,37 @@ fn fake_xtask(dir: &Path) -> PathBuf {
 
 fn arms_ok(dir: &Path) -> PathBuf {
     fake_cargo(dir, "cargo", &[(P.test, "ok"), (H.test, "ok")], 0)
+}
+
+/// fc-bd-001-9oq0o: the other threads start children all the time, as the other tests of a program do.
+#[test]
+fn a_new_stand_in_starts_while_other_threads_start_children() {
+    struct Stop<'a>(&'a AtomicBool);
+    impl Drop for Stop<'_> {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::Relaxed);
+        }
+    }
+    let dir = scratch("busy");
+    let child = script(&dir, "child", "exit 0");
+    // A long file is open for longer.
+    let body = format!("exit 0\n{}", "#".repeat(1 << 18));
+    let stop = AtomicBool::new(false);
+    let refused = std::thread::scope(|threads| {
+        for _ in 0..4 {
+            threads.spawn(|| {
+                while !stop.load(Ordering::Relaxed) {
+                    assert!(Command::new(&child).status().expect("a child").success());
+                }
+            });
+        }
+        let _stop = Stop(&stop);
+        let new = (0..100).map(|n| script(&dir, &format!("stand-in-{n}"), &body));
+        new.filter_map(|program| Command::new(program).status().err())
+            .map(|error| error.to_string())
+            .collect::<Vec<_>>()
+    });
+    assert!(refused.is_empty(), "{} of 100: {refused:?}", refused.len());
 }
 
 #[test]
@@ -303,9 +336,12 @@ fn incomplete_arm_runs_cannot_certify_a_check_from_partial_output() {
             .collect();
         assert_eq!(suites.len(), 1, "{name}");
         assert!(suites[0].contains(&status), "{name}");
+        let mut failed_tests = r#""failed_tests":[]"#;
         if name == "sibling" {
             assert!(report.failed().contains("arms:xtask"));
+            failed_tests = r#""failed_tests":["another"]"#;
         }
+        assert!(suites[0].contains(failed_tests), "{name}: {}", suites[0]);
         let credit = usize::from(expected == "PASS");
         assert_eq!(judged.arms.counts(), (credit, 1, credit, 1), "{name}");
         let arms: Vec<_> = report

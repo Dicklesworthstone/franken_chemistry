@@ -19,7 +19,7 @@ use super::aggregate::{
 };
 use super::journeys::{self, JourneyOutcome, JourneysConfig};
 use super::lanes::{self, Lane};
-use super::log::{ArmsJudgement, arm_lines, json_strs, judge_arms, libtest_results};
+use super::log::{ArmsJudgement, TestStatus, arm_lines, json_strs, judge_arms, libtest_results};
 use super::registry::{self, Entry, Kind};
 use super::tiers::{
     self, CachedMetadataSet, MergeTier, MetadataArgKind, StageDuration, TropicalLatencyCertificate,
@@ -1008,6 +1008,13 @@ fn render_lines(report: &mut LaneReport, cfg: &LaneConfig, child_lines: Vec<Stri
         }
     }
     for (package, r) in arm_runs {
+        // The console shows only the end of the output, so the names of the failed tests stand here.
+        let results = libtest_results(&format!("{}{}", r.stdout, r.stderr));
+        let failed_tests: Vec<&str> = results
+            .iter()
+            .filter(|(_, reports)| reports.contains(&TestStatus::Failed))
+            .map(|(name, _)| name.as_str())
+            .collect();
         push(
             &mut lines,
             &mut errors,
@@ -1015,6 +1022,7 @@ fn render_lines(report: &mut LaneReport, cfg: &LaneConfig, child_lines: Vec<Stri
                 .input("output", r.output_digest())
                 .outcome(r.outcome.log_outcome())
                 .extra("cause", jstr(&r.outcome.cause()))
+                .extra("failed_tests", json_strs(&failed_tests))
                 .extra("wall_ms", r.elapsed.as_millis().to_string())
                 .render(),
         );
