@@ -4,9 +4,9 @@ Surfaces: the WASM exports of web/wasm, the workspace binaries, the rust_fns of 
 registries/claim_statements.toml, and the public functions of every workspace crate (the claim crates, those the
 statements name, are marked). Each surface is
 classified by the places that name it: test (a Rust test file or #[cfg(test)] module, a web *.test.ts or the
-smoke), check (the claims gate's own checks), site (web pages and the console), cli (xtask, scripts, tools),
-code (other shipped code only) or nothing. Comments do not count as references. Only the item a #[cfg(test)]
-applies to is test code; the rest of its file is still shipped code.
+smoke), check (the claims gate's own checks), site (web pages and the console), cli (the staged fchem program in
+annex/, xtask, scripts, tools), code (other shipped code only) or nothing. Comments do not count as references.
+Only the item a #[cfg(test)] applies to is test code; the rest of its file is still shipped code.
 
 No-claim: classification is by name, so a name shared with other code can hide an orphan. A function built by a
 macro is not listed. Exercised means called by something, not correct, and "code" says nothing about whether the
@@ -35,9 +35,6 @@ DORMANT = {
         "Imports parity-pinned packs through the pinned upstream compile binary (BD-181). No test or tool supplies "
         "that binary, and import_default refuses parity-pinned packs, so no shipped path imports one yet.",
         "fchem-packs (BD-181)"),
-    "crates/fchem-packs/src/emit/material_tsv.rs::compiled_digest": (
-        "Named helper for BLAKE3 of a pack's compiled bytes; the importers in import/lock.rs compute the same "
-        "digest inline.", "fchem-packs"),
     "crates/fchem-molgraph/src/graph.rs::set_hydrogens": (
         "Graph editing setter; atoms take their hydrogen count when built (with_hydrogens) and nothing edits it "
         "afterwards.", "fchem-molgraph"),
@@ -53,8 +50,6 @@ DORMANT = {
     "crates/fchem-claim/src/budget/compile.rs::kind_budget": (
         "Per-kind accessor of a compiled budget; callers and tests read the named fields such as "
         "standard_uncertainty.", "fchem-claim"),
-    "crates/fchem-runtime/src/profile/reserve.rs::control_held": (
-        "Introspection of the control pool's held captures and bytes; no report prints it yet.", "fchem-runtime"),
     "crates/fchem-runtime/src/currency/allocator.rs::now_ticks": (
         "Reads a lineage's elapsed ticks; the allocator reads its clock directly when it charges time, and no "
         "caller asks for the reading yet.", "fchem-runtime"),
@@ -89,8 +84,9 @@ def engine_methods(engine):
 
 def load(root):
     files = {}
-    for pattern in ("crates/**/*.rs", "xtask/**/*.rs", "web/wasm/src/**/*.rs", "web/src/**/*.ts", "web/*.ts",
-                    "scripts/**/*", "planning/tools/*.py", ".github/**/*.yml"):
+    for pattern in ("crates/**/*.rs", "annex/*/src/**/*.rs", "annex/*/tests/**/*.rs", "xtask/**/*.rs",
+                    "web/wasm/src/**/*.rs", "web/src/**/*.ts", "web/*.ts", "scripts/**/*", "planning/tools/*.py",
+                    ".github/**/*.yml"):
         for p in root.glob(pattern):
             rel = p.relative_to(root).as_posix()
             if rel == SELF:
@@ -138,7 +134,7 @@ def regions(files):
                 out.append((path, "test", shipped))
                 out.append((path, "test", test))
                 continue
-            kind = "cli" if path.startswith("xtask/") or "/src/bin/" in path else "code"
+            kind = "cli" if path.startswith(("annex/", "xtask/")) or "/src/bin/" in path else "code"
             out.append((path, kind, shipped))
             if test.strip():
                 out.append((path, "test", test))
@@ -244,8 +240,10 @@ def self_test():
         "crates/fchem-demo/src/lib.rs": "pub fn planted_orphan() {}\npub fn used_by_test() {}\n// planted_orphan()\n"
                                         "#[cfg(test)]\nmod tests { const S: &str = \"}\"; fn t() { super::before(); } }\n"
                                         "#[must_use] pub const fn after_tests() -> u8 { 0 }\npub fn before() {}\n"
+                                        "pub fn used_by_program() {}\n"
                                         "const GENERATED: &str = \"pub fn in_a_string() {}\";\n",
         "crates/fchem-demo/tests/t.rs": "fn t() { fchem_demo::used_by_test(); }\n",
+        "annex/fchem-cli/src/demo.rs": "pub fn staged() { fchem_demo::used_by_program(); }\n// planted_orphan()\n",
         "crates/fchem-demo/Cargo.toml": '[[bin]]\nname = "fchem-planted"\npath = "src/bin/x.rs"\n',
         "web/wasm/src/lib.rs": 'pub extern "C" fn fc_planted() -> i32 { 0 }\npub extern "C" fn fc_used() -> i32 { 0 }\n'
                                'pub extern "C" fn fc_named() -> i32 { 0 }\npub extern "C" fn fc_ternary() -> i32 { 0 }\n'
@@ -266,7 +264,9 @@ def self_test():
             ("wasm export", "fc_ternary"): ["site"], ("wasm export", "fc_direct"): ["site"],
             ("binary", "fchem-planted"): ["nothing"],
             # Shipped code after a test module, behind an attribute on its own line: still a surface.
-            ("pub fn", "after_tests"): ["nothing"], ("pub fn", "before"): ["test"], ("pub fn", "in_a_string"): None}
+            ("pub fn", "after_tests"): ["nothing"], ("pub fn", "before"): ["test"], ("pub fn", "in_a_string"): None,
+            # The staged program is a caller. Its own functions are no surface of the workspace.
+            ("pub fn", "used_by_program"): ["cli"], ("pub fn", "staged"): None}
     bad = {k: (got.get(k), v) for k, v in want.items() if got.get(k) != v}
     lines = {s["name"]: s["where"].rsplit(":", 1)[1] for s in classify(files)[0] if s["group"] == "pub fn"}
     if (lines.get("after_tests"), lines.get("before")) != ("6", "7"):

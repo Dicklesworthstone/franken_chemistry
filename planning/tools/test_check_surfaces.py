@@ -37,6 +37,11 @@ class Surfaces(unittest.TestCase):
     def test_a_test_item_is_not_shipped(self):
         self.assertEqual(self.listed("#[cfg(test)]\nmod tests { pub fn helper() {} }\npub fn shipped() {}\n"), [("shipped", 3)])
 
+    def test_the_staged_program_is_read(self):
+        kinds = {path: kind for path, kind, _ in check.regions(check.load(check.ROOT)) if path.startswith("annex/")}
+        self.assertEqual(kinds.get("annex/fchem-cli/src/main.rs"), "cli")
+        self.assertEqual(kinds.get("annex/fchem-cli/tests/catalog.rs"), "test")
+
 
 if __name__ == "__main__":
     unittest.main()
