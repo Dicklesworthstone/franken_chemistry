@@ -542,6 +542,6 @@ scope = { population = "Nine binary systems of straight C6–C10 dicarboxylic ac
 page = "thermal-memory/extension/ACTIVITY.md"
 freeze = "asserted"
 prediction = { path = "thermal-memory/extension/diacid-forecast.json", sha256 = "6880745900b61c502ea6bac2fb6dc8d18960377e9e8ab6072e2ebc7c01fddc59", lock = "thermal-memory/extension/diacid_score.py", symbol = "FORECAST" }
-score = { path = "thermal-memory/extension/ACTIVITY.md", sha256 = "077db9bc89cb78f6e03593df8766dccd8319988ac00eee4dc4ae587cf7bc5ece" }
+score = { path = "thermal-memory/extension/ACTIVITY.md", sha256 = "23051922afb8e55a87cd060ca701c0279f651441a6e560b0b572e31fb8cfd645" }
 score_kind = "report"
 scorer = { path = "thermal-memory/extension/diacid_score.py", sha256 = "ff2b424b47335538cc7614a9eded8a3536e6196a153026028da25b19dae77df4" }

@@ -68,7 +68,7 @@ bead = "fc-bd-001-gcasx"
 failure = "Both models missed the eutectic criterion despite 116 of 121 ideal-liquid interior hits."
 retry = "Identify the last crystals in the gap between the two adipic and sebacic predictions before selecting either model."
 evidence = [
-  { path = "thermal-memory/extension/ACTIVITY.md", sha256 = "077db9bc89cb78f6e03593df8766dccd8319988ac00eee4dc4ae587cf7bc5ece" },
+  { path = "thermal-memory/extension/ACTIVITY.md", sha256 = "23051922afb8e55a87cd060ca701c0279f651441a6e560b0b572e31fb8cfd645" },
 ]
 
 [[route]]

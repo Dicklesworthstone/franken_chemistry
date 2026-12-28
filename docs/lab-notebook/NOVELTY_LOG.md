@@ -62,6 +62,8 @@ example commands. The fourth example demonstrates a refusal to predict service l
 In the foam examples, `--first-order` specifies transition bands. The first recovery reading is the
 earliest recorded sample meeting a height threshold. On the measurements page, applying the meter
 gain first specifies the order of corrections to heat totals.
+In the binary phase calculator, “first” names a component of the pair, the row of a table and the limit
+that ends dissolution.
 The surface and acoustic proposals above have no priority finding. The other notebook studies also
 carry no grant of novelty. Earlier wording in frozen records is preserved.
 
@@ -73,7 +75,7 @@ claim, queries, databases and closest prior work.
 
 | Scope | Passages | SHA-256 |
 | --- | ---: | --- |
-| notebook | 262 | 8a4bfc3fc10c61e350c53bef10c53d1e38a6650234c2c4b2f414bf95fe80e2f1 |
+| notebook | 266 | ba609ba4c9c1821d327df421721b83cc4d63c95bb9c1b357b340162a0e1b96b8 |
 | readme | 31 | f18cd2067b933f65221ce8bdcca6700c6be0be04708a2788287ef1ba8cd7295c |
 | website | 33 | d884d5c3fbda6248ed9ab886c96c83d7cbc53650958d7db3e386e20960e72aed |
 | studies | 288 | 0335b4cdc320cc366188a9ac6735d8f43f46c4fa316e5fff4df4f2cae3182e52 |
