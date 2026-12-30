@@ -2069,7 +2069,10 @@ fn main() {
     let (rev, base, out) = (var("FCHEM_GIT_REV"), var("FCHEM_MERGE_BASE"), var("FCHEM_CI_OUT_ROOT"));
     assert!(!cfg!(from_the_caller), "the caller's compiler flags reached the lane");
     assert!(env::var_os("FCHEM_STRAY").is_none(), "the caller's variables reached the lane");
-    assert_eq!(var("RUSTUP_TOOLCHAIN"), "nightly-2026-08-31");
+    // Some machines add their host to the name: `nightly-2026-08-31-x86_64-unknown-linux-gnu` is the same toolchain.
+    let toolchain = var("RUSTUP_TOOLCHAIN");
+    let host = toolchain.strip_prefix("nightly-2026-08-31").unwrap_or("another one");
+    assert!(host.is_empty() || host.starts_with(&format!("-{}-", env::consts::ARCH)), "the toolchain is {toolchain}");
     assert_eq!(git(&["rev-parse", "HEAD"]), Some(rev.clone()), "HEAD is not the candidate");
     assert!(git(&["merge-base", "--is-ancestor", &base, &rev]).is_some(), "no history back to the base");
     assert!(git(&["diff", "--quiet", "HEAD"]).is_some(), "the files are not the candidate's");
