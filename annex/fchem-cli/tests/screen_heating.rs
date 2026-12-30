@@ -267,15 +267,20 @@ fn changing_the_heat_breaks_replay_and_the_public_schema_checks_units_and_bounds
         .unwrap();
     let table = String::from_utf8(printed.stdout).unwrap();
     assert!(printed.status.success(), "{table}");
-    for field in [
-        "pooled_J_mol",
-        "separate_J_mol",
-        "mixing_change_J_mol",
-        "gain_J_mol",
-        "5794.24887",
-        "pooled-higher",
+    // JSON encloses the full result. The table marks its six significant digits as rounded.
+    for expected in [
+        "heating.pooled_J_mol ≈5794.25",
+        "heating.separate_J_mol 0",
+        "heating.mixing_change_J_mol 0",
+        "heating.gain_J_mol ≈5794.25",
+        "heating.comparison pooled-higher",
     ] {
-        assert!(table.contains(field), "{field} missing in {table}");
+        assert!(
+            table
+                .lines()
+                .any(|line| line.split_whitespace().eq(expected.split_whitespace())),
+            "{expected} missing in {table}"
+        );
     }
     assert_valid(&[r.line, tampered, ok.line, changed.line, help.line]);
 }

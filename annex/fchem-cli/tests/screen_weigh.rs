@@ -300,13 +300,21 @@ fn the_batch_is_bound_to_its_receipt_and_the_schema_knows_its_units() {
         .unwrap();
     let text = String::from_utf8(printed.stdout).unwrap();
     assert!(printed.status.success(), "{text}");
-    for key in [
-        "programmed_total_g",
-        "gain_J_g",
-        "7.4046",
-        "71.4484",
-        "CC(=O)O",
+    // Check both displayed endpoints on the right row. The JSON keeps the full intervals.
+    for expected in [
+        "batch.programmed_total_g 100",
+        "batch.heating.gain_J_g ≈71.4485 to ≈71.4576",
     ] {
-        assert!(text.contains(key), "{key} missing in {text}");
+        assert!(
+            text.lines()
+                .any(|line| line.split_whitespace().eq(expected.split_whitespace())),
+            "{expected} missing in {text}"
+        );
     }
+    let acid = "CC(=O)O ≈60.0486 to ≈60.0552 7.4046108 to ≈7.40625";
+    assert!(
+        text.lines()
+            .any(|line| line.split_whitespace().take(7).eq(acid.split_whitespace())),
+        "acid mass missing in {text}"
+    );
 }

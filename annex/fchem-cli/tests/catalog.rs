@@ -311,16 +311,14 @@ fn a_changed_pack_shows_nothing() {
     // Other properties of the same corpus are not shown either.
     assert_ne!(ask("gel_content").exit, 0);
 
-    // The same digit, with every recorded digest made to fit. Only the compiled pack still has the old value.
+    // The same digit, with the recorded digest made to fit. Only the compiled pack still has the old value, so the corpus
+    // cannot be sealed again either.
     edit(&pack.join("COMPOSITE"), &before, &digest(&table));
+    let reason = "source does not reproduce the declared pack";
     let chemdb = root.join("data/chemdb");
-    let corpus = SealedCorpus::scan(&chemdb, Partition::Root).unwrap();
-    corpus.write_seal_file().unwrap();
-    refuses(
-        &ask("bulk_density"),
-        "FCHEM-DATA-PACK-RULE",
-        "does not compile to the sealed pack",
-    );
+    let unsealed = SealedCorpus::scan(&chemdb, Partition::Root).unwrap_err();
+    assert!(unsealed.reason.contains(reason), "{}", unsealed.reason);
+    refuses(&ask("bulk_density"), "FCHEM-DATA-PACK-RULE", reason);
 }
 
 fn set_publish(root: &Path, allowed: bool, scope: PurposeScope) {

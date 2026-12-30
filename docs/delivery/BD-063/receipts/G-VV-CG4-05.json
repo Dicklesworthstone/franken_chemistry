@@ -2,13 +2,13 @@
  "schema": "franken-chemistry-gate-receipt-v1",
  "gate": "G-VV-CG4-05",
  "row": "G-VV-CG4-05",
- "revision": "56775f296799b18a0e5f0e6e96650f664de8f018",
+ "revision": "7cf85cb3bd3c01a22d808f625a25a5c1cf8c5741",
  "digest_version": "fchem-exec-input-v1",
  "digests": {
-  "dependency": "b3:b60867949cdfefc29b85d35e6571c38d76b528295197e63c22f7da37089b7142",
+  "dependency": "b3:574e827589a672cecb17ea81958bc6541ff74cbf3557f23dcaf8b52106172cbd",
   "policy": "b3:d5667b89df351802d0425297fa00685e2f57b1fd65a4d2b07a790a6e56151a6b",
   "obligation": "b3:6d0d04a322f7e9bfeaefe24bcfd159f5b5d06eca2baab883b1b782590daae117",
-  "fixture": "b3:00c353787e540bde67fc4dedbe0696e8f29b3c86411688363334f23e2a2256ad",
+  "fixture": "b3:a71ce68d1f8965c0c358ccd360e3706b10bcf0c8a6a9ce9a0d72a9f82d965208",
   "scope": "b3:f88e401837ec745ce456e263926dc152244f4e41e536f2cf76a7c38b719de2ea"
  },
  "observed_reads": [

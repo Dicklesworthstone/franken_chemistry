@@ -5,12 +5,12 @@
     "BD-453 (Target-scoped MeasurementModel with typed components and ReferenceScope in fchem-specimen; G-ID-04)"
   ],
   "bead": "BD-454",
-  "commit": "55cc5477a5b3e0f0c6465c4247fc5a5e37f41d15",
+  "commit": "7cf85cb3bd3c01a22d808f625a25a5c1cf8c5741",
   "crate": "fchem-registry",
-  "date": "2026-12-11",
-  "e2e_log": "docs/delivery/BD-454/e2e_j0_touch_identity.jsonl",
-  "e2e_log_blake3": "b3:76ef99cdb9adc5a3510236284e9efb9d2fe9d53cb9f193020ec88d3faeff8b57",
-  "execution_input_digest": "b3:60786a1495518fdfb3836b0baeb0a947d508b9ac43059ec86aa6d995a18d6523",
+  "date": "2026-12-30",
+  "e2e_log": "docs/delivery/BD-454/e2e_j0_touch_identity_7cf85cb.jsonl",
+  "e2e_log_blake3": "b3:c8aba65f16ea377adc0fa2bcc7dd1c2129936340dc0e31084477edb1472d038a",
+  "execution_input_digest": "b3:ca89367132a1fd99649b6a041e8385f6addc1f71bd04556c35e2971b0941f4f2",
   "fallback": "Gate stays red; no cross-protocol pooling (§8.1, §50.1)",
   "gates": [
     {
@@ -55,7 +55,5 @@
   ],
   "ledger_ingestion": "ingested into `fchem-ledger` at BD-142 (§50.0; D1P-025, no BD-084 wait)",
   "outcome": "PASS",
-  "rch_clippy_job": "j-30148345230000191",
-  "rch_job": "j-30148345230000193",
   "schema": "fchem.gate-arm-record.v1"
 }

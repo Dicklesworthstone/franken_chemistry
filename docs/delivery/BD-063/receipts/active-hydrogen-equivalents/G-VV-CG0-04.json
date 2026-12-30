@@ -2,13 +2,13 @@
  "schema": "franken-chemistry-gate-receipt-v1",
  "gate": "G-VV-CG0-04",
  "row": "formulation/sr0-pu-conv-1/active-hydrogen-equivalents",
- "revision": "56775f296799b18a0e5f0e6e96650f664de8f018",
+ "revision": "7cf85cb3bd3c01a22d808f625a25a5c1cf8c5741",
  "digest_version": "fchem-exec-input-v1",
  "digests": {
-  "dependency": "b3:61d47dbf2d2e52a9d09013b70ae571edc7387227e7e97ee502fec02da20ac0d4",
+  "dependency": "b3:4411d34767cfeec8ba2380d7b0b740fd1fa535383e79bf1fe52efc7a9b5a1959",
   "policy": "b3:d5667b89df351802d0425297fa00685e2f57b1fd65a4d2b07a790a6e56151a6b",
   "obligation": "b3:6d0d04a322f7e9bfeaefe24bcfd159f5b5d06eca2baab883b1b782590daae117",
-  "fixture": "b3:b1f2a7f0b05434f90c7df664e874018de1e4a4eeadcddb43899ca370d75461aa",
+  "fixture": "b3:08f489a46223492fe4a8de9862f2e37826df0f38cf9422007ee758bb9fadf604",
   "scope": "b3:f88e401837ec745ce456e263926dc152244f4e41e536f2cf76a7c38b719de2ea"
  },
  "observed_reads": [
