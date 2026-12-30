@@ -9,7 +9,7 @@
 
 use crate::domain;
 use fchem_elements::Result;
-use fs_math::det::{cos, expm1};
+use fchem_elements::enclosure::Interval;
 use std::f64::consts::PI;
 
 /// N_A times 10^-24 cm³ per cubic angstrom. The Avogadro constant is exact in SI.
@@ -40,6 +40,17 @@ pub struct Virial {
     pub b2: f64,
     /// Counterfactual B₂ with the angular mean taken *before* the exponential.
     pub mean_energy_b2: f64,
+}
+
+/// e^x - 1 from the middle of an enclosure. Near zero it goes through tanh(x/2), because a difference from 1 would lose the small
+/// terms of a weak tail.
+fn expm1(x: f64) -> f64 {
+    if x.abs() < 1.0 {
+        let half = Interval::point(0.5 * x).tanh().midpoint();
+        2.0 * half / (1.0 - half)
+    } else {
+        Interval::point(x).exp().midpoint() - 1.0
+    }
 }
 
 #[derive(Default, Clone, Copy)]
@@ -83,7 +94,8 @@ fn rule(order: Order) -> Result<Vec<(f64, f64)>> {
     let mut pairs = Vec::new();
     let mut previous = 1.0;
     for i in 1..=n / 2 {
-        let mut x = cos(PI * (f64::from(i) - 0.25) / (f64::from(n) + 0.5));
+        let angle = PI * (f64::from(i) - 0.25) / (f64::from(n) + 0.5);
+        let mut x = Interval::point(angle).cos().midpoint();
         for _ in 0..10 {
             let (p, dp) = legendre(n, x);
             let dx = p / dp;

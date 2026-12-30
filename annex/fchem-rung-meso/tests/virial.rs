@@ -39,6 +39,24 @@ fn closed_core_constant_shell_and_zero_outside() {
     }
 }
 
+/// The energy is a billionth of the temperature. A difference of e^x from 1 would keep about seven digits of that.
+#[test]
+fn a_weak_shell_keeps_its_digits() {
+    for order in [Order::Issued, Order::Refined] {
+        for u in [1e-6, 1e-9] {
+            let p = Pair::compile(&[0.01, 2.0, 4.0], &[curve(1.0, &[u; 3])], order).unwrap();
+            for t in [300.0, 1_000.0] {
+                let got = p.at(t).unwrap().b2 - core(0.01);
+                let want = (core(4.0) - core(0.01)) * -(-u / t).exp_m1();
+                assert!(
+                    (got / want - 1.0).abs() < 1e-9,
+                    "{u} K at {t} K: {got}, not {want}"
+                );
+            }
+        }
+    }
+}
+
 #[test]
 fn mayer_transform_precedes_angular_average() {
     let p = Pair::compile(
