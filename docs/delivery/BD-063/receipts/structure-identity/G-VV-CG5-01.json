@@ -2,10 +2,10 @@
  "schema": "franken-chemistry-gate-receipt-v1",
  "gate": "G-VV-CG5-01",
  "row": "molgraph/sr0-canonical-label/structure-identity",
- "revision": "7cf85cb3bd3c01a22d808f625a25a5c1cf8c5741",
+ "revision": "1522326d1c8a6fb7512d9fef037d657338a3e951",
  "digest_version": "fchem-exec-input-v1",
  "digests": {
-  "dependency": "b3:6e2aa1862524c89572af1cd7d526f4de9a7ca616971edd884a225254c4a1ea4c",
+  "dependency": "b3:286ce9c6dc7ba42c84eafeebffcf663441c5ac1e8262e9bfac6ddf350c34400f",
   "policy": "b3:6c8cfcf3a0e003a982e4131b481fa4e03c171519b2c067831dab51dedb0ca099",
   "obligation": "b3:6d0d04a322f7e9bfeaefe24bcfd159f5b5d06eca2baab883b1b782590daae117",
   "fixture": "b3:2786ee3eef235f220840303a7b0f8e9f2125a282a1683f9572b6f4375a5aca2d",

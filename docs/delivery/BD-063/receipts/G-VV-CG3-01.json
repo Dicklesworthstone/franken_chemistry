@@ -2,7 +2,7 @@
  "schema": "franken-chemistry-gate-receipt-v1",
  "gate": "G-VV-CG3-01",
  "row": "G-VV-CG3-01",
- "revision": "7cf85cb3bd3c01a22d808f625a25a5c1cf8c5741",
+ "revision": "1522326d1c8a6fb7512d9fef037d657338a3e951",
  "digest_version": "fchem-exec-input-v1",
  "digests": {
   "dependency": "b3:49554130cef0be7e6a888498104bdc6c48359b7ee9bc568b716eb0b41efae195",
