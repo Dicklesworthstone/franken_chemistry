@@ -116,6 +116,14 @@ class ReviewEvidence(unittest.TestCase):
             missing = f"BD-561 was closed on {path}, which does not exist"
             self.assertEqual(exit_record["blockers"](facts), [] if present else [missing])
 
+    def test_the_export_holds_the_files_that_the_gate_evidence_cites(self) -> None:
+        # Without them check-gates stops at a file that the candidate has. At this revision it was the build-time log.
+        rev = "5146f41d454f05552d4949aa1686dd3a3feb9d63"
+        paths = bc._needed_export_paths(REPO_ROOT, rev, bc.load_activate_gates(), bc.load_verify_index())
+        for cited in ("docs/delivery/BD-069/build_time.jsonl", "docs/delivery/BD-075/merge.jsonl"):
+            self.assertIn(cited, paths)
+        self.assertNotIn("docs/delivery/BD-069/log.jsonl", paths)
+
 
 class TestFW7511BindCandidate(unittest.TestCase):
     @classmethod

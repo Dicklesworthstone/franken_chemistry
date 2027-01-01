@@ -29,6 +29,7 @@ import sys
 import tarfile
 import tempfile
 import tomllib
+from collections.abc import Iterator
 from typing import Any
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[3]
@@ -323,6 +324,18 @@ def join_activations(docs: list[dict[str, Any]], ag) -> dict[str, Any]:
     }
 
 
+def _texts(value: Any) -> Iterator[str]:
+    """Every key and every text in a JSON value."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        yield from value
+        value = list(value.values())
+    if isinstance(value, list):
+        for item in value:
+            yield from _texts(item)
+
+
 def _needed_export_paths(repo: pathlib.Path, rev: str, ag, vi) -> list[str]:
     """Compute the exact minimal set of tracked paths required by all 3 consumers (avoids 150+ MB plan snapshots)."""
     cargo_text = git_run(repo, ["show", f"{rev}:Cargo.toml"]).decode("utf-8")
@@ -352,6 +365,10 @@ def _needed_export_paths(repo: pathlib.Path, rev: str, ag, vi) -> list[str]:
     # Filter to paths that actually exist in `rev` (future candidates may omit optional files).
     ls_out = git_run(repo, ["ls-tree", "--name-only", "-r", rev]).decode("utf-8").splitlines()
     tracked_set = set(ls_out)
+    # check-gates opens what a gate entry cites, such as the build-time log of G-WEDGE-00.
+    if CLAIMS_REL in tracked_set:
+        claims = loads_strict(git_run(repo, ["show", f"{rev}:{CLAIMS_REL}"]).decode("utf-8"), CLAIMS_REL)
+        base_paths |= tracked_set.intersection(_texts(claims.get("gate_evidence", {})))
     selected: list[str] = []
     for p in sorted(base_paths):
         clean = p.rstrip("/")
